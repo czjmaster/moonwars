@@ -148,6 +148,28 @@ const RichText = (() => {
     });
   }
 
+  /** The colour spans `auto` would mark in a PLAIN text, without touching the text: [{ from, to, col }] — for text
+   *  that is typed out letter by letter (the event window, update276), where markup cannot go in. */
+  function spans(text) {
+    const s = String(text ?? ''), out = [];
+    if (!_autoRe) _buildAuto();
+    _autoRe.lastIndex = 0;
+    let m;
+    while ((m = _autoRe.exec(s))) {
+      const [all, num, word] = m, off = m.index;
+      if (num) {
+        if (num[0] === '-' && off > 0 && /\w/.test(s[off - 1])) continue;
+        out.push({ from: off, to: off + all.length, col: num[0] === '+' ? COL.plus : COL.minus });
+        continue;
+      }
+      const k = _autoKey.get(word.toLowerCase());
+      if (!k) continue;
+      if (['metal', 'jadeite', 'silver', 'gold', 'helium'].includes(k) && word[0] !== word[0].toUpperCase()) continue;
+      out.push({ from: off, to: off + all.length, col: TERMS[k].col });
+    }
+    return out;
+  }
+
   /* ── layout: runs → lines of placed pieces, wrapped at maxW ── */
   function layout(ctx, src, maxW, opts = {}) {
     const size = opts.size ?? 11, lh = opts.lineH ?? Math.round(size * 1.38);
@@ -283,7 +305,7 @@ const RichText = (() => {
   const locked = () => _lock?.key ?? null;
   const unlock = () => { _lock = null; };
 
-  return { COL, TERMS, parse, auto, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
+  return { COL, TERMS, parse, auto, spans, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
 })();
 
 if (typeof window !== 'undefined') window.RichText = RichText;

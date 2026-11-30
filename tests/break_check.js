@@ -19700,6 +19700,14 @@ const BREAKS = [
   { name: "#275 the last meal left out", file: F('ui.js'), from: "      if (crew._diet) {", to: "      if (false) {" },
   { name: "#275 a comma starts a line", file: F('richtext.js'),
     from: " && !/^[,.;:!?)\\]]+$/.test(p)) { newLine(); }", to: ") { newLine(); }" },
+  /* ── update276: C18 stage 4 — the event window ── */
+  { name: "#276 the body all one colour", file: F('eventview.js'),
+    from: "        ctx.fillStyle = ci ?? (who === 'them' ? COL.speech : COL.text);", to: "        ctx.fillStyle = who === 'them' ? COL.speech : COL.text;" },
+  { name: "#276 a fight not flagged", file: F('eventview.js'), from: "    if (r.combat) out.push('[!]{fight:a fight}[/]');", to: "" },
+  { name: "#276 the toll said twice", file: F('eventview.js'),
+    from: "    if (r.cost > 0 && !saysCC) out.push(", to: "    if (r.cost > 0) out.push(" },
+  { name: "#276 spans paint a hyphen as a minus", file: F('richtext.js'),
+    from: "        if (num[0] === '-' && off > 0 && /\\w/.test(s[off - 1])) continue;", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

@@ -48602,7 +48602,37 @@ section('461. jj list C18 stage 3 (275): his file under his card — the build a
   const L = RichText.layout(ctx, '[-]aaaa bbbb[/], cccc', 54, { size: 11 });
   ok(!L.lines.some(l => l.items[0]?.t === ','), 'a comma never starts a line');
   ok(/_drawCrewFile\(ctx, hovered, _drawSkillPanelLeft\(ctx, hovered\)\);/.test(read('js/ui.js')) && /RichText\.drawTipAt\(ctx, spec, at\.x, at\.y \+ 6, RichText\.tipBox\(ctx, spec\)\);/.test(read('js/ui.js')), 'drawn under his card');
-  ok(/const GAME_VERSION = '0\.275';/.test(read('js/game.js')), 'version 0.275');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.275), 'version 0.275 (or later)');
+})();
+
+// ============================================================
+section('462. jj list C18 stage 4 (276): the event window — the words that matter in colour while the text still types out, and on every choice what is certain about it: a cost in red, a fight and a risk in amber, what it brings in green');
+// ============================================================
+(function testUpdate276() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { RichText, EventView, EVENTS } = sb;
+  const t = 'Burn He2 and lose the fuel; +5 hull, -3 HP. He-3 and a Gold ring, gold dust.';
+  const S = RichText.spans(t);
+  const at = (w) => S.find(s => t.slice(s.from, s.to) === w);
+  ok(at('He2')?.col === RichText.TERMS.he2.col && at('fuel')?.col === RichText.TERMS.he2.col, 'spans: the resource words in their colour');
+  ok(at('+5')?.col === RichText.COL.plus && at('-3')?.col === RichText.COL.minus, 'spans: +N green, −N red');
+  ok(!S.some(s => t.slice(s.from, s.to) === '-3' && t[s.from - 1] === 'e'), 'spans: the hyphen in He-3 is no minus');
+  ok(at('Gold')?.col === RichText.TERMS.gold.col && !at('gold'), 'spans: a rarity only Capitalised');
+  ok(RichText.spans('').length === 0 && t === 'Burn He2 and lose the fuel; +5 hull, -3 HP. He-3 and a Gold ring, gold dust.', 'spans leave the text as it was');
+  const H = (id, i) => EventView.choiceHint(EVENTS.find(e => e.id === id).choices[i]);
+  ok(/\[!\]\{fight:a fight\}\[\/\]/.test(H('rebel_patrol', 1)), `a fight: amber (${H('rebel_patrol', 1)})`);
+  ok(!/CC/.test(H('rebel_patrol', 0)), 'the toll already on the button: not said twice');
+  ok(/\[\*\]dock 34 s\[\/\]/.test(H('mining_barge', 0)) && /\{fire:venting\}/.test(H('mining_barge', 0)), `a dock: its seconds, and the venting reactor (${H('mining_barge', 0)})`);
+  ok(/\[\+\]\+1 level: /.test(H('drive_rebuild', 0)) && !/CC/.test(H('drive_rebuild', 0)), `an upgrade: green; the price on the button (${H('drive_rebuild', 0)})`);
+  ok(/someone may get hurt/.test(H('meteor_swarm', 0)) && /\[\+\]\{cc:CC\}\[\/\]/.test(H('meteor_swarm', 0)), 'a risk and a roll of CC — the kind, not the amount');
+  ok(/\[\+\]\+1 crew\[\/\]/.test(H('distress_signal', 0)), 'a rescue brings a hand');
+  ok(EventView.choiceHint({ label: 'Pay', result: { cost: 40 } }) === '[-]{cc:−40 CC}[/]', 'a cost the button does not say: red');
+  ok(EventView.choiceHint({ label: 'Walk on', result: {} }) === '', 'nothing certain: nothing said');
+  ok(/RichText\.spans\(v\.text\)\.forEach/.test(read('js/eventview.js')) && /while \(j < end && v\.own\[j\] === who && colAt\(j\) === ci\) j\+\+;/.test(read('js/eventview.js')),
+     'the body: coloured runs, typed out letter by letter as before');
+  ok(/const GAME_VERSION = '0\.276';/.test(read('js/game.js')), 'version 0.276');
 })();
 
 // ============================================================

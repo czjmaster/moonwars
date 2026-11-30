@@ -218,6 +218,30 @@ const EventView = (() => {
     };
   }
 
+  /* ── WHAT A CHOICE MEANS (update276, C18 stage 4) ─────────
+     What is CERTAIN about it, in the game's colours: a cost in red (unless the button already says it), a fight and a
+     risk in amber, what it brings in green — the kind, not the amount, where the amount is a roll. */
+  function choiceHint(c) {
+    const r = c?.result ?? {}, label = String(c?.label ?? ''), out = [];
+    const saysCC = /\bCC\b/.test(label);
+    const neg = Array.isArray(r.scrap) ? (r.scrap[1] < 0 ? r.scrap : null) : (r.scrap < 0 ? [r.scrap, r.scrap] : null);
+    if (r.cost > 0 && !saysCC) out.push(`[-]{cc:\u2212${r.cost} CC}[/]`);
+    else if (neg && !saysCC) out.push(`[-]{cc:\u2212${-neg[1]}${neg[0] !== neg[1] ? '–' + -neg[0] : ''} CC}[/]`);
+    if (r.combat) out.push('[!]{fight:a fight}[/]');
+    if (r.dockWreck) out.push(`[*]dock ${r.seconds ?? ''} s[/]` + (r.hazard ? ' [-]{fire:venting}[/]' : ''));
+    if (r.system_upgrade) out.push(`[+]+1 level: ${(typeof SYSTEM_DEFS !== 'undefined' && SYSTEM_DEFS[r.system_upgrade]?.label) || r.system_upgrade}[/]`);
+    if (r.risk === 'crew_damage') out.push('[!]{hp:someone may get hurt}[/]');
+    if (r.system_damage) out.push('[!]{repair:a module may break}[/]');
+    if (r.crew) out.push('[+]+1 crew[/]');
+    if (r.pet) out.push('[+]a pet[/]');
+    const pos = (x) => Array.isArray(x) ? x[1] > 0 : x > 0;
+    if (pos(r.scrap) && !r.dockWreck) out.push('[+]{cc:CC}[/]');
+    if (pos(r.fuel) && !/He2/.test(label)) out.push('[+]{he2:He2}[/]');
+    if (r.fuel < 0 && !/He2/.test(label)) out.push('[-]{he2:He2}[/]');
+    if (pos(r.missiles)) out.push('[+]{missile:missiles}[/]');
+    return out.join('  ');
+  }
+
   /* ── DRAWING ──────────────────────────────────────────── */
 
   function _bracket(ctx, x, y, w, h, col, len = 10) {
@@ -367,17 +391,24 @@ const EventView = (() => {
     ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
     ctx.strokeRect(T.x + 0.5, T.y + 0.5, T.w - 1, T.h - 1);
     ctx.font = '14px Share Tech Mono, monospace';
+    /* THE WORDS THAT MATTER IN COLOUR (update276, C18 stage 4): the signed numbers, the resources, the rarities —
+       RichText's own spans over the plain text, so the letters still type out one by one. */
+    if (!v.cols && typeof RichText !== 'undefined') {
+      v.cols = new Array(v.text.length).fill(null);
+      RichText.spans(v.text).forEach(sp => { for (let k = sp.from; k < sp.to; k++) v.cols[k] = sp.col; });
+    }
+    const colAt = (k) => v.cols?.[k] ?? null;
     let caret = null;
     L.lines.forEach((ln, li) => {
       const ly = T.y + 24 + li * LINE_H;
       let lx = T.x + 12, i = ln.from;
       const end = Math.min(ln.to, v.idx);
       while (i < end) {
-        const who = v.own[i];
+        const who = v.own[i], ci = colAt(i);
         let j = i;
-        while (j < end && v.own[j] === who) j++;
+        while (j < end && v.own[j] === who && colAt(j) === ci) j++;
         const run = v.text.slice(i, j);
-        ctx.fillStyle = who === 'them' ? COL.speech : COL.text;
+        ctx.fillStyle = ci ?? (who === 'them' ? COL.speech : COL.text);
         ctx.fillText(run, lx, ly);
         lx += ctx.measureText(run).width;
         i = j;
@@ -422,11 +453,21 @@ const EventView = (() => {
       ctx.fillStyle = km ? tone.line : (on ? COL.ours : COL.text);
       ctx.font = '13px Share Tech Mono, monospace';
       ctx.fillText(c.label, r.x + 42, r.y + 24);
+      let right = r.x + r.w - 14;
       if (km) {
         ctx.textAlign = 'right';
         ctx.font = '11px Share Tech Mono, monospace';
-        ctx.fillText(`${km > 0 ? '+' : ''}${km} KARMA`, r.x + r.w - 14, r.y + 24);
+        ctx.fillText(`${km > 0 ? '+' : ''}${km} KARMA`, right, r.y + 24);
+        right -= ctx.measureText(`${km > 0 ? '+' : ''}${km} KARMA`).width + 18;
         ctx.textAlign = 'left';
+      }
+      /* WHAT IT COSTS AND WHAT IT BRINGS, AT A GLANCE (update276): right-aligned, in RichText */
+      const hint = choiceHint(c);
+      if (hint && typeof RichText !== 'undefined') {
+        ctx.font = '13px Share Tech Mono, monospace';
+        const left = r.x + 42 + ctx.measureText(c.label).width + 16;
+        const HL = RichText.layout(ctx, hint, Math.max(40, right - left), { size: 11 });
+        if (HL.lines.length === 1) RichText.drawLayout(ctx, HL, right - HL.w, r.y + 11);
       }
       ctx.globalAlpha = 1;
     });
@@ -446,7 +487,7 @@ const EventView = (() => {
 
   return {
     CPS, PORTRAIT, PANEL_W,
-    owners, mouthFor, delayAfter, wrap, blinking,
+    owners, mouthFor, delayAfter, wrap, blinking, choiceHint,
     open, reset, view, done, skip, speaking, update, layout, draw,
   };
 })();
