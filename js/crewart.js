@@ -91,8 +91,27 @@ const CrewArt = (() => {
   /** His seed: the saved one, or — for a record from before update124 —
    *  one made from what was saved about him. */
   function seedOf(rec) {
-    if (Number.isFinite(rec?.faceSeed)) return rec.faceSeed | 0;
-    return strHash(`${rec?.name ?? '?'}|${rec?.race ?? ''}`);
+    let s = Number.isFinite(rec?.faceSeed) ? rec.faceSeed | 0 : strHash(`${rec?.name ?? '?'}|${rec?.race ?? ''}`);
+    /* HER FACE FOR HER NAME (update279, jj 30.11: „upewnij się, że kobiece twarze mają kobiece imiona i na odwrót — teraz
+       widzę, że nie do końca to działa"): the face (and with it the hair that makes a woman, FEMALE_HAIRDO) was rolled
+       from the seed alone, the name from the pool alone — a Cora with a beard, a Rex with a ponytail. A record that
+       says who it is (`female`, or a name of the crew pool) gets a seed whose face agrees: the seed is stepped,
+       the same way every time, until it does. A name from elsewhere (a vendor, a warden) keeps its face. */
+    const want = wantsFemale(rec);
+    if (want == null) return s;
+    for (let k = 0; k < 64 && femaleSeed(s) !== want; k++) s = (Math.imul(s ^ 0x5bd1e995, 0x27d4eb2d) + k + 1) | 0;
+    return s;
+  }
+  const FEMALE_HAIRDO = new Set(['long', 'bun', 'tail', 'fringe']);
+  /** Whether this seed's face is a woman's: her hairdo. */
+  function femaleSeed(seed) { return FEMALE_HAIRDO.has(pick(HAIRDO, seed, 4)); }
+  /** Who the record says it is: true a woman, false a man, null — it does not say. */
+  function wantsFemale(rec) {
+    if (rec?.female === true || rec?.female === false) return rec.female;
+    const name = String(rec?.name ?? '').replace(/^"|"$/g, '').trim();
+    if (typeof CREW_WOMEN !== 'undefined' && CREW_WOMEN.has(name)) return true;
+    if (typeof CREW_NAMES !== 'undefined' && CREW_NAMES.includes(name)) return false;
+    return null;
   }
   /** What a man with this seed looks like — the same every time. */
   function faceOf(seed, race = null) {
@@ -489,7 +508,7 @@ const CrewArt = (() => {
     /* update246: the layered man's shield stands 3 units taller than the pixel man's helmet — the stack over his
        head (health, name, marks) rides that much higher when he is drawn from layers. */
     get LIFT() { return (typeof CrewLayers !== 'undefined' && CrewLayers.ready()) ? LIFT + 3 : LIFT; }, GLASSES, HAIRDO, NOSE, MOUTH, BEARD, SKIN, HAIR,
-    faceOf, seedOf, newSeed, strHash, paint, frames, anim, portrait, portraitCanvas, isPerson,
+    faceOf, seedOf, newSeed, femaleSeed, wantsFemale, FEMALE_HAIRDO, strHash, paint, frames, anim, portrait, portraitCanvas, isPerson,
     _cacheSizes: () => ({ frames: _frames.size, portraits: _portraits.size }),
   };
 })();

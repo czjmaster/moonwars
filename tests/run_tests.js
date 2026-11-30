@@ -40567,11 +40567,12 @@ section('373. Fixes from play (186, jj 31.10): the weapon glow always on, fire f
     const man = new CrewMember({ isPlayer: true, race: 'terra' });
     man.sidearm = 'laser_knife'; man.sidearmRarity = 'helium'; man.x = 200; man.y = 200;
     man._animKey = 'idle'; man._animState = 'idle';
-    let glows = 0;
-    const real = ctx.createRadialGradient;
+    let glows = 0, gems = 0;
+    const real = ctx.createRadialGradient, rf = ctx.fill;
     ctx.createRadialGradient = function () { glows++; return { addColorStop: () => {} }; };
-    try { CrewArms.drawHeld(ctx, man); } finally { ctx.createRadialGradient = real; }
-    ok(glows === 1, 'standing, eating, at a console: no weapon drawn, but its rarity glows at his hip');
+    ctx.fill = function (...a) { gems++; return rf?.apply(this, a); };
+    try { CrewArms.drawHeld(ctx, man); } finally { ctx.createRadialGradient = real; ctx.fill = rf; }
+    ok(glows === 0 && gems >= 2, `standing, eating, at a console: no weapon drawn, its rarity a gem at his hip (update279: no cloud over his suit; ${gems} fills)`);
     man.sidearmRarity = 'metal'; glows = 0;
     ctx.createRadialGradient = function () { glows++; return { addColorStop: () => {} }; };
     try { CrewArms.drawHeld(ctx, man); } finally { ctx.createRadialGradient = real; }
@@ -42969,7 +42970,7 @@ section('396. Ports v12 and the prison at the berth (209, jj 6.11: "grafiki mamy
     ok(PrisonView._state().berth === true && peopleOn === 'prison' && S.station.layoutKey === 'prison_block', 'the prison draws the port\'s berth — the block on the apron, its own people in it');
     ok(S.gate.room === 'p_intake', 'the bridge\'s tube goes to the INTAKE, the block\'s gate');
     ok(StationScene.layout().h === PrisonView.WIN.h && PrisonView.WIN.h === 300 && PrisonView.DESK.length === 3, 'in the prison\'s window, taller now (300)');
-    ok(S.drawn.hangar.x > 0.5 && hangarDraws.length >= 2, `the prison's bay is wider than the picture (x ${Math.round(S.drawn.hangar.x)}): its back wall drawn on to the left, no black (${hangarDraws.length} draws)`);
+    ok(S.drawn.hangar.x > 0.5 && hangarDraws.length === 1, `the prison's bay is wider than the picture (x ${Math.round(S.drawn.hangar.x)}): the hangar its own length, the moon past its wall (update279; ${hangarDraws.length} draw)`);
     PrisonView.close?.();
   } finally { Assets.source = realS; Assets.get = realG; Assets.has = realH; }
   /* ── 4. THEY FLEE, THEIR SHOT LANDS ── */
@@ -48591,7 +48592,7 @@ section('461. jj list C18 stage 3 (275): his file under his card — the build a
   const sb = loadEngine();
   const { UI, CrewMember, RichText } = sb;
   const man = (cfg) => new CrewMember({ isPlayer: true, race: 'aquarius', ...cfg });
-  ok(UI.crewFileSpec(man({ weight: 50 })) === null, 'an average man, fed and well: no file');
+  ok(/average/.test((UI.crewFileSpec(man({ weight: 50 }))?.stats ?? []).map(r => r[1]).join(' ')), 'an average man: his build and his stomach (update279: always a file)');
   const h = UI.crewFileSpec(man({ weight: 80, diet: 'gold' }));
   const row = (sp, k) => (sp.stats.find(([l]) => l === k) ?? [])[1] ?? '';
   ok(/\[\*\]heavy\[\/\] \(80\)/.test(row(h, 'build')) && /\[-\]12% slower on foot\[\/\]/.test(row(h, 'build')) && /\[\+\]knocked down 40% shorter\[\/\]/.test(row(h, 'build')),
@@ -48601,7 +48602,7 @@ section('461. jj list C18 stage 3 (275): his file under his card — the build a
   ok(/\[\*\]thin\[\/\]/.test(row(t, 'build')) && /\[\+\]8% quicker on foot\[\/\]/.test(row(t, 'build')) && /\[\+\]slims him\[\/\]/.test(row(t, 'last meal')), 'thin, on paste');
   const sick = man({ weight: 50, infected: true }); sick.hunger = 2;
   const sp = UI.crewFileSpec(sick);
-  ok(/corpse plague/.test(row(sp, 'state')) && /\{food:starving\}/.test(row(sp, 'state')), 'how he is: the plague, starving');
+  ok(/corpse plague/.test(row(sp, 'state')) && /\{food:starving 2%\}/.test(row(sp, 'stomach')), 'how he is: the plague; his stomach: starving');
   const armed = man({ weight: 50 }); armed.sidearm = 'laser_knife'; armed.sidearmRarity = 'gold';
   const ar = row(UI.crewFileSpec(armed), 'weapon');
   ok(/\{gold:Gold Laser Knife\}/.test(ar) && /\{dmg:×2\.25\}/.test(ar), `his weapon in its rarity, the brawl multiplier with the rarity in it (${ar})`);
@@ -48758,7 +48759,8 @@ section('464. jj 30.11 (278): two guns never on one bay; the yard shows the leve
      `a man at the reactor console: ${REACTOR_HEAT_CONFIG.consoleCoolPerSec}/s (was 0.06)`);
   /* ── A SHUT DOOR OUR MAN WALKS THROUGH IS HEARD */
   {
-    const heard = []; const A = sb.Audio; const old = A.sfx.doorMove; A.sfx.doorMove = (o) => heard.push(o);
+    const heard = []; const A = sb.Audio; const old = A.sfx.doorMove, oldS = A.sfx.doorSlide;
+    A.sfx.doorMove = (o) => heard.push(o); A.sfx.doorSlide = (o) => heard.push(o);      // update279: a passer-by gets the slide only
     const sh = new Ship('scout', true, 0, 0);
     const d = sh.doors.find(x => !x.isAirlock);
     d.toggle(); heard.length = 0;                                     // shut by hand: one chime, that one
@@ -48771,7 +48773,7 @@ section('464. jj 30.11 (278): two guns never on one bay; the yard shows the leve
     const e = sh.doors.filter(x => !x.isAirlock)[1] ?? d; heard.length = 0;
     e.mode = 'closed'; e._lastTarget = 0; e.requestPassage(0.05); e.update(0.05, [], false);
     ok(heard.length === 0, 'their ship, or a picture in the yard: silent');
-    A.sfx.doorMove = old;
+    A.sfx.doorMove = old; A.sfx.doorSlide = oldS;
   }
   /* ── THE AIR ALARM */
   {
@@ -48806,7 +48808,113 @@ section('464. jj 30.11 (278): two guns never on one bay; the yard shows the leve
   }
   /* ── B13: the Phoenix gunship's and raider's cups and keel */
   ok(fs.existsSync(path.join(__dirname, '..', 'tools', 'phoenix_fix', 'fix_top_bottom.py')), 'the tool that mended them is kept');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.278), 'version 0.278');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.278), 'version 0.278 (or later)');
+})();
+
+// ============================================================
+section('465. jj 30.11 10:00 (279): a smarter enemy; a level-I tablet fills its cell; a passer-by hears the panel only; the berth heard; her face for her name; stars through the roof; HIS FILE whole; the weapon\'s rim; the prison\'s hangar its own length; feet at their pace; a dead man\'s weapon kept');
+// ============================================================
+(function testUpdate279() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Ship, CombatManager, CrewMember, CrewArt, CrewLayers, CREW_WOMEN, UI, DockArt, Save } = sb;
+  /* ── A SMARTER ENEMY */
+  {
+    Save.load(); const raw = Save.getRaw(), prevRun = raw.run; raw.run = { ...(raw.run ?? {}), sector: 2 };
+    const CM = CombatManager, player = new Ship(['hauler', 'scout', 'frigate'].find(k => new Ship(k, true, 0, 0).rooms.some(r => r.type === 'shields')) ?? 'scout', true, 0, 0), enemy = new Ship('scout', false, 700, 0);
+    player._allocateDefaultPower(); enemy._allocateDefaultPower();
+    CM.begin(player, enemy, 'normal');
+    ok(CM._smartOn(), 'normal, past sector 1: the smart captain');
+    let bars = 2; Object.defineProperty(player, 'shieldBars', { get: () => bars, configurable: true });
+    const W = (type) => ({ def: { type } });
+    const sh = player.rooms.find(r => r.type === 'shields'), gun = player.rooms.find(r => r.type === 'weapons');
+    ok(CM._smartRoom(W('laser'), player) === sh, 'a laser, our shields up: at the shields');
+    ok(CM._smartRoom(W('missile'), player) === gun, 'a missile goes through them: at our guns');
+    ok(CM._smartRoom(W('beam'), player) === null, 'a beam waits for the shields to drop (the old target)');
+    bars = 0;
+    ok(CM._smartRoom(W('laser'), player) === gun && CM._smartRoom(W('beam'), player) === gun, 'shields down: lasers and beams at our guns');
+    gun.system.damagedLevels = gun.system.level;
+    ok(CM._smartRoom(W('missile'), player)?.type === 'piloting', 'our guns wrecked: not shot again — the helm');
+    gun.system.damagedLevels = 0; bars = 2;
+    const a = { def: { type: 'laser' }, armed: true, charge: 1, power: 1 }, b = { def: { type: 'laser' }, armed: false, charge: 0.7, power: 1 };
+    const keep = enemy.weapons; enemy.weapons = [a, b];
+    CM._volleyT = 0; CM._lastDt = 0.1;
+    ok(CM._holdForVolley(a, 0, enemy, player) === true, 'a ready laser waits for the other, nearly charged');
+    let n = 1; while (n < 100 && CM._holdForVolley(a, 0, enemy, player)) n++;
+    ok(n > 10 && n * 0.1 <= CM.VOLLEY_WAIT + 0.2, `but not longer than ${CM.VOLLEY_WAIT} s (${(n * 0.1).toFixed(1)} s)`);
+    bars = 0; CM._volleyT = 0;
+    ok(CM._holdForVolley(a, 0, enemy, player) === false, 'shields down: no waiting');
+    enemy.weapons = keep; CM.end(); CM.state = 'idle';
+    raw.run = { ...(raw.run ?? {}), sector: 1 };
+    ok(!CM._smartOn(), 'sector 1: the spread fire stays (no smart captain)');
+    raw.run = prevRun;
+  }
+  /* ── B17: a level-I tablet fills its square cell */
+  ok(/if \(\/\^item_tablet_\/\.test\(name\) && Math\.abs\(w - h\) <= Math\.max\(w, h\) \* 0\.25/.test(read('js/renderer.js')), 'a tablet in a square cell: its emblem as big as the cell');
+  /* ── DOORS: a passer-by hears the panel, a click the chime */
+  {
+    const A = sb.Audio, heard = [];
+    const om = A.sfx.doorMove, os = A.sfx.doorSlide;
+    A.sfx.doorMove = () => heard.push('chime'); A.sfx.doorSlide = () => heard.push('slide');
+    const sh = new Ship('scout', true, 0, 0), d = sh.doors.find(x => !x.isAirlock);
+    d.toggle(); ok(heard.join() === 'chime', 'a click: the chime');
+    heard.length = 0; d.requestPassage(0.05); d.update(0.05, [], true);
+    ok(heard.join() === 'slide', 'a man through a shut door: the panel only');
+    A.sfx.doorMove = om; A.sfx.doorSlide = os;
+  }
+  /* ── THE BERTH HEARD */
+  {
+    const A = sb.Audio, heard = [];
+    const names = ['bayDoors', 'shipThrust', 'gearMove', 'engineSpool'], old = {};
+    names.forEach(n => { old[n] = A.sfx[n]; A.sfx[n] = (x) => heard.push(n + ':' + x); });
+    DockArt.endSequence(); DockArt.arrive();
+    const t0 = 1000; DockArt.phase(t0);
+    for (let t = 0; t <= DockArt.SEQ_TOTAL + 0.1; t += 0.1) DockArt.phase(t0 + t);
+    ok(heard.join() === 'bayDoors:true,shipThrust:false,gearMove:true,engineSpool:false,bayDoors:false', `coming home: ${heard.join(' ')}`);
+    heard.length = 0; DockArt.depart(2000);
+    for (let t = 0; t <= DockArt.SEQ_TOTAL + 0.1; t += 0.1) DockArt.phase(2000 + t);
+    ok(heard.join() === 'bayDoors:true,engineSpool:true,gearMove:false,shipThrust:true,bayDoors:false', `leaving: ${heard.join(' ')}`);
+    DockArt.endSequence(); names.forEach(n => { A.sfx[n] = old[n]; });
+    ok(names.every(n => typeof A.sfx[n] === 'function'), 'the four sounds are there');
+  }
+  /* ── HER FACE FOR HER NAME */
+  {
+    let bad = 0;
+    for (let i = 0; i < 200; i++) {
+      const c = new CrewMember({ isPlayer: true, race: ['terra', 'aquarius', 'pegasus', 'phoenix'][i % 4] });
+      if (CrewLayers.traitsOf(CrewArt.seedOf(c), c.race).female !== CREW_WOMEN.has(c.name)) bad++;
+    }
+    ok(bad === 0, `200 hands: every woman's name on a woman's face, every man's on a man's (${bad} wrong)`);
+    const s1 = CrewArt.seedOf({ name: 'Cora', race: 'terra', faceSeed: 12345 });
+    ok(CrewArt.femaleSeed(s1) && CrewArt.seedOf({ name: 'Cora', race: 'terra', faceSeed: 12345 }) === s1, 'a saved face that disagreed is stepped to hers — the same way every time');
+    ok(CrewArt.wantsFemale({ name: 'Warden Okoye' }) === null, 'a name from elsewhere keeps its face');
+  }
+  /* ── STARS THROUGH THE ROOF */
+  ok(/const sky = _openSky\(A, HT\);/.test(read('js/stationhull.js')) && /function _openSky\(A, HT\)/.test(read('js/stationhull.js')), 'the open roof: its painted navy cut out, the stars in');
+  /* ── HIS FILE WHOLE: a fed man with a knife has his build and his stomach too */
+  {
+    const m = new CrewMember({ isPlayer: true, race: 'terra', weight: 50 }); m.sidearm = 'laser_knife'; m.hunger = 90;
+    const sp = UI.crewFileSpec(m), rows = sp.stats.map(r => r[0]);
+    ok(rows.includes('build') && rows.includes('stomach') && rows.includes('weapon'), `armed: ${rows.join(', ')}`);
+    ok(/well fed 90%/.test(sp.stats.find(r => r[0] === 'stomach')[1]), 'his stomach: well fed, his hands faster');
+  }
+  /* ── THE WEAPON'S RIM */
+  ok(/const rim = rimArt\(key, rar, img\);/.test(read('js/crewarms.js')) && /function rimArt\(key, rar, img\)/.test(read('js/crewarms.js')), 'the rarity a rim round the weapon, not a cloud over his suit');
+  /* ── THE PRISON: the hangar its own length, she berths under its airlock */
+  ok(/if \(!PORT_ART\.SHAFT\[art\.yard\] && _dock\.w > hw \+ 0\.5\)/.test(read('js/stationhull.js')), 'a bay wider than the hangar: she berths under its airlock');
+  /* ── FEET AT THEIR PACE */
+  ['js/stationhull.js', 'js/prisonview.js'].forEach(f => ok(/a\.update\(state === 'walk' \? dt \* k : dt\);/.test(read(f)) && /function walkRate\(key, state, x, dt\)/.test(read(f)), `${f}: the walk cycle at his pace`));
+  /* ── A DEAD MAN'S WEAPON */
+  {
+    const sh = new Ship('scout', true, 0, 0); Save.load();
+    const m = new CrewMember({ isPlayer: true, race: 'terra' }); sh.addCrew(m);
+    m.sidearm = 'laser_rifle'; m.sidearmRarity = 'gold'; m.dead = true; m.state = 'dead';
+    const r = sh._bagBody(m);
+    ok(r.ok && !m.sidearm && sh.cargo.items.some(i => /laser_rifle/.test(i.defKey)), 'bagged: his rifle goes into the hold, not into the bag');
+    ok(/const ours = \(e\.crew \?\? \[\]\)\.filter\(c => c && c\.isPlayer && !c\.isPet && c\.dead && !c\.bagged && !c\.ejected\);/.test(read('js/game.js')), 'one of ours who fell on their deck drifts out with her wreckage, his weapon on him');
+  }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.279), 'version 0.279');
 })();
 
 // ============================================================

@@ -442,10 +442,28 @@ const DockArt = (() => {
   const _eo = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
   const _ei = (x) => Math.pow(Math.max(0, Math.min(1, x)), 3);
   const _eio = (x) => { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  /* THE SOUNDS OF THE BERTH (update279, jj 30.11): each stage of the sequence cued once as it begins — the leaves, the
+     drive, the gear, the engines. `_seq.cued` keeps what has played. */
+  const CUES = {
+    arrive: [[0, 'bayDoors', true], [SEQ.HATCH, 'shipThrust', false], [SEQ.HATCH + SEQ.DESCEND, 'gearMove', true],
+             [SEQ.HATCH + SEQ.DESCEND + SEQ.GEAR, 'engineSpool', false], [SEQ.HATCH + SEQ.DESCEND + SEQ.GEAR + 0.05, 'bayDoors', false]],
+    depart: [[0, 'bayDoors', true], [SEQ.BRIDGE, 'engineSpool', true], [SEQ.BRIDGE + SEQ.SPOOL, 'gearMove', false],
+             [SEQ.BRIDGE + SEQ.SPOOL + SEQ.GEAR, 'shipThrust', true], [SEQ.BRIDGE + SEQ.SPOOL + SEQ.GEAR + SEQ.DESCEND, 'bayDoors', false]],
+  };
+  function _cue(now) {
+    const list = CUES[_seq?.kind]; if (!list) return;
+    const t = now - _seq.t0; _seq.cued = _seq.cued ?? 0;
+    while (_seq.cued < list.length && t >= list[_seq.cued][0]) {
+      const [at, name, arg] = list[_seq.cued++];
+      if (t - at < 0.5 && typeof Audio !== 'undefined') Audio.sfx?.[name]?.(arg);          // a late frame does not replay the past
+    }
+  }
+  function cuesOf(kind) { return (CUES[kind] ?? []).map(c => [...c]); }
   function phase(now = _clock()) {
     if (_arrivePending) { _seq = { kind: 'arrive', t0: now }; _arrivePending = false; }
     const still = { lift: 0, gear: 1, engines: false, bridge: 1, hatch: 0, fly: 0, hover: 0, kind: null };
     if (!_seq) return still;
+    _cue(now);
     let t = now - _seq.t0;
     const P = (fly, gear, engines, bridge, hatch, kind) => {
       const hover = SEQ.HOVER * (1 - gear);
@@ -812,7 +830,7 @@ const DockArt = (() => {
      first, then the window of the contract, then the hold if the shelf is short — and LAUNCH lifts
      off in it. The suites written before it skip it (tests/harness.js). */
   const HOME_SEQ = { on: true };
-  return { draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
+  return { draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, cuesOf, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
 })();
 
 if (typeof window !== 'undefined') window.DockArt = DockArt;

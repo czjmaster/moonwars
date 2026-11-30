@@ -5643,6 +5643,23 @@ const Renderer = (() => {
     if (typeof Assets === 'undefined' || !Assets.source || Assets.source(name) !== 'file') return false;
     const img = Assets.get(name);
     if (!img || !img.width || w <= 2 || h <= 2) return false;
+    /* A LEVEL-I TABLET FILLS ITS CELL (update279, B17 — jj 30.11: „2 kratki tak jak polecasz" = option 2: one cell,
+       a bigger, clearer picture). The tablet is drawn as a 2:1 bar for every level, so in its one square cell it was
+       a strip a third of the cell high. In a square slot it shows its middle — the emblem — as big as the cell,
+       framed in a dark line. */
+    if (/^item_tablet_/.test(name) && Math.abs(w - h) <= Math.max(w, h) * 0.25 && img.width > img.height * 1.3) {
+      const sq = img.height, sx = (img.width - sq) / 2, side = Math.min(w, h);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      if (opts.dim) ctx.globalAlpha *= 0.5;
+      const x0 = Math.round(x + (w - side) / 2), y0 = Math.round(y + (h - side) / 2);
+      ctx.beginPath(); ctx.roundRect?.(x0, y0, side, side, Math.max(2, side * 0.12)) ?? ctx.rect(x0, y0, side, side); ctx.save(); ctx.clip();
+      ctx.drawImage(img, sx, 0, sq, sq, x0, y0, side, side);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(5,7,12,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.restore();
+      return true;
+    }
     // a picture lying the other way to its cells is turned (update202: a tall
     // cooler crate packed on its side was a sliver in a wide slot)
     const turn = (h > w * 1.2 && img.width > img.height * 1.2) || (w > h * 1.2 && img.height > img.width * 1.2);

@@ -247,7 +247,7 @@ class Door {
        chimes as it opens and again as it shuts behind him — the same chime as a click on it. A door left open is
        silent; a click already chimes in toggle(). */
     if (hear && !this.breached && this.mode === 'closed' && this._lastTarget != null && target !== this._lastTarget) {
-      Audio.sfx.doorMove?.(target === 1);
+      Audio.sfx.doorSlide?.(target === 1);                 // the panel only — the chime is for a click (update279)
     }
     this._lastTarget = target;
     if (this.breached) {
@@ -3616,10 +3616,19 @@ class Ship {
        safely in the hold — and charge the venting karma for it. */
     body.bagged = true;
     this.crew = this.crew.filter(c => c !== body);
+    const armNote = this._stowSidearmOf(body);
     if (this.isPlayer && typeof UI !== 'undefined') {
-      UI.notify(`${body.name} is bagged and stowed. He comes home.`, 'good');
+      UI.notify(`${body.name} is bagged and stowed. He comes home.${armNote}`, 'good');
     }
     return { ok: true, message: `${body.name} bagged.` };
+  }
+
+  /** HIS WEAPON DOES NOT GO WITH THE BODY (update279): bagged or sent out of the airlock, the man's sidearm is taken off
+   *  him first and put in the hold, if it has room. Returns a note for the message ('' when he had none). */
+  _stowSidearmOf(body) {
+    if (!body?.sidearm || typeof CrewArms === 'undefined' || !this.cargo) return '';
+    const r = CrewArms.disarmToGrid(this.cargo, body);
+    return r.ok ? ' His weapon is in the hold.' : ' No room in the hold for his weapon — it goes with him.';
   }
 
   /** Is there anywhere to actually put a corpse right now?
@@ -3987,6 +3996,7 @@ class Ship {
               // Arrived with the body: crack the hatch and wait a beat.
               air.mode = 'open'; air.open = true;
             } else {
+              if (this.isPlayer && body.isPlayer) { const n = this._stowSidearmOf(body); if (n && typeof UI !== 'undefined') UI.notify(`${body.name}:${n}`, 'info'); }
               body.ejected = true;
               body.carriedBy = null; c.carrying = null;
               /* AND SHUT IT BEHIND HIM. Only the hatch this order

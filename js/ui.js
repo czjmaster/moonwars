@@ -1932,7 +1932,8 @@ const UI = (() => {
     /* the build — not a cat, not a robot (update260) */
     if (!crew.isPet && !crew.isRobot && typeof WEIGHT !== 'undefined' && Number.isFinite(crew.weight)) {
       const b = crew.build(), w = Math.round(crew.weight);
-      if (b !== 'average') {
+      if (b === 'average') stats.push(['build', `[*]average[/] (${w}) — no change`]);     // always there (update279)
+      else {
         const W = WEIGHT, g = (k) => W[k][b];
         const fx = b === 'heavy'
           ? [`[-]${pct(g('PACE'))}% slower on foot[/]`, `[+]${pct(g('ZERO_G'))}% more way adrift[/]`, `[+]knocked down ${pct(g('KNOCK'))}% shorter[/]`, `[!]eats ${pct(g('APPETITE'))}% more[/]`]
@@ -1950,7 +1951,17 @@ const UI = (() => {
     if (crew.infected) how.push('[-]{plague:corpse plague}[/] — the medbay at level 3 cures it');
     if (crew.virus) how.push('[-]{plague:spider virus}[/] — the medbay at level 5, or antiviral serum');
     if (crew.frozen) how.push('[!]frozen in carbonite[/]');
-    if (typeof HUNGER !== 'undefined' && !crew.isRobot) {
+    /* HIS STOMACH, ALWAYS (update279, jj 30.11: „his file jest ok, ale jak jest broń, to jest info tylko o broni, nie ma
+       reszty o głodzie itd."): the file showed hunger only once he was hungry — a fed man with a knife had nothing but
+       the knife. Now every man has his build and his stomach in it: how full, and what that does to his hands. */
+    if (typeof HUNGER !== 'undefined' && !crew.isRobot && !crew.isPet && Number.isFinite(crew.hunger)) {
+      const H = HUNGER, n = Math.round(crew.hunger), E = H.EFFORT, eff = (k) => Math.round((E[k] - 1) * 100);
+      const row = crew.hunger <= H.STARVING ? `[-]{food:starving ${n}%}[/] — losing HP and weight, hands ${eff('starving')}%`
+                : crew.hunger < H.HUNGRY   ? `[!]{food:hungry ${n}%}[/] — losing weight, hands ${eff('hungry')}%`
+                : crew.hunger > H.FED      ? `[+]{food:well fed ${n}%}[/] — hands +${eff('fed')}%`
+                :                            `{food:fed ${n}%} — hands as usual`;
+      stats.push(['stomach', row]);
+    } else if (typeof HUNGER !== 'undefined' && !crew.isRobot) {
       if (crew.hunger <= HUNGER.STARVING) how.push('[-]{food:starving}[/] — losing HP and weight');
       else if (crew.hunger < HUNGER.HUNGRY) how.push('[!]{food:hungry}[/] — losing weight');
     }
@@ -1964,7 +1975,7 @@ const UI = (() => {
       const what = arm.kind === 'ranged' ? `${CrewArms.ammo(crew)}/${arm.ammo} shots` : `{dmg:×${(arm.mult * (R?.mult ?? 1)).toFixed(2)}} in a brawl`;
       stats.push(['weapon', `{${rar}:${lab}} · ${what}`]);
     }
-    if (!stats.length) return null;                                   // an average man, fed and well: nothing to add
+    if (!stats.length) return null;                                   // a cat with nothing to tell
     return { title: crew.isPet ? 'HIS NATURE' : 'HIS FILE', col: '#4db8ff', icon: crew.isPet ? null : 'fight', w: 240, stats };
   }
   const W_DIET_NOTE = { metal: '[+]slims him[/]', jadeite: 'no weight', silver: 'no weight', gold: '[!]fattens him while fed[/]', helium: 'no weight' };

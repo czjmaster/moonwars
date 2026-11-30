@@ -131,6 +131,11 @@ const StationScene = (() => {
     if (p <= 0.001) ctx.drawImage(A.closed, dx, dy, dw, dh);
     else {
       ctx.drawImage(A.open, dx, dy, dw, dh);
+      /* THE STARS THROUGH THE ROOF (update279, jj 30.11: „jak hangar się otwiera, to jest tam grafika background i słabo
+         to wygląda — w tym miejscu powinno być to wycięte i gwiazdy powinny być"): the open picture has the opening
+         painted flat navy; that fill is cut out of it and the sky with its stars shows instead (`_openSky`, once a set). */
+      const sky = _openSky(A, HT);
+      if (sky) ctx.drawImage(sky, dx + HT.x0 * kx, dy, (HT.x1 - HT.x0) * kx, HT.bot * ky);
       if (p < 0.999) [[HT.x0, HT.mid, -1], [HT.mid, HT.x1, 1]].forEach(([a, b, dir]) => {
         const x = dx + a * kx, w = (b - a) * kx, h = HT.bot * ky;
         ctx.save(); ctx.beginPath(); ctx.rect(x, dy, w, h); ctx.clip();
@@ -148,6 +153,34 @@ const StationScene = (() => {
     });
     _hatchDrawn = { p, x0: dx + HT.x0 * kx, x1: dx + HT.x1 * kx, mid: dx + HT.mid * kx, bot: dy + HT.bot * ky, moving };
     return _hatchDrawn;
+  }
+
+  /** The opening of a set's open picture with its painted navy taken out and a starry sky put in (update279). The fill
+   *  is a dark, blue-leaning, flat colour; anything brighter (the frame, a lamp, a pipe) is kept. null = no canvas. */
+  const _skies = new Map();
+  function _openSky(A, HT) {
+    if (!A?.open || typeof document === 'undefined') return null;
+    if (_skies.has(A.yard)) return _skies.get(A.yard);
+    let c = null;
+    try {
+      const w = HT.x1 - HT.x0, h = HT.bot;
+      c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(A.open, HT.x0, 0, w, h, 0, 0, w, h);
+      const im = g.getImageData(0, 0, w, h), d = im?.data;
+      if (!d || d.length < w * h * 4) throw new Error('no pixels');
+      let seed = 1234567;
+      const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const o = (y * w + x) * 4, r = d[o], gg = d[o + 1], b = d[o + 2];
+        if (r + gg + b > 75 || b < r) continue;                           // not the fill
+        const k = rnd(), st = k < 0.0035 ? 150 + 100 * rnd() : 0;
+        d[o] = st || 4; d[o + 1] = st ? st + 5 : 5; d[o + 2] = st ? Math.min(255, st + 25) : 12 + Math.round(6 * y / h);
+      }
+      g.putImageData(im, 0, 0);
+    } catch (e) { c = null; }
+    _skies.set(A.yard, c);
+    return c;
   }
 
   /* SHE COMES IN THROUGH THE ROOF (update214): while she flies, nothing of her shows over the
@@ -225,7 +258,17 @@ const StationScene = (() => {
     const sArt = _box(_st);
     _dock = { x: 0, y: 0, w: Math.round(Math.min(_st._B.x - 16, sArt.x - 4)), h: wh };
     // our ship in the bay: the jet bridge's room past her bow, her rooms a little above the middle
-    const cx = _dock.w / 2 - 40 + (typeof DockArt !== 'undefined' ? DockArt.shiftFor(sk, _dock, _dock.w / 2 - 40) : 0);
+    let cx = _dock.w / 2 - 40 + (typeof DockArt !== 'undefined' ? DockArt.shiftFor(sk, _dock, _dock.w / 2 - 40) : 0);
+    /* A BAY WIDER THAN THE HANGAR (the prison's low window, update279, jj 30.11: „więzienie — hangar się rozjechał, za
+       długi jest, i samolot źle ląduje, nie nad otwartym hangarem"): the hangar stands at the tower, at its own width,
+       and she berths where she would in it at a port — under its roof airlock — not in the middle of the whole bay. */
+    if (art) {
+      const H = PORT_ART.HANGAR, sx = Math.min(s * PORT_ART.MAX_STRETCH, Math.max(s, _dock.w / H.w)), hw = H.w * sx;
+      if (!PORT_ART.SHAFT[art.yard] && _dock.w > hw + 0.5) {
+        const hx = _dock.w - hw, sub = { x: 0, y: 0, w: Math.round(hw), h: wh };
+        cx = hx + hw / 2 - 40 + (typeof DockArt !== 'undefined' ? DockArt.shiftFor(sk, sub, hw / 2 - 40) : 0);
+      }
+    }
     const rx = Math.round(cx - orr.w / 2);
     // on the hangar's deck (update206): her keel her gear's drop over the floor
     const ry = Math.round(art ? feet - drop - keelOff : wh * 0.46 - orr.h / 2);
@@ -242,10 +285,25 @@ const StationScene = (() => {
     return (STATION_HULLS.STALL_ROOMS[key] ?? []).map(id => _st.getRoomById(id)).filter(Boolean);
   }
 
+  const _lastX = new Map();
+  /** How fast his walk cycle runs: his pace over a deck walker's (60 px/s), 0.2…1.2; 0 when he stood still this frame. */
+  function walkRate(key, state, x, dt) {
+    const last = _lastX.get(key); _lastX.set(key, x);
+    if (state !== 'walk') return 1;
+    if (last == null || !(dt > 0)) return 1;
+    const v = Math.abs(x - last) / dt;
+    return v < 0.5 ? 0 : Math.max(0.2, Math.min(1.2, v / 60));
+  }
   function _man(ctx, key, rec, state, x, y, dir, dt) {
+    /* HIS FEET AT HIS PACE (update279, jj 30.11: „załoganci w więzieniu i stacjach często — niektóre postacie chodzą w
+       miejscu"): the walk cycle is drawn for a man on deck (~60 px/s); these stroll at 9–18 px/s, so the legs went
+       four times faster than the ground under them — walking on the spot. The cycle now runs at the pace he really
+       goes (`walkRate`), and a 'walk' that does not move at all is a man standing. */
+    const k = walkRate(key, state, x, dt);
+    if (state === 'walk' && k === 0) state = 'idle';
     let a = _anims.get(key);
     if (!a || a.crewState !== state) { a = CrewArt.anim(state, rec); _anims.set(key, a); }
-    a.update(dt);
+    a.update(state === 'walk' ? dt * k : dt);
     ctx.save(); if (dir < 0) { ctx.scale(-1, 1); ctx.translate(-x * 2, 0); } a.draw(ctx, x, y, 32, 32); ctx.restore();
   }
   const rec = (name, race, suit, bare = false) => ({ name, race, bare, suitColor: () => suit });
@@ -307,8 +365,10 @@ const StationScene = (() => {
        go on to the left — the middle of the picture, repeated — never a black gap (its roof shut:
        the airlock is the one over her) */
     if (hx > 0.5) {
-      const img = A.closed, s0 = H.w * 0.18, s1 = H.w * 0.62, sw = (s1 - s0) * sx;
-      for (let x = hx; x > 0; x -= sw - 1) ctx.drawImage(img, s0, 0, s1 - s0, H.h, x - sw, head, sw, H.h * s);
+      /* …not any more (update279): the hangar is its own length; past its left wall is the moon — the sky and the apron's
+         deck, as past the tower on the right */
+      _sky(ctx, 0, 0, hx + 2, ay + 2, 11);
+      for (let x = hx - aw + 1; x > -aw; x -= aw - 1) ctx.drawImage(A.apron, x, ay, aw, P.h * s);
     }
     ctx.restore();
     ctx.imageSmoothingEnabled = was;

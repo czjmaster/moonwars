@@ -469,6 +469,50 @@ const Audio = (() => {
                attack: 0.08, release: 0.2, when: t + 0.03 });
     },
 
+    /** THE PANEL ALONE (update279, jj 30.11: „jak załogant idzie przez zamknięte drzwi, to sound tylko open and close
+     *  door, bez pykania — pykanie tylko jak klikasz lub rozkaz dajesz"): the soft slide of doorMove without its chime,
+     *  a little thud at the end of its travel. */
+    doorSlide(opening = true) {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      _noise({ duration: 0.42, gain: 0.04, filter: 'lowpass', freq: opening ? 450 : 900, freqEnd: opening ? 1100 : 350, Q: 0.9,
+               attack: 0.06, release: 0.22 });
+      _tone({ freq: opening ? 95 : 80, type: 'sine', duration: 0.12, gain: 0.05, attack: 0.005, release: 0.1, when: t + 0.36 });
+    },
+
+    /* ── THE BERTH (update279, jj 30.11: „odgłos lądowania statku przy animacji startu i lądowania, plus odsuwanie wrót
+       do hangaru też sound"). Four sounds, cued by DockArt's sequence as each stage begins. */
+    /** The roof leaves sliding into the walls (or out of them): a heavy rumble on its track, a clank at the end. */
+    bayDoors(opening = true) {
+      if (!ctx) return;
+      const t = ctx.currentTime, len = 1.0;
+      _noise({ duration: len, gain: 0.07, filter: 'lowpass', freq: opening ? 180 : 260, freqEnd: opening ? 320 : 150, Q: 1.2, attack: 0.15, release: 0.3 });
+      _tone({ freq: 46, type: 'sawtooth', duration: len, gain: 0.035, attack: 0.15, release: 0.3 });
+      _tone({ freq: 70, type: 'square', duration: 0.12, gain: 0.05, attack: 0.003, release: 0.1, when: t + len - 0.05 });
+      _noise({ duration: 0.14, gain: 0.06, filter: 'bandpass', freq: 900, Q: 2, attack: 0.002, release: 0.1, when: t + len - 0.05 });
+    },
+    /** Her drive bringing her down through the roof (descend) or lifting her out of it (climb). */
+    shipThrust(climb = false) {
+      if (!ctx) return;
+      const len = climb ? 2.3 : 2.2;
+      _noise({ duration: len, gain: 0.08, filter: 'lowpass', freq: climb ? 300 : 700, freqEnd: climb ? 1200 : 220, Q: 0.8, attack: climb ? 0.3 : 0.05, release: 0.5 });
+      _tone({ freq: climb ? 70 : 120, freqEnd: climb ? 160 : 55, type: 'sawtooth', duration: len, gain: 0.04, attack: 0.2, release: 0.5 });
+    },
+    /** The gear: the hydraulics' hiss and the feet taking her weight (down), or locking up (in). */
+    gearMove(down = true) {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      _noise({ duration: 0.9, gain: 0.04, filter: 'highpass', freq: 1800, attack: 0.05, release: 0.3 });
+      _tone({ freq: down ? 140 : 110, freqEnd: down ? 90 : 160, type: 'triangle', duration: 0.9, gain: 0.035, attack: 0.05, release: 0.2 });
+      _tone({ freq: down ? 55 : 80, type: 'sine', duration: 0.25, gain: 0.12, attack: 0.004, release: 0.2, when: t + 1.1 });   // the thump
+    },
+    /** The engines winding down after she settles, or spooling up before she lifts. */
+    engineSpool(up = false) {
+      if (!ctx) return;
+      _tone({ freq: up ? 90 : 260, freqEnd: up ? 260 : 70, type: 'sawtooth', duration: 0.8, gain: 0.04, attack: 0.05, release: 0.3 });
+      _noise({ duration: 0.8, gain: 0.04, filter: 'lowpass', freq: up ? 300 : 800, freqEnd: up ? 900 : 200, attack: 0.05, release: 0.3 });
+    },
+
     /** A lift cabin settling at its floor (update172) — a soft clunk,
      *  quiet, and not more than a few a second however many lifts run. */
     liftStop() {

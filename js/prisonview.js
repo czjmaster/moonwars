@@ -186,10 +186,25 @@ const PrisonView = (() => {
   const _dockRect = () => ({ x: 0, y: WIN.y, w: Math.round((_block?._B?.x ?? 700)) - 14, h: WIN.h });
 
   /** One of the block's people this frame: a frame of his state, at his place. */
+  const _lastX = new Map();
+  /** How fast his walk cycle runs: his pace over a deck walker's (60 px/s), 0.2…1.2; 0 when he stood still this frame. */
+  function walkRate(key, state, x, dt) {
+    const last = _lastX.get(key); _lastX.set(key, x);
+    if (state !== 'walk') return 1;
+    if (last == null || !(dt > 0)) return 1;
+    const v = Math.abs(x - last) / dt;
+    return v < 0.5 ? 0 : Math.max(0.2, Math.min(1.2, v / 60));
+  }
   function _man(key, rec, state, x, y, dir, dt) {
+    /* HIS FEET AT HIS PACE (update279, jj 30.11: „załoganci w więzieniu i stacjach często — niektóre postacie chodzą w
+       miejscu"): the walk cycle is drawn for a man on deck (~60 px/s); these stroll at 9–18 px/s, so the legs went
+       four times faster than the ground under them — walking on the spot. The cycle now runs at the pace he really
+       goes (`walkRate`), and a 'walk' that does not move at all is a man standing. */
+    const k = walkRate(key, state, x, dt);
+    if (state === 'walk' && k === 0) state = 'idle';
     let a = _anims.get(key);
     if (!a || a.crewState !== state) { a = CrewArt.anim(state, rec); _anims.set(key, a); }
-    a.update(dt);
+    a.update(state === 'walk' ? dt * k : dt);
     ctx.save(); if (dir < 0) { ctx.scale(-1, 1); ctx.translate(-x * 2, 0); } a.draw(ctx, x, y, 32, 32); ctx.restore();
   }
   const rec = (name, race, suit, bare = false) => ({ name, race, bare, suitColor: () => suit });

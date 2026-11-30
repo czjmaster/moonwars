@@ -162,6 +162,7 @@ class Combat {
     this._enemyEscapeT      = 0;
     this.ENEMY_ESCAPE_TIME  = 11.0;
     this.BURN_GONE          = 1.6;    // update268: s of a lit FULL BURN before they are gone (update278: 3 → 1,6 — jj: „z opóźnieniem")
+    this.VOLLEY_WAIT        = 2.5;    // update279: s a ready gun waits for the others to fire together
     this.JUMP_OUT           = 0.9;    // update278: s of her jumping out — the hull streaks away and is gone
     this._jumpOutT          = null;
     this._escapeNotice      = false; // one-shot flag for the game layer
@@ -625,6 +626,39 @@ class Combat {
     return Math.round(60 * b * b + (j == null ? (b ? 0 : 0) : 60 + 1500 * j * j * j));
   }
 
+  /* ══ A SMARTER ENEMY (update279, jj 30.11: „zrób przeciwnika mądrzejszym" — and before: „przeciwnik słabo reaguje")
+     Three things a captain does and theirs did not. On `normal` and up, never in sector 1's spread fire:
+       · EACH GUN AT WHAT IT IS FOR (`_smartRoom`): a missile or a torpedo goes through the shields — it goes at our guns
+         (the module running the most power), our helm when the guns are out; an ion at our shields; a laser at our
+         shields while they hold a bar, at our guns when they are down; a beam (which a shield stops) at our guns or our
+         air only once the shields are down. A module already wrecked is not shot at again.
+       · A VOLLEY (`_holdForVolley`): with our shields up, a gun that is ready waits — up to VOLLEY_WAIT s — for the
+         other shield-breakers that are nearly charged, so they land together and get through.
+       · `_aiTargetRoom` itself moves off a module that is already wrecked. */
+  _smartOn() { return (this._ai?.targetRandom ?? 1) < 0.5 && !this.scatterFire?.(); }
+  _wrecked(room) { const sy = room?.system; return !!sy && (sy.workingLevels ?? 1) <= 0; }
+  _smartRoom(w, player) {
+    if (!this._smartOn() || !player) return null;
+    const type = w?.def?.type ?? 'laser', R = (t) => player.rooms.filter(r => r.type === t && !this._wrecked(r));
+    const bars = player.shieldBars ?? 0;
+    const guns = R('weapons').sort((a, b) => (b.system?.effectivePower?.() ?? 0) - (a.system?.effectivePower?.() ?? 0));
+    const pick = (...lists) => { for (const l of lists) if (l.length) return l[0]; return null; };
+    if (type === 'missile' || type === 'torpedo') return pick(guns, R('piloting'), R('shields'), R('oxygen'));
+    if (type === 'ion') return bars > 0 ? pick(R('shields')) : pick(guns, R('piloting'));
+    if (type === 'beam') return bars > 0 ? null : pick(guns, R('oxygen'), R('piloting'));
+    return bars > 0 ? pick(R('shields'), guns) : pick(guns, R('piloting'), R('oxygen'), R('reactor'));
+  }
+  _holdForVolley(w, i, enemy, player) {
+    if (!this._smartOn() || !(player?.shieldBars > 0)) { this._volleyT = 0; return false; }
+    const breaks = (x) => x && ['laser', 'cannon', 'flak', 'ion'].includes(x.def?.type);
+    if (!breaks(w)) return false;
+    const soon = enemy.weapons.some((o, j) => j !== i && breaks(o) && !o.armed && (o.charge ?? 0) >= 0.55 && (o.power ?? 1) > 0);
+    if (!soon) { this._volleyT = 0; return false; }
+    this._volleyT = (this._volleyT ?? 0) + (this._lastDt ?? 0.016);
+    if (this._volleyT >= (this.VOLLEY_WAIT ?? 2.5)) { this._volleyT = 0; return false; }
+    return true;
+  }
+
   /** How many levels of OUR drive their beam holds right now (update231):
    *  `holdPerLevel` (2) for each of its working, powered levels; 0 when it
    *  is broken, dark, or not there. */
@@ -848,8 +882,9 @@ class Combat {
     // …and puts back the units it lost to anything but heat (update127).
     enemy.rePowerAI?.(dt);
 
-    // Pick target room (change occasionally)
-    if (!this._aiTargetRoom || Math.random() < 0.005) {
+    this._lastDt = dt;
+    // Pick target room (change occasionally) — and off a module already wrecked (update279)
+    if (!this._aiTargetRoom || Math.random() < 0.005 || (this._smartOn() && this._wrecked(this._aiTargetRoom))) {
       if (Math.random() < this._ai.targetRandom) {
         this._aiTargetRoom = Utils.pick(player.rooms);
       } else {
@@ -874,6 +909,7 @@ class Combat {
 
       this._aiFireTimers[i] = (this._aiFireTimers[i] ?? 0) + dt;
       if (this._aiFireTimers[i] < this._ai.fireDelay) return;
+      if (this._holdForVolley(w, i, enemy, player)) return;          // the others are nearly ready (update279)
       this._aiFireTimers[i] = 0;
 
       // Their guns leave their barrels too (update80) — the same
@@ -885,8 +921,9 @@ class Combat {
       /* …AND AT OUR FIGHTER, while she is out (update252): now and then a shot goes at one of her modules */
       const atF = (typeof Fighters !== 'undefined' && w.def?.type !== 'beam'
                    && Fighters.hangars(player).some(s => s._fighter?.state === 'out') && Math.random() < FIGHTER.AI_AIM) ? Fighters.aimFor(player) : null;
-      const toX   = atF ? atF.cx : this._aiTargetRoom.cx;
-      const toY   = atF ? atF.cy : this._aiTargetRoom.cy;
+      const aim   = atF ? null : (this._smartRoom(w, player) ?? this._aiTargetRoom);
+      const toX   = atF ? atF.cx : aim.cx;
+      const toY   = atF ? atF.cy : aim.cy;
 
       const projs = w.fire(fromX, fromY, toX, toY, false);
       if (atF) projs.forEach(p => { p.atFighter = atF; });

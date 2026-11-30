@@ -374,9 +374,8 @@ const CrewArms = (() => {
     }
     ctx.save();
     if (man._facing === -1) { ctx.scale(-1, 1); ctx.translate(-man.x * 2, 0); }
-    if (h.pose === 'slung') paintSlung(ctx, key, h.x, h.y);
-    else if (!drawHeldArt(ctx, key, rarityOf(man), h)) paintHeld(ctx, key, h.x, h.y, h.down, 0.3);
-    paintRarity(ctx, rarityOf(man), h, key);
+    if (h.pose === 'slung') { paintSlung(ctx, key, h.x, h.y); paintRarity(ctx, rarityOf(man), h, key); }
+    else if (!drawHeldArt(ctx, key, rarityOf(man), h)) { paintHeld(ctx, key, h.x, h.y, h.down, 0.3); paintRarity(ctx, rarityOf(man), h, key); }
     ctx.restore();
   }
 
@@ -400,9 +399,52 @@ const CrewArms = (() => {
     g.translate(h.x, h.y);
     g.rotate(A.ang + (h.down ? A.downAng : 0));
     g.scale(A.flip ? -k : k, k);
-    g.drawImage(img, -img.width * A.grip[0], -img.height * A.grip[1], img.width, img.height);   // his hand on the grip, mirrored or not
+    const ox = -img.width * A.grip[0], oy = -img.height * A.grip[1];
+    /* ITS RARITY ON ITS OWN EDGE (update279, jj 30.11: „animacja broni, jak ma załogant, miesza się z kolorem
+       załoganta — trzeba coś innego wymyślić"): the soft cloud of the rarity's colour lay over his suit and the two
+       colours ran together. Now the weapon alone is drawn round with a thin, dark-backed rim of its colour (a dark
+       line first, then the colour, pulsing a little) — the suit under it is untouched. */
+    const rim = rimArt(key, rar, img);
+    if (rim) {
+      const d = 1 / k, t = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+      g.globalAlpha = 0.85;
+      dirs.forEach(([x, y]) => g.drawImage(rim.dark, ox + x * d * 2, oy + y * d * 2, img.width, img.height));
+      g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3);
+      dirs.forEach(([x, y]) => g.drawImage(rim.col, ox + x * d, oy + y * d, img.width, img.height));
+      g.globalAlpha = 1;
+    }
+    g.drawImage(img, ox, oy, img.width, img.height);   // his hand on the grip, mirrored or not
+    if (rim && rarityKey(rar) === 'helium') {                                     // and Helium still crackles, on the weapon
+      const t = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+      for (let i = 0; i < 2; i++) {
+        const ph = t * 7 + i * 2.6; if (Math.sin(ph * 1.7) < 0.3) continue;
+        const sx = ox + img.width * (0.25 + 0.5 * ((Math.cos(ph) + 1) / 2)), sy = oy + img.height * (0.3 + 0.4 * ((Math.sin(ph * 1.3) + 1) / 2));
+        g.fillStyle = '#f0d8ff'; g.fillRect(sx - 1 / k, sy - 1 / k, 2 / k, 2 / k);
+      }
+    }
     g.restore();
     return true;
+  }
+  /** The weapon's silhouette in its rarity's colour, and in near-black — the rim (update279). null for Metal. */
+  const _rims = new Map();
+  function rimArt(key, rar, img) {
+    const r = rarityKey(rar);
+    if (r === 'metal' || typeof document === 'undefined') return null;
+    const id = `${key}|${r}`;
+    if (_rims.has(id)) return _rims.get(id);
+    let out = null;
+    try {
+      const mk = (col) => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+        return c;
+      };
+      out = { col: mk(CREW_RARITY[r].col), dark: mk('#05070c') };
+    } catch (e) { out = null; }
+    _rims.set(id, out);
+    return out;
   }
 
   /* ── WHAT IT IS MADE OF, SEEN (update180, jj 30.10: "rarity widoczne już
@@ -418,7 +460,15 @@ const CrewArms = (() => {
     const cx = h.pose === 'slung' ? h.x : h.x + (h.down ? 1 : len / 2), cy = h.pose === 'slung' ? h.y - 5 : h.y + (h.down ? 4 : 0);
     const R = len * 0.9 + 3;
     g.save();
-    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+    if (h.pose === 'slung' || h.gem) {
+      /* at his hip (update279): a small gem of its colour on a dark edge, not a cloud over his suit */
+      const gy = cy + 2, sz = 2.5;
+      g.fillStyle = '#05070c'; g.beginPath(); g.moveTo(cx, gy - sz - 1.2); g.lineTo(cx + sz + 1.2, gy); g.lineTo(cx, gy + sz + 1.2); g.lineTo(cx - sz - 1.2, gy); g.closePath(); g.fill();
+      g.fillStyle = col; g.beginPath(); g.moveTo(cx, gy - sz); g.lineTo(cx + sz, gy); g.lineTo(cx, gy + sz); g.lineTo(cx - sz, gy); g.closePath(); g.fill();
+      g.restore();
+      return true;
+    }
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.7);
     gr.addColorStop(0, Utils.rgba ? Utils.rgba(col, a) : col); gr.addColorStop(1, Utils.rgba ? Utils.rgba(col, 0) : 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(cx - R, cy - R, R * 2, R * 2);
     if (r === 'helium') {

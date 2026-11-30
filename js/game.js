@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.278';
+const GAME_VERSION = '0.279';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -3056,6 +3056,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        crate, quicker; his weapon is in his pockets if he carried one. */
     const dead = (e.crew ?? []).filter(c => c && !c.isPet && !c.isPlayer && !c.isPrisoner);
     let nb = 0;
+    /* …AND OURS WHO FELL OVER THERE, ALWAYS (update279, jj 30.11: „zginął mi załogant z bronią, przeszukałem go, a
+       broni nie było"): a man of ours killed on their deck went down with her hull — and his weapon with him; he was
+       never among the bodies. Every one of ours drifts out with the wreckage, his weapon in his pockets. */
+    const ours = (e.crew ?? []).filter(c => c && c.isPlayer && !c.isPet && c.dead && !c.bagged && !c.ejected);
+    for (const c of ours) {
+      crates.push({ id: `so${crates.length}`, kind: 'body', who: c, ..._salvageSpot(b, crates), grid: _bodyGrid(c),
+                    state: 'sealed', cutT: 0, by: null, phase: Utils.randFloat(0, 6) });
+    }
     for (const c of dead) {
       if (nb >= 2 || Math.random() >= 0.5) continue;
       crates.push({ id: `sb${nb}`, kind: 'body', who: c, ..._salvageSpot(b, crates), grid: _bodyGrid(c),
