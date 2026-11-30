@@ -635,7 +635,10 @@ class Combat {
        · A VOLLEY (`_holdForVolley`): with our shields up, a gun that is ready waits — up to VOLLEY_WAIT s — for the
          other shield-breakers that are nearly charged, so they land together and get through.
        · `_aiTargetRoom` itself moves off a module that is already wrecked. */
-  _smartOn() { return (this._ai?.targetRandom ?? 1) < 0.5 && !this.scatterFire?.(); }
+  /* from sector 2 (update281): the fights there are 'easy' (game.js _difficulty: easy to sector 2, normal from 3), so
+     update279's captain first showed up in sector 3 — jj plays sectors 1–2. Sector 1 keeps its spread fire. */
+  _smartOn() { return !this.scatterFire?.() && ((this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2); }
+  _sector() { return (typeof Save !== 'undefined' ? (Save.getRun?.()?.sector ?? 1) : 1); }
   _wrecked(room) { const sy = room?.system; return !!sy && (sy.workingLevels ?? 1) <= 0; }
   _smartRoom(w, player) {
     if (!this._smartOn() || !player) return null;

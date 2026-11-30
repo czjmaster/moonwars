@@ -19761,7 +19761,7 @@ const BREAKS = [
   { name: "#279 the volley waits for ever", file: F('combat.js'),
     from: "    if (this._volleyT >= (this.VOLLEY_WAIT ?? 2.5)) { this._volleyT = 0; return false; }", to: "" },
   { name: "#279 the smart captain in sector 1", file: F('combat.js'),
-    from: "  _smartOn() { return (this._ai?.targetRandom ?? 1) < 0.5 && !this.scatterFire?.(); }", to: "  _smartOn() { return (this._ai?.targetRandom ?? 1) < 0.5; }" },
+    from: "  _smartOn() { return !this.scatterFire?.() && ((this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2); }", to: "  _smartOn() { return (this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2; }" },
   { name: "#279 a passer-by gets the chime", file: F('ship.js'),
     from: "      Audio.sfx.doorSlide?.(target === 1);                 // the panel only — the chime is for a click (update279)", to: "      Audio.sfx.doorMove?.(target === 1);" },
   { name: "#279 the berth silent", file: F('dockart.js'),
@@ -19787,6 +19787,8 @@ const BREAKS = [
     from: "    const g = new CargoGrid(3, 2);\n    _armBack(c);", to: "    const g = new CargoGrid(3, 2);" },
   { name: "#280 the drawn icon never drawn", file: F('renderer.js'),
     from: "    const art = statArt(kind, col);\n    if (art) {", to: "    const art = null;\n    if (art) {" },
+  { name: "#281 the smart captain only from sector 3", file: F('combat.js'),
+    from: "  _smartOn() { return !this.scatterFire?.() && ((this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2); }", to: "  _smartOn() { return !this.scatterFire?.() && (this._ai?.targetRandom ?? 1) < 0.5; }" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

@@ -48955,7 +48955,27 @@ section('466. jj 30.11 11:23 (280): the carrier on the yard shelf as you get her
   { let strokes = 0; const st = ctx.stroke; ctx.stroke = function () { strokes++; return st?.call(this); };
     try { Renderer.drawStatIcon(ctx, 'fuel', 0, 0, 12, '#ff5566'); } finally { ctx.stroke = st; }
     ok(strokes > 0, 'no picture: the strokes, as before'); }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.28), 'version 0.280');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.28), 'version 0.280 (or later)');
+})();
+
+// ============================================================
+section('467. (281): the smart captain from sector 2 — where jj plays, the fights are still \'easy\'');
+// ============================================================
+(function testUpdate281() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Ship, CombatManager, Save } = sb;
+  Save.load();
+  const raw = Save.getRaw(), prev = raw.run;
+  const CM = CombatManager;
+  raw.run = { ...(prev ?? {}), sector: 2 };
+  CM.begin(new Ship('scout', true, 0, 0), new Ship('scout', false, 700, 0), 'easy');
+  ok(CM._ai.targetRandom >= 0.5 && CM._smartOn(), "sector 2, an 'easy' fight: the smart captain all the same");
+  raw.run = { ...(prev ?? {}), sector: 1 };
+  ok(!CM._smartOn(), 'sector 1: still the spread fire');
+  CM.end(); CM.state = 'idle'; raw.run = prev;
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.281), 'version 0.281');
 })();
 
 // ============================================================
