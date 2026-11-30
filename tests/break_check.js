@@ -19791,6 +19791,14 @@ const BREAKS = [
     from: "  _smartOn() { return !this.scatterFire?.() && ((this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2); }", to: "  _smartOn() { return !this.scatterFire?.() && (this._ai?.targetRandom ?? 1) < 0.5; }" },
   { name: "#282 the drawn icons never asked for", file: F('renderer.js'),
     from: "    if (typeof Assets === 'undefined' || !Assets.source || Assets.source(`stat_${kind}`) !== 'file') return null;", to: "    return null;" },
+  { name: "#283 knowledge has no icon", file: F('richtext.js'),
+    from: "    knowledge: { col: '#b98cff', icon: 'knowledge', words: ['knowledge'] },", to: "" },
+  { name: "#283 an order's price plain", file: F('renderer.js'),
+    from: "    _richLine(ctx, `{knowledge:${cost} KNOWLEDGE} · once per fight`, tx + 8, ty + 27, 9, '#b9a0ff');",
+    to:   "    ctx.fillText(`${cost} KNOWLEDGE · once per fight`, tx + 8, ty + 27);" },
+  { name: "#283 the hold without its icon", file: F('basescreen.js'),
+    from: "      _holdLine(ctx, `hold ${S.used}/${S.cap}`, ` · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76, ctx.fillStyle, flying ? B.w - 150 : B.w - 24);",
+    to:   "      ctx.fillText(`hold ${S.used}/${S.cap} · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76);" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

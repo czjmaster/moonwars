@@ -28432,7 +28432,7 @@ section('285. The commander (98, package A): four attributes instead of corporat
     const pz = CB.specials.find(s => s.key === 'piloting');
     Input.mouse.x = pz.x + 3; Input.mouse.y = pz.y + 3;
     cap.knowledge = 2;
-    const tip = captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })).map(o => o.t).join('|');
+    const tip = linesOf(captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy }))).map(o => o.t).join('|');
     ok(/EVASIVE PATTERN/.test(tip) && /6 KNOWLEDGE · once per fight/.test(tip), 'the tip names the order and its price');
     ok(/NOT ENOUGH KNOWLEDGE/.test(tip), 'and says he cannot afford it');
     Input.mouse.x = -50; Input.mouse.y = -50;
@@ -28792,8 +28792,8 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     ok(gun.charge === 0.2, `nothing moves while it is open (${gun.charge})`);
     const r = Renderer.drawTabletBook(ctx, cap, { tab: 'all', where: 'combat', inCombat: true });
     ok(r.cards.length === 4, `a card per tablet he has (${r.cards.length})`);
-    const seen = captureText(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'all', where: 'combat', inCombat: true }))
-      .map(o => o.t).join('|');
+    const seen = linesOf(captureText(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'all', where: 'combat', inCombat: true }))
+      ).map(o => o.t).join('|');
     ok(/THE BOOK/.test(seen) && /THE FIGHT IS PAUSED/.test(seen), 'it says what it is, and that the fight waits');
     ok(/KNOWLEDGE \d+\/\d+/.test(seen) && /INT 2 reads up to Lv I/.test(seen), 'with his knowledge and what his INT reads');
     ok(/karma\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at karma 60');
@@ -28803,8 +28803,8 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     quietly(() => T._updateCombat(0)); Input.mouse.leftPressed = false;
     ok(Chips.book.tab === 'egypt', 'a tab switches the family');
     ok(Renderer.drawTabletBook(ctx, cap, { tab: 'egypt', where: 'combat' }).cards.length === 1, 'and shows only that family');
-    const ordersTab = captureText(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'orders', where: 'combat', inCombat: true }))
-      .map(o => o.t).join('|');
+    const ordersTab = linesOf(captureText(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'orders', where: 'combat', inCombat: true }))
+      ).map(o => o.t).join('|');
     ok(/BOARDING/.test(ordersTab) && /5 KNOWLEDGE/.test(ordersTab), 'the ORDERS tab lists the orders with their price');
     Chips.book.tab = 'all';
     // Right click: off the quick bar, and back.
@@ -28864,7 +28864,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     const { player, enemy } = fight(cap);
     const sl = Renderer.commanderBarRects().tablets.find(t => t.key === 'golden_ratio');
     Input.mouse.x = sl.x + 3; Input.mouse.y = sl.y + 3;
-    const tip = captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })).map(o => o.t).join('|');
+    const tip = linesOf(captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy }))).map(o => o.t).join('|');
     ok(/Golden Ratio I/.test(tip) && /5 KNOWLEDGE · Neutral/.test(tip) && /READY/.test(tip), 'the tip: name, price, READY');
     const dk = Renderer.commanderBarRects().tablets.find(t => t.key === 'was');
     ok(!!dk, 'test setup: the dark Was is on the bar too');
@@ -48672,7 +48672,7 @@ section('463. jj list C18, the rest (277): the gun tip in the fight, the chart c
   ok(/\[-\]A hostile ship\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.combat[0])) && /\[!\]ask a toll\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.combat[1])), 'a hostile node: the ship red, the toll amber');
   const neb = NodeView.markBlurb(NodeView.BLURB.nebula[1]);
   ok(/\[!\]Ambush risk\[\/\]/.test(neb) && /\[-\]−2\[\/\]/.test(neb) && /\{power:power\}/.test(neb), `a nebula: the risk amber, the −2 red, power with its icon (${neb})`);
-  ok(/\[\+\]knowledge full\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.store[1])), 'a station: what is good, green');
+  ok(/\[\+\]\{knowledge:knowledge\} full\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.store[1])), 'a station: what is good, green (update283: knowledge with its icon)');
   ok(/RichText\.drawPlain\(ctx, foot, R\.x \+ 10, R\.y \+ R\.h - 9, footCol\)/.test(read('js/nodeview.js')), 'the foot: He2 in its colour');
   /* the port, the Book, the notices, the log */
   ok(/RichText\.drawPlain\(ctx, hotLine\.line, 34, 698, '#e8f4ff'\)/.test(read('js/portview.js')) && /RichText\.layout\(ctx, RichText\.auto\(String\(t\)\)/.test(read('js/portview.js')),
@@ -48992,7 +48992,7 @@ section('468. jj 30.11 (282): the drawn icon set — thirty white silhouettes, r
   const miss = want.filter(k => !man.sprites.includes('stat_' + k) || !fs.existsSync(path.join(__dirname, '..', 'art', `stat_${k}.png`)));
   ok(!miss.length && want.length === 30, `the thirty icons in art/ and in the manifest${miss.length ? ' — missing ' + miss.join(', ') : ''}`);
   ok(!man.sprites.some(k => /^stat_corp_/.test(k)), 'the corporations keep their own shapes (made for colour-blind eyes)');
-  ok(man.version === 'update282', `the art's version moves on, so a browser fetches the new pictures (${man.version})`);
+  ok(/^update2(8[2-9]|9\d)$/.test(man.version), `the art's version moves on, so a browser fetches the new pictures (${man.version})`);
   /* with a picture: one drawImage, recoloured; the strokes not drawn */
   const realSrc = Assets.source, realGet = Assets.get;
   const img = { width: 128, height: 128 };
@@ -49005,7 +49005,33 @@ section('468. jj 30.11 (282): the drawn icon set — thirty white silhouettes, r
   try { Renderer.drawStatIcon(ctx, 'fuel', 10, 10, 14, '#ff5566'); Renderer.drawStatIcon(ctx, 'knowledge', 30, 10, 14, '#e8c46a'); }
   finally { Assets.source = realSrc; Assets.get = realGet; ctx.drawImage = di; ctx.stroke = st; }
   ok(draws === 2 && strokes === 0, `with the pictures: drawn, not stroked — the new ones (knowledge) too (${draws} pictures, ${strokes} strokes)`);
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.282), 'version 0.282');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.282), 'version 0.282 (or later)');
+})();
+
+// ============================================================
+section('469. (283): the three new icons at work — knowledge, XP, the cargo hold');
+// ============================================================
+(function testUpdate283() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { RichText, Renderer, Commander } = sb;
+  const ctx = initRenderer(sb);
+  ok(RichText.TERMS.knowledge?.icon === 'knowledge' && RichText.TERMS.xp?.icon === 'xp' && RichText.TERMS.cargo?.icon === 'cargo', 'three new terms with their icons');
+  ok(RichText.auto('It costs 5 knowledge and 20 XP; the cargo is safe.') === 'It costs 5 {knowledge:knowledge} and 20 {xp:XP}; the {cargo:cargo} is safe.', 'auto marks them in plain text');
+  /* the orders' price with the knowledge icon */
+  const icons = [];
+  const real = Renderer.drawStatIcon;
+  const R = read('js/renderer.js');
+  ok(/_richLine\(ctx, `\{knowledge:\$\{cost\} KNOWLEDGE\} · once per fight`/.test(R) && /_richLine\(ctx, `\{knowledge:KNOWLEDGE \$\{Math\.floor\(have\)\}\/\$\{max\}\}`/.test(R),
+     'an order\'s price and the Book\'s pool: the knowledge icon before them');
+  ok(/drawStatIcon\(ctx, 'knowledge', k\.x, k\.y - 15, 9, '#b98cff'\);/.test(R), 'the commander\'s bar in the fight: KNOWLEDGE with its icon');
+  ok(/_richLine\(ctx, need \? `\{xp:\$\{Math\.round\(cap\.xp \|\| 0\)\} \/ \$\{need\} XP\} to the next promotion`/.test(R), 'his XP to the next promotion: the XP icon');
+  ok((read('js/basescreen.js').match(/_holdLine\(ctx, `hold \$\{S\.used\}\/\$\{S\.cap\}`/g) ?? []).length === 2, 'the hold in the LOADOUT and on the NEXT CONTRACT card: the cargo icon');
+  /* _richLine draws the icon and keeps the words */
+  { const seen = linesOf(captureText(ctx, () => { const L = RichText.layout(ctx, '{knowledge:5 KNOWLEDGE} · once per fight', 9999, { size: 9 }); RichText.drawLayout(ctx, L, 0, 0); })).map(l => l.t).join('|');
+    ok(/5 KNOWLEDGE · once per fight/.test(seen), `the words stay (${seen})`); }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.283), 'version 0.283');
 })();
 
 // ============================================================

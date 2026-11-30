@@ -304,7 +304,7 @@ const NodeView = (() => {
     ['A hostile ship', '[-]A hostile ship[/]'], ['ask a toll', '[!]ask a toll[/]'],
     ['Sensors are blind', '[!]Sensors are blind[/]'], ['Ambush risk', '[!]Ambush risk[/]'],
     ['fought under falling rock', '[!]fought under falling rock[/]'],
-    ['knowledge full', '[+]knowledge full[/]'], ['new hands', '[+]new hands[/]'],
+    ['{knowledge:knowledge} full', '[+]{knowledge:knowledge} full[/]'], ['new hands', '[+]new hands[/]'],   // knowledge has its icon (update283)
     ['no danger', '[+]no danger[/]'], ['before the clock runs out', '[!]before the clock runs out[/]'],
     ["The contract's target.", "[*]The contract's target.[/]"], ['deeper and harder', '[!]deeper and harder[/]'],
     ['The contract ends here.', '[+]The contract ends here.[/]'], ['for a price', '[!]for a price[/]'],

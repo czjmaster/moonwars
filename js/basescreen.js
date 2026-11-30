@@ -5408,7 +5408,7 @@ const BaseScreen = (() => {
     ctx.fillStyle = '#c8e8ff'; ctx.font = '11px Share Tech Mono, monospace';
     ctx.fillText(_clip(ctx, `${(S.ship || 'no ship').toUpperCase()}  ·  ${S.crew} crew  ·  ${S.commander ? 'commander ' + S.commander : 'no commander'}`, P.w - 28), P.x + 14, y0 + 24);
     ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(`hold ${S.used}/${S.cap}  ·  ${_he2Text(S)}  ·  missiles ${S.missiles}  ·  rations ${S.food}`, P.x + 14, y0 + 39);
+    _holdLine(ctx, `hold ${S.used}/${S.cap}`, `  ·  ${_he2Text(S)}  ·  missiles ${S.missiles}  ·  rations ${S.food}`, P.x + 14, y0 + 39, '#9fb4cc', P.w - 28);
 
     const mission = Base.missions().find(m => m.id === _mission);
     const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed;
@@ -5460,6 +5460,15 @@ const BaseScreen = (() => {
     town:    { x: 1020, y: 668, w: 244, h: 40 },
   };
   /** The ship's rooms, in the order the keys 1-9 have them: [what, tab, key]. */
+  /** "hold 3/15 · …" with the cargo icon before it (update283): the icon, then the hold in the line's colour. */
+  function _holdLine(ctx, hold, rest, x, y, col, maxW) {
+    ctx.save();
+    const s = 10;
+    if (typeof Renderer !== 'undefined' && Renderer.drawStatIcon) Renderer.drawStatIcon(ctx, 'cargo', x, y - s + 1, s, '#d8b47a');
+    ctx.font = '10px Share Tech Mono, monospace'; ctx.fillStyle = col; ctx.textAlign = 'left';
+    ctx.fillText(_clip(ctx, hold + rest, maxW - s - 3), x + s + 3, y);
+    ctx.restore();
+  }
   const NAV_LINKS = [['SHIP', 'HANGAR', 1], ['GUNS', 'ARMOURY', 2], ['CREW', 'CREW', 3], ['COMMAND', 'MESS', 4], ['HOLD', 'SUPPLY', 5]];
   const _building = (tab) => (typeof TownView !== 'undefined' ? TownView.BUILDINGS.find(q => q.tab === tab) : null);
 
@@ -5593,7 +5602,7 @@ const BaseScreen = (() => {
       ctx.fillStyle = S.ship ? '#9fb4d0' : '#ff5566'; ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(_clip(ctx, `${S.ship || 'no ship'} · ${S.commander ? 'cmdr ' + S.commander : 'no commander'} · ${S.crew ? S.crew + ' crew' : 'green hands'}`, B.w - 24), B.x + 12, B.y + 58);
       ctx.fillStyle = (S.he2L || S.fuel) ? '#9fb4d0' : '#ff5566';
-      ctx.fillText(_clip(ctx, `hold ${S.used}/${S.cap} · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, flying ? B.w - 150 : B.w - 24), B.x + 12, B.y + 76);
+      _holdLine(ctx, `hold ${S.used}/${S.cap}`, ` · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76, ctx.fillStyle, flying ? B.w - 150 : B.w - 24);
       if (flying) _btn(ctx, B.x + B.w - 134, B.y + 66, 122, 30, 'CONTINUE', { act: 'continue', col: '#1aff8c', font: '12px Orbitron, monospace' });
       const L = ROOM_BAR.loadout, ready = !!b.ships[_shipIdx];
       const worst = _briefingChecks().find(c => c.level === 'bad');

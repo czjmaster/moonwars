@@ -353,11 +353,9 @@ const Renderer = (() => {
     ctx.fillRect(px + 18, py + 62, PW - 36, 8);
     ctx.fillStyle = '#1a8cff';
     ctx.fillRect(px + 18, py + 62, (PW - 36) * Utils.clamp(prog, 0, 1), 8);
-    ctx.fillStyle = '#5f7893';
-    ctx.font = '9px Share Tech Mono, monospace';
-    ctx.fillText(need ? `${Math.round(cap.xp || 0)} / ${need} XP to the next promotion`
-                      : 'TOP OF THE LADDER — no promotions left',
-                 px + 18, py + 82);
+    _richLine(ctx, need ? `{xp:${Math.round(cap.xp || 0)} / ${need} XP} to the next promotion`
+                        : 'TOP OF THE LADDER — no promotions left',
+              px + 18, py + 82, 9, '#5f7893');
 
     // ── left column: karma, picks, bonuses ──
     const LX = px + 18;
@@ -1012,7 +1010,8 @@ const Renderer = (() => {
     const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap);
     ctx.fillStyle = '#9a7fd0';
     ctx.font = '8px Share Tech Mono, monospace';
-    ctx.fillText('KNOWLEDGE', k.x, k.y - 7);
+    drawStatIcon(ctx, 'knowledge', k.x, k.y - 15, 9, '#b98cff');                 // its icon (update283)
+    ctx.fillText('KNOWLEDGE', k.x + 11, k.y - 7);
     ctx.textAlign = 'right';
     ctx.fillStyle = have <= 0 ? '#ff7c20' : '#d8c4ff';
     ctx.font = '11px Share Tech Mono, monospace';
@@ -1155,9 +1154,8 @@ const Renderer = (() => {
     ctx.fillStyle = '#4dd8c0';
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText(hov.def.label, tx + 8, ty + 14);
-    ctx.fillStyle = '#b9a0ff';
-    ctx.font = '9px Share Tech Mono, monospace';
-    ctx.fillText(`${cost} KNOWLEDGE · once per fight`, tx + 8, ty + 27);
+    /* what it costs, with the knowledge icon (update283) */
+    _richLine(ctx, `{knowledge:${cost} KNOWLEDGE} · once per fight`, tx + 8, ty + 27, 9, '#b9a0ff');
     ctx.fillStyle = '#7a90a8';
     ctx.font = '8px Share Tech Mono, monospace';
     lines.forEach((l, i) => ctx.fillText(l, tx + 8, ty + 40 + i * 10));
@@ -1203,10 +1201,8 @@ const Renderer = (() => {
     ctx.fillStyle = fam.col || '#b9a6e8';
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText(`${def.label} ${Chips.roman(t.eff)}`, tx + 8, ty + 14);
-    ctx.fillStyle = '#b9a0ff';
-    ctx.font = '9px Share Tech Mono, monospace';
-    ctx.fillText(t.eff > 0 ? `${Chips.costOf(t.key, t.eff)} KNOWLEDGE · ${fam.label}` : `${fam.label} · dark`,
-                 tx + 8, ty + 26);
+    _richLine(ctx, t.eff > 0 ? `{knowledge:${Chips.costOf(t.key, t.eff)} KNOWLEDGE} · ${fam.label}` : `${fam.label} · dark`,
+              tx + 8, ty + 26, 9, '#b9a0ff');
     ctx.font = '8px Share Tech Mono, monospace';
     ctx.fillStyle = '#7a90a8';
     lines.forEach((l, i) => ctx.fillText(l, tx + 8, ty + 38 + i * 10));
@@ -1257,10 +1253,7 @@ const Renderer = (() => {
     ctx.fillText(`${cap.name} · INT ${Commander.attr(cap, 'intelligence')} reads up to `
                + `Lv ${Chips.roman(Commander.tabletCap(cap))} · karma ${Math.round(cap.karma ?? 50)}`,
                  px + 150, py + 28);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#d8c4ff';
-    ctx.font = '12px Share Tech Mono, monospace';
-    ctx.fillText(`KNOWLEDGE ${Math.floor(have)}/${max}`, px + PW - 20, py + 28);
+    _richLine(ctx, `{knowledge:KNOWLEDGE ${Math.floor(have)}/${max}}`, px + PW - 20, py + 28, 12, '#d8c4ff', 'right');
     if (st.inCombat) {
       ctx.fillStyle = '#ffd700';
       ctx.font = '9px Share Tech Mono, monospace';
@@ -1429,10 +1422,8 @@ const Renderer = (() => {
           ctx.fillStyle = kind === 'order' ? '#4dd8c0' : '#c8d8f0';
           ctx.font = '11px Share Tech Mono, monospace';
           ctx.fillText(_clipTo(ctx, `${d.glyph ? d.glyph + ' ' : ''}${d.label}`, r.w - 16), r.x + 8, r.y + 16);
-          ctx.fillStyle = '#b9a0ff';
-          ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText(`${d.cost} KNOWLEDGE${kind === 'order' ? ' · once per fight' : ' · as often as it lasts'}`,
-                       r.x + 8, r.y + 30);
+          _richLine(ctx, `{knowledge:${d.cost} KNOWLEDGE}${kind === 'order' ? ' · once per fight' : ' · as often as it lasts'}`,
+                    r.x + 8, r.y + 30, 9, '#b9a0ff');
           ctx.fillStyle = '#7a90a8';
           ctx.font = '8px Share Tech Mono, monospace';
           ctx.fillText(_clipTo(ctx, kind === 'order' ? d.desc : 'from the order panel on the left', r.w - 16),
@@ -4952,6 +4943,19 @@ const Renderer = (() => {
      ask the plate whether it shows the isotope, not just whether the
      isotope exists. drawHUD empties it. */
   let _hudIcons = [];
+  /** One line of rich text where a fillText stood (update283): `y` its baseline, as fillText's; `align` 'left'|'right'.
+   *  The markup's icons drawn in (RichText), the rest in `col`. Without RichText — the plain text. Returns its width. */
+  function _richLine(ctx, src, x, y, size, col, align = 'left') {
+    if (typeof RichText === 'undefined' || !RichText.layout) {
+      const plain = String(src).replace(/\{[a-z0-9]+:([^}]*)\}/g, '$1');
+      ctx.save(); ctx.font = `${size}px Share Tech Mono, monospace`; ctx.fillStyle = col; ctx.textAlign = align;
+      ctx.fillText(plain, x, y); const w = ctx.measureText(plain).width; ctx.restore(); return w;
+    }
+    const L = RichText.layout(ctx, src, 99999, { size, col });
+    RichText.drawLayout(ctx, L, align === 'right' ? x - L.w : x, y - size);
+    return L.w;
+  }
+
   /* THE DRAWN ICON SET (update280, prompty v29): `art/stat_<kind>.png`, a white silhouette from GPT, recoloured in the
      colour of what it means (cached per colour). Without the picture — the suites, a page without art — the strokes. */
   const _statTint = new Map();

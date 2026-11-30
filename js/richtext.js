@@ -61,6 +61,10 @@ const RichText = (() => {
     breach:  { col: '#7fd8ff', icon: 'breach',  words: ['breach', 'breaches'] },
     fight:   { col: '#ff5566', icon: 'fight',   words: ['combat'] },
     plague:  { col: '#b6e05a', icon: 'plague',  words: ['plague', 'sickness'] },
+    /* the three icons the v29 set added (update283) */
+    knowledge: { col: '#b98cff', icon: 'knowledge', words: ['knowledge'] },
+    xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
+    cargo:   { col: '#d8b47a', icon: 'cargo',   words: ['cargo'] },
     /* the five rarities (crewarms.js RARITY, cargo.js FOOD_RARITY_COL) */
     metal:   { col: '#9aa3ad', words: ['Metal'] },
     jadeite: { col: '#3fd08a', words: ['Jadeite'] },
