@@ -173,7 +173,7 @@ const RichText = (() => {
         if (!p) continue;
         const w = ctx.measureText(p).width;
         if (/^\s+$/.test(p)) { if (x > 0) { x += w; } continue; }
-        if (x + w > maxW && x > 0) { newLine(); }
+        if (x + w > maxW && x > 0 && !/^[,.;:!?)\]]+$/.test(p)) { newLine(); }   // a comma stays with its word
         line.items.push({ t: p, col, italic: r.italic || opts.italic, x, w });
         x += w; line.w = x;
       }

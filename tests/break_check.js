@@ -19680,7 +19680,7 @@ const BREAKS = [
   { name: "#273 auto marks a marked text twice", file: F('richtext.js'),
     from: "    if (/\\{[a-z0-9]+[:}]|\\[[+\\-!*~/.]\\]/.test(s)) return s;       // marked already", to: "" },
   { name: "#273 no wrapping", file: F('richtext.js'),
-    from: "        if (x + w > maxW && x > 0) { newLine(); }", to: "" },
+    from: "        if (x + w > maxW && x > 0 && !/^[,.;:!?)\\]]+$/.test(p)) { newLine(); }   // a comma stays with its word", to: "" },
   { name: "#273 the tip of a meal says nothing of it", file: F('lootscreen.js'),
     from: "    if (d.kind === 'food' && d.hunger) {", to: "    if (false) {" },
   { name: "#273 L does nothing", file: F('richtext.js'),
@@ -19692,6 +19692,14 @@ const BREAKS = [
   { name: "#274 [.] means nothing", file: F('richtext.js'),
     from: "'~': 'flavor', '.': 'dim' };", to: "'~': 'flavor' };" },
   { name: "#274 the enemy module blue", file: F('ui.js'), from: "    const col = theirs ? '#ff6b7d' : '#4db8ff';", to: "    const col = '#4db8ff';" },
+  /* ── update275: C18 stage 3 — his file ── */
+  { name: "#275 no file under his card", file: F('ui.js'),
+    from: "    if (spec) RichText.drawTipAt(ctx, spec, at.x, at.y + 6, RichText.tipBox(ctx, spec));", to: "" },
+  { name: "#275 a heavy man's legs cost him nothing", file: F('ui.js'),
+    from: "? [`[-]${pct(g('PACE'))}% slower on foot[/]`,", to: "? [`${pct(g('PACE'))}% slower on foot`," },
+  { name: "#275 the last meal left out", file: F('ui.js'), from: "      if (crew._diet) {", to: "      if (false) {" },
+  { name: "#275 a comma starts a line", file: F('richtext.js'),
+    from: " && !/^[,.;:!?)\\]]+$/.test(p)) { newLine(); }", to: ") { newLine(); }" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

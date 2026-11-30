@@ -48571,7 +48571,38 @@ section('460. jj list C18 stage 2 (274): the module tip in rich text — its nam
   ok(P[0].t === 'grey' && P[0].col === RichText.COL.dim, '[.]…[/]: grey, what does not apply now');
   ok(/spec\.drawIcon\) \{ spec\.drawIcon\(ctx, tx \+ 7, y \+ 12, 15, col\);/.test(read('js/richtext.js')), 'a tip may draw a picture of its own in the title');
   ok(/RichText\.toggleLock\(hot, r\.x, r\.y\); _modLockShip = ship;/.test(read('js/ui.js')), 'L over a module locks its tip');
-  ok(/const GAME_VERSION = '0\.274';/.test(read('js/game.js')), 'version 0.274');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.274), 'version 0.274 (or later)');
+})();
+
+// ============================================================
+section('461. jj list C18 stage 3 (275): his file under his card — the build and what it does to him, the last meal and what it does, how he is, his weapon in its rarity; nothing for a man with nothing to tell');
+// ============================================================
+(function testUpdate275() {
+  const quiet = (fn) => { const log = console.log, warn = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = log; console.warn = warn; } };
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { UI, CrewMember, RichText } = sb;
+  const man = (cfg) => new CrewMember({ isPlayer: true, race: 'aquarius', ...cfg });
+  ok(UI.crewFileSpec(man({ weight: 50 })) === null, 'an average man, fed and well: no file');
+  const h = UI.crewFileSpec(man({ weight: 80, diet: 'gold' }));
+  const row = (sp, k) => (sp.stats.find(([l]) => l === k) ?? [])[1] ?? '';
+  ok(/\[\*\]heavy\[\/\] \(80\)/.test(row(h, 'build')) && /\[-\]12% slower on foot\[\/\]/.test(row(h, 'build')) && /\[\+\]knocked down 40% shorter\[\/\]/.test(row(h, 'build')),
+     `heavy: what it costs him in red, what it gives in green (${row(h, 'build')})`);
+  ok(/\{gold:Gold\} — \[!\]fattens him while fed\[\/\]/.test(row(h, 'last meal')), 'the last meal: meat fattens him');
+  const t = UI.crewFileSpec(man({ weight: 20, diet: 'metal' }));
+  ok(/\[\*\]thin\[\/\]/.test(row(t, 'build')) && /\[\+\]8% quicker on foot\[\/\]/.test(row(t, 'build')) && /\[\+\]slims him\[\/\]/.test(row(t, 'last meal')), 'thin, on paste');
+  const sick = man({ weight: 50, infected: true }); sick.hunger = 2;
+  const sp = UI.crewFileSpec(sick);
+  ok(/corpse plague/.test(row(sp, 'state')) && /\{food:starving\}/.test(row(sp, 'state')), 'how he is: the plague, starving');
+  const armed = man({ weight: 50 }); armed.sidearm = 'laser_knife'; armed.sidearmRarity = 'gold';
+  const ar = row(UI.crewFileSpec(armed), 'weapon');
+  ok(/\{gold:Gold Laser Knife\}/.test(ar) && /\{dmg:×2\.25\}/.test(ar), `his weapon in its rarity, the brawl multiplier with the rarity in it (${ar})`);
+  const ctx = { save() {}, restore() {}, font: '', measureText: (x) => ({ width: x.length * 6 }) };
+  const L = RichText.layout(ctx, '[-]aaaa bbbb[/], cccc', 54, { size: 11 });
+  ok(!L.lines.some(l => l.items[0]?.t === ','), 'a comma never starts a line');
+  ok(/_drawCrewFile\(ctx, hovered, _drawSkillPanelLeft\(ctx, hovered\)\);/.test(read('js/ui.js')) && /RichText\.drawTipAt\(ctx, spec, at\.x, at\.y \+ 6, RichText\.tipBox\(ctx, spec\)\);/.test(read('js/ui.js')), 'drawn under his card');
+  ok(/const GAME_VERSION = '0\.275';/.test(read('js/game.js')), 'version 0.275');
 })();
 
 // ============================================================

@@ -1666,7 +1666,7 @@ const UI = (() => {
     // list row) — a selected crew no longer permanently covers the ship.
     const hovered = _hoveredCrew(state.playerShip);
     if (state.playerShip && hovered) {
-      _drawSkillPanelLeft(ctx, hovered);
+      _drawCrewFile(ctx, hovered, _drawSkillPanelLeft(ctx, hovered));
     } else if (state?.moduleTips && state.playerShip) {
       /* THEIR MODULES TOO (update242): the badge of an enemy module answers the same way — unless she is cloaked */
       const foe = state.enemyShip && !state.enemyShip.getSystem?.('cloaking')?.cloakActive ? state.enemyShip : null;
@@ -1872,7 +1872,61 @@ const UI = (() => {
       ctx.fillText(n, PX + 44, sy + 16);
       sy += ARM_H;
     }
+    /* HIS FILE IN RICH TEXT (update274b → 275, C18 stage 3): under the card, what the bars do not say — his build and
+       what it does to him, what he last ate and what that does, how he is (sick, frozen, starving), his weapon in its
+       rarity's colour. */
+    return { x: PX, y: PY + PH };                                    // the file goes under it (update275)
   }
+  function _drawCrewFile(ctx, crew, at) {
+    if (typeof RichText === 'undefined' || !at) return;
+    const spec = crewFileSpec(crew);
+    if (spec) RichText.drawTipAt(ctx, spec, at.x, at.y + 6, RichText.tipBox(ctx, spec));
+  }
+
+  /** What the file under his card says (update275). Null for a cat with nothing to tell. */
+  function crewFileSpec(crew) {
+    if (!crew) return null;
+    const pct = (m) => Math.round(Math.abs(m - 1) * 100);
+    const stats = [];
+    /* the build — not a cat, not a robot (update260) */
+    if (!crew.isPet && !crew.isRobot && typeof WEIGHT !== 'undefined' && Number.isFinite(crew.weight)) {
+      const b = crew.build(), w = Math.round(crew.weight);
+      if (b !== 'average') {
+        const W = WEIGHT, g = (k) => W[k][b];
+        const fx = b === 'heavy'
+          ? [`[-]${pct(g('PACE'))}% slower on foot[/]`, `[+]${pct(g('ZERO_G'))}% more way adrift[/]`, `[+]knocked down ${pct(g('KNOCK'))}% shorter[/]`, `[!]eats ${pct(g('APPETITE'))}% more[/]`]
+          : [`[+]${pct(g('PACE'))}% quicker on foot[/]`, `[-]${pct(g('ZERO_G'))}% slower adrift[/]`, `[-]knocked down ${pct(g('KNOCK'))}% longer[/]`, `[+]eats ${pct(g('APPETITE'))}% less[/]`];
+        stats.push(['build', `[*]${b}[/] (${w}) — ${fx.join(', ')}`]);
+      }
+      /* the diet (update272) */
+      if (crew._diet) {
+        const d = W_DIET_NOTE[crew._diet] ?? '';
+        stats.push(['last meal', `{${crew._diet}:${crew._diet[0].toUpperCase() + crew._diet.slice(1)}}${d ? ' — ' + d : ''}`]);
+      }
+    }
+    /* how he is */
+    const how = [];
+    if (crew.infected) how.push('[-]{plague:corpse plague}[/] — the medbay at level 3 cures it');
+    if (crew.virus) how.push('[-]{plague:spider virus}[/] — the medbay at level 5, or antiviral serum');
+    if (crew.frozen) how.push('[!]frozen in carbonite[/]');
+    if (typeof HUNGER !== 'undefined' && !crew.isRobot) {
+      if (crew.hunger <= HUNGER.STARVING) how.push('[-]{food:starving}[/] — losing HP and weight');
+      else if (crew.hunger < HUNGER.HUNGRY) how.push('[!]{food:hungry}[/] — losing weight');
+    }
+    if (crew.state === 'injured') how.push('[-]{hp:down}[/] — carry him to the medbay');
+    if (how.length) stats.push(['state', how.join('\n')]);
+    /* his weapon */
+    const arm = (typeof CrewArms !== 'undefined') ? CrewArms.def(crew.sidearm) : null;
+    if (arm && !crew.isPet) {
+      const rar = CrewArms.rarityOf?.(crew) ?? 'metal', R = (typeof CREW_RARITY !== 'undefined') ? CREW_RARITY[rar] : null;
+      const lab = CrewArms.labelOf?.(crew.sidearm, rar) ?? arm.label;
+      const what = arm.kind === 'ranged' ? `${CrewArms.ammo(crew)}/${arm.ammo} shots` : `{dmg:×${(arm.mult * (R?.mult ?? 1)).toFixed(2)}} in a brawl`;
+      stats.push(['weapon', `{${rar}:${lab}} · ${what}`]);
+    }
+    if (!stats.length) return null;                                   // an average man, fed and well: nothing to add
+    return { title: crew.isPet ? 'HIS NATURE' : 'HIS FILE', col: '#4db8ff', icon: crew.isPet ? null : 'fight', w: 240, stats };
+  }
+  const W_DIET_NOTE = { metal: '[+]slims him[/]', jadeite: 'no weight', silver: 'no weight', gold: '[!]fattens him while fed[/]', helium: 'no weight' };
 
   // ── Public API ───────────────────────────────────────────
 
@@ -1880,7 +1934,7 @@ const UI = (() => {
     /** The header notice (update164): its box, and the queue behind it. */
     NOTIF_BOX, notices: () => _notifs.map(n => ({ ...n })),
     notify, logLine, drawLogPanel, logRect, logButtonRect, logClick, toggleLog, isLogOpen, logEntries, clearLog,
-    moduleUnderMouse, drawModuleTip, moduleTipSpec,
+    moduleUnderMouse, drawModuleTip, moduleTipSpec, crewFileSpec,
     update,
     draw,
     showTooltip,
