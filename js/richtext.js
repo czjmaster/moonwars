@@ -68,7 +68,7 @@ const RichText = (() => {
     gold:    { col: '#ffc83a', words: ['Gold'] },
     helium:  { col: '#b46bff', words: ['Helium'] },
   };
-  const TAGS = { '+': 'plus', '-': 'minus', '!': 'warn', '*': 'name', '~': 'flavor' };
+  const TAGS = { '+': 'plus', '-': 'minus', '!': 'warn', '*': 'name', '~': 'flavor', '.': 'dim' };   // [.] grey: what does not apply now (update274)
 
   const FONT = (size, italic, bold) => `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`;
   const termCol = (k) => TERMS[k]?.col ?? COL.text;
@@ -130,7 +130,7 @@ const RichText = (() => {
   }
   function auto(text) {
     const s = String(text ?? '');
-    if (/\{[a-z0-9]+[:}]|\[[+\-!*~/]\]/.test(s)) return s;        // marked already
+    if (/\{[a-z0-9]+[:}]|\[[+\-!*~/.]\]/.test(s)) return s;       // marked already
     if (!_autoRe) _buildAuto();
     return s.replace(_autoRe, (m, num, word, off) => {
       if (num) {
@@ -223,7 +223,7 @@ const RichText = (() => {
     const parts = [];
     ctx.save();
     ctx.font = '13px Orbitron, monospace';
-    const titleW = ctx.measureText(String(spec.title ?? '')).width + (spec.icon ? 18 : 0);
+    const titleW = ctx.measureText(String(spec.title ?? '')).width + (spec.icon || spec.drawIcon ? 18 : 0);
     ctx.restore();
     if (spec.sub)  parts.push({ L: layout(ctx, spec.sub, inner, { size: 10, col: COL.dim }), gap: 2 });
     if (spec.body) parts.push({ L: layout(ctx, spec.body, inner, { size: 11 }), gap: 7 });
@@ -245,7 +245,8 @@ const RichText = (() => {
     ctx.fillStyle = (typeof Utils !== 'undefined' && Utils.rgba) ? Utils.rgba(col, 0.12) : 'rgba(77,184,255,0.12)';
     ctx.beginPath(); ctx.roundRect(x + 1, y + 1, B.w - 2, 24, [5, 5, 0, 0]); ctx.fill();
     let tx = x + TIP.PAD;
-    if (spec.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
+    if (spec.drawIcon) { spec.drawIcon(ctx, tx + 7, y + 12, 15, col); tx += 18; }           // a picture of its own (a module's, update274)
+    else if (spec.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
     ctx.fillStyle = col; ctx.font = '13px Orbitron, monospace'; ctx.textAlign = 'left';
     ctx.fillText(String(spec.title ?? ''), tx, y + 18);
     let yy = y + TIP.PAD + 16;

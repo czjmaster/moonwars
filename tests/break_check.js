@@ -19678,13 +19678,20 @@ const BREAKS = [
   { name: "#273 auto turns every hyphen into a minus", file: F('richtext.js'),
     from: "        if (num[0] === '-' && off > 0 && /\\w/.test(s[off - 1])) return m;", to: "" },
   { name: "#273 auto marks a marked text twice", file: F('richtext.js'),
-    from: "    if (/\\{[a-z0-9]+[:}]|\\[[+\\-!*~/]\\]/.test(s)) return s;        // marked already", to: "" },
+    from: "    if (/\\{[a-z0-9]+[:}]|\\[[+\\-!*~/.]\\]/.test(s)) return s;       // marked already", to: "" },
   { name: "#273 no wrapping", file: F('richtext.js'),
     from: "        if (x + w > maxW && x > 0) { newLine(); }", to: "" },
   { name: "#273 the tip of a meal says nothing of it", file: F('lootscreen.js'),
     from: "    if (d.kind === 'food' && d.hunger) {", to: "    if (false) {" },
   { name: "#273 L does nothing", file: F('richtext.js'),
     from: "    _lock = { key, x, y };\n    return true;", to: "    return true;" },
+  /* ── update274: C18 stage 2 — the module tip ── */
+  { name: "#274 every row lit", file: F('ui.js'),
+    from: "r.on ? `[+]●[/] ${RichText.auto(r.text)}` : `[.]○ ${r.text}[/]`", to: "`[+]●[/] ${RichText.auto(r.text)}`" },
+  { name: "#274 the damage not in red", file: F('ui.js'), from: "    if (dmg) sub.push(`[-]${dmg} shot out[/]`);", to: "" },
+  { name: "#274 [.] means nothing", file: F('richtext.js'),
+    from: "'~': 'flavor', '.': 'dim' };", to: "'~': 'flavor' };" },
+  { name: "#274 the enemy module blue", file: F('ui.js'), from: "    const col = theirs ? '#ff6b7d' : '#4db8ff';", to: "    const col = '#4db8ff';" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

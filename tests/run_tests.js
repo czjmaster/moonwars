@@ -26309,7 +26309,16 @@ section('277. The enemy by the same rules: medkits, its dead, our deck, 60 s sta
              bigger than she needs, so she is the one hull in the draw
              that is SUPPOSED to run cool. */
           if (T.enemyShip._plannedLoad() > 0.8
-              && !sb.BUILDER_TRAITS[sb.hullBuilder(T.enemyShip.layoutKey)]?.reactorSpare) return T.enemyShip;
+              && !sb.BUILDER_TRAITS[sb.hullBuilder(T.enemyShip.layoutKey)]?.reactorSpare) {
+            /* …and one that CAN shed to the line (update274: the test was red now and then — a hull whose floors
+               add up to over 70% drew in ~1 run in 5; tried on a dry run, then put back as it was) */
+            const E = T.enemyShip, keep = new Map(E.systems.map(s => [s, s.desiredPower])), h0 = E.reactorHeat;
+            E.reactorHeat = 75; for (let i = 0; i < 30; i++) E.coolingAI(1);
+            const can = E._plannedLoad() <= 0.70 + 1e-9;
+            E.systems.forEach(s => { s.desiredPower = keep.get(s); }); E.reactorHeat = h0;
+            E._aiShed = []; E._aiCoolT = 0;
+            if (can) return E;
+          }
         }
         return T.enemyShip;
         } finally { Save.updateRun({ sector: 1 }); }
@@ -48531,7 +48540,38 @@ section('459. jj 27.11 list C18 (273): one renderer for every description — th
   ok(RichText.toggleLock(null) === false && RichText.locked() === null, 'L again lets it go');
   ok(/Input\.isPressed\?\.\('KeyL'\)/.test(read('js/lootscreen.js')) && /LootScreen\.drawTip\(ctx, it, mx, my\);/.test(read('js/basescreen.js')),
      'the hold, the loadout and SUPPLY: L over an item');
-  ok(/const GAME_VERSION = '0\.273';/.test(read('js/game.js')), 'version 0.273');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.273), 'version 0.273 (or later)');
+})();
+
+// ============================================================
+section('460. jj list C18 stage 2 (274): the module tip in rich text — its name in its colour with its picture, the power and the damage marked, what it delivers lit and coloured, what it would need grey; L locks it');
+// ============================================================
+(function testUpdate274() {
+  const quiet = (fn) => { const log = console.log, warn = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = log; console.warn = warn; } };
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { RichText, UI, Ship, Save } = sb;
+  quiet(() => { Save.load(); Save.startRun(); });
+  const s = new Ship('frigate', true, 0, 0); s._allocateDefaultPower();
+  const sh = s.getSystem('shields'); sh.damageLevel(1);
+  const spec = UI.moduleTipSpec(s, sh);
+  ok(spec && spec.col === '#4db8ff' && typeof spec.drawIcon === 'function' && /SHIELDS/.test(spec.title), 'ours: blue, the module\'s own picture, its name');
+  ok(/level \d/.test(spec.sub) && /\{power:powered \d+\}/.test(spec.sub) && /\[-\]1 shot out\[\/\]/.test(spec.sub), `the line under it: level, {power}, the damage in red (${spec.sub})`);
+  const rows = spec.body.split('\n');
+  ok(rows.length === s.moduleInfo(sh).rows.filter(r => r.text).length, 'a line for every row of moduleInfo');
+  ok(rows.every(r => r.startsWith('[+]●[/] ') || r.startsWith('[.]○ ')), 'each row lit (● green) or grey (○)');
+  ok(rows.some(r => r.startsWith('[.]○ ')) && rows.some(r => r.startsWith('[+]●[/] ')), 'the shields with a level shot out: some rows lit, some grey');
+  const eng = UI.moduleTipSpec(s, s.getSystem('engines'));
+  ok(/\[\+\]\+2%\[\/\]/.test(eng.body), `a lit row's numbers coloured by auto (${eng.body.split('\n')[0]})`);
+  const e = new Ship('enemy_frigate', false, 0, 0); e._allocateDefaultPower();
+  const es = UI.moduleTipSpec(e, e.getSystem('weapons'));
+  ok(es.col === '#ff6b7d' && /^ENEMY · /.test(es.title), 'theirs: red, ENEMY ·');
+  const P = RichText.parse('[.]grey[/]');
+  ok(P[0].t === 'grey' && P[0].col === RichText.COL.dim, '[.]…[/]: grey, what does not apply now');
+  ok(/spec\.drawIcon\) \{ spec\.drawIcon\(ctx, tx \+ 7, y \+ 12, 15, col\);/.test(read('js/richtext.js')), 'a tip may draw a picture of its own in the title');
+  ok(/RichText\.toggleLock\(hot, r\.x, r\.y\); _modLockShip = ship;/.test(read('js/ui.js')), 'L over a module locks its tip');
+  ok(/const GAME_VERSION = '0\.274';/.test(read('js/game.js')), 'version 0.274');
 })();
 
 // ============================================================

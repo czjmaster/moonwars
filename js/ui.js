@@ -1694,41 +1694,45 @@ const UI = (() => {
    * would need more levels or power for is grey — so "why is my medbay
    * not curing the plague" answers itself.
    */
-  function drawModuleTip(ctx, ship) {
-    const sys = moduleUnderMouse(ship);
-    const info = sys && ship.moduleInfo ? ship.moduleInfo(sys) : null;
-    if (!info) return;
-    const W = Renderer.getWidth(), H = Renderer.getHeight();
-    const TW = 340, LINE = 14, PAD = 9;
-    ctx.font = '11px Share Tech Mono, monospace';
-    const wrapped = info.rows.map(r => ({ on: r.on, lines: _wrapNotif(ctx, r.text, TW - PAD * 2 - 12) }));
-    const n = wrapped.reduce((a, r) => a + r.lines.length, 0);
-    const TH = 40 + n * LINE + 6;
-    let tx = Input.mouse.x + 18, ty = Input.mouse.y + 14;
-    if (tx + TW > W - 6) tx = Input.mouse.x - TW - 12;
-    if (ty + TH > H - 6) ty = H - TH - 6;
-    ctx.fillStyle = 'rgba(9,12,22,0.96)';
-    ctx.beginPath(); ctx.roundRect(tx, ty, TW, TH, 5); ctx.fill();
+  /* THE MODULE TIP IN RICH TEXT (update274, C18 stage 2): one look with every other tip — the module's name in its
+     colour with its picture; "level 3 · powered 2 · 1 shot out" with the power and the damage marked; a row the module
+     already delivers lit (● and its numbers and words coloured), a row it would need more for grey (○). L locks it. */
+  let _modLockShip = null;
+  function moduleTipSpec(ship, sys) {
+    const info = sys && ship?.moduleInfo ? ship.moduleInfo(sys) : null;
+    if (!info) return null;
     const theirs = ship.isPlayer === false;          // update242: an enemy module's card, in red
-    ctx.strokeStyle = theirs ? '#7a2a36' : '#2a4a70'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(tx + 0.5, ty + 0.5, TW - 1, TH - 1, 5); ctx.stroke();
-    if (Renderer.drawSystemIcon) Renderer.drawSystemIcon(ctx, sys.type, tx + PAD + 8, ty + 16, 18, theirs ? '#ffc8d0' : '#c8e8ff');
-    ctx.textAlign = 'left';
-    ctx.fillStyle = theirs ? '#ff6b7d' : '#4db8ff';
-    ctx.font = 'bold 12px Share Tech Mono, monospace';
-    ctx.fillText(theirs ? `ENEMY · ${info.title}` : info.title, tx + PAD + 22, ty + 15);
-    ctx.fillStyle = '#9fb3cc';
-    ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(info.status, tx + PAD + 22, ty + 28);
-    ctx.font = '11px Share Tech Mono, monospace';
-    let y = ty + 46;
-    wrapped.forEach(r => {
-      ctx.fillStyle = r.on ? '#1aff8c' : '#4a5a70';
-      ctx.fillText(r.on ? '●' : '○', tx + PAD, y);
-      ctx.fillStyle = r.on ? '#dfe9f7' : '#7a8aa0';
-      r.lines.forEach((ln, k) => ctx.fillText(ln, tx + PAD + 12, y + k * LINE));
-      y += r.lines.length * LINE;
-    });
+    const lvl = sys.level, dmg = sys.damagedLevels ?? 0;
+    const pw = sys.type === 'reactor' ? (ship.reactor?.totalPower ?? 0) : sys.effectivePower();
+    const sub = [`level ${lvl}`, `{power:${sys.type === 'reactor' ? 'output' : 'powered'} ${pw}}`];
+    if (dmg) sub.push(`[-]${dmg} shot out[/]`);
+    const body = info.rows.filter(r => r.text).map(r => r.on ? `[+]●[/] ${RichText.auto(r.text)}` : `[.]○ ${r.text}[/]`).join('\n');
+    const col = theirs ? '#ff6b7d' : '#4db8ff';
+    return {
+      title: theirs ? `ENEMY · ${info.title}` : info.title, col, w: 360,
+      drawIcon: Renderer.drawSystemIcon ? (c, x, y, sz) => Renderer.drawSystemIcon(c, sys.type, x, y, sz, theirs ? '#ffc8d0' : '#c8e8ff') : null,
+      sub: sub.join('  ·  '), body,
+    };
+  }
+  function drawModuleTip(ctx, ship) {
+    const hot = moduleUnderMouse(ship);
+    if (typeof RichText !== 'undefined') {
+      if (Input.isPressed?.('KeyL')) {
+        if (RichText.locked()) { RichText.unlock(); _modLockShip = null; }
+        else if (hot) {
+          const r = RichText.drawTip(ctx, moduleTipSpec(ship, hot), Input.mouse.x, Input.mouse.y, hot);
+          if (r) { RichText.toggleLock(hot, r.x, r.y); _modLockShip = ship; }
+          return;
+        }
+      }
+      let sys = hot, sh = ship;
+      const L = RichText.locked();
+      if (L && _modLockShip && _modLockShip.systems?.includes(L)) { sys = L; sh = _modLockShip; }
+      else if (L && _modLockShip) { RichText.unlock(); _modLockShip = null; }
+      if (!sys) return;
+      RichText.drawTip(ctx, moduleTipSpec(sh, sys), Input.mouse.x, Input.mouse.y, sys);
+      return;
+    }
   }
 
   /** Compact skill readout under the crew list on the left */
@@ -1876,7 +1880,7 @@ const UI = (() => {
     /** The header notice (update164): its box, and the queue behind it. */
     NOTIF_BOX, notices: () => _notifs.map(n => ({ ...n })),
     notify, logLine, drawLogPanel, logRect, logButtonRect, logClick, toggleLog, isLogOpen, logEntries, clearLog,
-    moduleUnderMouse, drawModuleTip,
+    moduleUnderMouse, drawModuleTip, moduleTipSpec,
     update,
     draw,
     showTooltip,
