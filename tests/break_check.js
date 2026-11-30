@@ -16549,8 +16549,8 @@ const BREAKS = [
   {
     name: "#204 what is left is lost",
     file: F("game.js"),
-    from: "      if (crate && !g.items.some(i => i.defKey === crate)) { body.sidearm = null; body.sidearmRarity = null; }",
-    to:   "      if (crate) { body.sidearm = null; body.sidearmRarity = null; }",
+    from: "      if (crate && !g.items.some(i => i.defKey === crate)) { body.sidearm = null; body.sidearmRarity = null; body._armAtDeath = null; }",
+    to:   "      if (crate) { body.sidearm = null; body.sidearmRarity = null; body._armAtDeath = null; }",
   },
   {
     name: "#204 a bar on ours",
@@ -19777,6 +19777,16 @@ const BREAKS = [
     to:   "    if (false) {" },
   { name: "#279 the prison's ship in the middle of the bay", file: F('stationhull.js'),
     from: "      if (!PORT_ART.SHAFT[art.yard] && _dock.w > hw + 0.5) {", to: "      if (false) {" },
+  { name: "#280 the shelf's carrier with her medbay", file: F('renderer.js'),
+    from: "    const rooms = strip.length ? L.rooms.map(r => strip.includes(r.type) ? { ...r, type: 'empty' } : r) : L.rooms;", to: "    const rooms = L.rooms;" },
+  { name: "#280 his weapon not noted as he falls", file: F('crew.js'),
+    from: "    if (this.sidearm) this._armAtDeath = { key: this.sidearm, rar: this.sidearmRarity ?? 'metal' };", to: "" },
+  { name: "#280 the note not saved", file: F('crew.js'),
+    from: "      armAtDeath: this._armAtDeath ?? null,                 // update279b", to: "" },
+  { name: "#280 the search ignores the note", file: F('game.js'),
+    from: "    const g = new CargoGrid(3, 2);\n    _armBack(c);", to: "    const g = new CargoGrid(3, 2);" },
+  { name: "#280 the drawn icon never drawn", file: F('renderer.js'),
+    from: "    const art = statArt(kind, col);\n    if (art) {", to: "    const art = null;\n    if (art) {" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

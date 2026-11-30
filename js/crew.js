@@ -784,6 +784,7 @@ class CrewMember {
        again after a rest). */
     this.sidearm     = cfg.sidearm ?? null;
     this.sidearmRarity = cfg.sidearmRarity ?? null;   // update178: metal … helium; null = metal
+    this._armAtDeath = cfg.armAtDeath ?? null;        // update279b: what he carried when he fell
 
     // Death & condition states
     this.dying   = false;
@@ -2196,6 +2197,10 @@ class CrewMember {
   _noteDeath(source) {
     if (this._deathNoted) return;
     this._deathNoted = true;
+    /* WHAT HE CARRIED WHEN HE FELL (update279b, jj 30.11: „zginął mi załogant z bronią na naszym statku, przeszukałem go,
+       a broni nie było"): a note of his weapon at the moment of death, kept with the body (and in the save) — the
+       search reads it if anything took the weapon off a dead man since; taking it in the search clears both. */
+    if (this.sidearm) this._armAtDeath = { key: this.sidearm, rar: this.sidearmRarity ?? 'metal' };
     if (typeof RunTally !== 'undefined') RunTally.noteDeath(this);
     if (typeof CrewTalk !== 'undefined') CrewTalk.noteDeath?.(this, source);
     if (typeof Finish !== 'undefined') Finish.noteDeath?.(this);   // OPEN HAND counts them (update182)
@@ -2775,6 +2780,7 @@ class CrewMember {
       catKind: this.catKind, hunger: this.hunger, air: this.air,
       sidearm: this.sidearm ?? null,                        // update174
       sidearmRarity: this.sidearmRarity ?? null,            // update178
+      armAtDeath: this._armAtDeath ?? null,                 // update279b
       skills: Utils.deepClone(this.skills),
       ...(this.isRobot ? { isRobot: true, robotKind: this.robotKind, energy: this.energy } : {}),   // update257
       ...(Number.isFinite(this.weight) ? { weight: Math.round(this.weight * 10) / 10 } : {}),       // update260

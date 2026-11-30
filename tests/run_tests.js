@@ -48914,7 +48914,48 @@ section('465. jj 30.11 10:00 (279): a smarter enemy; a level-I tablet fills its 
     ok(r.ok && !m.sidearm && sh.cargo.items.some(i => /laser_rifle/.test(i.defKey)), 'bagged: his rifle goes into the hold, not into the bag');
     ok(/const ours = \(e\.crew \?\? \[\]\)\.filter\(c => c && c\.isPlayer && !c\.isPet && c\.dead && !c\.bagged && !c\.ejected\);/.test(read('js/game.js')), 'one of ours who fell on their deck drifts out with her wreckage, his weapon on him');
   }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.279), 'version 0.279');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.279), 'version 0.279 (or later)');
+})();
+
+// ============================================================
+section('466. jj 30.11 11:23 (280): the carrier on the yard shelf as you get her (A10); a dead man\'s weapon noted when he falls; the drawn icon set ready');
+// ============================================================
+(function testUpdate280() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Renderer, CrewMember, Game, Save, layoutFor, Ship } = sb;
+  const ctx = initRenderer(sb);
+  /* ── A10: the shelf's thumbnail of the carrier — no medbay, no repair drones */
+  {
+    const L = layoutFor('enemy_geb', true);
+    ok((L.playerStrip ?? []).includes('medbay') && (L.playerStrip ?? []).includes('autorepair'), 'the carrier comes from the yard with two free bays');
+    const drawn = [], real = Renderer.drawSystemIcon;
+    const cap = []; const fill = ctx.fillText; ctx.fillText = function (t, ...a) { cap.push(String(t)); return fill?.call(this, t, ...a); };
+    try { Renderer.drawShipThumb(ctx, 'enemy_geb', 0, 0, 200, 80, {}); } finally { ctx.fillText = fill; }
+    const types = new Ship('enemy_geb', true, 0, 0).rooms.map(r => r.type);
+    ok(!types.includes('medbay') && !types.includes('autorepair'), 'the ship you get has none');
+    ok(/const strip = !opts\.enemy \? \(L\.playerStrip \?\? \[\]\) : \[\];/.test(read('js/renderer.js')) && /strip\.includes\(r\.type\) \? \{ \.\.\.r, type: 'empty' \} : r/.test(read('js/renderer.js')),
+       'the thumbnail strips the same bays — what the shelf shows is what you buy');
+  }
+  /* ── A DEAD MAN'S WEAPON, NOTED */
+  {
+    Save.load();
+    const T = Game.__test;
+    const m = new CrewMember({ isPlayer: true, race: 'terra' }); m.sidearm = 'plasma_pistol'; m.sidearmRarity = 'silver';
+    const q = console.log; console.log = () => {}; try { m.killOutright('test'); } finally { console.log = q; }
+    ok(m._armAtDeath?.key === 'plasma_pistol' && m._armAtDeath.rar === 'silver', 'his weapon noted as he falls');
+    ok(m.serialise().armAtDeath?.key === 'plasma_pistol' && new CrewMember(m.serialise())._armAtDeath?.key === 'plasma_pistol', 'and kept in the save');
+    m.sidearm = null; m.sidearmRarity = null;                                       // whatever took it off him
+    const g = T._bodyGrid(m);
+    ok(g.items.some(i => /plasma_pistol/.test(i.defKey) && /silver/.test(i.defKey)), 'the search finds it on him all the same');
+  }
+  /* ── THE DRAWN ICONS: a picture when there is one, the strokes when not */
+  ok(/function statArt\(kind, col\)/.test(read('js/renderer.js')) && /const art = statArt\(kind, col\);/.test(read('js/renderer.js')), 'drawStatIcon takes art/stat_<kind>.png, tinted, when it is there');
+  { let strokes = 0; const st = ctx.stroke; ctx.stroke = function () { strokes++; return st?.call(this); };
+    try { Renderer.drawStatIcon(ctx, 'fuel', 0, 0, 12, '#ff5566'); } finally { ctx.stroke = st; }
+    ok(strokes > 0, 'no picture: the strokes, as before'); }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.28), 'version 0.280');
 })();
 
 // ============================================================

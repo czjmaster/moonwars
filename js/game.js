@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.279';
+const GAME_VERSION = '0.280';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -3088,6 +3088,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  its crate, if he had one — one of theirs now and then a ration bar too. */
   function _bodyGrid(c) {
     const g = new CargoGrid(3, 2);
+    _armBack(c);
     const key = c?.sidearm;
     if (key && typeof CrewArms !== 'undefined' && CrewArms.crateKey) g.add(CrewArms.crateKey(key, c.sidearmRarity ?? 'metal'));
     else if (!c?.isPlayer && !c?._rationSeen && Math.random() < 0.4) g.add('ration_pack', null, 1);
@@ -3095,6 +3096,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return g;
   }
 
+  /** A dead man's weapon, from the note taken when he fell (update279b), if it has gone off him since. */
+  function _armBack(c) {
+    if (c && c.dead && !c.sidearm && c._armAtDeath?.key && typeof CrewArms !== 'undefined' && CrewArms.def?.(c._armAtDeath.key)) {
+      c.sidearm = c._armAtDeath.key; c.sidearmRarity = c._armAtDeath.rar ?? 'metal';
+    }
+  }
   let _searchOpen = null;              // the last search, for the tests (update204)
   /** SEARCH A BODY (update187: theirs on our deck; update204: ours too, and on
    *  their deck) — the loot window on his pockets. */
@@ -3148,10 +3155,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!_overBody(doer, body)) return _orderSearch(body, doer);
     body.searched = true;
     const g = _bodyGrid(body);
+    _armBack(body);
     const crate = body.sidearm && typeof CrewArms !== 'undefined' ? CrewArms.crateKey(body.sidearm, body.sidearmRarity ?? 'metal') : null;
     /* WHAT YOU TAKE IS GONE FROM HIM; what you leave stays on him (update204) */
     const settle = () => {
-      if (crate && !g.items.some(i => i.defKey === crate)) { body.sidearm = null; body.sidearmRarity = null; }
+      if (crate && !g.items.some(i => i.defKey === crate)) { body.sidearm = null; body.sidearmRarity = null; body._armAtDeath = null; }
       if (crate && g.items.some(i => i.defKey === crate)) body.searched = false;
     };
     if (!g.items.length) return { ok: true, message: `${doer?.name ?? 'Somebody'} goes through ${body.name}'s pockets — nothing worth taking.` };

@@ -4491,7 +4491,12 @@ const Renderer = (() => {
     // that textAlign threw the CALLER's next line of text half a width
     // to the left (the hangar stats ended up outside the card).
     ctx.save();
-    const rooms = L.rooms;
+    /* A YARD'S HULL AS YOU GET IT (update279, A10 — jj 30.11: „pokazuje tam, gdzie jest info, mały statek do kupienia —
+       tam są jeszcze ikonki tych modułów; na głównym statku jest ok"): the carrier comes from the yard with two free
+       bays (`playerStrip`, update253) — the ship and the big picture had them empty, the thumbnail on the shelf still
+       showed the medbay and the repair drones. Ours is stripped the same way here. */
+    const strip = !opts.enemy ? (L.playerStrip ?? []) : [];
+    const rooms = strip.length ? L.rooms.map(r => strip.includes(r.type) ? { ...r, type: 'empty' } : r) : L.rooms;
     /* THE DRAWN HULL UNDER THE PLAN (update116). When the hull has its
        picture the thumbnail fits the PICTURE in the box (nacelles and
        bow included) and lays the rooms over it where they really sit;
@@ -4947,7 +4952,34 @@ const Renderer = (() => {
      ask the plate whether it shows the isotope, not just whether the
      isotope exists. drawHUD empties it. */
   let _hudIcons = [];
+  /* THE DRAWN ICON SET (update280, prompty v29): `art/stat_<kind>.png`, a white silhouette from GPT, recoloured in the
+     colour of what it means (cached per colour). Without the picture — the suites, a page without art — the strokes. */
+  const _statTint = new Map();
+  function statArt(kind, col) {
+    if (typeof Assets === 'undefined' || !Assets.source || Assets.source(`stat_${kind}`) !== 'file') return null;
+    const id = `${kind}|${col}`;
+    if (_statTint.has(id)) return _statTint.get(id);
+    let c = null;
+    try {
+      const img = Assets.get(`stat_${kind}`);
+      c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0);
+    } catch (e) { c = null; }
+    if (_statTint.size > 600) _statTint.clear();
+    _statTint.set(id, c);
+    return c;
+  }
   function drawStatIcon(ctx, kind, x, y, size, col) {
+    const art = statArt(kind, col);
+    if (art) {
+      if (_hudIcons.length < 400) _hudIcons.push(kind);
+      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(art, x, y, size, size);
+      ctx.imageSmoothingEnabled = sm;
+      return;
+    }
     const ops = STAT_ICONS[kind];
     if (!ops) return;
     if (_hudIcons.length < 400) _hudIcons.push(kind);

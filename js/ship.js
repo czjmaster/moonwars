@@ -3626,8 +3626,10 @@ class Ship {
   /** HIS WEAPON DOES NOT GO WITH THE BODY (update279): bagged or sent out of the airlock, the man's sidearm is taken off
    *  him first and put in the hold, if it has room. Returns a note for the message ('' when he had none). */
   _stowSidearmOf(body) {
-    if (!body?.sidearm || typeof CrewArms === 'undefined' || !this.cargo) return '';
+    if (!(body?.sidearm || body?._armAtDeath?.key) || typeof CrewArms === 'undefined' || !this.cargo) return '';
+    if (!body.sidearm && body._armAtDeath?.key) { body.sidearm = body._armAtDeath.key; body.sidearmRarity = body._armAtDeath.rar ?? 'metal'; }
     const r = CrewArms.disarmToGrid(this.cargo, body);
+    if (r.ok) body._armAtDeath = null;
     return r.ok ? ' His weapon is in the hold.' : ' No room in the hold for his weapon — it goes with him.';
   }
 
