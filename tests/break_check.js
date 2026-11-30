@@ -19789,6 +19789,8 @@ const BREAKS = [
     from: "    const art = statArt(kind, col);\n    if (art) {", to: "    const art = null;\n    if (art) {" },
   { name: "#281 the smart captain only from sector 3", file: F('combat.js'),
     from: "  _smartOn() { return !this.scatterFire?.() && ((this._ai?.targetRandom ?? 1) < 0.5 || this._sector() >= 2); }", to: "  _smartOn() { return !this.scatterFire?.() && (this._ai?.targetRandom ?? 1) < 0.5; }" },
+  { name: "#282 the drawn icons never asked for", file: F('renderer.js'),
+    from: "    if (typeof Assets === 'undefined' || !Assets.source || Assets.source(`stat_${kind}`) !== 'file') return null;", to: "    return null;" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

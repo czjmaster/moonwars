@@ -48975,7 +48975,37 @@ section('467. (281): the smart captain from sector 2 — where jj plays, the fig
   raw.run = { ...(prev ?? {}), sector: 1 };
   ok(!CM._smartOn(), 'sector 1: still the spread fire');
   CM.end(); CM.state = 'idle'; raw.run = prev;
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.281), 'version 0.281');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.281), 'version 0.281 (or later)');
+})();
+
+// ============================================================
+section('468. jj 30.11 (282): the drawn icon set — thirty white silhouettes, recoloured in what they mean, everywhere an icon is drawn');
+// ============================================================
+(function testUpdate282() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Renderer, Assets } = sb;
+  const ctx = initRenderer(sb);
+  const man = JSON.parse(read('art/manifest.json'));
+  const want = [...Object.keys(Renderer.STAT_ICONS).filter(k => !/^corp_/.test(k)), 'knowledge', 'xp', 'cargo'];
+  const miss = want.filter(k => !man.sprites.includes('stat_' + k) || !fs.existsSync(path.join(__dirname, '..', 'art', `stat_${k}.png`)));
+  ok(!miss.length && want.length === 30, `the thirty icons in art/ and in the manifest${miss.length ? ' — missing ' + miss.join(', ') : ''}`);
+  ok(!man.sprites.some(k => /^stat_corp_/.test(k)), 'the corporations keep their own shapes (made for colour-blind eyes)');
+  ok(man.version === 'update282', `the art's version moves on, so a browser fetches the new pictures (${man.version})`);
+  /* with a picture: one drawImage, recoloured; the strokes not drawn */
+  const realSrc = Assets.source, realGet = Assets.get;
+  const img = { width: 128, height: 128 };
+  Assets.source = (n) => (/^stat_/.test(n) ? 'file' : realSrc?.(n));
+  Assets.get = (n) => (/^stat_/.test(n) ? img : realGet?.(n));
+  let draws = 0, strokes = 0;
+  const di = ctx.drawImage, st = ctx.stroke;
+  ctx.drawImage = function (...a) { draws++; return di?.apply(this, a); };
+  ctx.stroke = function () { strokes++; return st?.call(this); };
+  try { Renderer.drawStatIcon(ctx, 'fuel', 10, 10, 14, '#ff5566'); Renderer.drawStatIcon(ctx, 'knowledge', 30, 10, 14, '#e8c46a'); }
+  finally { Assets.source = realSrc; Assets.get = realGet; ctx.drawImage = di; ctx.stroke = st; }
+  ok(draws === 2 && strokes === 0, `with the pictures: drawn, not stroked — the new ones (knowledge) too (${draws} pictures, ${strokes} strokes)`);
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.282), 'version 0.282');
 })();
 
 // ============================================================
