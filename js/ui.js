@@ -167,8 +167,11 @@ const UI = (() => {
       }
       ctx.fillStyle = _typeCol(e.type);
       ctx.fillRect(R.x + PAD - 2, top + 1, 2, h - 2);
-      ctx.fillStyle = e.fresh > 0 ? '#e6f0ff' : '#9fb3cc';
-      lines.forEach((ln, k) => ctx.fillText(ln, R.x + PAD + 5, top + 10 + k * LINE));
+      const base = e.fresh > 0 ? '#e6f0ff' : '#9fb3cc';
+      ctx.fillStyle = base;
+      lines.forEach((ln, k) => (typeof RichText !== 'undefined')                       // update277: in colour
+        ? RichText.drawPlain(ctx, ln, R.x + PAD + 5, top + 10 + k * LINE, base)
+        : ctx.fillText(ln, R.x + PAD + 5, top + 10 + k * LINE));
       y = top - 4;
     }
   }
@@ -211,7 +214,10 @@ const UI = (() => {
     ctx.fillStyle = '#c8d8f0';
     ctx.textAlign = 'left';
     const y0 = lines.length > 1 ? B.y + 17 : B.y + 25;
-    lines.forEach((ln, li) => ctx.fillText(ln, B.x + PAD, y0 + li * LINE));
+    /* the words that matter in colour (update277, C18): the same spans as every description */
+    lines.forEach((ln, li) => (typeof RichText !== 'undefined')
+      ? RichText.drawPlain(ctx, ln, B.x + PAD, y0 + li * LINE, '#c8d8f0')
+      : ctx.fillText(ln, B.x + PAD, y0 + li * LINE));
     if (more) {
       ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'right';
       ctx.fillText(`+${more}`, B.x + B.w - 8, B.y + 15);
@@ -1667,6 +1673,8 @@ const UI = (() => {
     const hovered = _hoveredCrew(state.playerShip);
     if (state.playerShip && hovered) {
       _drawCrewFile(ctx, hovered, _drawSkillPanelLeft(ctx, hovered));
+    } else if (state?.moduleTips && state.playerShip && _weaponUnderMouse(state.playerShip)) {
+      _drawWeaponTip(ctx, state.playerShip);                         // the gun card under the pointer (update277)
     } else if (state?.moduleTips && state.playerShip) {
       /* THEIR MODULES TOO (update242): the badge of an enemy module answers the same way — unless she is cloaked */
       const foe = state.enemyShip && !state.enemyShip.getSystem?.('cloaking')?.cloakActive ? state.enemyShip : null;
@@ -1733,6 +1741,39 @@ const UI = (() => {
       RichText.drawTip(ctx, moduleTipSpec(sh, sys), Input.mouse.x, Input.mouse.y, sys);
       return;
     }
+  }
+
+  /* ── THE GUN'S TIP (update277, C18): over a weapon card in the fight — what it does, in the game's colours ── */
+  function weaponTipSpec(def, w = null) {
+    if (!def) return null;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const col = Renderer.weaponCol ? Renderer.weaponCol(w?.defKey ?? Object.keys(WEAPON_DEFS).find(k => WEAPON_DEFS[k] === def)) : (Renderer.weaponColor?.(def.type) ?? '#4db8ff');
+    const stats = [];
+    const hull = def.hull_damage ?? def.damage ?? 0;
+    if (hull > 0) stats.push(['damage', `{dmg:${hull}}${(def.shots ?? 1) > 1 ? ` × ${def.shots} shots` : ''}`]);
+    const pierces = def.pierceShields ?? (def.type === 'missile' || def.type === 'cannon');
+    const sd = def.shieldDamage ?? def.shield_damage ?? 1;
+    stats.push(['shields', pierces ? '[+]{shield:goes straight through}[/]' : sd > 0 ? `{shield:takes ${sd} bar${sd > 1 ? 's' : ''}}` : '[.]does not touch them[/]']);
+    if ((def.moduleDamage ?? 0) > 0) stats.push(['module', `{repair:−${def.moduleDamage} level${def.moduleDamage > 1 ? 's' : ''}}`]);
+    if (def.crewDamage?.[1] > 0) stats.push(['crew', `{hp:${def.crewDamage[0]}–${def.crewDamage[1]} HP}`]);
+    if (def.stunTime > 0) stats.push(['stun', `{power:${def.stunTime} s without power}`]);
+    stats.push(['charge', `{charge:${w?.chargeSeconds ? w.chargeSeconds() : def.chargeTime} s}`], ['power', `{power:${def.powerCost ?? 0}}`]);
+    if (def.missileUse) stats.push(['ammo', `{missile:${def.missileUse} missile a shot}`]);
+    if (def.torpedoUse) stats.push(['ammo', `{missile:${def.torpedoUse} torpedo a shot}`]);
+    if (def.fireChance > 0) stats.push(['fire', `${def.fireChance > 0.12 ? '[!]' : '[.]'}{fire:${pct(def.fireChance)}}[/]`]);
+    if (def.breachChance > 0) stats.push(['breach', `${def.breachChance > 0.12 ? '[!]' : '[.]'}{breach:${pct(def.breachChance)}}[/]`]);
+    return { title: def.label, col, icon: 'dmg', w: 300, sub: `${def.type ?? ''}${def.role ? ' · ' + def.role : ''}`,
+             body: RichText.auto(def.description ?? ''), stats };
+  }
+  function _weaponUnderMouse(ship) {
+    if (typeof RichText === 'undefined' || !Renderer.weaponCards) return null;
+    const c = Renderer.weaponCards().find(r => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h));
+    return c ? ship.weapons?.[c.i] ?? null : null;
+  }
+  function _drawWeaponTip(ctx, ship) {
+    const w = _weaponUnderMouse(ship);
+    if (!w) return;
+    RichText.drawTip(ctx, weaponTipSpec(w.def ?? WEAPON_DEFS[w.defKey], w), Input.mouse.x, Input.mouse.y);
   }
 
   /** Compact skill readout under the crew list on the left */
@@ -1934,7 +1975,7 @@ const UI = (() => {
     /** The header notice (update164): its box, and the queue behind it. */
     NOTIF_BOX, notices: () => _notifs.map(n => ({ ...n })),
     notify, logLine, drawLogPanel, logRect, logButtonRect, logClick, toggleLog, isLogOpen, logEntries, clearLog,
-    moduleUnderMouse, drawModuleTip, moduleTipSpec, crewFileSpec,
+    moduleUnderMouse, drawModuleTip, moduleTipSpec, crewFileSpec, weaponTipSpec,
     update,
     draw,
     showTooltip,

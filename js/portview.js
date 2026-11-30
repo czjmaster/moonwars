@@ -1163,6 +1163,14 @@ const PortView = (() => {
     // ── THE CARD ──
     const C = PLAN.card, selRoom = sh.getRoomById(_plan.sel);
     const wrap = (t, x, y, n, col, px = 11, lines = 3) => {
+      /* in the game's colours (update277, C18): the same width, at most the same lines */
+      if (typeof RichText !== 'undefined') {
+        const L = RichText.layout(ctx, RichText.auto(String(t)), n * px * 0.56, { size: px, col, lineH: px + 5 });
+        L.lines = L.lines.slice(0, lines);
+        L.h = L.lines.length * L.lh;
+        RichText.drawLayout(ctx, L, x, y - px);
+        return y + L.h;
+      }
       const words = String(t).split(' '); let line = '', used = 0;
       for (const w of words) {
         if ((line + w).length > n && line) { _text(ctx, line.trim(), x, y, col, px); y += px + 5; line = ''; if (++used >= lines) return y; }
@@ -1494,7 +1502,8 @@ const PortView = (() => {
     if (hotLine && !refused) {
       ctx.strokeStyle = hotLine.s.col; ctx.lineWidth = 1; ctx.strokeRect(20.5, 664.5, 1060, 42);
       _text(ctx, `${hotLine.s.name}:`, 34, 682, hotLine.s.col, 11, 'left', 'bold');
-      _text(ctx, hotLine.line, 34, 698, '#e8f4ff', 11);
+      if (typeof RichText !== 'undefined') { ctx.font = '11px Share Tech Mono, monospace'; RichText.drawPlain(ctx, hotLine.line, 34, 698, '#e8f4ff'); }   // update277
+      else _text(ctx, hotLine.line, 34, 698, '#e8f4ff', 11);
       _text(ctx, hotLine.s.key === 'qm' ? 'click — his counter: take a crate, put it in your hold' : 'click to go over', 1066, 682, hotLine.s.col, 10, 'right');
     } else if (refused) {
       ctx.strokeStyle = '#ff2d44'; ctx.lineWidth = 1; ctx.strokeRect(20.5, 664.5, 1060, 42);

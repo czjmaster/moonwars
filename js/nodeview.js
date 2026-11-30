@@ -299,6 +299,23 @@ const NodeView = (() => {
     ctx.fillText('WANTED', x + 24, y + 58);
   }
 
+  /* WHAT A LINE OF THE CARD STRESSES (update277, C18) — phrase → markup; the rest goes through RichText.auto */
+  const BLURB_MARK = [
+    ['A hostile ship', '[-]A hostile ship[/]'], ['ask a toll', '[!]ask a toll[/]'],
+    ['Sensors are blind', '[!]Sensors are blind[/]'], ['Ambush risk', '[!]Ambush risk[/]'],
+    ['fought under falling rock', '[!]fought under falling rock[/]'],
+    ['knowledge full', '[+]knowledge full[/]'], ['new hands', '[+]new hands[/]'],
+    ['no danger', '[+]no danger[/]'], ['before the clock runs out', '[!]before the clock runs out[/]'],
+    ["The contract's target.", "[*]The contract's target.[/]"], ['deeper and harder', '[!]deeper and harder[/]'],
+    ['The contract ends here.', '[+]The contract ends here.[/]'], ['for a price', '[!]for a price[/]'],
+    ['shuts its dock on nobody', '[+]shuts its dock on nobody[/]'],
+  ];
+  function markBlurb(line) {
+    let s = RichText.auto(String(line ?? ''));                      // the numbers and resources first…
+    BLURB_MARK.forEach(([p, m]) => { if (s.includes(p)) s = s.replace(p, m); });   // …then the phrases
+    return s;
+  }
+
   function _fit(ctx, s, w) {
     s = String(s ?? '');
     if (ctx.measureText(s).width <= w) return s;
@@ -348,7 +365,13 @@ const NodeView = (() => {
     // what the jump brings
     const lines = blurb(node, sectorMap);
     ctx.textAlign = 'left'; ctx.fillStyle = COL.text; ctx.font = '11px Share Tech Mono, monospace';
-    lines.forEach((ln, i) => ctx.fillText(_fit(ctx, ln, R.w - 20), R.x + 10, P.y + P.h + 16 + i * 14));
+    lines.forEach((ln, i) => {
+      /* the words that matter in colour (update277, C18): a hostile ship red, a risk amber, what is good green */
+      const marked = typeof RichText !== 'undefined' ? markBlurb(ln) : null;
+      const L = marked ? RichText.layout(ctx, marked, R.w - 20, { size: 11, col: COL.text }) : null;
+      if (L && L.lines.length === 1) RichText.drawLayout(ctx, L, R.x + 10, P.y + P.h + 16 + i * 14 - 11);
+      else ctx.fillText(_fit(ctx, ln, R.w - 20), R.x + 10, P.y + P.h + 16 + i * 14);
+    });
 
     // the foot: what it costs, and can he
     let foot, footCol;
@@ -360,12 +383,13 @@ const NodeView = (() => {
     else { foot = fuel != null ? `CLICK TO JUMP · ${_L(1)} L He2 (${_L(fuel)} L in the tank)` : `CLICK TO JUMP · ${_L(1)} L He2`; footCol = fuel != null && fuel <= 2 ? COL.warn : COL.good; }
     ctx.fillStyle = COL.line; ctx.fillRect(R.x + 10, R.y + R.h - 22, R.w - 20, 1);
     ctx.fillStyle = footCol; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(foot, R.x + 10, R.y + R.h - 9);
+    if (typeof RichText !== 'undefined') RichText.drawPlain(ctx, foot, R.x + 10, R.y + R.h - 9, footCol);   // He2 in its colour (update277)
+    else ctx.fillText(foot, R.x + 10, R.y + R.h - 9);
     ctx.restore();
     return { rect: R, kind, lines, foot, pic: P };
   }
 
-  return { CARD, BLURB, kindOf, blurb, drawPicture, draw, hash };
+  return { CARD, BLURB, BLURB_MARK, markBlurb, kindOf, blurb, drawPicture, draw, hash };
 })();
 
 if (typeof window !== 'undefined') window.NodeView = NodeView;

@@ -1396,6 +1396,13 @@ const Renderer = (() => {
           : `Lv ${Chips.roman(t.level)} — DARK`, r.x + 8, r.y + 44);
         ctx.fillStyle = '#7a90a8';
         ctx.font = '8px Share Tech Mono, monospace';
+        if (typeof RichText !== 'undefined') {
+          /* WHAT IT DOES, IN THE GAME'S COLOURS (update277, C18 — Dune's research tree: "+7% evasion" in green) */
+          const L = RichText.layout(ctx, RichText.auto(t.eff > 0 ? t.def.levels[t.eff - 1] : t.why), r.w - 16,
+                                    { size: 8, col: t.eff > 0 ? '#9fb4cc' : '#7a90a8', lineH: 10 });
+          L.lines = L.lines.slice(0, 3); L.h = L.lines.length * L.lh;
+          RichText.drawLayout(ctx, L, r.x + 8, r.y + 50);
+        } else
         _wrap(ctx, t.eff > 0 ? t.def.levels[t.eff - 1] : t.why, r.w - 16).slice(0, 3)
           .forEach((l, i) => ctx.fillText(l, r.x + 8, r.y + 58 + i * 10));
         const pas = t.eff > 0 && Chips.passiveNote ? Chips.passiveNote(cap, t.key) : null;

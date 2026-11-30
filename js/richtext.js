@@ -170,6 +170,19 @@ const RichText = (() => {
     return out;
   }
 
+  /** One PLAIN line in the font already set, the `spans` in their colours and the rest in `base` (update277: the
+   *  notices, the log — text wrapped by its own code, which must keep its width). Returns the width drawn. */
+  function drawPlain(ctx, text, x, y, base) {
+    const s = String(text ?? ''), sp = spans(s);
+    const align = ctx.textAlign; ctx.textAlign = 'left';
+    let cx = x, i = 0;
+    const put = (t, col) => { if (!t) return; ctx.fillStyle = col; ctx.fillText(t, cx, y); cx += ctx.measureText(t).width; };
+    for (const p of sp) { put(s.slice(i, p.from), base); put(s.slice(p.from, p.to), p.col); i = p.to; }
+    put(s.slice(i), base);
+    ctx.textAlign = align;
+    return cx - x;
+  }
+
   /* ── layout: runs → lines of placed pieces, wrapped at maxW ── */
   function layout(ctx, src, maxW, opts = {}) {
     const size = opts.size ?? 11, lh = opts.lineH ?? Math.round(size * 1.38);
@@ -305,7 +318,7 @@ const RichText = (() => {
   const locked = () => _lock?.key ?? null;
   const unlock = () => { _lock = null; };
 
-  return { COL, TERMS, parse, auto, spans, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
+  return { COL, TERMS, parse, auto, spans, drawPlain, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
 })();
 
 if (typeof window !== 'undefined') window.RichText = RichText;

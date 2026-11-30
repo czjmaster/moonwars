@@ -73,11 +73,20 @@ function captureStyled(ctx, fn) {
 function capture(ctx, fn) {
   const text = [], rects = [], arcs = [], ellipses = [];
   const rT = ctx.fillText, rR = ctx.fillRect, rA = ctx.arc, rE = ctx.ellipse;
-  ctx.fillText = (t, x, y) => { text.push({ t: String(t), x, y }); };
+  /* a line RichText draws as runs in their colours (update277) is joined back: the run that starts where the one
+     before it on the same line ended */
+  ctx.fillText = (t, x, y) => {
+    const w = ctx.measureText ? ctx.measureText(String(t)).width : 0, last = text[text.length - 1];
+    if (last && last.y === y && last._end != null && Math.abs(last._end - x) < 0.6 && ctx.textAlign !== 'right' && ctx.textAlign !== 'center') {
+      last.t += String(t); last._end = x + w; return;
+    }
+    text.push({ t: String(t), x, y, _end: x + w });
+  };
   ctx.fillRect = (x, y, w, h) => { rects.push({ x, y, w, h }); };
   ctx.arc = (x, y, r) => { arcs.push({ x, y, r }); };
   ctx.ellipse = (x, y, rx, ry) => { ellipses.push({ x, y, rx, ry }); };     // update250: the stockier drone is ellipses
   try { fn(); } finally { ctx.fillText = rT; ctx.fillRect = rR; ctx.arc = rA; ctx.ellipse = rE; }
+  text.forEach(o => { delete o._end; });
   return { text, rects, arcs, ellipses };
 }
 

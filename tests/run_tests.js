@@ -200,6 +200,13 @@ function captureText(ctx, fn) {
   try { fn(); } finally { ctx.fillText = real; }
   return drawn;
 }
+/** The text of each line as one string (update277: RichText draws a line as runs — a word, a coloured number, an
+ *  icon's word — each its own fillText): pieces on the same y, left to right, joined with a space. */
+function linesOf(seen) {
+  const by = new Map();
+  seen.forEach(o => { const k = Math.round(o.y); if (!by.has(k)) by.set(k, []); by.get(k).push(o); });
+  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([y, ps]) => ({ y, t: ps.sort((a, b) => a.x - b.x).map(p => p.t).join(' ').replace(/\s+/g, ' ').trim() }));
+}
 
 /** Teleport a party's members onto their exit airlock so the 'muster'
  *  walk completes immediately (no pathfinding in a headless test). */
@@ -28789,7 +28796,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
       .map(o => o.t).join('|');
     ok(/THE BOOK/.test(seen) && /THE FIGHT IS PAUSED/.test(seen), 'it says what it is, and that the fight waits');
     ok(/KNOWLEDGE \d+\/\d+/.test(seen) && /INT 2 reads up to Lv I/.test(seen), 'with his knowledge and what his INT reads');
-    ok(/karma too high/.test(seen), 'and a dark Egyptian tablet says why, at karma 60');
+    ok(/karma\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at karma 60');
     // A tab.
     const tabEgypt = r.tabs.find(t => t.key === 'egypt');
     Input.mouse.x = tabEgypt.x + 3; Input.mouse.y = tabEgypt.y + 3; Input.mouse.leftPressed = true;
@@ -34322,7 +34329,7 @@ section('325. The node card (139, plan point 3: "mini animacje / obrazki w panel
   const card = (n, extra = {}) => {
     let res;
     const seen = captureText(ctx, () => { res = NodeView.draw(ctx, n, { sectorMap: m, at: { x: n.x + o.x, y: n.y + o.y }, bounds, t: 1.3, fuel: 4, ...extra }); });
-    return { res, seen, txt: seen.map(s => s.t).join('|') };
+    return { res, seen, txt: seen.map(s => s.t).join('|'), lines: linesOf(seen).map(l => l.t).join('|') };
   };
 
   /* ── EVERY TYPE HAS ITS OWN PICTURE AND ITS OWN WORDS ─── */
@@ -34355,7 +34362,7 @@ section('325. The node card (139, plan point 3: "mini animacje / obrazki w panel
   const ev = card(node);
   ok(!ev.txt.includes(node.event.title), 'an event card never gives away which event it is');
   node.type = 'nebula';
-  ok(/−2 power for BOTH/.test(card(node).txt), 'a nebula says what an ambush in it costs — the game\'s own −2');
+  ok(/−2 power for BOTH/.test(card(node).lines), 'a nebula says what an ambush in it costs — the game\'s own −2');
   node.type = 'store';
   ok(/knowledge/.test(card(node).txt), 'a station says the commander rests there');
 
@@ -34366,12 +34373,12 @@ section('325. The node card (139, plan point 3: "mini animacje / obrazki w panel
   node.wantedId = list[0].id;
   const wc = card(node);
   ok(wc.res.kind === 'wanted' && wc.txt.includes(list[0].name), `a wanted node carries his name (${list[0].name})`);
-  ok(wc.txt.includes(`${list[0].bounty} CC`) && wc.txt.includes(`${Math.round(list[0].bounty / 2)} dead`), 'and his price, alive and dead');
+  ok(wc.lines.includes(`${list[0].bounty} CC`) && wc.lines.includes(`${Math.round(list[0].bounty / 2)} dead`), 'and his price, alive and dead');
   ok(wc.seen.some(s => s.t === 'WANTED'), 'on a poster');
   node.wantedId = null;
 
   /* ── THE FOOT: WHAT IT COSTS, AND CAN HE ───────────────── */
-  ok(/CLICK TO JUMP · 10 L He2 \(40 L in the tank\)/.test(card(node).txt), 'a jump costs one He2 (10 L, update253), and the card says how much is in the tank (update208)');
+  ok(/CLICK TO JUMP · 10 L He2 \(40 L in the tank\)/.test(card(node).lines), 'a jump costs one He2 (10 L, update253), and the card says how much is in the tank (update208)');
   ok(/tanks are dry/.test(card(node, { fuel: 0 }).txt), 'with the tanks dry it says so');
   m.currentId = node.id;
   ok(/YOU ARE HERE/.test(card(node).txt), 'the node he is on says so');
@@ -37795,7 +37802,7 @@ section('354. The port is a hull (168, jj: "tak … inne kształty … może by�
   try { t = captureText(ctx, () => quiet(() => PortView.draw(ctx))); } finally { ctx.strokeRect = keepR; }
   const bars = StationScene.stallRooms('bar');
   ok(bars.length >= 1 && bars.every(b => rects.some(q => Math.abs(q.x - (b.x + 1)) < 0.5 && Math.abs(q.y - (b.y + 1)) < 0.5)), 'the bar under the pointer: its room on the station lit');
-  ok(t.some(o => o.t === PortView.stallLine('bar') && o.y > 660) && !t.some(o => o.t === PortView.stallLine('bar') && o.y < 400), 'its line in the foot of the screen, not over the window');
+  ok(linesOf(t).some(o => o.t === PortView.stallLine('bar').replace(/\s+/g, ' ').trim() && o.y > 660) && !linesOf(t).some(o => o.t === PortView.stallLine('bar') && o.y < 400), 'its line in the foot of the screen, not over the window');
   Input.mouse.x = Input.mouse.y = -99;
   PortView.close();
 })();
@@ -48632,7 +48639,47 @@ section('462. jj list C18 stage 4 (276): the event window — the words that mat
   ok(EventView.choiceHint({ label: 'Walk on', result: {} }) === '', 'nothing certain: nothing said');
   ok(/RichText\.spans\(v\.text\)\.forEach/.test(read('js/eventview.js')) && /while \(j < end && v\.own\[j\] === who && colAt\(j\) === ci\) j\+\+;/.test(read('js/eventview.js')),
      'the body: coloured runs, typed out letter by letter as before');
-  ok(/const GAME_VERSION = '0\.276';/.test(read('js/game.js')), 'version 0.276');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.276), 'version 0.276 (or later)');
+})();
+
+// ============================================================
+section('463. jj list C18, the rest (277): the gun tip in the fight, the chart card, the port, the Book, the notices and the log — every description in the game\'s colours');
+// ============================================================
+(function testUpdate277() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { RichText, UI, NodeView, WEAPON_DEFS } = sb;
+  /* drawPlain: one line, the spans in colour, the width kept */
+  const calls = [];
+  const ctx = { textAlign: 'left', font: '', fillStyle: '', measureText: (t) => ({ width: t.length * 6 }),
+                fillText(t, x, y) { calls.push({ t, x, y, col: this.fillStyle }); } };
+  const w = RichText.drawPlain(ctx, 'Lost 10 L of He2, +5 CC.', 0, 10, '#ccc');
+  ok(calls.map(c => c.t).join('') === 'Lost 10 L of He2, +5 CC.' && w === 'Lost 10 L of He2, +5 CC.'.length * 6, 'drawPlain: every letter, the width of the plain line');
+  ok(calls.find(c => c.t === 'He2')?.col === RichText.TERMS.he2.col && calls.find(c => c.t === '+5')?.col === RichText.COL.plus && calls.find(c => c.t === 'Lost 10 L of ')?.col === '#ccc',
+     'drawPlain: He2 in its colour, +5 green, the rest as it was');
+  /* the gun */
+  const m = UI.weaponTipSpec(WEAPON_DEFS.missile_basic);
+  const row = (sp, k) => (sp.stats.find(([l]) => l === k) ?? [])[1] ?? '';
+  ok(m.title === 'Artemis Missile' && m.icon === 'dmg' && /missile/.test(m.sub), 'the gun tip: its name, its kind, its role');
+  ok(/\[\+\]\{shield:goes straight through\}\[\/\]/.test(row(m, 'shields')) && /\{missile:1 missile a shot\}/.test(row(m, 'ammo')), 'a missile: through the shields (green), a warhead a shot');
+  ok(/\[!\]\{fire:30%\}\[\/\]/.test(row(m, 'fire')) && /\[!\]\{breach:45%\}\[\/\]/.test(row(m, 'breach')), 'its fire and breach odds, amber where they matter');
+  const l = UI.weaponTipSpec(WEAPON_DEFS.laser_basic);
+  ok(/\{shield:takes 1 bar\}/.test(row(l, 'shields')) && /\[\.\]\{fire:6%\}\[\/\]/.test(row(l, 'fire')), 'a laser: a shield bar; a small fire chance grey');
+  ok(/_drawWeaponTip\(ctx, state\.playerShip\);/.test(read('js/ui.js')), 'drawn over the gun card under the pointer, in the fight');
+  /* the chart card */
+  ok(/\[-\]A hostile ship\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.combat[0])) && /\[!\]ask a toll\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.combat[1])), 'a hostile node: the ship red, the toll amber');
+  const neb = NodeView.markBlurb(NodeView.BLURB.nebula[1]);
+  ok(/\[!\]Ambush risk\[\/\]/.test(neb) && /\[-\]−2\[\/\]/.test(neb) && /\{power:power\}/.test(neb), `a nebula: the risk amber, the −2 red, power with its icon (${neb})`);
+  ok(/\[\+\]knowledge full\[\/\]/.test(NodeView.markBlurb(NodeView.BLURB.store[1])), 'a station: what is good, green');
+  ok(/RichText\.drawPlain\(ctx, foot, R\.x \+ 10, R\.y \+ R\.h - 9, footCol\)/.test(read('js/nodeview.js')), 'the foot: He2 in its colour');
+  /* the port, the Book, the notices, the log */
+  ok(/RichText\.drawPlain\(ctx, hotLine\.line, 34, 698, '#e8f4ff'\)/.test(read('js/portview.js')) && /RichText\.layout\(ctx, RichText\.auto\(String\(t\)\)/.test(read('js/portview.js')),
+     'the port: the stall line and the drydock card');
+  ok(/RichText\.layout\(ctx, RichText\.auto\(t\.eff > 0 \? t\.def\.levels\[t\.eff - 1\] : t\.why\)/.test(read('js/renderer.js')), 'the Book: what a tablet does, "+7% evasion" in green');
+  ok(/RichText\.drawPlain\(ctx, ln, B\.x \+ PAD, y0 \+ li \* LINE, '#c8d8f0'\)/.test(read('js/ui.js')) && /RichText\.drawPlain\(ctx, ln, R\.x \+ PAD \+ 5, top \+ 10 \+ k \* LINE, base\)/.test(read('js/ui.js')),
+     'the notice in the header and the log: in colour, wrapped as before');
+  ok(/const GAME_VERSION = '0\.277';/.test(read('js/game.js')), 'version 0.277');
 })();
 
 // ============================================================

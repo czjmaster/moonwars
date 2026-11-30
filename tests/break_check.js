@@ -19708,6 +19708,15 @@ const BREAKS = [
     from: "    if (r.cost > 0 && !saysCC) out.push(", to: "    if (r.cost > 0) out.push(" },
   { name: "#276 spans paint a hyphen as a minus", file: F('richtext.js'),
     from: "        if (num[0] === '-' && off > 0 && /\\w/.test(s[off - 1])) continue;", to: "" },
+  /* ── update277: C18 the rest ── */
+  { name: "#277 drawPlain all in one colour", file: F('richtext.js'),
+    from: "    for (const p of sp) { put(s.slice(i, p.from), base); put(s.slice(p.from, p.to), p.col); i = p.to; }", to: "    for (const p of sp) { put(s.slice(i, p.from), base); put(s.slice(p.from, p.to), base); i = p.to; }" },
+  { name: "#277 a missile stopped by the shields", file: F('ui.js'),
+    from: "pierces ? '[+]{shield:goes straight through}[/]' :", to: "false ? '' :" },
+  { name: "#277 the gun tip never drawn", file: F('ui.js'),
+    from: "      _drawWeaponTip(ctx, state.playerShip);                         // the gun card under the pointer (update277)", to: "" },
+  { name: "#277 the chart card's phrases plain", file: F('nodeview.js'),
+    from: "    BLURB_MARK.forEach(([p, m]) => { if (s.includes(p)) s = s.replace(p, m); });   // …then the phrases", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *
