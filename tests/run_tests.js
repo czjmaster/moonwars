@@ -13871,9 +13871,9 @@ section('201. A gun remembers its bay, not its place in a list');
     const legacy = JSON.parse(JSON.stringify(data));
     legacy.weapons.forEach(w => { if (w) delete w.roomId; });
     const old = Ship.deserialise(legacy, true, 0, 0);
-    ok(!!old.weapons[0].roomId,
+    ok(!!old.weapons.find(Boolean).roomId,
        'a pre-update60 save still ends up with a bay on every gun');
-    ok(old.weapons[0].roomId === old.weaponRooms[0].id,
+    ok(old.weapons.find(Boolean).roomId === old.weaponRooms[old.weapons.findIndex(Boolean)].id,
        'and it is the positional one, which is what that save meant');
 
     /* AND A SAVED BAY THAT DISAGREES WITH THE POSITION WINS.
@@ -13890,9 +13890,9 @@ section('201. A gun remembers its bay, not its place in a list');
     ok(!!bay2 && bay2.id !== two.weaponRooms[0].id, 'and it is a different room');
     two.weapons[0].roomId = bay2.id;          // the refit
     const refit = Ship.deserialise(two.serialise(), true, 0, 0);
-    ok(refit.weapons[0].roomId === bay2.id,
-       `the saved bay survives and beats the position (${refit.weapons[0].roomId} vs ${refit.weaponRooms[0].id})`);
-    ok(refit.weaponRoomFor(refit.weapons[0]).id === bay2.id,
+    ok(refit.weapons.find(Boolean).roomId === bay2.id,
+       `the saved bay survives and beats the position (${refit.weapons.find(Boolean).roomId} vs ${refit.weaponRooms[0].id})`);
+    ok(refit.weaponRoomFor(refit.weapons.find(Boolean)).id === bay2.id,
        'and the gun answers with it after loading');
   }
 
@@ -46142,7 +46142,7 @@ section('435. jj 21.11 08:56 (250): the chase glides and a full burn gathers spe
     ok(Chase.drawOffset({ on: true, carry: 0.4 }) === 0.4 && Chase.drawOffset({ on: false, carry: 0.4 }) === 0 && Chase.drawOffset(null) === 0,
        'the fraction of a pixel she has not been moved by is the draw offset — none without a chase');
     const g = src('js/game.js');
-    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /if \(_cdx\) \{ ctx\.save\(\); ctx\.translate\(_cdx, 0\); \}\s*\n\s*_drawHull\(_enemyShip\);/.test(g),
+    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /ctx\.save\(\); ctx\.translate\(_cdx, 0\);\s*\n\s*if \(_jo != null\) \{[\s\S]{0,400}?\n\s*_drawHull\(_enemyShip\);/.test(g),
        'her whole picture is drawn shifted by it, so she glides');
   }
 
@@ -46978,7 +46978,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
     /* the captain's sidearm goes back on the shelf */
     quiet(() => { Save.load(); T._newGame(); });
     const b = Base.get();
-    b.messLvl = Math.max(1, b.messLvl ?? 1); Save.addScrapBank(99999);
+    b.messLvl = Math.max(2, b.messLvl ?? 1); Save.addScrapBank(99999);   // update278: the starter captain has berth 1
     const rec = new CrewMember({ name: 'Vet' }).serialise?.() ?? { id: 'v1', name: 'Vet' };
     rec.id = rec.id ?? 'v1';
     b.barracks = [rec];
@@ -47781,7 +47781,7 @@ section('448. jj 26.11 (262): the yard pick stays, BUY on the price; no cloak in
   /* 8. the core */
   {
     const sb = loadEngine(); const { Ship, REACTOR_HEAT_CONFIG: H } = sb;
-    ok(H.heatBands[0].perSec === 100 / 150 && H.heatBands[2].perSec === 100 / 480 && H.consoleCoolPerSec === 0.06, 'hotter bands, and the console takes less off');
+    ok(H.heatBands[0].perSec === 100 / 150 && H.heatBands[2].perSec === 100 / 480 && H.consoleCoolPerSec > 0 && H.consoleCoolPerSec < H.heatBands[2].perSec, 'hotter bands, and the console takes a little off (update278: 0.12)');
     const P = new Ship('frigate', true, 80, 120); P.reactorHeat = 10;
     P.noteGunHeat(P.weapons[0]);
     ok(Math.abs(P.reactorHeat - (10 + H.shotHeatPerPower * P.weapons[0].powerCost)) < 1e-9, `a volley warms the core by its gun's power (10 → ${P.reactorHeat})`);
@@ -48173,7 +48173,7 @@ section('454. jj 27.11 (268): no jump to her picture\'s pad when the gear is up;
         CB = read('js/combat.js'), GM = read('js/game.js'), UIs = read('js/ui.js'), SH = read('js/ship.js');
   ok(/if \(p > 0\.002 \|\| bay\) \{\n        if \(bay\) \{/.test(D), 'gear up in her bay: the mount stays, no jump back to her picture\'s pad');
   /* glasses under the hair */
-  const iFace = CL.indexOf('if (onFace) part(ix.acc[pl.acc], null);'), iHair = CL.indexOf('if (pl.hair >= 0) part(ix.hair[pl.hair], t.hairCol);'), iTop = CL.indexOf('if (pl.acc >= 0 && !onFace) part(ix.acc[pl.acc], null);');
+  const iFace = CL.indexOf('if (onFace) part(ix.acc[pl.acc], null, ACC_DX[pl.acc] ?? 0);'), iHair = CL.indexOf('if (pl.hair >= 0) part(ix.hair[pl.hair], t.hairCol);'), iTop = CL.indexOf('if (pl.acc >= 0 && !onFace) part(ix.acc[pl.acc], null);');
   ok(iFace > 0 && iFace < iHair && iHair < iTop && /const onFace = pl\.acc >= 0 && pl\.acc <= ACC_FACE_LAST;/.test(CL) && /const ACC_FACE_LAST = 9;/.test(CL),
      'glasses, a monocle, a patch or a scar drawn before his hair; a cap or an earring after it');
   const sb = loadEngine();
@@ -48192,8 +48192,8 @@ section('454. jj 27.11 (268): no jump to her picture\'s pad when the gear is up;
   /* the burn */
   {
     const CM = sb.CombatManager;
-    ok(CM.BURN_GONE === 3 || /this\.BURN_GONE\s+= 3\.0;/.test(CB), 'a lit FULL BURN shows 3 s');
-    ok(/if \(this\._burnGoneT >= this\.BURN_GONE\) \{ this\._burnGoneT = 0; this\.state = COMBAT_STATE\.ENEMY_FLED; return; \}/.test(CB)
+    ok((CM.BURN_GONE > 0 && CM.BURN_GONE <= 3) || /this\.BURN_GONE\s+= 1\.6;/.test(CB), 'a lit FULL BURN shows a few seconds (update278: 1,6 s)');
+    ok(/if \(this\._burnGoneT >= this\.BURN_GONE\) \{ this\._burnGoneT = 0; this\._startJumpOut\(\); return; \}/.test(CB)
        && /if \(!ee \|\| ee\.isDisabled\(\)\) \{ this\.enemyShip\.fullBurn = false; this\._burnGoneT = 0; \}/.test(CB), '…then they are gone; their engines out first, and the burn dies');
   }
   /* the ring */
@@ -48679,7 +48679,134 @@ section('463. jj list C18, the rest (277): the gun tip in the fight, the chart c
   ok(/RichText\.layout\(ctx, RichText\.auto\(t\.eff > 0 \? t\.def\.levels\[t\.eff - 1\] : t\.why\)/.test(read('js/renderer.js')), 'the Book: what a tablet does, "+7% evasion" in green');
   ok(/RichText\.drawPlain\(ctx, ln, B\.x \+ PAD, y0 \+ li \* LINE, '#c8d8f0'\)/.test(read('js/ui.js')) && /RichText\.drawPlain\(ctx, ln, R\.x \+ PAD \+ 5, top \+ 10 \+ k \* LINE, base\)/.test(read('js/ui.js')),
      'the notice in the header and the log: in colour, wrapped as before');
-  ok(/const GAME_VERSION = '0\.277';/.test(read('js/game.js')), 'version 0.277');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.277), 'version 0.277 (or later)');
+})();
+
+// ============================================================
+section('464. jj 30.11 (278): two guns never on one bay; the yard shows the levels a hull comes with; a burn ends in a jump-out; his hair and his monocle; the console cools more; doors heard; the air alarm; a captain to start; the Phoenix cups and keel');
+// ============================================================
+(function testUpdate278() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Ship, CombatManager, CrewLayers, Tanks, TANKS, REACTOR_HEAT_CONFIG } = sb;
+  /* ── THE GUNS: a second weapons bay in front of the first, then a second gun — each on its own bay */
+  {
+    const sh = new Ship('hauler', true, 0, 0);
+    sh._allocateDefaultPower();
+    const empty = sh.rooms.find(r => r.type === 'empty');
+    sh.rooms = [empty, ...sh.rooms.filter(r => r !== empty)];
+    const g0 = sh.weapons.find(Boolean), bay0 = g0.roomId;
+    ok(sh.addModuleAt('weapons', empty.id), 'a second weapons bay, in front of the first');
+    ok(sh.weapons[sh.weaponRooms.findIndex(r => r.id === bay0)] === g0, 'the old gun moves to the slot of ITS bay at once');
+    const free = sh.weapons.findIndex(w => !w);
+    ok(free >= 0 && sh.installWeapon('laser_basic', free), `the next gun goes into the free slot (${free})`);
+    const bays = sh.weapons.filter(Boolean).map(w => w.roomId);
+    ok(bays.length === 2 && new Set(bays).size === 2, `two guns, two bays (${bays.join(', ')})`);
+    ok(sh.weapons.every((w, i) => !w || w.roomId === sh.weaponRooms[i].id), 'every gun on the slot of its own bay');
+    /* a gun cannot be bolted onto a bay that has one */
+    const g = sh.weapons.find(Boolean); sh.removeWeapon?.(sh.weapons.indexOf(g));
+    /* a save with two guns on one bay comes back mended */
+    const two = new Ship('hauler', true, 0, 0); two._allocateDefaultPower();
+    two.addModule('weapons');
+    two.installWeapon('laser_basic', 1);
+    const d = two.serialise(); const ws = d.weapons.filter(Boolean);
+    ws.forEach(w => { w.roomId = two.weaponRooms[0].id; });           // the bug's save: both on bay 0
+    const back = Ship.deserialise(d, true, 0, 0), bb = back.weapons.filter(Boolean).map(w => w.roomId);
+    ok(bb.length === 2 && new Set(bb).size === 2, `a save with both guns on one bay loads with one on each (${bb.join(', ')})`);
+    const S = read('js/ship.js');
+    ok(/if \(!force && bay && this\.weapons\.some\(o => o && o\.roomId === bay\.id\)\) return false;/.test(S), 'installWeapon refuses a bay that already holds a gun');
+  }
+  /* ── THE YARD: the levels she comes with, in pips */
+  {
+    const B = read('js/basescreen.js');
+    ok(/_hangarModules\(ctx, hullModules\(sh\), C\.x \+ 18, y \+ 6, C\.w - 36, 3, true, T\);/.test(B), 'a hull for sale: COMES WITH shows each module\'s level in pips');
+    ok(/const st = Math\.max\(3, Math\.min\(7, \(cw - 26\) \/ Math\.max\(1, m\.max\)\)\)/.test(B), 'the pips squeeze into their column');
+  }
+  /* ── THE ESCAPE: a short burn, then the jump-out, then gone */
+  {
+    const CM = CombatManager;
+    sb.Save.load(); CM.begin(new Ship('scout', true, 0, 0), new Ship('scout', false, 600, 0));
+    ok(CM.BURN_GONE > 0 && CM.BURN_GONE < 3 && CM.JUMP_OUT > 0 && CM.JUMP_OUT <= 1.5, `a burn of ${CM.BURN_GONE} s, a jump-out of ${CM.JUMP_OUT} s`);
+    CM.state = 'active'; CM._jumpOutT = null;
+    CM._startJumpOut();
+    ok(CM.jumpOut() === 0 && CM.enemyShip.fullBurn, 'the jump-out starts at 0, her drive flat out');
+    const p0 = CM.escapeOffset();
+    CM.update(CM.JUMP_OUT * 0.5);
+    ok(CM.state === 'active' && CM.jumpOut() > 0.4 && CM.escapeOffset() > p0, `halfway she is still there, further off (${p0} → ${CM.escapeOffset()} px)`);
+    CM.update(CM.JUMP_OUT);
+    ok(CM.state === 'enemy_fled' && CM.jumpOut() === null, 'and then the fight is over: she got away');
+    const G = read('js/game.js');
+    ok(/CombatManager\.escapeOffset\?\.\(\)/.test(G) && /_drawJumpFlash\(ctx, _enemyShip, _jo, _cdx\)/.test(G), 'drawn: pulled ahead, stretched, faded, the flash where she was');
+    ok(typeof sb.Audio?.sfx?.foeJumpOut === 'function', 'and heard');
+    CM.end(); CM.state = 'idle'; CM.enemyShip = null;
+  }
+  /* ── HIS HAIR AND HIS MONOCLE */
+  {
+    let same = 0, n = 0;
+    for (let s = 1; s <= 300; s++) {
+      const race = ['terra', 'aquarius', 'pegasus', 'phoenix'][s % 4];
+      const t = CrewLayers.traitsOf(s * 104729, race), p = CrewLayers.portraitPlan(s * 104729, race);
+      n++; if ((t.hair < 0 && p.hair < 0) || CrewLayers.P_FROM_DECK[t.hair] === p.hair) same++;
+    }
+    ok(same === n, `the card's hairdo is the deck's, every time (${same}/${n})`);
+    ok(new Set(CrewLayers.P_FROM_DECK).size === 8, 'eight deck styles, eight different portrait styles');
+    ok(CrewLayers.ACC_DX[5] >= 15 && CrewLayers.ACC_DX[5] <= 25, `the monocle on his right eye, not between them (+${CrewLayers.ACC_DX[5]} px)`);
+  }
+  /* ── THE CONSOLE COOLS MORE */
+  ok(REACTOR_HEAT_CONFIG.consoleCoolPerSec >= 0.1 && REACTOR_HEAT_CONFIG.consoleCoolPerSec < REACTOR_HEAT_CONFIG.heatBands[2].perSec,
+     `a man at the reactor console: ${REACTOR_HEAT_CONFIG.consoleCoolPerSec}/s (was 0.06)`);
+  /* ── A SHUT DOOR OUR MAN WALKS THROUGH IS HEARD */
+  {
+    const heard = []; const A = sb.Audio; const old = A.sfx.doorMove; A.sfx.doorMove = (o) => heard.push(o);
+    const sh = new Ship('scout', true, 0, 0);
+    const d = sh.doors.find(x => !x.isAirlock);
+    d.toggle(); heard.length = 0;                                     // shut by hand: one chime, that one
+    d.update(0.05, [], true);
+    ok(heard.length === 0, 'a door shut by hand: no second chime');
+    d.requestPassage(0.05); d.update(0.05, [], true);
+    ok(heard.length === 1 && heard[0] === true, 'a man at it: it opens — chimed');
+    for (let i = 0; i < 40; i++) d.update(0.05, [], true);
+    ok(heard.length === 2 && heard[1] === false, 'and shuts behind him — chimed again');
+    const e = sh.doors.filter(x => !x.isAirlock)[1] ?? d; heard.length = 0;
+    e.mode = 'closed'; e._lastTarget = 0; e.requestPassage(0.05); e.update(0.05, [], false);
+    ok(heard.length === 0, 'their ship, or a picture in the yard: silent');
+    A.sfx.doorMove = old;
+  }
+  /* ── THE AIR ALARM */
+  {
+    const sh = new Ship('scout', true, 0, 0); Tanks.ensure(sh);
+    const cap = Tanks.capacity(sh, 'air');
+    sh.tanks.air = cap * 0.5; ok(Tanks.airAlarm(sh) === null, 'half a tank: quiet');
+    sh.tanks.air = cap * 0.2; ok(Tanks.airAlarm(sh) === 'low', 'under a quarter: LOW (orange)');
+    sh.tanks.air = cap * 0.05; ok(Tanks.airAlarm(sh) === 'crit', 'under a tenth: LOW in red, flashing');
+    const ticks = []; const A = sb.Audio; const old = A.sfx.airLow; A.sfx.airLow = (c) => ticks.push(c);
+    sh._tankLive = false; Tanks.airAlarmTick(sh, 10); ok(ticks.length === 0, 'docked: no tick');
+    sh._tankLive = true; sh._airAlarmT = undefined;
+    for (let i = 0; i < 40; i++) Tanks.airAlarmTick(sh, 0.1);       // 4 s, critical: every 2 s
+    ok(ticks.length >= 2 && ticks.length <= 3 && ticks.every(Boolean), `critical: a tick every ${TANKS.ALARM_CRIT_S} s (${ticks.length} in 4 s)`);
+    A.sfx.airLow = old;
+    ok(/Tanks\.airAlarm\(ship\)/.test(read('js/renderer.js')) && /ctx\.fillText\('LOW', lx \+ 3, ry \+ 3\)/.test(read('js/renderer.js')), 'the panel shows LOW by the air');
+  }
+  /* ── A CAPTAIN TO START WITH */
+  {
+    const { Save, Base, Commander } = sb;
+    const T = sb.Game?._test ?? sb.Game;
+    Save.load(); if (Save.wipe) Save.wipe(); if (Save.load) Save.load();
+    const b = Base.get();
+    b.commanders = []; b.starterCaptain = false;
+    const cap = Base.giveStarterCaptain(() => 0.3);
+    ok(!!cap && Base.get().commanders.length === 1 && Base.get().starterCaptain === true, 'a new game: one commander in the mess');
+    ok((cap.specialties ?? []).length === 1 && cap.level >= 3, `one specialty (${cap.specialties}), his rank from it (level ${cap.level})`);
+    ok(Base.giveStarterCaptain() === null && Base.get().commanders.length === 1, 'once per save');
+    const b2 = Base.get(); b2.commanders = []; delete b2.starterCaptain;
+    Base.get();
+    ok(Base.get().starterCaptain === true && Base.giveStarterCaptain() === null, 'an older save is left as it was');
+    ok(/Base\.giveStarterCaptain\?\.\(\)/.test(read('js/game.js')), 'given at the start, and on a new game');
+  }
+  /* ── B13: the Phoenix gunship's and raider's cups and keel */
+  ok(fs.existsSync(path.join(__dirname, '..', 'tools', 'phoenix_fix', 'fix_top_bottom.py')), 'the tool that mended them is kept');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.278), 'version 0.278');
 })();
 
 // ============================================================

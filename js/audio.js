@@ -427,6 +427,21 @@ const Audio = (() => {
         _noise({ duration: 0.3, gain: 0.18, hpFreq: 500, attack: 0.003, release: 0.25 });
       }, 1050);
     },
+    /** THE AIR ALARM'S TICK (update278): two soft, short pips — heard, not grating. Critical: a little higher. */
+    airLow(crit = false) {
+      if (!ctx) return;
+      const t = ctx.currentTime, f = crit ? 1320 : 990;
+      _tone({ freq: f, type: 'sine', duration: 0.06, gain: crit ? 0.05 : 0.035, attack: 0.004, release: 0.05 });
+      _tone({ freq: f, type: 'sine', duration: 0.06, gain: crit ? 0.05 : 0.035, attack: 0.004, release: 0.05, when: t + 0.13 });
+    },
+    /** THEIR JUMP-OUT (update278): an enemy hull tearing away — the rising whine and the tear, quick. */
+    foeJumpOut() {
+      _tone({ freq: 220, freqEnd: 1400, type: 'sine', duration: 0.6, gain: 0.16, attack: 0.05, release: 0.15 });
+      setTimeout(() => {
+        _tone({ freq: 1200, freqEnd: 80, type: 'sawtooth', duration: 0.3, gain: 0.16, attack: 0.003, release: 0.25 });
+        _noise({ duration: 0.25, gain: 0.14, hpFreq: 600, attack: 0.003, release: 0.2 });
+      }, 600);
+    },
     /** A hull dropping out of a jump in front of you. */
     ftlArrive() {
       _tone({ freq: 1100, freqEnd: 180, type: 'sine', duration: 0.28, gain: 0.2, attack: 0.002, release: 0.2 });

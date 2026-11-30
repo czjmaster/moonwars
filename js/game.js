@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.277';
+const GAME_VERSION = '0.278';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -270,6 +270,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     try { Base.giveHeliumGift?.(); } catch (e) { console.warn('[Game] helium gift:', e); }
     /* A PAPYRUS AND A SEAL (update182) — once per save, on the shelf */
     try { Base.giveRecordGift?.(); } catch (e) { console.warn('[Game] record gift:', e); }
+    /* A CAPTAIN IN THE MESS (update278) — once per save, a new one only */
+    try { Base.giveStarterCaptain?.(); } catch (e) { console.warn('[Game] starter captain:', e); }
 
     Utils.setLoadingProgress(5, 'Generating sprites…');
     await Assets.init((p, m) => Utils.setLoadingProgress(10 + p * 75, m));
@@ -911,7 +913,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        bronie na początku, dopiero jak dam F5") — they were given at boot only, so a NEW GAME had none until a reload */
     try { Base.giveHeliumGift?.(); } catch (e) { console.warn('[Game] helium gift:', e); }
     try { Base.giveRecordGift?.(); } catch (e) { console.warn('[Game] record gift:', e); }
+    let _cap0 = null;
+    try { _cap0 = Base.giveStarterCaptain?.() ?? null; } catch (e) { console.warn('[Game] starter captain:', e); }
     UI.notify?.('A new game. The base is yours to build.', 'info');
+    if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist.`, 'good');
   }
   function _drawMenuConfirm(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), R = _menuConfirmRects();
@@ -5027,6 +5032,24 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
   }
 
+  /** THE TEAR SHE LEAVES (update278): a white streak along her line and a flash at her stern as she jumps out. */
+  function _drawJumpFlash(ctx, sh, j, dx) {
+    const rs = sh.rooms ?? []; if (!rs.length) return;
+    const x0 = Math.min(...rs.map(r => r.x)), x1 = Math.max(...rs.map(r => r.x + r.w));
+    const y0 = Math.min(...rs.map(r => r.y)), y1 = Math.max(...rs.map(r => r.y + r.h)), cy = (y0 + y1) / 2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const a = Math.sin(Math.PI * Math.min(1, j * 1.1));
+    const g = ctx.createLinearGradient(x0, 0, x1 + dx + 400, 0);
+    g.addColorStop(0, 'rgba(140,200,255,0)'); g.addColorStop(0.6, `rgba(170,220,255,${0.45 * a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    const h = Math.max(4, (y1 - y0) * 0.5 * (1 - j));
+    ctx.fillStyle = g; ctx.fillRect(x0, cy - h / 2, x1 - x0 + dx + 400, h);
+    const r = 30 + 140 * j, fl = ctx.createRadialGradient(x0, cy, 0, x0, cy, r);
+    fl.addColorStop(0, `rgba(255,255,255,${0.8 * a})`); fl.addColorStop(1, 'rgba(120,190,255,0)');
+    ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(x0, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   /** The pod badge beside the commander, its countdown, and its hover. */
   function _drawEvac(ctx) {
     if (!_commander && !_evacRunning()) return;
@@ -5230,10 +5253,21 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const tf = (typeof Finish !== 'undefined') ? Finish.hullTransform(_enemyShip) : null;
       if (tf) { ctx.save(); ctx.translate(tf.cx, tf.cy + tf.dy); ctx.rotate(tf.angle); ctx.translate(-tf.cx, -tf.cy); }
       /* THE FRACTION OF HER SLIDE (update250): drawn, so she glides instead of stepping a pixel at a time */
-      const _cdx = (typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(CombatManager.chase) : 0;
-      if (_cdx) { ctx.save(); ctx.translate(_cdx, 0); }
+      /* …and her ESCAPE (update278): a lit burn pulls her ahead, the jump-out flings her off, stretched and fading */
+      const _cdx = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(CombatManager.chase) : 0)
+                 + (CombatManager.escapeOffset?.() ?? 0);
+      const _jo = CombatManager.jumpOut?.() ?? null;
+      if (_cdx || _jo != null) {
+        ctx.save(); ctx.translate(_cdx, 0);
+        if (_jo != null) {
+          const ax = Math.min(...(_enemyShip.rooms ?? []).map(r => r.x).concat([0]).slice(0, Math.max(1, (_enemyShip.rooms ?? []).length)));
+          ctx.translate(ax, 0); ctx.scale(1 + 1.2 * _jo * _jo, 1 - 0.35 * _jo * _jo); ctx.translate(-ax, 0);
+          ctx.globalAlpha = Math.max(0, 1 - Math.max(0, _jo - 0.45) / 0.55);
+        }
+      }
       _drawHull(_enemyShip);
-      if (_cdx) ctx.restore();
+      if (_cdx || _jo != null) ctx.restore();
+      if (_jo != null) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
       if (tf) ctx.restore();
     }
     /* THE FIGHTERS IN THE AIR (update250): both sides', and the tracers of a dogfight — over both hulls */

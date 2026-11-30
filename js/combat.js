@@ -161,7 +161,9 @@ class Combat {
     this.enemyEscapeActive  = false;
     this._enemyEscapeT      = 0;
     this.ENEMY_ESCAPE_TIME  = 11.0;
-    this.BURN_GONE          = 3.0;    // update268: s of a lit FULL BURN before they are gone
+    this.BURN_GONE          = 1.6;    // update268: s of a lit FULL BURN before they are gone (update278: 3 → 1,6 — jj: „z opóźnieniem")
+    this.JUMP_OUT           = 0.9;    // update278: s of her jumping out — the hull streaks away and is gone
+    this._jumpOutT          = null;
     this._escapeNotice      = false; // one-shot flag for the game layer
     /* The wreckage of the LAST fight is not this one's (update93b). */
     this.salvage            = null;
@@ -188,6 +190,7 @@ class Combat {
   }
 
   end() {
+    this._jumpOutT = null; this._burnGoneT = 0;          // update278
     if (typeof Finish !== 'undefined') Finish.end();     // update182
     if (typeof Patrol !== 'undefined') Patrol.end();     // update231
     if (this.playerShip) this.playerShip.inspectors = null;
@@ -270,6 +273,14 @@ class Combat {
 
   update(dt) {
     if (this.state === COMBAT_STATE.IDLE) return;
+    /* SHE IS JUMPING OUT (update278): the last JUMP_OUT seconds of her escape — nothing
+       of the fight runs on her any more; the shots in the air still fly. */
+    if (this._jumpOutT != null && this.state === COMBAT_STATE.ACTIVE) {
+      this._jumpOutT += dt;
+      this._updateProjectiles(dt);
+      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this.state = COMBAT_STATE.ENEMY_FLED; }
+      return;
+    }
 
     this._stateTimer += dt;
 
@@ -564,7 +575,7 @@ class Combat {
             this._enemyEscapeT = 0;
             this._burnNotice = true;
           } else {
-            this.state = COMBAT_STATE.ENEMY_FLED;
+            this._startJumpOut();
             return;
           }
         }
@@ -579,7 +590,7 @@ class Combat {
       if (!ee || ee.isDisabled()) { this.enemyShip.fullBurn = false; this._burnGoneT = 0; }
       else {
         this._burnGoneT = (this._burnGoneT ?? 0) + dt;
-        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this.state = COMBAT_STATE.ENEMY_FLED; return; }
+        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this._startJumpOut(); return; }
       }
     } else this._burnGoneT = 0;
 
@@ -593,6 +604,25 @@ class Combat {
 
     // Enemy AI
     this._updateAI(dt);
+  }
+
+  /* ── SHE JUMPS OUT (update278, jj 30.11: „powinna być animacja przyśpieszenia i zniknięcia statku przeciwnika,
+     jak ucieknie"). Her escape does not end with the hull simply gone from one frame to the next: for JUMP_OUT
+     seconds she streaks off — faster every frame, stretched, a flash where she was — and only then is the fight
+     over (ENEMY_FLED). `jumpOut()` is the 0..1 of it for the drawing, null when she is not jumping. */
+  _startJumpOut() {
+    if (this._jumpOutT != null) return;
+    this._jumpOutT = 0;
+    if (this.enemyShip) { this.enemyShip.fullBurn = true; this.enemyShip._burnGlow = 1; }
+    if (typeof Audio !== 'undefined') Audio.sfx?.foeJumpOut?.();
+  }
+  jumpOut() { return this._jumpOutT == null ? null : Math.min(1, this._jumpOutT / this.JUMP_OUT); }
+  /** How far her hull is drawn ahead of where it stands, px (update278): a lit burn pulls her away a little faster
+   *  each moment (BURN_GONE), and the jump-out flings her off the screen. */
+  escapeOffset() {
+    const b = this.enemyShip?.fullBurn ? Math.min(1, (this._burnGoneT ?? 0) / this.BURN_GONE) : 0;
+    const j = this.jumpOut();
+    return Math.round(60 * b * b + (j == null ? (b ? 0 : 0) : 60 + 1500 * j * j * j));
   }
 
   /** How many levels of OUR drive their beam holds right now (update231):

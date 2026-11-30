@@ -324,6 +324,16 @@ const CrewLayers = (() => {
      6 side fringe, 7 afro, 8 slicked back, 9 bob, 10 spiky, 11 receding */
   const P_HAIR = { short: [0, 8, 10], buzz: [1, 11], long: [2, 7, 9], bun: [3], mohawk: [4], bald: [-1], tail: [5], fringe: [6] };
   const P_GLASSES = { round: 0, square: 1, shades: 2, goggles: 4 };
+  /* THE MONOCLE ON AN EYE (update278, jj 30.11: „lupa na oko była na środku między oczami, a nie z boku na oku"): the
+     sheet has its lens in the middle of the face (x ≈ 63); every eye style has its right eye at x ≈ 84 — so it is
+     drawn 20 px over, the lens on the eye, the chain down beside the cheek. */
+  const ACC_DX = { 5: 20 };
+  /* HIS HAIR ON THE CARD IS HIS HAIR ON THE DECK (update278, jj 30.11: „upewnij się, że mała fryzura załoganta z listy
+     jest ta sama co u załoganta, widziałem co najmniej jedną złą"): the portrait picked its style from his hairdo on
+     a roll of its own, so a man with the swept short cut on the deck could have spikes or a mohawk on the card. It is
+     read from the deck's style now (traitsOf → hair 0-7): 0 swept → 0, 1 long → 2, 2 neat short → 1, 3 bun → 3,
+     4 curls → 7 afro, 5 bob → 9, 6 combed up → 8 slicked back, 7 ponytail → 5. */
+  const P_FROM_DECK = [0, 2, 1, 3, 7, 9, 8, 5];
   const ACC_FACE_LAST = 9;   // acc 0-5 glasses / goggles / monocle, 6-9 a patch or a scar: on his face, under his hair
   const P_CYBER_M = [16, 18, 19, 20, 21], P_CYBER_F = [17, 18, 21];
   /** The portrait's parts for a man: cells of CREW2P.index. */
@@ -331,7 +341,7 @@ const CrewLayers = (() => {
     const t = traitsOf(seed, race);
     const f = (typeof CrewArt !== 'undefined') ? CrewArt.faceOf(seed, race) : { hairdo: 'short', glasses: 'none' };
     const heavy = t.head === 6;
-    const hair = pickH(P_HAIR[f.hairdo] ?? [0], seed, 21);
+    const hair = t.hair < 0 ? -1 : (P_FROM_DECK[t.hair] ?? pickH(P_HAIR[f.hairdo] ?? [0], seed, 21));
     const cyber = race === 'terra' && h01(seed, 22) < 0.3 ? pickH(t.female ? P_CYBER_F : P_CYBER_M, seed, 23) : -1;
     let eyes = cyber >= 0 ? cyber : t.eyes + (asleep ? 8 : 0);
     if (asleep && cyber === 19) eyes = t.eyes + 8;                       // the half-closed cyborg is just asleep
@@ -452,10 +462,10 @@ const CrewLayers = (() => {
     const pl = portraitPlan(seed, race, asleep), t = pl.t, ix = P.index, meta = { cw: P.cw, ch: P.ch, cols: P.cols };
     const c = canvas(P.cw, P.ch), g = c.getContext('2d');
     if (!bare) { g.fillStyle = 'rgb(14,22,38)'; g.fillRect(0, 0, P.cw, P.ch); }
-    const part = (i, col) => {
+    const part = (i, col, dx = 0) => {
       if (i == null) return;
-      if (col) { const tc = tinted('crew2p_tint', meta, i, col); if (tc) g.drawImage(tc, 0, 0); }
-      blit(g, 'crew2p_fixed', meta, i, 0, 0);
+      if (col) { const tc = tinted('crew2p_tint', meta, i, col); if (tc) g.drawImage(tc, dx, 0); }
+      blit(g, 'crew2p_fixed', meta, i, dx, 0);
     };
     const build = pl.heavy ? 'heavy' : 'slim';
     part(ix.neck[build], t.skin);
@@ -469,7 +479,7 @@ const CrewLayers = (() => {
     /* glasses, a monocle, a patch or a scar UNDER his hair (update268, jj 27.11: „okulary wchodzą na włosy, powinny
        być pod włosami"); a headband, a cap, a beanie, an earring stay over it */
     const onFace = pl.acc >= 0 && pl.acc <= ACC_FACE_LAST;
-    if (onFace) part(ix.acc[pl.acc], null);
+    if (onFace) part(ix.acc[pl.acc], null, ACC_DX[pl.acc] ?? 0);
     if (pl.hair >= 0) part(ix.hair[pl.hair], t.hairCol);
     if (pl.acc >= 0 && !onFace) part(ix.acc[pl.acc], null);
     /* the shield's thin rim round his head — inside the frame now (update265, jj 26.11: „na górze dalej jest trochę hełm
@@ -505,6 +515,6 @@ const CrewLayers = (() => {
     return c;
   }
 
-  return { FRAME, SEQ, IMAGES, PIMAGES, ready, portraitReady, portraitPlan, traitsOf, plan, frames, anim, drawShield, portrait, cleanSheets, lipsOf, rgbOf, openMask, mulInPlace,
+  return { FRAME, SEQ, IMAGES, PIMAGES, P_FROM_DECK, ACC_DX, ready, portraitReady, portraitPlan, traitsOf, plan, frames, anim, drawShield, portrait, cleanSheets, lipsOf, rgbOf, openMask, mulInPlace,
            _reset: () => { _ready = null; _pReady = null; _clean = null; } };
 })();

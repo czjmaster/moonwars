@@ -80,7 +80,7 @@ const REACTOR_HEAT_CONFIG = {
      at 0.17/s and 100% at 0.56/s, so he slows a hot core, holds a warm
      one, and cools a 70–79% one slowly; he never replaces taking power
      off. Both sides. */
-  consoleCoolPerSec: 0.06,              // update262: 0.1 → 0.06
+  consoleCoolPerSec: 0.12,              // update262: 0.1 → 0.06; update278 (jj 30.11: „za mała różnica, wcześniej było lepiej"): → 0.12
   /* EVERY VOLLEY WARMS HER (update262): heat per unit of the gun's power, each time it fires. A long fight on a full
      reactor runs hot; a gun left cold does not. Both sides. */
   shotHeatPerPower: 1.0,
@@ -186,6 +186,7 @@ class Door {
       this.hackT = 0;
       this._tempT = Math.max(this._tempT, 1.2);
       Audio.sfx.doorMove?.();
+      this._lastTarget = 1;                                 // chimed already (update278)
     }
     return false;
   }
@@ -209,6 +210,7 @@ class Door {
     this.mode = this.mode === 'open' ? 'closed' : 'open';
     this._tempT = 0;
     Audio.sfx.doorMove?.(this.mode === 'open');          // the chime is the click (update264)
+    this._lastTarget = this._target;                     // …and only once (update278)
   }
 
   /** Where the panel should end up, 1 = open. */
@@ -233,13 +235,21 @@ class Door {
     return this.open;
   }
 
-  update(dt, crew) {
+  update(dt, crew, hear = false) {
     if (this._tempT > 0) this._tempT -= dt;
 
     // Slide toward the target at a fixed rate — one full second end to
     // end, whichever way it is going. A breached airlock is simply gone,
     // so it snaps.
     const target = this._target;
+    /* A SHUT DOOR OUR MAN WALKS THROUGH IS HEARD (update278, jj 30.11: „jak załogant idzie przez zamknięte drzwi,
+       powinien być też dźwięk otwierania i zamykania drzwi"): a door the player locked that slides open for a passer-by
+       chimes as it opens and again as it shuts behind him — the same chime as a click on it. A door left open is
+       silent; a click already chimes in toggle(). */
+    if (hear && !this.breached && this.mode === 'closed' && this._lastTarget != null && target !== this._lastTarget) {
+      Audio.sfx.doorMove?.(target === 1);
+    }
+    this._lastTarget = target;
     if (this.breached) {
       this.openness = 1;
     } else if (this.openness !== target) {
@@ -4313,6 +4323,24 @@ class Ship {
     }
     return this.weaponModuleCount ? 'No free weapons module.' : 'No weapons module.';
   }
+  /** TWO GUNS ON ONE BAY (update278): a save written while the bug above was alive — the second gun goes to the
+   *  first bay of its kind with no gun in it (a gun to a weapons module, a launcher to the artillery bay); then every
+   *  gun on the slot of its bay. A boss's overflow guns (more guns than bays) keep theirs. */
+  _fixGunBays() {
+    if (!this.isPlayer) return;
+    const seen = new Set();
+    this.weapons.forEach(w => {
+      if (!w) return;
+      const room = this.weaponRoomFor(w);
+      if (room && !seen.has(room.id)) { seen.add(room.id); w.roomId = room.id; return; }
+      const free = this.weaponRooms.find(r => !seen.has(r.id) && this.bayTakes(r, w.defKey))
+                ?? this.weaponRooms.find(r => !seen.has(r.id));
+      if (free) { seen.add(free.id); w.roomId = free.id; }
+    });
+    this._reslotGuns();
+    this._reallocWeaponPower();
+  }
+
   /** After a bay is added: every gun back on the slot of the bay it is bolted into (update228). */
   _reslotGuns() {
     const bays = this.weaponRooms, old = this.weapons.filter(Boolean), next = [];
@@ -4387,6 +4415,9 @@ class Ship {
   installWeapon(defKey, slot, { force = false } = {}) {
     if (slot >= this.weaponSlots) return false;
     if (this.weapons[slot]) return false;
+    /* that bay already has a gun bolted into it (update278): never two guns on one module */
+    const bay = this.weaponRooms[slot];
+    if (!force && bay && this.weapons.some(o => o && o.roomId === bay.id)) return false;
     /* launchers in the artillery bay, guns in the weapons modules (update228); `force`: a save from before */
     if (!force && !this.bayTakes(this.weaponRooms[slot] ?? null, defKey)) return false;
     const w = new Weapon(defKey, slot);
@@ -4423,7 +4454,11 @@ class Ship {
     this._extraModules.push(type);
     if (type === 'weapons' || type === 'artillery') {
       this.weaponSlots = Math.max(this.weaponSlots, this.weaponRooms.length);
-      if (this.rooms.some(r => r.type === 'artillery')) this._reslotGuns();   // the artillery bay stays last
+      /* EVERY GUN BACK ON THE SLOT OF ITS OWN BAY (update278, jj 30.11: „mam 2 bronie, energia w 1 module — druga broń
+         strzela bez energii i bez załoganta; 2 bronie działają przez 1 moduł"). Only with an artillery bay did this run;
+         a new weapons module in a room that sorts BEFORE the old one moved the old gun's slot to 1 — and the next gun
+         bought went into slot 1 and was bolted to the OLD bay too: two guns on one module, the new one with none. */
+      this._reslotGuns();
     }
     return true;
   }
@@ -4455,7 +4490,11 @@ class Ship {
     this._extraModules.push({ type, roomId });
     if (type === 'weapons' || type === 'artillery') {
       this.weaponSlots = Math.max(this.weaponSlots, this.weaponRooms.length);
-      if (this.rooms.some(r => r.type === 'artillery')) this._reslotGuns();   // the artillery bay stays last
+      /* EVERY GUN BACK ON THE SLOT OF ITS OWN BAY (update278, jj 30.11: „mam 2 bronie, energia w 1 module — druga broń
+         strzela bez energii i bez załoganta; 2 bronie działają przez 1 moduł"). Only with an artillery bay did this run;
+         a new weapons module in a room that sorts BEFORE the old one moved the old gun's slot to 1 — and the next gun
+         bought went into slot 1 and was bolted to the OLD bay too: two guns on one module, the new one with none. */
+      this._reslotGuns();
     }
     return true;
   }
@@ -7764,7 +7803,9 @@ class Ship {
     if (this.isPlayer && !this.isPreview && liftsMoving() < movingBefore) Audio.sfx.liftStop();
 
     // Doors
-    this.doors.forEach(d => d.update(dt, this.crew));
+    /* the doors our men pass through are HEARD (update278): only ours, only in a live ship (not a yard's picture) */
+    const hear = this.isPlayer && !this.isPreview && !this.moored;
+    this.doors.forEach(d => d.update(dt, this.crew, hear));
 
     // Rooms with an open airlock are venting to space
     this.rooms.forEach(room => {
@@ -9350,6 +9391,7 @@ class Ship {
         if (wd.roomId && ship.weapons[wd.slot]) ship.weapons[wd.slot].roomId = wd.roomId;
       }
     });
+    ship._fixGunBays();                                              // a save with two guns on one bay (update278)
 
     return ship;
   }

@@ -7851,7 +7851,7 @@ const BREAKS = [
   {
     name: "#105 the console cools a lot",
     file: F('ship.js'),
-    from: "  consoleCoolPerSec: 0.06,",
+    from: "  consoleCoolPerSec: 0.12,",
     to:   "  consoleCoolPerSec: 0.5,",
   },
   {
@@ -17506,7 +17506,7 @@ const BREAKS = [
   {
     name: "#228 the tube left behind when a module is added",
     file: F("ship.js"),
-    from: "      if (this.rooms.some(r => r.type === 'artillery')) this._reslotGuns();   // the artillery bay stays last\n    }\n    return true;\n  }\n\n  addWeaponModule()",
+    from: "      this._reslotGuns();\n    }\n    return true;\n  }\n\n  addWeaponModule()",
     to:   "    }\n    return true;\n  }\n\n  addWeaponModule()",
   },
   {
@@ -18652,8 +18652,8 @@ const BREAKS = [
   {
     name: "#250 the fraction of her slide not drawn",
     file: F('game.js'),
-    from: "      if (_cdx) { ctx.save(); ctx.translate(_cdx, 0); }",
-    to:   "      if (_cdx) { ctx.save(); }",
+    from: "        ctx.save(); ctx.translate(_cdx, 0);\n        if (_jo != null) {",
+    to:   "        ctx.save();\n        if (_jo != null) {",
   },
   {
     name: "#250 no draw offset",
@@ -19717,6 +19717,38 @@ const BREAKS = [
     from: "      _drawWeaponTip(ctx, state.playerShip);                         // the gun card under the pointer (update277)", to: "" },
   { name: "#277 the chart card's phrases plain", file: F('nodeview.js'),
     from: "    BLURB_MARK.forEach(([p, m]) => { if (s.includes(p)) s = s.replace(p, m); });   // …then the phrases", to: "" },
+  { name: "#278 a gun bolted onto a bay that has one", file: F('ship.js'),
+    from: "    if (!force && bay && this.weapons.some(o => o && o.roomId === bay.id)) return false;", to: "" },
+  { name: "#278 a save with two guns on one bay not mended", file: F('ship.js'),
+    from: "    ship._fixGunBays();                                              // a save with two guns on one bay (update278)", to: "" },
+  { name: "#278 the yard's modules without their levels", file: F('basescreen.js'),
+    from: "    _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, true, T);", to: "    _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, false, T);" },
+  { name: "#278 the burn ends at once, no jump-out", file: F('combat.js'),
+    from: "        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this._startJumpOut(); return; }",
+    to:   "        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this.state = COMBAT_STATE.ENEMY_FLED; return; }" },
+  { name: "#278 the jump-out never ends", file: F('combat.js'),
+    from: "      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this.state = COMBAT_STATE.ENEMY_FLED; }", to: "" },
+  { name: "#278 the card's hair rolled on its own", file: F('crewlayers.js'),
+    from: "    const hair = t.hair < 0 ? -1 : (P_FROM_DECK[t.hair] ?? pickH(P_HAIR[f.hairdo] ?? [0], seed, 21));",
+    to:   "    const hair = pickH(P_HAIR[f.hairdo] ?? [0], seed, 21);" },
+  { name: "#278 the monocle between his eyes", file: F('crewlayers.js'),
+    from: "  const ACC_DX = { 5: 20 };", to: "  const ACC_DX = { 5: 0 };" },
+  { name: "#278 the console cools as little as before", file: F('ship.js'),
+    from: "  consoleCoolPerSec: 0.12,", to: "  consoleCoolPerSec: 0.06," },
+  { name: "#278 a shut door opens for him in silence", file: F('ship.js'),
+    from: "      Audio.sfx.doorMove?.(target === 1);\n    }\n    this._lastTarget = target;", to: "    }\n    this._lastTarget = target;" },
+  { name: "#278 a shut door chimes twice for a click", file: F('ship.js'),
+    from: "    this._lastTarget = this._target;                     // …and only once (update278)", to: "" },
+  { name: "#278 a nearly empty tank only LOW", file: F('tanks.js'),
+    from: "    return f < TANKS.CRIT ? 'crit' : f < TANKS.LOW ? 'low' : null;", to: "    return f < TANKS.LOW ? 'low' : null;" },
+  { name: "#278 the air alarm ticks in port", file: F('tanks.js'),
+    from: "    const st = ship?.isPlayer && ship._tankLive ? airAlarm(ship) : null;", to: "    const st = ship?.isPlayer ? airAlarm(ship) : null;" },
+  { name: "#278 an old save gets a captain too", file: F('base.js'),
+    from: "      if (d.base[k] === undefined) d.base[k] = k === 'starterCaptain' ? true : def[k];   // an old save had its start already",
+    to:   "      if (d.base[k] === undefined) d.base[k] = def[k];" },
+  { name: "#278 the starter captain given every time", file: F('base.js'),
+    from: "    if (b.starterCaptain !== false || typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;",
+    to:   "    if (typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

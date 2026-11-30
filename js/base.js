@@ -282,6 +282,7 @@ const Base = (() => {
       // from every other structure in the base.
       messLvl: 1,
       commanders: [],
+      starterCaptain: false,  // update278: a new game's first commander is still to come (an older save: true)
       petsLvl: 0,             // extra pens beyond the two you start with
       pets: [],               // serialised animals — filled in update45
       // THE warehouse: one serialised CargoGrid holding everything.
@@ -331,6 +332,26 @@ const Base = (() => {
     b.store = g.serialise();
     b.heliumGift = given.length === HELIUM_GIFT.length ? true : given;
   }
+  /* A CAPTAIN TO START WITH (update278, jj 30.11: „dodaj na początek rozgrywki losowego kapitana z jedną losową
+     specjalnością"). A new game's mess is not empty: one commander, of a corporation picked at random, a specialist in
+     one trade picked at random (that skill at 3/3 — rank 3, three points to spend) — and he flies the first contract,
+     as the only one in the mess. Once per save (`starterCaptain`); an older save is left as it is. */
+  function giveStarterCaptain(rnd = Math.random) {
+    const b = get();
+    if (b.starterCaptain !== false || typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;
+    if ((b.commanders ?? []).length || messCap() <= 0) { b.starterCaptain = true; _commit(); return null; }
+    const keys = Object.keys(SKILL_DEFS), spec = keys[Math.floor(rnd() * keys.length) % keys.length];
+    const races = (typeof CORP_KEYS !== 'undefined' && CORP_KEYS.length) ? CORP_KEYS : ['terra'];
+    const race = races[Math.floor(rnd() * races.length) % races.length];
+    const man = new CrewMember({ isPlayer: true, race, name: pickUniqueName(CREW_NAMES, [...takenNames(), ...CrewMember.namesInPlay()]),
+                                 skills: { [spec]: { level: MAX_SKILL_LEVEL, xp: 0 } } });
+    const cap = Commander.fromCrew(man.serialise());
+    (b.commanders = b.commanders ?? []).push(cap);
+    b.starterCaptain = true;
+    _commit();
+    return cap;
+  }
+
   /** The start-of-game gift (update181), on the live base. Returns how many went on the shelf. */
   function giveHeliumGift() {
     const b = get(), before = Array.isArray(b.heliumGift) ? b.heliumGift.length : b.heliumGift === true ? 3 : 0;
@@ -402,7 +423,7 @@ const Base = (() => {
     // Forward-compat: fill in anything a newer version added
     const def = _default();
     Object.keys(def).forEach(k => {
-      if (d.base[k] === undefined) d.base[k] = def[k];
+      if (d.base[k] === undefined) d.base[k] = k === 'starterCaptain' ? true : def[k];   // an old save had its start already
     });
     _migrateStores(d.base);
     /* THE CHAIR HAS A NEW NAME (update52). "Captain" is now a RANK a
@@ -1975,6 +1996,7 @@ const Base = (() => {
     storeGrid, holdCost, pruneHold,
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
+    giveStarterCaptain,                             // update278
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,
     shipTanks, tankPumpQuote, fillShipTanks, tankRefusal, TANK_GATE, begRefusal, BEG,

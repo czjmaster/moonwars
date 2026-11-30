@@ -2927,7 +2927,18 @@ const Renderer = (() => {
       else Tanks.drawSight(ctx, x + 22, ry - 6, 22, 11, f, t, { leak });
       ctx.fillStyle = leak ? '#ff3a4a' : low ? '#ffb020' : '#c8d8f0';
       ctx.font = 'bold 9px Share Tech Mono, monospace';
-      ctx.fillText(leak ? 'LEAK' : `${Math.round(Tanks.litres(ship, kind))}L`, x + 48, ry + 3);
+      /* THE AIR ALARM (update278): an orange LOW under a quarter; under a tenth a red one that flashes — in the place
+         of the litres (the half of the row is narrow: the He2 starts 80 px on), every other second the litres back */
+      const al = kind === 'air' && ship.isPlayer && !leak && Tanks.airAlarm ? Tanks.airAlarm(ship) : null;
+      const badge = al && (al === 'crit' || Math.floor(t / 1.5) % 2 === 0);
+      if (!badge) ctx.fillText(leak ? 'LEAK' : `${Math.round(Tanks.litres(ship, kind))}L`, x + 48, ry + 3);
+      if (badge) {
+        const on = al !== 'crit' || Math.floor(t * 3) % 2 === 0, lx = x + 47;
+        ctx.fillStyle = al === 'crit' ? (on ? '#ff2d44' : '#5a1020') : '#ffb020';
+        ctx.fillRect(lx, ry - 6, 22, 11);
+        ctx.fillStyle = al === 'crit' ? (on ? '#ffffff' : '#ff8090') : '#1a1000';
+        ctx.fillText('LOW', lx + 3, ry + 3);
+      }
     });
   }
 

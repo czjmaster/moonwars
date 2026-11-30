@@ -401,6 +401,7 @@ async function session1(browser) {
       // A veteran worth promoting, put in by hand so the test does not
       // depend on the random skills a recruit happens to roll.
       const b = Base.get();
+      b.commanders = []; BaseScreen._set({ commanderId: null });   // update278: a new game's starter captain out of the way — this is about a promotion
       b.barracks.push({ id: 'probe1', name: 'Probe', race: 'terra', hp: 100, maxHp: 100,
                         skills: { repair: { level: 3, xp: 0 } } });
       Save.save();

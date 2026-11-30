@@ -1971,7 +1971,9 @@ const BaseScreen = (() => {
       const col = MOD_COL[m.type] ?? '#4db8ff', mx = x + (i % cols) * cw, my = y + Math.floor(i / cols) * 24;
       try { Renderer.drawSystemIcon(ctx, m.type, mx + 8, my + 11, 14, col); } catch (e) { /* a picture only */ }
       T(MOD_NAME[m.type] ?? m.type.toUpperCase(), mx + 20, my + 10, col, 9, 'left', true);
-      if (pips) for (let p = 0; p < m.max; p++) { ctx.fillStyle = p < m.level ? col : 'rgba(255,255,255,0.08)'; ctx.fillRect(mx + 20 + p * 7, my + 14, 5, 4); }
+      /* the pips squeeze to fit their column — a reactor of 18 must not run into the next one (update278) */
+      const st = Math.max(3, Math.min(7, (cw - 26) / Math.max(1, m.max))), pw = Math.max(2, st - 2);
+      if (pips) for (let p = 0; p < m.max; p++) { ctx.fillStyle = p < m.level ? col : 'rgba(255,255,255,0.08)'; ctx.fillRect(mx + 20 + p * st, my + 14, pw, 4); }
     });
   }
 
@@ -2006,7 +2008,10 @@ const BaseScreen = (() => {
     });
     y += 18;
     T('COMES WITH', C.x + 18, y, '#4db8ff', 10, 'left', true);
-    _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, false, T);
+    T('at the levels she is sold with', C.x + C.w - 18, y, '#5f7893', 9, 'right');
+    /* THE LEVELS SHE COMES WITH (update278): the same pips as the card of
+     * your own ship — "show the modules at the level they are bought". */
+    _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, true, T);
     const free = Base.get().ships.length < Base.shipSlots(), cc = Base.cc(), can = free && cc >= d.cost;
     _btn(ctx, R.buy.x, R.buy.y, R.buy.w, R.buy.h, !free ? 'NO FREE BERTH' : can ? `BUY  ▶  ${d.cost} CC` : `NEED ${d.cost - cc} MORE CC`,
          { act: can ? 'buyShip' : null, arg: key, enabled: can, col: '#1aff8c', font: '16px Share Tech Mono, monospace',

@@ -56,6 +56,13 @@ const TANKS = {
   PIPS:          5,
   AIR_PRICE:     1,      // CC for 10 L of air at a port
   LOW:           0.25,   // under a quarter: the pips go amber, the panel warns
+  /* THE AIR ALARM (update278, jj 30.11: „jak jest mało powietrza w zbiorniku, powinien być jakiś alarm — delikatne
+     pykanie, nie drażniące, ale słyszalne; LOW pomarańczowe, jak jest mało, a jak bardzo mało — miga na czerwono"):
+     under LOW an orange LOW on the panel and a soft tick every ALARM_LOW_S; under CRIT a red LOW that flashes and
+     the tick twice as often. Only ours, only while the tanks run (the map, a fight) — never in a port. */
+  CRIT:          0.10,
+  ALARM_LOW_S:   4.0,
+  ALARM_CRIT_S:  2.0,
   /* THE DRIVE DRINKS WHILE IT RUNS (update203, jj: "paliwo cały czas się
      zużywa, zależnie od levelu włączonego silnika; skok kosztuje swoje, jak
      było; poza stacją i bazą"): He2 a second for every powered level of
@@ -159,6 +166,7 @@ const Tanks = (() => {
       }
     }
     if (!dry(ship)) ship._drySaid = false;
+    airAlarmTick(ship, dt);
     const lit = [];
     ['air', 'he2'].forEach(kind => {
       const rate = leakRate(ship, kind);
@@ -176,6 +184,26 @@ const Tanks = (() => {
       }
     });
     return lit;
+  }
+
+  /** The air alarm's state for a ship: null, 'low' or 'crit' (update278). No tank, no alarm. */
+  function airAlarm(ship) {
+    if (!ship || capacity(ship, 'air') <= 0) return null;
+    const f = frac(ship, 'air');
+    return f < TANKS.CRIT ? 'crit' : f < TANKS.LOW ? 'low' : null;
+  }
+  /** Its tick: a soft pip every ALARM_LOW_S (ALARM_CRIT_S when critical), ours only, while the tanks run. */
+  function airAlarmTick(ship, dt) {
+    const st = ship?.isPlayer && ship._tankLive ? airAlarm(ship) : null;
+    if (!st) { if (ship) ship._airAlarmT = 0; return null; }
+    const every = st === 'crit' ? TANKS.ALARM_CRIT_S : TANKS.ALARM_LOW_S;
+    ship._airAlarmT = (ship._airAlarmT ?? every) + dt;        // the first tick at once
+    if (ship._airAlarmT >= every) {
+      ship._airAlarmT = 0;
+      if (typeof Audio !== 'undefined') Audio.sfx?.airLow?.(st === 'crit');
+      return st;
+    }
+    return null;
   }
 
   /**
@@ -379,7 +407,7 @@ const Tanks = (() => {
   function serialise(ship) { const t = ship?.tanks; return t ? { air: Math.round(t.air * 10) / 10, he2: Math.round(t.he2 * 100) / 100 } : null; }
   function restore(ship, data) { if (ship && data) { ship.tanks = { air: Number(data.air) || 0, he2: Number(data.he2) || 0 }; ensure(ship); } }
 
-  return { capacity, ensure, amount, frac, pips, litres, capLitres, take, add, space, jumpAir, leakRate, burnRate, dry, update,
+  return { capacity, ensure, amount, frac, pips, litres, capLitres, take, add, space, jumpAir, leakRate, burnRate, dry, update, airAlarm, airAlarmTick,
            pourHold, inHold, feedRefusal, setFeed, feedTick, FEED_RATE, drawOnModule, drawSight, drawDial, drawGlass, serialise, restore, HOST };
 })();
 
