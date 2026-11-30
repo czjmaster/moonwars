@@ -326,6 +326,11 @@ const WEIGHT = {
   GAIN: 0.03,              // a second, stuffed  (≈ +1 every 33 s)
   LOSE: 0.05,              // a second, hungry   (≈ −1 every 20 s)
   STARVE_LOSE: 0.12,       // a second, starving
+  /* WHAT HE EATS MAKES HIM (update272, jj 28.11: „od zwykłej i roślinnej załogant nie powinien tyć, również od helium,
+     a od pasty chudnąć, od mięsnej łatwiej tyje — gracz może manipulować tyciem"): a full stomach puts weight on only
+     when his last meal was MEAT (the gold tube); each tube moves it a little on its own. */
+  DIET: { metal: -2, jadeite: 0, silver: 0, gold: 2, helium: 0 },   // weight per meal
+  FATTENS: { gold: 1 },                                             // stuffed on these: the old +0.03/s
   PACE:     { thin: 1.08, average: 1, heavy: 0.88 },   // walking, in gravity
   ZERO_G:   { thin: 0.90, average: 1, heavy: 1.15 },   // drifting, without
   APPETITE: { thin: 0.85, average: 1, heavy: 1.25 },
@@ -583,6 +588,7 @@ class CrewMember {
     this.isRobot   = !!cfg.isRobot;
     this.robotKind = cfg.robotKind ?? null;
     this.energy    = this.isRobot ? (Number.isFinite(cfg.energy) ? cfg.energy : null) : undefined;
+    this._diet     = cfg.diet ?? null;      // the rarity of his last meal (update272): meat fattens
     /* HIS WEIGHT (update260): saved; a new man is mostly middling, now and then lean or stout */
     this.weight    = (this.isPet || this.isRobot) ? null
                    : Number.isFinite(cfg.weight) ? cfg.weight
@@ -864,12 +870,23 @@ class CrewMember {
   weightTick(dt) {
     if (!Number.isFinite(this.weight) || this.dead || this.frozen) return;
     const h = this.hunger ?? 100;
-    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN
+    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN * (WEIGHT.FATTENS[this._diet] ?? 0)
             : h <= HUNGER.STARVING ? -WEIGHT.STARVE_LOSE
             : h < HUNGER.HUNGRY ? -WEIGHT.LOSE : 0;
     if (!d) return;
+    this.addWeight(d * dt);
+  }
+  /** One meal of `rarity` (update272): what it does to his weight, and it is his diet now. */
+  ateFood(rarity) {
+    if (!rarity || !Number.isFinite(this.weight)) return;
+    this._diet = rarity;
+    const d = WEIGHT.DIET[rarity] ?? 0;
+    if (d) this.addWeight(d);
+  }
+  addWeight(d) {
+    if (!Number.isFinite(this.weight) || !d) return;
     const was = this.build();
-    this.weight = Utils.clamp(this.weight + d * dt, 0, 100);
+    this.weight = Utils.clamp(this.weight + d, 0, 100);
     const now = this.build();
     if (now !== was && this.isPlayer && typeof UI !== 'undefined') {
       UI.notify(now === 'heavy' ? `${this.name} has put on weight — slower on his feet, harder to knock down.`
@@ -2761,6 +2778,7 @@ class CrewMember {
       skills: Utils.deepClone(this.skills),
       ...(this.isRobot ? { isRobot: true, robotKind: this.robotKind, energy: this.energy } : {}),   // update257
       ...(Number.isFinite(this.weight) ? { weight: Math.round(this.weight * 10) / 10 } : {}),       // update260
+      ...(this._diet ? { diet: this._diet } : {}),                                                  // update272
     };
   }
 

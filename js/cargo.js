@@ -204,40 +204,8 @@ const CARGO_ITEMS = {
    * takes two. Protein Paste is cheap and sends you back to a port
    * sooner. Green Ration costs more and EVERYBODY eats it.
    */
-  /* TWO CELLS, TWO MEALS (update271, jj 27.11: „racje żywnościowe — 2 kratki poziomo… skrzynka z racjami mieści max 2
-     racje"): a crate with two bays, a pack in each (ITEM_BOX) — the hold shows how many are left. */
-  ration_pack: {
-    label: 'Ration Pack', short: 'RTN',
-    // tag 'food' — and every rat between here and the Belt knows it.
-    w: 2, h: 1, col: '#8fa8c0', kind: 'food', tag: 'food',
-    stackMax: 2, unitValue: 8, hunger: 50, meat: true,
-    desc: 'Two sealed meals in a crate. Your people tear one open when they get '
-        + 'hungry — and so does the cat. Keep it stowed: a hold that '
-        + 'smells of food does not stay empty.',
-  },
-  protein_paste: {
-    label: 'Protein Paste', short: 'PST',
-    w: 1, h: 1, col: '#7d8f6a', kind: 'food', tag: 'food',
-    stackMax: 5, unitValue: 5, hunger: 25, meat: true,
-    desc: 'Reclaimed protein in a tube. Half a meal for half the money, '
-        + 'which means twice as many trips to a port. Nobody enjoys it.',
-  },
-  /* THREE CELLS, THREE MEALS, SEEN FROM THE SIDE (update271, jj 27.11: „field meal — 3 kratki, max 3 jedzenia w pudełku") */
-  field_meal: {
-    label: 'Field Meal', short: 'FLD',
-    w: 3, h: 1, col: '#c08f5a', kind: 'food', tag: 'food',
-    stackMax: 3, unitValue: 16, hunger: 80, meat: true,
-    desc: 'Three self-heating meals in a carrier. Fills a man right up — and '
-        + 'takes three cells of a hold you were going to put salvage in.',
-  },
-  green_ration: {
-    label: 'Green Ration', short: 'GRN',
-    w: 2, h: 1, col: '#5fbf7a', kind: 'food', tag: 'food',
-    stackMax: 2, unitValue: 12, hunger: 50, meat: false,           // two cells, two meals (update271)
-    desc: 'Vat-grown, no animal in it. Dearer than the standard pack, '
-        + 'and the one box on the shelf that every mouth aboard will '
-        + 'touch — except the cat, who has opinions.',
-  },
+  /* the food (ration_pack, protein_paste, green_ration, field_meal, helium_meal and their bigger fridges) is
+     GENERATED below from FOOD_TIERS × FRIDGE_SIZES (update272) */
   /* ── SURVEY PROBE ────────────────────────────────────────
      You do not get a map of a sector for free any more: you see the
      jump you are about to make and a hint of what lies past it. Burn
@@ -329,6 +297,52 @@ const CARGO_ITEMS = {
         + 'broken seal or a crate left behind and the job has failed.',
   },
 };
+
+/* ── FOOD BY RARITY, IN FRIDGES (update272, jj 28.11: „jedzenie tak jak rarity — metal czarna pasta, jadeite zielenina,
+ *    silver srebrna normalna, złoto mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj") ──────────────
+ *
+ * Every meal is a TUBE, every box a FRIDGE in three sizes: 1×1 with two tubes, 2×1 with four, 2×2 with eight. A fridge
+ * holds one kind, so it is an ordinary stack — eating, buying, the counter, combining and the rats work as they did. The
+ * old keys are the small fridges of their tier (a save keeps its food), the bigger ones are `<key>_m` and `<key>_l`.
+ * The hold draws the fridge and as many tubes in its bays as are left (ITEM_BOX, the same as the missiles and medkits).
+ */
+const FOOD_TIERS = {
+  metal:   { key: 'protein_paste', label: 'Protein Paste', short: 'PST', hunger: 25,  unitValue: 5,  meat: true,
+             desc: 'Black paste, reclaimed protein. Half a meal for half the money — nobody enjoys it.' },
+  jadeite: { key: 'green_ration',  label: 'Green Ration',  short: 'GRN', hunger: 50,  unitValue: 12, meat: false,
+             desc: 'Vat-grown greens, no animal in it. Every mouth aboard eats it — except the cat, who has opinions.' },
+  silver:  { key: 'ration_pack',   label: 'Ration',        short: 'RTN', hunger: 50,  unitValue: 8,  meat: true,
+             desc: 'The standard ration. Your people open one when they get hungry — and so does the cat.' },
+  gold:    { key: 'field_meal',    label: 'Field Meal',    short: 'FLD', hunger: 80,  unitValue: 16, meat: true,
+             desc: 'Self-heating meat. Fills a man right up.' },
+  helium:  { key: 'helium_meal',   label: 'Helium Meal',   short: 'HE',  hunger: 100, unitValue: 45, meat: true, healFull: true,
+             desc: 'The extra one: a full stomach AND every hit point back. Rare — eaten last, when nothing else is left, or on your order.' },
+};
+const FRIDGE_SIZES = {
+  s: { suffix: '',   w: 1, h: 1, n: 2, label: 'fridge of 2', box: 'item_fridge_s',
+       nests: [[0.051, 0.099, 0.436, 0.811], [0.510, 0.099, 0.436, 0.811]] },
+  m: { suffix: '_m', w: 2, h: 1, n: 4, label: 'fridge of 4', box: 'item_fridge_m',
+       nests: [[0.025, 0.099, 0.215, 0.811], [0.253, 0.099, 0.241, 0.811], [0.506, 0.099, 0.241, 0.811], [0.759, 0.099, 0.214, 0.811]] },
+  l: { suffix: '_l', w: 2, h: 2, n: 8, label: 'fridge of 8', box: 'item_fridge_l',
+       nests: [0.054, 0.517].flatMap(y => [[0.025, 0.215], [0.253, 0.241], [0.506, 0.241], [0.759, 0.214]].map(([x, w]) => [x, y, w, 0.408])) },
+};
+const FOOD_RARITY_COL = { metal: '#9aa3ad', jadeite: '#3fd08a', silver: '#dfe8f2', gold: '#ffc83a', helium: '#b46bff' };
+(function registerFood() {
+  Object.entries(FOOD_TIERS).forEach(([rar, t]) => {
+    Object.entries(FRIDGE_SIZES).forEach(([sz, f]) => {
+      CARGO_ITEMS[t.key + f.suffix] = {
+        label: t.label, short: t.short, w: f.w, h: f.h, col: FOOD_RARITY_COL[rar], kind: 'food', tag: 'food',
+        stackMax: f.n, unitValue: t.unitValue, hunger: t.hunger, meat: t.meat, ...(t.healFull ? { healFull: true } : {}),
+        rarity: rar, fridge: sz, foodBase: t.key,
+        desc: `${t.desc} A ${f.label} (${f.w}×${f.h}).`,
+      };
+    });
+  });
+})();
+/** The fridges of one food, smallest first: [key, …]. */
+function fridgeKeys(baseKey) {
+  return Object.values(FRIDGE_SIZES).map(f => baseKey + f.suffix).filter(k => CARGO_ITEMS[k]);
+}
 
 /* ── TABLETS ARE ORDINARY CARGO (update49 for chips, update99) ──
  *
@@ -738,6 +752,36 @@ class CargoGrid {
   }
 
   /**
+   * FOOD IN FRIDGES (update272): `n` meals of one food (any of its fridge keys) — the part-full fridges of that food
+   * topped up first, then the smallest fridge that holds what is left, else the biggest; a fridge with no room for
+   * it, the next smaller. Returns how many did NOT fit.
+   */
+  addFood(key, n) {
+    let left = Math.floor(n);
+    const def = CARGO_ITEMS[key];
+    if (!def || left <= 0) return Math.max(0, left);
+    const keys = fridgeKeys(def.foodBase ?? key);
+    if (!keys.length) return this.addStack(key, left);
+    for (const it of this.items) {
+      if (left <= 0) break;
+      if (!keys.includes(it.defKey) || it.damaged) continue;
+      const put = Math.min(it.room, left); it.qty += put; left -= put;
+    }
+    for (let guard = 0; left > 0 && guard < 80; guard++) {
+      let i = keys.findIndex(k => CARGO_ITEMS[k].stackMax >= left);
+      if (i < 0) i = keys.length - 1;
+      let placed = false;
+      for (; i >= 0 && !placed; i--) {
+        const it = new CargoItem(keys[i]);
+        it.qty = Math.min(it.stackMax, left);
+        if (this.autoPlace(it)) { left -= it.qty; placed = true; }
+      }
+      if (!placed) break;
+    }
+    return left;
+  }
+
+  /**
    * Can `src` be poured into `dst`? Same kind of container, both stacks,
    * and the target not already full.
    */
@@ -942,21 +986,19 @@ const ITEM_BOX = {
   medkit:       { box: 'item_medkit_case', one: 'item_medkit_one',
     nests: [[0.114, 0.298, 0.376, 0.218], [0.512, 0.298, 0.376, 0.218],
             [0.114, 0.546, 0.376, 0.218], [0.512, 0.546, 0.376, 0.218]] },
-  /* the food (update271, GPT v27 — the bays found by tools/cut_box.py) */
-  ration_pack:  { box: 'item_ration_case', one: 'item_ration_one',
-    nests: [[0.039, 0.147, 0.427, 0.747], [0.533, 0.147, 0.423, 0.747]] },
-  green_ration: { box: 'item_green_case', one: 'item_green_one',
-    nests: [[0.042, 0.147, 0.414, 0.753], [0.542, 0.147, 0.414, 0.753]] },
-  field_meal:   { box: 'item_field_meal_case', one: 'item_field_meal_one',
-    nests: [[0.014, 0.136, 0.309, 0.773], [0.336, 0.136, 0.324, 0.773], [0.673, 0.136, 0.31, 0.773]] },
 };
+/* the food: a fridge of its size, a tube of its rarity (update272) */
+Object.values(FOOD_TIERS).forEach(t => Object.values(FRIDGE_SIZES).forEach(f => {
+  const rar = Object.keys(FOOD_TIERS).find(r => FOOD_TIERS[r] === t);
+  ITEM_BOX[t.key + f.suffix] = { box: f.box, one: `item_tube_${rar}`, nests: f.nests };
+}));
 /** The case and its pieces for a stack, or null (no art: the old picture). */
 function itemBox(defKey) {
   const b = ITEM_BOX[defKey];
   if (!b || typeof Assets === 'undefined' || !Assets.source) return null;
   return (Assets.source(b.box) === 'file' && Assets.source(b.one) === 'file') ? b : null;
 }
-if (typeof window !== 'undefined') { window.ITEM_BOX = ITEM_BOX; window.itemBox = itemBox; }
+if (typeof window !== 'undefined') { window.ITEM_BOX = ITEM_BOX; window.itemBox = itemBox; window.FOOD_TIERS = FOOD_TIERS; window.FRIDGE_SIZES = FRIDGE_SIZES; window.fridgeKeys = fridgeKeys; }
 
 /* ── CONTAINERS FOR AN AMOUNT (update195) ────────────────────
  * `n` units of He2 or air as whole containers: the smallest one that
@@ -989,6 +1031,7 @@ function cargoRollTable(sector = 1) {
     ['torpedo_rack',  sector >= 2 ? 4 : 0],   // update94: from sector 2
     ['medkit',         6],   // update97: was 13 — too often (jj)
     ['ration_pack',   12],
+    ['helium_meal',    1],   // update272: the extra meal, rare
     ['survey_probe',   5],
     ['plating',        9],
     ['data_core',      7],

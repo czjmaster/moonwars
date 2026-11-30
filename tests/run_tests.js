@@ -15818,12 +15818,9 @@ section('224. Four rations, and the difference is cells');
   /* THE DIFFERENCE IS THE HOLD, not the price per point — that is the
      whole design. A field meal feeds 60% better and costs a second
      cell of a hold you were going to put salvage in. */
-  /* update271 (jj 27.11): the crate of two takes two cells, the carrier of three takes three */
-  ok(new CargoItem('field_meal').w === 3 && new CargoItem('field_meal').h === 1 && CARGO_ITEMS.field_meal.stackMax === 3,
-     'a field meal: three cells in a row, three to a carrier');
-  ['ration_pack', 'green_ration'].forEach(k =>
-    ok(new CargoItem(k).w === 2 && new CargoItem(k).h === 1 && CARGO_ITEMS[k].stackMax === 2, `${k}: two cells in a row, two to a crate`));
-  ok(new CargoItem('protein_paste').w * new CargoItem('protein_paste').h === 1, 'protein_paste takes one');
+  /* update272 (jj 28.11): every food in fridges — the old key is the small one, 1×1 with two tubes */
+  ['field_meal', 'ration_pack', 'green_ration', 'protein_paste'].forEach(k =>
+    ok(new CargoItem(k).w === 1 && new CargoItem(k).h === 1 && CARGO_ITEMS[k].stackMax === 2, `${k}: a small fridge, one cell, two tubes`));
 
   ok(CARGO_ITEMS.green_ration.unitValue > CARGO_ITEMS.ration_pack.unitValue,
      'greens cost more than the standard pack');
@@ -15985,7 +15982,7 @@ section('226. A port sells meals, and only the ones it has');
     have.forEach(k => kinds.add(k));
   }
   ok(empties === 0, `no port is out of food entirely (${empties} of 40 were)`);
-  ok(kinds.size === 4, `and all four kinds turn up across the ports (${[...kinds].join(', ')})`);
+  ok(['ration_pack', 'protein_paste', 'field_meal', 'green_ration'].every(k => kinds.has(k)) && [...kinds].every(k => k === 'helium_meal' || ['ration_pack', 'protein_paste', 'field_meal', 'green_ration'].includes(k)), `and all four kinds turn up across the ports — and now and then a Helium Meal (update272) (${[...kinds].join(', ')})`);
 
   /* NOT EVERY PORT HAS EVERYTHING — otherwise the four kinds are a
      shopping list rather than a packing decision. */
@@ -47573,7 +47570,7 @@ section('446. jj 20.11 / 25.11 (260): weight — a full stomach puts it on, hung
 
   // ── 2. THE STOMACH MAKES THE MAN ──
   const said = []; const n0 = sb.UI.notify; sb.UI.notify = function (m) { said.push(String(m)); return n0.apply(sb.UI, arguments); };
-  const g = new CrewMember({ name: 'Gus', weight: 60, isPlayer: true });
+  const g = new CrewMember({ name: 'Gus', weight: 60, isPlayer: true, diet: 'gold' });   // update272: only meat fattens
   g.hunger = 95;
   for (let i = 0; i < 400; i++) g.weightTick(1);
   ok(g.weight > 70 && g.build() === 'heavy' && said.some(m => /Gus has put on weight/.test(m)), `stuffed for minutes: he puts it on (${g.weight.toFixed(1)}) — and the log says so`);
@@ -48382,48 +48379,106 @@ section('456. jj 27.11 (270): into the fighter and out of her — he walks under
 })();
 
 // ============================================================
-section('457. jj 27.11 (271): the food in crates — a ration pack and a green ration two cells in a row, two to a crate; a field meal three cells, three to a carrier, seen from the side; the hold shows how many are in it; an old save keeps every meal');
+section('457. jj 27.11 (271): the food in boxes that show how many are in them — since 272 the fridges; an old save keeps every meal');
 // ============================================================
 (function testUpdate271() {
+  const sb = loadEngine();
+  const { CargoGrid } = sb;
+  /* an old save: five rations in one box, four field meals — into small fridges, not a meal lost */
+  const old = { cols: 6, rows: 4, items: [{ defKey: 'ration_pack', x: 0, y: 0, qty: 5 }, { defKey: 'field_meal', x: 0, y: 1, qty: 4 }] };
+  const g = CargoGrid.deserialise(old);
+  const r = g.items.filter(i => i.defKey === 'ration_pack'), f = g.items.filter(i => i.defKey === 'field_meal');
+  ok(r.reduce((t, i) => t + i.qty, 0) === 5 && r.every(i => i.qty <= 2), `five old rations: every one kept (${r.map(i => i.qty)})`);
+  ok(f.reduce((t, i) => t + i.qty, 0) === 4, `four old field meals: every one kept (${f.map(i => i.qty)})`);
+  ok(g.items.every((a, i) => g.items.every((b, j) => i === j || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), 'and nothing laid over anything');
+  const fs = require('fs'), path = require('path');
+  ok(fs.existsSync(path.join(__dirname, '..', 'tools', 'cut_box.py')), 'tools/cut_box.py stays: a case and a piece from GPT');
+})();
+
+// ============================================================
+section('458. jj 28.11 (272): food by rarity — metal paste, jadeite greens, silver ration, gold meat, helium the extra one (a full stomach and every hit point); tubes in fridges of 2, 4 and 8, one kind to a fridge');
+// ============================================================
+(function testUpdate272() {
+  const quiet = (fn) => { const log = console.log, warn = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = log; console.warn = warn; } };
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const sb = loadEngine();
-  const { CARGO_ITEMS, CargoGrid, ITEM_BOX } = sb;
-  const want = { ration_pack: [2, 2, 'ration'], green_ration: [2, 2, 'green'], field_meal: [3, 3, 'field_meal'] };
+  const { CARGO_ITEMS, CargoGrid, CargoItem, ITEM_BOX, FOOD_TIERS, FRIDGE_SIZES, Ship, Station, Save } = sb;
   const man = JSON.parse(read('art/manifest.json'));
-  Object.entries(want).forEach(([k, [w, n, art]]) => {
-    const d = CARGO_ITEMS[k], b = ITEM_BOX[k];
-    ok(d.w === w && d.h === 1 && d.stackMax === n, `${k}: ${w} cells in a row, ${n} to a box (${d.w}×${d.h}, ${d.stackMax})`);
-    ok(!!b && b.box === `item_${art}_case` && b.one === `item_${art}_one` && b.nests.length === n, `${k}: its case and its piece, a nest for each (${b?.nests.length})`);
-    ok(b.nests.every(([x, y, nw, nh]) => x >= 0 && y >= 0 && nw > 0.2 && nh > 0.5 && x + nw <= 1.001 && y + nh <= 1.001)
-       && b.nests.every((r, i) => i === 0 || r[0] > b.nests[i - 1][0] + b.nests[i - 1][2] - 0.01), `${k}: the nests inside the case, left to right, apart`);
-    [b.box, b.one].forEach(nm => ok(fs.existsSync(path.join(__dirname, '..', 'art', nm + '.png')) && man.sprites.includes(nm), `${nm}.png is there, and listed`));
-  });
-  ok(CARGO_ITEMS.protein_paste.w === 1 && CARGO_ITEMS.protein_paste.stackMax === 5, 'protein paste as it was (one cell, five)');
-  ok(/Two sealed meals in a crate/.test(CARGO_ITEMS.ration_pack.desc) && /Three self-heating meals/.test(CARGO_ITEMS.field_meal.desc), 'the words say what is in the box');
-  /* an old save: five rations in one box, four field meals */
+  const tiers = { metal: 'protein_paste', jadeite: 'green_ration', silver: 'ration_pack', gold: 'field_meal', helium: 'helium_meal' };
+  ok(Object.entries(tiers).every(([r, k]) => FOOD_TIERS[r]?.key === k), 'five tiers, the old foods in them: metal paste, jadeite greens, silver ration, gold meat, and helium');
+  ok(FOOD_TIERS.metal.hunger === 25 && FOOD_TIERS.jadeite.hunger === 50 && FOOD_TIERS.silver.hunger === 50 && FOOD_TIERS.gold.hunger === 80 && FOOD_TIERS.helium.hunger === 100,
+     'what each feeds: 25 · 50 · 50 · 80 · 100');
+  ok(FOOD_TIERS.jadeite.meat === false && Object.entries(FOOD_TIERS).every(([r, t]) => r === 'jadeite' || t.meat), 'only the greens have no meat (the cat)');
+  const sizes = { '': [1, 1, 2], _m: [2, 1, 4], _l: [2, 2, 8] };
+  Object.entries(tiers).forEach(([rar, k]) => Object.entries(sizes).forEach(([suf, [w, h, n]]) => {
+    const d = CARGO_ITEMS[k + suf], b = ITEM_BOX[k + suf];
+    ok(!!d && d.w === w && d.h === h && d.stackMax === n && d.kind === 'food' && d.rarity === rar && d.foodBase === k,
+       `${k + suf}: ${w}×${h}, ${n} tubes, ${rar}`);
+    ok(!!b && b.one === `item_tube_${rar}` && b.nests.length === n && b.nests.every(([x, y, nw, nh]) => x >= 0 && y >= 0 && x + nw <= 1.001 && y + nh <= 1.001),
+       `${k + suf}: its fridge, a bay for each tube, the ${rar} tube`);
+  }));
+  ['item_fridge_s', 'item_fridge_m', 'item_fridge_l', ...Object.keys(tiers).map(r => `item_tube_${r}`)].forEach(nm =>
+    ok(fs.existsSync(path.join(__dirname, '..', 'art', nm + '.png')) && man.sprites.includes(nm), `${nm}.png is there, and listed`));
+  ok(!man.sprites.includes('item_ration_case') && man.version === 'update272', 'the 271 crates out of the manifest; the art\'s update272');
+  /* addFood: the part-full first, then the smallest fridge that holds the rest, else the biggest */
   {
-    const old = { cols: 6, rows: 4, items: [{ defKey: 'ration_pack', x: 0, y: 0, qty: 5 }, { defKey: 'field_meal', x: 0, y: 1, qty: 4 }] };
-    const g = CargoGrid.deserialise(old);
-    const r = g.items.filter(i => i.defKey === 'ration_pack'), f = g.items.filter(i => i.defKey === 'field_meal');
-    ok(r.reduce((t, i) => t + i.qty, 0) === 5 && r.length === 3 && r.every(i => i.qty <= 2), `five old rations: three crates, not a meal lost (${r.map(i => i.qty)})`);
-    ok(f.reduce((t, i) => t + i.qty, 0) === 4 && f.length === 2, `four old field meals: two carriers (${f.map(i => i.qty)})`);
-    ok(g.items.every((a, i) => g.items.every((b, j) => i === j || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), 'and nothing laid over anything');
+    const g = new CargoGrid(6, 4);
+    ok(g.addFood('ration_pack', 1) === 0 && g.items.length === 1 && g.items[0].defKey === 'ration_pack', 'one ration: a small fridge');
+    ok(g.addFood('ration_pack', 1) === 0 && g.items.length === 1 && g.items[0].qty === 2, 'a second: into the same fridge');
+    g.addFood('ration_pack', 3);
+    ok(g.items.some(i => i.defKey === 'ration_pack_m' && i.qty === 3), `three more: a fridge of 4 (${g.items.map(i => i.defKey + ':' + i.qty)})`);
+    g.addFood('field_meal', 11);
+    const fm = g.items.filter(i => i.foodBase === undefined && i.def.foodBase === 'field_meal');
+    ok(fm.reduce((t, i) => t + i.qty, 0) === 11 && fm.some(i => i.defKey === 'field_meal_l' && i.qty === 8), `eleven meat: a fridge of 8 and the rest (${fm.map(i => i.defKey + ':' + i.qty)})`);
+    ok(g.items.every(i => !i.def.foodBase || i.qty <= i.stackMax), 'one kind to a fridge, never over');
+    const tight = new CargoGrid(1, 1);
+    ok(tight.addFood('green_ration', 5) === 3 && tight.items[0].defKey === 'green_ration', 'a hold of one cell: a small fridge goes in, the rest does not fit');
   }
-  /* the hold draws the case with as many pieces as are in it */
+  /* the helium meal */
   {
-    const calls = []; const ctx = { drawImage: (...a) => calls.push(a) };
-    const one = { width: 240, height: 211 };
-    const src = sb.Assets.source, get = sb.Assets.get;
-    sb.Assets.source = () => 'file'; sb.Assets.get = () => one;
-    const n = sb.Renderer._fillBox(ctx, ITEM_BOX.field_meal, 2, 300, 100);
-    sb.Assets.source = src; sb.Assets.get = get;
-    ok(n === 2 && calls.length === 2 && calls[1][1] > calls[0][1], `two meals in the carrier: two pictures, left to right (${calls.length})`);
+    quiet(() => { Save.load(); Save.startRun(); });
+    const ship = new Ship('frigate', true, 0, 0); ship.cargo.items.length = 0;
+    quiet(() => sb.makeStartingCrew().forEach(c => ship.addCrew(c)));
+    const m = ship.crew.find(c => !c.isPet);
+    const it = ship.cargo.add('helium_meal', null, 1);
+    m.hp = 10; m.hunger = 5; m._meal = it;
+    quiet(() => ship._finishMeal(m));
+    ok(m.hp === m.maxHp && m.hunger === 100 && !ship.cargo.items.includes(it), `a helium meal: full and whole (${m.hp}/${m.maxHp}, hunger ${m.hunger})`);
+    ship.cargo.add('helium_meal', null, 1); ship.cargo.add('protein_paste', null, 1);
+    ok(ship.mealFor(m)?.defKey === 'protein_paste', 'eaten last: a hungry man takes the paste first');
   }
-  ok(/def\.stackMax|\bitemBox\(it\.defKey\)/.test(read('js/lootscreen.js')), 'the hold asks itemBox for the case (update212)');
-  ok(fs.existsSync(path.join(__dirname, '..', 'tools', 'cut_box.py')), 'tools/cut_box.py: a case and a piece from GPT, and the nests found in the picture');
-  ok(man.version === 'update271', 'the art\'s update271');
-  ok(/const GAME_VERSION = '0\.271';/.test(read('js/game.js')), 'version 0.271');
+  /* the port: a counter crate back to its food, and buying into fridges */
+  {
+    const st = new Station(2, 77); st.stock.rations = { ration_pack: 10 };
+    const ship = new Ship('frigate', true, 0, 0); ship.cargo = new CargoGrid(6, 4);
+    quiet(() => { Save.load(); Save.startRun(); Save.updateRun({ scrap: 999 }); });
+    const r = quiet(() => st.buyRations('ration_pack', 10, Save.getRun(), ship));
+    ok(r.ok && ship.cargo.countOf('food') === 10 && ship.cargo.items.some(i => i.defKey === 'ration_pack_l'), `ten bought: a fridge of 8 and a small one (${ship.cargo.items.map(i => i.defKey + ':' + i.qty)})`);
+    st._counterStock(new CargoItem('ration_pack_l'), 3);
+    ok(st.stock.rations.ration_pack === 3 && !('ration_pack_l' in st.stock.rations), 'sold back over the counter: the meals go on his ration line, not a line of their own');
+  }
+  /* WHAT HE EATS MAKES HIM (jj 28.11 02:57): paste slims, meat fattens, the rest leaves him as he is */
+  {
+    const { CrewMember, WEIGHT, HUNGER } = sb;
+    ok(WEIGHT.DIET.metal < 0 && WEIGHT.DIET.gold > 0 && WEIGHT.DIET.silver === 0 && WEIGHT.DIET.jadeite === 0 && WEIGHT.DIET.helium === 0,
+       'a meal: paste −, meat +, ration / greens / helium nothing');
+    const man = () => { const c = new CrewMember({ isPlayer: true, race: 'aquarius', weight: 50 }); c.hunger = 100; return c; };
+    const a = man(); a.ateFood('silver'); quiet(() => { for (let i = 0; i < 200; i++) a.weightTick(1); });
+    ok(a.weight === 50, `stuffed on rations: not an ounce (${a.weight})`);
+    const g = man(); g.ateFood('jadeite'); quiet(() => { for (let i = 0; i < 200; i++) g.weightTick(1); });
+    ok(g.weight === 50, `stuffed on greens: not an ounce (${g.weight})`);
+    const m = man(); quiet(() => m.ateFood('gold')); const m1 = m.weight; quiet(() => { for (let i = 0; i < 200; i++) m.weightTick(1); });
+    ok(m1 === 50 + WEIGHT.DIET.gold && m.weight > m1 + 5, `meat: heavier at once, and a full stomach keeps it coming (${m1} → ${m.weight.toFixed(1)})`);
+    const p = man(); quiet(() => { for (let i = 0; i < 5; i++) p.ateFood('metal'); });
+    ok(p.weight === 50 + 5 * WEIGHT.DIET.metal, `five tubes of paste: lighter (${p.weight})`);
+    ok(CrewMember.deserialise(m.serialise())._diet === 'gold', 'his diet is saved with him');
+  }
+  ok(/if \(!isEgg\) who\.ateFood\?\.\(meal\.def\?\.rarity\);/.test(read('js/ship.js')), 'every meal tells him what he ate');
+  ok(/THE FOOD TUBE \(update272/.test(read('js/renderer.js')), 'the hunger and eating marks are the tube now');
+  ok(/\['helium_meal',    1\]/.test(read('js/cargo.js')), 'the helium meal in a wreck, rarely');
+  ok(/if \(r\(\) < 0\.12 && typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS\.helium_meal\) out\.helium_meal = ri\(1, 2\);/.test(read('js/station.js')), '…and now and then at a port');
+  ok(/const GAME_VERSION = '0\.272';/.test(read('js/game.js')), 'version 0.272');
 })();
 
 // ============================================================

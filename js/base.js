@@ -306,7 +306,7 @@ const Base = (() => {
     g.addStack('he2_med', BASE_START_HE2);
     if (g.addGas) g.addGas('air', 700);   // and air to breathe: the tanks are filled by hand now (update201)
     g.addStack('missile_rack', 4);
-    g.addStack('ration_pack', 10);
+    g.addFood ? g.addFood('ration_pack', 10) : g.addStack('ration_pack', 10);   // in fridges (update272): 8 + 2
     return g;
   }
 
@@ -654,7 +654,8 @@ const Base = (() => {
     const key = STOCK_KEY[kind];
     if (!key) return 0;
     const before = g.countOf(kind);
-    g.addStack(key, Math.floor(qty));
+    if (kind === 'food' && g.addFood) g.addFood(key, Math.floor(qty));       // fridges, the biggest that fits (update272)
+    else g.addStack(key, Math.floor(qty));
     const put = g.countOf(kind) - before;
     if (put > 0) commitWarehouse(g);
     return put;

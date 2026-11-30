@@ -1375,20 +1375,20 @@ const BREAKS = [
   {
     name: '#66 the standard ration quietly changes value',
     file: F('cargo.js'),
-    from: "    stackMax: 2, unitValue: 8, hunger: 50, meat: true,",
-    to:   "    stackMax: 2, unitValue: 8, hunger: 25, meat: true,",
+    from: "  silver:  { key: 'ration_pack',   label: 'Ration',        short: 'RTN', hunger: 50,",
+    to:   "  silver:  { key: 'ration_pack',   label: 'Ration',        short: 'RTN', hunger: 25,",
   },
   {
-    name: '#66 a field meal shrinks to one cell',
+    name: '#66 a field meal feeds no better than a ration',
     file: F('cargo.js'),
-    from: "    w: 3, h: 1, col: '#c08f5a', kind: 'food', tag: 'food',",
-    to:   "    w: 1, h: 1, col: '#c08f5a', kind: 'food', tag: 'food',",
+    from: "  gold:    { key: 'field_meal',    label: 'Field Meal',    short: 'FLD', hunger: 80,",
+    to:   "  gold:    { key: 'field_meal',    label: 'Field Meal',    short: 'FLD', hunger: 50,",
   },
   {
     name: '#66 greens are meat after all',
     file: F('cargo.js'),
-    from: "    stackMax: 2, unitValue: 12, hunger: 50, meat: false,",
-    to:   "    stackMax: 2, unitValue: 12, hunger: 50, meat: true,",
+    from: "  jadeite: { key: 'green_ration',  label: 'Green Ration',  short: 'GRN', hunger: 50,  unitValue: 12, meat: false,",
+    to:   "  jadeite: { key: 'green_ration',  label: 'Green Ration',  short: 'GRN', hunger: 50,  unitValue: 12, meat: true,",
   },
   {
     name: '#66 every meal feeds the same again (the old flat table)',
@@ -1448,7 +1448,7 @@ const BREAKS = [
   {
     name: '#66 the meal counter charges before checking the hold',
     file: F('station.js'),
-    from: "    avail -= probe.addStack(key, avail);\n    if (avail <= 0) return { ok: false, message: 'No room in the hold.' };",
+    from: "    avail -= put(probe, avail);\n    if (avail <= 0) return { ok: false, message: 'No room in the hold.' };",
     to:   "    if (false) return { ok: false, message: 'No room in the hold.' };",
   },
   {
@@ -19654,17 +19654,23 @@ const BREAKS = [
     from: "        if (this._climbing && (this._climbTick = (this._climbTick ?? 0) + 1) < 90) break;\n", to: "" },
   { name: "#270 their canopy left as it was", file: F('fighters.js'),
     from: "    if (!c.isRobot && !f.climb) f.canopy = 1;", to: "    void 0;" },
-  /* ── update271: jj 27.11 (B14/B15) — the food in crates ── */
-  { name: "#271 a ration pack one cell again", file: F('cargo.js'),
-    from: "    w: 2, h: 1, col: '#8fa8c0', kind: 'food', tag: 'food',", to: "    w: 1, h: 1, col: '#8fa8c0', kind: 'food', tag: 'food'," },
-  { name: "#271 five to a ration crate", file: F('cargo.js'),
-    from: "    stackMax: 2, unitValue: 8, hunger: 50, meat: true,", to: "    stackMax: 5, unitValue: 8, hunger: 50, meat: true," },
-  { name: "#271 four to a field meal carrier", file: F('cargo.js'),
-    from: "    stackMax: 3, unitValue: 16, hunger: 80, meat: true,", to: "    stackMax: 4, unitValue: 16, hunger: 80, meat: true," },
-  { name: "#271 the green crate has no picture", file: F('cargo.js'),
-    from: "  green_ration: { box: 'item_green_case', one: 'item_green_one',", to: "  green_ration_x: { box: 'item_green_case', one: 'item_green_one'," },
-  { name: "#271 the field meal carrier a bay short", file: F('cargo.js'),
-    from: "    nests: [[0.014, 0.136, 0.309, 0.773], [0.336, 0.136, 0.324, 0.773], [0.673, 0.136, 0.31, 0.773]] },", to: "    nests: [[0.014, 0.136, 0.309, 0.773], [0.336, 0.136, 0.324, 0.773]] }," },
+  /* ── update272: jj 28.11 — food by rarity, in fridges ── */
+  { name: "#272 the helium meal only a meal", file: F('ship.js'),
+    from: "    if (full) { who.hunger = 100; who.hp = who.maxHp; }", to: "" },
+  { name: "#272 food back in plain stacks", file: F('base.js'),
+    from: "    if (kind === 'food' && g.addFood) g.addFood(key, Math.floor(qty));", to: "    if (false) g.addFood(key, Math.floor(qty));" },
+  { name: "#272 a fridge topped up from nowhere", file: F('cargo.js'),
+    from: "      let i = keys.findIndex(k => CARGO_ITEMS[k].stackMax >= left);", to: "      let i = 0;" },
+  { name: "#272 the big fridge one bay short", file: F('cargo.js'),
+    from: "  l: { suffix: '_l', w: 2, h: 2, n: 8,", to: "  l: { suffix: '_l', w: 2, h: 2, n: 7," },
+  { name: "#272 the counter takes a fridge back as its own key", file: F('station.js'),
+    from: "const fk = it.def.foodBase ?? key;", to: "const fk = key;" },
+  { name: "#272 the tube not of its rarity", file: F('cargo.js'),
+    from: "  ITEM_BOX[t.key + f.suffix] = { box: f.box, one: `item_tube_${rar}`, nests: f.nests };", to: "  ITEM_BOX[t.key + f.suffix] = { box: f.box, one: 'item_tube_silver', nests: f.nests };" },
+  { name: "#272 anything fattens again", file: F('crew.js'),
+    from: "    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN * (WEIGHT.FATTENS[this._diet] ?? 0)", to: "    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN" },
+  { name: "#272 a meal says nothing of what it was", file: F('ship.js'),
+    from: "    if (!isEgg) who.ateFood?.(meal.def?.rarity);", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

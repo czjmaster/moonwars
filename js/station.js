@@ -270,6 +270,8 @@ class Station {
         const KINDS = ['ration_pack', 'protein_paste', 'field_meal', 'green_ration'];
         const out = {};
         KINDS.forEach(k => { if (r() < 0.55) out[k] = ri(2, 8 + s); });
+        /* now and then a Helium Meal or two (update272): the extra one is rare */
+        if (r() < 0.12 && typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS.helium_meal) out.helium_meal = ri(1, 2);
         // Never a port with nothing to eat at all.
         if (!Object.keys(out).length) out.ration_pack = ri(2, 6 + s);
         return out;
@@ -1138,14 +1140,15 @@ class Station {
     const hold = ship?.cargo;
     if (!hold) return { ok: false, message: 'Nothing to load it into.' };
     const probe = CargoGrid.deserialise(hold.serialise());
-    avail -= probe.addStack(key, avail);
+    const put = (g, n) => (def.foodBase && g.addFood) ? g.addFood(key, n) : g.addStack(key, n);   // fridges (update272)
+    avail -= put(probe, avail);
     if (avail <= 0) return { ok: false, message: 'No room in the hold.' };
 
     const cost = this.rationCost(key, avail);
     if (run.scrap < cost) return { ok: false, message: 'Insufficient CC.' };
 
     this.stock.rations[key] -= avail;
-    hold.addStack(key, avail);
+    put(hold, avail);
     Save.updateRun({ scrap: run.scrap - cost });
     Audio.sfx.scrapCollect();
     return { ok: true, cost, message: `Loaded ${avail} × ${def.label}.` };
@@ -1173,7 +1176,7 @@ class Station {
       left += g.addStack('missile_rack', st.missiles ?? 0);
       left += g.addStack('torpedo_rack', st.torpedoes ?? 0);
       for (let i = 0; i < Math.floor(st.medkits ?? 0); i++) if (!g.add('medkit')) left++;
-      Object.entries(st.rations ?? {}).forEach(([k, n]) => { left += g.addStack(k, n); });
+      Object.entries(st.rations ?? {}).forEach(([k, n]) => { left += (CARGO_ITEMS[k]?.foodBase && g.addFood) ? g.addFood(k, n) : g.addStack(k, n); });
       left += g.addStack('he3_ore', st.he3 ?? 0);
       return { g, left };
     };
@@ -1212,7 +1215,7 @@ class Station {
     else if (k === 'missiles')  st.missiles = Math.max(0, (st.missiles ?? 0) + qty);
     else if (k === 'torpedoes') st.torpedoes = Math.max(0, (st.torpedoes ?? 0) + qty);
     else if (key === 'medkit')  st.medkits = Math.max(0, (st.medkits ?? 0) + Math.sign(qty));
-    else if (k === 'food')      { st.rations ??= {}; st.rations[key] = Math.max(0, (st.rations[key] ?? 0) + qty); }
+    else if (k === 'food')      { const fk = it.def.foodBase ?? key; st.rations ??= {}; st.rations[fk] = Math.max(0, (st.rations[fk] ?? 0) + qty); }
   }
 
   /**

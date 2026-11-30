@@ -4812,15 +4812,14 @@ const Renderer = (() => {
      *
      * Everything is on the same 10 x 10 grid as the rest of the file.
      */
-    // An EMPTY mess tin: a rim and a bowl with nothing in it.
-    hunger: [['line', 0.5, 3.4, 9.5, 3.4],
-             ['poly', [1.6, 3.4, 8.4, 3.4, 7, 9, 3, 9], false],
-             ['line', 5, 0.4, 5, 2.8]],
-    // The same tin, full. Empty outline / solid fill is the clearest
-    // pair of opposites this grid can draw at 14px.
-    eating: [['line', 0.5, 3.4, 9.5, 3.4],
-             ['poly', [1.6, 3.4, 8.4, 3.4, 7, 9, 3, 9], true],
-             ['line', 5, 0.4, 5, 2.8]],
+    /* THE FOOD TUBE (update272, jj 28.11: „ikonka z tubek dobra jako ikona jedzenia i głodu"): the cap, the shoulders,
+       the body, the crimped end — an EMPTY outline is hunger, a FULL one is eating. */
+    hunger: [['rect', 3.8, 0.3, 2.4, 1.5, false],
+             ['poly', [3.4, 1.9, 6.6, 1.9, 7.4, 3, 7, 8.6, 3, 8.6, 2.6, 3], false],
+             ['line', 2.8, 9.5, 7.2, 9.5]],
+    eating: [['rect', 3.8, 0.3, 2.4, 1.5, true],
+             ['poly', [3.4, 1.9, 6.6, 1.9, 7.4, 3, 7, 8.6, 3, 8.6, 2.6, 3], true],
+             ['line', 2.8, 9.5, 7.2, 9.5]],
     // A suit bottle with its last inch of air at the bottom.
     air: [['rect', 3, 2.2, 4, 7.2, false],
           ['line', 3.8, 1.2, 6.2, 1.2], ['line', 5, 1.2, 5, 2.2],
@@ -5679,9 +5678,11 @@ const Renderer = (() => {
     } else if (kind === 'heal') {
       ctx.fillRect(cx - s * 0.08, cy - s * 0.3, s * 0.16, s * 0.6);
       ctx.fillRect(cx - s * 0.3, cy - s * 0.08, s * 0.6, s * 0.16);
-    } else if (kind === 'food') {
-      ctx.beginPath(); ctx.roundRect(cx - s * 0.3, cy - s * 0.2, s * 0.6, s * 0.4, 3); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx - s * 0.3, cy - s * 0.05); ctx.lineTo(cx + s * 0.3, cy - s * 0.05); ctx.stroke();
+    } else if (kind === 'food') {                                    // the food tube (update272)
+      ctx.strokeRect(cx - s * 0.07, cy - s * 0.42, s * 0.14, s * 0.1);
+      ctx.beginPath(); ctx.moveTo(cx - s * 0.1, cy - s * 0.3); ctx.lineTo(cx + s * 0.1, cy - s * 0.3); ctx.lineTo(cx + s * 0.16, cy - s * 0.22);
+      ctx.lineTo(cx + s * 0.14, cy + s * 0.34); ctx.lineTo(cx - s * 0.14, cy + s * 0.34); ctx.lineTo(cx - s * 0.16, cy - s * 0.22); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - s * 0.15, cy + s * 0.42); ctx.lineTo(cx + s * 0.15, cy + s * 0.42); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.roundRect(cx - s * 0.3, cy - s * 0.3, s * 0.6, s * 0.6, 3); ctx.stroke();
       ctx.globalAlpha = 0.4;

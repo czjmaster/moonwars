@@ -7413,9 +7413,14 @@ class Ship {
     else hold.remove(meal);
     who.hunger = Utils.clamp((who.hunger ?? 0) + food.hunger, 0, 100);
     who.hp     = Math.min(who.maxHp, who.hp + food.hp);
+    /* THE HELIUM MEAL (update272, jj 28.11: „helium… daje 100% HP i sytości"): full, and whole again */
+    const full = !isEgg && !!meal.def?.healFull;
+    if (full) { who.hunger = 100; who.hp = who.maxHp; }
+    if (!isEgg) who.ateFood?.(meal.def?.rarity);                    // paste slims, meat fattens (update272)
     if (this.isPlayer && typeof UI !== 'undefined') {
       UI.notify(isEgg ? `${who.name} ate a spider egg.`
-                      : `${who.name} ate a ration.`, isEgg ? 'good' : 'info');
+                      : full ? `${who.name} ate a ${meal.def.label} — fed and whole again.`
+                      : `${who.name} ate a ${(meal.def?.label ?? 'ration').toLowerCase()}.`, isEgg || full ? 'good' : 'info');
     }
   }
 
