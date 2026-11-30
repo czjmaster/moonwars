@@ -48420,7 +48420,7 @@ section('458. jj 28.11 (272): food by rarity — metal paste, jadeite greens, si
   }));
   ['item_fridge_s', 'item_fridge_m', 'item_fridge_l', ...Object.keys(tiers).map(r => `item_tube_${r}`)].forEach(nm =>
     ok(fs.existsSync(path.join(__dirname, '..', 'art', nm + '.png')) && man.sprites.includes(nm), `${nm}.png is there, and listed`));
-  ok(!man.sprites.includes('item_ration_case') && man.version === 'update272', 'the 271 crates out of the manifest; the art\'s update272');
+  ok(!man.sprites.includes('item_ration_case') && /^update2(7[2-9]|[89]\d)$/.test(man.version), 'the 271 crates out of the manifest; the art\'s update272 (or later)');
   /* addFood: the part-full first, then the smallest fridge that holds the rest, else the biggest */
   {
     const g = new CargoGrid(6, 4);
@@ -48478,7 +48478,60 @@ section('458. jj 28.11 (272): food by rarity — metal paste, jadeite greens, si
   ok(/THE FOOD TUBE \(update272/.test(read('js/renderer.js')), 'the hunger and eating marks are the tube now');
   ok(/\['helium_meal',    1\]/.test(read('js/cargo.js')), 'the helium meal in a wreck, rarely');
   ok(/if \(r\(\) < 0\.12 && typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS\.helium_meal\) out\.helium_meal = ri\(1, 2\);/.test(read('js/station.js')), '…and now and then at a port');
-  ok(/const GAME_VERSION = '0\.272';/.test(read('js/game.js')), 'version 0.272');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.272), 'version 0.272 (or later)');
+})();
+
+// ============================================================
+section('459. jj 27.11 list C18 (273): one renderer for every description — the colours that mean something, the icons of the things, the markup, the plain text marked by itself, the tip in one look, L locks it');
+// ============================================================
+(function testUpdate273() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { RichText, CargoItem, LootScreen } = sb;
+  ok(!!RichText && /<script src="js\/richtext\.js"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/richtext.js') < read('index.html').indexOf('js/renderer.js'),
+     'js/richtext.js is loaded, before the renderer');
+  const C = RichText.COL;
+  ok(C.plus === '#3ddc84' && C.minus === '#ff5566' && C.warn === '#ffb020' && C.name === '#e8c46a' && C.flavor === '#8fa0b4',
+     'each colour one meaning: green good, red bad, amber careful, gold a name, grey the story');
+  const T = RichText.TERMS;
+  ['hp', 'food', 'he3', 'he2', 'cc', 'power', 'air', 'shield', 'hull', 'dmg', 'charge', 'missile', 'repair', 'fire'].forEach(k =>
+    ok(!!T[k]?.col && !!T[k].icon && !!sb.Renderer.STAT_ICONS?.[T[k].icon], `${k}: a colour and an icon the game can draw (${T[k]?.icon})`));
+  ok(['metal', 'jadeite', 'silver', 'gold', 'helium'].every(r => T[r]?.col), 'the five rarities have their colours');
+  /* parse */
+  const P = RichText.parse('A [+]+5[/] and [-]−2[/], [~]a story[/] {hp:+20 HP} {power}\nnext');
+  ok(P.some(r => r.t === '+5' && r.col === C.plus) && P.some(r => r.t === '−2' && r.col === C.minus), 'markup: [+] green, [-] red');
+  ok(P.some(r => r.t === 'a story' && r.italic && r.col === C.flavor), 'markup: [~] italic grey');
+  ok(P.some(r => r.icon === 'medical' && r.col === T.hp.col) && P.some(r => r.t === '+20 HP' && r.col === T.hp.col), 'markup: {hp:…} the icon and the text in its colour');
+  ok(P.some(r => r.icon === 'power') && P.some(r => r.br === 1), 'markup: {power} the icon alone; a new line');
+  ok(RichText.parse('{nonsense} [x]').map(r => r.t).join('') === '{nonsense} [x]', 'what is not markup stays as it was written');
+  /* auto */
+  const A = RichText.auto('+7% evasion for 6 s; costs 2 power and -10 HP. Into the He2 tank. A Gold knife, gold-plated.');
+  ok(/\[\+\]\+7%\[\/\]/.test(A) && /\[-\]−10\[\/\]/.test(A), `auto: the signed numbers (${A})`);
+  ok(/\{power:power\}/.test(A) && /\{hp:HP\}/.test(A) && /\{he2:He2\}/.test(A), 'auto: the resource words with their icons');
+  ok(/\{gold:Gold\}/.test(A) && /gold-plated/.test(A) && !/\{gold:gold\}/.test(A), 'auto: a rarity only Capitalised');
+  ok(!/\[-\]/.test(RichText.auto('He-3 and a two-cell box').replace(/\{[^}]*\}/g, '')), 'auto: a hyphen inside a word is no minus');
+  ok(RichText.auto('[+]marked[/] already') === '[+]marked[/] already', 'auto: a marked text is left alone');
+  /* layout (a fake measure: 6 px a character) */
+  const ctx = { save() {}, restore() {}, font: '', measureText: (t) => ({ width: t.length * 6 }) };
+  const L = RichText.layout(ctx, 'one two three four five six seven', 60, { size: 11 });
+  ok(L.lines.length >= 3 && L.lines.every(l => l.w <= 60), `wraps at the width (${L.lines.length} lines)`);
+  const L2 = RichText.layout(ctx, 'a\n\nb', 200, { size: 11 });
+  ok(L2.lines.length === 2 && L2.lines[1].gap > 0, 'a paragraph: a gap');
+  /* the item tip */
+  const spec = LootScreen.tipSpec(new CargoItem('helium_meal_m'));
+  ok(spec.col === sb.CARGO_ITEMS.helium_meal_m.col && spec.icon === 'eating' && /\{helium:Helium\}/.test(spec.sub) && /2×1/.test(spec.sub),
+     'an item tip: its colour, its icon, size · how many · rarity');
+  ok(spec.stats.some(([l, v]) => l === 'a meal' && /\{food:\+100 fullness\}/.test(v) && /\{hp:\+100% HP\}/.test(v)), 'a meal tells what it feeds — and the helium the HP');
+  const g = LootScreen.tipSpec(new CargoItem('gun_crate', 'laser_burst'));
+  ok(g.stats.some(([l, v]) => l === 'damage' && /\{dmg:/.test(v)) && g.stats.some(([l]) => l === 'power'), 'a gun crate: damage, charge, power with their icons');
+  /* the lock */
+  RichText.unlock();
+  ok(RichText.toggleLock('x', 10, 20) === true && RichText.locked() === 'x', 'L locks the tip');
+  ok(RichText.toggleLock(null) === false && RichText.locked() === null, 'L again lets it go');
+  ok(/Input\.isPressed\?\.\('KeyL'\)/.test(read('js/lootscreen.js')) && /LootScreen\.drawTip\(ctx, it, mx, my\);/.test(read('js/basescreen.js')),
+     'the hold, the loadout and SUPPLY: L over an item');
+  ok(/const GAME_VERSION = '0\.273';/.test(read('js/game.js')), 'version 0.273');
 })();
 
 // ============================================================

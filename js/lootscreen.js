@@ -78,6 +78,7 @@ const LootScreen = (() => {
     _timer = opts.seconds ?? 0;
     _carry = null; _sel = null; _done = false; _log = []; _rightWas = false;
     _lastPick = null; _clock = 0; _armPick = null;
+    if (typeof RichText !== 'undefined') RichText.unlock();          // a locked tip does not outlive its screen (update273)
     _scroll = { wreck: { x: 0, y: 0 }, hold: { x: 0, y: 0 } };
     _flash = opts.intro || ''; _flashT = _flash ? 4 : 0;
   }
@@ -87,6 +88,7 @@ const LootScreen = (() => {
     _timed = false; _timer = 0;
     _carry = null; _sel = null; _done = false; _log = []; _rightWas = false;
     _lastPick = null; _clock = 0; _armPick = null;
+    if (typeof RichText !== 'undefined') RichText.unlock();          // a locked tip does not outlive its screen (update273)
     _scroll = { wreck: { x: 0, y: 0 }, hold: { x: 0, y: 0 } };
     _flash = ''; _flashT = 0;
   }
@@ -700,11 +702,52 @@ const LootScreen = (() => {
     return out;
   }
   function _drawHoverTip(ctx) {
-    const it = hoverItem();
-    if (it) drawTip(ctx, it, Input.mouse.x, Input.mouse.y);
+    drawTip(ctx, hoverItem(), Input.mouse.x, Input.mouse.y);
   }
+  /* THE TIP IN RICH TEXT (update273, jj list C18 — Dune: Spice Wars as the model): the name in its colour with its
+     icon, the size and how many under it, the description with its numbers and words coloured, the stats with their
+     icons; L locks it where it is. */
+  const KIND_ICON = { food: 'eating', weapon: 'dmg', missiles: 'ammo', torpedoes: 'ammo', heal: 'medical', cure: 'plague', fuel: 'fuel', air: 'air',
+                      trade: 'credits', tablet: 'charge', sidearm: 'fight', scan: 'shield', job: 'credits', record: 'credits' };
+  function tipSpec(it) {
+    const d = it.def ?? {};
+    const gun = (d.kind === 'weapon' && typeof WEAPON_DEFS !== 'undefined') ? WEAPON_DEFS[it.meta] : null;
+    const col = d.col || RichText.COL.title;
+    const title = it.label + (gun && gun.label !== it.label ? ` — ${gun.label}` : '');
+    const sub = [`${it.w}×${it.h}`];
+    if (it.isVessel) sub.push(`${Math.round(it.litres)} / ${Math.round(it.litresMax)} L`);
+    else if (it.isStack) sub.push(`${it.qty} / ${it.stackMax}`);
+    if (d.rarity) sub.push(`{${d.rarity}:${d.rarity[0].toUpperCase() + d.rarity.slice(1)}}`);
+    if (it.damaged) sub.push('[-]spoiled[/]');
+    const stats = [];
+    if (gun) {
+      stats.push(['damage', `{dmg:${gun.damage}} × ${gun.shots ?? 1}`], ['charge', `{charge:${gun.chargeTime} s}`], ['power', `{power:${gun.powerCost}}`]);
+    }
+    if (d.kind === 'food' && d.hunger) {
+      stats.push(['a meal', `{food:+${d.hunger} fullness}` + (d.healFull ? '  {hp:+100% HP}' : '')]);
+      const wt = (typeof WEIGHT !== 'undefined' && WEIGHT.DIET) ? WEIGHT.DIET[d.rarity] ?? 0 : 0;
+      stats.push(['his weight', wt < 0 ? '[+]slims him[/]' : wt > 0 ? '[!]puts it on[/]' : 'no change']);
+      if (d.meat === false) stats.push(['the cat', '[!]will not touch it[/]']);
+    }
+    const body = gun ? `${gun.role || ''} ${d.desc || ''}`.trim() : (d.desc || '');
+    return { title, col, icon: KIND_ICON[d.kind] ?? null, sub: sub.join('  ·  '), body: RichText.auto(body), stats };
+  }
+  let _tipItem = null;                                               // the item a locked tip is about
   /** The tip box of an item at the mouse — here, and on the base's loadout and SUPPLY (update254). */
   function drawTip(ctx, it, mx, my) {
+    if (typeof RichText !== 'undefined') {
+      /* L over an item locks its tip where it is; L again (anywhere) lets it go */
+      let lockedIt = RichText.locked();
+      if (lockedIt && !(lockedIt.qty > 0 || !lockedIt.isStack)) { RichText.unlock(); lockedIt = null; }   // eaten, sold, gone
+      if (Input.isPressed?.('KeyL')) {
+        if (lockedIt) { RichText.unlock(); }
+        else if (it) { const r = RichText.drawTip(ctx, tipSpec(it), mx, my, it); RichText.toggleLock(it, r.x, r.y); return; }
+      }
+      const show = RichText.locked() ?? it;
+      if (!show) return;
+      RichText.drawTip(ctx, tipSpec(show), mx, my, show);
+      return;
+    }
     if (!it) return;
     const lines = tipLines(it);
     ctx.save();
@@ -1411,7 +1454,7 @@ const LootScreen = (() => {
            forceClose: () => (_hold && !_done ? _finish() : null),
            // exposed for tests — button positions shift as buttons are
            // added, so tests ask for them by name instead of guessing.
-           _cellAt, _gridRect, sidePanels, _act, hoverItem, tipLines, drawTip,
+           _cellAt, _gridRect, sidePanels, _act, hoverItem, tipLines, tipSpec, drawTip,
            /** The two grids this screen is editing, BY IDENTITY.
             *  A test that only compares contents cannot tell one shelf
             *  from a copy of it — and a copy of the shelf was exactly

@@ -951,7 +951,7 @@ const BaseScreen = (() => {
     } else if (!_screen && !_town) {
       it = _tipZones.find(z => Utils.pointInRect(mx, my, z.x, z.y, z.w, z.h))?.item ?? null;
     }
-    if (it) LootScreen.drawTip(ctx, it, mx, my);
+    LootScreen.drawTip(ctx, it, mx, my);                             // null too: a locked tip stays (update273)
   }
 
   function draw(ctx) {

@@ -1,0 +1,288 @@
+/* ============================================================
+   MOON WARS — richtext.js  (update273)
+
+   jj 27.11 (list C18, Dune: Spice Wars as the model): „opisy z
+   ikonkami i kolorowym tekstem wszędzie — każdy kolor przypisany do
+   znaczenia, zielony plus, czerwony minus, kolor zasobu + ikonka,
+   nazwy własne w kolorze z ikoną, kursywa = opis klimatyczny,
+   Press B to lock tip. Wszystkie info i teksty super czytelne."
+
+   ONE renderer for every description in the game, and ONE dictionary
+   of what each colour and each icon means — so the same word looks
+   the same in a tooltip, on a card and in an event.
+
+   THE MARKUP (plain text stays plain text — nothing has to change
+   at once):
+     {hp}            the term's icon, in its colour
+     {hp:+20 HP}     the icon, then the text in the term's colour
+     [+]…[/]         good — green          [-]…[/]   bad — red
+     [!]…[/]         careful — amber       [*]…[/]   a name, a key word — gold
+     [~]…[/]         flavour — grey italic
+     \n              a new line            \n\n      a paragraph
+   RichText.auto(text) marks a PLAIN text by itself: +N / −N, the
+   resource words (HP, He3, power, air, hull…) and the five rarities —
+   the old descriptions read better before anyone rewrites them.
+
+   THE TIP: RichText.drawTip(ctx, spec, mx, my) — one look for every
+   tooltip: the title in its colour with its icon, a line under it, the
+   body, the stat rows, the flavour, the foot. L locks the tip where it
+   is (Dune's B — our B is the Book).
+   ============================================================ */
+'use strict';
+
+const RichText = (() => {
+  /* WHAT EACH COLOUR MEANS — the whole game uses these and no others */
+  const COL = {
+    text:   '#c8d8f0',   // the body
+    dim:    '#7a90a8',   // second rank: sizes, counts, hints
+    plus:   '#3ddc84',   // good: a bonus, a gain, a heal
+    minus:  '#ff5566',   // bad: a cost, a loss, damage taken
+    warn:   '#ffb020',   // careful: a condition, a risk, a limit
+    name:   '#e8c46a',   // a proper name, a key word
+    flavor: '#8fa0b4',   // the story — italic
+    title:  '#4db8ff',   // a title with no colour of its own
+  };
+  /* WHAT EACH THING IS: its colour and its icon (Renderer.STAT_ICONS) — and the words that mean it */
+  const TERMS = {
+    hp:      { col: '#ff5a6e', icon: 'medical', words: ['HP', 'hit points', 'health'] },
+    food:    { col: '#ffb020', icon: 'eating',  words: ['fullness', 'hunger', 'meal', 'meals'] },
+    he3:     { col: '#cfe4ff', icon: 'he3',     words: ['He3', 'He-3', 'helium-3'] },
+    he2:     { col: '#ff5566', icon: 'fuel',    words: ['He2', 'fuel'] },
+    cc:      { col: '#1aff8c', icon: 'credits', words: ['CC', 'credits'] },
+    power:   { col: '#ffe066', icon: 'power',   words: ['power', 'PWR'] },
+    air:     { col: '#7fd8ff', icon: 'air',     words: ['air', 'oxygen', 'O2'] },
+    shield:  { col: '#4db8ff', icon: 'shield',  words: ['shield', 'shields'] },
+    hull:    { col: '#9fb4cc', icon: 'hull',    words: ['hull'] },
+    dmg:     { col: '#ff7c20', icon: 'dmg',     words: ['damage', 'dmg'] },
+    charge:  { col: '#7fd8ff', icon: 'charge',  words: ['charge'] },
+    missile: { col: '#ff7c20', icon: 'ammo',    words: ['missile', 'missiles'] },
+    repair:  { col: '#3ddc84', icon: 'repair',  words: ['repair', 'repairs'] },
+    fire:    { col: '#ff8a3d', icon: 'fire',    words: ['fire', 'fires'] },
+    breach:  { col: '#7fd8ff', icon: 'breach',  words: ['breach', 'breaches'] },
+    fight:   { col: '#ff5566', icon: 'fight',   words: ['combat'] },
+    plague:  { col: '#b6e05a', icon: 'plague',  words: ['plague', 'sickness'] },
+    /* the five rarities (crewarms.js RARITY, cargo.js FOOD_RARITY_COL) */
+    metal:   { col: '#9aa3ad', words: ['Metal'] },
+    jadeite: { col: '#3fd08a', words: ['Jadeite'] },
+    silver:  { col: '#dfe8f2', words: ['Silver'] },
+    gold:    { col: '#ffc83a', words: ['Gold'] },
+    helium:  { col: '#b46bff', words: ['Helium'] },
+  };
+  const TAGS = { '+': 'plus', '-': 'minus', '!': 'warn', '*': 'name', '~': 'flavor' };
+
+  const FONT = (size, italic, bold) => `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`;
+  const termCol = (k) => TERMS[k]?.col ?? COL.text;
+
+  /* ── parse: markup → runs [{ t, col, italic } | { icon, col } | { br: 1|2 }] ── */
+  function parse(src) {
+    const out = [], stack = [];
+    const style = () => stack[stack.length - 1] ?? null;
+    let buf = '';
+    const flush = () => {
+      if (!buf) return;
+      const st = style();
+      out.push({ t: buf, col: st ? COL[st] : null, italic: st === 'flavor' });
+      buf = '';
+    };
+    const s = String(src ?? '');
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '\n') {
+        flush();
+        if (s[i + 1] === '\n') { out.push({ br: 2 }); i++; } else out.push({ br: 1 });
+        continue;
+      }
+      if (ch === '[') {
+        if (s.startsWith('[/]', i)) { flush(); stack.pop(); i += 2; continue; }
+        const tag = TAGS[s[i + 1]];
+        if (tag && s[i + 2] === ']') { flush(); stack.push(tag); i += 2; continue; }
+      }
+      if (ch === '{') {
+        const j = s.indexOf('}', i);
+        const inner = j > i ? s.slice(i + 1, j) : '';
+        const c = inner.indexOf(':');
+        const key = c >= 0 ? inner.slice(0, c) : inner;
+        if (TERMS[key]) {
+          flush();
+          if (TERMS[key].icon) out.push({ icon: TERMS[key].icon, col: TERMS[key].col });
+          if (c >= 0) out.push({ t: inner.slice(c + 1), col: TERMS[key].col });
+          i = j;
+          continue;
+        }
+      }
+      buf += ch;
+    }
+    flush();
+    return out;
+  }
+
+  /* ── auto: a plain text marked by itself ── */
+  const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let _autoRe = null, _autoKey = null;
+  function _buildAuto() {
+    const all = [];
+    Object.entries(TERMS).forEach(([k, d]) => (d.words ?? []).forEach(w => all.push([w, k])));
+    all.sort((a, b) => b[0].length - a[0].length);
+    _autoKey = new Map(all.map(([w, k]) => [w.toLowerCase(), k]));
+    const words = all.map(([w]) => esc(w)).join('|');
+    /* a signed number (with an optional % or unit word), or one of the words, whole */
+    _autoRe = new RegExp(`([+\\u2212-]\\d+(?:[.,]\\d+)?%?)|\\b(${words})\\b`, 'gi');
+  }
+  function auto(text) {
+    const s = String(text ?? '');
+    if (/\{[a-z0-9]+[:}]|\[[+\-!*~/]\]/.test(s)) return s;        // marked already
+    if (!_autoRe) _buildAuto();
+    return s.replace(_autoRe, (m, num, word, off) => {
+      if (num) {
+        /* a hyphen between two words is not a minus ("He-3", "two-cell") */
+        if (num[0] === '-' && off > 0 && /\w/.test(s[off - 1])) return m;
+        return num[0] === '+' ? `[+]${num}[/]` : `[-]${num.replace('-', '−')}[/]`;
+      }
+      const k = _autoKey.get(word.toLowerCase());
+      if (!k) return m;
+      if (k === 'metal' || k === 'jadeite' || k === 'silver' || k === 'gold' || k === 'helium') {
+        /* a rarity only as a Capitalised word ("Gold"), not every "gold" in a sentence */
+        return word[0] === word[0].toUpperCase() ? `{${k}:${word}}` : m;
+      }
+      return `{${k}:${word}}`;
+    });
+  }
+
+  /* ── layout: runs → lines of placed pieces, wrapped at maxW ── */
+  function layout(ctx, src, maxW, opts = {}) {
+    const size = opts.size ?? 11, lh = opts.lineH ?? Math.round(size * 1.38);
+    const base = opts.col ?? COL.text;
+    const runs = Array.isArray(src) ? src : parse(src);
+    const lines = [{ items: [], w: 0, gap: 0 }];
+    let line = lines[0], x = 0;
+    const newLine = (gap = 0) => { line = { items: [], w: 0, gap }; lines.push(line); x = 0; };
+    const ICON = size + 1, ICON_GAP = 2;
+    ctx.save();
+    for (const r of runs) {
+      if (r.br) { newLine(r.br === 2 ? Math.round(lh * 0.45) : 0); continue; }
+      if (r.icon) {
+        if (x + ICON > maxW && x > 0) newLine();
+        line.items.push({ icon: r.icon, col: r.col, x, w: ICON });
+        x += ICON + ICON_GAP; line.w = x; continue;
+      }
+      ctx.font = FONT(size, r.italic || opts.italic, opts.bold);
+      const col = r.col ?? base;
+      /* words and the spaces between them; a word too long for a line is left whole */
+      const parts = r.t.split(/(\s+)/);
+      for (const p of parts) {
+        if (!p) continue;
+        const w = ctx.measureText(p).width;
+        if (/^\s+$/.test(p)) { if (x > 0) { x += w; } continue; }
+        if (x + w > maxW && x > 0) { newLine(); }
+        line.items.push({ t: p, col, italic: r.italic || opts.italic, x, w });
+        x += w; line.w = x;
+      }
+    }
+    ctx.restore();
+    const h = lines.reduce((t, l) => t + lh + l.gap, 0);
+    return { lines, w: Math.max(0, ...lines.map(l => l.w)), h, lh, size, bold: !!opts.bold };
+  }
+
+  /** Draw a layout with its first line's baseline-top at (x, y). Returns the height. */
+  function drawLayout(ctx, L, x, y) {
+    ctx.save();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    let yy = y;
+    for (const ln of L.lines) {
+      yy += ln.gap;
+      const base = yy + L.size;
+      for (const it of ln.items) {
+        if (it.icon) {
+          if (typeof Renderer !== 'undefined' && Renderer.drawStatIcon) Renderer.drawStatIcon(ctx, it.icon, x + it.x, base - L.size + 1, L.size, it.col);
+          continue;
+        }
+        ctx.font = FONT(L.size, it.italic, L.bold);
+        ctx.fillStyle = it.col;
+        ctx.fillText(it.t, x + it.x, base);
+      }
+      yy += L.lh;
+    }
+    ctx.restore();
+    return yy - y;
+  }
+
+  /** Lay out and draw in one go. Returns { w, h }. */
+  function draw(ctx, src, x, y, maxW, opts) {
+    const L = layout(ctx, src, maxW, opts);
+    drawLayout(ctx, L, x, y);
+    return { w: L.w, h: L.h };
+  }
+
+  /* ── THE TIP ─────────────────────────────────────────────────
+     spec: { title, col, icon, sub, body, stats: [[label, markup]…], flavor, foot }
+     — every part but the title may be left out. */
+  const TIP = { W: 320, PAD: 10 };
+  let _lock = null;                     // { key, x, y } — the tip held where it was
+  function tipBox(ctx, spec) {
+    const inner = (spec.w ?? TIP.W) - TIP.PAD * 2;
+    const parts = [];
+    ctx.save();
+    ctx.font = '13px Orbitron, monospace';
+    const titleW = ctx.measureText(String(spec.title ?? '')).width + (spec.icon ? 18 : 0);
+    ctx.restore();
+    if (spec.sub)  parts.push({ L: layout(ctx, spec.sub, inner, { size: 10, col: COL.dim }), gap: 2 });
+    if (spec.body) parts.push({ L: layout(ctx, spec.body, inner, { size: 11 }), gap: 7 });
+    (spec.stats ?? []).forEach(([label, val], i) => {
+      parts.push({ L: layout(ctx, `${label}  ${val}`, inner, { size: 11, col: COL.dim }), gap: i ? 1 : 7 });
+    });
+    if (spec.flavor) parts.push({ L: layout(ctx, `[~]${spec.flavor}[/]`, inner, { size: 11 }), gap: 8 });
+    if (spec.foot) parts.push({ L: layout(ctx, spec.foot, inner, { size: 9, col: COL.dim }), gap: 8 });
+    const w = Math.min(spec.w ?? TIP.W, Math.max(titleW, ...parts.map(p => p.L.w)) + TIP.PAD * 2);
+    const h = TIP.PAD + 16 + parts.reduce((t, p) => t + p.gap + p.L.h, 0) + TIP.PAD - 2;
+    return { w, h, parts, inner };
+  }
+  function drawTipAt(ctx, spec, x, y, B = tipBox(ctx, spec)) {
+    const col = spec.col ?? COL.title;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,12,22,0.97)'; ctx.beginPath(); ctx.roundRect(x, y, B.w, B.h, 5); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, B.w - 1, B.h - 1, 5); ctx.stroke();
+    /* the title bar: a thin band of its colour, the icon, the name */
+    ctx.fillStyle = (typeof Utils !== 'undefined' && Utils.rgba) ? Utils.rgba(col, 0.12) : 'rgba(77,184,255,0.12)';
+    ctx.beginPath(); ctx.roundRect(x + 1, y + 1, B.w - 2, 24, [5, 5, 0, 0]); ctx.fill();
+    let tx = x + TIP.PAD;
+    if (spec.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
+    ctx.fillStyle = col; ctx.font = '13px Orbitron, monospace'; ctx.textAlign = 'left';
+    ctx.fillText(String(spec.title ?? ''), tx, y + 18);
+    let yy = y + TIP.PAD + 16;
+    for (const p of B.parts) {
+      yy += p.gap;
+      drawLayout(ctx, p.L, x + TIP.PAD, yy);
+      yy += p.L.h;
+    }
+    ctx.restore();
+  }
+  /** The tip at the mouse (kept on the screen). `key` names what it is about: L locks it there. */
+  function drawTip(ctx, spec, mx, my, key = null) {
+    if (!spec) return null;
+    const W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
+    const H = (typeof Renderer !== 'undefined' && Renderer.getHeight) ? Renderer.getHeight() : 720;
+    const locked = _lock && key != null && _lock.key === key;
+    const s = { ...spec, foot: spec.foot ?? (key != null ? (locked ? '[*]L[/] — unlock the tip' : '[*]L[/] — lock the tip') : null) };
+    const B = tipBox(ctx, s);
+    let x = locked ? _lock.x : mx + 16, y = locked ? _lock.y : my + 18;
+    if (!locked) {
+      if (x + B.w > W - 4) x = mx - B.w - 12;
+      if (y + B.h > H - 4) y = Math.max(4, my - B.h - 10);
+    }
+    drawTipAt(ctx, s, x, y, B);
+    return { x, y, w: B.w, h: B.h };
+  }
+  /** L pressed over a tip about `key` (at x, y): lock it there, or let it go. */
+  function toggleLock(key, x, y) {
+    if (_lock && (_lock.key === key || key == null)) { _lock = null; return false; }
+    if (key == null) return false;
+    _lock = { key, x, y };
+    return true;
+  }
+  const locked = () => _lock?.key ?? null;
+  const unlock = () => { _lock = null; };
+
+  return { COL, TERMS, parse, auto, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
+})();
+
+if (typeof window !== 'undefined') window.RichText = RichText;

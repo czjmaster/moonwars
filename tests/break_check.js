@@ -19671,6 +19671,20 @@ const BREAKS = [
     from: "    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN * (WEIGHT.FATTENS[this._diet] ?? 0)", to: "    const d = h >= WEIGHT.STUFFED ? WEIGHT.GAIN" },
   { name: "#272 a meal says nothing of what it was", file: F('ship.js'),
     from: "    if (!isEgg) who.ateFood?.(meal.def?.rarity);", to: "" },
+  /* ── update273: jj list C18 — rich text ── */
+  { name: "#273 green is not good", file: F('richtext.js'), from: "    plus:   '#3ddc84',", to: "    plus:   '#c8d8f0'," },
+  { name: "#273 a term without its icon", file: F('richtext.js'),
+    from: "          if (TERMS[key].icon) out.push({ icon: TERMS[key].icon, col: TERMS[key].col });", to: "" },
+  { name: "#273 auto turns every hyphen into a minus", file: F('richtext.js'),
+    from: "        if (num[0] === '-' && off > 0 && /\\w/.test(s[off - 1])) return m;", to: "" },
+  { name: "#273 auto marks a marked text twice", file: F('richtext.js'),
+    from: "    if (/\\{[a-z0-9]+[:}]|\\[[+\\-!*~/]\\]/.test(s)) return s;        // marked already", to: "" },
+  { name: "#273 no wrapping", file: F('richtext.js'),
+    from: "        if (x + w > maxW && x > 0) { newLine(); }", to: "" },
+  { name: "#273 the tip of a meal says nothing of it", file: F('lootscreen.js'),
+    from: "    if (d.kind === 'food' && d.hunger) {", to: "    if (false) {" },
+  { name: "#273 L does nothing", file: F('richtext.js'),
+    from: "    _lock = { key, x, y };\n    return true;", to: "    return true;" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.272';
+const GAME_VERSION = '0.273';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -189,6 +189,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'EventView',    src: 'js/eventview.js' },
     /* update137 — the regolith palette. */
     { name: 'Palette',      src: 'js/palette.js' },
+    /* update273 — one renderer for every description: colours, icons, the tip. */
+    { name: 'RichText',     src: 'js/richtext.js' },
     /* update139 — the card a map node shows under the pointer. */
     { name: 'NodeView',     src: 'js/nodeview.js' },
     /* update140 — the picture of what an event did. */
