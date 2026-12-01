@@ -19799,6 +19799,8 @@ const BREAKS = [
   { name: "#283 the hold without its icon", file: F('basescreen.js'),
     from: "      _holdLine(ctx, `hold ${S.used}/${S.cap}`, ` · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76, ctx.fillStyle, flying ? B.w - 150 : B.w - 24);",
     to:   "      ctx.fillText(`hold ${S.used}/${S.cap} · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76);" },
+  { name: "#284 the starter captain's points left owed", file: F('base.js'),
+    from: "      Commander.spendPoint(cap, attrs[Math.floor(rnd() * attrs.length) % attrs.length]);", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

@@ -49031,7 +49031,36 @@ section('469. (283): the three new icons at work — knowledge, XP, the cargo ho
   /* _richLine draws the icon and keeps the words */
   { const seen = linesOf(captureText(ctx, () => { const L = RichText.layout(ctx, '{knowledge:5 KNOWLEDGE} · once per fight', 9999, { size: 9 }); RichText.drawLayout(ctx, L, 0, 0); })).map(l => l.t).join('|');
     ok(/5 KNOWLEDGE · once per fight/.test(seen), `the words stay (${seen})`); }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.283), 'version 0.283');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.283), 'version 0.283 (or later)');
+})();
+
+// ============================================================
+section('470. jj 1.12 (284): the starter captain\'s three points spent at random — no "INT 0 reads up to Lv —"');
+// ============================================================
+(function testUpdate284() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Save, Base, Commander } = sb;
+  Save.load();
+  const spread = new Map();
+  for (let seed = 1; seed <= 2; seed++) {
+    const b = Base.get(); b.commanders = []; b.starterCaptain = false;
+    let x = seed * 9301 + 49297; const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+    const cap = Base.giveStarterCaptain(rnd);
+    ok(!!cap && Commander.pointsOwed(cap) === 0 && Commander.pointsSpent(cap) === cap.level, `seed ${seed}: all ${cap?.level} points spent, none owed`);
+    ok(cap.knowledge === Commander.knowledgeMax(cap) && cap.starter === true, `seed ${seed}: his pool full (${cap.knowledge}/${Commander.knowledgeMax(cap)})`);
+    Commander.ATTRS.forEach(k => spread.set(k, (spread.get(k) ?? 0) + Commander.attr(cap, k)));
+  }
+  /* across many: every attribute gets some */
+  for (let i = 0; i < 40; i++) {
+    const b = Base.get(); b.commanders = []; b.starterCaptain = false;
+    const cap = Base.giveStarterCaptain();
+    Commander.ATTRS.forEach(k => spread.set(k, (spread.get(k) ?? 0) + Commander.attr(cap, k)));
+  }
+  ok(Commander.ATTRS.every(k => spread.get(k) > 0), `at random: ${[...spread].map(([k, n]) => k + ' ' + n).join(', ')}`);
+  ok(/Commander\.spendPoint\(cap, attrs\[Math\.floor\(rnd\(\) \* attrs\.length\) % attrs\.length\]\)/.test(read('js/base.js')), 'through the player\'s own door (spendPoint)');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.284), 'version 0.284');
 })();
 
 // ============================================================

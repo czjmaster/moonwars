@@ -346,6 +346,15 @@ const Base = (() => {
     const man = new CrewMember({ isPlayer: true, race, name: pickUniqueName(CREW_NAMES, [...takenNames(), ...CrewMember.namesInPlay()]),
                                  skills: { [spec]: { level: MAX_SKILL_LEVEL, xp: 0 } } });
     const cap = Commander.fromCrew(man.serialise());
+    /* HIS POINTS ALREADY SPENT (update284, jj 1.12: „rozdaj losowo"): he came with his three points owed, and until the
+       player found them in the MESS the Book read „INT 0 reads up to Lv —". They go out at random now, one by one through
+       the same door the player uses (spendPoint), bounded by his level; his knowledge pool starts full. */
+    const attrs = Commander.ATTRS ?? ['knowledge', 'intelligence', 'leadership', 'endurance'];
+    for (let i = 0; i < 20 && Commander.pointsOwed(cap) > 0; i++) {
+      Commander.spendPoint(cap, attrs[Math.floor(rnd() * attrs.length) % attrs.length]);
+    }
+    cap.knowledge = Commander.knowledgeMax(cap);
+    cap.starter = true;
     (b.commanders = b.commanders ?? []).push(cap);
     b.starterCaptain = true;
     _commit();
