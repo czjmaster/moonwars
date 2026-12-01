@@ -2212,6 +2212,7 @@ const BaseScreen = (() => {
 
   /** "Sergeant · 6" — what a barracks card says about a man's standing. */
   function _rankLine(c) {
+    if (c?.isRobot) return 'ROBOT';                                         // no rank for a robot (update285)
     if (typeof rankLevelOf === 'undefined') return '';
     const lvl = rankLevelOf(c);
     return `${rankName(lvl)} · ${lvl}`;
@@ -4785,9 +4786,12 @@ const BaseScreen = (() => {
       const inHand = _hand?.kind === 'crew' && _hand.id === z.id;
       ctx.save(); if (inHand) ctx.globalAlpha = 0.35;
       Renderer.drawCrewCard(ctx, z.rec, z.x, z.y, 'M',
-        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, skillStrip: true, reserve: z.cmd ? 0 : ARM_BOX.w + 4 });
+        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, skillStrip: true, reserve: z.cmd ? KIT_ROOM : ARM_BOX.w + 4 });
       ctx.restore();
       if (!z.cmd) _loArmIcon(ctx, z);
+      /* …and a commander staying home has his KIT badge too (update285, jj 1.12: „brakuje jej, jak kapitan nie jest
+         przydzielony — powinna być też, jak kapitan jest z boku w staying home") */
+      else if (!inHand) _kitBadge(ctx, z.x + z.w - 30, z.y + 6, z.id);
     });
     if (list.length > R.barr.vis) {
       ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
@@ -4922,7 +4926,8 @@ const BaseScreen = (() => {
     const cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
     const C = R.cmdSlot;
     if (cap) {
-      Renderer.drawCrewCard(ctx, cap, C.x, C.y, 'M', { w: C.w, h: C.h, commander: true, hint: 'click: back to the mess', skillStrip: true });
+      /* the KIT badge has its own room on the right (update285, jj 1.12: „ikonka tablets zasłania napis CMD") */
+      Renderer.drawCrewCard(ctx, cap, C.x, C.y, 'M', { w: C.w, h: C.h, commander: true, hint: 'click: back to the mess', skillStrip: true, reserve: KIT_ROOM });
       /* HIS KIT AND SKILLS, FROM HERE (update253, jj 22.11: „w loadout, jak mamy kapitana, powinien mieć gdzieś ikonkę
          prowadzącą do jego info i aby móc dodać tablety"): the tablet board, which shows him too. */
       _kitBadge(ctx, C.x + C.w - 30, C.y + 6, cap.id);       // update254: small, on his card (jj: „ładniejszy, razem z kapitanem")
@@ -5003,6 +5008,7 @@ const BaseScreen = (() => {
   }
 
   /** HIS KIT (update254): a small gold tablet on the commander's card — his tablets and his skills. */
+  const KIT_ROOM = 28;                 // the room a commander's card keeps on its right for the KIT badge (update285)
   function _kitBadge(ctx, x, y, id) {
     const s = 24, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, s, s);
     ctx.save();

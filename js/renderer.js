@@ -109,6 +109,25 @@ const Renderer = (() => {
 
   // ── Starfield background ─────────────────────────────────
 
+  /** THE ONE SKY (update285, jj 1.12: „niebo nad hangarem jest inne niż background nieba stacji — wszędzie zrób takie
+   *  same, użyj uniwersalnie wszędzie backgroundu gwiazd ze stacji"): the stars of `drawBackground` (bg_stars, its two
+   *  layers, not moving), drawn into a rectangle of the current drawing — but laid as on the whole screen, so every
+   *  window onto space (the roof's opening, the band over a hangar, past a prison's wall) shows the very sky behind
+   *  the station. Returns false without the picture (the caller draws its own). */
+  function drawSkyIn(ctx, x, y, w, h) {
+    const stars = typeof Assets !== 'undefined' ? Assets.get?.('bg_stars') : null;
+    if (!stars || !(w > 0) || !(h > 0)) return false;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    const k = ctx === _ctx ? _k : 1;
+    ctx.setTransform?.(k, 0, 0, k, 0, 0);
+    ctx.fillStyle = '#07080f'; ctx.fillRect(0, 0, _W, _H);
+    ctx.globalAlpha = 0.7; ctx.drawImage(stars, 0, 0, _W, _H);
+    ctx.globalAlpha = 0.5; ctx.drawImage(stars, 0, 0, _W, _H);
+    ctx.restore();
+    return true;
+  }
+
   function drawBackground(scrollX = 0) {
     const stars = Assets.get('bg_stars');
     const moon  = Assets.get('bg_moon');
@@ -1812,7 +1831,7 @@ const Renderer = (() => {
          twenty-five ranks; it is his own insignia now, and pointing at
          it says the rank by name and what he is a specialist in —
          the row has no room to spell those out. */
-      {
+      if (!c.isRobot) {             // a robot has no rank to wear (update285, jj 1.12: „robot nie ma odznaczeń — usuń")
         const IH = RANK_ROW_H, iw = IH * 2;
         const ix = cx + cw - 3 - iw, iy = crewY + 4;
         drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);
@@ -5235,6 +5254,7 @@ const Renderer = (() => {
 
   /** "Sergeant (6) · specialist: Repair, Weapons" — the roster's tooltip. */
   function rankTip(rec) {
+    if (rec?.isRobot) return 'A robot — no rank';                           // update285
     const lvl  = (typeof rankLevelOf !== 'undefined') ? rankLevelOf(rec) : 0;
     const name = (typeof rankName !== 'undefined') ? rankName(lvl) : `rank ${lvl}`;
     const spec = specialtiesOf(rec).map(k => (typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[k]?.label) || k);
@@ -5364,7 +5384,7 @@ const Renderer = (() => {
     else if (rec?.infected) tags.push(['INFECTED', DISEASE_COL.plague]);
     return {
       name: rec?.name || 'Crew', hp, max, pct: hp / max, lvl,
-      rank: (typeof rankName === 'function') ? rankName(lvl) : '',
+      rank: rec?.isRobot ? 'ROBOT' : (typeof rankName === 'function') ? rankName(lvl) : '',   // no rank for a robot (update285)
       corp: (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[rec?.race]?.label) || rec?.race || '—',
       spec: commander ? (Array.isArray(rec?.specialties) ? rec.specialties : []) : specialtiesOf(rec || {}),
       tags,
@@ -5492,8 +5512,8 @@ const Renderer = (() => {
          room it goes first, before the rank is cut (update141) */
       /* HIS BUILD (update260): THIN or HEAVY after the house; the middle says nothing */
       const bld = (typeof CrewMember !== 'undefined' && CrewMember.buildOf && !rec?.isPet && !rec?.isRobot) ? CrewMember.buildOf(rec) : 'average';
-      const fullRank = `${F.rank} · ${F.lvl} · ${F.corp}${bld !== 'average' ? ` · ${bld.toUpperCase()}` : ''}`;
-      const rankLine = (ctx.measureText?.(fullRank)?.width ?? 0) <= textRight - tx - hintW ? fullRank : `${F.rank} · ${F.lvl}`;
+      const fullRank = rec?.isRobot ? `ROBOT · ${F.corp}` : `${F.rank} · ${F.lvl} · ${F.corp}${bld !== 'average' ? ` · ${bld.toUpperCase()}` : ''}`;
+      const rankLine = (ctx.measureText?.(fullRank)?.width ?? 0) <= textRight - tx - hintW ? fullRank : rec?.isRobot ? 'ROBOT' : `${F.rank} · ${F.lvl}`;
       ctx.fillText(_clipText(ctx, rankLine, textRight - tx - hintW), tx, y + 33);
       ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText('HP', tx, y + 47);
@@ -5768,7 +5788,7 @@ const Renderer = (() => {
   return (_pub = {
     init, getCtx, getWidth, getHeight, screenInfo, LOGICAL, DESIGN,
     clear,
-    drawBackground,
+    drawBackground, drawSkyIn,
     drawNebula, drawAsteroidField,
     drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,

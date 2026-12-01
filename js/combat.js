@@ -165,6 +165,7 @@ class Combat {
     this.VOLLEY_WAIT        = 2.5;    // update279: s a ready gun waits for the others to fire together
     this.JUMP_OUT           = 0.9;    // update278: s of her jumping out — the hull streaks away and is gone
     this._jumpOutT          = null;
+    this._jumpedOut         = false;  // update285: she is through — drawn no more
     this._escapeNotice      = false; // one-shot flag for the game layer
     /* The wreckage of the LAST fight is not this one's (update93b). */
     this.salvage            = null;
@@ -191,7 +192,7 @@ class Combat {
   }
 
   end() {
-    this._jumpOutT = null; this._burnGoneT = 0;          // update278
+    this._jumpOutT = null; this._burnGoneT = 0; this._jumpedOut = false;   // update278, 285
     if (typeof Finish !== 'undefined') Finish.end();     // update182
     if (typeof Patrol !== 'undefined') Patrol.end();     // update231
     if (this.playerShip) this.playerShip.inspectors = null;
@@ -279,7 +280,7 @@ class Combat {
     if (this._jumpOutT != null && this.state === COMBAT_STATE.ACTIVE) {
       this._jumpOutT += dt;
       this._updateProjectiles(dt);
-      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this.state = COMBAT_STATE.ENEMY_FLED; }
+      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this._jumpedOut = true; this.state = COMBAT_STATE.ENEMY_FLED; }
       return;
     }
 
@@ -612,18 +613,24 @@ class Combat {
      seconds she streaks off — faster every frame, stretched, a flash where she was — and only then is the fight
      over (ENEMY_FLED). `jumpOut()` is the 0..1 of it for the drawing, null when she is not jumping. */
   _startJumpOut() {
-    if (this._jumpOutT != null) return;
+    if (this._jumpOutT != null || this._jumpedOut) return;
     this._jumpOutT = 0;
     if (this.enemyShip) { this.enemyShip.fullBurn = true; this.enemyShip._burnGlow = 1; }
     if (typeof Audio !== 'undefined') Audio.sfx?.foeJumpOut?.();
   }
-  jumpOut() { return this._jumpOutT == null ? null : Math.min(1, this._jumpOutT / this.JUMP_OUT); }
+  /* …and once she is through, she STAYS gone (update285, jj 1.12: „ucieczka statku przy burn dziwnie wygląda, nie
+     działa płynnie"): the fight waits a moment for her last shots to land (game.js FLED_SHOTS_MAX), and in that moment
+     she was drawn back where she had stood — whole, as if nothing had happened. `jumpOut()` is 1 from then on. */
+  jumpOut() { return this._jumpedOut ? 1 : this._jumpOutT == null ? null : Math.min(1, this._jumpOutT / this.JUMP_OUT); }
   /** How far her hull is drawn ahead of where it stands, px (update278): a lit burn pulls her away a little faster
    *  each moment (BURN_GONE), and the jump-out flings her off the screen. */
   escapeOffset() {
-    const b = this.enemyShip?.fullBurn ? Math.min(1, (this._burnGoneT ?? 0) / this.BURN_GONE) : 0;
     const j = this.jumpOut();
-    return Math.round(60 * b * b + (j == null ? (b ? 0 : 0) : 60 + 1500 * j * j * j));
+    /* ONE CURVE (update285): the burn pulls her 60 px ahead, faster and faster (60·b²: 75 px/s at its end); the jump
+       goes on from there at that speed and adds its fling — no stop between the two (it used to start again from 0). */
+    if (j != null) return Math.round(60 + 75 * j * (this.JUMP_OUT ?? 0.9) + 1500 * j * j * j);
+    const b = this.enemyShip?.fullBurn ? Math.min(1, (this._burnGoneT ?? 0) / (this.BURN_GONE ?? 1.6)) : 0;
+    return Math.round(60 * b * b);
   }
 
   /* ══ A SMARTER ENEMY (update279, jj 30.11: „zrób przeciwnika mądrzejszym" — and before: „przeciwnik słabo reaguje")

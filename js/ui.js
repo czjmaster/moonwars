@@ -416,7 +416,7 @@ const UI = (() => {
                         c.hp / c.maxHp > 0.5 ? '#1aff8c' : '#ff2d44');
 
       // His rank insignia (update96 — it was one star for 25 ranks).
-      Renderer.drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, PX + PW - 64, cy + 4, 10);
+      if (!c.isRobot) Renderer.drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, PX + PW - 64, cy + 4, 10);   // no rank for a robot (update285)
 
       // Selection handled by checkCrewClick() called from game update
     });
@@ -1799,7 +1799,7 @@ const UI = (() => {
        with everything else about him: insignia and specialisation icons
        on one line, the rank by name under them. */
     const lvl   = (typeof rankLevelOf !== 'undefined') ? rankLevelOf(crew) : 0;
-    const RANK_H = crew.isPet ? 0 : 32;
+    const RANK_H = crew.isPet || crew.isRobot ? 0 : 32;     // a robot wears no rank (update285)
     const HEAD = 14;     // the crew card on top is 14 taller than the old name line (update112)
     /* HIS WEAPON (update174): one row under the skills, when he carries one. */
     const arm = (typeof CrewArms !== 'undefined') ? CrewArms.def(crew.sidearm) : null;

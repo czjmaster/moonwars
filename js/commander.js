@@ -450,6 +450,7 @@ const Commander = (() => {
        rat clauses that stood here went with update84: neither is a
        crewman any more, so neither can be a barracks record. */
     if (rec.isPet || rec.catKind || rec.kind === 'pet') return false;
+    if (rec.isRobot) return false;            // a robot has no rank to bring to the chair (update285)
     return !rec.dead;
   }
 

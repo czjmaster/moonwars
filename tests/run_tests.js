@@ -45375,8 +45375,9 @@ section('424. jj on the Terra hull in the hangar (238, 17.11): one He2-blue flam
     const q = R.readPng(R.artFile(ROOT, 'gear_terra_pad'));
     ok(q.px[3] === 0 && q.px[(q.w - 1) * 4 + 3] === 0, 'its top corners clear — not a square cut from the hull');
     const realHas = Assets.has, realGet2 = Assets.get, realSrc2 = Assets.source, pad = { width: 192, height: 57, n: 'pad' };
-    Assets.has = n => n === 'gear_terra_pad' || realHas(n);
-    Assets.get = n => n === 'gear_terra_pad' ? pad : realGet2(n);
+    /* update285: Terra stands on her yard's shaped FOOT (gear_terra_foot), not the rectangular pad */
+    Assets.has = n => n === 'gear_terra_foot' || n === 'gear_terra_pad' || realHas(n);
+    Assets.get = n => n === 'gear_terra_foot' ? pad : realGet2(n);
     Assets.source = n => /^hull_hauler/.test(n) ? 'file' : realSrc2(n);
     const s = new Ship('hauler', true, 100, 100), drawn = [];
     const ctx = new Proxy({}, { get: (t, k) => k === 'drawImage' ? (im, ...a) => drawn.push(im) : (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
@@ -46143,7 +46144,7 @@ section('435. jj 21.11 08:56 (250): the chase glides and a full burn gathers spe
     ok(Chase.drawOffset({ on: true, carry: 0.4 }) === 0.4 && Chase.drawOffset({ on: false, carry: 0.4 }) === 0 && Chase.drawOffset(null) === 0,
        'the fraction of a pixel she has not been moved by is the draw offset — none without a chase');
     const g = src('js/game.js');
-    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /ctx\.save\(\); ctx\.translate\(_cdx, 0\);\s*\n\s*if \(_jo != null\) \{[\s\S]{0,400}?\n\s*_drawHull\(_enemyShip\);/.test(g),
+    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /ctx\.save\(\); ctx\.translate\(_cdx, 0\);\s*\n\s*if \(_jo != null\) \{[\s\S]{0,900}?\n\s*_drawHull\(_enemyShip\);/.test(g),
        'her whole picture is drawn shifted by it, so she glides');
   }
 
@@ -48736,7 +48737,7 @@ section('464. jj 30.11 (278): two guns never on one bay; the yard shows the leve
     CM.update(CM.JUMP_OUT * 0.5);
     ok(CM.state === 'active' && CM.jumpOut() > 0.4 && CM.escapeOffset() > p0, `halfway she is still there, further off (${p0} → ${CM.escapeOffset()} px)`);
     CM.update(CM.JUMP_OUT);
-    ok(CM.state === 'enemy_fled' && CM.jumpOut() === null, 'and then the fight is over: she got away');
+    ok(CM.state === 'enemy_fled' && CM.jumpOut() === 1, 'and then the fight is over: she got away (update285: and stays gone — 1, not drawn)');
     const G = read('js/game.js');
     ok(/CombatManager\.escapeOffset\?\.\(\)/.test(G) && /_drawJumpFlash\(ctx, _enemyShip, _jo, _cdx\)/.test(G), 'drawn: pulled ahead, stretched, faded, the flash where she was');
     ok(typeof sb.Audio?.sfx?.foeJumpOut === 'function', 'and heard');
@@ -49060,7 +49061,85 @@ section('470. jj 1.12 (284): the starter captain\'s three points spent at random
   }
   ok(Commander.ATTRS.every(k => spread.get(k) > 0), `at random: ${[...spread].map(([k, n]) => k + ' ' + n).join(', ')}`);
   ok(/Commander\.spendPoint\(cap, attrs\[Math\.floor\(rnd\(\) \* attrs\.length\) % attrs\.length\]\)/.test(read('js/base.js')), 'through the player\'s own door (spendPoint)');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.284), 'version 0.284');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.284), 'version 0.284 (or later)');
+})();
+
+// ============================================================
+section('471. jj 1.12 14:11 (285): a robot wears no rank; the KIT badge clear of CMDR and on a commander staying home; Terra\'s and Aquarius\'s shaped feet; the carrier\'s robot is not a crew; the berth\'s machines; one sky; her escape in one curve, and gone');
+// ============================================================
+(function testUpdate285() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Save, Base, BaseScreen, Game, Commander, Renderer, DockArt, Assets, CombatManager: CM, Ship, Audio } = sb;
+  const ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  /* ── A ROBOT: no rank, no chair */
+  ok(Commander.eligible({ name: 'BASTION O-12', isRobot: true }) === false, 'a robot cannot be promoted to the chair');
+  ok(Renderer.rankTip?.({ isRobot: true }) === 'A robot — no rank' || /A robot — no rank/.test(read('js/renderer.js')), 'his tip: a robot, no rank');
+  ok(/if \(!c\.isRobot\) \{\s+\/\/ a robot has no rank to wear/.test(read('js/renderer.js')) && /const RANK_H = crew\.isPet \|\| crew\.isRobot \? 0 : 32;/.test(read('js/ui.js')),
+     'no insignia on the roster, no rank row on his card');
+  ok(/rank: rec\?\.isRobot \? 'ROBOT'/.test(read('js/renderer.js')) && /if \(c\?\.isRobot\) return 'ROBOT';/.test(read('js/basescreen.js')), 'his card says ROBOT where a man\'s says his rank');
+  /* ── THE KIT BADGE */
+  { const B = read('js/basescreen.js');
+    ok(/commander: true, hint: 'click: back to the mess', skillStrip: true, reserve: KIT_ROOM \}/.test(B), 'in the chair: the card keeps room for it, CMDR stays readable');
+    ok(/else if \(!inHand\) _kitBadge\(ctx, z\.x \+ z\.w - 30, z\.y \+ 6, z\.id\);/.test(B), 'a commander staying home has his KIT badge too'); }
+  /* ── THE FEET */
+  { const has = Assets.has, get = Assets.get, foot = { width: 160, height: 56 }, pad = { width: 192, height: 57 };
+    Assets.has = n => ['gear_terra_foot', 'gear_terra_pad', 'gear_aquarius_foot', 'gear_phoenix_pad'].includes(n) || has(n);
+    Assets.get = n => (n === 'gear_terra_foot' || n === 'gear_aquarius_foot') ? foot : n === 'gear_terra_pad' || n === 'gear_phoenix_pad' ? pad : get(n);
+    try {
+      ok(DockArt.padArt('terra') === foot && DockArt.padArt('aquarius') === foot, 'Terra and Aquarius stand on their yards\' shaped feet');
+      ok(DockArt.padArt('phoenix') === pad, 'Phoenix keeps its pad');
+    } finally { Assets.has = has; Assets.get = get; } }
+  /* ── THE CARRIER: her robot is not a crew */
+  { Save.load(); const T = Game.__test;
+    Base.earn(99999); Base.buyShip('enemy_geb');
+    const idx = Base.ships().findIndex(s => s.key === 'enemy_geb');
+    BaseScreen.open(); BaseScreen._set({ mission: 'patrol', shipIdx: idx });
+    launchNow(BaseScreen);
+    const lo = BaseScreen.consumeLaunch();
+    ok(lo?.ship?.key === 'enemy_geb' && lo.crew.every(c => c.isRobot), `the carrier goes out with only her robot (${lo?.crew?.length})`);
+    quiet(() => T._startContract(lo));
+    const people = T.playerShip.crew.filter(c => c.isPlayer && !c.isRobot && !c.isPet).length;
+    ok(people >= 1, `green hands sign on beside the robot (${people})`);
+    for (let i = 0; i < 40 && T.STATE === 'map'; i++) quiet(() => T._updateMap(0.05));
+    ok(T.STATE === 'map', `and the run goes on — not over on the first frame (${T.STATE})`); }
+  /* ── THE BERTH'S MACHINES */
+  { const A = read('js/audio.js');
+    ok(/function _voice\(\{/.test(A) && /function _clank\(when/.test(A) && /function _brownBuffer\(\)/.test(A), 'machines: a voice on curves, a clank, brown noise');
+    ['bayDoors', 'shipThrust', 'gearMove', 'engineSpool'].forEach(n => ok(typeof Audio.sfx[n] === 'function', `${n} is there`));
+    const body = A.slice(A.indexOf('    bayDoors(opening = true) {'), A.indexOf('    /** A lift cabin settling'));
+    ok((body.match(/_voice\(/g) ?? []).length >= 15 && (body.match(/_clank\(/g) ?? []).length >= 4, 'the four built of layers, not single beeps'); }
+  /* ── ONE SKY */
+  { const has = Assets.get, stars = { width: 1280, height: 720 }; let drew = 0;
+    Assets.get = n => n === 'bg_stars' ? stars : has(n);
+    const di = ctx.drawImage; ctx.drawImage = function (im, ...a) { if (im === stars) drew++; return di?.call(this, im, ...a); };
+    try { ok(Renderer.drawSkyIn(ctx, 10, 10, 100, 40) === true && drew === 2, `the station's stars, both layers (${drew})`); }
+    finally { Assets.get = has; ctx.drawImage = di; }
+    const S = read('js/stationhull.js');
+    ok(/if \(typeof Renderer !== 'undefined' && Renderer\.drawSkyIn\?\.\(ctx, x, y, w, h\)\) return;/.test(S), 'over a hangar, past a prison\'s wall: the same sky');
+    ok(/Renderer\.drawSkyIn\?\.\(ctx, ox, dy, ow, oh\)/.test(S) && /d\[o \+ 3\] = 0;/.test(S), 'and through the open roof: the painted navy cut out, the same sky behind'); }
+  /* ── HER ESCAPE: one curve, and gone */
+  { Save.load();
+    CM.begin(new Ship('scout', true, 0, 0), new Ship('scout', false, 700, 0)); CM.state = 'active';
+    CM.enemyShip.fullBurn = true; CM._burnGoneT = 0;
+    const off = [];
+    for (let i = 0; i < 70; i++) {
+      if (CM._jumpOutT == null && !CM._jumpedOut) { CM._burnGoneT += 0.05; if (CM._burnGoneT >= CM.BURN_GONE) { CM._burnGoneT = 0; CM._startJumpOut(); } }
+      else CM.update(0.05);
+      off.push(CM.escapeOffset());
+    }
+    const steps = off.slice(1).map((v, i) => v - off[i]);
+    const iJ = off.findIndex(v => v >= 60);
+    ok(steps.slice(0, off.findIndex(v => v >= 1000)).every(d => d >= 0), 'she only ever moves away');
+    ok(steps[iJ] > 0 && steps[iJ + 1] > 0, `no stop where the burn turns into the jump (${steps.slice(iJ - 1, iJ + 3).join(', ')} px a frame)`);
+    ok(CM.state === 'enemy_fled' && CM.jumpOut() === 1 && off[off.length - 1] === off[off.length - 2], 'through: she stays where she went — not back at her place');
+    ok(/const _through = _jo === 1 && CombatManager\._jumpedOut;/.test(read('js/game.js')) && /if \(!_through\) \{/.test(read('js/game.js')), 'and once through, nothing of her is drawn');
+    ok(/ctx\.translate\(ax, ay\); ctx\.scale\(1 \+ 1\.2 \* _jo \* _jo, 1 - 0\.3 \* _jo \* _jo\); ctx\.translate\(-ax, -ay\);/.test(read('js/game.js')), 'squeezed about her own middle, not slid up the screen');
+    CM.end(); CM.state = 'idle'; CM.enemyShip = null;
+    ok(CM._jumpedOut === false, 'the next fight starts with her drawn'); }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.285), 'version 0.285');
 })();
 
 // ============================================================

@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.284';
+const GAME_VERSION = '0.285';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -5274,17 +5274,24 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const _cdx = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(CombatManager.chase) : 0)
                  + (CombatManager.escapeOffset?.() ?? 0);
       const _jo = CombatManager.jumpOut?.() ?? null;
-      if (_cdx || _jo != null) {
-        ctx.save(); ctx.translate(_cdx, 0);
-        if (_jo != null) {
-          const ax = Math.min(...(_enemyShip.rooms ?? []).map(r => r.x).concat([0]).slice(0, Math.max(1, (_enemyShip.rooms ?? []).length)));
-          ctx.translate(ax, 0); ctx.scale(1 + 1.2 * _jo * _jo, 1 - 0.35 * _jo * _jo); ctx.translate(-ax, 0);
-          ctx.globalAlpha = Math.max(0, 1 - Math.max(0, _jo - 0.45) / 0.55);
+      const _through = _jo === 1 && CombatManager._jumpedOut;          // she is gone: nothing of her is drawn (update285)
+      if (!_through) {
+        if (_cdx || _jo != null) {
+          ctx.save(); ctx.translate(_cdx, 0);
+          if (_jo != null) {
+            /* stretched from her stern and squeezed about her own middle (update285: about the screen's top she slid
+               upwards as she went — part of „dziwnie wygląda") */
+            const rs = _enemyShip.rooms ?? [];
+            const ax = rs.length ? Math.min(...rs.map(r => r.x)) : 0;
+            const ay = rs.length ? (Math.min(...rs.map(r => r.y)) + Math.max(...rs.map(r => r.y + r.h))) / 2 : 0;
+            ctx.translate(ax, ay); ctx.scale(1 + 1.2 * _jo * _jo, 1 - 0.3 * _jo * _jo); ctx.translate(-ax, -ay);
+            ctx.globalAlpha = Math.max(0, 1 - Math.max(0, _jo - 0.45) / 0.55);
+          }
         }
+        _drawHull(_enemyShip);
+        if (_cdx || _jo != null) ctx.restore();
+        if (_jo != null) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
       }
-      _drawHull(_enemyShip);
-      if (_cdx || _jo != null) ctx.restore();
-      if (_jo != null) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
       if (tf) ctx.restore();
     }
     /* THE FIGHTERS IN THE AIR (update250): both sides', and the tracers of a dogfight — over both hulls */
@@ -8325,7 +8332,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     if (loadout.crew && loadout.crew.length) {
       loadout.crew.forEach(cd => _playerShip.addCrew(CrewMember.deserialise(cd)));
-    } else {
+    }
+    /* A ROBOT IS NOT A CREW (update285, jj 1.12: „jak kupuję lotniskowiec i startuję, to od razu mam zakończenie gry"):
+       the carrier comes with her robot (update257), the robot went out in the loadout, so the guild's green hands —
+       sent only when nobody at all went — never came; and a ship crewed only by robots is a lost ship (update259) —
+       the run ended on the first frame. The green hands come whenever no PERSON goes out. */
+    if (!(loadout.crew ?? []).some(cd => cd && !cd.isRobot && !cd.isPet && !cd.isPassenger)) {
       // Nobody in the barracks — the guild sends green hands instead
       makeStartingCrew().forEach(c => _playerShip.addCrew(c));
       UI.notify('No veterans available — a fresh crew signed on.', 'info');

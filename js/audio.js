@@ -166,6 +166,56 @@ const Audio = (() => {
     src.stop(now + duration + 0.05);
   }
 
+  /* ── MACHINES (update285) ── brown noise (the deep rumble a drive and a track make), a voice whose every part moves
+     along its own curve, and a clank — a metal stop: a thump, a short burst, a few inharmonic partials ringing out. */
+  let _brownBuf = null;
+  function _brownBuffer() {
+    if (_brownBuf) return _brownBuf;
+    const len = Math.ceil(ctx.sampleRate * 2), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    return (_brownBuf = buf);
+  }
+  function _curve(param, pts, now) {
+    param.setValueAtTime(pts[0][1], now + pts[0][0]);
+    for (let i = 1; i < pts.length; i++) param.linearRampToValueAtTime(pts[i][1], now + pts[i][0]);
+  }
+  /** One layer: src 'osc' | 'noise' | 'brown'; freq / filter.freq / gain as [[seconds, value], …]; lfo { rate, depth,
+   *  freq } — on the gain (1 ± depth) or, with `freq`, on the pitch (± depth Hz). */
+  function _voice({ src = 'noise', type = 'sine', freq = [[0, 100]], filter = null, gain = [[0, 0.05]], dur = 0.5, when = 0, lfo = null }) {
+    if (!_enabled || !ctx || _hush > 0) return;
+    const now = Math.max(ctx.currentTime, when || ctx.currentTime);
+    let s;
+    if (src === 'osc') { s = ctx.createOscillator(); s.type = type; _curve(s.frequency, freq, now); }
+    else { s = ctx.createBufferSource(); s.buffer = src === 'brown' ? _brownBuffer() : _noiseBuffer(); s.loop = true; }
+    let node = s;
+    if (filter) {
+      const f = ctx.createBiquadFilter(); f.type = filter.type; _curve(f.frequency, filter.freq, now);
+      if (f.Q) f.Q.value = filter.Q ?? 0.7;
+      node.connect(f); node = f;
+    }
+    const g = ctx.createGain(); _curve(g.gain, gain, now); node.connect(g); node = g;
+    let l = null;
+    if (lfo) {
+      l = ctx.createOscillator(); l.frequency.value = lfo.rate;
+      const lg = ctx.createGain(); lg.gain.value = lfo.depth; l.connect(lg);
+      if (lfo.freq && s.frequency) lg.connect(s.frequency);
+      else { const am = ctx.createGain(); am.gain.value = 1; lg.connect(am.gain); node.connect(am); node = am; }
+      l.start(now); l.stop(now + dur + 0.05);
+    }
+    node.connect(sfxGain);
+    if (src === 'osc') s.start(now); else s.start(now, Math.random() * 1.5);
+    s.stop(now + dur + 0.05);
+  }
+  /** A metal stop at `when`: `base` Hz sets how big the thing is that hit. */
+  function _clank(when, base = 150, gain = 0.08) {
+    if (!_enabled || !ctx || _hush > 0) return;
+    _voice({ src: 'osc', type: 'sine', freq: [[0, base * 0.55], [0.18, base * 0.3]], dur: 0.2, when, gain: [[0, gain * 1.6], [0.2, 0]] });
+    _voice({ src: 'noise', filter: { type: 'lowpass', freq: [[0, base * 9], [0.08, base * 3]] }, dur: 0.09, when, gain: [[0, gain], [0.09, 0]] });
+    [1, 2.76, 5.4, 8.93].forEach((r, i) => _voice({ src: 'osc', type: 'sine', freq: [[0, base * 2 * r]], dur: 0.35 / (1 + i * 0.4), when,
+                                                    gain: [[0, gain * 0.25 / (1 + i)], [0.35 / (1 + i * 0.4), 0]] }));
+  }
+
   // ── Sound library ─────────────────────────────────────────
 
   /* EVERY GUN ITS OWN VOICE (update172). One sawtooth thunk was every
@@ -480,37 +530,68 @@ const Audio = (() => {
       _tone({ freq: opening ? 95 : 80, type: 'sine', duration: 0.12, gain: 0.05, attack: 0.005, release: 0.1, when: t + 0.36 });
     },
 
-    /* ── THE BERTH (update279, jj 30.11: „odgłos lądowania statku przy animacji startu i lądowania, plus odsuwanie wrót
-       do hangaru też sound"). Four sounds, cued by DockArt's sequence as each stage begins. */
-    /** The roof leaves sliding into the walls (or out of them): a heavy rumble on its track, a clank at the end. */
+    /* ── THE BERTH (update279; update285, jj 1.12: „dźwięk otwierania i zamykania hangaru lipny, straszne — zmień na coś
+       lepszego … dźwięk silników lądowania i wznoszenia też słaby"). Rebuilt as machines, not beeps: every sound is a
+       few layers on `_voice` (a source → a filter → a gain, each moved along its own curve, an LFO where a machine
+       shakes) — a geared motor and its track for the roof, a latch that clanks, the hiss of its seals; for the drive
+       a deep rumble (brown noise), its roar, the turbulence, the turbine's whine. Cued by DockArt as each stage starts. */
+    /** The roof leaves: the latch lets go, the motor spins up and drags them along the track, they hit the stop. */
     bayDoors(opening = true) {
       if (!ctx) return;
-      const t = ctx.currentTime, len = 1.0;
-      _noise({ duration: len, gain: 0.07, filter: 'lowpass', freq: opening ? 180 : 260, freqEnd: opening ? 320 : 150, Q: 1.2, attack: 0.15, release: 0.3 });
-      _tone({ freq: 46, type: 'sawtooth', duration: len, gain: 0.035, attack: 0.15, release: 0.3 });
-      _tone({ freq: 70, type: 'square', duration: 0.12, gain: 0.05, attack: 0.003, release: 0.1, when: t + len - 0.05 });
-      _noise({ duration: 0.14, gain: 0.06, filter: 'bandpass', freq: 900, Q: 2, attack: 0.002, release: 0.1, when: t + len - 0.05 });
+      const t = ctx.currentTime, len = 1.15;
+      _clank(t, 190, 0.06);                                                                  // the latch
+      _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 2600]] }, dur: 0.35,     // the seal lets go
+               gain: [[0, 0], [0.01, opening ? 0.05 : 0.02], [0.35, 0]] });
+      _voice({ src: 'osc', type: 'sawtooth', freq: [[0, 34], [0.22, 50], [len - 0.2, 50], [len, 38]], dur: len,   // the motor
+               filter: { type: 'lowpass', freq: [[0, 320]], Q: 1.2 }, gain: [[0, 0], [0.18, 0.09], [len - 0.15, 0.09], [len, 0]],
+               lfo: { rate: 9, depth: 0.35 } });
+      _voice({ src: 'osc', type: 'sawtooth', freq: [[0, 69], [0.22, 101], [len - 0.2, 101], [len, 77]], dur: len,
+               filter: { type: 'lowpass', freq: [[0, 500]] }, gain: [[0, 0], [0.18, 0.03], [len - 0.15, 0.03], [len, 0]] });
+      _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 160], [len, 220]], Q: 0.9 }, dur: len,   // the track
+               gain: [[0, 0], [0.2, 0.22], [len - 0.15, 0.22], [len, 0]], lfo: { rate: 13, depth: 0.5 } });
+      _voice({ src: 'osc', type: 'sine', freq: [[0, opening ? 380 : 460], [len, opening ? 520 : 360]], dur: len,   // the servo
+               gain: [[0, 0], [0.25, 0.012], [len - 0.2, 0.012], [len, 0]], lfo: { rate: 5, depth: 6, freq: true } });
+      _clank(t + len - 0.03, 120, 0.1);                                                      // the stop
+      if (!opening) _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 4200], [0.45, 2500]], Q: 1.5 }, dur: 0.45,   // sealed
+                             when: t + len + 0.05, gain: [[0, 0], [0.02, 0.025], [0.45, 0]] });
     },
-    /** Her drive bringing her down through the roof (descend) or lifting her out of it (climb). */
+    /** Her drive bringing her down through the roof (the roar falls as she settles) or lifting her out (it swells,
+     *  then fades as she clears the roof). */
     shipThrust(climb = false) {
       if (!ctx) return;
-      const len = climb ? 2.3 : 2.2;
-      _noise({ duration: len, gain: 0.08, filter: 'lowpass', freq: climb ? 300 : 700, freqEnd: climb ? 1200 : 220, Q: 0.8, attack: climb ? 0.3 : 0.05, release: 0.5 });
-      _tone({ freq: climb ? 70 : 120, freqEnd: climb ? 160 : 55, type: 'sawtooth', duration: len, gain: 0.04, attack: 0.2, release: 0.5 });
+      const len = 2.25, up = (a, b) => (climb ? [[0, a], [len, b]] : [[0, b], [len, a]]);
+      const body = climb ? [[0, 0], [0.5, 0.6], [1.4, 1], [len - 0.5, 0.8], [len, 0]]
+                         : [[0, 0], [0.12, 1], [1.3, 0.75], [len - 0.35, 0.45], [len, 0]];
+      const g = (k) => body.map(([t, v]) => [t, v * k]);
+      _voice({ src: 'brown', filter: { type: 'lowpass', freq: up(110, 280), Q: 0.8 }, dur: len, gain: g(0.42) });   // the rumble
+      _voice({ src: 'noise', filter: { type: 'bandpass', freq: up(420, 1300), Q: 0.55 }, dur: len, gain: g(0.07) });  // the roar
+      _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 2200]] }, dur: len, gain: g(0.018),              // turbulence
+               lfo: { rate: 17, depth: 0.7 } });
+      _voice({ src: 'osc', type: 'sine', freq: [[0, 44]], dur: len, gain: g(0.09), lfo: { rate: 6, depth: 0.3 } });   // the throb
+      _voice({ src: 'osc', type: 'triangle', freq: up(560, 1050), dur: len, gain: g(0.01), lfo: { rate: 7, depth: 9, freq: true } });   // the turbine
     },
-    /** The gear: the hydraulics' hiss and the feet taking her weight (down), or locking up (in). */
+    /** The gear: the motor's buzz and the hydraulics' hiss, then the feet taking her weight (down) or the lock (up). */
     gearMove(down = true) {
       if (!ctx) return;
-      const t = ctx.currentTime;
-      _noise({ duration: 0.9, gain: 0.04, filter: 'highpass', freq: 1800, attack: 0.05, release: 0.3 });
-      _tone({ freq: down ? 140 : 110, freqEnd: down ? 90 : 160, type: 'triangle', duration: 0.9, gain: 0.035, attack: 0.05, release: 0.2 });
-      _tone({ freq: down ? 55 : 80, type: 'sine', duration: 0.25, gain: 0.12, attack: 0.004, release: 0.2, when: t + 1.1 });   // the thump
+      const t = ctx.currentTime, len = 1.15;
+      _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 1800], [len, 2600]] }, dur: len,
+               gain: [[0, 0], [0.05, 0.04], [len - 0.3, 0.025], [len, 0]] });
+      _voice({ src: 'osc', type: 'square', freq: [[0, down ? 118 : 92], [len, down ? 92 : 118]], dur: len,
+               filter: { type: 'lowpass', freq: [[0, 650]] }, gain: [[0, 0], [0.08, 0.022], [len - 0.1, 0.022], [len, 0]],
+               lfo: { rate: 24, depth: 0.3 } });
+      if (down) { _clank(t + len, 80, 0.12); _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 140]] }, dur: 0.35, when: t + len, gain: [[0, 0.3], [0.35, 0]] }); }
+      else _clank(t + len, 170, 0.07);
     },
-    /** The engines winding down after she settles, or spooling up before she lifts. */
+    /** The engines winding down after she settles (a falling whine, the rush dying), or spooling up before she lifts. */
     engineSpool(up = false) {
       if (!ctx) return;
-      _tone({ freq: up ? 90 : 260, freqEnd: up ? 260 : 70, type: 'sawtooth', duration: 0.8, gain: 0.04, attack: 0.05, release: 0.3 });
-      _noise({ duration: 0.8, gain: 0.04, filter: 'lowpass', freq: up ? 300 : 800, freqEnd: up ? 900 : 200, attack: 0.05, release: 0.3 });
+      const len = 0.9;
+      _voice({ src: 'osc', type: 'sine', freq: up ? [[0, 180], [len, 1150]] : [[0, 1150], [len, 160]], dur: len,
+               gain: up ? [[0, 0], [len * 0.7, 0.02], [len, 0.012]] : [[0, 0.02], [len * 0.6, 0.012], [len, 0]] });
+      _voice({ src: 'noise', filter: { type: 'bandpass', freq: up ? [[0, 300], [len, 1400]] : [[0, 1400], [len, 250]], Q: 0.7 }, dur: len,
+               gain: up ? [[0, 0], [len, 0.06]] : [[0, 0.06], [len, 0]] });
+      _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 150]] }, dur: len,
+               gain: up ? [[0, 0], [len, 0.2]] : [[0, 0.2], [len, 0]] });
     },
 
     /** A lift cabin settling at its floor (update172) — a soft clunk,

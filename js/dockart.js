@@ -281,7 +281,16 @@ const DockArt = (() => {
     return (roof ?? ship.hullArt?.())?.img ?? null;
   }
   /** The yard's drawn foot for a hull with gear bays (update238), or null. */
-  function padArt(yard) { return (typeof Assets !== 'undefined' && Assets.has?.(`gear_${yard}_pad`)) ? Assets.get(`gear_${yard}_pad`) : null; }
+  /* THE SHAPED FOOT FOR TERRA AND AQUARIUS (update285, jj 1.12: „same nóżki u Terra i Aqua są źle wycięte, są kwadratowe,
+     a powinny być wycięte tak, jak jest u Phoenix i Pegasus"): Terra's pad picture is a full rectangle, and Aquarius had
+     none (a square cut from her picture, the dark of the bay in its corners). Their yards' own FEET — the flared,
+     cut-out ones from prompt E — stand in for them; Phoenix and Pegasus keep their pads, cut as they are. */
+  const PAD_FROM_FOOT = { terra: true, aquarius: true };
+  function padArt(yard) {
+    if (typeof Assets === 'undefined' || !Assets.has) return null;
+    const n = PAD_FROM_FOOT[yard] ? `gear_${yard}_foot` : `gear_${yard}_pad`;
+    return Assets.has(n) ? Assets.get(n) : null;
+  }
   /** The yard's drawn gear-bay mount (update235 Aquarius; update236 Terra), else Aquarius's, else none. */
   function bayArt(yard) {
     if (typeof Assets === 'undefined' || !Assets.has) return null;
@@ -337,7 +346,11 @@ const DockArt = (() => {
       const foot = P.well && padArt(yard);
       if (p > 0.002) {                                    // stowed (0): her picture's own pad, where the yard drew it
         ctx.save(); keelClip(ctx, P, w, floorY);
-        if (foot) ctx.drawImage(foot, P.x0, fTop, w, h);
+        if (foot && PAD_FROM_FOOT[yard]) {
+          /* a foot keeps its own proportions: as wide as the pad, standing on the same ground */
+          const fh = Math.min(h * 1.15, w * foot.height / foot.width);
+          ctx.drawImage(foot, P.x0, fBot - fh, w, fh);
+        } else if (foot) ctx.drawImage(foot, P.x0, fTop, w, h);
         else ctx.drawImage(img, P.src.x, P.src.y, P.src.w, P.src.h, P.x0, fTop, w, h);
         ctx.restore();
       }
@@ -830,7 +843,7 @@ const DockArt = (() => {
      first, then the window of the contract, then the hold if the shelf is short — and LAUNCH lifts
      off in it. The suites written before it skip it (tests/harness.js). */
   const HOME_SEQ = { on: true };
-  return { draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, cuesOf, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
+  return { draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, PAD_FROM_FOOT, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, cuesOf, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
 })();
 
 if (typeof window !== 'undefined') window.DockArt = DockArt;

@@ -6494,7 +6494,7 @@ const BREAKS = [
   {
     name: "#96 the ui.js panel keeps its star",
     file: F("ui.js"),
-    from: "      Renderer.drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, PX + PW - 64, cy + 4, 10);\n",
+    from: "      if (!c.isRobot) Renderer.drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, PX + PW - 64, cy + 4, 10);   // no rank for a robot (update285)\n",
     to:   "      ctx.fillText('★', PX + PW - 8, cy + 14);\n",
   },
   {
@@ -6638,7 +6638,7 @@ const BREAKS = [
   {
     name: "#97 no rank in the crew panel",
     file: F("ui.js"),
-    from: "    const RANK_H = crew.isPet ? 0 : 32;",
+    from: "    const RANK_H = crew.isPet || crew.isRobot ? 0 : 32;     // a robot wears no rank (update285)",
     to:   "    const RANK_H = 0;",
   },
   {
@@ -11937,8 +11937,8 @@ const BREAKS = [
   {
     name: "#154 no skills on the cards staying home",
     file: F('basescreen.js'),
-    from: "        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, skillStrip: true, reserve: z.cmd ? 0 : ARM_BOX.w + 4 });",
-    to: "        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, reserve: z.cmd ? 0 : ARM_BOX.w + 4 });",
+    from: "        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, skillStrip: true, reserve: z.cmd ? KIT_ROOM : ARM_BOX.w + 4 });",
+    to: "        { w: z.w, h: z.h, commander: z.cmd, hint: z.cmd ? 'click: in the chair' : null, reserve: z.cmd ? KIT_ROOM : ARM_BOX.w + 4 });",
   },
   {
     name: "#154 no skills on the cards on deck",
@@ -18652,8 +18652,8 @@ const BREAKS = [
   {
     name: "#250 the fraction of her slide not drawn",
     file: F('game.js'),
-    from: "        ctx.save(); ctx.translate(_cdx, 0);\n        if (_jo != null) {",
-    to:   "        ctx.save();\n        if (_jo != null) {",
+    from: "          ctx.save(); ctx.translate(_cdx, 0);\n          if (_jo != null) {",
+    to:   "          ctx.save();\n          if (_jo != null) {",
   },
   {
     name: "#250 no draw offset",
@@ -19247,8 +19247,8 @@ const BREAKS = [
   {
     name: "#260 the card keeps quiet about his build",
     file: F('renderer.js'),
-    from: "      const fullRank = `${F.rank} \u00b7 ${F.lvl} \u00b7 ${F.corp}${bld !== 'average' ? ` \u00b7 ${bld.toUpperCase()}` : ''}`;",
-    to:   "      const fullRank = `${F.rank} \u00b7 ${F.lvl} \u00b7 ${F.corp}`;",
+    from: "      const fullRank = rec?.isRobot ? `ROBOT \u00b7 ${F.corp}` : `${F.rank} \u00b7 ${F.lvl} \u00b7 ${F.corp}${bld !== 'average' ? ` \u00b7 ${bld.toUpperCase()}` : ''}`;",
+    to:   "      const fullRank = rec?.isRobot ? `ROBOT \u00b7 ${F.corp}` : `${F.rank} \u00b7 ${F.lvl} \u00b7 ${F.corp}`;",
   },
   {
     name: "#261 every visit plays the mode's first song",
@@ -19727,7 +19727,7 @@ const BREAKS = [
     from: "        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this._startJumpOut(); return; }",
     to:   "        if (this._burnGoneT >= this.BURN_GONE) { this._burnGoneT = 0; this.state = COMBAT_STATE.ENEMY_FLED; return; }" },
   { name: "#278 the jump-out never ends", file: F('combat.js'),
-    from: "      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this.state = COMBAT_STATE.ENEMY_FLED; }", to: "" },
+    from: "      if (this._jumpOutT >= this.JUMP_OUT) { this._jumpOutT = null; this._jumpedOut = true; this.state = COMBAT_STATE.ENEMY_FLED; }", to: "" },
   { name: "#278 the card's hair rolled on its own", file: F('crewlayers.js'),
     from: "    const hair = t.hair < 0 ? -1 : (P_FROM_DECK[t.hair] ?? pickH(P_HAIR[f.hairdo] ?? [0], seed, 21));",
     to:   "    const hair = pickH(P_HAIR[f.hairdo] ?? [0], seed, 21);" },
@@ -19801,6 +19801,29 @@ const BREAKS = [
     to:   "      ctx.fillText(`hold ${S.used}/${S.cap} · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76);" },
   { name: "#284 the starter captain's points left owed", file: F('base.js'),
     from: "      Commander.spendPoint(cap, attrs[Math.floor(rnd() * attrs.length) % attrs.length]);", to: "" },
+  { name: "#285 a robot can take the chair", file: F('commander.js'),
+    from: "    if (rec.isRobot) return false;            // a robot has no rank to bring to the chair (update285)\n", to: "" },
+  { name: "#285 a robot's card says his rank", file: F('renderer.js'),
+    from: "      rank: rec?.isRobot ? 'ROBOT' : (typeof rankName === 'function') ? rankName(lvl) : '',   // no rank for a robot (update285)",
+    to:   "      rank: (typeof rankName === 'function') ? rankName(lvl) : '',"},
+  { name: "#285 no KIT badge staying home", file: F('basescreen.js'),
+    from: "      else if (!inHand) _kitBadge(ctx, z.x + z.w - 30, z.y + 6, z.id);", to: "" },
+  { name: "#285 the KIT badge over CMDR", file: F('basescreen.js'),
+    from: "commander: true, hint: 'click: back to the mess', skillStrip: true, reserve: KIT_ROOM });",
+    to:   "commander: true, hint: 'click: back to the mess', skillStrip: true });" },
+  { name: "#285 Terra on her square pad", file: F('dockart.js'),
+    from: "  const PAD_FROM_FOOT = { terra: true, aquarius: true };", to: "  const PAD_FROM_FOOT = {};" },
+  { name: "#285 the carrier's robot counts as a crew", file: F('game.js'),
+    from: "    if (!(loadout.crew ?? []).some(cd => cd && !cd.isRobot && !cd.isPet && !cd.isPassenger)) {",
+    to:   "    if (!(loadout.crew ?? []).length) {" },
+  { name: "#285 the hangar's own stars", file: F('stationhull.js'),
+    from: "    if (typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, x, y, w, h)) return;\n", to: "" },
+  { name: "#285 her escape stops between burn and jump", file: F('combat.js'),
+    from: "    if (j != null) return Math.round(60 + 75 * j * (this.JUMP_OUT ?? 0.9) + 1500 * j * j * j);",
+    to:   "    if (j != null) return Math.round(60 + 1500 * j * j * j);" },
+  { name: "#285 she comes back after the jump", file: F('combat.js'),
+    from: "  jumpOut() { return this._jumpedOut ? 1 : this._jumpOutT == null ? null : Math.min(1, this._jumpOutT / this.JUMP_OUT); }",
+    to:   "  jumpOut() { return this._jumpOutT == null ? null : Math.min(1, this._jumpOutT / this.JUMP_OUT); }" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

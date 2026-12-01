@@ -135,7 +135,12 @@ const StationScene = (() => {
          to wygląda — w tym miejscu powinno być to wycięte i gwiazdy powinny być"): the open picture has the opening
          painted flat navy; that fill is cut out of it and the sky with its stars shows instead (`_openSky`, once a set). */
       const sky = _openSky(A, HT);
-      if (sky) ctx.drawImage(sky, dx + HT.x0 * kx, dy, (HT.x1 - HT.x0) * kx, HT.bot * ky);
+      if (sky) {
+        /* update285: the sky in it is the station's own (Renderer.drawSkyIn), the frame cut from the picture over it */
+        const ox = dx + HT.x0 * kx, ow = (HT.x1 - HT.x0) * kx, oh = HT.bot * ky;
+        if (!(typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, ox, dy, ow, oh))) { ctx.fillStyle = '#05060c'; ctx.fillRect(ox, dy, ow, oh); }
+        ctx.drawImage(sky, ox, dy, ow, oh);
+      }
       if (p < 0.999) [[HT.x0, HT.mid, -1], [HT.mid, HT.x1, 1]].forEach(([a, b, dir]) => {
         const x = dx + a * kx, w = (b - a) * kx, h = HT.bot * ky;
         ctx.save(); ctx.beginPath(); ctx.rect(x, dy, w, h); ctx.clip();
@@ -169,13 +174,10 @@ const StationScene = (() => {
       g.drawImage(A.open, HT.x0, 0, w, h, 0, 0, w, h);
       const im = g.getImageData(0, 0, w, h), d = im?.data;
       if (!d || d.length < w * h * 4) throw new Error('no pixels');
-      let seed = 1234567;
-      const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const o = (y * w + x) * 4, r = d[o], gg = d[o + 1], b = d[o + 2];
         if (r + gg + b > 75 || b < r) continue;                           // not the fill
-        const k = rnd(), st = k < 0.0035 ? 150 + 100 * rnd() : 0;
-        d[o] = st || 4; d[o + 1] = st ? st + 5 : 5; d[o + 2] = st ? Math.min(255, st + 25) : 12 + Math.round(6 * y / h);
+        d[o + 3] = 0;                                                     // cut: the station's sky shows through (update285)
       }
       g.putImageData(im, 0, 0);
     } catch (e) { c = null; }
@@ -376,6 +378,8 @@ const StationScene = (() => {
   }
   /** A band of stars (update218): the space over a hangar's roof. */
   function _sky(ctx, x, y, w, h, seed = 0) {
+    /* the station's own sky — the same stars as behind every screen (update285, Renderer.drawSkyIn) */
+    if (typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, x, y, w, h)) return;
     ctx.fillStyle = '#04050a'; ctx.fillRect(x, y, w, h);
     for (let i = 0, n = Math.round(w * h / 900); i < n; i++) {
       ctx.fillStyle = `rgba(220,230,255,${0.25 + ((i + seed) % 5) * 0.12})`;
