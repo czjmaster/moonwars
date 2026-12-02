@@ -810,6 +810,7 @@ const Commander = (() => {
     RESCUE_AT_COST: 10,   // saving people at the expense of the run
     ROBBERY:       -5,    // taking from someone who cannot stop you
     KILL_HELPLESS: -10,   // finishing what has already surrendered
+    FINISH_DOWNED:  -2,   // update287: a beaten boarder on our deck, finished where he lies
     EVACUATE:      -10,   // leaving a living crew behind (JJ: −10, not −15)
     /* A CROOK CONNED (update135, jj: "zły oszukał złego — dla niego to
        dobro, kara za to dostaje dobrą karmę; wtedy pomyśli, czy warto").

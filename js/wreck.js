@@ -43,6 +43,7 @@ const DockingGame = (() => {
     _result = null;
     _holdT = 0; _t = 0;
     _pos = 0; _dir = 1;
+    _snaps = new Map();                     // a new approach, new pictures (update287)
     // Harder further out: the band narrows and the marker moves faster.
     const sector = opts.sector ?? 1;
     _speed = 0.75 + sector * 0.12;
@@ -112,36 +113,97 @@ const DockingGame = (() => {
     return null;
   }
 
-  /** The two hulls, closed, where a fight would put them — the hulk drifting in from the right while you line
-   *  up, and up against you once the clamps bite (update234). */
+  /* ONE PICTURE OF EACH HULL (update287, jj 2.12: „event dokowania do wraków znów się zacina"): a whole ship drawn
+     every frame, scaled, turned and through a CSS filter, is the slow road — one smoothed duct picture drawn through
+     that transform stalled the browser for SECONDS (measured: 10–15 s on one frame). Each hull is drawn once, at its
+     own size, into a canvas of its own (the wreck through her filter, once) and that picture is what moves. */
+  let _snaps = new Map();
+  const SNAP_M = 160;                       // room round the modules for nacelles, thrusters and the plate
+  function _snap(s, dark) {
+    if (_snaps.has(s)) return _snaps.get(s);
+    const b = s.roomBounds();
+    const snap = { pic: null, x: b.x - SNAP_M, y: b.y - SNAP_M, w: Math.ceil(b.w + 2 * SNAP_M), h: Math.ceil(b.h + 2 * SNAP_M) };
+    const make = () => {
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      const c = document.createElement('canvas');
+      c.width = snap.w; c.height = snap.h;
+      return c.getContext ? c : null;
+    };
+    const c = make();
+    const g = c?.getContext('2d');
+    if (g) {
+      const keep = s.roofAlpha;
+      s.roofAlpha = 1;                      // closed: nobody sees inside a hull on the approach (update234)
+      g.translate(-snap.x, -snap.y);
+      try { s.draw(g); } catch (e) { /* a picture still loading: the plate the code draws */ }
+      s.roofAlpha = keep;
+      snap.pic = c;
+      /* A WRECK, NOT A SHIP (update254): darker, colder — through the filter once, not every frame */
+      if (dark && 'filter' in g) {
+        const c2 = make(), g2 = c2?.getContext('2d');
+        if (g2) { g2.filter = 'brightness(0.42) saturate(0.35) sepia(0.25)'; g2.drawImage(c, 0, 0); g2.filter = 'none'; snap.pic = c2; }
+      }
+    }
+    _snaps.set(s, snap);
+    return snap;
+  }
+
+  /** The two hulls, closed, side by side — the hulk drifting in from the right while you line up, and once the clamps
+   *  bite a docking collar runs out between them (update287, jj: „widać statki tak jakby walczyły" — they stood where
+   *  a fight would put them, half the screen apart; now she comes alongside). */
   function _drawShips(ctx) {
     const you = _opts.you, wreck = _opts.wreck;
     if (!you && !wreck) return false;
     const DRIFT = 160;
     const k = _result ? 0 : Math.max(0, 1 - _t / 2.2);
     const dx = DRIFT * (k * k);
-    /* each hull scaled into its half of the band under the panel, closed, facing the other */
-    [[you, 320, 0], [wreck, 895, dx]].forEach(([s, cx, ox]) => {
+    const ends = {};
+    /* each hull scaled into its own part of the band under the panel, closed, facing the other */
+    [[you, DOCK_X.you, 0], [wreck, DOCK_X.wreck, dx]].forEach(([s, cx, ox]) => {
       if (!s?.draw || !s.roomBounds) return;
       const b = s.roomBounds();
-      const sc = Math.min(0.9, 520 / (b.w + 140), 210 / (b.h + 90));
-      const keep = s.roofAlpha;
-      s.roofAlpha = 1;
+      const sc = Math.min(0.9, 360 / (b.w + 140), 210 / (b.h + 90));
+      const sp = _snap(s, s === wreck);
+      const y = 585 + Math.sin(_t * 0.9 + (s === wreck ? 1.7 : 0)) * 2;
+      ends[s === wreck ? 'wreck' : 'you'] = { x: cx + ox + (s === wreck ? -1 : 1) * (b.w / 2) * sc, y, h: b.h * sc };
       ctx.save();
-      ctx.translate(cx + ox, 585 + Math.sin(_t * 0.9 + (s === wreck ? 1.7 : 0)) * 2);
+      ctx.translate(cx + ox, y);
       /* A WRECK, NOT A SHIP (update254, jj 23.11, the screenshot: the derelict looked like the fighting ship of the
          title screen): she lists a little and turns slowly, darker, burnt, holed, sparking, her drives cold. */
-      if (s === wreck) ctx.rotate(-0.07 + Math.sin(_t * 0.25) * 0.015);
+      if (s === wreck) ctx.rotate(-0.04 + Math.sin(_t * 0.25) * 0.01);
       ctx.scale(sc, sc);
       ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
-      if (s === wreck && 'filter' in ctx) ctx.filter = 'brightness(0.42) saturate(0.35) sepia(0.25)';   // she is dead in the water
-      try { s.draw(ctx); } catch (e) { /* a picture still loading: no hull this frame */ }
-      if ('filter' in ctx) ctx.filter = 'none';
+      if (sp.pic) ctx.drawImage(sp.pic, sp.x, sp.y, sp.w, sp.h);
       if (s === wreck) _drawWreckDamage(ctx, b, _t);
       ctx.restore();
-      s.roofAlpha = keep;
     });
+    if (ends.you && ends.wreck) _drawCollar(ctx, ends.you, ends.wreck);
     return true;
+  }
+  /** Where each hull's middle stands under the panel (update287): close enough to dock, not a fight apart. */
+  const DOCK_X = { you: 455, wreck: 840 };
+
+  /** The docking collar: a guide light between the two hulls while you line up; once the clamps bite, the tube runs
+   *  out from our side to hers and the clamps close on her plate (update287). */
+  function _drawCollar(ctx, a, b) {
+    const y = (a.y + b.y) / 2, x0 = a.x + 4, x1 = b.x - 4;
+    if (x1 <= x0) return;
+    ctx.save();
+    if (!_result) {
+      const blink = 0.35 + 0.35 * Math.sin(_t * 6);
+      ctx.fillStyle = `rgba(255,215,128,${blink})`;
+      for (let x = x0; x < x1; x += 8) ctx.fillRect(x, y - 1, 4, 2);
+    } else {
+      const u = Math.min(1, (0.9 - Math.max(0, _holdT)) / 0.35), xe = x0 + (x1 - x0) * u;
+      ctx.fillStyle = '#2a3242'; ctx.fillRect(x0, y - 9, xe - x0, 18);
+      ctx.fillStyle = '#4a5468'; ctx.fillRect(x0, y - 9, xe - x0, 3); ctx.fillRect(x0, y + 6, xe - x0, 3);
+      ctx.fillStyle = _result === 'bad' ? '#ff5566' : '#1aff8c';
+      for (let x = x0 + 6; x < xe - 4; x += 12) ctx.fillRect(x, y - 1, 6, 2);
+      ctx.fillStyle = '#9aa6ba';
+      ctx.fillRect(x0 - 3, y - 12, 4, 24);
+      if (u >= 1) ctx.fillRect(x1 - 1, y - 12, 4, 24);
+    }
+    ctx.restore();
   }
 
   /** Burns, holes torn open to the dark, and sparks off a severed cable — over a derelict, in her own frame. */
@@ -466,6 +528,11 @@ function populateDerelict(ship, sector = 1, kind = 'spider') {
   }
   const want    = Math.min(derelictSpiderCount(sector), MAX_DERELICT_NESTS, rooms.length);
   const tough   = Math.min(3, Math.floor(sector / 2));
+  /* AND NOW AND THEN THE BROOD MOTHER (update287, pests.js BROOD): awake, on the deck of a module, hunting. */
+  if (typeof BROOD !== 'undefined' && sector >= BROOD.FROM && Math.random() < BROOD.CHANCE) {
+    const lair = rooms[rooms.length - 1];
+    ship.addPest(new Pest({ kind: 'spider', big: true, tough, roomId: lair.id, x: lair.cx }));
+  }
   /* IN THE DUCTS, LIKE EVERY OTHER SPIDER (update84). The sac hangs in
      the duct over its compartment rather than on the deck — the same
      rule as aboard your own ship, and one code path for both. */

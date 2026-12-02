@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.286';
+const GAME_VERSION = '0.287';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -152,6 +152,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      left is SectorMap.WANTED_ON_MAP. */
   let _fledWait = 0;            // seconds waited for their last shots to land (update209)
   const FLED_SHOTS_MAX = 4;
+  let _strandedSaid = false;   // update287: „her boarders are left behind” said once a fight
   let _sosFightPending = false; // this fight was started to take a scavenger's He2
   /* THE COMMANDER FLYING THIS CONTRACT (update43), or null. The very same
      object that sits in Base.commanders() — never a copy of it. */
@@ -1828,6 +1829,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _canRetreat() {
     if (_needCommander('RETREAT')) return false;
+    /* her hull is gone (update287): nothing to run from — and a jump now would leave her crates behind */
+    if (CombatManager.enemyDown) { UI.notify('Their ship is gone — clear the decks, then JUMP.', 'info'); return false; }
     if (BossManager.isActive) {
       UI.notify(`Cannot escape ${BossManager.currentPhaseDef?.label ?? 'the boss'}!`, 'alert');
       return false;
@@ -1979,7 +1982,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          body like any other now: VENT him, or BAG him for a grave
          without a name. The living ones are still not ours to order. */
       const theirDead = !c.isPlayer && !c.isPrisoner && !c.isPet && c.dead;
-      if (!c.isPlayer && !c.isPrisoner && !theirDead) return false;
+      /* …AND THEIR BEATEN (update287, jj 2.12: „dwa ciała przeciwników… drugiego nie mogę przeszukać, menu nie
+         wyskakuje"): a boarder who went DOWN on our deck is not dead yet — he was nobody's to click, and at the end of
+         the fight he went out of the airlock with the living. He has one row: FINISH. */
+      const theirDowned = !c.isPlayer && !c.isPrisoner && !c.isPet && !c.isPassenger && !c.dead && !c.dying && c.down;
+      if (!c.isPlayer && !c.isPrisoner && !theirDead && !theirDowned) return false;
       const dy = (c.dead || c.down) ? CrewMember.BODY_DROP : 0;
       return _hitsCrew(mx, my - dy, c);
     }), c => (c.dead || c.down) ? CrewMember.BODY_DROP : 0) || _foeBodyUnderCursor(mx, my);
@@ -2018,6 +2025,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      * treated, not bagged and not vented while he is alive, so the
      * menu is his one row and nothing else. */
     if (person.isPrisoner) return person.dead ? ['eject', 'bag'] : ['cell'];
+    /* ONE OF THEIRS, DOWN ON OUR DECK (update287): finish him — then he is a body like any other: search, bag, vent. */
+    if (!person.isPlayer && !person.isPet && !person.isPassenger && !person.dead && !person.dying && person.down) return ['finish'];
     /* A DEAD PASSENGER is not ours to bury on the hill (update162). */
     if (person.isPassenger && person.dead) return ['eject'];
     /* ── A MAN IN A SLAB (update77) ───────────────────────────
@@ -2339,7 +2348,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           /* THE SELECTED MAN IS THE ONE WHO GOES. */
           const doer = UI.getSelectedCrewAll().find(c => c && c.alive && c !== body)
                     || UI.getSelectedCrew();
-          const r = hit.act === 'search' ? _orderSearch(body, doer)
+          const r = hit.act === 'finish' ? _finishDowned(body)
+                  : hit.act === 'search' ? _orderSearch(body, doer)
                   : hit.act === 'feed'   ? _playerShip.feedCrew(body)
                   : hit.act === 'heal'   ? _playerShip.healCrew(body)
                   : hit.act === 'cell'   ? _playerShip.returnToCell(body)
@@ -2819,6 +2829,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           c.roomId = party.entryRoom.id;
           c.homeRoomId = party.entryRoom.id;
           c._ordered = false;
+          /* …AND STANDS THERE (update287, jj 2.12: „jak wszedłem na wrak… załoganci ruszają nogami w miejscu"): the walk of
+             the crossing ended at the hatch. Against a crew he is fighting the next frame; on a hulk there is nobody, and he
+             stood in the first room walking on the spot until he was sent somewhere. */
+          if (!(c._waypoints?.length)) c._setAnim?.('idle');
           party.toShip.addCrew(c, true);   // keep them in the breached room
         }
       }
@@ -3119,6 +3133,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _overBody(doer, body) {
     return !!(doer && body && doer.alive && doer.roomId === body.roomId && Math.abs(doer.x - body.x) <= SEARCH_REACH);
   }
+  /** FINISH a beaten boarder (update287): one of ours in his compartment does it; it is a helpless man killed, so it
+   *  costs the commander FINISH_DOWNED karma. He falls and is a body — searchable, baggable, ventable. */
+  function _finishDowned(body) {
+    const why = _playerShip?.menuRefusal(body, 'finish');
+    if (why) return { ok: false, message: `FINISH — ${why}.` };
+    body.killOutright?.();
+    const d = (typeof Commander !== 'undefined') ? (Commander.KARMA?.FINISH_DOWNED ?? -2) : 0;
+    if (_commander && d && Commander.shift) Commander.shift(_commander, d);
+    return { ok: true, message: `${body.name} is finished.${d ? ` Karma ${d}.` : ''} His body can be searched.` };
+  }
+
   function _orderSearch(body, doer) {
     const why = _playerShip?.menuRefusal(body, 'search');
     if (why) return { ok: false, message: `SEARCH — ${why}.` };
@@ -3790,6 +3815,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* …AND A MAN STILL FALLING IS A BODY IN A MOMENT (update253, jj 22.11: „ciał znów przeciwnik po abordażu nie
        zostawił"): the last boarder killed ends the fight while his fall is still playing — he was thrown out with the
        living and left no body. Only the standing go out of the airlock. */
+    /* …AND A MAN ALREADY DOWN DIES OF IT WHERE HE LIES (update287, jj 2.12: the second body „zniknęło" when the fight
+       ended — a beaten boarder is not thrown out with the standing; he is a body to search). */
+    _playerShip.crew.filter(c => !c.isPlayer && !c.isPrisoner && !c.isPet && !c.dead && !c.dying && c.down)
+      .forEach(c => c.killOutright?.());
     const intruders = _playerShip.crew.filter(c => !c.isPlayer && !c.dead && !c.dying);
     if (!intruders.length) return;
     const alive = intruders.length;
@@ -5011,6 +5040,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       return;
     }
     if (CombatManager.isEnemyFled()) {
+      /* HER BOARDERS ARE LEFT BEHIND (update287, jj 2.12: the fight went on with their men on our deck, and when they
+         were beaten we were thrown onto the map): she jumped without them — the screen stays until our decks are
+         clear, then we fly on. */
+      if (CombatManager.intrudersAboard?.()) {
+        if (!_strandedSaid) { _strandedSaid = true; UI.notify('Their ship has jumped — her boarders are left behind on our deck. Clear them out!', 'alert'); }
+        return;
+      }
       /* their last shots land first (update209): the fight ends when nothing of theirs is in the air,
          or after FLED_SHOTS_MAX seconds whatever happens */
       _fledWait = (_fledWait ?? 0) + (dt ?? 0);
@@ -9437,7 +9473,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _surrenderAsked = false;
     _enemySealed    = false;
     _derelictOffered = false;
-    _boardingParty = null; _enemyParty = null; _counterBoarded = false;
+    _boardingParty = null; _enemyParty = null; _counterBoarded = false; _strandedSaid = false;
     _setSalvage(null); _leaveWarnT = 0;
     _playerShip.reactor.penalty = nebula ? 2 : 0;
     _enemyShip.reactor.penalty  = nebula ? 2 : 0;

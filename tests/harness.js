@@ -304,7 +304,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, state: () 
      '_openWeaponLocker', '_queueWeaponLocker', '_syncAmmo', '_addMissiles',
      '_openPackScreen', '_openCpuBoard', '_awardChip', '_bossJustBeaten',
      '_payBossChip',
-     '_recoverBoarders',
+     '_recoverBoarders', '_finishDowned',
      '_saveStations', '_returnToStations', '_updateStation', '_saveShip', '_continueRun',
      '_creditCrew',
      '_crewUnderCursor', '_crewMouseUpdate',
@@ -395,6 +395,8 @@ function loadEngine({ stopBefore, realStart = false } = {}) {
   if (sandbox.PATROL) sandbox.PATROL.on = false;   // the Lunar Patrol near a sector's end (update231): her own tests switch her on
   if (sandbox.BaseScreen?.HANGAR_EXTRAS) sandbox.BaseScreen.HANGAR_EXTRAS.on = true;   // the hangar's building links and SELL (update253: off in the game; the old suites keep them)
   if (sandbox.SECTOR_GATE) sandbox.SECTOR_GATE.on = false;   // one contract length at a time (update253): its own tests switch it on
+  if (sandbox.Ship?.WRECK_SEARCH) sandbox.Ship.WRECK_SEARCH.on = false;   // a wreck's room searched over seconds (update287): its own tests switch it on
+  if (sandbox.BROOD) sandbox.BROOD.CHANCE = 0;   // the brood mother (update287): its own tests put her aboard
   if (sandbox.Ship) { sandbox.Ship._cacheVentsReal = sandbox.Ship.cacheVents; sandbox.Ship.cacheVents = () => false; }
   return sandbox;
 }

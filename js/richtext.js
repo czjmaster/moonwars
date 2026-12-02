@@ -65,6 +65,21 @@ const RichText = (() => {
     knowledge: { col: '#b98cff', icon: 'knowledge', words: ['knowledge'] },
     xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
     cargo:   { col: '#d8b47a', icon: 'cargo',   words: ['cargo'] },
+    /* THE MODULES, WITH THEIR OWN BADGES (update287, jj 2.12: „info o upgrade — ikonka danego modułu"): `sprite` is the
+       module's icon (SYSTEM_DEFS[type].icon, a drawn file), not a stat silhouette. Shields keep the shield above. */
+    mod_reactor:    { col: '#8fd4ff', sprite: 'icon_reactor',    words: ['Reactor'] },
+    mod_weapons:    { col: '#8fd4ff', sprite: 'icon_weapons',    words: ['Weapons'] },
+    mod_shields:    { col: '#8fd4ff', sprite: 'icon_shields',    words: [] },            // the word „shields” is the stat's
+    mod_oxygen:     { col: '#8fd4ff', sprite: 'icon_oxygen',     words: ['oxygen plant', 'life support'] },
+    mod_engines:    { col: '#8fd4ff', sprite: 'icon_engines',    words: ['Engines', 'drive'] },
+    mod_cloaking:   { col: '#8fd4ff', sprite: 'icon_cloaking',   words: ['Cloak', 'cloaking'] },
+    mod_autorepair: { col: '#8fd4ff', sprite: 'icon_autorepair', words: ['Repair Bay'] },
+    mod_carbonite:  { col: '#8fd4ff', sprite: 'icon_carbonite',  words: ['Carbonite'] },
+    mod_medbay:     { col: '#8fd4ff', sprite: 'icon_medbay',     words: ['Medbay', 'med bay'] },
+    mod_piloting:   { col: '#8fd4ff', sprite: 'icon_piloting',   words: ['Cockpit', 'helm'] },
+    mod_tractor:    { col: '#8fd4ff', sprite: 'icon_tractor',    words: ['Tractor'] },
+    mod_hangar:     { col: '#8fd4ff', sprite: 'icon_hangar',     words: ['Hangar'] },
+    mod_artillery:  { col: '#8fd4ff', sprite: 'icon_artillery',  words: ['Artillery'] },
     /* the five rarities (crewarms.js RARITY, cargo.js FOOD_RARITY_COL) */
     metal:   { col: '#9aa3ad', words: ['Metal'] },
     jadeite: { col: '#3fd08a', words: ['Jadeite'] },
@@ -108,7 +123,7 @@ const RichText = (() => {
         const key = c >= 0 ? inner.slice(0, c) : inner;
         if (TERMS[key]) {
           flush();
-          if (TERMS[key].icon) out.push({ icon: TERMS[key].icon, col: TERMS[key].col });
+          if (TERMS[key].icon || TERMS[key].sprite) out.push({ icon: TERMS[key].icon ?? null, sprite: TERMS[key].sprite ?? null, col: TERMS[key].col });
           if (c >= 0) out.push({ t: inner.slice(c + 1), col: TERMS[key].col });
           i = j;
           continue;
@@ -134,7 +149,7 @@ const RichText = (() => {
   }
   function auto(text) {
     const s = String(text ?? '');
-    if (/\{[a-z0-9]+[:}]|\[[+\-!*~/.]\]/.test(s)) return s;       // marked already
+    if (/\{[a-z0-9_]+[:}]|\[[+\-!*~/.]\]/.test(s)) return s;       // marked already (update287: mod_ keys)
     if (!_autoRe) _buildAuto();
     return s.replace(_autoRe, (m, num, word, off) => {
       if (num) {
@@ -144,6 +159,7 @@ const RichText = (() => {
       }
       const k = _autoKey.get(word.toLowerCase());
       if (!k) return m;
+      if (k === 'fire' && /\b(cease|open|hold|return|under|friendly)[\s-]+$/i.test(s.slice(Math.max(0, off - 12), off))) return m;   // an order (update287)
       if (k === 'metal' || k === 'jadeite' || k === 'silver' || k === 'gold' || k === 'helium') {
         /* a rarity only as a Capitalised word ("Gold"), not every "gold" in a sentence */
         return word[0] === word[0].toUpperCase() ? `{${k}:${word}}` : m;
@@ -168,23 +184,57 @@ const RichText = (() => {
       }
       const k = _autoKey.get(word.toLowerCase());
       if (!k) continue;
+      /* „cease fire", „open fire": an order, not a blaze (update287 — the surrender line drew a flame in it) */
+      if (k === 'fire' && /\b(cease|open|hold|return|under|friendly)[\s-]+$/i.test(s.slice(Math.max(0, off - 12), off))) continue;
       if (['metal', 'jadeite', 'silver', 'gold', 'helium'].includes(k) && word[0] !== word[0].toUpperCase()) continue;
-      out.push({ from: off, to: off + all.length, col: TERMS[k].col });
+      out.push({ from: off, to: off + all.length, col: TERMS[k].col, key: k, icon: TERMS[k].icon ?? null, sprite: TERMS[k].sprite ?? null });   // key, icon, sprite: update287
     }
     return out;
   }
 
   /** One PLAIN line in the font already set, the `spans` in their colours and the rest in `base` (update277: the
    *  notices, the log — text wrapped by its own code, which must keep its width). Returns the width drawn. */
-  function drawPlain(ctx, text, x, y, base) {
+  function drawPlain(ctx, text, x, y, base, opts = null) {
     const s = String(text ?? ''), sp = spans(s);
     const align = ctx.textAlign; ctx.textAlign = 'left';
     let cx = x, i = 0;
     const put = (t, col) => { if (!t) return; ctx.fillStyle = col; ctx.fillText(t, cx, y); cx += ctx.measureText(t).width; };
-    for (const p of sp) { put(s.slice(i, p.from), base); put(s.slice(p.from, p.to), p.col); i = p.to; }
+    /* …AND ITS ICON IN FRONT OF IT (update287, jj 2.12: „wszędzie ikonki informacyjne"): `opts.icons` with the font's
+       size — the notices and the log. Measure such a line with `plainWidth` so it wraps where it is drawn. */
+    const sz = opts?.icons ? (opts.size ?? 12) : 0;
+    for (const p of sp) {
+      put(s.slice(i, p.from), base);
+      if (sz && (p.icon || p.sprite)) {
+        drawIcon(ctx, p, cx + 1, y - sz + 2, sz);
+        cx += iconAdvance(sz);
+      }
+      put(s.slice(p.from, p.to), p.col); i = p.to;
+    }
     put(s.slice(i), base);
     ctx.textAlign = align;
     return cx - x;
+  }
+  /** An icon of a term (update287): a stat silhouette in its colour (`icon`), or a module's own badge (`sprite`). */
+  function drawIcon(ctx, it, x, y, size) {
+    if (it?.sprite && typeof Assets !== 'undefined' && Assets.has?.(it.sprite)) {
+      const img = Assets.get(it.sprite);
+      if (img) {
+        const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, x, y, size, size);
+        ctx.imageSmoothingEnabled = sm;
+        return true;
+      }
+    }
+    if (it?.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, it.icon, x, y, size, it.col); return true; }
+    return false;
+  }
+  /** How far an icon in front of a word moves the text on, for a font of `size` (update287). */
+  function iconAdvance(size) { return Math.round(size * 1.2); }
+  /** The width `drawPlain` will take for this line — with its icons when `opts.icons` (update287). */
+  function plainWidth(ctx, text, opts = null) {
+    const s = String(text ?? ''), w = ctx.measureText(s).width;
+    if (!opts?.icons) return w;
+    return w + spans(s).filter(p => p.icon || p.sprite).length * iconAdvance(opts.size ?? 12);
   }
 
   /* ── layout: runs → lines of placed pieces, wrapped at maxW ── */
@@ -199,9 +249,9 @@ const RichText = (() => {
     ctx.save();
     for (const r of runs) {
       if (r.br) { newLine(r.br === 2 ? Math.round(lh * 0.45) : 0); continue; }
-      if (r.icon) {
+      if (r.icon || r.sprite) {
         if (x + ICON > maxW && x > 0) newLine();
-        line.items.push({ icon: r.icon, col: r.col, x, w: ICON });
+        line.items.push({ icon: r.icon ?? null, sprite: r.sprite ?? null, col: r.col, x, w: ICON });
         x += ICON + ICON_GAP; line.w = x; continue;
       }
       ctx.font = FONT(size, r.italic || opts.italic, opts.bold);
@@ -231,8 +281,8 @@ const RichText = (() => {
       yy += ln.gap;
       const base = yy + L.size;
       for (const it of ln.items) {
-        if (it.icon) {
-          if (typeof Renderer !== 'undefined' && Renderer.drawStatIcon) Renderer.drawStatIcon(ctx, it.icon, x + it.x, base - L.size + 1, L.size, it.col);
+        if (it.icon || it.sprite) {
+          drawIcon(ctx, it, x + it.x, base - L.size + 1, L.size);
           continue;
         }
         ctx.font = FONT(L.size, it.italic, L.bold);
@@ -322,7 +372,7 @@ const RichText = (() => {
   const locked = () => _lock?.key ?? null;
   const unlock = () => { _lock = null; };
 
-  return { COL, TERMS, parse, auto, spans, drawPlain, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
+  return { COL, TERMS, parse, auto, spans, drawPlain, plainWidth, iconAdvance, drawIcon, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
 })();
 
 if (typeof window !== 'undefined') window.RichText = RichText;

@@ -77,7 +77,10 @@ function capture(ctx, fn) {
      before it on the same line ended */
   ctx.fillText = (t, x, y) => {
     const w = ctx.measureText ? ctx.measureText(String(t)).width : 0, last = text[text.length - 1];
-    if (last && last.y === y && last._end != null && Math.abs(last._end - x) < 0.6 && ctx.textAlign !== 'right' && ctx.textAlign !== 'center') {
+    /* …and across an icon in front of a word (update287: the notices draw one — RichText.iconAdvance of their font) */
+    const gap = last && last._end != null ? x - last._end : null;
+    const joins = gap != null && [0, 13, 14].some(g => Math.abs(gap - g) < 0.6);
+    if (last && last.y === y && joins && ctx.textAlign !== 'right' && ctx.textAlign !== 'center') {
       last.t += String(t); last._end = x + w; return;
     }
     text.push({ t: String(t), x, y, _end: x + w });

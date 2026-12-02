@@ -1544,7 +1544,7 @@ const Renderer = (() => {
        the longer word runs off the end of its own button. */
     const LABEL = { treat: 'TREAT', eject: 'EJECT', bag: 'BAG', feed: 'FEED',
                     cell: 'CELL', freeze: 'FREEZE', thaw: 'THAW', medkit: 'MEDKIT',
-                    heal: 'HEAL', search: 'SEARCH', board: 'BOARD', fout: 'OUT' };   // the fighter's two (update263)
+                    heal: 'HEAL', search: 'SEARCH', board: 'BOARD', fout: 'OUT', finish: 'FINISH' };   // the fighter's two (update263); a beaten boarder (update287)
     /* HEAL blue, FEED green when they are live (update104, jj): the two
        sat side by side, FEED grey like a dead button and HEAL the same
        green as TREAT. */
@@ -1554,7 +1554,7 @@ const Renderer = (() => {
                     heal: '#4db8ff',
                     /* SEARCH had no colour and drew in whatever was left in the brush — the
                        dark of a dead button (update208, jj: "napis był jakby nieaktywny, ciemny") */
-                    search: '#ffd780', board: '#1aff8c', fout: '#ffb020' };
+                    search: '#ffd780', board: '#1aff8c', fout: '#ffb020', finish: '#ff5566' };
     ctx.textAlign = 'left';
     R.items.forEach(it => {
       const why = refusal ? refusal(it.act) : null;

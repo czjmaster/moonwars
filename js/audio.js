@@ -693,7 +693,7 @@ const Audio = (() => {
       bass:  { voice: 'pulse', pattern: [[0, 2, 0], [2, 2, 0], [4, 2, 12], [6, 2, 0], [8, 2, 0], [10, 2, 0], [12, 2, 12], [14, 2, 7]], cutoff: [700, 900, 1300] },
       drums: { kick:  ['x.......x.......', 'x..x....x..x....', 'x..x..x.x..x..x.'],
                snare: ['................', '....x.......x...', '....x.......x.xx'],
-               hat:   ['..x...x...x...x.', '..x...x...x...x.', 'xxxxxxxxxxxxxxxx'] },
+               hat:   ['..x...x...x...x.', '..x...x...x...x.', 'x.xxx.x.x.xxx.x.'] },
       lead:  { voice: 'saw', oct: 12, span: 15, density: 0.75, rhythms: ['drive', 'call', 'sync'], cutoff: [1800, 2400, 3200] },
       arp:   { voice: 'arp', oct: 12, rate: 1, cutoff: [1500, 2200, 3500] },
       mix: [ { pad: 0.9, bass: 0.5, drums: 0.25, lead: 0,   arp: 0 },
@@ -708,7 +708,7 @@ const Audio = (() => {
       bass:  { voice: 'pulse', pattern: [[0, 1, 0], [1, 1, 0], [2, 2, 0], [4, 1, 0], [5, 1, 0], [6, 2, 12], [8, 1, 0], [9, 1, 0], [10, 2, 0], [12, 1, 0], [13, 1, 0], [14, 2, 7]], cutoff: [600, 800, 1100] },
       drums: { kick:  ['x.....x.x.......', 'x..x..x.x..x..x.', 'x.xx..x.x.xx..x.'],
                snare: ['........x.......', '....x.......x...', '....x.......x.xx'],
-               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx'],
+               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.'],
                tom:   ['................', '..............x.', '..........x.x.xx'] },
       lead:  { voice: 'brass', oct: 12, span: 12, density: 0.7, rhythms: ['long', 'drive', 'whole'], cutoff: [1400, 1900, 2600] },
       arp:   { voice: 'arpSaw', oct: 12, rate: 1, cutoff: [1200, 1800, 2800] },
@@ -790,7 +790,7 @@ const Audio = (() => {
       bass:  { voice: 'sub', pattern: [[0, 3, 0], [3, 1, 12], [4, 2, 7], [8, 3, 0], [11, 1, 12], [12, 2, 7], [14, 2, 12]], cutoff: [1600, 1600, 1900] },
       drums: { kick:  ['x.......x.......', 'x.......x.x.....', 'x...x...x...x...'],
                snare: ['....x.......x...', '....x.......x...', '....x.......x..x'],
-               hat:   ['..x...x...x...x.', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx'] },
+               hat:   ['..x...x...x...x.', 'x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.'] },
       lead:  { voice: 'pluck', oct: 24, span: 14, density: 0.75, rhythms: ['call', 'sync', 'walk'], cutoff: [5000, 5000, 6000] },
       arp:   { voice: 'arp', oct: 24, rate: 2, cutoff: [3000, 3500, 4500] },
       mix: [ { pad: 0.8,  bass: 0.8, drums: 0.45, lead: 0.75, arp: 0.25 },
@@ -805,7 +805,7 @@ const Audio = (() => {
       bass:  { voice: 'pulse', pattern: [[0, 2, 0], [2, 1, 0], [3, 1, 0], [4, 2, 12], [6, 2, 0], [8, 2, 0], [10, 1, 0], [11, 1, 0], [12, 2, 12], [14, 2, 7]], cutoff: [700, 900, 1300] },
       drums: { kick:  ['x.......x.......', 'x..x....x..x....', 'x..x..x.x..x..x.'],
                snare: ['................', '....x.......x...', '....x.......x.xx'],
-               hat:   ['..x...x...x...x.', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx'],
+               hat:   ['..x...x...x...x.', 'x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.'],
                tom:   ['................', '................', '............x.x.'] },
       lead:  { voice: 'saw', oct: 12, span: 15, density: 0.75, rhythms: ['drive', 'sync', 'call'], cutoff: [1800, 2400, 3200] },
       arp:   { voice: 'arp', oct: 12, rate: 1, cutoff: [1500, 2200, 3500] },
@@ -821,7 +821,7 @@ const Audio = (() => {
       bass:  { voice: 'pulse', pattern: [[0, 2, 0], [3, 2, 0], [6, 2, 0], [8, 2, 12], [10, 2, 0], [12, 2, 7], [14, 2, 0]], cutoff: [600, 850, 1200] },
       drums: { kick:  ['x.........x.....', 'x..x......x..x..', 'x..x..x...x..x.x'],
                snare: ['................', '....x.......x...', '....x..x....x.xx'],
-               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx'],
+               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.'],
                tom:   ['................', '..............x.', '..........x.x.xx'] },
       lead:  { voice: 'brass', oct: 12, span: 12, density: 0.7, rhythms: ['long', 'drive', 'call'], cutoff: [1400, 2000, 2800] },
       arp:   { voice: 'arpSaw', oct: 12, rate: 1, cutoff: [1200, 1800, 2800] },
@@ -837,7 +837,7 @@ const Audio = (() => {
       bass:  { voice: 'pulse', pattern: [[0, 1, 0], [1, 1, 0], [2, 2, 0], [4, 1, 0], [5, 1, 0], [6, 2, 12], [8, 1, 0], [9, 1, 0], [10, 2, 0], [12, 1, 0], [13, 1, 0], [14, 2, 7]], cutoff: [600, 800, 1100] },
       drums: { kick:  ['x.....x.x.......', 'x..x..x.x..x..x.', 'x.xx..x.x.xx..x.'],
                snare: ['........x.......', '....x.......x...', '....x.......x.xx'],
-               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'xxxxxxxxxxxxxxxx'],
+               hat:   ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'x.xxx.x.x.xxx.x.'],
                tom:   ['................', '..............x.', '..........x.x.xx'] },
       lead:  { voice: 'brass', oct: 24, span: 12, density: 0.7, rhythms: ['long', 'drive', 'whole'], cutoff: [1400, 1900, 2600] },
       arp:   { voice: 'arpSaw', oct: 24, rate: 1, cutoff: [1200, 1800, 2800] },
@@ -1019,7 +1019,7 @@ const Audio = (() => {
       const row = d.drums[hit]?.[t];
       if (!row) return;
       for (let s = 0; s < 16; s++) if (row[s] === 'x') {
-        ev.push({ layer: 'drums', step: s, len: 1, hit, vel: s % 4 === 0 ? 1 : 0.75 });
+        ev.push({ layer: 'drums', step: s, len: 1, hit, vel: s % 4 === 0 ? 1 : hit === 'hat' && s % 2 ? 0.5 : 0.75 });   // the off-sixteenth hats soft (update287)
       }
     });
     // lead: this bar of the sixteen-bar phrase
@@ -1109,7 +1109,10 @@ const Audio = (() => {
         _noise({ duration: 1.3, gain: 0.11 * vel, hpFreq: 5000, attack: 0.003, release: 1.1, destination: dest, when: t });
         break;
       default:   // 'hat'
-        _noise({ duration: 0.04, gain: 0.08 * vel, hpFreq: 8000, release: 0.035, destination: dest, when: t });
+        /* A TICK, NOT A HISS (update287, jj 2.12: „muzyka w walce… takie syczenie dziwne"): the hat was 40 ms of white
+           noise above 8 kHz, and in danger the fights played one on every sixteenth — a steady „ssss" under the band.
+           Now a short band of noise (25 ms round 9.5 kHz), quieter, and danger plays them with gaps (the rows above). */
+        _noise({ duration: 0.025, gain: 0.055 * vel, filter: 'bandpass', freq: 9500, Q: 1.3, release: 0.02, destination: dest, when: t });
     }
   }
 

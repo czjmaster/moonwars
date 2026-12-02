@@ -133,13 +133,30 @@ const PEST_TUNING = {
   /** A drop is an ATTEMPT (update89 — "nie zawsze, nieraz próbują tylko
    *  ugryźć"): this share of them land, the rest miss and go back up. */
   BITE_HIT: 0.6,
-  /** Seconds a spider sits over a room before it drops on somebody. */
-  POUNCE_MIN: 6,
-  POUNCE_MAX: 14,
+  /** Seconds a spider sits over a room before it drops on somebody — sooner since update287 (jj 2.12: „pająki
+   *  częściej skaczą do ataku"; was 6–14). */
+  POUNCE_MIN: 4,
+  POUNCE_MAX: 9,
   /** How long the drop, the bite and the climb back take together. */
   POUNCE_SECONDS: 0.9,
   /** A spider cornered by the cat bites her this often. */
   BITE_BACK_EVERY: 3,
+};
+
+/* ══ THE BROOD MOTHER (update287, jj 2.12: „nieraz może być większy pająk, który chodzi po modułach — groźniejszy,
+ * silniejszy") ══ One in a wreck now and then (`CHANCE`, from sector `FROM`): a big spider that does not hide in the
+ * ducts — she walks the decks from module to module, hunting where our people are, and fights them face to face. Our
+ * men hit back with whatever they carry; she bites one of them every `BITE_EVERY` s. A Pest like the others (`big`),
+ * so her moves, her save and the cat are the ducts' code; only where she walks and how she fights are her own. */
+const BROOD = {
+  CHANCE: 0.35, FROM: 1,
+  HP: 70, HP_TOUGH: 18,
+  BITE: 10, BITE_TOUGH: 3,
+  BITE_EVERY: 1.8,
+  /** How hard our men hit her: their melee, every this many seconds each. */
+  SWING: 1.1,
+  SCALE: 1.8,
+  SPEED: 26,
 };
 
 class Pest {
@@ -147,6 +164,7 @@ class Pest {
     this.kind   = cfg.kind === 'spider' ? 'spider' : 'rat';
     this.id     = cfg.id || `pest${Utils.uid()}`;
     this.tough  = cfg.tough ?? 0;
+    this.big    = this.kind === 'spider' && !!cfg.big;      // the brood mother (update287)
     const def   = this.def;
     /* A rat's size is its LEVEL (update86); a spider's is its toughness. */
     if (this.kind === 'rat') {
@@ -157,6 +175,7 @@ class Pest {
     }
     this.maxHp  = cfg.maxHp ?? (this.kind === 'rat'
       ? RAT_TUNING.LEVELS[this.level].hp
+      : this.big ? BROOD.HP + BROOD.HP_TOUGH * this.tough
       : def.hp + def.hpPerTough * this.tough);
     this.hp     = cfg.hp ?? this.maxHp;
     /** The compartment whose duct it is in. */
@@ -197,7 +216,8 @@ class Pest {
   get def()      { return PEST_DEFS[this.kind]; }
   get label()    { return this.isRat ? RAT_TUNING.LEVELS[this.level].label : this.def.label; }
   /** How big it is drawn: a young rat is a small one. */
-  get scale()    { return this.isRat ? RAT_TUNING.LEVELS[this.level].scale : 1; }
+  get scale()    { return this.isRat ? RAT_TUNING.LEVELS[this.level].scale : this.big ? BROOD.SCALE : 1; }
+  get label2()   { return this.big ? 'Brood Mother' : this.label; }
 
   /** Grow a rat one level: the new body's hit points, the old wounds. */
   growUp() {
@@ -228,9 +248,12 @@ class Pest {
   }
 
   biteDamage() {
+    if (this.big) return BROOD.BITE + BROOD.BITE_TOUGH * this.tough;
     const d = this.def;
     return (d.bite ?? 0) + (d.bitePerTough ?? 0) * this.tough;
   }
+  /** Where she stands (update287): the brood mother on the deck of her module, every other pest in its duct. */
+  static footY(p, room) { return p?.big ? (room.floorTop ?? room.y) + (room.floorH ?? room.h) - 3 : Pest.ductFloor(room); }
 
   takeDamage(amount, source = 'unknown') {
     if (this.dead) return false;
@@ -323,6 +346,20 @@ class Pest {
       return;
     }
 
+    /* THE BROOD MOTHER WALKS THE DECK (update287): drawn on the floor of her module, big, her bar always up. */
+    if (this.big) {
+      const s = this.scale, fy = Pest.footY(this, room) - Pest.FEET * s;
+      ctx.save();
+      if (this._facing === -1) { ctx.scale(-1, 1); ctx.translate(-this.x * 2, 0); }
+      this.anim?.draw(ctx, this.x, fy, 32 * s, 32 * s);
+      ctx.restore();
+      const bw = 34, bh = 3, bx = this.x - bw / 2, by = fy - 22 * s;
+      ctx.fillStyle = 'rgba(7,8,15,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#9fff7a'; ctx.fillRect(bx, by, bw * Utils.clamp(this.hp / this.maxHp, 0, 1), bh);
+      ctx.fillStyle = '#9fff7a'; ctx.font = '8px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+      ctx.fillText('BROOD MOTHER', this.x, by - 3);
+      return;
+    }
     // Where the body is drawn: in the duct, or on the way down to a man.
     let y = floor - Pest.FEET;
     const p = this._pounce;
@@ -365,6 +402,7 @@ class Pest {
       hp: this.hp, maxHp: this.maxHp,
       roomId: this.roomId, x: this.x,
       dormant: this.dormant, revealed: this.revealed, hatchT: this.hatchT,
+      ...(this.big ? { big: true } : {}),
       ...(this.isRat ? { level: this.level, fullness: this.fullness, metab: this.metab } : {}),
     };
   }
@@ -405,5 +443,6 @@ if (typeof window !== 'undefined') {
   window.Pest        = Pest;
   window.PEST_DEFS   = PEST_DEFS;
   window.PEST_TUNING = PEST_TUNING;
+  window.BROOD       = BROOD;
   window.RAT_TUNING  = RAT_TUNING;
 }

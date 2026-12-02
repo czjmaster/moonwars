@@ -83,12 +83,12 @@ const EventView = (() => {
 
   /** Word-wrap the WHOLE text up front, so lines never jump while it
    *  types. Returns [{ from, to }] index ranges into the text. */
-  function wrap(text, width, measure) {
+  function wrap(text, width, measure, extra = null) {
     const lines = [];
     let from = 0, lastSpace = -1, i = 0;
     while (i < text.length) {
       if (text[i] === ' ') lastSpace = i;
-      if (measure(text.slice(from, i + 1)) > width && i > from) {
+      if (measure(text.slice(from, i + 1)) + (extra ? extra(from, i + 1) : 0) > width && i > from) {
         const cut = lastSpace > from ? lastSpace : i;
         lines.push({ from, to: cut });
         from = text[cut] === ' ' ? cut + 1 : cut;
@@ -188,6 +188,20 @@ const EventView = (() => {
     return ((t + phase) % period) < 0.12;
   }
 
+  /* THE THINGS IT NAMES, WITH THEIR ICONS (update287, jj 2.12: „jak jest info o poddaniu się, to tam też ikonki powinny
+     być — He2, CC, air; wszędzie ikonki informacyjne, jeżeli coś mówi o jakiejś rzeczy"): every word RichText knows
+     (He2, CC, air, hull, fuel, knowledge…) gets its icon in front of it as it types out. index → { icon, col }. */
+  const ICON_W = 16;
+  function _iconsOf(v) {
+    if (!v) return new Map();
+    if (v.icons) return v.icons;
+    v.icons = new Map();
+    if (typeof RichText !== 'undefined' && RichText.spans) {
+      RichText.spans(v.text ?? '').forEach(sp => { if (sp.icon || sp.sprite) v.icons.set(sp.from, { icon: sp.icon, sprite: sp.sprite, col: sp.col }); });
+    }
+    return v.icons;
+  }
+
   /* ── LAYOUT ───────────────────────────────────────────── */
 
   function layout(ev, W, H, measure) {
@@ -196,7 +210,10 @@ const EventView = (() => {
     const x = Math.round(W / 2 - PANEL_W / 2);
     const tx = x + 24 + (us ? COL_W + 16 : 0);
     const tr = x + PANEL_W - 24 - (them ? COL_W + 16 : 0);
-    const lines = wrap(v?.text ?? '', tr - tx - 24, measure);
+    const icons = _iconsOf(v);
+    const lines = wrap(v?.text ?? '', tr - tx - 24, measure, icons.size ? (a, b) => {
+      let n = 0; icons.forEach((_, k) => { if (k >= a && k < b) n++; }); return n * ICON_W;
+    } : null);
     const textH = Math.max(1, lines.length) * LINE_H + 28;
     const bodyH = Math.max(us || them ? 172 : 0, textH);
     const n = ev?.choices?.length ?? 0;
@@ -229,7 +246,12 @@ const EventView = (() => {
     else if (neg && !saysCC) out.push(`[-]{cc:\u2212${-neg[1]}${neg[0] !== neg[1] ? '–' + -neg[0] : ''} CC}[/]`);
     if (r.combat) out.push('[!]{fight:a fight}[/]');
     if (r.dockWreck) out.push(`[*]dock ${r.seconds ?? ''} s[/]` + (r.hazard ? ' [-]{fire:venting}[/]' : ''));
-    if (r.system_upgrade) out.push(`[+]+1 level: ${(typeof SYSTEM_DEFS !== 'undefined' && SYSTEM_DEFS[r.system_upgrade]?.label) || r.system_upgrade}[/]`);
+    /* the module's own badge in front of its name (update287) */
+    if (r.system_upgrade) {
+      const lbl = (typeof SYSTEM_DEFS !== 'undefined' && SYSTEM_DEFS[r.system_upgrade]?.label) || r.system_upgrade;
+      out.push(typeof RichText !== 'undefined' && RichText.TERMS['mod_' + r.system_upgrade]
+        ? `[+]+1 level: [/]{mod_${r.system_upgrade}:${lbl}}` : `[+]+1 level: ${lbl}[/]`);
+    }
     if (r.risk === 'crew_damage') out.push('[!]{hp:someone may get hurt}[/]');
     if (r.system_damage) out.push('[!]{repair:a module may break}[/]');
     if (r.crew) out.push('[+]+1 crew[/]');
@@ -406,8 +428,14 @@ const EventView = (() => {
       while (i < end) {
         const who = v.own[i], ci = colAt(i);
         let j = i;
-        while (j < end && v.own[j] === who && colAt(j) === ci) j++;
+        const IC = _iconsOf(v);
+        while (j < end && v.own[j] === who && colAt(j) === ci && !(j > i && IC.has(j))) j++;   // a run ends where an icon goes
         const run = v.text.slice(i, j);
+        const ic = IC.get(i);
+        if (ic) {
+          if (typeof RichText !== 'undefined' && RichText.drawIcon) RichText.drawIcon(ctx, ic, lx + 1, ly - 12, 13);
+          lx += ICON_W;
+        }
         ctx.fillStyle = ci ?? (who === 'them' ? COL.speech : COL.text);
         ctx.fillText(run, lx, ly);
         lx += ctx.measureText(run).width;

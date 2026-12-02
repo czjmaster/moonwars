@@ -119,7 +119,7 @@ const UI = (() => {
     ctx.font = '11px Share Tech Mono, monospace';
     let need = PAD * 2;
     for (let i = _log.length - 1; i >= 0; i--) {
-      const h = _wrapNotif(ctx, _log[i].message, R.w - PAD * 2 - 8).length * LINE + 4;
+      const h = _wrapNotif(ctx, _log[i].message, R.w - PAD * 2 - 8, LOG_ICONS).length * LINE + 4;
       if (need + h > R.h) { need = R.h; break; }
       need += h;
     }
@@ -157,7 +157,7 @@ const UI = (() => {
     let y = R.y + R.h - PAD;
     for (let i = _log.length - 1; i >= 0; i--) {
       const e = _log[i];
-      const lines = _wrapNotif(ctx, e.message, R.w - PAD * 2 - 8);
+      const lines = _wrapNotif(ctx, e.message, R.w - PAD * 2 - 8, LOG_ICONS);
       const h = lines.length * LINE;
       if (y - h < R.y + PAD) break;
       const top = y - h;
@@ -170,7 +170,7 @@ const UI = (() => {
       const base = e.fresh > 0 ? '#e6f0ff' : '#9fb3cc';
       ctx.fillStyle = base;
       lines.forEach((ln, k) => (typeof RichText !== 'undefined')                       // update277: in colour
-        ? RichText.drawPlain(ctx, ln, R.x + PAD + 5, top + 10 + k * LINE, base)
+        ? RichText.drawPlain(ctx, ln, R.x + PAD + 5, top + 10 + k * LINE, base, LOG_ICONS)
         : ctx.fillText(ln, R.x + PAD + 5, top + 10 + k * LINE));
       y = top - 4;
     }
@@ -203,7 +203,7 @@ const UI = (() => {
     ctx.globalAlpha = Utils.clamp(alpha, 0, 1);
     ctx.font = '12px Share Tech Mono, monospace';
     const more = _notifs.length - 1;
-    let lines = _wrapNotif(ctx, String(n.message ?? ''), B.w - PAD - 14 - (more ? 22 : 0));
+    let lines = _wrapNotif(ctx, String(n.message ?? ''), B.w - PAD - 14 - (more ? 22 : 0), NOTIF_ICONS);
     if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = lines[1].replace(/.?.?$/, '…'); }
     ctx.fillStyle = 'rgba(13,17,32,0.96)';
     ctx.beginPath(); ctx.roundRect(B.x, B.y, B.w, B.h, 4); ctx.fill();
@@ -216,7 +216,7 @@ const UI = (() => {
     const y0 = lines.length > 1 ? B.y + 17 : B.y + 25;
     /* the words that matter in colour (update277, C18): the same spans as every description */
     lines.forEach((ln, li) => (typeof RichText !== 'undefined')
-      ? RichText.drawPlain(ctx, ln, B.x + PAD, y0 + li * LINE, '#c8d8f0')
+      ? RichText.drawPlain(ctx, ln, B.x + PAD, y0 + li * LINE, '#c8d8f0', NOTIF_ICONS)
       : ctx.fillText(ln, B.x + PAD, y0 + li * LINE));
     if (more) {
       ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'right';
@@ -233,14 +233,18 @@ const UI = (() => {
    * it bleed out of the panel. Capped at four lines: a notice is a
    * glance, not a document.
    */
-  function _wrapNotif(ctx, text, maxW) {
+  /** The icons in front of what a notice names (update287): the toast's 12 px, the log's 11 px. */
+  const NOTIF_ICONS = { icons: true, size: 12 }, LOG_ICONS = { icons: true, size: 11 };
+  function _wrapNotif(ctx, text, maxW, icons = null) {
     const out = [];
     let line = '';
     const push = () => { if (line) { out.push(line); line = ''; } };
+    /* with the icons in front of the words they name, measured as drawn (update287) */
+    const width = (t) => (icons && typeof RichText !== 'undefined' && RichText.plainWidth) ? RichText.plainWidth(ctx, t, icons) : ctx.measureText(t).width;
     for (const word of text.split(/\s+/)) {
       if (!word) continue;
       const test = line ? line + ' ' + word : word;
-      if (ctx.measureText(test).width <= maxW) { line = test; continue; }
+      if (width(test) <= maxW) { line = test; continue; }
       push();
       // A single word too wide for the box: chop it.
       let w = word;

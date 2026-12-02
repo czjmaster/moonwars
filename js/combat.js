@@ -167,6 +167,7 @@ class Combat {
     this.JUMP_OUT           = 0.9;    // update278: s of her jumping out — the hull streaks away and is gone
     this._jumpOutT          = null;
     this._jumpedOut         = false;  // update285: she is through — drawn no more
+    this._boomOffset        = null;   // update287: shot down as she jumped — where she was drawn
     this._escapeNotice      = false; // one-shot flag for the game layer
     /* The wreckage of the LAST fight is not this one's (update93b). */
     this.salvage            = null;
@@ -193,7 +194,7 @@ class Combat {
   }
 
   end() {
-    this._jumpOutT = null; this._burnGoneT = 0; this._jumpedOut = false;   // update278, 285
+    this._jumpOutT = null; this._burnGoneT = 0; this._jumpedOut = false; this._boomOffset = null;   // update278, 285, 287
     if (typeof Finish !== 'undefined') Finish.end();     // update182
     if (typeof Patrol !== 'undefined') Patrol.end();     // update231
     if (this.playerShip) this.playerShip.inspectors = null;
@@ -265,6 +266,7 @@ class Combat {
 
   initiateRetreat(fuelCost = 1) {
     if (this.state !== COMBAT_STATE.ACTIVE) return false;
+    if (this.enemyDown) return false;      // her hull is gone: nothing to run from (update287)
     this.state         = COMBAT_STATE.RETREATING;
     this._retreatTimer = 0;
     this._retreatTimer = 0;
@@ -278,6 +280,16 @@ class Combat {
     if (this.state === COMBAT_STATE.IDLE) return;
     /* SHE IS JUMPING OUT (update278): the last JUMP_OUT seconds of her escape — nothing
        of the fight runs on her any more; the shots in the air still fly. */
+    /* …UNLESS SHE IS SHOT DOWN AS SHE GOES (update287, jj 2.12: „zniszczyłem statek przeciwnika… przeniosło mnie na
+       mapę… wrak i skrzynki zniknęły"): a shot already in the air that takes her hull in those seconds kills her —
+       she does not get away with it. The jump is called off and the fight below sees her die: the wreckage, the
+       crates, and the decks to clear of her boarders. Where she was drawn is kept for the blast. */
+    if (this._jumpOutT != null && this.state === COMBAT_STATE.ACTIVE && this.enemyShip &&
+        (this.enemyShip.hull <= 0 || this.enemyShip.destroyed) && !this.enemyShip.doomed) {
+      this._boomOffset = this.escapeOffset();
+      this._jumpOutT = null;
+      this.enemyShip.fullBurn = false;
+    }
     if (this._jumpOutT != null && this.state === COMBAT_STATE.ACTIVE) {
       this._jumpOutT += dt;
       this._updateProjectiles(dt);
@@ -612,7 +624,8 @@ class Combat {
   _shipBoom(ship, scale = 2.0) {
     if (!ship) return;
     const b = ship.roomBounds?.() ?? { x: ship.worldX, y: ship.worldY, w: ship.spriteW, h: ship.spriteH };
-    const ox = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(this.chase) : 0) + (this.escapeOffset?.() ?? 0);
+    const ox = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(this.chase) : 0)
+             + (this._boomOffset ?? this.escapeOffset?.() ?? 0);         // shot down as she jumped: where she was (update287)
     const cx = b.x + b.w / 2 + ox, cy = b.y + b.h / 2;
     if (typeof PixFX !== 'undefined' && PixFX.spawn('ship_boom', cx, cy, { tag: 'boom' })) {
       if (scale > 2.5) [[-0.3, -0.25, 0.35], [0.32, 0.2, 0.6], [0, 0.3, 0.85]].forEach(([fx, fy, d]) =>
@@ -1125,7 +1138,14 @@ class Combat {
       /* WHO GOES TO A FIRE (update269): a free hand (or the shield man) first; then the man already walking to that
          very room to mend it — the fire is in his module; only then a post, and last of all a man off another job. */
       const fireRoom = roomAt(fire.x, fire.y)?.id ?? null;
-      let best = pickBest(fire.x, fire.y, 'firefight', true, false);
+      /* THE MAN IN THE ROOM TAKES IT (update287, jj 2.12: „zniszczyłem moduł… ogień, a od razu poszedł tam 2. załogant…
+         a ten, co był w module broni, stał i nic nie robił"): one of theirs already standing in the burning room — at his
+         console, idle, or mending it — puts it out himself, and mends the room after; nobody is sent across the ship. */
+      const here = (fireRoom && !enemy.roomContested?.(fireRoom)) ? enemy.crew.find(c => c.alive && !c.isPet && !c.isPrisoner &&
+          !c.isPlayer && !c.isPassenger && !c._healing && !c.carrying && !c._rescueId && c.roomId === fireRoom &&
+          !c._waypoints?.length && (c.task === TASK.IDLE || c.task === TASK.REPAIR)) : null;
+      if (here?.task === TASK.REPAIR) here._resumeRepair = here.taskTarget;
+      let best = here ?? pickBest(fire.x, fire.y, 'firefight', true, false);
       if (!best) best = enemy.crew.find(c => c.alive && !c.isPet && !c.isPrisoner && !c.isPlayer && !c._healing &&
                                              c.task === TASK.REPAIR && c.taskTarget === fireRoom) ?? null;
       if (!best) best = pickBest(fire.x, fire.y, 'firefight', true, true);
@@ -1180,6 +1200,18 @@ class Combat {
         !c.dead && !c.dying &&
         c.task === TASK.REPAIR && c.taskTarget === sys.roomId);
       if (busy) return;
+      /* ONE MAN TO A ROOM (update287, jj 2.12: „ogień i dmg, i 2 załogantów poszło do jednego przedziału"): the man at the
+         fire in this room mends it once the fire is out. A second hand comes only to a crew of three or more, for more
+         than one level of damage, with nothing else broken or burning anywhere — otherwise the others go where nobody is
+         (update262: one level, one man). */
+      const fireHand = enemy.crew.some(c => c.alive && c.task === TASK.FIRE && c.taskTarget &&
+                                            roomAt(c.taskTarget.x, c.taskTarget.y)?.id === sys.roomId);
+      if (fireHand) {
+        const hands = enemy.crew.filter(c => c.alive && !c.isPet && !c.isPrisoner && !c.isPlayer && !c.isPassenger).length;
+        const elsewhere = enemy.systems.some(o => o !== sys && o.damagedLevels > 0) ||
+                          enemy.fires.fires.some(f => !f.out && roomAt(f.x, f.y)?.id !== sys.roomId);
+        if (hands < 3 || elsewhere || sys.damagedLevels < 2) return;
+      }
       // Someone already standing in that room? They'll auto-repair it
       // (this keeps the pilot fixing his own cockpit without backup).
       /* …ONE OF THEIRS, WHO WILL MEND IT (update269). Anybody in the room counted — OUR boarder smashing their oxygen

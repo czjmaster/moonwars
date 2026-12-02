@@ -6715,6 +6715,7 @@ class Ship {
    */
   _pestDrop(sp, dt) {
     if (sp._climb) return;               // it cannot drop out of a lift shaft
+    if (sp.big) { this._broodFight(sp, dt); return; }   // she does not drop — she is already on the deck (update287)
     if (sp._pounce) {
       const P = sp._pounce;
       P.t += dt;
@@ -6742,6 +6743,35 @@ class Ship {
     if (sp._pounceT > 0) return;
     sp._pounceT = Utils.randFloat(lo, hi);
     this._startDrop(sp, Utils.pick(below));
+  }
+
+  /* THE BROOD MOTHER FIGHTS FACE TO FACE (update287): in a module with our people she bites one of them every
+     BROOD.BITE_EVERY s, and every man there hits her with what he carries (his melee, every BROOD.SWING s). They turn
+     to her and fight; when she is dead they stand down. */
+  _broodFight(sp, dt) {
+    const men = this._pestVictims(sp.roomId);
+    if (!men.length) { sp._fightT = 0; return; }
+    sp._setAnim('fight');
+    men.forEach(c => {
+      c._facing = sp.x >= c.x ? 1 : -1;
+      if (!c._waypoints?.length) c._setAnim?.('fight');
+    });
+    sp._fightT = (sp._fightT ?? 0) + dt;
+    if (sp._fightT >= BROOD.BITE_EVERY) {
+      sp._fightT = 0;
+      const victim = Utils.pick(men);
+      sp._facing = victim.x >= sp.x ? 1 : -1;
+      victim.takeDamage(sp.biteDamage(), 'spider');
+      Particles.laserHit?.(victim.x, victim.y - 10, '#9fff7a');
+      Particles.floatText?.(victim.x, victim.y - 20, `-${Math.round(sp.biteDamage())}`, '#9fff7a', 12);
+    }
+    const dmg = men.reduce((t, c) => t + (c.meleeDamage?.() ?? 8), 0) * dt / BROOD.SWING;
+    if (sp.takeDamage(dmg, 'crew')) {
+      Particles.explosion?.(sp.x, Pest.footY(sp, this.getRoomById(sp.roomId)) - 20, 0.5);
+      Particles.floatText?.(sp.x, Pest.footY(sp, this.getRoomById(sp.roomId)) - 40, 'BROOD MOTHER DEAD', '#9fff7a', 13);
+      men.forEach(c => { if (!c._waypoints?.length) c._setAnim?.('idle'); });
+      if (this.isDerelict && typeof UI !== 'undefined') UI.notify('The brood mother is dead.', 'good');
+    }
   }
 
   /** Down out of the duct onto one man. */
@@ -6787,14 +6817,33 @@ class Ship {
    * call: the hold is yours once your people have been into every
    * compartment. The spiders' part is what they do on the way round.
    */
-  searchTick() {
+  searchTick(dt = 0) {
     if (!this.isDerelict) return;
     this._searched = this._searched ?? new Set();
+    /* A ROOM TAKES TIME TO GO THROUGH (update287, jj 2.12: „przeszukanie pomieszczeń we wraku zajmuje więcej czasu"):
+       Ship.WRECK_SEARCH.SECONDS of somebody standing in it — a second man makes it half as quick again. Off
+       (`on: false`, the old suites), a room is searched the moment somebody is in it. */
+    const W = Ship.WRECK_SEARCH;
+    const timed = W.on && W.SECONDS > 0;
+    const n = new Map();
     this.crew.forEach(c => {
       if (c && c.isPlayer && c.alive && !c.isPet && c.inRoom !== false && c.roomId != null) {
-        this._searched.add(c.roomId);
+        if (!timed) this._searched.add(c.roomId);
+        else if (!this._searched.has(c.roomId)) n.set(c.roomId, (n.get(c.roomId) ?? 0) + 1);
       }
     });
+    if (!timed) return;
+    this._searchT = this._searchT ?? new Map();
+    n.forEach((k, roomId) => {
+      const t = (this._searchT.get(roomId) ?? 0) + dt * (1 + 0.5 * (k - 1));
+      if (t >= W.SECONDS) { this._searched.add(roomId); this._searchT.delete(roomId); }
+      else this._searchT.set(roomId, t);
+    });
+  }
+  /** How far the search of a room has got, 0..1 (update287). */
+  searchProgress(roomId) {
+    if (this._searched?.has(roomId)) return 1;
+    return Utils.clamp((this._searchT?.get(roomId) ?? 0) / (Ship.WRECK_SEARCH.SECONDS || 1), 0, 1);
   }
 
   /** Has somebody stood in every compartment of this hulk? */
@@ -7187,6 +7236,13 @@ class Ship {
     if (act === 'thaw')   return person?.frozen ? null : 'he is not in a slab';
     /* SEARCH A BODY (update187, jj 31.10: "dodać akcję przeszukania martwego
        ciała"): one of theirs, dead on our deck, not yet gone through. */
+    if (act === 'finish') {                                    // a beaten boarder on our deck (update287)
+      if (!person || person.dead || person.dying || !person.down) return 'he is not down';
+      if (person.isPlayer) return 'he is one of ours';
+      const ours = this.crew.some(c => c && c.isPlayer && c.alive && !c.isPet && c.roomId === person.roomId);
+      if (!ours) return 'nobody of ours is in his compartment';
+      return null;
+    }
     if (act === 'search') {
       if (!person?.dead) return 'only the dead are searched';
       if (person.isPet) return 'a cat carries nothing';
@@ -7602,7 +7658,7 @@ class Ship {
        in flight; at the dock they stop (see infectionTick). */
     const live = !this.isPreview;
     if (live) this.pestTick(dt);
-    this.searchTick();
+    this.searchTick(dt);
     if (live) this.hungerTick(dt);
     this.petTick(dt);
 
@@ -8623,9 +8679,19 @@ class Ship {
       if (this.isSearched(room.id)) return;
       ctx.fillStyle = 'rgba(0,0,0,0.38)';
       ctx.fillRect(room.x, room.floorTop, room.w, room.floorH);
-      ctx.fillStyle = 'rgba(255,200,97,0.75)';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
+      /* being gone through (update287): a bar filling and SEARCHING */
+      const k = this.searchProgress(room.id);
+      if (k > 0) {
+        const bw = Math.min(70, room.w - 20), bx = room.cx - bw / 2, by = room.floorTop + room.floorH - 14;
+        ctx.fillStyle = 'rgba(7,8,15,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+        ctx.fillStyle = '#ffc861'; ctx.fillRect(bx, by, bw * k, 3);
+        ctx.fillStyle = 'rgba(255,200,97,0.9)';
+        ctx.fillText('SEARCHING', room.cx, room.floorTop + room.floorH - 4);
+        return;
+      }
+      ctx.fillStyle = 'rgba(255,200,97,0.75)';
       ctx.fillText('UNSEARCHED', room.cx, room.floorTop + room.floorH - 4);
     });
   }
@@ -9431,6 +9497,8 @@ Ship._ventCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
 Ship.cacheVents = () => typeof document !== 'undefined' && !!document.createElement;
 /** Enemy ships fly away from you, stern first (update215); the suites before it turn it off (tests/harness.js). */
 Ship.FOE_AWAY = { on: true };
+/** A wreck's room takes this long to search (update287); `on: false` (the old suites) — the moment somebody is in it. */
+Ship.WRECK_SEARCH = { on: true, SECONDS: 5 };
 /** How often a broken module shorts out (update286): per second, per wrecked level (up to 3). */
 Ship.SPARK_RATE = 0.35;
 

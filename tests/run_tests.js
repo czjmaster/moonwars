@@ -7639,9 +7639,11 @@ section('128. Nobody treats the enemy, and nobody keeps him');
      would have proved nothing about whether anything calls it. */
   T._recoverBoarders();
   ok(!ship.crew.includes(upright), 'a surviving boarder goes out with his ship');
-  ok(!ship.crew.includes(foe),     'and so does the downed one');
+  /* update287 (jj 2.12): a boarder already DOWN is not thrown out with the standing — he dies of it where he lies and
+     stays a body, to be searched, bagged or vented */
+  ok(ship.crew.includes(foe) && (foe.dying || foe.dead), 'the downed one dies where he lies — a body, not thrown out');
   ok(ship.pests.includes(rat), 'but a moon rat is an infestation and stays in its duct');
-  ok(ship.crew.every(c => c.isPlayer), 'the roster is ours again');
+  ok(ship.crew.every(c => c.isPlayer || c.dead || c.dying), 'the living on the roster are ours again');
   ok(ship.crew.every(c => !c.carrying || ship.crew.includes(c.carrying)),
      'and nobody is left holding a body that no longer exists');
 })();
@@ -47697,7 +47699,8 @@ section('448. jj 26.11 (262): the yard pick stays, BUY on the price; no cloak in
       for (let i = 0; i < 400; i++) step();
       const sys = E.systems.find(s => s.type === 'engines'); sys.damagedLevels = 1;
       const on = new Set();
-      for (let i = 0; i < 400 && sys.damagedLevels > 0; i++) { step(); E.crew.forEach(c => { if (c.alive && c.task === 'repair' && c.taskTarget === sys.roomId) on.add(c); }); }
+      /* 900 steps (update287): a tank-leak fire in that room is now his to put out first — one man does both */
+      for (let i = 0; i < 900 && sys.damagedLevels > 0; i++) { step(); E.crew.forEach(c => { if (c.alive && c.task === 'repair' && c.taskTarget === sys.roomId) on.add(c); }); }
       worst = Math.max(worst, on.size); if (sys.damagedLevels <= 0) mended++;
       quiet(() => CombatManager.end());
     }
@@ -48639,8 +48642,8 @@ section('462. jj list C18 stage 4 (276): the event window — the words that mat
   ok(/\[\+\]\+1 crew\[\/\]/.test(H('distress_signal', 0)), 'a rescue brings a hand');
   ok(EventView.choiceHint({ label: 'Pay', result: { cost: 40 } }) === '[-]{cc:−40 CC}[/]', 'a cost the button does not say: red');
   ok(EventView.choiceHint({ label: 'Walk on', result: {} }) === '', 'nothing certain: nothing said');
-  ok(/RichText\.spans\(v\.text\)\.forEach/.test(read('js/eventview.js')) && /while \(j < end && v\.own\[j\] === who && colAt\(j\) === ci\) j\+\+;/.test(read('js/eventview.js')),
-     'the body: coloured runs, typed out letter by letter as before');
+  ok(/RichText\.spans\(v\.text\)\.forEach/.test(read('js/eventview.js')) && /while \(j < end && v\.own\[j\] === who && colAt\(j\) === ci && !\(j > i && IC\.has\(j\)\)\) j\+\+;/.test(read('js/eventview.js')),
+     'the body: coloured runs, typed out letter by letter as before (update287: a run ends where an icon goes)');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.276), 'version 0.276 (or later)');
 })();
 
@@ -48679,8 +48682,8 @@ section('463. jj list C18, the rest (277): the gun tip in the fight, the chart c
   ok(/RichText\.drawPlain\(ctx, hotLine\.line, 34, 698, '#e8f4ff'\)/.test(read('js/portview.js')) && /RichText\.layout\(ctx, RichText\.auto\(String\(t\)\)/.test(read('js/portview.js')),
      'the port: the stall line and the drydock card');
   ok(/RichText\.layout\(ctx, RichText\.auto\(t\.eff > 0 \? t\.def\.levels\[t\.eff - 1\] : t\.why\)/.test(read('js/renderer.js')), 'the Book: what a tablet does, "+7% evasion" in green');
-  ok(/RichText\.drawPlain\(ctx, ln, B\.x \+ PAD, y0 \+ li \* LINE, '#c8d8f0'\)/.test(read('js/ui.js')) && /RichText\.drawPlain\(ctx, ln, R\.x \+ PAD \+ 5, top \+ 10 \+ k \* LINE, base\)/.test(read('js/ui.js')),
-     'the notice in the header and the log: in colour, wrapped as before');
+  ok(/RichText\.drawPlain\(ctx, ln, B\.x \+ PAD, y0 \+ li \* LINE, '#c8d8f0', NOTIF_ICONS\)/.test(read('js/ui.js')) && /RichText\.drawPlain\(ctx, ln, R\.x \+ PAD \+ 5, top \+ 10 \+ k \* LINE, base, LOG_ICONS\)/.test(read('js/ui.js')),
+     'the notice in the header and the log: in colour (update287: with their icons, wrapped as drawn)');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.277), 'version 0.277 (or later)');
 })();
 
@@ -49303,7 +49306,208 @@ section('472. jj 2.12 (286): the pixel effects — hull hits (laser, ion, warhea
         ok(!PixFX.active().some(f => f.name === 'sparks'), 'a hull on the yard\'s shelf does not');
       } finally { Ship.SPARK_RATE = rate; PixFX.clear(); } }
   } finally { unload(); }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.286), 'version 0.286');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.286), 'version 0.286 or later');
+})();
+
+// ============================================================
+section('473. jj 2.12 13:15 (287): shot down as she jumps, her boarders left behind, no running from a wreck; docking that does not stall and comes alongside; boarders stand still; a beaten boarder can be finished; one man to a burning room; icons by every thing a text names; a wreck searched over seconds, quicker spiders, the brood mother; hats that tick');
+// ============================================================
+(function testUpdate287() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const fight = (sb, n = 4) => {
+    const { Ship, CombatManager: CM, Game, Save, Renderer } = sb; const T = Game.__test;
+    Renderer.init(sb.document.createElement('canvas')); Save.load(); Save.startRun();
+    const player = new Ship('frigate', true, 80, 120), enemy = new Ship('enemy_frigate', false, 850, 120);
+    [player, enemy].forEach(s => { s._allocateDefaultPower(); s.prechargeShields(); });
+    sb.makeStartingCrew().forEach(c => player.addCrew(c)); sb.makeEnemyCrew(n).forEach(c => enemy.addCrew(c));
+    player.assignStations(); enemy.assignStations();
+    T.playerShip = player; T.enemyShip = enemy; T.STATE = 'combat'; T.boardingParty = null; T.enemyParty = null;
+    CM.begin(player, enemy, 'normal'); for (let i = 0; i < 60 && !CM.isActive(); i++) CM.update(0.05);
+    return { T, CM, player, enemy };
+  };
+  const aboard = (player, enemy, k) => enemy.crew.slice(-k).map(c => { enemy.crew = enemy.crew.filter(x => x !== c); player.crew.push(c); c.x = player.rooms[0].cx; c.y = player.rooms[0].cy; c.roomId = player.rooms[0].id; return c; });
+
+  /* ── 1. SHOT DOWN AS SHE JUMPS: she dies, the wreckage stays */
+  quiet(() => {
+    const sb = loadEngine(); const { T, CM, player, enemy } = fight(sb);
+    aboard(player, enemy, 2);
+    CM._startJumpOut(); T._updateCombat(0.05);
+    enemy.hull = 0;
+    for (let k = 0; k < 40; k++) T._updateCombat(0.05);
+    ok(T.STATE === 'combat' && CM.enemyDown && CM.state !== 'enemy_fled' && !!CM.salvage, `a hull lost in her jump is a kill: the fight goes on, her crates in the void (${CM.state})`);
+    ok(CM._boomOffset != null, 'and she blew up where she was drawn');
+  });
+  /* ── 2. SHE GETS AWAY, HER BOARDERS DO NOT */
+  quiet(() => {
+    const sb = loadEngine(); const { T, CM, player, enemy } = fight(sb);
+    const left = aboard(player, enemy, 2);
+    CM._startJumpOut();
+    for (let k = 0; k < 120; k++) T._updateCombat(0.05);
+    ok(T.STATE === 'combat' && CM.isEnemyFled(), 'she jumped — but with her men on our deck the screen stays');
+    left.forEach(c => c.takeDamage(999)); left.forEach(c => c.takeDamage(999));
+    for (let k = 0; k < 200 && T.STATE === 'combat'; k++) T._updateCombat(0.05);
+    ok(T.STATE === 'map', `decks clear: we fly on (${T.STATE})`);
+  });
+  /* ── 3. NO RUNNING FROM A WRECK */
+  quiet(() => {
+    const sb = loadEngine(); const { T, CM, player, enemy } = fight(sb);
+    ok(CM.initiateRetreat(1) === true && CM.state === 'retreating', 'our drive spools');
+    enemy.hull = 0; CM.update(0.05);
+    ok(CM.state !== 'retreating' && CM.enemyDown, `her hull goes while it spools: she is down, our jump is off (${CM.state})`);
+    CM.state = 'active';                       // a fight still on (her boarders aboard), her hull gone
+    ok(CM.initiateRetreat(1) === false && CM.state === 'active', 'and with her hull gone there is nothing to run from');
+    ok(/if \(CombatManager\.enemyDown\) \{ UI\.notify\('Their ship is gone — clear the decks, then JUMP\.', 'info'\); return false; \}/.test(read('js/game.js')), 'the button says so');
+  });
+
+  /* ── 4. DOCKING: one picture of each hull, side by side, a collar */
+  {
+    const W = read('js/wreck.js');
+    ok(/const DOCK_X = \{ you: 455, wreck: 840 \};/.test(W), 'the hulk comes alongside — not half the screen away, where a fight would put her');
+    ok(/if \(sp\.pic\) ctx\.drawImage\(sp\.pic, sp\.x, sp\.y, sp\.w, sp\.h\);/.test(W) && !/try \{ s\.draw\(ctx\); \}/.test(W), 'each hull is drawn from its picture every frame, never the whole ship again');
+    ok(/g2\.filter = 'brightness\(0\.42\) saturate\(0\.35\) sepia\(0\.25\)'; g2\.drawImage\(c, 0, 0\);/.test(W), 'the wreck goes through her filter once');
+    const sb = loadEngine(); const { DockingGame, Ship, Save } = sb; Save.load(); Save.startRun();
+    const ctx = initRenderer(sb);
+    const you = quiet(() => new Ship('frigate', true, 80, 120)), wreck = quiet(() => sb.makeDerelict(1));
+    let n = 0; const real = you.draw.bind(you); you.draw = (c) => { n++; return real(c); };
+    let w = 0; const realW = wreck.draw.bind(wreck); wreck.draw = (c) => { w++; return realW(c); };
+    DockingGame.open({ sector: 1, you, wreck });
+    for (let i = 0; i < 10; i++) { DockingGame.update(0.05); DockingGame.draw(ctx); }
+    ok(n === 1 && w === 1, `ten frames, each hull drawn once — into its picture (${n}, ${w})`);
+    DockingGame.open({ sector: 1, you, wreck }); DockingGame.draw(ctx);
+    ok(n === 2, 'a new approach takes new pictures');
+  }
+
+  /* ── 5. BOARDERS LAND STANDING */
+  ok(/if \(!\(c\._waypoints\?\.length\)\) c\._setAnim\?\.\('idle'\);\s+party\.toShip\.addCrew\(c, true\);/.test(read('js/game.js')), 'a boarder in through the hatch stands — no walking on the spot in the first room');
+
+  /* ── 6. A BEATEN BOARDER */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Game, Save, CrewMember, Commander } = sb; const T = Game.__test;
+    Save.load(); Save.startRun();
+    const ship = new Ship('frigate', true, 80, 120); ship._allocateDefaultPower();
+    sb.makeStartingCrew().forEach(c => ship.addCrew(c)); ship.assignStations();
+    T.playerShip = ship; T.enemyShip = null;
+    const ours = ship.crew[0], room = ship.getRoomById(ours.roomId);
+    const foe = sb.makeEnemyCrew(1)[0]; ship.addCrew(foe, true);
+    foe.roomId = room.id; foe.x = room.cx; foe.y = room.cy; foe.hp = 1; foe.state = 'injured';
+    ok(T._menuActsFor(foe).join() === 'finish', 'a boarder down on our deck has one row: FINISH');
+    ok(T._bodyUnderCursor(foe.x, foe.y + CrewMember.BODY_DROP) === foe, 'and the cursor finds him');
+    const far = ship.rooms.find(r => !ship.crew.some(c => c.isPlayer && c.roomId === r.id));
+    if (far) { foe.roomId = far.id; ok(/nobody of ours/.test(ship.menuRefusal(foe, 'finish') ?? ''), 'nobody of ours in his compartment: refused, and says why'); foe.roomId = room.id; }
+    const cap = { id: 'c', name: 'Cap', karma: 50 }; T.commander = cap;
+    const r = T._finishDowned(foe);
+    ok(r.ok && (foe.dying || foe.dead) && cap.karma === 50 + Commander.KARMA.FINISH_DOWNED && Commander.KARMA.FINISH_DOWNED < 0, `finished: a body now, and it cost karma (${cap.karma})`);
+    const foe2 = sb.makeEnemyCrew(1)[0]; ship.addCrew(foe2, true);
+    foe2.roomId = room.id; foe2.x = room.cx; foe2.y = room.cy; foe2.hp = 1; foe2.state = 'injured';
+    T._recoverBoarders();
+    ok(ship.crew.includes(foe2) && (foe2.dying || foe2.dead), 'the fight over, a downed boarder is not thrown out with the standing — he dies where he lies, a body to search');
+  });
+
+  /* ── 7. ONE MAN TO A BURNING ROOM */
+  quiet(() => {
+    for (const n of [2, 3]) {
+      const sb = loadEngine(); const { T, enemy } = fight(sb, n);
+      for (let i = 0; i < 400; i++) T._updateCombat(0.05);
+      const room = enemy.rooms.find(r => r.system && enemy.crew.some(c => c.roomId === r.id && c.alive && c.task === 'idle'));
+      if (!room) { ok(false, 'a manned module to hit'); continue; }
+      const man = enemy.crew.find(c => c.roomId === room.id && c.alive);
+      /* the hit first: he starts mending his module — then it catches fire (jj's case: the man was busy, another came) */
+      room.system.damagedLevels = Math.min(2, room.system.level ?? 2);     // no fire from it yet
+      enemy.fires.fires.forEach(f => { f.out = true; });
+      for (let i = 0; i < 20; i++) T._updateCombat(0.05);
+      const mending = man.task === 'repair';
+      enemy.fires.start(room.id, room.cx, room.cy);
+      for (let i = 0; i < 6; i++) T._updateCombat(0.05);
+      if (!mending) ok(false, `test setup: the man in the hit module mends it (${man.task})`);
+      /* crew of 2: nobody else at all; crew of 3: nobody else at the fire (a hand for 2 levels of damage is jj's exception) */
+      const others = enemy.crew.filter(c => c !== man && c.alive && (c.task === 'fire' || (n < 3 && c.task === 'repair' && c.taskTarget === room.id)));
+      ok(man.task === 'fire' && others.length === 0, `crew of ${n}: the man in the burning module takes the fire himself; nobody is sent across (${man.task}, ${others.length})`);
+    }
+  });
+
+  /* ── 8. ICONS BY THE THINGS A TEXT NAMES */
+  {
+    const sb = loadEngine(); const { RichText, EventView, Renderer } = sb;
+    const sp = RichText.spans('They offer 32 CC, 4 L of He2 and 90 L of air. Your Medbay and the drive.');
+    const ic = (w) => sp.find(p => p.icon || p.sprite ? true : false && w);
+    ok(['cc', 'he2', 'air', 'mod_medbay', 'mod_engines'].every(k => sp.some(p => p.key === k && (p.icon || p.sprite))), 'CC, He2, air, the Medbay, the drive: each has its icon');
+    ok(!RichText.spans('"Cease fire! Hold fire."').some(p => p.key === 'fire'), '„cease fire" is an order, not a blaze');
+    ok(RichText.TERMS.mod_medbay.sprite === 'icon_medbay' && RichText.TERMS.mod_engines.sprite === 'icon_engines', 'a module\'s own badge');
+    void ic;
+    const ctx = initRenderer(sb);
+    ctx.font = '12px Share Tech Mono, monospace';
+    const line = '+30 CC and 4 L of He2';
+    ok(RichText.plainWidth(ctx, line, { icons: true, size: 12 }) === ctx.measureText(line).width + 2 * RichText.iconAdvance(12), 'a line with icons is measured with them');
+    const calls = []; const keep = Renderer.drawStatIcon; Renderer.drawStatIcon = (c, k) => calls.push(k);
+    try { RichText.drawPlain(ctx, line, 0, 20, '#fff', { icons: true, size: 12 }); RichText.drawPlain(ctx, line, 0, 40, '#fff'); } finally { Renderer.drawStatIcon = keep; }
+    ok(calls.join() === 'credits,fuel', `the notice draws them in front of the words; a plain call does not (${calls})`);
+    {
+      const { UI } = sb; const seen = []; const k2 = Renderer.drawStatIcon; Renderer.drawStatIcon = (c, k) => seen.push(k);
+      try { UI.notify('+30 CC — and 4 L of He2 aboard.', 'good'); UI.draw(ctx, {}); } finally { Renderer.drawStatIcon = k2; }
+      ok(seen.includes('credits') && seen.includes('fuel'), `the toast in the header draws them (${seen.slice(0, 6)})`);
+    }
+    const U = read('js/ui.js');
+    ok(/_wrapNotif\(ctx, String\(n\.message \?\? ''\), B\.w - PAD - 14 - \(more \? 22 : 0\), NOTIF_ICONS\)/.test(U) && /_wrapNotif\(ctx, e\.message, R\.w - PAD \* 2 - 8, LOG_ICONS\)/.test(U), 'the toast and the log wrap with their icons');
+    const E = read('js/eventview.js');
+    ok(/RichText\.drawIcon\(ctx, ic, lx \+ 1, ly - 12, 13\);\s+lx \+= ICON_W;/.test(E) && /const lines = wrap\(v\?\.text \?\? '', tr - tx - 24, measure, icons\.size/.test(E), 'the event\'s words type out with their icons, wrapped with them');
+    const hint = EventView.choiceHint({ label: 'Take the offer (30 CC)', result: { cost: 30, system_upgrade: 'engines' } });
+    ok(/\{mod_engines:Engines\}/.test(hint), `an upgrade names its module with the module's badge (${hint})`);
+    const runs = RichText.parse(hint);
+    ok(runs.some(r => r.sprite === 'icon_engines'), 'and the badge is drawn');
+  }
+
+  /* ── 9. A WRECK, ROOM BY ROOM, OVER SECONDS */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Save, CrewMember } = sb; Save.load(); Save.startRun();
+    Ship.WRECK_SEARCH.on = true;
+    try {
+      const w = sb.makeDerelict(2, 850, 120, 'enemy_frigate');
+      const put = (m, r) => { m.roomId = r.id; m.x = r.cx; m.y = w.floorWalkY(r.floor, r.cy); m._waypoints = []; };
+      const a = new CrewMember({ name: 'A', isPlayer: true }); w.addCrew(a, true);
+      const r0 = w.rooms[0]; put(a, r0);
+      let k = 0; for (; k < 400 && !w.isSearched(r0.id); k++) w.update(0.05);
+      ok(Math.abs(k * 0.05 - Ship.WRECK_SEARCH.SECONDS) < 0.2, `one man searches a room in ${Ship.WRECK_SEARCH.SECONDS} s (${(k * 0.05).toFixed(2)})`);
+      const b = new CrewMember({ name: 'B', isPlayer: true }); w.addCrew(b, true);
+      const r1 = w.rooms[1]; put(a, r1); put(b, r1);
+      for (k = 0; k < 400 && !w.isSearched(r1.id); k++) w.update(0.05);
+      ok(k * 0.05 < Ship.WRECK_SEARCH.SECONDS * 0.75, `two are quicker (${(k * 0.05).toFixed(2)} s)`);
+      const r2 = w.rooms[2]; put(a, r2); b.roomId = null;
+      for (k = 0; k < 20; k++) w.update(0.05);
+      const p = w.searchProgress(r2.id);
+      ok(p > 0.15 && p < 0.25, `half-way shows: ${p.toFixed(2)}`);
+      const out = []; const c2 = new Proxy({}, { get: (t, kk) => (kk in t ? t[kk] : () => {}), set: (t, kk, v) => { t[kk] = v; return true; } });
+      c2.fillText = (t) => out.push(t); w._drawSearch(c2);
+      ok(out.includes('SEARCHING') && out.includes('UNSEARCHED'), 'the hull says which room is being gone through');
+    } finally { Ship.WRECK_SEARCH.on = false; }
+  });
+
+  /* ── 10. SPIDERS: sooner; THE BROOD MOTHER */
+  quiet(() => {
+    const sb = loadEngine(); const { PEST_TUNING, BROOD, Save, CrewMember, Pest } = sb; Save.load(); Save.startRun();
+    ok(PEST_TUNING.POUNCE_MIN === 4 && PEST_TUNING.POUNCE_MAX === 9, 'a spider drops sooner (4–9 s, was 6–14)');
+    BROOD.CHANCE = 1;
+    const w = sb.makeDerelict(2, 850, 120, 'enemy_frigate'); sb.populateDerelict(w, 2);
+    const m = w.pests.find(p => p.big);
+    ok(!!m && !m.dormant && m.maxHp > 60 && m.biteDamage() > 9 && m.scale > 1.5, 'now and then a wreck has the brood mother: awake, big, hard, biting hard');
+    const room = w.getRoomById(m.roomId);
+    ok(Pest.footY(m, room) === room.floorTop + room.floorH - 3 && Pest.footY(m, room) !== Pest.ductFloor(room), 'she walks the deck of the module, not the duct');
+    ok(Pest.deserialise(m.serialise()).big === true, 'and is still herself after a save');
+    const men = [0, 1].map(i => { const c = new CrewMember({ name: 'M' + i, isPlayer: true }); w.addCrew(c, true); c.roomId = room.id; c.x = room.cx + (i ? 20 : -20); c.y = w.floorWalkY(room.floor, room.cy); c._waypoints = []; return c; });
+    let t = 0; for (; t < 800 && !m.dead && men.some(c => c.alive); t++) w.update(0.05);
+    ok(m.dead, `two men kill her (${(t * 0.05).toFixed(1)} s)`);
+    ok(men.some(c => c.hp < c.maxHp), 'and she drew blood first');
+    BROOD.CHANCE = 0;
+  });
+
+  /* ── 11. THE HATS TICK */
+  {
+    const A = read('js/audio.js');
+    ok(!/'xxxxxxxxxxxxxxxx'/.test(A), 'no song plays a hat on every sixteenth any more (the steady hiss in a fight)');
+    ok(/_noise\(\{ duration: 0\.025, gain: 0\.055 \* vel, filter: 'bandpass', freq: 9500/.test(A), 'and a hat is a short tick, not a burst of hiss');
+  }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.287), 'version 0.287');
 })();
 
 // ============================================================
