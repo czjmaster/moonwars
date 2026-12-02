@@ -2150,6 +2150,8 @@ class CrewMember {
       if (typeof Particles !== 'undefined') Particles.floatText?.(target.x, target.y - 26, 'CRIT!', '#ffe36b', 10);
     }
     target.takeDamage(dmg * (1 - resist), 'crew');
+    /* IN ZERO-G A BLOW THROWS HIM (update288, js/zerog.js): back across the room, turning, off the wall. */
+    if (target._zeroG && typeof ZeroG !== 'undefined') ZeroG.kick(target, Math.sign(target.x - this.x) || (this.isPlayer ? 1 : -1), dmg);
     /* ONE OF THEIRS HIT ONE OF OURS (update93) — the enemy is still
        hurting us, so it is not giving up yet. */
     if (target.isPlayer && !this.isPlayer && !this.isPet && typeof Ship !== 'undefined') {

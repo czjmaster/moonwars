@@ -836,6 +836,8 @@ const Commander = (() => {
       ? Chips.tablets(c).filter(t => t.eff > 0).length : 0;
     const before = working(cap);
     cap.karma = Utils.clamp(from + delta, 0, 100);
+    /* THE SCALE COMES UP (update288): his Ma'at moved — the bar under the header shows which way and how far */
+    if (typeof UI !== 'undefined' && UI.showMaat) UI.showMaat(from, cap.karma);
     const after = working(cap);
     return {
       from, to: cap.karma,

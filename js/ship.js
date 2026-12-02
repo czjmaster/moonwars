@@ -3666,7 +3666,7 @@ class Ship {
           typeof Commander !== 'undefined' && Commander.active && Commander.active()) {
         Commander.shift(Commander.active(), Ship.EJECT_KARMA);
         if (typeof UI !== 'undefined') {
-          UI.notify(`No burial for ${c.name}. (${Ship.EJECT_KARMA} karma)`, 'warn');
+          UI.notify(`No burial for ${c.name}. (${Ship.EJECT_KARMA} Ma'at)`, 'warn');
         }
       }
       Particles.emit?.({ x: c.x, y: c.y, vx: this.isPlayer ? -60 : 60, vy: -10,
@@ -7836,6 +7836,9 @@ class Ship {
       c.inRoom = !!now;
       if (now) c.roomId = now.id;
     });
+    /* EVERYBODY FLOATS (update288, js/zerog.js): the drift, the bounces off deck, ceiling and walls, nobody inside
+       anybody — and when the gravity comes back, the drop to the deck. Drawing only: the rules still read c.x, c.y. */
+    if (typeof ZeroG !== 'undefined' && !this.isPreview) ZeroG.step(this, dt, this.zeroG);
     /* CORPSES STAY (update40).
      *
      * This line was `filter(c => !c.dead)` — unconditional, and run at
@@ -8913,7 +8916,16 @@ class Ship {
       if (c && c.isPet && c._ductY != null && !c.dead) return;   // drawn in the duct, behind the grille
       /* her hull gone, her own men went with her: no „low air" over them (update253, jj 22.11) */
       if (c) c._hullDown = hullDown && !c.isPlayer;
-      if (zg && c && !c._ridingShaft && c._ductY == null) {
+      /* HE FLOATS (update288): drawn where his float has him — off the deck, tilted from a knock — about his middle */
+      const fl = (typeof ZeroG !== 'undefined' && c) ? ZeroG.offset(c) : null;
+      if (fl && (fl.x || fl.y || fl.rot)) {
+        ctx.save();
+        ctx.translate(c.x + fl.x, c.y + fl.y - 15);
+        if (fl.rot) ctx.rotate(fl.rot);
+        ctx.translate(-c.x, -(c.y - 15));
+        c.draw(ctx);
+        ctx.restore();
+      } else if (zg && c && !c._ridingShaft && c._ductY == null && typeof ZeroG === 'undefined') {
         ctx.save();
         ctx.translate(0, Ship.floatOffset(now, i, c.down));
         c.draw(ctx);
@@ -8926,11 +8938,14 @@ class Ship {
     if (typeof CrewArms !== 'undefined') {
       this.crew.forEach((c, i) => {
         if (!c || !(c.sidearm || c._shot) || c.dead || (c.isPet && c._ductY != null)) return;
-        const lift = (zg && !c._ridingShaft && c._ductY == null) ? Ship.floatOffset(now, i, c.down) : 0;
-        if (lift) { ctx.save(); ctx.translate(0, lift); }
+        const fl = typeof ZeroG !== 'undefined' ? ZeroG.offset(c) : null;   // with his float (update288)
+        const lift = fl ? 0 : (zg && !c._ridingShaft && c._ductY == null) ? Ship.floatOffset(now, i, c.down) : 0;
+        const moved = !!(fl && (fl.x || fl.y || fl.rot));
+        if (moved) { ctx.save(); ctx.translate(c.x + fl.x, c.y + fl.y - 15); if (fl.rot) ctx.rotate(fl.rot); ctx.translate(-c.x, -(c.y - 15)); }
+        else if (lift) { ctx.save(); ctx.translate(0, lift); }
         CrewArms.drawHeld(ctx, c);
         CrewArms.drawOver(ctx, c);
-        if (lift) ctx.restore();
+        if (moved || lift) ctx.restore();
       });
     }
 

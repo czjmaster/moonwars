@@ -485,8 +485,8 @@ const EventView = (() => {
       if (km) {
         ctx.textAlign = 'right';
         ctx.font = '11px Share Tech Mono, monospace';
-        ctx.fillText(`${km > 0 ? '+' : ''}${km} KARMA`, right, r.y + 24);
-        right -= ctx.measureText(`${km > 0 ? '+' : ''}${km} KARMA`).width + 18;
+        ctx.fillText(`${km > 0 ? '+' : ''}${km} MA'AT`, right, r.y + 24);
+        right -= ctx.measureText(`${km > 0 ? '+' : ''}${km} MA'AT`).width + 18;
         ctx.textAlign = 'left';
       }
       /* WHAT IT COSTS AND WHAT IT BRINGS, AT A GLANCE (update276): right-aligned, in RichText */

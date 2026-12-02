@@ -63,6 +63,8 @@ const RichText = (() => {
     plague:  { col: '#b6e05a', icon: 'plague',  words: ['plague', 'sickness'] },
     /* the three icons the v29 set added (update283) */
     knowledge: { col: '#b98cff', icon: 'knowledge', words: ['knowledge'] },
+    /* MA'AT (update288): what karma is called now — her feather */
+    maat:    { col: '#e8c46a', icon: 'maat',    words: ["Ma'at", 'karma'] },
     xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
     cargo:   { col: '#d8b47a', icon: 'cargo',   words: ['cargo'] },
     /* THE MODULES, WITH THEIR OWN BADGES (update287, jj 2.12: „info o upgrade — ikonka danego modułu"): `sprite` is the

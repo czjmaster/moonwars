@@ -453,7 +453,7 @@ const Chips = (() => {
           return `cell opens at commander level ${cellOpensAt(x, y)}`;
         }
         const side = sideOfColumn(x, cap?.karma);
-        if (side === 'wall') return 'sitting on the karma wall';
+        if (side === 'wall') return "sitting on the Ma'at wall";
         if (!familyFits(it.def.chipFamily, side)) {
           /* A record says what it is (update182): a papyrus, a seal. */
           if (it.def.record) {
@@ -571,8 +571,8 @@ const Chips = (() => {
     if (intCap(cap) <= 0) return 'his INTELLIGENCE reads no tablets yet (needs 1)';
     const f = TABLET_FAMILIES[it.def.chipFamily];
     if (f?.karma && karmaCap(it.def.chipFamily, cap?.karma) <= 0) {
-      return f.side === 'good' ? `karma too low (needs ${f.karma[0]}+)`
-                               : `karma too high (needs ${f.karma[0]} or less)`;
+      return f.side === 'good' ? `Ma'at too low (needs ${f.karma[0]}+)`
+                               : `Ma'at too high (needs ${f.karma[0]} or less)`;
     }
     return '';
   }
@@ -581,7 +581,7 @@ const Chips = (() => {
   function capNote(cap, t) {
     if (!t || t.eff >= t.level || t.eff <= 0) return '';
     if (intCap(cap) === t.eff) return `INT ${Commander?.attr?.(cap, 'intelligence') ?? 0}`;
-    return `karma ${Math.round(cap?.karma ?? 50)}`;
+    return `Ma'at ${Math.round(cap?.karma ?? 50)}`;
   }
 
   /** Knowledge one use costs at the level it works at. */

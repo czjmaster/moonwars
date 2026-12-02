@@ -388,11 +388,14 @@ const Renderer = (() => {
       ctx.fillText(t, LX, ly); ly += 14;
     };
 
-    head('KARMA');
+    head("MA'AT");
     const karma = Math.round(cap.karma ?? 50);
+    /* THE WEIGHING, AS A BAR (update288): from Egypt to Sumer, his feather where he stands */
+    drawMaatBar(ctx, LX + 14, ly - 6, 190, karma, { h: 7, ends: true });
+    ly += 16;
     if (typeof Chips !== 'undefined') {
       const wall = Chips.wallColumn(karma);
-      line(`${karma} / 100`, karma >= 66 ? '#4dd8c0' : karma <= 34 ? '#ff9a4d' : '#c8d8f0');
+      line(`${karma} / 100 · ${maatWord(karma)}`, karma >= 66 ? '#4dd8c0' : karma <= 34 ? '#ff9a4d' : '#c8d8f0');
       line(`${wall - 1} Sumerian columns · ${Chips.COLS - wall} Egyptian`, '#7a90a8');
     } else { line(`${karma} / 100`); }
 
@@ -1270,7 +1273,7 @@ const Renderer = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap);
     ctx.fillText(`${cap.name} · INT ${Commander.attr(cap, 'intelligence')} reads up to `
-               + `Lv ${Chips.roman(Commander.tabletCap(cap))} · karma ${Math.round(cap.karma ?? 50)}`,
+               + `Lv ${Chips.roman(Commander.tabletCap(cap))} · Ma'at ${Math.round(cap.karma ?? 50)}`,
                  px + 150, py + 28);
     _richLine(ctx, `{knowledge:KNOWLEDGE ${Math.floor(have)}/${max}}`, px + PW - 20, py + 28, 12, '#d8c4ff', 'right');
     if (st.inCombat) {
@@ -1336,7 +1339,7 @@ const Renderer = (() => {
         ctx.fillText(_clipTo(ctx, rec.def.label, r.w - 40), r.x + 34, r.y + 16);
         ctx.fillStyle = '#5f7893';
         ctx.font = '8px Share Tech Mono, monospace';
-        ctx.fillText(_clipTo(ctx, `${K.label} · ${K.word} · karma ${rec.kind === 'fatality' ? '−' : '+'}${Chips.RECORD_KARMA}`, r.w - 44), r.x + 34, r.y + 27);
+        ctx.fillText(_clipTo(ctx, `${K.label} · ${K.word} · Ma'at ${rec.kind === 'fatality' ? '−' : '+'}${Chips.RECORD_KARMA}`, r.w - 44), r.x + 34, r.y + 27);
         ctx.fillStyle = '#c8d8f0';
         ctx.font = '9px Share Tech Mono, monospace';
         { const kn = (typeof Finish !== 'undefined' && Finish.recordCost) ? Finish.recordCost(rec.def) : Chips.RECORD_COST;   // a fatality is free (update254)
@@ -4198,7 +4201,7 @@ const Renderer = (() => {
         ? Commander.active() : null;
       if (km && cap) {
         const pv = Commander.preview ? Commander.preview(cap, km) : null;
-        const bits = [`KARMA ${km > 0 ? '+' : ''}${km}`];
+        const bits = [`MA'AT ${km > 0 ? '+' : ''}${km}`];
         if (pv?.killed) bits.push(`${pv.killed} tablet(s) go dark`);
         else if (pv?.wallMoved) bits.push('blokada tabliczek przeznaczenia się przesunie');
         ctx.textAlign = 'right';
@@ -4994,6 +4997,19 @@ const Renderer = (() => {
     _statTint.set(id, c);
     return c;
   }
+  /* GLYPHS THE ICON SET HAS NO FILE FOR YET (update288): drawn by the same code as STAT_ICONS, kept out of that set
+     (the set is the thirty drawn files of v29). A `stat_<kind>.png` in art/ takes over the moment it is listed. */
+  const GLYPHS = {
+    /* MA'AT (update288, jj 2.12: karma becomes Ma'at — the weighing of a man's deeds): her FEATHER, the mark of the
+       bar; the EYE of Horus at its Egyptian end (the dark side of the tablet wall); the STAR of Anu at its Sumerian end
+       (the light side). */
+    maat:  [['poly', [8.8,0.4, 9.4,2.2, 8,4.6, 5.6,7, 3,8.8, 2.4,7.8, 3.8,5.4, 6,3, 7.6,1.2], true],
+            ['line', 1.2, 9.6, 8.6, 0.8]],
+    egypt: [['poly', [0.4,4.6, 3,2.8, 6.2,2.6, 9.6,4.4, 6.4,6.4, 3,6.4], false],
+            ['circle', 5, 4.5, 1.4, true], ['line', 1, 1.4, 9, 1.6],
+            ['line', 4.6, 6.4, 3.8, 9.4], ['line', 6.8, 6.2, 8.8, 8.2], ['line', 8.8, 8.2, 7.6, 9.4]],
+    sumer: [['poly', [5.0, 0.2, 5.73, 3.24, 8.39, 1.61, 6.76, 4.27, 9.8, 5.0, 6.76, 5.73, 8.39, 8.39, 5.73, 6.76, 5.0, 9.8, 4.27, 6.76, 1.61, 8.39, 3.24, 5.73, 0.2, 5.0, 3.24, 4.27, 1.61, 1.61, 4.27, 3.24], true]],
+  };
   function drawStatIcon(ctx, kind, x, y, size, col) {
     const art = statArt(kind, col);
     if (art) {
@@ -5003,7 +5019,7 @@ const Renderer = (() => {
       ctx.imageSmoothingEnabled = sm;
       return;
     }
-    const ops = STAT_ICONS[kind];
+    const ops = STAT_ICONS[kind] ?? GLYPHS[kind];
     if (!ops) return;
     if (_hudIcons.length < 400) _hudIcons.push(kind);
     const s = size / 10;
@@ -5036,6 +5052,57 @@ const Renderer = (() => {
         else ctx.strokeRect(rx * s, ry * s, rw * s, rh * s);
       }
     });
+    ctx.restore();
+  }
+
+  /* ══ MA'AT — THE WEIGHING (update288, jj 2.12: „karma powinna być paskiem… jak w Red Dead Redemption 2, żeby od razu
+     było wiadomo, o co chodzi; samo słowo karma słabe — Egipt albo Sumer") ══ One bar from EGYPT (the dark side of the
+     tablet wall: the Egyptian tablets work there) to SUMER (the light side: the Sumerian ones), cut where the wall's
+     five columns are (Chips.wallColumn: 14 · 34 · 65 · 85); the part from the middle to where he stands is lit in that
+     side's colour; her feather marks the place. `opts.from` — where it stood a moment ago: a ghost there and the lit
+     part running from it (the HUD's slide when it moves). */
+  const MAAT_SEGS = [[0, 14, '#a8262e'], [14, 34, '#c8622a'], [34, 65, '#6a7488'], [65, 85, '#2aa89a'], [85, 100, '#46e8d2']];
+  const MAAT_EGYPT = '#e8a04a', MAAT_SUMER = '#5fd8c4';
+  function maatCol(k) { const s = MAAT_SEGS.find(([a, b]) => k <= b) ?? MAAT_SEGS[4]; return s[2]; }
+  /** What the weighing says of him, in a word (update288). */
+  function maatWord(k) {
+    return k <= 14 ? 'devoured by Ammit' : k <= 34 ? 'heavy heart' : k < 66 ? 'in balance' : k <= 85 ? 'light heart' : 'true of voice';
+  }
+  function drawMaatBar(ctx, x, y, w, karma, opts = {}) {
+    const h = opts.h ?? 8, k = Utils.clamp(karma ?? 50, 0, 100), X = (v) => x + w * v / 100;
+    ctx.save();
+    ctx.fillStyle = 'rgba(7,9,18,0.92)';
+    ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    MAAT_SEGS.forEach(([a, b, col]) => {                                   // the five columns, dim
+      ctx.globalAlpha = 0.28; ctx.fillStyle = col;
+      ctx.fillRect(X(a) + 1, y, X(b) - X(a) - 2, h);
+    });
+    ctx.globalAlpha = 1;
+    const mid = X(50), px = X(k);
+    ctx.fillStyle = maatCol(k);                                           // the lit part: the middle to him
+    ctx.fillRect(Math.min(mid, px), y + 1, Math.abs(px - mid), h - 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(Math.min(mid, px), y + 1, Math.abs(px - mid), 1);
+    ctx.fillStyle = '#c8d8f0'; ctx.fillRect(mid - 0.5, y - 3, 1, h + 6);    // the balance point
+    if (opts.from != null && Math.abs(opts.from - k) > 0.5) {             // where he stood
+      const gx = X(Utils.clamp(opts.from, 0, 100));
+      ctx.globalAlpha = 0.45; ctx.fillStyle = '#c8d8f0'; ctx.fillRect(gx - 1, y - 2, 2, h + 4); ctx.globalAlpha = 1;
+    }
+    /* the feather on the scale, over the bar, a pointer down to the place */
+    const fs = Math.max(10, h + 6);
+    ctx.fillStyle = '#fff0c8';
+    ctx.beginPath(); ctx.moveTo(px, y + h); ctx.lineTo(px - 3, y - 2); ctx.lineTo(px + 3, y - 2); ctx.closePath(); ctx.fill();
+    drawStatIcon(ctx, 'maat', px - fs / 2, y - fs - 1, fs, '#fff0c8');
+    if (opts.ends) {
+      drawStatIcon(ctx, 'egypt', x - 15, y + h / 2 - 6, 12, MAAT_EGYPT);
+      drawStatIcon(ctx, 'sumer', x + w + 4, y + h / 2 - 6, 12, MAAT_SUMER);
+      if (opts.labels) {
+        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.fillStyle = MAAT_EGYPT; ctx.textAlign = 'left'; ctx.fillText('EGYPT', x, y + h + 10);
+        ctx.fillStyle = MAAT_SUMER; ctx.textAlign = 'right'; ctx.fillText('SUMER', x + w, y + h + 10);
+        ctx.textAlign = 'left';
+      }
+    }
     ctx.restore();
   }
 
@@ -5810,7 +5877,7 @@ const Renderer = (() => {
     drawOutcome,
     drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
-    drawStatIcon, statIconSVG, STAT_ICONS, drawCorpGlyph,
+    drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawMaatBar, maatWord, maatCol,
     RANK_INSIGNIA, INSIGNIA_TIERS, insigniaTier, insigniaParts, drawRankInsignia,
     SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys,
     onMenuButton,

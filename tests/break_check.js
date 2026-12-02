@@ -2036,7 +2036,7 @@ const BREAKS = [
     name: '#70 the parley loses a door',
     file: F('game.js'),
     // Re-aimed in update135: the door pays karma now (CON_A_CROOK).
-    from: "        { label: `Accept, then open fire (+${conned} karma)`,\n          result: { combat: difficulty, ambush: true, karma: conned } },",
+    from: "        { label: `Accept, then open fire (+${conned} Ma'at)`,\n          result: { combat: difficulty, ambush: true, karma: conned } },",
     to:   "",
   },
   {
@@ -5254,7 +5254,7 @@ const BREAKS = [
   {
     name: '#91 the crew do not float',
     file: F('ship.js'),
-    from: '      if (zg && c && !c._ridingShaft && c._ductY == null) {',
+    from: '      if (fl && (fl.x || fl.y || fl.rot)) {',
     to:   '      if (false) {',
   },
   {
@@ -19896,6 +19896,28 @@ const BREAKS = [
   { name: "#287 the hiss again", file: F('audio.js'),
     from: "        _noise({ duration: 0.025, gain: 0.055 * vel, filter: 'bandpass', freq: 9500, Q: 1.3, release: 0.02, destination: dest, when: t });",
     to:   "        _noise({ duration: 0.04, gain: 0.08 * vel, hpFreq: 8000, release: 0.035, destination: dest, when: t });" },
+  { name: "#288 nobody floats", file: F('ship.js'),
+    from: "    if (typeof ZeroG !== 'undefined' && !this.isPreview) ZeroG.step(this, dt, this.zeroG);\n", to: "" },
+  { name: "#288 through the wall", file: F('zerog.js'),
+    from: "      if (b.ox > B.x1) { b.ox = B.x1; if (b.vx > 0) { b.vr += b.vx * T.SPIN; b.vx = -b.vx * T.BOUNCE; } }\n", to: "" },
+  { name: "#288 men inside each other", file: F('zerog.js'),
+    from: "          A.vx -= nx * f; A.vy -= ny * f * 0.5;\n          C.vx += nx * f; C.vy += ny * f * 0.5;\n", to: "" },
+  { name: "#288 a blow does not throw", file: F('crew.js'),
+    from: "    if (target._zeroG && typeof ZeroG !== 'undefined') ZeroG.kick(target, Math.sign(target.x - this.x) || (this.isPlayer ? 1 : -1), dmg);\n", to: "" },
+  { name: "#288 gravity back, still afloat", file: F('zerog.js'),
+    from: "        b.vy += T.FALL * h;\n", to: "" },
+  { name: "#288 click where he stood", file: F('game.js'),
+    from: "    const fl = (typeof ZeroG !== 'undefined') ? ZeroG.offset(c) : { x: 0, y: 0 };", to: "    const fl = { x: 0, y: 0 };" },
+  { name: "#288 the scale never comes up", file: F('commander.js'),
+    from: "    if (typeof UI !== 'undefined' && UI.showMaat) UI.showMaat(from, cap.karma);\n", to: "" },
+  { name: "#288 the feather does not slide", file: F('ui.js'),
+    from: "    const now = m.from + (m.to - m.from) * e, d = Math.round(m.to - m.from);", to: "    const now = m.to, d = Math.round(m.to - m.from);" },
+  { name: "#288 the scale stays up", file: F('ui.js'),
+    from: "    if (_maat) { _maat.t += Math.max(0, dt || 0); if (_maat.t >= MAAT_SHOW) _maat = null; }", to: "    if (_maat) { _maat.t += Math.max(0, dt || 0); }" },
+  { name: "#288 KARMA on the choice", file: F('eventview.js'),
+    from: "        ctx.fillText(`${km > 0 ? '+' : ''}${km} MA'AT`, right, r.y + 24);", to: "        ctx.fillText(`${km > 0 ? '+' : ''}${km} KARMA`, right, r.y + 24);" },
+  { name: "#288 the bar without its ends", file: F('renderer.js'),
+    from: "      drawStatIcon(ctx, 'egypt', x - 15, y + h / 2 - 6, 12, MAAT_EGYPT);\n", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *
@@ -19924,8 +19946,10 @@ const SUITES_FAST     = ['run_tests.js', 'smoke_draw.js'];
 function runSuites(list = SUITES_FAST) {
   for (const s of list) {
     try {
+      /* MW_BREAK_CHECK (update288): run_tests skips its anchors section — a revert always strands its own anchor, and
+         that section failing made every revert look caught. 600 s: a whole run_tests is ~4–5 min now. */
       execFileSync(process.execPath, [path.join(__dirname, s)],
-                   { stdio: 'pipe', timeout: 180000 });
+                   { stdio: 'pipe', timeout: 600000, env: { ...process.env, MW_BREAK_CHECK: '1' } });
     } catch (e) {
       /* WHAT WENT RED (update182a): a red baseline that says only
          "already red" cannot be told from a rare flake — keep the FAIL
@@ -19956,6 +19980,9 @@ if (process.argv.includes('--anchors')) {
 }
 console.log('baseline…');
 {
+  /* the anchors first, by themselves (update288): under the run itself the anchors section is skipped */
+  const badA = BREAKS.filter(b => fs.readFileSync(b.file, 'utf8').split(b.from).length !== 2);
+  if (badA.length) { console.log(`REFUSING TO RUN: ${badA.length} anchors missing or ambiguous — ${badA.slice(0, 5).map(b => b.name).join(' | ')}`); process.exit(2); }
   const base = runSuites(SUITES_BASELINE);
   if (base.failed) {
     console.log(`REFUSING TO RUN: ${base.suite} is already red on a clean tree.`);

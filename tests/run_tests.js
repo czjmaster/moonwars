@@ -9801,8 +9801,8 @@ section('155. A tablet is an item, and the level it works at is the lowest of th
     const mid = capWith([['me', 1, 0, 0], ['was', 1, 4, 0], ['golden_ratio', 1, 1, 0]], { karma: 50 });
     ok(eff(mid, 'me') === 0 && eff(mid, 'was') === 0, 'at karma 50 a Sumerian and an Egyptian tablet are both dark');
     ok(eff(mid, 'golden_ratio') === 1, 'while a neutral one works');
-    ok(/karma too low \(needs 55\+\)/.test(Chips.tablets(mid).find(t => t.key === 'me').why),
-       'and the Book can say why');
+    ok(/Ma'at too low \(needs 55\+\)/.test(Chips.tablets(mid).find(t => t.key === 'me').why),
+       'and the Book can say why (update288: karma is called Ma\'at)');
   }
 
   // ── the LOWEST OF THREE: the tablet, INT, karma ──
@@ -10987,8 +10987,8 @@ section('165. A karma choice announces which way it goes');
   /* AND IT SAYS THE NUMBER. Colour alone is not enough — it does not
      survive a colourblind player, and it does not say HOW MUCH. */
   const joined = seen.map(o => o.t).join('|');
-  ok(/\+5 KARMA/.test(joined), 'the good one prints its price');
-  ok(/-5 KARMA/.test(joined), 'and so does the bad one');
+  ok(/\+5 MA'AT/.test(joined), 'the good one prints its price (update288: MA\'AT)');
+  ok(/-5 MA'AT/.test(joined), 'and so does the bad one');
   ok(!/0 KARMA/.test(joined), 'while the neutral one prints nothing');
 
   /* THE REAL TABLE GOES THROUGH THE SAME DOOR. */
@@ -11212,7 +11212,7 @@ section('168. The commander has a file, and it opens from two doors');
     ok(/SHIP COMMANDER/.test(seen), 'what he is');
     ok(/Warrant Officer/.test(seen), 'his rank in words, not just a number');
     ok(/LEVEL 9 \/ 24/.test(seen), 'and the number too');
-    ok(/KARMA/.test(seen) && /20 \/ 100/.test(seen), 'his karma');
+    ok(/MA'AT/.test(seen) && /20 \/ 100/.test(seen), 'his Ma\'at (update288)');
     ok(/Sumerian columns/.test(seen), 'and what the karma buys — the thing it actually does');
     ok(/SPECIALISATIONS/.test(seen), 'his specialisations');
     ok(/Repair/.test(seen) && /Weapons/.test(seen), 'both of the ones he mastered');
@@ -18003,7 +18003,7 @@ section('242. The black market: three doors, and only one of them is free');
     ok(!!strike, 'and accept-then-shoot');
     ok(strike.result.karma === Commander.KARMA.CON_A_CROOK && strike.result.karma > 0,
        `which EARNS karma since update135 — a crook conned a crook (${strike.result.karma})`);
-    ok(/karma/.test(strike.label), 'and says so on the button itself');
+    ok(/Ma'at/.test(strike.label), 'and says so on the button itself (update288: Ma\'at)');
 
     /* A CLEAN COMMANDER IS NEVER OFFERED IT. The reward for a good
        name is not being able to do this. */
@@ -25682,7 +25682,9 @@ section('275. Gravity rides on the engines: zero-G walking, repairs, carrying, f
       const realT = ctx.translate;
       ctx.translate = function (x, y) { shifts.push(y); };
       try { quiet(() => sh.draw(ctx)); } finally { ctx.translate = realT; }
-      ok(m._zeroG === true && shifts.some(y => y < 0 && y > -8), `in zero-G the crew are drawn off the deck (${shifts.filter(y => y < 0 && y > -8).length} lifted)`);
+      /* update288: he floats on his own (js/zerog.js) — drawn at his float, off the deck */
+      const fl = sb.ZeroG.offset(m);
+      ok(m._zeroG === true && fl.y < 0 && shifts.some(y => Math.abs(y - (m.y + fl.y - 15)) < 0.01), `in zero-G the crew are drawn off the deck (float ${fl.y.toFixed(2)})`);
       ok(m.y === y0, 'and nobody actually moved');
     }
 
@@ -28611,7 +28613,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
                          ['cone', 1, 1, 1]], { karma: 50 });
     const no = (k, w) => Chips.useRefusal(cap, k, w) || '';
     ok(/not among his Destiny Tablets/.test(no('was', 'combat')), 'a tablet he has not mounted');
-    ok(/dark: karma too low/.test(no('me', 'combat')), 'a dark one says why');
+    ok(/dark: Ma'at too low/.test(no('me', 'combat')), 'a dark one says why');
     ok(/works by itself/.test(no('re_atum', 'combat')), 'Re-Atum is not used by hand');
     cap.karma = 60;
     /* Since update102 every tablet is wired; the rule for one that is
@@ -28798,7 +28800,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
       ).map(o => o.t).join('|');
     ok(/THE BOOK/.test(seen) && /THE FIGHT IS PAUSED/.test(seen), 'it says what it is, and that the fight waits');
     ok(/KNOWLEDGE \d+\/\d+/.test(seen) && /INT 2 reads up to Lv I/.test(seen), 'with his knowledge and what his INT reads');
-    ok(/karma\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at karma 60');
+    ok(/Ma'at\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at Ma\'at 60');
     // A tab.
     const tabEgypt = r.tabs.find(t => t.key === 'egypt');
     Input.mouse.x = tabEgypt.x + 3; Input.mouse.y = tabEgypt.y + 3; Input.mouse.leftPressed = true;
@@ -28872,7 +28874,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     ok(!!dk, 'test setup: the dark Was is on the bar too');
     Input.mouse.x = dk.x + 3; Input.mouse.y = dk.y + 3;
     const tip2 = captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })).map(o => o.t).join('|');
-    ok(/karma too high/.test(tip2) && !/READY/.test(tip2), `a dark one's tip says why, never READY (${tip2.slice(-80)})`);
+    ok(/Ma'at too high/.test(tip2) && !/READY/.test(tip2), `a dark one's tip says why, never READY (${tip2.slice(-80)})`);
     Input.mouse.x = -50; Input.mouse.y = -50;
     T.enemyShip = null; T.STATE = 'map'; quietly(() => CombatManager.end());
     Commander.setActive(null); T.commander = null;
@@ -45749,6 +45751,10 @@ section('429. jj 18.11 (243): Terra\'s module floor drawn pixel for pixel — up
 section('430. Every revert in break_check still has its anchor (244: 122 of 2948 had drifted — re-pointed, 13 obsolete dropped; now a line that strands one fails here, the day it changes)');
 // ============================================================
 (() => {
+  /* NOT UNDER break_check (update288): a revert takes its own anchor out of the file, so this section failed for EVERY
+     revert — and break_check counted every one „caught" here, whatever the real tests said. break_check sets
+     MW_BREAK_CHECK; the anchors are checked once, by itself, before it starts. */
+  if (process.env.MW_BREAK_CHECK) return;
   const cp = require('child_process'), path = require('path');
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'break_check.js'), '--anchors'], { encoding: 'utf8', timeout: 60000 });
   const out = (r.stdout || '') + (r.stderr || '');
@@ -49184,10 +49190,13 @@ section('472. jj 2.12 (286): the pixel effects — hull hits (laser, ion, warhea
   ok(!PixFX.ready('hit_laser') && PixFX.spawn('ship_boom', 0, 0) === null, 'no file loaded: not ready, nothing spawned');
   { const fx = WeaponArt.add({ kind: 'laser', x: 10, y: 10 });
     ok(fx.pix === null && WeaponArt.lifeOf(fx) === WeaponArt.LIFE.laser, 'a laser hit without its sheet is the drawn one, as long as it was'); }
-  { const has = Assets.has, src = Assets.source;
-    Assets.has = n => n.startsWith('fx_') || has(n); Assets.source = n => n.startsWith('fx_') ? 'generated' : src(n);
-    ok(!PixFX.ready('hit_laser'), 'a sprite of that name that is not a drawn FILE is not played');
-    Assets.has = has; Assets.source = src; }
+  { const has = Assets.has, src = Assets.source, get = Assets.get, PIC = { width: 4000, height: 3000, fake: true };
+    Assets.has = n => n.startsWith('fx_') || has(n); Assets.get = n => n.startsWith('fx_') ? PIC : get(n);
+    Assets.source = n => n.startsWith('fx_') ? 'generated' : src(n);
+    ok(!PixFX.ready('hit_laser'), 'a sprite of that name that is not a drawn FILE is not played, picture or not');
+    Assets.source = n => n.startsWith('fx_') ? 'file' : src(n);
+    ok(PixFX.ready('hit_laser'), 'the same picture as a drawn file is');
+    Assets.has = has; Assets.get = get; Assets.source = src; }
 
   /* ── LOADED (a stand-in picture) */
   const has = Assets.has, get = Assets.get, src = Assets.source, IMG = { width: 4000, height: 3000, fake: true };
@@ -49507,7 +49516,108 @@ section('473. jj 2.12 13:15 (287): shot down as she jumps, her boarders left beh
     ok(!/'xxxxxxxxxxxxxxxx'/.test(A), 'no song plays a hat on every sixteenth any more (the steady hiss in a fight)');
     ok(/_noise\(\{ duration: 0\.025, gain: 0\.055 \* vel, filter: 'bandpass', freq: 9500/.test(A), 'and a hat is a short tick, not a burst of hiss');
   }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.287), 'version 0.287');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.287), 'version 0.287 or later');
+})();
+
+// ============================================================
+section('474. jj 2.12 13:15 (288): men float in zero-G — drift, bounce off deck, ceiling and walls, keep out of each other, a blow throws them, gravity drops them; karma is MA\'AT — a bar from Egypt to Sumer, up under the header when it moves');
+// ============================================================
+(function testUpdate288() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { ZeroG, Ship, Save, CrewMember, Renderer, UI, Commander, RichText, Game } = sb;
+  const T = Game.__test;
+  const ctx = initRenderer(sb);
+
+  /* ── ZERO-G: the module */
+  ok(!!ZeroG && typeof ZeroG.step === 'function' && typeof ZeroG.kick === 'function', 'ZeroG is loaded');
+  ok(/<script src="js\/crew\.js"><\/script>\s*<script src="js\/zerog\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ZeroG',\s+src: 'js\/zerog\.js' \}/.test(read('js/game.js')),
+     'index.html loads it after crew.js, and a stale page gets it at runtime');
+  quiet(() => Save.load()); quiet(() => Save.startRun());
+  const sh = quiet(() => new Ship('frigate', true, 80, 120));
+  quiet(() => sh._allocateDefaultPower());
+  sb.makeStartingCrew().forEach(c => sh.addCrew(c));
+  quiet(() => sh.assignStations());
+  for (let i = 0; i < 200; i++) quiet(() => sh.update(0.05));
+  const eng = sh.getSystem('engines');
+  ok(Object.values(sh.crew).every(c => ZeroG.offset(c).y === 0 && ZeroG.offset(c).x === 0), 'with gravity a man stands where the rules put him');
+  eng.power = 0; eng.desiredPower = 0;
+  const before = sh.crew.map(c => [c.x, c.y]);
+  for (let i = 0; i < 60; i++) quiet(() => sh.update(0.05));
+  ok(sh.zeroG && sh.crew.every(c => ZeroG.offset(c).y < 0), 'gravity gone: every man floats off the deck');
+  const inside = (c) => {
+    const r = sh.getRoomById(c.roomId), o = ZeroG.offset(c), top = r.floorTop ?? r.y, deck = top + (r.floorH ?? r.h);
+    return c.x + o.x >= r.x + ZeroG.T.WALL - 0.01 && c.x + o.x <= r.x + r.w - ZeroG.T.WALL + 0.01 &&
+           c.y + o.y >= Math.min(c.y, top + ZeroG.T.HEIGHT) - 0.01 && c.y + o.y <= Math.max(c.y, deck) + 0.01;
+  };
+  ok(sh.crew.every(inside), 'and stays inside his module: walls, deck, ceiling');
+  /* a blow throws him: he flies to the wall and comes off it */
+  const m = sh.crew[0], room = sh.getRoomById(m.roomId);
+  ZeroG.kick(m, 1, 30);
+  const xs = [];
+  let turned = false, lastV = m._zg.vx;
+  for (let i = 0; i < 40; i++) { quiet(() => sh.update(0.05)); xs.push(m._zg.ox); if (lastV > 0 && m._zg.vx < 0) turned = true; lastV = m._zg.vx; }
+  const wall = room.x + room.w - ZeroG.T.WALL - m.x;
+  ok(Math.max(...xs) <= wall + 0.01 && Math.max(...xs) > 5, `a blow throws him across the room — up to the wall, not through it (${Math.max(...xs).toFixed(1)} ≤ ${wall.toFixed(1)})`);
+  ok(turned, 'and he comes back off it');
+  /* nobody inside anybody */
+  {
+    const a = sh.crew[1], b = sh.crew[2];
+    b.x = a.x; b.y = a.y; b.roomId = a.roomId; b._waypoints = []; a._waypoints = [];
+    a._zg = { ox: 0, oy: -6, vx: 0, vy: 0, rot: 0, vr: 0, settled: false }; b._zg = { ox: 0.5, oy: -6, vx: 0, vy: 0, rot: 0, vr: 0, settled: false };
+    for (let i = 0; i < 20; i++) ZeroG.step(sh, 0.05, true);
+    const d = Math.abs((b.x + b._zg.ox) - (a.x + a._zg.ox));
+    ok(d > 6, `two men in one place push apart (${d.toFixed(1)} px)`);
+  }
+  /* the rules never moved */
+  {
+    const c = sh.crew[1], x0 = c.x, y0 = c.y;
+    for (let i = 0; i < 20; i++) ZeroG.step(sh, 0.05, true);
+    ok(c.x === x0 && c.y === y0, 'the float is drawing only: c.x and c.y are where the rules left them');
+  }
+  /* a blow in a fight throws */
+  {
+    const att = new CrewMember({ name: 'Att', isPlayer: false }), tgt = sh.crew[2];
+    att.x = tgt.x - 20; att.y = tgt.y; tgt._zeroG = true; tgt._zg = { ox: 0, oy: -5, vx: 0, vy: 0, rot: 0, vr: 0, settled: false };
+    quiet(() => att.strike(tgt, 12));
+    ok(tgt._zg.vx > 0, 'a blow in zero-G throws the man it lands on away from the man who struck');
+  }
+  /* where you click him */
+  ok(/const fl = \(typeof ZeroG !== 'undefined'\) \? ZeroG\.offset\(c\) : \{ x: 0, y: 0 \};/.test(read('js/game.js')), 'the cursor finds a man where he floats');
+  /* gravity back */
+  eng.power = 2; eng.desiredPower = 2;
+  for (let i = 0; i < 80; i++) quiet(() => sh.update(0.05));
+  ok(!sh.zeroG && sh.crew.every(c => !c._zg || c._zg.settled), 'gravity back: everybody drops to the deck and stands');
+
+  /* ── MA'AT */
+  ok(typeof Renderer.drawMaatBar === 'function' && Renderer.GLYPHS.maat && Renderer.GLYPHS.egypt && Renderer.GLYPHS.sumer, 'the scale and its three glyphs: the feather, the eye, the star');
+  ok(Renderer.maatWord(5) === 'devoured by Ammit' && Renderer.maatWord(50) === 'in balance' && Renderer.maatWord(95) === 'true of voice', 'it says what the weighing says of him');
+  {
+    const n0 = Renderer.hudIcons().length;
+    Renderer.drawMaatBar(ctx, 10, 10, 200, 72, { ends: true });
+    const seen = Renderer.hudIcons().slice(n0);
+    ok(seen.includes('maat') && seen.includes('egypt') && seen.includes('sumer'), 'drawn with her feather on it, the eye at the Egyptian end, the star at the Sumerian');
+  }
+  {
+    const cap = { id: 'x', name: 'Cap', karma: 50, tablets: [] };
+    quiet(() => Commander.shift(cap, -10));
+    const sh2 = UI.maatShown();
+    ok(sh2 && sh2.from === 50 && sh2.to === 40, 'his Ma\'at moves: the scale comes up, from where he stood to where he stands');
+    const seen = []; const k = Renderer.drawMaatBar; Renderer.drawMaatBar = (...a) => seen.push(a); 
+    try { UI.update(0.3); UI.draw(ctx, {}); } finally { Renderer.drawMaatBar = k; }
+    ok(seen.length === 1 && seen[0][4] > 40 && seen[0][4] < 50 && seen[0][5].from === 50, `and the feather slides (${seen[0] && seen[0][4].toFixed(1)})`);
+    UI.update(UI.MAAT_SHOW);
+    ok(UI.maatShown() === null, 'then it goes');
+  }
+  ok(RichText.TERMS.maat?.icon === 'maat' && RichText.spans("Ma'at 40").some(p => p.key === 'maat'), "the word Ma'at has her feather in any text");
+  ok(/MA'AT/.test(read('js/eventview.js')) && !/\$\{km\} KARMA/.test(read('js/eventview.js')), 'a choice says „+5 MA\'AT"');
+  ok(/badge: `\+\$\{d\.karma\} MA'AT`/.test(read('js/rewardview.js')), 'and so does the reward');
+  ok(/head\("MA'AT"\);/.test(read('js/renderer.js')) && /drawMaatBar\(ctx, LX \+ 14, ly - 6, 190, karma/.test(read('js/renderer.js')), 'the commander\'s file: MA\'AT, and the bar');
+  ok(/MW_BREAK_CHECK: '1'/.test(read('tests/break_check.js')) && /if \(process\.env\.MW_BREAK_CHECK\) return;/.test(read('tests/run_tests.js')),
+     'break_check no longer counts a revert „caught" by its own missing anchor (section 430 skipped under it)');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.288), 'version 0.288');
 })();
 
 // ============================================================

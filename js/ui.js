@@ -1647,6 +1647,43 @@ const UI = (() => {
 
   function update(dt) {
     _updateNotifs(dt);
+    if (_maat) { _maat.t += Math.max(0, dt || 0); if (_maat.t >= MAAT_SHOW) _maat = null; }
+  }
+
+  /* ── MA'AT MOVES (update288, jj 2.12: „karma… pasek jak w Red Dead Redemption 2, jak jest progres lub w drugą
+     stronę") ── Every time his Ma'at moves (Commander.shift) the scale comes up under the header for MAAT_SHOW seconds:
+     the feather slides from where he stood to where he stands now, the gain in green or the loss in red beside it. */
+  const MAAT_SHOW = 3.8, MAAT_SLIDE = 0.9;
+  let _maat = null;
+  function showMaat(from, to) {
+    if (from == null || to == null || Math.round(from) === Math.round(to)) return;
+    _maat = { from, to, t: 0 };
+  }
+  function maatShown() { return _maat ? { ..._maat } : null; }
+  function _drawMaat(ctx, W) {
+    if (!_maat || typeof Renderer === 'undefined' || !Renderer.drawMaatBar) return;
+    const m = _maat, k = Math.min(1, m.t / MAAT_SLIDE), e = 1 - Math.pow(1 - k, 3);
+    const now = m.from + (m.to - m.from) * e, d = Math.round(m.to - m.from);
+    const a = Math.min(1, m.t / 0.25, (MAAT_SHOW - m.t) / 0.5);
+    const B = { w: 300, h: 48 }; B.x = Math.round(W / 2 - B.w / 2); B.y = (_notifAt ?? NOTIF_BOX).y + (_notifAt ?? NOTIF_BOX).h + 6;
+    ctx.save();
+    ctx.globalAlpha = Utils.clamp(a, 0, 1);
+    ctx.fillStyle = 'rgba(13,17,32,0.94)';
+    ctx.beginPath(); ctx.roundRect(B.x, B.y, B.w, B.h, 4); ctx.fill();
+    ctx.strokeStyle = d > 0 ? 'rgba(61,220,132,0.6)' : 'rgba(255,85,102,0.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1, 4); ctx.stroke();
+    Renderer.drawStatIcon?.(ctx, 'maat', B.x + 8, B.y + 6, 12, '#fff0c8');
+    ctx.font = '10px Orbitron, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#e8c46a';
+    ctx.fillText("MA'AT", B.x + 24, B.y + 16);
+    ctx.font = 'bold 12px Share Tech Mono, monospace'; ctx.textAlign = 'right';
+    ctx.fillStyle = d > 0 ? '#3ddc84' : '#ff5566';
+    const pulse = m.t < MAAT_SLIDE ? 1 + 0.25 * Math.sin(m.t * 18) : 1;
+    ctx.save(); ctx.translate(B.x + B.w - 10, B.y + 16); ctx.scale(pulse, pulse);
+    ctx.fillText(`${d > 0 ? '▲ +' : '▼ −'}${Math.abs(d)}`, 0, 0); ctx.restore();
+    ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#7a90a8';
+    ctx.fillText(Renderer.maatWord ? Renderer.maatWord(Math.round(m.to)) : '', B.x + 72, B.y + 16);
+    Renderer.drawMaatBar(ctx, B.x + 26, B.y + 33, B.w - 52, now, { h: 7, from: m.from, ends: true });
+    ctx.restore();
   }
 
   // ── Draw ─────────────────────────────────────────────────
@@ -1669,6 +1706,7 @@ const UI = (() => {
     } else {
       _drawNotifs(ctx, W);
     }
+    _drawMaat(ctx, W);                // the scale, when his Ma'at has just moved (update288)
     _drawTooltip(ctx, W, H);
 
     // Skill panel — LEFT side, below crew roster (crew roster drawn by Renderer HUD)
@@ -1989,6 +2027,7 @@ const UI = (() => {
   return {
     /** The header notice (update164): its box, and the queue behind it. */
     NOTIF_BOX, notices: () => _notifs.map(n => ({ ...n })),
+    showMaat, maatShown, MAAT_SHOW,
     notify, logLine, drawLogPanel, logRect, logButtonRect, logClick, toggleLog, isLogOpen, logEntries, clearLog,
     moduleUnderMouse, drawModuleTip, moduleTipSpec, crewFileSpec, weaponTipSpec,
     update,

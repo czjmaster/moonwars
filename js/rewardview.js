@@ -49,8 +49,8 @@ const RewardView = (() => {
     if ((d.fuel ?? 0) < 0) return { kind: 'fuelBurn', badge: `−${_L(-d.fuel)} L He2` };
     if ((d.air ?? 0) < 0) return { kind: 'airLost', badge: `${d.air} L AIR` };
     if ((d.cc ?? 0) < 0) return { kind: 'paid', badge: `${d.cc} CC` };
-    if ((d.karma ?? 0) > 0) return { kind: 'karmaUp', badge: `+${d.karma} KARMA` };
-    if ((d.karma ?? 0) < 0) return { kind: 'karmaDown', badge: `${d.karma} KARMA` };
+    if ((d.karma ?? 0) > 0) return { kind: 'karmaUp', badge: `+${d.karma} MA'AT` };
+    if ((d.karma ?? 0) < 0) return { kind: 'karmaDown', badge: `${d.karma} MA'AT` };
     return { kind: 'nothing' };
   }
 
@@ -75,8 +75,8 @@ const RewardView = (() => {
     if ((d.fuel ?? 0) < 0) add({ kind: 'fuelBurn', badge: `−${_L(-d.fuel)} L He2` });
     if ((d.air ?? 0) < 0) add({ kind: 'airLost', badge: `${d.air} L AIR` });
     if ((d.cc ?? 0) < 0) add({ kind: 'paid', badge: `${d.cc} CC` });
-    if ((d.karma ?? 0) > 0) add({ kind: 'karmaUp', badge: `+${d.karma} KARMA` });
-    if ((d.karma ?? 0) < 0) add({ kind: 'karmaDown', badge: `${d.karma} KARMA` });
+    if ((d.karma ?? 0) > 0) add({ kind: 'karmaUp', badge: `+${d.karma} MA'AT` });
+    if ((d.karma ?? 0) < 0) add({ kind: 'karmaDown', badge: `${d.karma} MA'AT` });
     return out.length ? out : [{ kind: 'nothing' }];
   }
 

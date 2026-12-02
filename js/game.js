@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.287';
+const GAME_VERSION = '0.288';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -188,6 +188,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'WeaponArt',    src: 'js/weaponart.js' },
     /* update286 — the pixel effects: hull hits, a ship going up, the jump-out, deck fires. */
     { name: 'PixFX',        src: 'js/pixfx.js' },
+    /* update288 — men float in zero-G: drift, bounces, no overlap, a blow throws them. */
+    { name: 'ZeroG',        src: 'js/zerog.js' },
     /* update136 — the event window, with a face that talks. */
     { name: 'EventView',    src: 'js/eventview.js' },
     /* update137 — the regolith palette. */
@@ -1697,7 +1699,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(cap, Commander.KARMA.EVACUATE);
       Base.saveCommander?.(cap);
       if (r) {
-        UI.notify(`${cap.name} left a living crew behind: karma ${r.from} → ${r.to}`
+        UI.notify(`${cap.name} left a living crew behind: Ma'at ${r.from} → ${r.to}`
                 + (r.killed ? ` — ${r.killed} tablet(s) went dark` : ''), 'warn');
       }
     }
@@ -2148,7 +2150,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ? ((c.dead || c.down) ? CrewMember.HIT_LYING : CrewMember.HIT)   // a body lies flat (update124)
       : { cy: -1, rx: 8, ry: 14 };
     const rx = H.rx * scale, ry = H.ry * scale;
-    const dx = (mx - c.x) / rx, dy = (my - (c.y + H.cy)) / ry;
+    const fl = (typeof ZeroG !== 'undefined') ? ZeroG.offset(c) : { x: 0, y: 0 };   // where he floats is where you click him (update288)
+    const dx = (mx - c.x - fl.x) / rx, dy = (my - (c.y + fl.y + H.cy)) / ry;
     return dx * dx + dy * dy <= 1;
   }
 
@@ -3141,7 +3144,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     body.killOutright?.();
     const d = (typeof Commander !== 'undefined') ? (Commander.KARMA?.FINISH_DOWNED ?? -2) : 0;
     if (_commander && d && Commander.shift) Commander.shift(_commander, d);
-    return { ok: true, message: `${body.name} is finished.${d ? ` Karma ${d}.` : ''} His body can be searched.` };
+    return { ok: true, message: `${body.name} is finished.${d ? ` Ma'at ${d}.` : ''} His body can be searched.` };
   }
 
   function _orderSearch(body, doer) {
@@ -5157,7 +5160,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         : state === 'live'
         ? ['ESCAPE POD — click to launch', `${_podSeconds()}s countdown, the fight goes on.`,
            'The commander comes home with his levels', 'and tablets. Ship, hold and crew are lost.',
-           `Karma ${k}.`]
+           `Ma'at ${k}.`]
         : state === 'dark'
         ? ['ESCAPE POD — Re-Atum is DARK', 'Re-Atum is mounted, but it works at', 'nothing (the wall, or INT 0).']
         : ['ESCAPE POD — none', 'No Re-Atum tablet on the commander\'s', 'board. Mount one at the base.'];
@@ -6708,7 +6711,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(_commander, result.karma);
       if (r) {
         const dir = result.karma > 0 ? 'good' : 'warn';
-        let msg = `${_commander.name}: karma ${r.from} → ${r.to}`;
+        let msg = `${_commander.name}: Ma'at ${r.from} → ${r.to}`;
         if (r.killed) msg += ` — ${r.killed} tablet(s) stopped working`;
         else if (r.wallMoved) msg += ' — the Destiny Tablets wall moved';
         UI.notify(msg, dir);
@@ -8222,7 +8225,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _lootReturn = 'base';
     LootScreen.openLoot(shelf, board, {
       title: `DESTINY TABLETS — ${cap.name}`,
-      subtitle: `karma ${Math.round(cap.karma ?? 50)} · wall in column ${wall}`
+      subtitle: `Ma'at ${Math.round(cap.karma ?? 50)} · wall in column ${wall}`
               + ` · ${wall - 1} good / ${Chips.COLS - wall} evil`
               + ` · ${Chips.cellsFor(cap.level)}/25 cells (level ${cap.level})`,
       leftLabel: 'BASE WAREHOUSE',
@@ -8823,7 +8826,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(_commander, each * rep.rescued);
       if (r) {
         UI.notify(`${rep.rescued} rescued off their hull — `
-                + `${_commander.name}: karma ${r.from} → ${r.to}`, 'good');
+                + `${_commander.name}: Ma'at ${r.from} → ${r.to}`, 'good');
       }
     }
     if (_commander) {
@@ -8846,7 +8849,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (rep.wanted)       bits.push(`${rep.wanted} off the wanted list`);
     if (rep.buried)       bits.push(`${rep.buried} laid to rest`);
     if (rep.buriedUnknown) bits.push(`${rep.buriedUnknown} buried without a name`);
-    if (rep.burialKarma)  bits.push(`+${rep.burialKarma} karma`);
+    if (rep.burialKarma)  bits.push(`+${rep.burialKarma} Ma'at`);
     if (stashedCount)     bits.push(`${stashedCount} crate${stashedCount > 1 ? 's' : ''} back on the shelf`);
     UI.notify(bits.length ? bits.join(' · ') : 'Docked.', 'good');
 
@@ -9649,7 +9652,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           result: { blackMarket: w.id } },
         { label: 'Refuse — you came for him',
           result: { combat: difficulty } },
-        { label: `Accept, then open fire (+${conned} karma)`,
+        { label: `Accept, then open fire (+${conned} Ma'at)`,
           result: { combat: difficulty, ambush: true, karma: conned } },
       ],
     };
@@ -9836,7 +9839,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** The contract is over: what was not delivered is settled (update161). */
   function _settleJobs() {
     const rep = Base.settleJobs?.(_playerShip, _commander) ?? [];
-    rep.forEach(r => UI.notify(`Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, karma ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
+    rep.forEach(r => UI.notify(`Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, Ma'at ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
     if (rep.length && _commander) Base.saveCommander?.(_commander);
     return rep;
   }
@@ -10075,7 +10078,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const delta = Commander.KARMA?.[mission.karmaPay] ?? 0;
       const r = delta ? Commander.shift(_commander, delta) : null;
       if (r) {
-        UI.notify(`${_commander.name}: karma ${r.from} → ${r.to} — ${mission.label}`,
+        UI.notify(`${_commander.name}: Ma'at ${r.from} → ${r.to} — ${mission.label}`,
                   delta > 0 ? 'good' : 'warn');
         Base.saveCommander?.(_commander);
       }

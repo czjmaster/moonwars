@@ -3822,7 +3822,7 @@ const BaseScreen = (() => {
           C.x + 16, C.y + 72, C.w - 32, 14, 4);
     [['deliver to', Base.jobWhere(j), '#e8f4ff'], ['pays', `${j.pay} CC on delivery`, '#1aff8c'],
      ['deposit', `${Base.depositOf ? Base.depositOf(j) : j.fine} CC now — back with the pay`, '#ffd780'],
-     ['if it fails', `the deposit is lost · karma ${Base.jobKarma ? Base.jobKarma(j) : vip ? Base.VIP_KARMA : Base.JOB_KARMA}`, '#ff7c20'],
+     ['if it fails', `the deposit is lost · Ma'at ${Base.jobKarma ? Base.jobKarma(j) : vip ? Base.VIP_KARMA : Base.JOB_KARMA}`, '#ff7c20'],
      ['fails when', vip ? 'he dies, or he comes home with you' : con ? 'one gets away, or they come home' : 'a crate is lost, or it comes home', '#a8b8cc']]
       .forEach(([k, v, c], i) => { T(k, C.x + 16, C.y + 146 + i * 22, '#5f7893', 10); T(_clip(ctx, v, C.w - 126), C.x + 110, C.y + 146 + i * 22, c, 11); });
     T('WILL IT FIT', C.x + 16, C.y + 252, '#5f7893', 11);

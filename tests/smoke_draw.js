@@ -1294,12 +1294,12 @@ step('drawEventPopup — a moral choice states its price BEFORE you take it', ()
     ] };
     const seen = capture(ctx, () => Renderer.drawEventPopup(ev, -1));
     const labels = seen.text.map(o => o.t);
-    assert(labels.some(t => /KARMA -40/.test(t)),
+    assert(labels.some(t => /MA'AT -40/.test(t)),          // karma is called Ma'at (update288)
       `the cost is on the button: ${labels.join('|')}`);
-    assert(labels.some(t => /KARMA \+5/.test(t)), 'and the reward on the other');
+    assert(labels.some(t => /MA'AT \+5/.test(t)), 'and the reward on the other');
     assert(labels.some(t => /tablet/i.test(t)),
       `and it warns which tablets will go out: ${labels.join('|')}`);
-    assert(!labels.some(t => /KARMA 0/.test(t)),
+    assert(!labels.some(t => /MA'AT 0/.test(t)),
       'a choice with no moral weight says nothing at all');
   } finally { Commander.setActive(null); }
 });
@@ -1451,7 +1451,7 @@ step('CPU board — the wall, the two sides and a dead chip all render', () => {
       `both sides are named on the board: ${labels.slice(0, 300)}`);
     /* DARK BY KARMA, NOT ONLY BY THE WALL (update99): at 62 the Was on
        the evil side is legal ground and still works at nothing. */
-    assert(/DARK: 1 — Was Sceptre II: karma too high/.test(labels),
+    assert(/DARK: 1 — Was Sceptre II: Ma'at too high/.test(labels),
       `a tablet dark by its family's threshold is named too: ${labels.slice(0, 500)}`);
     assert(!/NaN/.test(labels), 'no NaN on the CPU board');
 
@@ -1502,7 +1502,7 @@ step('base MESS — the card is a summary and the FILE holds the detail', () => 
     assert(/KIT & SKILLS/.test(labels) && !/CPU/.test(labels), 'and offers the board, his levels being spent (update253: KIT & SKILLS, not TABLETS)');
     assert(/click a commander: (his|the) file/.test(labels),
       'and says where the rest of it lives (update156: the office\'s title row)');
-    assert(!/karma 20/.test(labels),
+    assert(!/Ma'at 20/.test(labels),
       'the karma line is NOT on the card any more — that was the collision');
 
     /* NOTHING MAY OVERLAP. Two runs of text on the same line whose
@@ -1540,7 +1540,7 @@ step('base MESS — the card is a summary and the FILE holds the detail', () => 
     assert(/Rusz/.test(f), 'the file names him');
     assert(/SHIP COMMANDER/.test(f), 'and says what he is');
     assert(/Corporal/.test(f) && /LEVEL 4 \/ 24/.test(f), 'his rank and level');
-    assert(/KARMA/.test(f) && /20 \/ 100/.test(f), 'his karma, in full');
+    assert(/MA'AT/.test(f) && /20 \/ 100/.test(f), 'his Ma\'at, in full');
     assert(/Sumerian columns/.test(f), 'and what that karma actually buys him');
     assert(/SPECIALISATIONS/.test(f) && /Repair/.test(f), 'his specialisations');
     assert(/DESTINY TABLETS/.test(f) && /4\/25 cells/.test(f), 'and his board, read-only');
