@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update282",
+  "version": "update286",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -515,7 +515,17 @@
     "stat_sk_engine",
     "stat_sk_gun",
     "stat_sk_pilot",
-    "stat_xp"
+    "stat_xp",
+    "fx_hit_laser",
+    "fx_hit_heavy",
+    "fx_hit_ion",
+    "fx_hit_blast",
+    "fx_hit_torpedo",
+    "fx_ship_boom",
+    "fx_warp_out",
+    "fx_fire",
+    "fx_fire_blue",
+    "fx_sparks"
   ],
   "webp": [
     "bg_combat_far",

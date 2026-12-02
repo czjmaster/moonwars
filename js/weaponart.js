@@ -448,10 +448,25 @@ const WeaponArt = (() => {
    * Paint one effect at its age. Returns false once it is over.
    * fx: { kind, x, y, seed, col?, dir?, shield?: {cx,cy,rx,ry} }
    */
+  /* THE PIXEL HITS (update286, jj 2.12: „zajebiste animacje w pikselach"): a laser, an ion bolt and a warhead on the
+     plate are played from a baked pixelfx sheet (js/pixfx.js) when it is loaded — sparks thrown back at the shooter,
+     arcs crawling the plate, a fireball cooling to smoke. Without the sheet (no file, the tests) the drawing below
+     stands, as it always has. `fx.dir` −1 mirrors it: the shot came from the right. */
+  const PIX_OF = { laser: 'hit_laser', heavy: 'hit_heavy', ion: 'hit_ion',
+                   missile: 'hit_blast', cannon: 'hit_blast', torpedo: 'hit_torpedo' };
+  function pixOf(kind) {
+    const name = PIX_OF[kind];
+    return name && typeof PixFX !== 'undefined' && PixFX.ready(name) ? name : null;
+  }
+  /** How long this effect is on screen: its sheet's length when one plays it, else LIFE. */
+  function lifeOf(fx) { return fx.life ?? LIFE[fx.kind] ?? 0.5; }
+
   function impact(ctx, fx, age) {
-    const life = LIFE[fx.kind] ?? 0.5;
+    const life = lifeOf(fx);
     if (age < 0) return true;
     if (age >= life) return false;
+    const pix = fx.pix !== undefined ? fx.pix : pixOf(fx.kind);
+    if (pix && PixFX.drawAt(ctx, pix, age, fx.x, fx.y, { flip: (fx.dir ?? 1) < 0 })) return true;
     const a = age / life, { x, y } = fx, seed = fx.seed ?? 1;
     ctx.save();
     switch (fx.kind) {
@@ -611,6 +626,10 @@ const WeaponArt = (() => {
     if (!fx || !LIFE[fx.kind]) return null;
     fx.born = _clock;
     if (fx.seed == null) fx.seed = (++_seq * 7919) % 100003;
+    /* a hit the sheet plays lasts as long as the sheet (update286) — decided once, when it lands */
+    const pix = pixOf(fx.kind);
+    fx.pix = pix;
+    if (pix) fx.life = Math.max(LIFE[fx.kind], PixFX.duration(pix));
     _fx.push(fx);
     if (_fx.length > MAX_FX) _fx.splice(0, _fx.length - MAX_FX);
     return fx;
@@ -618,7 +637,7 @@ const WeaponArt = (() => {
   function update(dt) {
     _clock += Math.max(0, dt || 0);
     for (let i = _fx.length - 1; i >= 0; i--) {
-      if (_clock - _fx[i].born >= LIFE[_fx[i].kind]) _fx.splice(i, 1);
+      if (_clock - _fx[i].born >= lifeOf(_fx[i])) _fx.splice(i, 1);
     }
   }
   function draw(ctx, layer = 'over') {
@@ -633,7 +652,7 @@ const WeaponArt = (() => {
   return {
     now, add, update, draw, clear, active, MAX_FX,
     GUN, STEEL, CARD, STYLE, SHOT, LIFE, HIT_OF,
-    styleOf, keyOf, shotKind, hitKind, rnd,
+    styleOf, keyOf, shotKind, hitKind, rnd, PIX_OF, pixOf, lifeOf,
     turret, shot, impact, beam, beamScar,
   };
 })();

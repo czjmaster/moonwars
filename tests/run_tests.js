@@ -49139,7 +49139,171 @@ section('471. jj 1.12 14:11 (285): a robot wears no rank; the KIT badge clear of
     ok(/ctx\.translate\(ax, ay\); ctx\.scale\(1 \+ 1\.2 \* _jo \* _jo, 1 - 0\.3 \* _jo \* _jo\); ctx\.translate\(-ax, -ay\);/.test(read('js/game.js')), 'squeezed about her own middle, not slid up the screen');
     CM.end(); CM.state = 'idle'; CM.enemyShip = null;
     ok(CM._jumpedOut === false, 'the next fight starts with her drawn'); }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.285), 'version 0.285');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.285), 'version 0.285 or later');
+})();
+
+// ============================================================
+section('472. jj 2.12 (286): the pixel effects — hull hits (laser, ion, warheads), a ship going up, the jump-out, deck fires, a broken module shorting out — baked with pixelfx, played from sheets, the code\'s drawings still the floor');
+// ============================================================
+(function testUpdate286() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const readPng = require('./pngread').readPng;
+  const sb = loadEngine();
+  const { PixFX, WeaponArt, Assets, CombatManager: CM, Ship, Particles, Fire, FireManager } = sb;
+  const ctx = initRenderer(sb);
+  const NAMES = ['hit_laser', 'hit_heavy', 'hit_ion', 'hit_blast', 'hit_torpedo', 'ship_boom', 'warp_out', 'fire', 'fire_blue', 'sparks'];
+
+  /* ── THE SHEETS: baked, listed, cut as the table says */
+  ok(!!PixFX && typeof PixFX.drawAt === 'function' && typeof PixFX.spawn === 'function', 'PixFX is loaded');
+  ok(NAMES.every(n => PixFX.SHEETS[n]), 'a sheet for every effect: ' + NAMES.join(', '));
+  const man = JSON.parse(read('art/manifest.json'));
+  ok(man.version === 'update286', 'the art\'s version is bumped (update286)');
+  NAMES.forEach(n => {
+    const s = PixFX.SHEETS[n], file = path.join(__dirname, '..', 'art', 'fx_' + n + '.png');
+    ok(man.sprites.includes('fx_' + n) && fs.existsSync(file), `fx_${n}.png is there and listed`);
+    const png = readPng(file);
+    ok(png && png.w === s.cols * s.w && png.h === Math.ceil(s.n / s.cols) * s.h,
+       `fx_${n}: ${png?.w}×${png?.h} is ${s.n} frames of ${s.w}×${s.h} in ${s.cols} columns`);
+    ok(s.px >= 0 && s.px <= s.w && s.py >= 0 && s.py <= s.h && s.fps > 0, `fx_${n}: its anchor is inside a frame`);
+  });
+  ok(PixFX.SHEETS.fire.loop && PixFX.SHEETS.fire_blue.loop && !PixFX.SHEETS.ship_boom.loop, 'the fires loop, the blasts play once');
+  { const src = path.join(__dirname, '..', 'tools', 'pixelfx', 'moonwars');
+    const files = fs.readdirSync(src).filter(f => f.endsWith('.js'));
+    ok(['hull-laser', 'hull-ion', 'hull-blast', 'ship-explode', 'warp-out', 'room-fire', 'module-sparks'].every(f => files.includes(f + '.js')),
+       'the effects\' own sources are kept (tools/pixelfx/moonwars)');
+    ok(files.every(f => !/Math\.random|Date\./.test(fs.readFileSync(path.join(src, f), 'utf8'))), 'and they are deterministic: the bake makes the same sheets every time');
+    ok(/execFileSync\("node", args/.test(read('tools/pixelfx/bake.mjs')) && /BAKED: begin/.test(read('js/pixfx.js')), 'tools/pixelfx/bake.mjs renders them and rewrites the table'); }
+  ok(/<script src="js\/weaponart\.js"><\/script>\s*<script src="js\/pixfx\.js"><\/script>/.test(read('index.html')), 'index.html loads it after weaponart.js');
+  ok(/\{ name: 'PixFX',\s+src: 'js\/pixfx\.js' \}/.test(read('js/game.js')), 'and a stale index.html gets it at runtime');
+
+  /* ── NOT LOADED: the code's drawings stand */
+  ok(!PixFX.ready('hit_laser') && PixFX.spawn('ship_boom', 0, 0) === null, 'no file loaded: not ready, nothing spawned');
+  { const fx = WeaponArt.add({ kind: 'laser', x: 10, y: 10 });
+    ok(fx.pix === null && WeaponArt.lifeOf(fx) === WeaponArt.LIFE.laser, 'a laser hit without its sheet is the drawn one, as long as it was'); }
+  { const has = Assets.has, src = Assets.source;
+    Assets.has = n => n.startsWith('fx_') || has(n); Assets.source = n => n.startsWith('fx_') ? 'generated' : src(n);
+    ok(!PixFX.ready('hit_laser'), 'a sprite of that name that is not a drawn FILE is not played');
+    Assets.has = has; Assets.source = src; }
+
+  /* ── LOADED (a stand-in picture) */
+  const has = Assets.has, get = Assets.get, src = Assets.source, IMG = { width: 4000, height: 3000, fake: true };
+  const load = () => { Assets.has = n => n.startsWith('fx_') || has(n); Assets.get = n => n.startsWith('fx_') ? IMG : get(n);
+                       Assets.source = n => n.startsWith('fx_') ? 'file' : src(n); };
+  const unload = () => { Assets.has = has; Assets.get = get; Assets.source = src; };
+  const spy = (fn) => { const calls = [], scales = [], di = ctx.drawImage, sc = ctx.scale;
+    ctx.drawImage = (...a) => calls.push(a); ctx.scale = (...a) => { scales.push(a); };
+    try { fn(); } finally { ctx.drawImage = di; ctx.scale = sc; } return { calls, scales }; };
+  load();
+  try {
+    ok(NAMES.every(n => PixFX.ready(n)), 'with the files loaded every sheet is ready');
+    const L = PixFX.SHEETS.hit_laser;
+    ok(PixFX.frameAt('hit_laser', 0) === 0 && PixFX.frameAt('hit_laser', 0.1) === 3 && PixFX.frameAt('hit_laser', L.n / L.fps) === -1,
+       'a one-shot runs its frames and is over at its end');
+    const F = PixFX.SHEETS.fire;
+    ok(PixFX.frameAt('fire', F.n / F.fps + 0.05) === 1 && PixFX.frameAt('fire', -1) === -1, 'a loop goes round');
+    /* the frame is cut where the table says, the anchor on the point */
+    { const r = spy(() => PixFX.drawAt(ctx, 'hit_laser', 5 / 30, 100, 50));
+      const a = r.calls[0];
+      ok(a && a[0] === IMG && a[1] === (5 % L.cols) * L.w && a[2] === Math.floor(5 / L.cols) * L.h && a[3] === L.w && a[5] === -L.px && a[6] === -L.py,
+         `frame 5 is cut from column ${5 % L.cols}, row ${Math.floor(5 / L.cols)}, drawn about its anchor`); }
+    { const r = spy(() => PixFX.drawAt(ctx, 'hit_laser', 0, 0, 0, { flip: true }));
+      ok(r.scales.some(s => s[0] === -1 && s[1] === 1), 'flip mirrors it left-right'); }
+    /* ── THE HULL HITS */
+    WeaponArt.clear();
+    const hit = WeaponArt.add({ kind: 'laser', x: 40, y: 40, dir: -1 });
+    ok(hit.pix === 'hit_laser' && hit.life === Math.max(WeaponArt.LIFE.laser, L.n / L.fps), 'a laser hit plays its sheet, for as long as the sheet runs');
+    ok(WeaponArt.add({ kind: 'ion', x: 0, y: 0 }).pix === 'hit_ion' && WeaponArt.add({ kind: 'missile', x: 0, y: 0 }).pix === 'hit_blast'
+       && WeaponArt.add({ kind: 'torpedo', x: 0, y: 0 }).pix === 'hit_torpedo' && WeaponArt.add({ kind: 'heavy', x: 0, y: 0 }).pix === 'hit_heavy',
+       'ion, missile, torpedo and the heavy laser have theirs');
+    ok(WeaponArt.add({ kind: 'flak', x: 0, y: 0 }).pix === null && WeaponArt.add({ kind: 'shield', x: 0, y: 0 }).pix === null, 'flak and the shield ripple keep their drawings');
+    { const r = spy(() => WeaponArt.impact(ctx, hit, 0.05));
+      ok(r.calls.length === 1 && r.calls[0][0] === IMG && r.scales.some(s => s[0] === -1), 'the hit is drawn from the sheet, mirrored: the shot came from the right'); }
+    WeaponArt.update(WeaponArt.LIFE.laser + 0.02);
+    ok(WeaponArt.active().includes(hit), 'past the old LIFE it still plays');
+    WeaponArt.update(1);
+    ok(!WeaponArt.active().includes(hit), 'and is gone once the sheet is over');
+    ok(/Ship\._fx\(\{ kind, x: proj\.x, y: proj\.y, dir: this\.isPlayer \? -1 : 1 \}\);/.test(read('js/ship.js')), 'a hit on us throws its sparks back to the right, on her to the left');
+
+    /* ── ONE-SHOTS ON THEIR OWN CLOCK */
+    PixFX.clear();
+    const b = PixFX.spawn('ship_boom', 300, 200);
+    ok(b && PixFX.active().length === 1, 'a blast is spawned');
+    { const r = spy(() => PixFX.draw(ctx)); ok(r.calls.length === 1, 'and drawn'); }
+    PixFX.update(PixFX.duration('ship_boom') - 0.05);
+    ok(PixFX.active().length === 1, 'it plays to its end');
+    PixFX.update(0.1);
+    ok(PixFX.active().length === 0, 'and then it is dropped');
+    PixFX.spawn('hit_blast', 0, 0, { delay: 0.5 });
+    { const r = spy(() => PixFX.draw(ctx)); ok(r.calls.length === 0, 'a delayed one is not drawn before its time'); }
+    for (let i = 0; i < PixFX.MAX_LIVE + 10; i++) PixFX.spawn('sparks', i, 0);
+    ok(PixFX.active().length === PixFX.MAX_LIVE, `never more than ${PixFX.MAX_LIVE} at once`);
+    PixFX.clear();
+
+    /* ── A HULL GOES UP, A HULL JUMPS */
+    const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+    const enemy = quiet(() => new Ship('enemy_frigate', false, 850, 120)), rb = enemy.roomBounds();
+    const fake = { chase: null, escapeOffset: () => 40, enemyShip: enemy };
+    let parts = 0; const pe = Particles.explosion; Particles.explosion = () => { parts++; };
+    try {
+      CM._shipBoom.call(fake, enemy, 2.0);
+      const boom = PixFX.active().find(f => f.name === 'ship_boom');
+      ok(boom && boom.x === rb.x + rb.w / 2 + 40 && boom.y === rb.y + rb.h / 2 && parts === 0,
+         'she goes up in pixels, at the middle of her rooms where she is drawn — no particle burst on top');
+      PixFX.clear();
+      CM._shipBoom.call(fake, enemy, 3.5);
+      ok(PixFX.active().filter(f => f.name === 'hit_torpedo').length === 3, 'a FATALITY throws three more blasts after it');
+      PixFX.clear();
+      unload();
+      CM._shipBoom.call(fake, enemy, 2.0);
+      ok(parts === 1 && PixFX.active().length === 0, 'without the sheet: the particle burst it always was');
+      load();
+    } finally { Particles.explosion = pe; }
+    { const st = { _jumpOutT: null, _jumpedOut: false, enemyShip: enemy, chase: null, JUMP_OUT: 0.9, BURN_GONE: 1.6, _burnGoneT: 0,
+                   escapeOffset: CM.escapeOffset, jumpOut: CM.jumpOut };
+      quiet(() => CM._startJumpOut.call(st));
+      const w = PixFX.active().find(f => f.name === 'warp_out');
+      ok(w && w.x === rb.x + rb.w / 2 + 60 && st._jumpOutT === 0, 'jumping out she leaves the warp: the tear, the fold, the pop');
+      PixFX.clear(); }
+    ok(/if \(_jo != null && !\(typeof PixFX !== 'undefined' && PixFX\.ready\('warp_out'\)\)\) _drawJumpFlash/.test(read('js/game.js')),
+       'and the old flash is not drawn over it');
+
+    /* ── THE DECK FIRE */
+    { const room = { x: 100, y: 200, w: 120, h: 70, floorTop: 200, floorH: 56 };
+      const f = new Fire('r1', 160, 235); f.age = 0.3;
+      for (const n of [1, 2, 3]) {
+        f.intensity = n;
+        const r = spy(() => f.draw(ctx, room));
+        ok(r.calls.length === n && r.calls.every(c => c[0] === IMG), `intensity ${n}: ${n} flame${n > 1 ? 's' : ''} from the sheet`);
+      }
+      const spots = f.flameSpots(room);
+      ok(spots.every(s => s.y === 254) && spots.every(s => s.x >= 118 && s.x <= 202), 'they stand on the deck, inside the room');
+      ok(new Set(spots.map(s => s.phase)).size === 3, 'each out of step with the others');
+      f.starved = true; ok(f.pixName() === 'fire_blue', 'short of air it burns blue');
+      f.starved = false; f.zeroG = true;
+      { const r = spy(() => f.draw(ctx, room)); ok(r.calls.length === 0, 'in zero-G it stays the ball of flame'); }
+      f.zeroG = false;
+      let em = 0; const fp = Particles.fireParticles; Particles.fireParticles = () => { em++; };
+      try { for (let i = 0; i < 10; i++) f.update(0.1, { system: null }, []); } finally { Particles.fireParticles = fp; }
+      ok(em === 0, 'the drawn flame makes its own licks and smoke: no particle plume over it');
+      ok(/this\.fires\.draw\(ctx, this\);/.test(read('js/ship.js')), 'a ship draws its fires on their rooms'); }
+
+    /* ── A BROKEN MODULE SHORTS OUT */
+    { const sh = quiet(() => new Ship('frigate', true, 80, 120));
+      quiet(() => sh._allocateDefaultPower());
+      const room = sh.rooms.find(r => r.system);
+      room.system.takeDamage(99);
+      const rate = Ship.SPARK_RATE; Ship.SPARK_RATE = 1e6;
+      try {
+        PixFX.clear(); quiet(() => sh.update(0.02));
+        const sp = PixFX.active().filter(f => f.name === 'sparks');
+        ok(sp.length >= 1 && sp.every(s => s.x >= room.x && s.x <= room.x + room.w || sh.rooms.some(r => s.x >= r.x && s.x <= r.x + r.w)), 'a wrecked module throws sparks');
+        ok(sp.some(s => s.y >= (room.floorTop ?? room.y) && s.y <= (room.floorTop ?? room.y) + 16), 'up by its ceiling');
+        PixFX.clear(); sh.isPreview = true; quiet(() => sh.update(0.02));
+        ok(!PixFX.active().some(f => f.name === 'sparks'), 'a hull on the yard\'s shelf does not');
+      } finally { Ship.SPARK_RATE = rate; PixFX.clear(); } }
+  } finally { unload(); }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.286), 'version 0.286');
 })();
 
 // ============================================================

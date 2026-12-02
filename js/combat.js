@@ -96,6 +96,7 @@ class Combat {
     this._ai         = AI_DEFS[difficulty] || AI_DEFS.normal;
     this._projectiles = [];
     if (typeof WeaponArt !== 'undefined') WeaponArt.clear();   // no scorch from the last fight
+    if (typeof PixFX !== 'undefined') PixFX.clear();           // …and no blast of the last one still playing (update286)
     this._enterTimer  = 0;
     this._stateTimer  = 0;
 
@@ -399,11 +400,7 @@ class Combat {
            asteroidy dalej działają"). Searching the wreckage is not a fight
            among the rocks; a rock already in the air still lands. */
         this.asteroids = null;
-        Particles.explosion(
-          this.enemyShip.worldX + this.enemyShip.spriteW / 2,
-          this.enemyShip.worldY + this.enemyShip.spriteH / 2,
-          this.enemyShip.fatality ? 3.5 : 2.0      // a FATALITY goes up bigger (update182)
-        );
+        this._shipBoom(this.enemyShip, this.enemyShip.fatality ? 3.5 : 2.0);   // a FATALITY goes up bigger (update182)
         Audio.sfx.explosion();
         Camera.shake(16, 0.6);
       }
@@ -608,6 +605,23 @@ class Combat {
     this._updateAI(dt);
   }
 
+  /* ── A HULL GOES UP (update286, jj 2.12: „wybuch zniszczenia statku przeciwnika") ── the pixel blast (js/pixfx.js
+     'ship_boom'): her core blows, blasts race along her length, plates tumble off — at the middle of her rooms, where
+     she is DRAWN (a chase or an escape draws her ahead of where she stands). A FATALITY (scale > 2.5) throws three
+     more blasts after it. Without the sheet, the particle burst it always was. */
+  _shipBoom(ship, scale = 2.0) {
+    if (!ship) return;
+    const b = ship.roomBounds?.() ?? { x: ship.worldX, y: ship.worldY, w: ship.spriteW, h: ship.spriteH };
+    const ox = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(this.chase) : 0) + (this.escapeOffset?.() ?? 0);
+    const cx = b.x + b.w / 2 + ox, cy = b.y + b.h / 2;
+    if (typeof PixFX !== 'undefined' && PixFX.spawn('ship_boom', cx, cy, { tag: 'boom' })) {
+      if (scale > 2.5) [[-0.3, -0.25, 0.35], [0.32, 0.2, 0.6], [0, 0.3, 0.85]].forEach(([fx, fy, d]) =>
+        PixFX.spawn('hit_torpedo', cx + fx * b.w, cy + fy * b.h, { delay: d, tag: 'boom' }));
+      return;
+    }
+    Particles.explosion(ship.worldX + ship.spriteW / 2, ship.worldY + ship.spriteH / 2, scale);
+  }
+
   /* ── SHE JUMPS OUT (update278, jj 30.11: „powinna być animacja przyśpieszenia i zniknięcia statku przeciwnika,
      jak ucieknie"). Her escape does not end with the hull simply gone from one frame to the next: for JUMP_OUT
      seconds she streaks off — faster every frame, stretched, a flash where she was — and only then is the fight
@@ -615,6 +629,12 @@ class Combat {
   _startJumpOut() {
     if (this._jumpOutT != null || this._jumpedOut) return;
     this._jumpOutT = 0;
+    /* the tear she leaves (update286): the pixel warp, from the middle of her hull where she is drawn as she goes */
+    const e = this.enemyShip, b = e?.roomBounds?.();
+    if (b && typeof PixFX !== 'undefined') {
+      const ox = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(this.chase) : 0) + this.escapeOffset();
+      PixFX.spawn('warp_out', b.x + b.w / 2 + ox, b.y + b.h / 2, { tag: 'warp' });
+    }
     if (this.enemyShip) { this.enemyShip.fullBurn = true; this.enemyShip._burnGlow = 1; }
     if (typeof Audio !== 'undefined') Audio.sfx?.foeJumpOut?.();
   }
@@ -811,11 +831,7 @@ class Combat {
        set it off at that moment. Firing it again here would explode a
        ship that has been a wreck for the length of a boarding fight. */
     if (!this.enemyDown) {
-      Particles.explosion(
-        this.enemyShip.worldX + this.enemyShip.spriteW / 2,
-        this.enemyShip.worldY + this.enemyShip.spriteH / 2,
-        2.0
-      );
+      this._shipBoom(this.enemyShip, 2.0);
       Audio.sfx.explosion();
       Camera.shake(16, 0.6);
     }
@@ -1427,6 +1443,7 @@ class Combat {
     if (typeof WeaponArt !== 'undefined') WeaponArt.draw(ctx, 'under');
     this._projectiles.forEach(p => p.draw(ctx));
     if (typeof WeaponArt !== 'undefined') WeaponArt.draw(ctx, 'over');
+    if (typeof PixFX !== 'undefined') PixFX.draw(ctx);   // a hull going up, a jump-out, a module shorting (update286)
   }
 
   /** A shot that did not land keeps flying, past and off the screen. */

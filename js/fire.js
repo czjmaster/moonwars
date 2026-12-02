@@ -97,7 +97,8 @@ class Fire {
     }
 
     // Particle emission — a ball of flame in zero-G (update91), nothing rises.
-    if (this._particleTimer.tick(dt)) {
+    // (With gravity and the pixel flame loaded the flame draws its own licks, sparks and smoke — update286.)
+    if (this._particleTimer.tick(dt) && !(!this.zeroG && this.pixName())) {
       if (this.zeroG && Particles.fireParticlesZeroG) {
         Particles.fireParticlesZeroG(this.x, this.y - 6, this.intensity, !!this.starved);
       } else {
@@ -144,8 +145,36 @@ class Fire {
     this.intensity = Math.min(FIRE_DEFS.MAX_INTENSITY, this.intensity + 1);
   }
 
-  draw(ctx) {
+  /** The pixel flame this fire is drawn with (update286): orange, or blue once starved of air — null when its sheet
+   *  is not loaded (the code's glow and particles stand, as before). */
+  pixName() {
+    if (typeof PixFX === 'undefined') return null;
+    const name = this.starved ? 'fire_blue' : 'fire';
+    return PixFX.ready(name) ? name : null;
+  }
+  /** Where the flames stand: one per point of intensity, side by side on the deck, each out of step (update286). */
+  flameSpots(room) {
+    const n = Math.max(1, Math.min(FIRE_DEFS.MAX_INTENSITY, Math.ceil(this.intensity)));
+    const deck = room ? (room.floorTop ?? room.y) + (room.floorH ?? room.h) - 2 : this.y + 18;
+    const lo = room ? room.x + 18 : -Infinity, hi = room ? room.x + room.w - 18 : Infinity;
+    const cx = Math.max(lo, Math.min(hi, this.x));
+    const OFF = [[0], [-9, 9], [-16, 0, 16]][n - 1];
+    return OFF.map((dx, i) => ({ x: cx + dx, y: deck, phase: (this.id * 0.37 + i * 0.41) % 1, small: n === 3 && i !== 1 }));
+  }
+
+  draw(ctx, room = null) {
     if (this.out) return;
+    /* A FIRE ON THE DECK, IN PIXELS (update286, jj 2.12: „ogień w pomieszczeniach"): licking tongues standing on the
+       plates, white at the root, red at the tips, sparks and a curl of smoke — one flame per point of intensity. In
+       zero-G it stays the ball below. */
+    const pix = !this.zeroG && this.pixName();
+    if (pix) {
+      const D = PixFX.duration(pix), age = this.age ?? 0;
+      for (const s of this.flameSpots(room)) {
+        PixFX.drawAt(ctx, pix, age + s.phase * D, s.x, s.y, { alpha: s.small ? 0.85 : 1 });
+      }
+      return;
+    }
     /* ZERO-G FLAME (update91): the same fire, drawn as a pulsing sphere —
        with no "up" there is no plume. Gravity back, it is drawn as before.
        A visual state of this object only; nothing is created or destroyed. */
@@ -308,8 +337,8 @@ class FireManager {
     return (ro.duct ?? ro.level ?? 1) < FIRE_DEFS.STARVED_O2 || (ro.level ?? 1) < FIRE_DEFS.STARVED_O2;
   }
 
-  draw(ctx) {
-    this._fires.forEach(f => f.draw(ctx));
+  draw(ctx, ship = null) {
+    this._fires.forEach(f => f.draw(ctx, ship?.getRoomById?.(f.roomId) ?? null));   // its room: the flames stand on its deck (update286)
   }
 
   clear() { this._fires = []; }

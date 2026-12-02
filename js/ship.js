@@ -6071,7 +6071,9 @@ class Ship {
        harder. */
     const kind = (typeof WeaponArt !== 'undefined') ? WeaponArt.hitKind(proj.type, proj.defKey) : null;
     if (kind) {
-      Ship._fx({ kind, x: proj.x, y: proj.y });
+      /* dir (update286): the shot came from the left onto her (+1), from the right onto us (−1) — the pixel hit
+         throws its sparks back at whoever fired */
+      Ship._fx({ kind, x: proj.x, y: proj.y, dir: this.isPlayer ? -1 : 1 });
       if (dmg > 0 || modDmg > 0) Ship._fx({ kind: 'scorch', x: proj.x, y: proj.y });
     } else {
       Particles.explosion(proj.x, proj.y, 0.7);
@@ -7611,7 +7613,10 @@ class Ship {
         const db = this.roomBounds();
         const rx = db.x + Utils.randFloat(0, db.w);
         const ry = db.y + Utils.randFloat(0, db.h);
-        Particles.explosion(rx, ry, Utils.randFloat(0.5, 1.5));
+        /* her rooms blowing one after another: the pixel blast when its sheet is there (update286) */
+        if (!(typeof PixFX !== 'undefined' && PixFX.spawn('hit_blast', rx, ry, { tag: 'dying' }))) {
+          Particles.explosion(rx, ry, Utils.randFloat(0.5, 1.5));
+        }
       }
       if (this._deathTimer > 2.5) {
         this.destroyed = true;
@@ -7725,6 +7730,13 @@ class Ship {
       const sys = room.system;
       if (sys && sys.damagedLevels > 0 && Math.random() < dt * (1.2 * sys.damagedLevels)) {
         Particles.damageSmoke?.(room.cx + Utils.randFloat(-14, 14), room.cy);
+      }
+      /* …AND SHORTS OUT (update286, jj 2.12: „iskry z uszkodzonych modułów"): now and then a snap of current up by the
+         ceiling and a shower of sparks onto the deck — a module that is broken looks it. Only on a hull in the fight. */
+      if (sys && sys.damagedLevels > 0 && !this.isPreview && !this.moored && !this.destroyed &&
+          Math.random() < dt * Ship.SPARK_RATE * Math.min(3, sys.damagedLevels) && typeof PixFX !== 'undefined') {
+        const top = room.floorTop ?? room.y;
+        PixFX.spawn('sparks', room.x + room.w * (0.15 + 0.7 * Math.random()), top + 6 + Math.random() * 8, { tag: 'sparks' });
       }
     });
 
@@ -8865,7 +8877,7 @@ class Ship {
     if (this.inspectors) this.inspectors.forEach(c => c?.draw?.(ctx));
 
     // Fires
-    this.fires.draw(ctx);
+    this.fires.draw(ctx, this);
 
     // Breaches
     this.breaches.draw(ctx);
@@ -9419,6 +9431,8 @@ Ship._ventCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
 Ship.cacheVents = () => typeof document !== 'undefined' && !!document.createElement;
 /** Enemy ships fly away from you, stern first (update215); the suites before it turn it off (tests/harness.js). */
 Ship.FOE_AWAY = { on: true };
+/** How often a broken module shorts out (update286): per second, per wrecked level (up to 3). */
+Ship.SPARK_RATE = 0.35;
 
 /* The grid is the contract between the code and the art kit — the
    brief that the module, shaft, engine and prow tiles are cut to reads

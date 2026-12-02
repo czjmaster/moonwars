@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.285';
+const GAME_VERSION = '0.286';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -185,6 +185,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'CrewArt',      src: 'js/crewart.js' },
     /* update126 — the guns, their shots and every hit, painted. */
     { name: 'WeaponArt',    src: 'js/weaponart.js' },
+    /* update286 — the pixel effects: hull hits, a ship going up, the jump-out, deck fires. */
+    { name: 'PixFX',        src: 'js/pixfx.js' },
     /* update136 — the event window, with a face that talks. */
     { name: 'EventView',    src: 'js/eventview.js' },
     /* update137 — the regolith palette. */
@@ -365,6 +367,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // the sparks and the smoke run on the film's clock too (update193)
     Particles.update(dt * (STATE === 'combat' && typeof Finish !== 'undefined' && Finish.timeScale ? Finish.timeScale() : 1));
     if (typeof WeaponArt !== 'undefined') WeaponArt.update(dt);   // the blasts play out (update126)
+    if (typeof PixFX !== 'undefined') PixFX.update(dt);           // …and the pixel ones: a ship going up, a jump (update286)
 
     /* ONE CLICK, ONE SCREEN (update150). jj: "wchodzę w jakiś handel
        i nie mogę wyjść". BACK on a counter closed the loot screen and
@@ -747,7 +750,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (p.hit && !p._menuDone) {
         p._menuDone = true;
         if (typeof WeaponArt !== 'undefined') {
-          WeaponArt.add({ kind: WeaponArt.hitKind(p.type, p.defKey), x: p.x, y: p.y });
+          WeaponArt.add({ kind: WeaponArt.hitKind(p.type, p.defKey), x: p.x, y: p.y, dir: (p.vx ?? 1) < 0 ? -1 : 1 });
           WeaponArt.add({ kind: 'scorch', x: p.x, y: p.y });
         }
         if (p._menu.room) p._menu.room._hitFlash = 1;
@@ -5290,7 +5293,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         }
         _drawHull(_enemyShip);
         if (_cdx || _jo != null) ctx.restore();
-        if (_jo != null) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
+        /* the pixel warp plays it when its sheet is there (update286, CombatManager._startJumpOut) */
+        if (_jo != null && !(typeof PixFX !== 'undefined' && PixFX.ready('warp_out'))) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
       }
       if (tf) ctx.restore();
     }
