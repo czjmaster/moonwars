@@ -49777,7 +49777,87 @@ section('475. update289 (autoplay through wrecks and boardings): our fighter fli
     ok(/const BOARD = args\.includes\('--board'\);/.test(A) && /function boardBot\(P, E, f\)/.test(A), 'and boards in a fight (--board)');
     ok(/T\._crewClickResolve\(mx, my, false\)/.test(A) && /!T\._crewUnderCursor\(x, y\)/.test(A), 'through the real click, on the floor beside the men, not on them');
   }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.289), 'version 0.289');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.289), 'version 0.289 or later');
+})();
+
+// ============================================================
+section('476. update290 (the honest revert check of 270–285): holes closed — base food goes into fridges; a hyphen is no minus (auto and spans); marked text is not marked again; the event body is drawn in its colours; the smart captain\'s loop holds for a volley and aims where it is told');
+// ============================================================
+(function testUpdate290() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+
+  /* ── 1. FOOD BOUGHT AT THE BASE GOES INTO FRIDGES (#272) */
+  quiet(() => {
+    const sb = loadEngine(); const { Save, Base, Game, CARGO_ITEMS } = sb;
+    Save.load(); Game.__test._newGame?.();
+    const loose = () => Base.warehouseGrid().items.filter(i => i.defKey === 'ration_pack').length;
+    const before = loose();
+    const put = Base.store('food', 30);
+    const g = Base.warehouseGrid();
+    ok(put === 30, `thirty rations onto the shelf (${put})`);
+    ok(g.items.some(i => CARGO_ITEMS[i.defKey]?.foodBase === 'ration_pack' && i.defKey !== 'ration_pack'), 'in fridges, the biggest that fit');
+    ok(loose() === before, `not as loose packs of ${CARGO_ITEMS.ration_pack.stackMax} (${loose()} loose, ${before} before)`);
+  });
+
+  /* ── 2. RICH TEXT: a hyphen is no minus; marked text stays as it is (#273, #276) */
+  {
+    const sb = loadEngine(); const { RichText } = sb;
+    const t = 'Laser Mk-2, -3 hull';
+    const a = RichText.auto(t);
+    ok(/Mk-2/.test(a) && !/Mk\[-\]/.test(a) && /\[-\]−3\[\/\]/.test(a), `auto: "Mk-2" stays a name, "-3" goes red (${a})`);
+    const S = RichText.spans(t);
+    ok(!S.some(sp => t.slice(sp.from, sp.to) === '-2') && S.some(sp => t.slice(sp.from, sp.to) === '-3' && sp.col === RichText.COL.minus), 'spans: the same — "-2" in Mk-2 is not painted, "-3" is');
+    const once = RichText.auto('+5 CC and He2');
+    ok(once !== '+5 CC and He2' && RichText.auto(once) === once, `auto on marked text leaves it as it is (${once})`);
+  }
+
+  /* ── 3. THE EVENT BODY IS DRAWN IN ITS COLOURS (#276) */
+  quiet(() => {
+    const sb = loadEngine(); const { EventView, RichText, Renderer } = sb;
+    initRenderer(sb);
+    const ev = { title: 'Test', text: 'The crate holds +5 CC and He2 for the tanks.', choices: [{ label: 'Take it', result: {} }] };
+    const rep = { name: 'Ash', role: 'PILOT', rec: null };
+    EventView.reset(); EventView.open(ev, { reporter: rep });
+    for (let i = 0; i < 400 && !EventView.done(); i++) EventView.update(0.05, ev);
+    const calls = [];
+    const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }) }, {
+      get: (t, k) => k in t ? t[k] : (k === 'fillText' ? (s) => calls.push({ s: String(s), col: t.fillStyle }) : () => {}),
+      set: (t, k, v) => { t[k] = v; return true; } });
+    EventView.draw(ctx, ev, { reporter: rep, hasCommander: false, mouse: { x: -1, y: -1 }, W: Renderer.getWidth(), H: Renderer.getHeight() });
+    const plus = calls.find(c => c.s === '+5'), he2 = calls.find(c => c.s === 'He2');
+    ok(plus?.col === RichText.COL.plus, `the "+5" in the body is green (${plus?.col})`);
+    ok(he2?.col === RichText.TERMS.he2.col, `"He2" in its own colour (${he2?.col})`);
+  });
+
+  /* ── 4. THE SMART CAPTAIN'S GUNS, IN THE FIRING LOOP ITSELF (#279: the helpers were tested, not that the loop asks them) */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, CombatManager: CM, Save } = sb;
+    Save.load(); const raw = Save.getRaw(); raw.run = { ...(raw.run ?? {}), sector: 2 };
+    const player = new Ship(['hauler', 'scout', 'frigate'].find(k => new Ship(k, true, 0, 0).rooms.some(r => r.type === 'shields')) ?? 'scout', true, 0, 0);
+    const enemy = new Ship('scout', false, 700, 0);
+    player._allocateDefaultPower(); enemy._allocateDefaultPower();
+    CM.begin(player, enemy, 'normal'); CM.state = 'active';
+    Object.defineProperty(player, 'shieldBars', { get: () => 2, configurable: true });
+    const sh = player.rooms.find(r => r.type === 'shields');
+    const other = player.rooms.find(r => r.type !== 'shields' && r !== sh);
+    const shots = [];
+    const gun = (armed, charge) => ({ def: { type: 'laser' }, armed, charge, power: 1, fire: (fx, fy, tx, ty) => { shots.push({ tx, ty }); return []; } });
+    const rnd = sb.Math.random; sb.Math.random = () => 0.5;
+    try {
+      const a = gun(true, 1), b = gun(false, 0.7);
+      enemy.weapons = [a, b];
+      CM._aiTargetRoom = other; CM._aiFireTimers = [99, 99]; CM._volleyT = 0;
+      CM._updateAI(0.05);
+      ok(shots.length === 0, `a ready laser holds for the other, nearly charged — in the loop that fires (${shots.length} shots)`);
+      b.armed = true; b.charge = 1; CM._aiFireTimers = [99, 99]; CM._aiTargetRoom = other;
+      CM._updateAI(0.05);
+      ok(shots.length === 2 && shots.every(sh2 => sh2.tx === sh.cx && sh2.ty === sh.cy), `both ready: a volley, at our shields — not at the old target (${shots.map(x => x.tx).join(',')} vs shields ${sh.cx})`);
+    } finally { sb.Math.random = rnd; CM.end(); CM.state = 'idle'; }
+  });
+
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.290), 'version 0.290');
 })();
 
 // ============================================================
