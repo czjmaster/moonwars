@@ -298,6 +298,8 @@ const Base = (() => {
       /* WHAT MEI SAID (update294): her last line { text, kind, seen } — shown once over the mess when the base
          opens, then on the mess's tip. */
       mei: null,
+      /* WHAT HAROLD SAID (update295): his count at the last landing { text, kind } — THE GATE's keeper says it. */
+      harold: null,
     };
   }
 
@@ -348,6 +350,14 @@ const Base = (() => {
     get().mei = { text: String(line.text), kind: line.kind ?? 'any', seen: false };
     Save.save?.();
     return get().mei;
+  }
+  /** Harold's last word at the checkpoint (update295), or null. */
+  function haroldSaid() { return get().harold ?? null; }
+  function setHarold(line) {
+    if (!line?.text) return null;
+    get().harold = { text: String(line.text), kind: line.kind ?? 'allback' };
+    Save.save?.();
+    return get().harold;
   }
   /** The line has been seen over the mess; from now on it is in the mess's tip only. */
   function meiSeen() {
@@ -2077,6 +2087,7 @@ const Base = (() => {
     PRICE,
     LUNAR, clock, advanceClock, nightLevel, sunPath,        // update294
     meiSaid, setMei, meiSeen,                               // update294
+    haroldSaid, setHarold,                                  // update295
   };
 })();
 

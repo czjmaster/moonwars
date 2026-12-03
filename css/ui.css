@@ -131,6 +131,17 @@ html, body {
   letter-spacing: 0.1em;
 }
 
+/* THE MOTTO UNDER THE BAR (update294) — a line of the world while the art is made (Lore.showOnLoading). */
+#loading-motto {
+  max-width: min(640px, 80vw);
+  text-align: center;
+  font-family: var(--font-mono);
+  color: var(--c-text-dim);
+  opacity: 0.9;
+}
+#loading-motto .motto-text { font-size: 0.9rem; line-height: 1.5; color: #b8c8dc; }
+#loading-motto .motto-by   { font-size: 0.72rem; margin-top: 6px; letter-spacing: 0.06em; }
+
 /* ── Scrollbar ──────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: var(--c-panel); }

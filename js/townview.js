@@ -593,6 +593,34 @@ const TownView = (() => {
     return { x: bx, y: by, w, h, lines: L };
   }
 
+  /* NOX (update295 — the book's black cat of the Moon Dust Café): sits in front of the dome, the tail going, a
+     blink now and then; at night only the eyes give it away. Pixels of 2, like the rest of the town. */
+  const NOX = { x: 800, y: 474, S: 2, BLINK: 4.2 };
+  function _drawNox(ctx, T = 0, n = 0) {
+    const { x, y, S } = NOX;
+    const R = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + px * S), Math.round(y + py * S), w * S, h * S); };
+    const fur = '#0b0c10', rim = n > 0.5 ? '#1a1c24' : '#34303a';
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 2 * S, y + 9 * S, 11 * S, S);        // her shadow
+    // the tail, round the front paws and up, its tip swinging
+    const sw = Math.sin(T * 1.7) * 1.2, tip = Math.round(sw);
+    R(5, 8, 3, 1, fur); R(7, 7, 1, 1, fur); R(8 + (tip > 0 ? 1 : 0), 6, 1, 1, fur); R(8 + tip, 5, 1, 1, fur);
+    // body: sitting, wider at the haunch
+    R(1, 4, 4, 2, fur); R(0, 6, 6, 3, fur); R(0, 4, 1, 2, fur);
+    R(0, 8, 1, 1, rim); R(5, 6, 1, 2, rim);                                                   // the café light on her edge
+    // head and ears
+    R(0, 1, 4, 3, fur); R(0, 0, 1, 1, fur); R(3, 0, 1, 1, fur); R(1, 1, 2, 1, fur);
+    R(3, 1, 1, 1, rim);
+    // the eyes: amber by day, green and glowing at night; shut for a moment every few seconds
+    const blink = (T % NOX.BLINK) < 0.14;
+    if (!blink) {
+      const eye = n > 0.3 ? '#9cff6a' : '#d8b040';
+      if (n > 0.3) { ctx.globalAlpha = 0.3 * n; R(0, 1.5, 1.5, 1.5, eye); R(2, 1.5, 1.5, 1.5, eye); ctx.globalAlpha = 1; }
+      R(0.5, 2, 0.5, 0.5, eye); R(2.5, 2, 0.5, 0.5, eye);
+    }
+    ctx.restore();
+  }
+
   function draw(ctx, o = {}) {
     const T = o.T ?? 0, mx = o.mx ?? -1, my = o.my ?? -1;
     const hot = hitAt(ctx, mx, my);
@@ -614,6 +642,7 @@ const TownView = (() => {
       ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2);
     }
     _live(ctx, hot, t, T);
+    _drawNox(ctx, T, n);                                     // update295
 
     // a soft outline round the hot place, so the click target reads
     const zones = [];
@@ -859,16 +888,36 @@ const TownView = (() => {
    * them. Each room has someone in it — `KEEPERS` — who says one line.
    */
   const KEEPERS = {
-    HANGAR:   { role: 'hangar chief',  line: 'She is fuelled and the cradle is warm. Pick a hull — or buy one.' },
+    /* three of them have names from the book (update295): Marcus Hale, the senior engineer, in the dock; Mei, who
+       keeps the Moon Dust Café; Harold, a miner once, on the checkpoint at the ring. Their faces are chosen, not
+       rolled — `faceSeed`, `race`, `female` — and what they say comes from what has happened (`said`). */
+    HANGAR:   { role: 'senior engineer', name: 'Marcus', race: 'terra', female: false, faceSeed: 2579, said: 'marcus',
+                line: 'She is fuelled and the cradle is warm. Pick a hull — or buy one.' },
     ARMOURY:  { role: 'armourer',      line: 'Guns on the rack, bays on the hull. Bolt on what she can power.' },
     CREW:     { role: 'sergeant',      line: 'Hands for hire, and bunks for the ones who came home.' },
-    MESS:     { role: 'cook',          line: 'This table makes commanders. The pen keeps the cats fed.' },
+    MESS:     { role: 'Moon Dust Café', name: 'Mei', race: 'aquarius', female: true, faceSeed: 3159, said: 'mei',
+                line: 'This table makes commanders. The pen keeps the cats fed.' },
     SUPPLY:   { role: 'quartermaster', line: 'One shelf for everything. Pack the hold before you fly.' },
     DISPATCH: { role: 'dispatcher',    line: 'Somebody always needs something carried. Pick what fits your hold.' },
     WANTED:   { role: 'marshal',       line: 'Bring them in. Alive pays double, a body pays half.' },
-    GATE:     { role: 'gate keeper',   line: 'One day this ring throws a hull at another moon. Not today.' },
+    GATE:     { role: 'checkpoint · ex-miner', name: 'Harold', race: 'terra', female: false, faceSeed: 1066, said: 'harold',
+                line: 'One day this ring throws a hull at another moon. Not today.' },
     MEMORIAL: { role: 'groundskeeper', line: 'We light a lamp for every one we carried home.' },
   };
+  /** What a named keeper says now (update295): Mei her last line (or her idle one), Harold what he said when the
+   *  ship came down, Marcus one of his tips — the same one until a contract ends. */
+  function _said(k) {
+    try {
+      if (typeof Lore === 'undefined') return null;
+      if (k.said === 'mei') return (typeof Base !== 'undefined' && Base.meiSaid?.()?.text) || Lore.MEI_IDLE || null;
+      if (k.said === 'harold') return (typeof Base !== 'undefined' && Base.haroldSaid?.()?.text) || Lore.HAROLD_IDLE || null;
+      if (k.said === 'marcus') {
+        const st = (typeof Save !== 'undefined' && Save.getStats) ? (Save.getStats() ?? {}) : {};
+        return Lore.marcusTip?.((st.victories ?? 0) + (st.deaths ?? 0)) ?? null;
+      }
+    } catch (e) { /* a keeper still has his own line */ }
+    return null;
+  }
   /** Who keeps a building: a name and a face of their own, the same every visit. */
   function keeper(tab) {
     const k = KEEPERS[tab];
@@ -878,8 +927,10 @@ const TownView = (() => {
     const seed = h >>> 0;
     const pool = (typeof CREW_NAMES !== 'undefined' && CREW_NAMES.length) ? CREW_NAMES : ['Rook'];
     const corps = (typeof CORP_DEFS !== 'undefined') ? Object.keys(CORP_DEFS).filter(c => !CORP_DEFS[c].pet) : [];
-    return { ...k, tab, name: pool[seed % pool.length], faceSeed: seed & 0x7fffffff,
-             race: corps.length ? corps[seed % corps.length] : null, isPlayer: true };
+    const said = k.said ? _said(k) : null;
+    return { ...k, tab, name: k.name ?? pool[seed % pool.length], faceSeed: k.faceSeed ?? (seed & 0x7fffffff),
+             race: k.race ?? (corps.length ? corps[seed % corps.length] : null), isPlayer: true,
+             ...(said ? { line: said, own: k.line } : {}) };
   }
 
   const _rooms = new Map();
@@ -1007,7 +1058,7 @@ const TownView = (() => {
     stairSpan: (row) => [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
     BARRACK_WINDOWS,
     /** Inside a building (update152). */
-    room, drawRoom, keeper, KEEPERS,
+    room, drawRoom, keeper, KEEPERS, NOX, drawNox: _drawNox,
     /** The ruined Earth (update153) — the only Earth anywhere in the game. */
     ruinedEarth,
   };

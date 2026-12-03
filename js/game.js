@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.294';
+const GAME_VERSION = '0.295';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -10154,7 +10154,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_landing === 'done') { _landing = null; return false; }
     if (!_playerShip || typeof DockArt === 'undefined' || !DockArt.HOME_SEQ || DockArt.HOME_SEQ.on === false
         || typeof StationScene === 'undefined' || !StationScene.drawHome) return false;
-    _landing = { t: 0 };
+    _landing = { t: 0, harold: _haroldCount() };    // the checkpoint counts them down the ramp (update295)
     DockArt.arrive(); DockArt.phase();            // her clock starts now
     STATE = 'landing'; _beginFade();
     Audio.stinger?.('dock');
@@ -10171,11 +10171,62 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _finishContract();
     }
   }
+  /* HAROLD AT THE CHECKPOINT (update295 — the book's Harold: a miner once, security in Central Dome now, „znał
+     chyba wszystkich"). The ship sets down and he counts: who signed out, who walks down the ramp, who does not,
+     what came down with them. One line, over the radio while she lands; kept for THE GATE, where he stands. */
+  function _haroldCount() {
+    try {
+      if (typeof Lore === 'undefined' || typeof Base === 'undefined' || !_playerShip) return null;
+      const crew = _playerShip.crew ?? [];
+      const back = crew.filter(c => c && c.isPlayer && !c.isPet && !c.isPassenger && !c.isPrisoner && !c.dead).length;
+      const T = (typeof RunTally !== 'undefined') ? RunTally.get?.() : null;
+      const missing = [...new Set([...(T?.fallen ?? []), ...(T?.lostWith ?? [])])];
+      const st = Save.getStats?.() ?? {};
+      const said = Lore.haroldLine({
+        first: (st.victories ?? 0) === 0 && !Base.haroldSaid?.(),
+        back, out: back + missing.length, missing,
+        hull: _playerShip.hullMax ? _playerShip.hull / _playerShip.hullMax : 1,
+        hoppers: (_playerShip.pests ?? []).filter(p => p && p.isRat && p.alive).length,
+        cat: crew.some(c => c && c.isPet && !c.dead),
+        night: !!Base.clock?.()?.night,
+      }, Math.random() * 1e9, Base.haroldSaid?.()?.text ?? null);
+      Base.setHarold?.(said);
+      return said;
+    } catch (e) { console.warn('[Game] Harold:', e); return null; }
+  }
+  /** His line over the landing, as a radio caption at the top of the sky: in after a beat, held. */
+  function _drawHaroldRadio(ctx, W, said, t) {
+    if (!said?.text) return null;
+    const a = Math.max(0, Math.min(1, (t - 0.7) / 0.5));
+    if (a <= 0) return null;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = '13px Share Tech Mono, monospace';
+    const words = `\u201C${said.text}\u201D`.split(' '), lines = [];
+    let cur = '';
+    words.forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 560) { lines.push(cur); cur = w; } else cur = t2; });
+    if (cur) lines.push(cur);
+    const L = lines.slice(0, 2), wide = Math.max(...L.map(l => ctx.measureText(l).width));
+    const w = Math.round(Math.max(380, Math.min(600, wide + 32))), h = 30 + L.length * 18, x = Math.round(W / 2 - w / 2), y = 22;
+    ctx.fillStyle = 'rgba(6,10,18,0.86)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#ffb84a'; ctx.fillRect(x, y, 3, h);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffb84a'; ctx.font = 'bold 10px Share Tech Mono, monospace';
+    ctx.fillText('HAROLD', x + 14, y + 16);
+    const hw = ctx.measureText('HAROLD  ').width;
+    ctx.fillStyle = '#7a8aa0'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText('\u00B7 checkpoint, Central Dome \u00B7 on the pad channel', x + 14 + hw, y + 16);
+    ctx.fillStyle = '#e8f0ff'; ctx.font = '13px Share Tech Mono, monospace';
+    L.forEach((l, i) => ctx.fillText(l, x + 14, y + 36 + i * 18));
+    ctx.restore();
+    return { x, y, w, h, lines: L };
+  }
   function _drawLanding(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight();
     const ph = typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
     if (!StationScene.drawHome(ctx, _playerShip, ph, { win: { x: 0, y: 0, w: W, h: H },
         caption: 'HOME — THE BASE ON LUNA', hint: 'click — the contract report' })) Renderer.drawBackground(0);
+    if (_landing && _landing !== 'done') _drawHaroldRadio(ctx, W, _landing.harold, _landing.t);   // update295
   }
 
   function _finishContract() {

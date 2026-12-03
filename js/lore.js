@@ -147,6 +147,77 @@ const Lore = (() => {
               'You are holding the cup with both hands. Cold out there?'],
   };
 
+  /* ── HAROLD (update295) — the book's: once a miner, now security at the Central Dome checkpoint; knows
+   * everybody, and the cat joke is his („Nadal nie płaci za przejazdy?"). In the game he keeps THE GATE and
+   * the landing pad's checkpoint: what he says when a ship comes down is what he COUNTS — who walked down the
+   * ramp, what came down with them. {n}/{out}/{back}/{name} are filled in. */
+  const HAROLD = {
+    first:    ['First landing? Badge to the reader, Commander. I\u2019m Harold. I know everybody here \u2014 now I know you.'],
+    missing1: ['I count {back}. You signed out {out}. I don\u2019t see {name} on the ramp.',
+               '{name}\u2019s pass stays on my board a while longer. Go on in.'],
+    missingN: ['{out} went up the ramp. {back} came down. I\u2019ll leave their passes on the board a while.',
+               'I count {back}. I had {out} on the list. Sit down somewhere before you fill in the forms.'],
+    hurt:     ['She came in hot. I\u2019ve already called the hangar crew.',
+               'That hull has a story on it. Tell it to Marcus, not me.'],
+    hoppers:  ['Stowaways in your ducts again. Grey ones. I\u2019ll let Aquarius know.',
+               'Your ship is squeaking, Commander. That is not a sound a ship should make.'],
+    cat:      ['Welcome back. Your cat still isn\u2019t paying for the ride?',
+               'The cat walked off first again. Never shows a pass, that one.'],
+    night:    ['Late landing. The dome\u2019s asleep \u2014 mind the lights on the way in.',
+               'Night shift. Just me and the cameras. Welcome home.'],
+    allback:  ['{n} up the ramp, {n} down. That\u2019s how I like the numbers.',
+               'Everybody back. Badges to the reader, one at a time.'],
+  };
+  /** Harold at THE GATE when no ship has come down yet. */
+  const HAROLD_IDLE = 'I used to dig regolith. Now I guard a ring that won\u2019t open. Not today, anyway.';
+  /**
+   * WHAT HAROLD SAYS when a ship lands. `c`: { first, out (signed out), back (came down), missing [names],
+   * hull (0..1), hoppers, cat (a ship's cat aboard), night }. First that holds: first, missing, hurt, hoppers,
+   * cat, night, all back.
+   */
+  function haroldLine(c = {}, seed = Math.random() * 1e9, avoid = null) {
+    const miss = (c.missing ?? []).filter(Boolean);
+    const k = c.first ? 'first'
+      : miss.length === 1 ? 'missing1'
+      : miss.length > 1 ? 'missingN'
+      : (c.hull ?? 1) < 0.4 ? 'hurt'
+      : (c.hoppers ?? 0) > 0 ? 'hoppers'
+      : c.cat ? 'cat'
+      : c.night ? 'night'
+      : 'allback';
+    const back = c.back ?? 0, out = c.out ?? (back + miss.length);
+    let pool = HAROLD[k].map(s => s.replaceAll('{n}', String(back)).replaceAll('{back}', String(back))
+                                    .replaceAll('{out}', String(out)).replaceAll('{name}', miss[0] ?? ''));
+    pool = pool.map(s => s[0].toUpperCase() + s.slice(1));
+    if (avoid && pool.length > 1) pool = pool.filter(s => s !== avoid);
+    return { kind: k === 'missing1' || k === 'missingN' ? 'missing' : k, text: pool[Math.floor(_rng(seed)() * pool.length) % pool.length] };
+  }
+
+  /* ── MARCUS HALE (update295) — the book's senior engineer („Maszyny mają prawo się psuć"), here the hangar
+   * chief. What he says is TRUE OF THIS GAME: every line below is how the ship really works, so his tip of the
+   * day is the game teaching itself in his voice. Keep it that way — a tip that lies is worse than none. */
+  const MARCUS = [
+    'A fire takes a module a quarter at a time. Catch it before it owns all four and it stays where it is.',
+    'Vent a burning room and the fire goes out. Get your people out of it first.',
+    'Your crew go for the nearest flame first. Keep a door open behind them.',
+    'Hoppers keep air in their cheeks. Vent a deck and they last half a minute longer than you\u2019d like.',
+    'A robot doesn\u2019t breathe, doesn\u2019t eat and doesn\u2019t get bitten. Send it where people can\u2019t go.',
+    'Docked means quiet: the reactor rests, fires stop spreading and the ducts settle down.',
+    'A cat that has eaten won\u2019t go up after a hopper. A hungry one will.',
+    'Fill both tanks before you fly. Helium-2 gets you there; air keeps you alive when you arrive.',
+    'Missiles cost money. Lasers cost power. Know which one you are short of.',
+    'Every module does one job. When it fails, the trouble shows up somewhere else.',
+    'A dark module is still worth fixing. Broken is not the same as gone.',
+    'If everything reads perfect, you are looking at the wrong gauges.',
+  ];
+  /** Marcus's tip for this visit: the same until the next ship comes home (`seed` = the runs so far). */
+  function marcusTip(seed = 0) {
+    const i = ((Math.floor(Number(seed) || 0) % MARCUS.length) + MARCUS.length) % MARCUS.length;
+    return MARCUS[i];
+  }
+  /** Mei in her café when she has said nothing yet. */
+  const MEI_IDLE = 'Coffee is three Metal CC. Real milk is extra, and worth it.';
+
   /** A 0..1 generator from a seed (Park–Miller, as the rest of the game). */
   function _rng(seed) {
     let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
@@ -213,7 +284,8 @@ const Lore = (() => {
     return m;
   }
 
-  return { BY, MOTTOS, MEI, mottosFor, motto, byline, meiLine, hash, showOnLoading };
+  return { BY, MOTTOS, MEI, mottosFor, motto, byline, meiLine, hash, showOnLoading,
+           HAROLD, HAROLD_IDLE, haroldLine, MARCUS, marcusTip, MEI_IDLE };   // update295
 })();
 if (typeof window !== 'undefined') window.Lore = Lore;
 try { Lore.showOnLoading(); } catch (e) { /* the loading screen can do without it */ }

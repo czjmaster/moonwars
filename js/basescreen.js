@@ -5575,7 +5575,7 @@ const BaseScreen = (() => {
     const t = Base.shipTanks?.(_shipIdx);
     if (t && (t.he2.amount <= 0 || t.air.amount <= 0)) return 'Her tanks are dry. Fill her from the stock before she flies.';
     if (t && (t.he2.amount < t.he2.cap - 1e-6 || t.air.amount < t.air.cap - 1e-6)) return 'She is half fuelled. Top her up — or fly light.';
-    return 'She is fuelled and the cradle is warm. Pick a hull — or buy one.';
+    return kp.own ? kp.line : 'She is fuelled and the cradle is warm. Pick a hull — or buy one.';   // Marcus: a tip, once she is ready (update295)
   }
   /** The foot of a room: the keeper and his line, the next contract, LOADOUT, ◀ TOWN. */
   function _drawRoomBar(ctx, W, H, b, onHill = false) {
@@ -5597,9 +5597,12 @@ const BaseScreen = (() => {
         ctx.fillText(`"${kp.name}"`, K.x + 114, K.y + 26);
         ctx.fillStyle = col; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(kp.role.toUpperCase(), K.x + 114 + ctx.measureText(`"${kp.name}"  `).width * 1.25, K.y + 26);
-        ctx.fillStyle = '#c8d8f0'; ctx.font = '12px Share Tech Mono, monospace';
         const ups = roomUpgradeRects();
-        _wrap(ctx, _keeperLine(kp, b), K.x + 114, K.y + 52, K.w - 130, 17, ups.length ? 1 : 3);
+        /* two lines over the upgrade buttons, in a smaller hand (update295: Mei, Marcus and Harold say whole
+           sentences, and the hangar and the mess have buttons — one clipped line lost the half of it) */
+        ctx.fillStyle = '#c8d8f0'; ctx.font = ups.length ? '11px Share Tech Mono, monospace' : '12px Share Tech Mono, monospace';
+        if (ups.length) _wrap(ctx, _keeperLine(kp, b), K.x + 114, K.y + 44, K.w - 130, 14, 2);
+        else _wrap(ctx, _keeperLine(kp, b), K.x + 114, K.y + 52, K.w - 130, 17, 3);
         ups.forEach(u => {
           const o = upgradeOffer(u.kind);
           if (!o) return;
@@ -5643,8 +5646,11 @@ const BaseScreen = (() => {
     const lost = say(() => Save.notRecovered().length) || 0;
     const gate = say(() => GATE_PARTS.filter(pt => _gateHave(pt) >= pt.need).length);
     const hull = b.ships[_shipIdx];
+    /* the named keepers' words on the tip too (update295): Marcus's tip of the visit, Harold's last count */
+    const named = (tab) => say(() => { const k = TownView.keeper(tab); return k?.own ? `${k.name}: \u201C${k.line}\u201D` : ''; });
     return {
-      hangar:   { status: say(() => `${b.ships.length}/${Base.shipSlots()} berths · ${hull ? (SHIP_CATALOG[hull.key]?.label || hull.key) : 'no ship'}`) },
+      hangar:   { status: say(() => `${b.ships.length}/${Base.shipSlots()} berths · ${hull ? (SHIP_CATALOG[hull.key]?.label || hull.key) : 'no ship'}`),
+                  quote: named('HANGAR') },
       armoury:  { status: say(() => `${pl(Base.armoury().length, 'gun')} on the rack`) },
       barracks: { status: say(() => `${b.barracks.length}/${Base.barracksCap()} bunks taken`) },
       mess:     { status: say(() => `${pl((b.commanders ?? []).length, 'commander')} · ${Base.promotable().length} ready for promotion`),
@@ -5652,7 +5658,8 @@ const BaseScreen = (() => {
       supply:   { status: say(() => `${pl(Base.warehouseGrid().items.length, 'stack')} on the shelf`) },
       works:    { status: say(() => { const js = Base.jobs?.() ?? []; return `${pl(js.length, 'offer')} · ${js.filter(j => j.taken).length} taken`; }) },
       wanted:   { status: say(() => `${pl((Save.wanted?.() ?? []).length, 'poster')} on the board`) },
-      gate:     { status: say(() => `${gate}/${GATE_PARTS.length} kinds of parts in store · locked in this version`) },
+      gate:     { status: say(() => `${gate}/${GATE_PARTS.length} kinds of parts in store · locked in this version`),
+                  quote: named('GATE') },
       hill:     { status: `${graves} buried · ${lost} not recovered` },
     };
   }

@@ -50569,7 +50569,179 @@ section('483. update294 (jj 3.12 14:41 — „zróbmy b fabułę"): the LUNAR CL
     const bs = read('js/basescreen.js');
     ok(/Lore\.motto\('grave', Lore\.hash\(`\$\{g\.id \?\? ''\}\|\$\{g\.name \?\? ''\}`\)\)/.test(bs) && /EL\.forEach\(\(l, i\) => ctx\.fillText\(l, x \+ 12, y \+ 170 \+ i \* 13\)\)/.test(bs), 'an epitaph on every stone\'s card, the same one for the same stone');
   });
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.294), 'version 0.294');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.294), 'version 0.294');
+})();
+
+section('484. update295 (jj 3.12 — „ok zaladowane co dalej", the story\'s second step): HAROLD on the checkpoint — he counts them down the ramp over the pad channel and stands at THE GATE after; MARCUS HALE in the dock with a tip; MEI keeps the MESS; three keepers with names and faces of their own; NOX in front of the café; a FED CAT stares at the vent a hopper is in —');
+// ============================================================
+(function testUpdate295() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Lore, Base, Save, TownView, BaseScreen, RunTally, Ship, Pest, HUNGER } = sb;
+  const ctx = initRenderer(sb);
+
+  /* HAROLD'S WORDS */
+  const H = Lore.HAROLD;
+  ok(['first', 'missing1', 'missingN', 'hurt', 'hoppers', 'cat', 'night', 'allback'].every(k => H[k]?.length >= 1), 'a line for every kind of landing');
+  const k = (c) => Lore.haroldLine(c, 7).kind;
+  ok(k({ first: true, missing: ['A'] }) === 'first' && k({ missing: ['A'], hull: 0.1 }) === 'missing' && k({ hull: 0.2, hoppers: 3 }) === 'hurt'
+     && k({ hoppers: 1, cat: true }) === 'hoppers' && k({ cat: true, night: true }) === 'cat' && k({ night: true }) === 'night' && k({}) === 'allback',
+     'first landing, then who is missing, the hull, the hoppers, the cat, the night, all back — in that order');
+  const one = Lore.haroldLine({ back: 4, out: 5, missing: ['Vex'] }, 1).text, two = Lore.haroldLine({ back: 3, missing: ['A', 'B'] }, 2).text;
+  ok(/Vex/.test(Lore.haroldLine({ back: 4, missing: ['Vex'] }, 0).text) && /Vex/.test(Lore.haroldLine({ back: 4, missing: ['Vex'] }, 1).text), `one missing: he names him („${one}")`);
+  ok(!/\{|\}/.test(one + two) && (/5/.test(two) || /3/.test(two)), `the numbers filled in („${two}")`);
+  const al = Lore.haroldLine({ back: 3 }, 5);
+  ok(Lore.haroldLine({ back: 3 }, 5, al.text).text !== al.text, 'never the line he said last time');
+  ok(typeof Lore.HAROLD_IDLE === 'string' && /regolith/.test(Lore.HAROLD_IDLE), 'a miner once, before any ship has come down');
+  ok(Lore.MARCUS.length >= 10 && Lore.marcusTip(3) === Lore.marcusTip(3) && Lore.marcusTip(3) === Lore.MARCUS[3] && Lore.marcusTip(Lore.MARCUS.length) === Lore.MARCUS[0] && Lore.marcusTip(-1) === Lore.MARCUS[Lore.MARCUS.length - 1],
+     `Marcus: ${Lore.MARCUS.length} tips, one per contract, round and round`);
+  const words = Object.values(H).flat().concat(Lore.HAROLD_IDLE, Lore.MARCUS, Lore.MEI_IDLE).join(' | ');
+  ok(!/asteroid|impact|evacuat|survivor|Lunara|crystal|Fomalhaut|Foundation\b|Atlant|dead Earth/i.test(words), 'no spoiler of the book in what they say');
+  ok(!/premonition|I sense|bad feeling|something is coming/i.test(words), 'they see; they do not foresee');
+  ok(/The cat|cat/.test(H.cat.join(' ')) && /hopper|Stowaway|squeak/i.test(H.hoppers.join(' ')), 'the cat and the hoppers in his words');
+
+  /* HE COUNTS THEM DOWN THE RAMP */
+  quiet(() => {
+    Save.reset();
+    const T = sb.Game.__test;
+    ok(Base.haroldSaid() === null && Base.setHarold({ text: 'Evening.', kind: 'night' }).text === 'Evening.' && Base.haroldSaid().kind === 'night' && Base.setHarold(null) === null, 'his last line kept in the base');
+    Save.reset();
+    const sh = new Ship('frigate', true, 0, 0);
+    sb.makeStartingCrew().forEach(c => sh.addCrew(c));
+    T.playerShip = sh;
+    const realGet = RunTally.get;
+    try {
+      RunTally.get = () => ({ fallen: [], lostWith: [] });
+      const f = T._haroldCount();
+      ok(f?.kind === 'first' && Base.haroldSaid()?.text === f.text, `the first landing: he introduces himself („${f?.text}")`);
+      RunTally.get = () => ({ fallen: ['Vex'], lostWith: [] });
+      const m = T._haroldCount();
+      const back = sh.crew.filter(c => c.isPlayer && !c.isPet && !c.dead).length;
+      ok(m?.kind === 'missing' && Base.haroldSaid()?.text === m.text, `one did not come back: he says so („${m?.text}")`);
+      ok(/Vex/.test(m.text) || new RegExp(`${back}`).test(m.text), 'with the name or the count');
+      RunTally.get = () => ({ fallen: [], lostWith: [] });
+      sh.hull = Math.floor(sh.hullMax * 0.2);
+      ok(T._haroldCount()?.kind === 'hurt', 'a hull in pieces: he has called the hangar crew');
+      sh.hull = sh.hullMax;
+      ok(['allback', 'cat', 'night'].includes(T._haroldCount()?.kind), 'everybody back: the count is right');
+    } finally { RunTally.get = realGet; }
+    /* over the landing: in after a beat, at the top */
+    const said = { text: 'I count 4. You signed out 5. I don’t see Vex on the ramp.', kind: 'missing' };
+    ok(T._drawHaroldRadio(ctx, 1280, said, 0.3) === null, 'not at once — the ship is still coming down');
+    let box = null;
+    const tx = captureText(ctx, () => { box = T._drawHaroldRadio(ctx, 1280, said, 2); }).map(o => o.t);
+    ok(box && box.y < 60 && box.x + box.w / 2 === 640 && tx.includes('HAROLD') && tx.some(s => s.includes('Vex on the ramp')), `then his words at the top of the sky (${box && box.y})`);
+    const g = read('js/game.js');
+    ok(/_landing = \{ t: 0, harold: _haroldCount\(\) \};/.test(g) && /_drawHaroldRadio\(ctx, W, _landing\.harold, _landing\.t\)/.test(g), 'counted when she sets down, said over the landing film');
+  });
+
+  /* THE THREE KEEPERS */
+  quiet(() => {
+    Save.reset();
+    const M = TownView.keeper('MESS'), G = TownView.keeper('GATE'), K = TownView.keeper('HANGAR');
+    ok(M.name === 'Mei' && M.female === true && G.name === 'Harold' && G.female === false && K.name === 'Marcus' && K.female === false, 'Mei, Harold and Marcus — by name');
+    ok(sb.CrewArt.wantsFemale(M) === true && sb.CrewArt.wantsFemale(G) === false && sb.CrewArt.femaleSeed(sb.CrewArt.seedOf(M)), 'her face is a woman\'s, theirs men\'s');
+    ok(M.line === Lore.MEI_IDLE && G.line === Lore.HAROLD_IDLE, 'before anybody has come home: their own lines');
+    Base.setMei({ text: 'Same as always?', kind: 'any' });
+    Base.setHarold({ text: 'Everybody back.', kind: 'allback' });
+    ok(TownView.keeper('MESS').line === 'Same as always?' && TownView.keeper('GATE').line === 'Everybody back.', 'then what they said when the last ship came down');
+    const st = Save.getStats?.() ?? {};
+    ok(TownView.keeper('HANGAR').line === Lore.marcusTip((st.victories ?? 0) + (st.deaths ?? 0)) && TownView.keeper('HANGAR').own, 'Marcus: the tip of this visit');
+    ok(['ARMOURY', 'CREW', 'SUPPLY'].every(t => TownView.keeper(t).line === TownView.KEEPERS[t].line && !TownView.keeper(t).own), 'the others as they were');
+    quiet(() => BaseScreen.open());
+    const kp = TownView.keeper('HANGAR');
+    const realT = Base.shipTanks;
+    try {
+      Base.shipTanks = () => ({ he2: { amount: 0, cap: 5 }, air: { amount: 5, cap: 5 } });
+      ok(/dry/.test(BaseScreen.keeperLine(kp)), 'dry tanks: Marcus says so first');
+      Base.shipTanks = () => ({ he2: { amount: 5, cap: 5 }, air: { amount: 5, cap: 5 } });
+      ok(BaseScreen.keeperLine(kp) === kp.line, `a ship ready: his tip („${kp.line}")`);
+    } finally { Base.shipTanks = realT; }
+    const bs = read('js/basescreen.js');
+    ok(/hangar: +\{ status: [\s\S]{0,200}quote: named\('HANGAR'\) \}/.test(bs) && /quote: named\('GATE'\) \}/.test(bs), 'their words on the town\'s tips, like hers');
+    ok(/if \(ups\.length\) _wrap\(ctx, _keeperLine\(kp, b\), K\.x \+ 114, K\.y \+ 44, K\.w - 130, 14, 2\);/.test(bs), 'two lines over the upgrade buttons, not one clipped');
+    /* drawn: the hangar and the mess rooms say a whole sentence */
+    BaseScreen._act('building', 'MESS');
+    const said = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))).map(o => o.t);
+    ok(said.includes('"Mei"') && said.includes('MOON DUST CAFÉ') && said.some(s => s.startsWith('Same as always')), 'the MESS: Mei, her café, her line');
+  });
+
+  /* NOX */
+  {
+    const rec = [];
+    const fake = { fillStyle: '', globalAlpha: 1, save() {}, restore() {}, fillRect(x, y, w, h) { rec.push({ c: this.fillStyle, x, y, a: this.globalAlpha }); } };
+    TownView.drawNox(fake, 1, 0);
+    const day = rec.splice(0);
+    TownView.drawNox(fake, 1, 1);
+    const night = rec.splice(0);
+    TownView.drawNox(fake, 0.05, 1);
+    const blink = rec.splice(0);
+    const N = TownView.NOX;
+    ok(day.length > 10 && day.every(r => Math.abs(r.x - N.x) < 40 && Math.abs(r.y - N.y) < 40), `a black cat in front of the café (${day.length} rects at ${N.x},${N.y})`);
+    ok(day.some(r => r.c === '#d8b040') && !day.some(r => r.c === '#9cff6a'), 'amber eyes by day');
+    ok(night.some(r => r.c === '#9cff6a') && night.some(r => r.c === '#9cff6a' && r.a < 1), 'green and glowing at night');
+    ok(!blink.some(r => r.c === '#9cff6a' || r.c === '#d8b040'), 'and now and then she blinks');
+    ok(/_live\(ctx, hot, t, T\);\n    _drawNox\(ctx, T, n\);/.test(read('js/townview.js')), 'drawn with the town, under the labels');
+  }
+
+  /* THE CAT KNOWS */
+  quiet(() => {
+    const rig = (hunger) => {
+      const sh = new Ship('frigate', true, 0, 0);
+      sh.crew.length = 0;
+      const cat = sb.makeCat('black', 'Nox');
+      sh.addCrew(cat, true);
+      const r = sh.getRoomById('r_weapons');
+      cat.roomId = r.id; cat.inRoom = true; cat.x = r.cx - 20; cat.y = sh.floorWalkY(r.floor, r.cy);
+      cat.hunger = hunger; cat._roamT = 1e9; cat._facing = -1;
+      const rat = sh.addPest(new Pest({ kind: 'rat', roomId: r.id, x: r.cx + 20, level: 2 }));
+      rat._moveT = 1e9;
+      return { sh, cat, rat, r };
+    };
+    const said = [];
+    const realN = sb.UI.notify;
+    try {
+      sb.UI.notify = (m) => { said.push(m); };
+      const a = rig(HUNGER.FED + 5);
+      a.sh.petTick(0.5);
+      ok(a.cat._stare?.pestId === a.rat.id && a.cat._facing === 1 && !said.length, 'a fed cat under a hopper stops and stares at it');
+      a.sh.petTick(1.0);
+      ok(said.length === 1 && /Nox is staring at the vent in the/.test(said[0]) && /Something is in there/.test(said[0]), `after a moment the deck hears about it („${said[0]}")`);
+      a.sh.petTick(2.0); a.sh.petTick(2.0);
+      ok(said.length === 1 && a.cat._stare.t > 4 && !a.cat._waypoints?.length, 'once for each hopper — and she keeps her eyes on it');
+      ok(a.rat.alive && a.rat._catId == null && a.cat._ductPestId == null, 'she does not go up after it (a fed cat, update90b)');
+      const tx = captureText(ctx, () => a.sh._drawCatStare(ctx, a.cat, 0)).map(o => o.t);
+      ok(tx.includes('!'), 'a „!" over her head');
+      a.rat.roomId = 'r_shields';
+      a.sh.petTick(0.1);
+      ok(a.cat._stare === null, 'it moves off: she lets it go');
+      const b = rig(HUNGER.FED + 5);
+      b.cat._ordered = true;
+      b.sh.petTick(1.5);
+      ok(b.cat._stare && b.cat._ordered && said.length === 2, 'a cat posted by the player watches too, and stays posted');
+      const c = rig(10);
+      c.sh.petTick(1.5);
+      ok(!c.cat._stare && said.length === 2, 'a hungry cat does not stare — she goes up after it');
+      const d = rig(HUNGER.FED + 5);
+      d.cat._waypoints = [{ x: 0, y: 0 }];
+      d.sh.petTick(1.5);
+      ok(!d.cat._stare, 'nor one on her way somewhere');
+      const e = new Ship('frigate', false, 0, 0);
+      e.crew.length = 0;
+      const ec = sb.makeCat('ginger', 'Tom'); e.addCrew(ec, true);
+      const er = e.getRoomById(e.rooms[0].id);
+      ec.roomId = er.id; ec.inRoom = true; ec.x = er.cx; ec.hunger = HUNGER.FED + 5; ec._roamT = 1e9;
+      e.addPest(new Pest({ kind: 'rat', roomId: er.id, x: er.cx, level: 1 }))._moveT = 1e9;
+      e.petTick(1.5);
+      ok(ec._stare && said.length === 2, 'their cat stares too, but we are not told');
+    } finally { sb.UI.notify = realN; }
+    const s = read('js/ship.js');
+    ok(/if \(this\._catWatch\(cat, dt\)\) return;\n\n      \/\/ ── 5\. Wander ──/.test(s), 'staring comes before wandering off');
+    ok(/this\.crew\.forEach\(c => \{ if \(c && c\.isPet && c\._stare\) this\._drawCatStare\(ctx, c, now\); \}\);/.test(s), 'and is drawn with the crew');
+  });
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.295), 'version 0.295');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -125,6 +125,8 @@ const REACTOR_HEAT_CONFIG = {
 
 /** Seconds for a door panel to travel from shut to fully open. */
 const DOOR_CYCLE = 1.0;
+/* A fed cat under a hopper stares at the grille (update295): NOTICE seconds of it before the deck is told. */
+const CAT_STARE = { NOTICE: 1.2 };
 
 class Door {
   /**
@@ -7138,7 +7140,7 @@ class Ship {
        * so the line is gone and a rat diverts her wherever she is.
        */
       if (cat._ordered) {
-        if (!prey && !hurt && !starving) return;     // posted, and staying
+        if (!prey && !hurt && !starving) { this._catWatch(cat, dt); return; }     // posted, and staying — and watching
         cat._ordered = false;
       }
 
@@ -7158,6 +7160,9 @@ class Ship {
       // ── 4. Hungry: go and find something ──
       if (starving && this._startMeal(cat)) return;
 
+      // ── 4½. Something over her head: she will not go up after it, but she will not take her eyes off it ──
+      if (this._catWatch(cat, dt)) return;
+
       // ── 5. Wander ──
       cat._roamT = (cat._roamT ?? Utils.randFloat(3, 9)) - dt;
       if (cat._roamT <= 0) {
@@ -7166,6 +7171,50 @@ class Ship {
         if (room && room.id !== cat.roomId) this._petSendTo(cat, room.id);
       }
     });
+  }
+
+  /* THE CAT KNOWS FIRST (update295 — from the book: the animals feel it before the gauges do). A fed cat does
+     not go up after a hopper (update90b), and she used to walk under one as if the duct were empty. Now she stops
+     under it and stares at the grille — her eyes on it while it is in her room's duct — and the first time she does for
+     each one, the deck hears about it. A hungry cat still goes up; this is the cat who has had her dinner. */
+  _catWatch(cat, dt) {
+    const H = (typeof HUNGER !== 'undefined') ? HUNGER : null;
+    const quiet = !H || (cat.hunger ?? 0) < H.FED || cat.busy || cat._ductPestId || cat._waypoints?.length || cat.inRoom === false;
+    const p = quiet ? null : this.pests.find(q => q && q.alive && !q._climb && !q.big && q.roomId === cat.roomId);
+    if (!p) { cat._stare = null; return false; }
+    if (!cat._stare || cat._stare.pestId !== p.id) cat._stare = { pestId: p.id, t: 0 };
+    cat._stare.t += dt;
+    cat._facing = (p.x >= cat.x) ? 1 : -1;
+    if (this.isPlayer && cat._stare.t >= CAT_STARE.NOTICE) {
+      this._staredAt = this._staredAt ?? new Set();
+      if (!this._staredAt.has(p.id)) {
+        this._staredAt.add(p.id);
+        const room = this.getRoomById(cat.roomId);
+        if (typeof UI !== 'undefined') UI.notify?.(`${cat.name} is staring at the vent in the ${room?.system?.label ?? 'deck'}. Something is in there.`, 'alert');
+      }
+    }
+    return true;
+  }
+  /** Her stare, drawn: a „!" over her head and her line of sight to it. */
+  _drawCatStare(ctx, cat, now = 0) {
+    const s = cat?._stare;
+    if (!s || !cat.alive || cat._ductY != null) return;
+    const p = this.pests.find(q => q && q.id === s.pestId && q.alive);
+    const room = p ? this.getRoomById(p.roomId) : null;
+    if (!p || !room) return;
+    const a = Math.min(1, s.t / 0.4);
+    const hx = cat.x, hy = cat.y - 16, ty = Pest.ductFloor(room) + 2;
+    ctx.save();
+    ctx.globalAlpha = 0.55 * a;
+    ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1; ctx.setLineDash?.([2, 3]);
+    ctx.beginPath(); ctx.moveTo(hx, cat.y - 8); ctx.lineTo(p.x, ty); ctx.stroke();
+    ctx.setLineDash?.([]);
+    ctx.globalAlpha = a;
+    const bob = Math.sin(now * 6) * 1.5;
+    ctx.fillStyle = 'rgba(8,10,16,0.85)'; ctx.fillRect(hx - 4, hy - 18 + bob, 8, 11);
+    ctx.fillStyle = '#ffd34a'; ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('!', hx, hy - 9 + bob);
+    ctx.restore();
   }
 
   /** Walk the cat to a room, the same way any crew order works.
@@ -9008,6 +9057,9 @@ class Ship {
         if (moved || lift) ctx.restore();
       });
     }
+
+    /* a cat with her eyes on a vent (update295) */
+    this.crew.forEach(c => { if (c && c.isPet && c._stare) this._drawCatStare(ctx, c, now); });
 
     // the drawn doors' lower leaf and threshold in front of whoever is in the doorway (update240)
     this.doors.forEach(d => d.drawLowerOver?.(ctx, pyard));
