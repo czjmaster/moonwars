@@ -66,6 +66,15 @@ const RichText = (() => {
     /* MA'AT (update288): what karma is called now — her feather */
     maat:    { col: '#e8c46a', icon: 'maat',    words: ["Ma'at", 'karma'] },
     xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
+    /* THE TWO ENDS OF THE SCALE, THE COMMANDER'S ATTRIBUTES (update291, jj 3.12: „papirusy i pieczątki — info, że to Sumer
+       lub Egipt"; „atrybuty kapitana też z ikonkami, wszędzie") — the bar's colours, the bar's icons */
+    egypt:   { col: '#e8a04a', icon: 'egypt',   words: ['Egypt', 'Egyptian', 'Egyptians'] },
+    sumer:   { col: '#5fd8c4', icon: 'sumer',   words: ['Sumer', 'Sumerian', 'Sumerians'] },
+    intelligence: { col: '#8fc8ff', icon: 'intelligence', words: ['intelligence'] },
+    leadership:   { col: '#ffd060', icon: 'leadership',   words: ['leadership'] },
+    endurance:    { col: '#ff9a6a', icon: 'endurance',    words: ['endurance'] },
+    robot:   { col: '#9fb4d0', icon: 'robot',   words: ['robot', 'robots'] },
+    fighter: { col: '#8fd4ff', icon: 'fighter', words: ['fighter', 'fighters'] },
     cargo:   { col: '#d8b47a', icon: 'cargo',   words: ['cargo'] },
     /* THE MODULES, WITH THEIR OWN BADGES (update287, jj 2.12: „info o upgrade — ikonka danego modułu"): `sprite` is the
        module's icon (SYSTEM_DEFS[type].icon, a drawn file), not a stat silhouette. Shields keep the shield above. */
@@ -93,6 +102,17 @@ const RichText = (() => {
 
   const FONT = (size, italic, bold) => `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`;
   const termCol = (k) => TERMS[k]?.col ?? COL.text;
+  /* A ROW'S NAME AS A TERM (update291): the words of TERMS, and the few row names that mean one of them */
+  const LABEL_TERM = { ammo: 'missile', crew: 'hp', stun: 'power', module: 'repair', stomach: 'food', 'last meal': 'food',
+                       hp: 'hp', frame: 'hull', energy: 'power', weapon: 'dmg', knowledge: 'knowledge', xp: 'xp' };
+  function labelTerm(label) {
+    const w = String(label ?? '').trim().toLowerCase();
+    if (!w) return null;
+    if (LABEL_TERM[w] && TERMS[LABEL_TERM[w]]) return LABEL_TERM[w];
+    if (TERMS[w]) return w;
+    for (const [k, d] of Object.entries(TERMS)) if ((d.words ?? []).some(x => x.toLowerCase() === w)) return k;
+    return null;
+  }
 
   /* ── parse: markup → runs [{ t, col, italic } | { icon, col } | { br: 1|2 }] ── */
   function parse(src) {
@@ -319,7 +339,11 @@ const RichText = (() => {
     if (spec.sub)  parts.push({ L: layout(ctx, spec.sub, inner, { size: 10, col: COL.dim }), gap: 2 });
     if (spec.body) parts.push({ L: layout(ctx, spec.body, inner, { size: 11 }), gap: 7 });
     (spec.stats ?? []).forEach(([label, val], i) => {
-      parts.push({ L: layout(ctx, `${label}  ${val}`, inner, { size: 11, col: COL.dim }), gap: i ? 1 : 7 });
+      /* THE ROW'S NAME IN ITS THING'S COLOUR (update291, jj 3.12: „napisy power, charge itd. — teksty, które mówią o danej
+         rzeczy, też powinny mieć ten sam kolor"): „power" is power-yellow beside its bolt, „shields" shield-blue. */
+      const k = labelTerm(label);
+      const src = k ? [{ t: String(label), col: TERMS[k].col }, { t: '  ', col: null }, ...parse(String(val))] : `${label}  ${val}`;
+      parts.push({ L: layout(ctx, src, inner, { size: 11, col: COL.dim }), gap: i ? 1 : 7 });
     });
     if (spec.flavor) parts.push({ L: layout(ctx, `[~]${spec.flavor}[/]`, inner, { size: 11 }), gap: 8 });
     if (spec.foot) parts.push({ L: layout(ctx, spec.foot, inner, { size: 9, col: COL.dim }), gap: 8 });
@@ -374,7 +398,7 @@ const RichText = (() => {
   const locked = () => _lock?.key ?? null;
   const unlock = () => { _lock = null; };
 
-  return { COL, TERMS, parse, auto, spans, drawPlain, plainWidth, iconAdvance, drawIcon, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol };
+  return { COL, TERMS, parse, auto, spans, drawPlain, plainWidth, iconAdvance, drawIcon, layout, drawLayout, draw, tipBox, drawTipAt, drawTip, toggleLock, locked, unlock, termCol, labelTerm };
 })();
 
 if (typeof window !== 'undefined') window.RichText = RichText;

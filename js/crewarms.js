@@ -104,7 +104,7 @@ const CrewArms = (() => {
   function keyOfCrate(defKey) { return _splitCrate(defKey)?.key ?? null; }
   function rarityOfCrate(defKey) { return _splitCrate(defKey)?.rar ?? null; }
   /** The weapon this man actually carries — a stale key is no weapon. */
-  function of(man) { return (!man || man.isPet) ? null : def(man.sidearm) ? man.sidearm : null; }
+  function of(man) { return (!man || man.isPet || man.isRobot) ? null : def(man.sidearm) ? man.sidearm : null; }
   /** Its rarity: metal for no weapon, an old save, a stale key. */
   function rarityOf(man) { return of(man) ? rarityKey(man.sidearmRarity) : 'metal'; }
   /** "Gold Laser Rifle"; Metal is the plain name, as it always was. */
@@ -580,6 +580,7 @@ const CrewArms = (() => {
     const key = keyOfCrate(item?.defKey);
     if (!key) return { ok: false, message: 'That is not a crew sidearm.' };
     if (!man || man.isPet || (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[man.race]?.pet)) return { ok: false, message: 'A cat does not carry a gun.' };
+    if (man.isRobot) return { ok: false, message: `${man.name} is a robot — a crew sidearm is made for a man's hand.` };   // update291 (jj 3.12)
     if (man.dead || man.state === 'dead') return { ok: false, message: `${man.name} is past arming.` };
     if (!grid?.items?.includes(item)) return { ok: false, message: 'It is not in the hold.' };
     if (item.damaged) return { ok: false, message: 'Too damaged to use — the broker buys scrap.' };

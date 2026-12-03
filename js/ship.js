@@ -169,6 +169,8 @@ class Door {
 
   /** Seconds of work to crack one lock. */
   static get HACK_TIME() { return 2.5; }
+  /** A keypad chirp this often while the lock is worked (update291). */
+  static get HACK_TICK() { return 0.32; }
 
   /**
    * An intruder from `side` works this lock. Returns true once the door
@@ -180,11 +182,20 @@ class Door {
       this._tempT = Math.max(this._tempT, 0.6);
       return this.open;
     }
+    const before = this.hackT;
     this.hackT += dt;
+    this._hackSide = side;
+    /* THE LOCK IS HEARD BEING WORKED (update291, jj 3.12: „pasek progresu hakowania drzwi i dźwięki do poprawki na lepsze"):
+       a keypad chirp every HACK_TICK s, climbing with the progress; cracked — the code taken, the bolts drawn */
+    if (Math.floor(this.hackT / Door.HACK_TICK) > Math.floor(before / Door.HACK_TICK) && this.hackT < Door.HACK_TIME) {
+      Audio.sfx.hackTick?.(this.hackProgress);
+    }
     if (this.hackT >= Door.HACK_TIME) {
       this.hacked[side] = true;
       this.hackT = 0;
       this._tempT = Math.max(this._tempT, 1.2);
+      this._hackDoneT = 0.6;                               // the bar flashes full a moment (update291)
+      Audio.sfx.hackDone?.();
       Audio.sfx.doorMove?.();
       this._lastTarget = 1;                                 // chimed already (update278)
     }
@@ -237,6 +248,7 @@ class Door {
 
   update(dt, crew, hear = false) {
     if (this._tempT > 0) this._tempT -= dt;
+    if (this._hackDoneT > 0) this._hackDoneT -= dt;         // the cracked lock's flash (update291)
 
     // Slide toward the target at a fixed rate — one full second end to
     // end, whichever way it is going. A breached airlock is simply gone,
@@ -336,15 +348,7 @@ class Door {
     const darkCol = trimRgba(S.dark, 1);
 
     // Somebody is working this lock — show how far they have got.
-    if (this.hackT > 0) {
-      const p = this.hackProgress;
-      ctx.fillStyle = 'rgba(6,9,16,0.85)';
-      ctx.fillRect(this.x - 9, this.y - h / 2 - 9, 18, 4);
-      ctx.fillStyle = '#ffd700';
-      ctx.fillRect(this.x - 9, this.y - h / 2 - 9, 18 * p, 4);
-      ctx.strokeStyle = 'rgba(255,215,0,0.6)'; ctx.lineWidth = 1;
-      ctx.strokeRect(this.x - 9.5, this.y - h / 2 - 9.5, 19, 5);
-    }
+    if (this.hackT > 0 || this._hackDoneT > 0) this._drawHackBar(ctx, h);
 
     const o    = Utils.clamp(this.openness ?? (this.open ? 1 : 0), 0, 1);
     const half = h / 2;
@@ -554,6 +558,33 @@ class Door {
     const y = (this.isAirlock && !this._onWall) ? this.y - Door.H / 2 - L.lift
                                                 : this.y - Door.H / 2 - Door.FRAME.header - L.h;
     return { x: Math.round(this.x - L.w / 2), y: Math.round(y), w: L.w, h: L.h };
+  }
+
+  /* THE HACK, READABLE (update291, jj 3.12: „pasek progresu hakowania drzwi do poprawki na lepsze"): a plate over the
+     door — a padlock, five cells filling in the hacker's colour (ours green, theirs red), the per cent; cracked, the
+     padlock opens and the bar flashes white a moment. It was an 18×4 yellow line nobody could read. */
+  _drawHackBar(ctx, h) {
+    const done = !(this.hackT > 0) && this._hackDoneT > 0;
+    const p = done ? 1 : this.hackProgress, ours = this._hackSide === 'player';
+    const col = done ? '#ffffff' : ours ? '#1aff8c' : '#ff4a5a';
+    const W = 34, H = 9, x = Math.round(this.x - W / 2), y = Math.round(this.y - h / 2 - 15);
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,9,16,0.9)'; ctx.fillRect(x - 1, y - 1, W + 2, H + 2);
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, W + 1, H + 1); ctx.globalAlpha = 1;
+    /* the padlock: shut while worked, its shackle up and open when cracked */
+    ctx.fillStyle = col; ctx.fillRect(x + 1, y + 4, 6, 4);
+    ctx.strokeStyle = col; ctx.beginPath();
+    if (done) { ctx.moveTo(x + 2, y + 4); ctx.lineTo(x + 2, y + 1); ctx.lineTo(x + 6, y + 1); ctx.lineTo(x + 6, y + 2); }
+    else { ctx.moveTo(x + 2, y + 4); ctx.lineTo(x + 2, y + 1.5); ctx.lineTo(x + 6, y + 1.5); ctx.lineTo(x + 6, y + 4); }
+    ctx.stroke();
+    /* five cells */
+    const n = 5, cw = 4, gap = 1, cx0 = x + 9;
+    for (let i = 0; i < n; i++) {
+      const f = Math.max(0, Math.min(1, p * n - i));
+      ctx.fillStyle = 'rgba(40,48,60,0.9)'; ctx.fillRect(cx0 + i * (cw + gap), y + 2, cw, H - 4);
+      if (f > 0) { ctx.fillStyle = col; ctx.fillRect(cx0 + i * (cw + gap), y + 2, cw * f, H - 4); }
+    }
+    ctx.restore();
   }
 
   _drawLamp(ctx) {
@@ -1050,7 +1081,8 @@ const HULL_SHAPED = {
     wells: [[142,  384,  246,  419],  [511,  384,  617,  419]],
     sockets: true,
     rings: [[520, 594, 5], [664, 739, 5]],
-    flames: [[166, 105.8, -1, 0, 42, 32], [18, 211.2, -1, 0, 42, 65.1], [15, 317.1, -1, 0, 42, 65.1]],   // update268: her top drive burns as long as the others (jj 27.11), a little wider
+    flames: [[166, 105.8, -1, 0, 42, 65.1], [18, 211.2, -1, 0, 42, 65.1], [15, 317.1, -1, 0, 42, 65.1]],   // update268: her top drive burns as long as the others (jj 27.11); update291: and as wide (jj 3.12: „odrzut z tego silnika jest mniejszy — zrób taką samą animację")
+    aftReach: 170,                       // update291: her top drive sits 150 px in from the stern — it is a main drive all the same (its glow, its trail)
     top: [422, 422, 178, 170, 168, 165, 164, 150, 143, 143, 143, 143, 143, 138, 132, 125, 125, 125, 125, 125, 125, 125, 65, 58, 55, 54, 53, 41, 38, 37, 37, 37, 32, 26, 26, 26, 26, 26, 26, 21, 20, 13, 5, 4, 4, 3, 3, 3, 3, 3, 3, 4, 4, 4, 13, 20, 25, 26, 27, 29, 29, 29, 29, 29, 28, 29, 29, 25, 25, 11, 8, 8, 6, 6, 6, 6, 6, 8, 9, 12, 26, 28, 28, 29, 28, 29, 27, 26, 12, 9, 7, 6, 6, 6, 6, 6, 7, 8, 10, 16, 25, 28, 28, 28, 28, 29, 35, 39, 47, 54, 64, 71, 82, 90, 99, 108, 117],
     bottom: [0, 0, 347, 354, 357, 358, 359, 382, 384, 394, 401, 409, 409, 416, 419, 419, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 419, 419, 419, 419, 419, 419, 419, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 419, 420, 420, 419, 419, 419, 419, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 419, 419, 419, 419, 415, 412, 408, 403, 399, 399, 394, 387, 381, 375, 369, 294, 294, 294, 294, 294, 294, 294, 290, 281, 271, 263, 254, 245, 236, 227, 218] },
   enemy_tefnut: { w: 900, h: 442, ox: 142, oy: 68,
@@ -5511,7 +5543,7 @@ class Ship {
 
   _heatTick(dt) {
     const H = REACTOR_HEAT_CONFIG;
-    if (!this.reactor || this.isPreview) return;
+    if (!this.reactor || this.isPreview || this._docked) return;   // docked: her core holds its heat (update291)
     const before = this.reactorHeat ?? 0;
     let heat = Utils.clamp(before + this.reactorHeatRate() * dt, 0, 100);
     this.reactorHeat = heat;
@@ -6061,7 +6093,10 @@ class Ship {
     // Fire chance — per weapon, 25% unless the def says otherwise
     // (the starting laser is deliberately tamer, see WEAPON_DEFS).
     if (Math.random() < (def.fireChance ?? 0.25)) {
-      this.fires.start(roomHit.id, roomHit.cx, roomHit.cy);
+      /* in the part of the module NEAREST THE HIT (update291) — not its middle */
+      const hx = Number.isFinite(proj.x) && roomHit.contains?.(proj.x, proj.y) ? proj.x
+               : Number.isFinite(proj.targetX) ? Math.max(roomHit.x + 1, Math.min(roomHit.x + roomHit.w - 1, proj.targetX)) : roomHit.cx;
+      this.fires.start(roomHit.id, hx, roomHit.cy);
     }
 
     /* EVERY HIT ITS OWN BLAST (update126). This was one orange puff
@@ -6173,8 +6208,8 @@ class Ship {
   }
 
   /** Who a spider in `roomId`'s duct can drop on: a person standing below. */
-  _pestVictims(roomId) {
-    return this.crew.filter(c => c && c.isPlayer && c.alive && !c.isPet &&
+  _pestVictims(roomId, withRobots = false) {
+    return this.crew.filter(c => c && c.isPlayer && c.alive && !c.isPet && (withRobots || !c.isRobot) &&   // no flesh to bite (update291)
       !c.frozen && !c.isPrisoner && c.inRoom !== false && c.roomId === roomId);
   }
 
@@ -6749,7 +6784,7 @@ class Ship {
      BROOD.BITE_EVERY s, and every man there hits her with what he carries (his melee, every BROOD.SWING s). They turn
      to her and fight; when she is dead they stand down. */
   _broodFight(sp, dt) {
-    const men = this._pestVictims(sp.roomId);
+    const men = this._pestVictims(sp.roomId, true);          // a robot fights her too… (update291)
     if (!men.length) { sp._fightT = 0; return; }
     sp._setAnim('fight');
     men.forEach(c => {
@@ -6759,7 +6794,9 @@ class Ship {
     sp._fightT = (sp._fightT ?? 0) + dt;
     if (sp._fightT >= BROOD.BITE_EVERY) {
       sp._fightT = 0;
-      const victim = Utils.pick(men);
+      const flesh = men.filter(c => !c.isRobot);              // …but her teeth are for flesh (update291)
+      if (!flesh.length) return;
+      const victim = Utils.pick(flesh);
       sp._facing = victim.x >= sp.x ? 1 : -1;
       victim.takeDamage(sp.biteDamage(), 'spider');
       Particles.laserHit?.(victim.x, victim.y - 10, '#9fff7a');
@@ -7657,7 +7694,7 @@ class Ship {
        and the spam came with it. The clocks only run on the real hull,
        in flight; at the dock they stop (see infectionTick). */
     const live = !this.isPreview;
-    if (live) this.pestTick(dt);
+    if (live && !this._docked) this.pestTick(dt);          // docked at a station: the rats wait (update291)
     this.searchTick(dt);
     if (live) this.hungerTick(dt);
     this.petTick(dt);
@@ -7872,8 +7909,8 @@ class Ship {
     // O2
     this.oxygen.update(dt, this);
 
-    // Fires
-    this.fires.update(dt, this);
+    // Fires — held while she is docked at a station (update291)
+    if (!this._docked) this.fires.update(dt, this);
 
     // Breaches
     this.breaches.update(dt);

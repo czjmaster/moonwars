@@ -397,8 +397,8 @@ function registerTabletItems() {
         kind: 'record',
         value: RECORD_VALUE,
         chipKey: key, chipLevel: 1, chipFamily: k.family, record: true,
-        desc: `${k.word} — a ${k.label.toLowerCase()} for the captain's book. The recipe is written in it: `
-            + `open the Book in a fight. Mounted at base on the ${k.family === 'egypt' ? 'evil' : 'good'} side of the wall.`,
+        desc: `${k.word} — ${k.family === 'egypt' ? 'an Egyptian' : 'a Sumerian'} ${k.label.toLowerCase()} for the captain's book. The recipe is written in it: `
+            + `open the Book in a fight. Mounted at base on the ${k.family === 'egypt' ? 'Egyptian (evil)' : 'Sumerian (good)'} side of the wall.`,   // its side by name (update291)
       };
     });
   }

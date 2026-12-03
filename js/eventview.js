@@ -264,8 +264,17 @@ const EventView = (() => {
     if (r.crew) out.push('[+]+1 crew[/]');
     if (r.pet) out.push('[+]a pet[/]');
     const pos = (x) => Array.isArray(x) ? x[1] > 0 : x > 0;
-    if (pos(r.scrap) && !r.dockWreck) out.push('[+]{cc:CC}[/]');
+    /* THE AMOUNTS, EACH WITH ITS ICON (update291, jj 3.12: „przy poddaniu się nie widzę, aby w info tekstowych były
+       ikonki — że chodzi o H2 czy o cokolwiek"): a surrender's tribute said „● CC" and nothing of the He2, the air or the
+       gun that came with it. */
+    const amt = (x) => Array.isArray(x) ? (x[0] === x[1] ? `${x[0]}` : `${x[0]}–${x[1]}`) : `${x}`;
+    if (pos(r.scrap) && !r.dockWreck) out.push(`[+]{cc:+${amt(r.scrap)} CC}[/]`);
     if (pos(r.fuel) && !/He2/.test(label)) out.push('[+]{he2:He2}[/]');
+    if (pos(r.air) && !/\bair\b/i.test(label)) out.push(`[+]{air:+${amt(r.air)} L air}[/]`);
+    if (r.weaponReward) {
+      const g = (typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[r.weaponReward]?.label) || 'a gun';
+      out.push(`[+]{dmg:${g}}[/]`);
+    }
     if (r.fuel < 0 && !/He2/.test(label)) out.push('[-]{he2:He2}[/]');
     if (pos(r.missiles)) out.push('[+]{missile:missiles}[/]');
     return out.join('  ');

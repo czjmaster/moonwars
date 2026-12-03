@@ -34,6 +34,10 @@ const RewardView = (() => {
   /** Which picture, from what changed. `d` is the diff:
    *  { cc, fuel, missiles, newCrew: [rec], newPets: [rec], levelsUp: [sys],
    *    burned: [sys], hpLost, karma } */
+  /** Each badge's icon (update291): the stat silhouette the same word carries in every text. */
+  const BADGE_ICON = { fuel: 'fuel', fuelBurn: 'fuel', air: 'air', airLost: 'air', he3: 'he3', missiles: 'ammo', torpedoes: 'ammo',
+                       cc: 'credits', paid: 'credits', hurt: 'medical', karmaUp: 'maat', karmaDown: 'maat', upgrade: 'repair',
+                       burnout: 'fire', weapon: 'dmg', gun: 'dmg', crew: 'xp' };
   function pick(d) {
     if (!d) return { kind: 'nothing' };
     if (d.newCrew?.length) return { kind: 'crew', rec: d.newCrew[0], badge: d.newCrew.length > 1 ? `+${d.newCrew.length} CREW` : 'NEW CREW' };
@@ -312,12 +316,16 @@ const RewardView = (() => {
     ctx.strokeStyle = col; ctx.lineWidth = 1;
     ctx.strokeRect(A.x + 0.5, A.y + 0.5, A.w - 1, A.h - 1);
     if (pic?.badge) {
+      /* THE BADGE CARRIES ITS ICON (update291, jj 3.12: „ikonki — że chodzi o H2 czy cokolwiek"): „+130 L AIR" with the
+         air bottle in front of it, „+40 L He2" with the can — the same icon the word has everywhere else. */
+      const ic = BADGE_ICON[pic.kind] ?? null, iw = ic ? 13 : 0;
       ctx.font = 'bold 11px Share Tech Mono, monospace';
-      const bw = Math.min(A.w - 12, ctx.measureText(pic.badge).width + 12);
+      const bw = Math.min(A.w - 12, ctx.measureText(pic.badge).width + 12 + iw);
       ctx.fillStyle = 'rgba(6,9,16,0.9)'; ctx.fillRect(A.x + 6, A.y + A.h - 22, bw, 16);
       ctx.strokeStyle = col; ctx.strokeRect(A.x + 6.5, A.y + A.h - 21.5, bw - 1, 15);
+      if (ic && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) Renderer.drawStatIcon(ctx, ic, A.x + 11, A.y + A.h - 20, 11, col);
       ctx.fillStyle = col; ctx.textAlign = 'left';
-      ctx.fillText(pic.badge, A.x + 12, A.y + A.h - 10);
+      ctx.fillText(pic.badge, A.x + 12 + iw, A.y + A.h - 10);
     }
     ctx.textAlign = 'left';
     return kind;

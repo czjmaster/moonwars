@@ -396,7 +396,7 @@ const Renderer = (() => {
     if (typeof Chips !== 'undefined') {
       const wall = Chips.wallColumn(karma);
       line(`${karma} / 100 · ${maatWord(karma)}`, karma >= 66 ? '#4dd8c0' : karma <= 34 ? '#ff9a4d' : '#c8d8f0');
-      line(`${wall - 1} Sumerian columns · ${Chips.COLS - wall} Egyptian`, '#7a90a8');
+      _richLine(ctx, `{sumer:${wall - 1} Sumerian} columns · {egypt:${Chips.COLS - wall} Egyptian}`, LX, ly, 10, '#7a90a8'); ly += 14;   // their icons (update291)
     } else { line(`${karma} / 100`); }
 
     /* WHAT THE WORLD DOES ABOUT IT (update61). The chip wall used to
@@ -422,7 +422,11 @@ const Renderer = (() => {
       Commander.ATTRS.forEach(k => {
         const n = Commander.attr(cap, k);
         ctx.fillStyle = '#c8d8f0'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText(`${Commander.ATTR_LABEL[k]} ${n}`, LX + 18, ly);
+        /* each attribute with its icon, in its colour (update291, jj 3.12: „atrybuty kapitana też info ikonek wszędzie") */
+        const tc = (typeof RichText !== 'undefined' && RichText.TERMS[k]) ? RichText.TERMS[k].col : '#c8d8f0';
+        drawStatIcon(ctx, k, LX + 18, ly - 9, 10, tc);
+        ctx.fillStyle = tc;
+        ctx.fillText(`${Commander.ATTR_LABEL[k]} ${n}`, LX + 31, ly);
         ctx.fillStyle = n ? '#1aff8c' : '#4a6080';
         ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText(Commander.attrLine(cap, k), LX + 130, ly);
@@ -736,7 +740,7 @@ const Renderer = (() => {
        works slower and nothing on this screen said so. */
     /* Not while he is eating (update87): the meal is the answer to the
        hunger, and "hungry" beside "eating" was two food marks at once. */
-    if (typeof HUNGER !== 'undefined' && !(c.busy && c._busyAct === 'eat')) {
+    if (typeof HUNGER !== 'undefined' && !c.isRobot && !(c.busy && c._busyAct === 'eat')) {   // no stomach (update291)
       const h = c.hunger ?? 100;
       if (h <= HUNGER.STARVING) {
         out.push({ key: 'starving', icon: 'hunger', glyph: '▼', col: '#ff2d44',
@@ -1046,6 +1050,10 @@ const Renderer = (() => {
     // One tick per 5 — a bar of 35 should read as "seven fives".
     ctx.fillStyle = 'rgba(13,17,32,0.9)';
     for (let v = 5; v < max; v += 5) ctx.fillRect(k.x + Math.round(k.w * v / max), k.y, 1, k.h);
+    /* HIS MA'AT ON THE STRIP (update291, jj 3.12: „jak dajemy na info kapitana, tam też powinna być progress linia z karmą,
+       również ikonka Sumer i Egipt"): a small scale under his knowledge — the eye of Egypt, the lit run to him, the star of
+       Sumer — the same colours as the big bar in his file. */
+    drawMaatMini(ctx, k.x, k.y + k.h + 1, k.w - 18, cap.karma ?? 50);
 
     // ── the special orders ──
     ctx.fillStyle = '#2a3346';
@@ -1547,7 +1555,7 @@ const Renderer = (() => {
        the longer word runs off the end of its own button. */
     const LABEL = { treat: 'TREAT', eject: 'EJECT', bag: 'BAG', feed: 'FEED',
                     cell: 'CELL', freeze: 'FREEZE', thaw: 'THAW', medkit: 'MEDKIT',
-                    heal: 'HEAL', search: 'SEARCH', board: 'BOARD', fout: 'OUT', finish: 'FINISH' };   // the fighter's two (update263); a beaten boarder (update287)
+                    heal: 'HEAL', search: 'SEARCH', board: 'BOARD', fout: 'OUT', finish: 'FINISH', frecall: 'RECALL', feject: 'EJECT' };   // the fighter's two (update263); a beaten boarder (update287)
     /* HEAL blue, FEED green when they are live (update104, jj): the two
        sat side by side, FEED grey like a dead button and HEAL the same
        green as TREAT. */
@@ -1824,7 +1832,12 @@ const Renderer = (() => {
       /* HIS HEART (update196, jj: "bicie serca, gdzieś malutka ikonka"):
          at the end of the hit points, beating with how he is; the trace
          beside the marks when they leave it room. */
-      if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+      if (c.isRobot && typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+        /* A ROBOT HAS NO HEART (update291, jj 3.12: „ikonki bicia serca też nie mają — to są roboty"): its CELL
+           instead, a little battery filled with its energy, where the heart would beat. */
+        c._heart = null;
+        drawRobotCell(ctx, c, cx + cw - 12, crewY + 15);
+      } else if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
         const room = crewMarks(c, ship).length * MARK_STEP + 6 <= cw - 28;
         c._heart = ShipConsole.drawCrewHeart(ctx, c, cx + cw - 7, crewY + 19, undefined,
                                              room ? { x: cx + cw - 25, y: crewY + 34, w: 20 } : null);
@@ -4935,6 +4948,18 @@ const Renderer = (() => {
 
   /** A corporation's sign on a small dark plate (update133). Nothing for
    *  an animal or a race with no sign. Returns true if it drew. */
+  /** A robot's cell (update291): a battery 10×7 at (x, y), filled with its energy — yellow, amber when low, red empty. */
+  function drawRobotCell(ctx, c, x, y) {
+    const e = (typeof Robots !== 'undefined' && Robots.energyFrac) ? Robots.energyFrac(c) : 1;
+    ctx.save();
+    ctx.strokeStyle = c.dead ? '#4a5262' : '#9fb4d0'; ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, 9, 6);
+    ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x + 10, y + 2, 1.5, 3);
+    ctx.fillStyle = c.dead ? '#2a303a' : e < 0.2 ? '#ff2d44' : e < 0.5 ? '#ffb020' : '#ffd84a';
+    ctx.fillRect(x + 2, y + 2, Math.max(0, Math.round(6 * e)), 3);
+    ctx.restore();
+  }
+
   function drawCorpGlyph(ctx, rec, x, y, size) {
     const race = rec?.race;
     const key = race ? `corp_${race}` : null;
@@ -5011,6 +5036,19 @@ const Renderer = (() => {
             ['circle', 5, 4.5, 1.4, true], ['line', 1, 1.4, 9, 1.6],
             ['line', 4.6, 6.4, 3.8, 9.4], ['line', 6.8, 6.2, 8.8, 8.2], ['line', 8.8, 8.2, 7.6, 9.4]],
     sumer: [['poly', [5.0, 0.2, 5.73, 3.24, 8.39, 1.61, 6.76, 4.27, 9.8, 5.0, 6.76, 5.73, 8.39, 8.39, 5.73, 6.76, 5.0, 9.8, 4.27, 6.76, 1.61, 8.39, 3.24, 5.73, 0.2, 5.0, 3.24, 4.27, 1.61, 1.61, 4.27, 3.24], true]],
+    /* THE COMMANDER'S ATTRIBUTES, THE ROBOT, THE FIGHTER, THE EJECTION (update291, jj 3.12: „atrybuty kapitana też info
+       ikonek wszędzie powinny być"): kreski until GPT v31 sends stat_intelligence/leadership/endurance/robot/fighter/eject */
+    intelligence: [['circle', 5, 4.6, 3.8, false], ['line', 5, 1, 5, 8.2], ['line', 2.2, 3.6, 4, 4.4], ['line', 7.8, 3.6, 6, 4.4],
+                   ['line', 2.4, 6, 4, 5.8], ['line', 7.6, 6, 6, 5.8], ['line', 4, 8.6, 6, 8.6]],
+    leadership:   [['poly', [1, 6.2, 2.2, 3, 5, 1.6, 8, 3, 9.2, 6.2], true], ['rect', 0.6, 6.2, 8.8, 1.4, true],
+                   ['poly', [1.4, 7.6, 8.6, 7.6, 9.6, 9.2, 0.4, 9.2], false]],
+    endurance:    [['poly', [1, 9.4, 1.4, 6, 3.4, 4.6, 5.4, 5.2, 6.4, 3.4, 5.6, 1.2, 7.6, 0.6, 9.4, 2.2, 9, 4.8, 7, 7.4, 4.4, 8.2, 3.6, 9.4], true]],
+    robot:        [['rect', 1.4, 2.4, 7.2, 6.2, false], ['rect', 2.8, 4.2, 4.4, 1.6, true], ['line', 5, 2.4, 5, 0.6],
+                   ['circle', 5, 0.6, 0.6, true], ['line', 3.2, 7.2, 6.8, 7.2]],
+    fighter:      [['poly', [0.4, 4.4, 2, 3.2, 6.4, 3.2, 8, 3.8, 9.8, 5, 8, 6.2, 2, 6.2, 0.4, 5.6], true],
+                   ['poly', [5.4, 3.2, 6.4, 1.8, 7.8, 1.8, 8.4, 3.6], true], ['poly', [0.6, 3.6, 1.4, 1.4, 2.6, 1.4, 3, 3.2], true]],
+    eject:        [['rect', 3, 5.2, 4, 1.4, true], ['line', 3.4, 5.2, 3.4, 2], ['line', 3.4, 2, 6.4, 2],
+                   ['line', 2.4, 7.8, 2.4, 9.8], ['line', 5, 7.8, 5, 9.8], ['line', 7.6, 7.8, 7.6, 9.8], ['poly', [5, 0, 6.6, 1.6, 3.4, 1.6], true]],
   };
   function drawStatIcon(ctx, kind, x, y, size, col) {
     const art = statArt(kind, col);
@@ -5069,6 +5107,21 @@ const Renderer = (() => {
   /** What the weighing says of him, in a word (update288). */
   function maatWord(k) {
     return k <= 14 ? 'devoured by Ammit' : k <= 34 ? 'heavy heart' : k < 66 ? 'in balance' : k <= 85 ? 'light heart' : 'true of voice';
+  }
+  /** A small Ma'at scale (update291): the eye at the left end, the star at the right, the run from the middle to him and
+   *  a white tick where he stands — `w` the bar between the two icons, the icons 7 px, `y` the top of the icons. */
+  function drawMaatMini(ctx, x, y, w, karma) {
+    const k = Utils.clamp(karma ?? 50, 0, 100), bx = x + 9, by = y + 2.5, h = 3, X = (v) => bx + w * v / 100;
+    ctx.save();
+    drawStatIcon(ctx, 'egypt', x, y, 7, MAAT_EGYPT);
+    drawStatIcon(ctx, 'sumer', bx + w + 2, y, 7, MAAT_SUMER);
+    ctx.fillStyle = 'rgba(7,9,18,0.92)'; ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+    ctx.globalAlpha = 0.3; ctx.fillStyle = MAAT_EGYPT; ctx.fillRect(bx, by, w / 2, h);
+    ctx.fillStyle = MAAT_SUMER; ctx.fillRect(bx + w / 2, by, w / 2, h); ctx.globalAlpha = 1;
+    const mid = X(50), px = X(k);
+    ctx.fillStyle = maatCol(k); ctx.fillRect(Math.min(mid, px), by, Math.abs(px - mid), h);
+    ctx.fillStyle = '#fff0c8'; ctx.fillRect(px - 0.5, by - 2, 1.5, h + 4);
+    ctx.restore();
   }
   function drawMaatBar(ctx, x, y, w, karma, opts = {}) {
     const h = opts.h ?? 8, k = Utils.clamp(karma ?? 50, 0, 100), X = (v) => x + w * v / 100;
@@ -5505,7 +5558,9 @@ const Renderer = (() => {
     const nameMax = Math.max(20, (tight ? right - insH * 2 - 4 : right) - tx - gx - (cmd ? 50 : 0));
     const nm = _clipText(ctx, F.name, nameMax);
     ctx.fillText(nm, tx + gx, nameY);
-    if (tight) {
+    if (rec?.isRobot) {
+      /* a robot wears no rank (update291, jj 3.12: „roboty nie mają odznaczeń") — the card drew it all the same */
+    } else if (tight) {
       _ins(ctx, F.lvl, right - insH * 2, y + 3, insH);
     } else {
       // after the NAME, which starts after his house's sign (update141 — the
@@ -5879,7 +5934,7 @@ const Renderer = (() => {
     drawOutcome,
     drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
-    drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawMaatBar, maatWord, maatCol,
+    drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, maatWord, maatCol,
     RANK_INSIGNIA, INSIGNIA_TIERS, insigniaTier, insigniaParts, drawRankInsignia,
     SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys,
     onMenuButton,

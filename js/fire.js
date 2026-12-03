@@ -24,7 +24,7 @@ const FIRE_DEFS = {
   OPEN_DOOR_CHANCE: 0.7,
   DAMAGE_RATE:    0.3,   // system hp/sec damage per fire                (was 0.5)
   CREW_DAMAGE:    1.8,   // hp/sec crew take inside burning room         (was 3)
-  SUPPRESS_RATE:  0.35,  // intensity reduced per second (per crew fighting)
+  SUPPRESS_RATE:  0.9,   // intensity reduced per second (per crew fighting) — update291: much faster than it spreads (was 0.35)
   O2_DRAIN:       0.03,  // extra O2 drain per fire per second
   MAX_INTENSITY:  3,     // fire intensity levels (1=small, 2=medium, 3=large)
   STARVED_O2:     0.40,  // below this much air the flame burns blue (update97)
@@ -45,6 +45,15 @@ const FIRE_DEFS = {
   DUCT_CATCH:     4.0,
   /** A duct with less air than this will not burn. */
   DUCT_MIN_AIR:   0.08,
+  /* A MODULE BURNS IN FOUR PARTS (update291, jj 3.12: „ogień w modułach za duży trochę — podzieliłbym na 4 części, poziome;
+     jak ogień wybucha, to w jednym z 4 miejsc najbliżej trafienia i najpierw się rozchodzi po bokach — jedno miejsce obok,
+     następnie i następnie, aż 4 wypełni; wtedy dopiero zaczyna się rozchodzić na następne moduły; gaszenie po kolei,
+     pojedynczo, sporo szybsze niż rozprzestrzenianie się po module"). Each part is one Fire; a small flame each. */
+  CELLS:          4,     // parts of a module, side by side
+  CELL_SPREAD:    7.0,   // s a burning part takes to set the part beside it alight
+  CELL_MAX:       2,     // a part burns up to this (it was 3 for the whole room)
+  CELL_DAMAGE:    0.55,  // a part's share of DAMAGE_RATE — four parts at 1 do about what one old fire at 2 did
+  FLAME_SCALE:    0.7,   // a part's flame, of the old one
 };
 
 let _nextFireId = 1;
@@ -60,7 +69,9 @@ class Fire {
     this.roomId    = roomId;
     this.x         = x;
     this.y         = y;
-    this.intensity = 1;       // 1–3
+    this.intensity = 1;       // 1–CELL_MAX (update291: one part of the module)
+    this.cell      = null;    // which of the module's CELLS it burns in, set on its first frame (update291)
+    this._cellT    = 0;       // toward lighting the part beside it
     this.out       = false;
     this._spreadTimer  = 0;
     this._particleTimer = new Utils.Interval(0.08);
@@ -75,14 +86,16 @@ class Fire {
     if (this.out) return;
     this.age = (this.age ?? 0) + dt;
 
-    // Damage system in room
+    // Damage system in room — a part's share (update291)
     if (room.system) {
-      room.system.takeDamage(FIRE_DEFS.DAMAGE_RATE * this.intensity * dt);
+      room.system.takeDamage(FIRE_DEFS.DAMAGE_RATE * FIRE_DEFS.CELL_DAMAGE * this.intensity * dt);
     }
 
-    // Damage crew inside
+    // Damage crew inside — the man standing in THIS part (update291); a fire with no part yet burns the room
     crewInRoom.forEach(c => {
-      if (!c.dying) c.takeDamage(FIRE_DEFS.CREW_DAMAGE * dt, 'fire');
+      if (c.dying) return;
+      if (this.cell != null && FireManager.cellOf(room, c.x) !== this.cell) return;
+      c.takeDamage(FIRE_DEFS.CREW_DAMAGE * dt, 'fire');
     });
 
     // Spread timer
@@ -93,7 +106,7 @@ class Fire {
     this._growTimer = (this._growTimer ?? 0) + dt;
     if (this._growTimer >= FIRE_DEFS.GROW_TIME) {
       this._growTimer = 0;
-      if (this.intensity < FIRE_DEFS.MAX_INTENSITY) this.grow();
+      if (this.intensity < FIRE_DEFS.CELL_MAX) this.grow();
     }
 
     // Particle emission — a ball of flame in zero-G (update91), nothing rises.
@@ -142,7 +155,7 @@ class Fire {
 
   /** Grow intensity (up to max) */
   grow() {
-    this.intensity = Math.min(FIRE_DEFS.MAX_INTENSITY, this.intensity + 1);
+    this.intensity = Math.min(FIRE_DEFS.CELL_MAX, this.intensity + 1);
   }
 
   /** The pixel flame this fire is drawn with (update286): orange, or blue once starved of air — null when its sheet
@@ -154,12 +167,14 @@ class Fire {
   }
   /** Where the flames stand: one per point of intensity, side by side on the deck, each out of step (update286). */
   flameSpots(room) {
-    const n = Math.max(1, Math.min(FIRE_DEFS.MAX_INTENSITY, Math.ceil(this.intensity)));
+    /* ONE PART, ONE OR TWO SMALL FLAMES (update291): the part's middle, two side by side when it has grown */
+    const n = Math.max(1, Math.min(2, Math.ceil(this.intensity)));
     const deck = room ? (room.floorTop ?? room.y) + (room.floorH ?? room.h) - 2 : this.y + 18;
-    const lo = room ? room.x + 18 : -Infinity, hi = room ? room.x + room.w - 18 : Infinity;
+    const span = room ? room.w / FIRE_DEFS.CELLS : 40;
+    const lo = room ? room.x + 8 : -Infinity, hi = room ? room.x + room.w - 8 : Infinity;
     const cx = Math.max(lo, Math.min(hi, this.x));
-    const OFF = [[0], [-9, 9], [-16, 0, 16]][n - 1];
-    return OFF.map((dx, i) => ({ x: cx + dx, y: deck, phase: (this.id * 0.37 + i * 0.41) % 1, small: n === 3 && i !== 1 }));
+    const OFF = [[0], [-span * 0.18, span * 0.18]][n - 1];
+    return OFF.map((dx, i) => ({ x: cx + dx, y: deck, phase: (this.id * 0.37 + i * 0.41) % 1, small: n === 2 && i === 1 }));
   }
 
   draw(ctx, room = null) {
@@ -171,7 +186,7 @@ class Fire {
     if (pix) {
       const D = PixFX.duration(pix), age = this.age ?? 0;
       for (const s of this.flameSpots(room)) {
-        PixFX.drawAt(ctx, pix, age + s.phase * D, s.x, s.y, { alpha: s.small ? 0.85 : 1 });
+        PixFX.drawAt(ctx, pix, age + s.phase * D, s.x, s.y, { alpha: s.small ? 0.85 : 1, scale: FIRE_DEFS.FLAME_SCALE * (s.small ? 0.85 : 1) });
       }
       return;
     }
@@ -191,8 +206,8 @@ class Fire {
       ctx.beginPath(); ctx.arc(this.x, cy, r, 0, Math.PI * 2); ctx.fill();
       return;
     }
-    // Fires are drawn via particle system; this draws a static indicator
-    const r = 8 + this.intensity * 4;
+    // Fires are drawn via particle system; this draws a static indicator — a part's, smaller (update291)
+    const r = 5 + this.intensity * 3;
     const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
     g.addColorStop(0,   this.starved ? `rgba(150,200,255,${0.3 * this.intensity})` : `rgba(255,200,50,${0.3 * this.intensity})`);
     g.addColorStop(0.5, this.starved ? `rgba(60,130,255,${0.2 * this.intensity})`  : `rgba(255,80,10,${0.2 * this.intensity})`);
@@ -209,15 +224,32 @@ class FireManager {
     this._fires = [];
   }
 
+  /** Which of the module's parts an x is in (update291): 0 at its left wall … CELLS−1 at its right. */
+  static cellOf(room, x) {
+    const n = FIRE_DEFS.CELLS;
+    if (!room || !(room.w > 0)) return 0;
+    return Math.max(0, Math.min(n - 1, Math.floor((x - room.x) / room.w * n)));
+  }
+  /** The middle of a part, and the deck under it. */
+  static cellSpot(room, cell) {
+    const n = FIRE_DEFS.CELLS;
+    return { x: room.x + room.w * (cell + 0.5) / n, y: room.cy };
+  }
+  /** The parts of this module on fire (update291). */
+  cellsBurning(roomId) { return new Set(this._fires.filter(f => !f.out && f.roomId === roomId && f.cell != null).map(f => f.cell)); }
+  /** All four parts alight: only now does it go on to the next module. */
+  roomFull(roomId) { return this.cellsBurning(roomId).size >= FIRE_DEFS.CELLS; }
+
   get fires() { return this._fires; }
 
   /** Start a fire in a room. Refused (null) while `noIgniteT` runs —
    *  Absolute Zero IV's five seconds with no new fire (update101). */
   start(roomId, x, y) {
     if ((this.noIgniteT ?? 0) > 0) return null;
-    // Don't stack fires too close together
+    // Don't stack fires too close together — one fire a part (update291: the same part grows)
     const existing = this._fires.find(f =>
-      !f.out && f.roomId === roomId && Utils.dist(f.x, f.y, x, y) < 32
+      !f.out && f.roomId === roomId && (this._room && f.cell != null
+        ? f.cell === FireManager.cellOf(this._room(roomId), x) : Utils.dist(f.x, f.y, x, y) < 32)
     );
     if (existing) {
       existing.grow();
@@ -233,6 +265,17 @@ class FireManager {
 
   update(dt, ship) {
     if (this.noIgniteT > 0) this.noIgniteT = Math.max(0, this.noIgniteT - dt);
+    this._room = (id) => ship.getRoomById(id);
+    /* EVERY FIRE IN ITS PART (update291): a new one takes the part nearest where it started; two in one part are one */
+    this._fires.forEach(f => {
+      if (f.out || f.cell != null) return;
+      const room = ship.getRoomById(f.roomId);
+      if (!room) return;
+      f.cell = FireManager.cellOf(room, f.x);
+      const twin = this._fires.find(g => g !== f && !g.out && g.roomId === f.roomId && g.cell === f.cell);
+      if (twin) { twin.grow(); f.out = true; return; }
+      const s = FireManager.cellSpot(room, f.cell); f.x = s.x; f.y = s.y;
+    });
     const activeFires = this._fires.filter(f => !f.out);
 
     activeFires.forEach(fire => {
@@ -259,6 +302,27 @@ class FireManager {
       fire.zeroG = !!ship.zeroG;             // visual state only (update91)
       fire.update(dt, room, crewInRoom);
 
+      /* ALONG THE MODULE FIRST (update291): a burning part sets the part beside it alight — one, then the next — on
+         its own clock (CELL_SPREAD; a fifth of it in zero-G, as across the ducts) */
+      if (fire.cell != null) {
+        const zgc = (ship.zeroG && typeof GRAVITY_CONFIG !== 'undefined') ? GRAVITY_CONFIG.fireSpreadMultiplier : 1;
+        fire._cellT += dt * zgc;
+        if (fire._cellT >= FIRE_DEFS.CELL_SPREAD) {
+          const lit = this.cellsBurning(fire.roomId);
+          const free = [fire.cell - 1, fire.cell + 1].filter(c => c >= 0 && c < FIRE_DEFS.CELLS && !lit.has(c));
+          if (free.length && (this.noIgniteT ?? 0) <= 0) {
+            fire._cellT = 0;
+            const c = Utils.pick(free), s = FireManager.cellSpot(room, c);
+            const nf = new Fire(fire.roomId, s.x, s.y); nf.cell = c;
+            this._fires.push(nf);
+          } else fire._cellT = FIRE_DEFS.CELL_SPREAD;                  // nothing beside it to take: it waits
+        }
+      }
+      /* …AND ONLY A WHOLE MODULE ALIGHT GOES ON (update291): one roll a module, by its first part */
+      const full = fire.cell == null || this.roomFull(fire.roomId);
+      const leader = this._fires.find(g => !g.out && g.roomId === fire.roomId) === fire;
+      if (!full || !leader) return;
+
       /* Fire spread — burning long enough tries the neighbours on this
          floor. Each way through is rolled on its OWN merits: an open
          door at the full SPREAD_CHANCE, a shut one at a fifth of it.
@@ -283,7 +347,9 @@ class FireManager {
                    : FIRE_DEFS.SPREAD_CHANCE * (w.open ? 1 : FIRE_DEFS.CLOSED_DOOR_FACTOR)) * zg);
         if (lit.length > 0) {
           const way = Utils.pick(lit);
-          this.start(way.room.id, way.room.cx, way.room.cy);
+          /* into the next module at the part nearest this one (update291) */
+          const near = way.room.cx < room.cx ? way.room.x + way.room.w - 4 : way.room.cx > room.cx ? way.room.x + 4 : way.room.cx;
+          this.start(way.room.id, near, way.room.cy);
           if (ship.isPlayer && typeof UI !== 'undefined') {
             UI.notify(way.open ? 'FIRE SPREADING!'
                                : 'Fire burned THROUGH a sealed door!', 'alert');

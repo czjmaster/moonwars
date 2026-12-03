@@ -454,8 +454,9 @@ const MODULE_SCREENS = {
 };
 /** The display(s) of a module type — in this yard's drawn room where it has its own (update219). */
 function moduleScreens(type, yard = null) { return moduleSpots(type, yard)?.screens ?? MODULE_SCREENS[type] ?? [ROOM_DISPLAY]; }
-/** The lights down in a module with no power. */
-const MODULE_DARK = 'rgba(4,6,12,0.55)';
+/** The lights down in a module with no power — dimmer, not black (update291, jj 3.12: „robi się mocno ciemny — ciemniej,
+ *  ale nie tak mocno"; it was 0.55). */
+const MODULE_DARK = 'rgba(4,6,12,0.32)';
 
 class ShipSystem {
   /**

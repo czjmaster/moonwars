@@ -138,7 +138,8 @@ const StationScene = (() => {
       if (sky) {
         /* update285: the sky in it is the station's own (Renderer.drawSkyIn), the frame cut from the picture over it */
         const ox = dx + HT.x0 * kx, ow = (HT.x1 - HT.x0) * kx, oh = HT.bot * ky;
-        if (!(typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, ox, dy, ow, oh))) { ctx.fillStyle = '#05060c'; ctx.fillRect(ox, dy, ow, oh); }
+        /* the opening shows the port's own sky too (update291): the apron's, at the hangar's scale */
+        if (!_apronSky(ctx, A, ox, dy, ow, oh, ky) && !(typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, ox, dy, ow, oh))) { ctx.fillStyle = '#05060c'; ctx.fillRect(ox, dy, ow, oh); }
         ctx.drawImage(sky, ox, dy, ow, oh);
       }
       if (p < 0.999) [[HT.x0, HT.mid, -1], [HT.mid, HT.x1, 1]].forEach(([a, b, dir]) => {
@@ -361,7 +362,7 @@ const StationScene = (() => {
     const hx = shaft ? _dock.w - hw                                     // its shaft at the bay's edge (update207)
              : Math.max(_dock.w - hw, Math.min(0, cx - hw / 2));        // the airlock over her, the picture over the whole bay
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, _dock.w, wh); ctx.clip();
-    if (head > 0) _sky(ctx, 0, 0, _dock.w, head, 7);                    // space over the roof (update218)
+    if (head > 0) _sky(ctx, 0, 0, _dock.w, head, 7, A, s);             // space over the roof (update218) — the apron's sky (update291)
     const hd = hangarPic(ctx, A, hatchP(ph), hx, head, hw, H.h * s, _now());
     /* a bay wider than the picture (the prison's low window, update209): the back wall's windows
        go on to the left — the middle of the picture, repeated — never a black gap (its roof shut:
@@ -369,15 +370,34 @@ const StationScene = (() => {
     if (hx > 0.5) {
       /* …not any more (update279): the hangar is its own length; past its left wall is the moon — the sky and the apron's
          deck, as past the tower on the right */
-      _sky(ctx, 0, 0, hx + 2, ay + 2, 11);
+      _sky(ctx, 0, 0, hx + 2, ay + 2, 11, A, s);
       for (let x = hx - aw + 1; x > -aw; x -= aw - 1) ctx.drawImage(A.apron, x, ay, aw, P.h * s);
     }
     ctx.restore();
     ctx.imageSmoothingEnabled = was;
     _drawn = { hangar: { x: hx, y: head, w: hw, h: H.h * s, open: hatchOpen(ph), hatch: hd, wall: hx > 0.5 }, apron: { x: ax0, y: ay, w: aw, h: P.h * s } };
   }
+  /* ONE SKY OVER THE WHOLE PORT (update291, jj 3.12: „w outpoście Nova background z gwiazdami w hangarze i za bazą jest
+     inny niż nad hangarem — zrób nad hangarem ten sam background, również za wrotami, które się otwierają"): behind the
+     station stands the apron's own painted sky (navy, its stars); over the hangar's roof and in its opening stood the
+     screens' sky (bg_stars, near black). The band over the roof and the opening now show the apron's sky — its upper
+     part, at the apron's scale, tiled across. */
+  const APRON_SKY = 600;                                  // the apron picture's rows that are sky (of 951)
+  function _apronSky(ctx, A, x, y, w, h, s) {
+    const img = A?.apron;
+    if (!img || !(w > 0) || !(h > 0) || !(s > 0)) return false;
+    const tw = (img.width || 1536) * s, th = APRON_SKY * s;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    for (let ty = y + h - th; ty > y - th; ty -= th - 1) {
+      for (let tx = x; tx < x + w; tx += tw - 1) ctx.drawImage(img, 0, 0, img.width || 1536, APRON_SKY, tx, ty, tw, th);
+    }
+    ctx.restore();
+    return true;
+  }
   /** A band of stars (update218): the space over a hangar's roof. */
-  function _sky(ctx, x, y, w, h, seed = 0) {
+  function _sky(ctx, x, y, w, h, seed = 0, A = null, s = 0) {
+    if (A && _apronSky(ctx, A, x, y, w, h, s)) return;     // the port's own sky (update291)
     /* the station's own sky — the same stars as behind every screen (update285, Renderer.drawSkyIn) */
     if (typeof Renderer !== 'undefined' && Renderer.drawSkyIn?.(ctx, x, y, w, h)) return;
     ctx.fillStyle = '#04050a'; ctx.fillRect(x, y, w, h);
@@ -564,7 +584,7 @@ const StationScene = (() => {
       const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
       const hw = H.w * s, HT = hatchOf(A);
       const hx = Math.max(ww - hw, Math.min(0, cx - HT.mid * s));        // the airlock over her, the picture over the hall
-      _sky(ctx, 0, 0, ww, head, 3);
+      _sky(ctx, 0, 0, ww, head, 3, A, s);
       hd = hangarPic(ctx, A, hatchP(ph), hx, head, hw, H.h * s, t);
       ctx.imageSmoothingEnabled = was;
     }

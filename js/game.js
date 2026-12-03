@@ -33,7 +33,8 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.290';
+const GAME_VERSION = '0.291';
+const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -405,7 +406,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         STATE === 'station' || STATE === 'event') { _syncAmmo(); _syncFuel(); }
     if (now('station')) _updateStation(dt);
     if (now('prison'))  _updatePrison(dt);
+    /* OUR FIGHTER IS NEVER FORGOTTEN (update291): a frame in which nobody stepped her — the loot after a win, an event,
+       the decks still being cleared — she idles here, so RECALL and EJECT still answer */
+    if (typeof Fighters !== 'undefined' && Fighters.catchUp) Fighters.catchUp(dt, _playerShip, !!_playerShip && FIGHTER_CATCHUP_STATES.has(STATE));
   }
+  const FIGHTER_CATCHUP_STATES = new Set(['combat', 'loot', 'event', 'outcome', 'promo', 'dismiss', 'docking', 'landing']);
 
   // ── Draw ──────────────────────────────────────────────────
   function _draw() {
@@ -873,8 +878,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
     });
 
-    ctx.fillStyle = '#1a2a3a';
-    ctx.font = '11px Share Tech Mono, monospace';
+    ctx.fillStyle = MENU_VERSION_COL;   // update291 (jj 3.12: „zmień kolor na jasny, bardziej widoczny") — it was #1a2a3a
+    ctx.font = '12px Share Tech Mono, monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`MOON WARS v${GAME_VERSION}`, W-10, H-10);   // the build (update254)
 
@@ -1879,10 +1884,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      małe menu tak jak szukanie trupów; tak samo roboty"): BOARD (the selected hand walks to her and climbs in — a man at
      the stick, a robot in her droid socket) and OUT (whoever is in her climbs out). */
   let _fighterMenu = null;
-  function _fighterMenuActs() { return ['board', 'fout']; }
+  function _fighterMenuActs() { return _fighterMenu?.air ? ['frecall', 'feject'] : ['board', 'fout']; }   // in the air: RECALL, EJECT (update291)
   function _fighterMenuRefusal(act) {
     const sys = _fighterMenu && _playerShip?.systems.find(s => s.roomId === _fighterMenu.roomId && s.type === 'hangar');
     if (!sys) return 'no hangar';
+    if (act === 'frecall' || act === 'feject') {
+      const f = Fighters.of(sys);
+      if (!['out', 'returning', 'outside'].includes(f.state)) return 'she is not in the air';
+      if (act === 'feject') return Fighters.aboard(f).length ? null : 'nobody is in her';
+      return f.order === 'recall' ? 'she is coming home already' : null;
+    }
     if (act === 'fout') {
       const f = Fighters.of(sys);
       if (!Fighters.aboard(f).length) return 'nobody is in her';
@@ -1894,7 +1905,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _fighterMenuDo(act) {
     const sys = _playerShip.systems.find(s => s.roomId === _fighterMenu.roomId && s.type === 'hangar');
     const why = _fighterMenuRefusal(act);
-    if (why) { UI.notify(`${act === 'fout' ? 'OUT' : 'BOARD'} — ${why}.`, 'warn'); return; }
+    if (why) { UI.notify(`${({ fout: 'OUT', frecall: 'RECALL', feject: 'EJECT' })[act] ?? 'BOARD'} — ${why}.`, 'warn'); return; }
+    if (act === 'frecall' || act === 'feject') {
+      const r = act === 'feject' ? Fighters.eject(_playerShip, sys) : Fighters.order(_playerShip, sys, 'recall', !!_enemyShip, _enemyShip);
+      UI.notify(r.message, r.ok ? (act === 'feject' ? 'alert' : 'info') : 'warn'); return;
+    }
     if (act === 'fout') { const r = Fighters.order(_playerShip, sys, 'out'); UI.notify(r.message, r.ok ? 'info' : 'warn'); return; }
     const m = UI.getSelectedCrewAll().find(c => _playerShip.crew.includes(c) && c.alive);
     const bayRoom = _playerShip.getRoomById(sys.roomId);
@@ -1907,6 +1922,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     UI.notify(m.isRobot ? `${m.name} goes to her droid socket.` : `${m.name} goes to the fighter.`, 'info');
   }
 
+  /** Docking: one of ours out there comes in with us (update291, Fighters.homeAll) — and says so. */
+  function _fighterHome() {
+    if (typeof Fighters === 'undefined' || !Fighters.homeAll || !_playerShip) return;
+    if (Fighters.homeAll(_playerShip).length) UI.notify('Our fighter comes in with us — on her platform, the lift up.', 'info');
+  }
   /** A JUMP WITH HER OUTSIDE (update256): the first try warns, a second within 6 s leaves her — and her pilot. */
   let _fighterWarnAt = -1e9;
   function _fighterJumpOk() {
@@ -2234,6 +2254,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          dropped — every first click on the menu went nowhere. OUT needs nobody selected; BOARD says „select a hand". */
       const fbay = typeof Fighters !== 'undefined' ? Fighters.boardAt(_playerShip, mx, my) : null;
       if (fbay) { _bodyMenu = null; _fighterMenu = { roomId: fbay.roomId, x: mx, y: my }; return; }
+      /* …AND IN THE AIR (update291): a right click on ours out there — RECALL her, or EJECT her pilot and her robot */
+      const fair = typeof Fighters !== 'undefined' && Fighters.airAt ? Fighters.airAt(_playerShip, mx, my) : null;
+      if (fair) { _bodyMenu = null; _fighterMenu = { roomId: fair.roomId, x: mx, y: my, air: true }; return; }
       _fighterMenu = null;
       const body = sel.length ? _bodyUnderCursor(mx, my) : null;
       /* ANCHORED ON THE MAN, NOT ON THE CURSOR (update69). The menu
@@ -2802,7 +2825,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (m.phase === 'cancelled' || m.phase === 'inside') return;
 
       // The void: no air out here for anyone but Pegasus
-      if (c.race !== 'pegasus' && !c.down) c.takeDamage(2.2 * dt, 'suffocation');
+      if (c.race !== 'pegasus' && !c.isRobot && !c.down) c.takeDamage(2.2 * dt, 'suffocation');   // no lungs (update291)
       if (c.dead || c.down) {
         /* LOST IN THE VOID MEANS DEAD (update40).
            He was already spliced out of his ship's crew when he cast
@@ -5820,12 +5843,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = hot ? '#ffe9a0' : '#c8d8f0'; ctx.font = '12px Share Tech Mono, monospace';
       const words = String(ch?.label ?? '').replace(/^Take /, '').split(' ');
       let line = '', y = A.y + A.h + 24;
+      if (typeof RichText !== 'undefined' && RichText.layout) {
+        /* WHAT IT IS, WITH ITS ICON (update291, jj 3.12): „130 L of air" carries the bottle, „4 L of He2" the can —
+           the caption in RichText, each line centred under the card */
+        const RL = RichText.layout(ctx, RichText.auto(words.join(' ')), c.w - 20, { size: 12, col: hot ? '#ffe9a0' : '#c8d8f0' });
+        RL.lines.forEach((ln, li) => RichText.drawLayout(ctx, { ...RL, lines: [ln] }, c.x + (c.w - ln.w) / 2, y - 12 + li * RL.lh));
+        line = '';
+      } else {
       for (const w of words) {
         const test = line ? line + ' ' + w : w;
         if (line && ctx.measureText(test).width > c.w - 20) { ctx.fillText(line, c.x + c.w / 2, y); y += 15; line = w; }
         else line = test;
       }
       if (line) ctx.fillText(line, c.x + c.w / 2, y);
+      }
       ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(`[${i + 1}]`, c.x + c.w / 2, c.y + c.h - 12 - (hot ? 6 : 0));
     });
@@ -7811,7 +7842,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (_station) _openPort(true);
       return;
     }
-    if (_playerShip) _playerShip.update(dt);
+    /* DOCKED, THE SHIP'S TROUBLES WAIT (update291, jj 3.12: „ogień, reaktor i szczury — jak dokujemy w stacjach, te akcje
+       powinny być zawieszone; teraz grzeje mi się reaktor"): the hull runs under `_docked` — her core holds its heat, her
+       fires neither spread nor die down, her rats sit still; they all go on where they stood when she casts off. */
+    if (_playerShip) { _playerShip._docked = true; try { _playerShip.update(dt); } finally { _playerShip._docked = false; } }
     /* CASTING OFF (update205): nothing answers while she lifts off the pad;
        at the end of it the map */
     if (_portLeaving) {
@@ -7877,6 +7911,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _openPort(arriving = false) {
     _portLeaving = false;
+    _fighterHome();
     if (arriving && typeof DockArt !== 'undefined' && DockArt.PORT_SEQ?.on !== false) DockArt.arrive?.();
     else DockArt?.endSequence?.();
     if (typeof PortView === 'undefined') { UI.openStation(_station, _playerShip); return; }
@@ -9793,6 +9828,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* ── THE PRISON (update163) — see prisonview.js ─────────────── */
   function _openPrison(node, arriving = false) {
     if (typeof Prison === 'undefined' || typeof PrisonView === 'undefined') { UI.notify('The prison will not answer the hail.', 'warn'); return; }
+    _fighterHome();
     const run = Save.getRun();
     /* The same block on every visit to this node — what you asked and what
        you bought there stays asked and bought while you are in the sector. */
@@ -9820,7 +9856,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   let _prisonLeaving = false;
   function _updatePrison(dt) {
-    if (_playerShip) _playerShip.update(dt);
+    if (_playerShip) { _playerShip._docked = true; try { _playerShip.update(dt); } finally { _playerShip._docked = false; } }   // at the block's gate: docked (update291)
     if (typeof JumpScene !== 'undefined' && JumpScene.active()) return;
     if (_prisonLeaving) {                 // nothing answers while she lifts off (update214)
       if (typeof DockArt === 'undefined' || DockArt.departDone()) { _prisonLeaving = false; DockArt?.endSequence?.(); _leavePrison(); }

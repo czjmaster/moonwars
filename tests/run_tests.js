@@ -190,6 +190,21 @@ function initRenderer(sb) {
   return sb.Renderer.getCtx();
 }
 
+/** A WHOLE MODULE ALIGHT (update291): a module burns in FIRE_DEFS.CELLS parts and goes on to the next only with all of
+ *  them burning — the spread tests of before set one fire and meant „the module is on fire". This lights the other
+ *  parts like `f` (its size, its age, its clocks); `f` stays the first, the one whose roll carries the fire on. */
+function fillModule(sh, f) {
+  const room = sh.getRoomById(f.roomId), FM = sh.fires.constructor, n = 4;
+  f.cell = FM.cellOf(room, f.x);
+  for (let c = 0; c < n; c++) {
+    if (c === f.cell) continue;
+    const s = FM.cellSpot(room, c), g = new f.constructor(f.roomId, s.x, s.y);
+    g.cell = c; g.intensity = f.intensity; g.age = f.age; g._spreadTimer = 0; g._cellT = 0;
+    sh.fires._fires.push(g);
+  }
+  return f;
+}
+
 /** Record every fillText a draw emits, so a test can assert on layout
  *  instead of eyeballing a screenshot. Restores the context afterwards
  *  even if the draw throws. */
@@ -7781,6 +7796,7 @@ section('131. Fire crosses a shut door — slowly');
     fire.intensity = 3;
     fire._spreadTimer = FIRE_DEFS.SPREAD_TIME + 1;   // ready to jump NOW
     fire.age = FIRE_DEFS.SPREAD_TIME + 1;            // …and long enough to have lit the duct (update85)
+    fillModule(ship, fire);                          // update291: the whole module alight
     return { ship, room, fire };
   }
 
@@ -11213,7 +11229,7 @@ section('168. The commander has a file, and it opens from two doors');
     ok(/Warrant Officer/.test(seen), 'his rank in words, not just a number');
     ok(/LEVEL 9 \/ 24/.test(seen), 'and the number too');
     ok(/MA'AT/.test(seen) && /20 \/ 100/.test(seen), 'his Ma\'at (update288)');
-    ok(/Sumerian columns/.test(seen), 'and what the karma buys — the thing it actually does');
+    ok(/Sumerian/.test(seen) && /columns/.test(seen), 'and what the karma buys — the thing it actually does');   // update291: in RichText, the word and its icon
     ok(/SPECIALISATIONS/.test(seen), 'his specialisations');
     ok(/Repair/.test(seen) && /Weapons/.test(seen), 'both of the ones he mastered');
     ok(/DESTINY TABLETS/.test(seen) && /9\/25 cells/.test(seen), 'and his board (update104: DESTINY TABLETS, not CPU)');
@@ -22853,7 +22869,7 @@ section('266. The duct has its own air, and fire goes through it');
         // doors SHUT (update186: an open doorway is a way of its own, duct or not), every roll lands
         sh.doors.forEach(d => { if (!d.isAirlock) { d.mode = 'closed'; d.open = false; d.openness = 0; } });
         const f = sh.fires.start(id, room.cx, room.cy);
-        f.intensity = 3; f.age = 99; f._spreadTimer = FIRE_DEFS.SPREAD_TIME + 1;
+        f.intensity = 3; f.age = 99; f._spreadTimer = FIRE_DEFS.SPREAD_TIME + 1; fillModule(sh, f);
         if (dry) sh.oxygen.getRoom(id).duct = 0;
         const rr = Math.random; Math.random = () => 0;
         try { sh.fires.update(0.01, sh); } finally { Math.random = rr; }
@@ -23504,7 +23520,7 @@ section('269. Balance after playing: air, medkits, lasers, fire, meals, Terra, a
       sh.doors.forEach(d => { if (!d.isAirlock) { d.mode = 'open'; d.open = true; d.openness = 1; } });
       const room = sh.getRoomById('r_weapons');
       const f = sh.fires.start(room.id, room.cx, room.cy);
-      f.intensity = 3;
+      f.intensity = 3; fillModule(sh, f);
       /* update186 (jj 31.10: "ogień powinien rozchodzić się szybciej, szczególnie
          jak są drzwi otwarte"): through an open door it goes in ~6 s now. */
       for (let i = 0; i < 100; i++) sh.fires.update(0.05, sh);
@@ -25496,7 +25512,7 @@ section('275. Gravity rides on the engines: zero-G walking, repairs, carrying, f
         const r = sh.getRoomById('r_weapons');
         const f = sh.fires.start(r.id, r.cx, r.cy);
         f.intensity = 2; f.age = 99;
-        f._spreadTimer = FIRE_DEFS.SPREAD_TIME;
+        f._spreadTimer = FIRE_DEFS.SPREAD_TIME; fillModule(sh, f);
         // A roll between the zero-G chance and the gravity chance for an open door.
         const roll = FIRE_DEFS.SPREAD_CHANCE * (G.fireSpreadMultiplier + 1) / 2;
         withRandom(roll, () => sh.fires.update(0.01, sh));
@@ -28925,7 +28941,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     const cap = capWith([['me', 2, 0, 0]], { level: 9, karma: 62, int: 3, know: 0 });
     const seen = captureText(ctx, () => Renderer.drawCommanderDossier(ctx, cap)).map(o => o.t).join('|');
     ok(seen.includes('ME II'), `the file shows the tablet's glyph and level (${seen.slice(0, 0)})`);
-    ok(/tablets are moved at base/.test(seen) && /Sumerian columns/.test(seen), 'and talks tablets, not chips');
+    ok(/tablets are moved at base/.test(seen) && /Sumerian/.test(seen) && /columns/.test(seen), 'and talks tablets, not chips');
   }
 })();
 
@@ -40592,7 +40608,7 @@ section('373. Fixes from play (186, jj 31.10): the weapon glow always on, fire f
       sh.doors.forEach(d => { if (!d.isAirlock) { d.mode = open ? 'open' : 'closed'; d.open = open; d.openness = open ? 1 : 0; } });
       const room = sh.getRoomById('r_weapons');
       const f = sh.fires.start(room.id, room.cx, room.cy);
-      f.intensity = 1;
+      f.intensity = 1; fillModule(sh, f);
       const rr = Math.random; Math.random = () => 0;
       try { for (let i = 0; i < secs * 20; i++) sh.fires.update(0.05, sh); } finally { Math.random = rr; }
       return sh.fires.fires.some(x => x.roomId !== room.id);
@@ -40611,7 +40627,7 @@ section('373. Fixes from play (186, jj 31.10): the weapon glow always on, fire f
       sh.doors.filter(d => !d.isAirlock && (d.roomA === via || d.roomB === via) && (d.floor == null || d.floor === shaft.floor))
         .forEach(d => { d.mode = 'open'; d.open = true; d.openness = 1; });
       const openTo = sh.adjacentThermal(room.id).filter(w => w.open).map(w => w.room.id);
-      const f = sh.fires.start(room.id, room.cx, room.cy); f.intensity = 1;
+      const f = sh.fires.start(room.id, room.cx, room.cy); f.intensity = 1; fillModule(sh, f);
       const rr = Math.random; Math.random = () => roll;
       try { for (let i = 0; i < 7 * 20; i++) sh.fires.update(0.05, sh); } finally { Math.random = rr; }
       const lit = sh.fires.fires.filter(x => x.roomId !== room.id && !x.out).map(x => x.roomId);
@@ -47840,7 +47856,8 @@ section('449. jj 26.11 (263): the fighter on the hangar\'s icon (LAUNCH · RECAL
   /* 2. a robot rides in the socket */
   ok(Fighters.boardWhy(player, hs, bot) === null, 'BOARD for a robot: allowed');
   bot._boardFighter = room.id;
-  quiet(() => { for (let i = 0; i < 4; i++) Fighters.step(0.05, player, enemy, hs, true, CombatManager); });
+  /* update291: he walks under her hatch and rides up into it — his own climb, not at once */
+  quiet(() => { for (let i = 0; i < 400 && f.bot !== bot; i++) { if (!bot._inFighter) bot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });
   ok(f.bot === bot && !f.pilot && !player.crew.includes(bot), 'the robot climbs into her droid socket — not at the stick');
   ok(/robot cannot fly her alone/.test(Fighters.launchWhy(player, hs, f, true) ?? '') && Fighters.iconAct(player, hs, true, enemy).text === 'NO PILOT',
      'a robot alone: no launch — and the icon says so');
@@ -47849,7 +47866,7 @@ section('449. jj 26.11 (263): the fighter on the hangar\'s icon (LAUNCH · RECAL
   /* 3. a man at the stick */
   ok(Fighters.boardWhy(player, hs, pilot) === null, 'BOARD for a man: allowed');
   pilot._boardFighter = room.id; place(pilot, 1);
-  quiet(() => { for (let i = 0; i < 400 && (f.pilot !== pilot || f.climb); i++) { if (!pilot._inFighter) pilot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });   // update270: he walks under the cockpit and climbs
+  quiet(() => { for (let i = 0; i < 400 && (f.pilot !== pilot || f.climb || f.ladder > 0); i++) { if (!pilot._inFighter) pilot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });   // update270: he walks under the cockpit and climbs
   ok(f.pilot === pilot && f.bot === bot, 'the man at the stick, the robot in the socket');
   ok(Fighters.boardWhy(player, hs, hands[2]) === 'she has a pilot', 'a third: she has a pilot');
   ok(Fighters.crewAway(player).includes(bot) && Fighters.crewAway(player).includes(pilot), 'both are counted away (the save keeps them)');
@@ -47868,11 +47885,18 @@ section('449. jj 26.11 (263): the fighter on the hangar\'s icon (LAUNCH · RECAL
   }
   /* 5. shot down: both eject; out: both out */
   quiet(() => Fighters.order(player, hs, 'hold'));
-  ok(Fighters.order(player, hs, 'out').ok && !f.bot && player.crew.includes(bot), 'OUT: the robot onto the deck at once');
-  quiet(() => { for (let i = 0; i < 120 && f.climb; i++) { if (!pilot._inFighter) pilot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });
-  ok(!f.pilot && player.crew.includes(pilot), 'OUT: the man down her side after him (update270)');
+  /* update291 (jj 3.12: „robot i załogant wychodzą oddzielnie — teraz wyszli na raz"): the man down her ladder first,
+     the robot after him out of its hatch */
+  ok(Fighters.order(player, hs, 'out').ok && f.bot === bot && !player.crew.includes(bot), 'OUT: the robot waits in its socket while the man climbs down');
+  let manDownAt = -1, botOutAt = -1;
+  quiet(() => { for (let i = 0; i < 400 && (f.climb || f.botClimb || f.pilot || f.bot); i++) {
+    if (!pilot._inFighter) pilot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager);
+    if (manDownAt < 0 && player.crew.includes(pilot) && !f.climb) manDownAt = i;
+    if (botOutAt < 0 && player.crew.includes(bot)) botOutAt = i; } });
+  ok(!f.pilot && player.crew.includes(pilot), 'OUT: the man down her side (update270)');
+  ok(!f.bot && player.crew.includes(bot) && botOutAt >= manDownAt && manDownAt >= 0, `OUT: the robot after him, by its hatch — one at a time (${manDownAt} → ${botOutAt})`);
   pilot._boardFighter = room.id; bot._boardFighter = room.id; place(pilot, 1); place(bot, 2);
-  quiet(() => { for (let i = 0; i < 400 && (f.pilot !== pilot || f.bot !== bot || f.climb); i++) { if (!pilot._inFighter) pilot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });
+  quiet(() => { for (let i = 0; i < 600 && (f.pilot !== pilot || f.bot !== bot || f.climb || f.botClimb); i++) { if (!pilot._inFighter) pilot.update(0.05, player); if (!bot._inFighter) bot.update(0.05, player); Fighters.step(0.05, player, enemy, hs, true, CombatManager); } });
   f.state = 'out';
   quiet(() => Fighters.shootDown(player, f));
   ok(f.ejected.includes(pilot) && f.ejected.includes(bot) && !f.bot, 'shot down: both eject, picked up after the fight');
@@ -47881,7 +47905,7 @@ section('449. jj 26.11 (263): the fighter on the hangar\'s icon (LAUNCH · RECAL
   /* 7. the menu */
   const G = read('js/game.js');
   ok(/const fbay = typeof Fighters !== 'undefined' \? Fighters\.boardAt\(_playerShip, mx, my\) : null;/.test(G), 'right-click on her opens her menu (update268: with nobody selected too)');
-  ok(/function _fighterMenuActs\(\) \{ return \['board', 'fout'\]; \}/.test(G) && /board: 'BOARD', fout: 'OUT'/.test(read('js/renderer.js')), 'two rows: BOARD and OUT');
+  ok(/function _fighterMenuActs\(\) \{ return _fighterMenu\?\.air \? \['frecall', 'feject'\] : \['board', 'fout'\]; \}/.test(G) && /board: 'BOARD', fout: 'OUT'/.test(read('js/renderer.js')), 'two rows: BOARD and OUT (update291: RECALL and EJECT in the air)');
   ok(/const bay = null;/.test(G), 'a left click on her is a click on the bay (no BOARD there any more)');
   /* 8. a carrier from the yard */
   {
@@ -48224,7 +48248,7 @@ section('454. jj 27.11 (268): no jump to her picture\'s pad when the gear is up;
      'a thawed runaway still on their deck when the fight ends is not ours');
   ok(/function _leaveRunaway\(c, opts\) \{[\s\S]{0,200}if \(opts\.aboardLost && !c\.dead\) c\.killOutright\(opts\.aboardLost\);/.test(GM), '(he goes down with their hull)');
   /* Geb's top drive */
-  ok(/flames: \[\[166, 105\.8, -1, 0, 42, 32\]/.test(SH), 'Geb\'s top drive burns as long as the others');
+  ok(/flames: \[\[166, 105\.8, -1, 0, 42, (32|65\.1)\]/.test(SH), 'Geb\'s top drive burns as long as the others');   // update291: and as wide
   ok((+((GM).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.268), 'version 0.268 (or later)');
 })();
 
@@ -48360,7 +48384,7 @@ section('456. jj 27.11 (270): into the fighter and out of her — he walks under
   man.homeRoomId = room.id; [man.x, man.y] = s.stationSlot(room, 0); man.roomId = room.id; man._waypoints = []; man.task = 'idle';
   const tick = () => quiet(() => { s.crew.forEach(c => c.update(0.05, s)); Fighters.idle(0.05, s); });
   const spot = Fighters.cockpitSpot(s, room, f, Fighters.geom(s, room));
-  ok(FIGHTER.CANOPY_TIME === 0.4 && FIGHTER.CLIMB_TIME === 0.45 && FIGHTER.CANOPY_SLIDE === 0.8, 'the canopy 0.4 s, the climb 0.45 s, it slides back 0.8 of itself');
+  ok(FIGHTER.CANOPY_TIME === 0.4 && FIGHTER.CLIMB_TIME >= 0.45 && FIGHTER.CANOPY_SLIDE === 0.8, 'the canopy 0.4 s, the climb 0.45 s (update291: 0.9, up a ladder), it slides back 0.8 of itself');
   /* in */
   man._boardFighter = room.id;
   for (let i = 0; i < 60 && !f.climb && !f.pilot; i++) tick();
@@ -48377,7 +48401,7 @@ section('456. jj 27.11 (270): into the fighter and out of her — he walks under
   ok(f.pilot === man && man._inFighter && !s.crew.includes(man) && f.canopy === 0 && !f.climb, 'in the seat, and the canopy shut after him');
   /* the lift waits for the canopy */
   f.canopy = 0.5;
-  ok(/!f\.climb && !\(f\.canopy > 0\)/.test(read('js/fighters.js')), 'LAUNCH: the lift does not move with the canopy open or a man on her side');
+  ok(/!f\.climb && !f\.botClimb && !\(f\.canopy > 0\)/.test(read('js/fighters.js')), 'LAUNCH: the lift does not move with the canopy open or a man on her side');
   f.canopy = 0;
   /* out */
   const r = Fighters.order(s, sys, 'out');
@@ -48644,7 +48668,7 @@ section('462. jj list C18 stage 4 (276): the event window — the words that mat
   ok(!/CC/.test(H('rebel_patrol', 0)), 'the toll already on the button: not said twice');
   ok(/\[\*\]dock 34 s\[\/\]/.test(H('mining_barge', 0)) && /\{fire:venting\}/.test(H('mining_barge', 0)), `a dock: its seconds, and the venting reactor (${H('mining_barge', 0)})`);
   ok(/\[\+\]\+1 level: /.test(H('drive_rebuild', 0)) && !/CC/.test(H('drive_rebuild', 0)), `an upgrade: green; the price on the button (${H('drive_rebuild', 0)})`);
-  ok(/someone may get hurt/.test(H('meteor_swarm', 0)) && /\[\+\]\{cc:CC\}\[\/\]/.test(H('meteor_swarm', 0)), 'a risk and a roll of CC — the kind, not the amount');
+  ok(/someone may get hurt/.test(H('meteor_swarm', 0)) && /\[\+\]\{cc:\+[\d–]+ CC\}\[\/\]/.test(H('meteor_swarm', 0)), 'a risk and a roll of CC — and how much (update291)');
   ok(/\[\+\]\+1 crew\[\/\]/.test(H('distress_signal', 0)), 'a rescue brings a hand');
   ok(EventView.choiceHint({ label: 'Pay', result: { cost: 40 } }) === '[-]{cc:−40 CC}[/]', 'a cost the button does not say: red');
   ok(EventView.choiceHint({ label: 'Walk on', result: {} }) === '', 'nothing certain: nothing said');
@@ -49119,7 +49143,7 @@ section('471. jj 1.12 14:11 (285): a robot wears no rank; the KIT badge clear of
     ok(/function _voice\(\{/.test(A) && /function _clank\(when/.test(A) && /function _brownBuffer\(\)/.test(A), 'machines: a voice on curves, a clank, brown noise');
     ['bayDoors', 'shipThrust', 'gearMove', 'engineSpool'].forEach(n => ok(typeof Audio.sfx[n] === 'function', `${n} is there`));
     const body = A.slice(A.indexOf('    bayDoors(opening = true) {'), A.indexOf('    /** A lift cabin settling'));
-    ok((body.match(/_voice\(/g) ?? []).length >= 15 && (body.match(/_clank\(/g) ?? []).length >= 4, 'the four built of layers, not single beeps'); }
+    ok((body.match(/_voice\(/g) ?? []).length >= 15 && (body.match(/_thud\(/g) ?? []).length >= 4, 'the four built of layers, not single beeps (update291: thuds, not clanks)'); }
   /* ── ONE SKY */
   { const has = Assets.get, stars = { width: 1280, height: 720 }; let drew = 0;
     Assets.get = n => n === 'bg_stars' ? stars : has(n);
@@ -49283,14 +49307,15 @@ section('472. jj 2.12 (286): the pixel effects — hull hits (laser, ion, warhea
     /* ── THE DECK FIRE */
     { const room = { x: 100, y: 200, w: 120, h: 70, floorTop: 200, floorH: 56 };
       const f = new Fire('r1', 160, 235); f.age = 0.3;
-      for (const n of [1, 2, 3]) {
+      /* update291: a fire is one PART of the module — one flame, two when it has grown; never three */
+      for (const [n, want] of [[1, 1], [2, 2], [3, 2]]) {
         f.intensity = n;
         const r = spy(() => f.draw(ctx, room));
-        ok(r.calls.length === n && r.calls.every(c => c[0] === IMG), `intensity ${n}: ${n} flame${n > 1 ? 's' : ''} from the sheet`);
+        ok(r.calls.length === want && r.calls.every(c => c[0] === IMG), `intensity ${n}: ${want} flame${want > 1 ? 's' : ''} from the sheet`);
       }
       const spots = f.flameSpots(room);
-      ok(spots.every(s => s.y === 254) && spots.every(s => s.x >= 118 && s.x <= 202), 'they stand on the deck, inside the room');
-      ok(new Set(spots.map(s => s.phase)).size === 3, 'each out of step with the others');
+      ok(spots.every(s => s.y === 254) && spots.every(s => s.x >= 108 && s.x <= 212), 'they stand on the deck, inside the room');
+      ok(new Set(spots.map(s => s.phase)).size === spots.length, 'each out of step with the others');
       f.starved = true; ok(f.pixName() === 'fire_blue', 'short of air it burns blue');
       f.starved = false; f.zeroG = true;
       { const r = spy(() => f.draw(ctx, room)); ok(r.calls.length === 0, 'in zero-G it stays the ball of flame'); }
@@ -49857,7 +49882,399 @@ section('476. update290 (the honest revert check of 270–285): holes closed —
     } finally { sb.Math.random = rnd; CM.end(); CM.state = 'idle'; }
   });
 
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.290), 'version 0.290');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.290), 'version 0.290 or later');
+})();
+
+// ============================================================
+section('477. update291 (jj 3.12 9:20, part 1): robots — no bites, no air or food bars, no rank, no heart, no crew sidearm; docked at a station the core, the fires and the rats wait; the bay\'s thuds, not a hammer; Geb\'s top drive as wide as the others; a dead module dimmer, not black; the version readable; every tribute and reward with its icon; a tip\'s row name in its thing\'s colour; Egypt and Sumer on papyri, seals and the commander\'s strip; his attributes with icons');
+// ============================================================
+(function testUpdate291() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, Robots, CrewArms, CargoGrid, CargoItem, Renderer, RichText, EventView, RewardView, CARGO_ITEMS, REACTOR_HEAT_CONFIG } = sb;
+  const ctx = initRenderer(sb);
+
+  /* ── 1. A ROBOT: NO FLESH, NO LUNGS, NO STOMACH, NO RANK, NO HEART, NO CREW GUN ── */
+  quiet(() => {
+    const sh = new Ship('frigate', true, 100, 100);
+    const room = sh.rooms[0];
+    const bot = Robots.make('terra', 'repair', { serial: 3 });
+    const man = new sb.CrewMember({ name: 'Ada', race: 'terra', isPlayer: true });
+    sh.addCrew(man); sh.addCrew(bot);
+    [bot, man].forEach(c => { c.roomId = room.id; c.inRoom = true; });
+    const v = sh._pestVictims(room.id);
+    ok(v.includes(man) && !v.includes(bot), 'a rat or a spider never picks a robot to drop on');
+    ok(sh._pestVictims(room.id, true).includes(bot), '…but the brood mother fights it all the same');
+    const BM = read('js/ship.js');
+    ok(/const flesh = men\.filter\(c => !c\.isRobot\);[\s\S]{0,160}if \(!flesh\.length\) return;[\s\S]{0,40}const victim = Utils\.pick\(flesh\);/.test(BM), '…and bites only flesh');
+    const grid = new CargoGrid(6, 4);
+    const crate = new CargoItem(CrewArms.crateKey('plasma_pistol', 'metal'));
+    grid.autoPlace(crate);
+    const r = CrewArms.armFromGrid(grid, crate, bot);
+    ok(!r.ok && /robot/.test(r.message) && grid.items.includes(crate), `a crew sidearm is refused for a robot (${r.message})`);
+    bot.sidearm = 'plasma_pistol';
+    ok(CrewArms.of(bot) === null, '…and one it somehow holds is no gun of its');
+    bot.sidearm = null;
+    bot.hunger = 10;
+    ok(!Renderer.crewMarks(bot, sh).some(m => m.key === 'hungry' || m.key === 'starving'), 'no hunger mark over a robot');
+    /* the card: no insignia for a robot, one for a man */
+    let ins = 0;
+    const realIns = Renderer.drawRankInsignia;
+    Renderer.drawRankInsignia = function (...a) { ins++; return realIns.apply(this, a); };
+    try {
+      Renderer.drawCrewCard(ctx, bot, 10, 10, 'M');
+      const forBot = ins; ins = 0;
+      Renderer.drawCrewCard(ctx, man, 10, 10, 'M');
+      ok(forBot === 0 && ins > 0, `the crew card wears no rank for a robot (${forBot}) and one for a man (${ins})`);
+    } finally { Renderer.drawRankInsignia = realIns; }
+    /* the roster: a cell where the heart beats */
+    ok(typeof Renderer.drawRobotCell === 'function', 'a robot\'s cell drawer');
+    const RN = read('js/renderer.js');
+    ok(/if \(c\.isRobot && typeof ShipConsole !== 'undefined'[\s\S]{0,400}c\._heart = null;\s*drawRobotCell\(ctx, c,/.test(RN), 'the roster draws its cell, not a heart');
+    /* the hover file: ENERGY, not AIR and FOOD */
+    const UIJ = read('js/ui.js');
+    ok(/const nBars\s+= crew\.isRobot \? 1/.test(UIJ) && /if \(crew\.isRobot && typeof Robots !== 'undefined'\) \{\s*const e = Robots\.energyFrac\(crew\);\s*bar\('ENERGY'/.test(UIJ)
+       && /if \(typeof HUNGER !== 'undefined' && !crew\.isRobot\) \{/.test(UIJ), 'its file: an ENERGY bar, no AIR, no FOOD');
+    ok(/c\.race !== 'pegasus' && !c\.isRobot && !c\.down\) c\.takeDamage\(2\.2 \* dt, 'suffocation'\)/.test(read('js/game.js')), 'out in the void a robot does not choke');
+  });
+
+  /* ── 2. DOCKED: THE CORE, THE FIRES AND THE RATS WAIT ── */
+  quiet(() => {
+    const sh = new Ship('frigate', true, 100, 100);
+    sh.reactorHeat = 60;
+    const rate = sh.reactorHeatRate();
+    sh._docked = true; sh._heatTick(5);
+    ok(sh.reactorHeat === 60, `docked: the core holds its heat (rate ${rate.toFixed(2)})`);
+    sh._docked = false; sh._heatTick(5);
+    ok(rate === 0 || sh.reactorHeat !== 60, 'undocked: it moves again');
+    const room = sh.rooms.find(r => r.system) ?? sh.rooms[0];
+    sh.fires.ignite?.(room.id) ?? sh.fires.add?.(room.id);
+    const f0 = JSON.stringify(sh.fires.fires ?? sh.fires.list ?? []);
+    sh._docked = true;
+    const realF = sh.fires.update; let called = 0;
+    sh.fires.update = function (...a) { called++; return realF.apply(this, a); };
+    const realP = sh.pestTick; let pests = 0;
+    sh.pestTick = function (...a) { pests++; return realP.apply(this, a); };
+    sh.update(0.5);
+    ok(called === 0 && pests === 0, `docked: no fire tick, no rat tick (${called}, ${pests})`);
+    sh._docked = false; sh.update(0.05);
+    ok(called === 1 && pests === 1, 'cast off: both tick again');
+    const GM = read('js/game.js');
+    ok(/function _updateStation\(dt\) \{[\s\S]{0,1600}_playerShip\._docked = true; try \{ _playerShip\.update\(dt\); \} finally \{ _playerShip\._docked = false; \}/.test(GM), 'the station screen runs the hull docked');
+    ok(/function _updatePrison\(dt\) \{\s*if \(_playerShip\) \{ _playerShip\._docked = true;/.test(GM), '…and so does the block\'s gate');
+    void f0;
+  });
+
+  /* ── 3. THE BAY'S SOUNDS: THUDS, NOT A HAMMER ── */
+  {
+    const A = read('js/audio.js');
+    const body = A.slice(A.indexOf('    bayDoors(opening = true) {'), A.indexOf('    /** A lift cabin settling'));
+    ok(!/_clank\(/.test(body), 'no ringing clank left in the bay, the thrust, the gear or the spool');
+    ok(!/lfo: \{ rate: (9|13|24),/.test(body), 'no 9, 13 or 24 Hz knock in the motor, the track or the gear');
+    ok(/function _thud\(when, gain = 0\.08\)/.test(A) && (body.match(/_thud\(/g) ?? []).length >= 4, 'a soft thud where each clank was');
+  }
+
+  /* ── 4. GEB'S TOP DRIVE, MODULES, THE VERSION ── */
+  {
+    const SH = read('js/ship.js');
+    const geb = /enemy_geb: \{[\s\S]*?flames: (\[\[.*?\]\]),/.exec(SH);
+    const fl = geb ? JSON.parse(geb[1]) : [];
+    ok(fl.length === 3 && fl.every(f => f[4] === fl[1][4] && f[5] === fl[1][5]), `Geb's three drives burn alike (${fl.map(f => f[5]).join(',')})`);
+    ok(/enemy_geb: \{[\s\S]{0,900}aftReach: 170,/.test(SH), '…and her top one counts as a main drive');
+    const a = +(/MODULE_DARK = 'rgba\(4,6,12,([\d.]+)\)'/.exec(read('js/systems.js')) ?? [0, 1])[1];
+    ok(a > 0.2 && a < 0.4, `a dead module dimmer, not black (${a})`);
+    const col = (/const MENU_VERSION_COL = '#([0-9a-f]{6})'/.exec(read('js/game.js')) ?? [0, '000000'])[1];
+    const lum = [0, 2, 4].map(i => parseInt(col.slice(i, i + 2), 16) / 255).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+    ok(lum > 0.5 && /ctx\.fillStyle = MENU_VERSION_COL;[\s\S]{0,400}MOON WARS v\$\{GAME_VERSION\}/.test(read('js/game.js')), `the version in the menu's corner is light (#${col}, ${lum.toFixed(2)})`);
+  }
+
+  /* ── 5. EVERY TRIBUTE WITH ITS ICON ── */
+  {
+    const h = EventView.choiceHint({ label: 'Accept tribute — let them go', result: { scrap: 24, fuel: 3, air: 90, weaponReward: 'laser_basic', acceptSurrender: true } });
+    ok(/\{cc:\+24 CC\}/.test(h) && /\{he2:He2\}/.test(h) && /\{air:\+90 L air\}/.test(h) && /\{dmg:[^}]+\}/.test(h), `a surrender's tribute: CC, He2, air and the gun, each with its icon (${h})`);
+    const drawn = [];
+    const real = Renderer.drawStatIcon;
+    Renderer.drawStatIcon = function (c2, k, ...r) { drawn.push(k); return real.call(this, c2, k, ...r); };
+    try {
+      RewardView.draw(ctx, { kind: 'air', badge: '+130 L AIR' }, { x: 0, y: 0, w: 180, h: 180 }, 0);
+      RewardView.draw(ctx, { kind: 'fuel', badge: '+40 L He2' }, { x: 0, y: 0, w: 180, h: 180 }, 0);
+      RewardView.draw(ctx, { kind: 'gun', badge: 'WEAPON' }, { x: 0, y: 0, w: 180, h: 180 }, 0);
+    } finally { Renderer.drawStatIcon = real; }
+    ok(drawn.includes('air') && drawn.includes('fuel') && drawn.includes('dmg'), `a reward card's badge carries its icon (${drawn.join(',')})`);
+    ok(/RichText\.layout\(ctx, RichText\.auto\(words\.join\(' '\)\)/.test(read('js/game.js')), 'the caption under a reward card in RichText');
+  }
+
+  /* ── 6. A TIP'S ROW NAME IN ITS THING'S COLOUR ── */
+  {
+    ok(RichText.labelTerm('power') === 'power' && RichText.labelTerm('charge') === 'charge' && RichText.labelTerm('shields') === 'shield'
+       && RichText.labelTerm('ammo') === 'missile' && RichText.labelTerm('crew') === 'hp' && RichText.labelTerm('build') === null, 'row names that mean a thing');
+    const B = RichText.tipBox(ctx, { title: 'Laser', stats: [['power', '{power:1}'], ['build', 'average']] });
+    const first = B.parts[0].L.lines[0].items[0], second = B.parts[1].L.lines[0].items[0];
+    ok(first.t === 'power' && first.col === RichText.TERMS.power.col, `„power" in power-yellow (${first.col})`);
+    ok(second.col === RichText.COL.dim, 'a row that names nothing stays dim');
+  }
+
+  /* ── 7. EGYPT AND SUMER; THE COMMANDER'S ATTRIBUTES ── */
+  {
+    ['egypt', 'sumer', 'intelligence', 'leadership', 'endurance', 'robot', 'fighter'].forEach(k =>
+      ok(RichText.TERMS[k] && (Renderer.GLYPHS[k] || Renderer.STAT_ICONS[k]), `${k}: a term and an icon`));
+    ok(Renderer.GLYPHS.eject, 'eject: an icon for the fighter\'s seat');
+    const S = RichText.spans('a Sumerian seal and an Egyptian papyrus');
+    ok(S.some(s => s.icon === 'sumer') && S.some(s => s.icon === 'egypt'), 'the words carry their icons in any text');
+    const pap = Object.values(CARGO_ITEMS).find(d => d.kind === 'record' && d.chipFamily === 'egypt');
+    const seal = Object.values(CARGO_ITEMS).find(d => d.kind === 'record' && d.chipFamily === 'sumer');
+    ok(/— an Egyptian papyrus/.test(pap?.desc ?? '') && /— a Sumerian seal/.test(seal?.desc ?? ''), 'a papyrus says it is Egyptian, a seal that it is Sumerian');
+    /* its tip, as the hold draws it (honest break_check: the source alone let a dead branch pass) */
+    const papKey = Object.keys(CARGO_ITEMS).find(k => CARGO_ITEMS[k] === pap), sealKey = Object.keys(CARGO_ITEMS).find(k => CARGO_ITEMS[k] === seal);
+    const tipP = sb.LootScreen.tipSpec(new sb.CargoItem(papKey)), tipS = sb.LootScreen.tipSpec(new sb.CargoItem(sealKey));
+    ok(tipP.icon === 'egypt' && tipP.stats.some(([k, v]) => k === 'side' && /\{egypt:/.test(v))
+       && tipS.icon === 'sumer' && tipS.stats.some(([k, v]) => k === 'side' && /\{sumer:/.test(v)), 'its tip: the side of the wall, the eye or the star in the title');
+    const RN = read('js/renderer.js');
+    ok(/drawMaatMini\(ctx, k\.x, k\.y \+ k\.h \+ 1, k\.w - 18, cap\.karma \?\? 50\);/.test(RN), 'the commander\'s strip: a small Ma\'at scale under his knowledge');
+    let drew = true;
+    try { Renderer.drawMaatMini(ctx, 10, 10, 30, 80); } catch (e) { drew = false; }
+    ok(drew && /drawStatIcon\(ctx, 'egypt', x, y, 7, MAAT_EGYPT\);\s*drawStatIcon\(ctx, 'sumer', bx \+ w \+ 2, y, 7, MAAT_SUMER\);/.test(RN), 'the small scale: the eye at one end, the star at the other');
+    ok(/drawStatIcon\(ctx, k, LX \+ 18, ly - 9, 10, tc\);/.test(RN) && /\{sumer:\$\{wall - 1\} Sumerian\} columns · \{egypt:/.test(RN), 'his file: each attribute with its icon; the columns with theirs');
+  }
+
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.291), 'version 0.291');
+})();
+
+// ============================================================
+section('478. update291 (jj 3.12 9:20, part 2): the fighter — her skin over her rooms, lifted under the mouse; her card under the mouse only; her gun\'s charge in boxes; slower shots; the robot in her socket, shorter; the man down her ladder first, the robot out of its hatch after him; EJECT, and she crashes on the moon; she is ticked when the fight is not; she lands with us in port');
+// ============================================================
+(function testUpdate291b() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, Robots, Fighters, FIGHTER, CombatManager } = sb;
+  const ctx = initRenderer(sb);
+  const FI = read('js/fighters.js'), GM = read('js/game.js');
+
+  /* ── 1. HER SKIN ── */
+  {
+    const f = { _cov: null };
+    ok(Fighters.coverStep(f, false, 10) === 1, 'shut by default');
+    Fighters.coverStep(f, true, 10.05);
+    ok(f._cov < 1 && f._cov > 0, `the mouse on her: the skin lifts, eased (${f._cov.toFixed(2)})`);
+    Fighters.coverStep(f, true, 10.15); Fighters.coverStep(f, true, 10.25);
+    ok(f._cov === 0, 'lifted all the way');
+    ok(Fighters.overHer(100, 95, 100, 100, 1, 1) && !Fighters.overHer(100, 30, 100, 100, 1, 1) && !Fighters.overHer(300, 95, 100, 100, 1, 1), 'on her or not, by her box');
+    let fills = 0;
+    const real = ctx.fillRect;
+    ctx.fillRect = function (...a) { fills++; return real.apply(this, a); };
+    let shut = 0, open = 0;
+    try {
+      Fighters.drawFighter(ctx, 200, 200, 1, 1, 1, null, 1, { cover: 0 }); open = fills; fills = 0;
+      Fighters.drawFighter(ctx, 200, 200, 1, 1, 1, null, 1, { cover: 1 }); shut = fills;
+    } finally { ctx.fillRect = real; }
+    ok(shut > open, `shut, the plates are drawn over her rooms (${open} → ${shut} rects)`);
+    ok(/const art = img\(enemy \? 'fighter_roof_enemy' : 'fighter_roof'\);/.test(FI) && Fighters.ROOF_BOX.u1 - Fighters.ROOF_BOX.u0 === 160, 'GPT\'s plating takes their place when listed, in ROOF_BOX');
+    ok(/const cover = coverStep\(f, overHer\(m\?\.x, m\?\.y, s\.x, s\.floor, G\.kx, G\.ky\)\);/.test(FI), 'on her platform too');
+  }
+
+  /* ── 2. HER CARD UNDER THE MOUSE; HER CHARGE ALWAYS; SLOWER ── */
+  {
+    ok(/if \(hov \|\| cover < 0\.5\) drawCard\(ctx, ship, sys, f, f\.x, f\.y, G\);\s*drawCharge\(ctx, ship, f, f\.x, f\.y, G\);/.test(FI), 'the card only under the mouse; the charge boxes always');
+    ok(FIGHTER.FIRE_EVERY[0] >= 9 && FIGHTER.FIRE_EVERY[2] >= 6 && FIGHTER.DOGFIGHT_EVERY > 0.6, `slower: ${FIGHTER.FIRE_EVERY.join(', ')} s, a dogfight ×${FIGHTER.DOGFIGHT_EVERY}`);
+    const fills = [];
+    const real = ctx.fillRect;
+    ctx.fillRect = function (x, y, w, h) { fills.push({ w, col: ctx.fillStyle }); return real.apply(this, arguments); };
+    try {
+      const G = { fighterH: 20 };
+      Fighters.drawCharge(ctx, { isPlayer: true }, { cd: 4.5, cdMax: 9, mods: [{ k: 'wpn', hp: 1 }] }, 100, 100, G);
+    } finally { ctx.fillRect = real; }
+    const lit = fills.filter(f2 => f2.col === '#4db8ff');
+    ok(lit.length >= 2 && lit.length <= 3, `half charged: two and a half boxes lit (${lit.length})`);
+    ok(/f\.cd = f\.cdMax = fireEvery\(sys\);/.test(FI), 'each shot remembers its full wait');
+  }
+
+  /* ── 3. THE ROBOT: SHORTER, IN HER SOCKET ── */
+  {
+    const r = Robots.make('pegasus', 'repair'), t = Robots.make('terra', 'repair');
+    ok(Robots.heightOf(r) <= 26 && Robots.heightOf(t) <= 16 && Robots.SHAPE.aquarius.h <= 11, `shorter: Pegasus ${Robots.heightOf(r)} px, Terra ${Robots.heightOf(t)} px`);
+    let drew = 0;
+    const real = Robots.drawAt;
+    Robots.drawAt = function (...a) { drew++; return real.apply(this, a); };
+    try { Fighters.drawFighter(ctx, 200, 200, 1, 1, 1, null, 1, { f: { bot: t, droid: { u: Fighters.SOCKET, hp: 2 }, mods: [], canopy: 0 }, cover: 1 }); }
+    finally { Robots.drawAt = real; }
+    ok(drew === 1, 'our robot drawn in her socket, over her skin');
+  }
+
+  /* ── 4. ONE AT A TIME: THE MAN DOWN HER LADDER, THE ROBOT OUT OF ITS HATCH ── */
+  quiet(() => {
+    const player = new Ship('enemy_geb', true, 80, 120);
+    player._allocateDefaultPower();
+    sb.makeStartingCrew().forEach(c => player.addCrew(c)); player.assignStations();
+    const hs = Fighters.hangars(player)[0], room = player.getRoomById(hs.roomId), f = Fighters.of(hs);
+    const man = player.crew.find(c => !c.isPet), bot = Robots.make('terra', 'repair'); player.addCrew(bot);
+    [man, bot].forEach((c, i) => { c.roomId = room.id; c.homeRoomId = room.id; [c.x, c.y] = player.stationSlot(room, i + 1); c._waypoints = []; });
+    Fighters.board(player, f, man); Fighters.board(player, f, bot);
+    ok(Fighters.order(player, hs, 'out').ok && f.climb && f.botClimb, 'OUT: the man\'s climb and the robot\'s, queued');
+    Fighters.idle(0.05, player);
+    ok(f.ladder > 0 && f.ladder < 0.5, `her ladder folds down, not all at once (${(f.ladder ?? 0).toFixed(2)} after 0.05 s)`);
+    let ladder = 0, botWhileMan = false;
+    for (let i = 0; i < 400 && (f.climb || f.botClimb); i++) {
+      Fighters.idle(0.05, player);
+      ladder = Math.max(ladder, f.ladder ?? 0);
+      if (f.climb && f.climb.c && player.crew.includes(bot)) botWhileMan = true;
+    }
+    ok(ladder >= 1, 'her ladder folds down while he climbs');
+    ok(!botWhileMan && player.crew.includes(man) && player.crew.includes(bot) && !f.pilot && !f.bot, 'the man down first; the robot never on the deck while he is on the ladder');
+    ok(Math.abs(bot.x - Fighters.socketSpot(player, room, f, Fighters.geom(player, room)).x) < 2, 'the robot comes down under its hatch');
+    /* in again: the robot walks under its hatch and rides up */
+    bot._boardFighter = room.id;
+    for (let i = 0; i < 400 && f.bot !== bot; i++) { if (!bot._inFighter) bot.update(0.05, player); Fighters.idle(0.05, player); }
+    ok(f.bot === bot && (f.hatch ?? 0) > 0, 'the robot back in by its hatch — the lid open behind it');
+  });
+
+  /* ── 5. EJECT: SHE FALLS AND GOES UP ── */
+  quiet(() => {
+    const player = new Ship('enemy_geb', true, 80, 120);
+    sb.makeStartingCrew().forEach(c => player.addCrew(c));
+    const hs = Fighters.hangars(player)[0], f = Fighters.of(hs);
+    const man = player.crew.find(c => !c.isPet), bot = Robots.make('phoenix', 'repair'); player.addCrew(bot);
+    Fighters.board(player, f, man); Fighters.board(player, f, bot);
+    ok(!Fighters.eject(player, hs).ok, 'on her platform: no EJECT — climb out');
+    f.state = 'out'; f.x = 400; f.y = 300; f.vx = 50; f.vy = 0;
+    const r = Fighters.eject(player, hs);
+    ok(r.ok && f.state === 'crashing' && f.ejected.includes(man) && f.ejected.includes(bot) && !f.pilot && !f.bot, `EJECT: both out on their seats; she goes down (${r.message})`);
+    let ys = [];
+    for (let i = 0; i < 200 && f.state === 'crashing'; i++) { Fighters.idle(0.05, player); ys.push(f.y); }
+    ok(ys.length > 3 && ys[2] > ys[0] && f.state === 'lost' && f.noRebuild, `she falls onto the moon and is lost (${ys.length} frames)`);
+    Fighters.settle(player);
+    ok(player.crew.includes(man) && player.crew.includes(bot) && man.hp <= Math.round(man.maxHp * FIGHTER.EJECT_HP), 'they are picked up after the fight, hurt');
+    ok(/if \(f\.state === 'crashing'\) \{ drawCrash\(ctx, f, G, T, !ship\.isPlayer, now\); return; \}/.test(FI), 'her fall is drawn');
+    ok(/_fighterMenuActs\(\) \{ return _fighterMenu\?\.air \? \['frecall', 'feject'\]/.test(GM) && /Fighters\.airAt\(_playerShip, mx, my\)/.test(GM), 'a right click on her in the air: RECALL, EJECT');
+  });
+
+  /* ── 6. NEVER FORGOTTEN; HOME WITH US IN PORT ── */
+  quiet(() => {
+    const player = new Ship('enemy_geb', true, 80, 120);
+    const hs = Fighters.hangars(player)[0], f = Fighters.of(hs);
+    /* a step leaves its mark: a lost bay's order goes back to HOLD (honest break_check: the old check passed with no step) */
+    f.state = 'lost'; f.order = 'launch';
+    Fighters.catchUp(0.05, player, false);
+    ok(f.order === 'launch', 'off a fight\'s screen (the map, the base) catch-up leaves her alone');
+    Fighters.catchUp(0.05, player, true);
+    ok(f.order === 'hold', 'a fight\'s frame nobody stepped her in: catch-up steps her');
+    f.order = 'launch'; Fighters.idle(0.05, player); f.order = 'launch';
+    Fighters.catchUp(0.05, player, true);
+    ok(f.order === 'launch', 'stepped already this frame: not twice');
+    ok(/Fighters\.catchUp\(dt, _playerShip, !!_playerShip && FIGHTER_CATCHUP_STATES\.has\(STATE\)\)/.test(GM) && /FIGHTER_CATCHUP_STATES = new Set\(\['combat', 'loot', 'event'/.test(GM), 'every frame of a fight, the loot and an event');
+    f.state = 'outside';
+    ok(Fighters.homeAll(player).length === 1 && f.state === 'docked' && f.lift === 0, 'docking in port: she comes in with us');
+    ok(/function _openPort\(arriving = false\) \{\s*_portLeaving = false;\s*_fighterHome\(\);/.test(GM) && /_openPrison\(node, arriving = false\) \{[\s\S]{0,200}_fighterHome\(\);/.test(GM), '…at a station and at a block\'s gate');
+  });
+})();
+
+// ============================================================
+section('479. update291 (jj 3.12 9:20, part 3): a module burns in four parts — it starts in the part nearest the hit, goes along the module a part at a time, and on to the next module only when all four burn; one or two small flames a part; a hand puts out the part by him, much faster than it spreads');
+// ============================================================
+(function testUpdate291c() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, FIRE_DEFS, FireManager } = sb;
+  quiet(() => {
+    ok(FIRE_DEFS.CELLS === 4 && FIRE_DEFS.CELL_MAX <= 2 && FIRE_DEFS.FLAME_SCALE < 1, 'four parts, smaller fires');
+    const sh = new Ship('frigate', true, 0, 0);
+    sh.doors.forEach(d => { if (!d.isAirlock) { d.mode = 'open'; d.open = true; d.openness = 1; } });
+    const room = sh.rooms.find(r => r.system);
+    ok(FireManager.cellOf(room, room.x + 1) === 0 && FireManager.cellOf(room, room.x + room.w - 1) === 3, 'part 0 at its left wall, 3 at its right');
+    /* nearest the hit */
+    const f = sh.fires.start(room.id, room.x + room.w * 0.9, room.cy);
+    sh.fires.update(0.01, sh);
+    ok(f.cell === 3 && Math.abs(f.x - FireManager.cellSpot(room, 3).x) < 1, `it starts in the part nearest the hit (${f.cell})`);
+    const again = sh.fires.start(room.id, room.x + room.w * 0.95, room.cy);
+    ok(again === f && sh.fires.getFiresInRoom(room.id).length === 1, 'a second spark in that part grows it, no second fire');
+    /* along the module, a part at a time; nothing next door until all four burn */
+    const rnd = Math.random; Math.random = () => 0;
+    let order = [], spreadEarly = false;
+    try {
+      for (let i = 0; i < 2000 && sh.fires.cellsBurning(room.id).size < 4; i++) {
+        sh.fires.update(0.05, sh);
+        const now = [...sh.fires.cellsBurning(room.id)];
+        now.forEach(c => { if (!order.includes(c)) order.push(c); });
+        if (sh.fires.fires.some(x => !x.out && x.roomId !== room.id)) spreadEarly = true;
+      }
+    } finally { Math.random = rnd; }
+    ok(order.join() === '3,2,1,0', `part by part, from the hit along the module (${order.join(' → ')})`);
+    ok(!spreadEarly, 'no fire in another module while a part of this one is still cold');
+    ok(sh.fires.roomFull(room.id), 'all four alight');
+    const gaps = /fire\._cellT >= FIRE_DEFS\.CELL_SPREAD/.test(read('js/fire.js')) && FIRE_DEFS.CELL_SPREAD >= 5;
+    ok(gaps, `a part takes ${FIRE_DEFS.CELL_SPREAD} s to light the next`);
+    Math.random = () => 0;
+    let went = false;
+    try { for (let i = 0; i < 600 && !went; i++) { sh.fires.update(0.05, sh); went = sh.fires.fires.some(x => !x.out && x.roomId !== room.id); } }
+    finally { Math.random = rnd; }
+    ok(went, 'the whole module alight: now it goes on to the next');
+    /* putting it out: much faster than it spreads, one part at a time, the nearest */
+    const perSec = FIRE_DEFS.SUPPRESS_RATE;
+    ok(1 / perSec < FIRE_DEFS.CELL_SPREAD / 3, `one hand puts out a small part in ${(1 / perSec).toFixed(1)} s — it takes ${FIRE_DEFS.CELL_SPREAD} s to spread`);
+    ok(/getFiresInRoom\(room\.id\)\.sort\(\(a, b\) => Math\.abs\(a\.x - this\.x\) - Math\.abs\(b\.x - this\.x\)\)\[0\]/.test(read('js/crew.js')), 'a hand takes the flame by him first');
+    /* the crew are burned only in the part on fire */
+    const sh2 = new Ship('frigate', true, 0, 0), r2 = sh2.rooms.find(r => r.system);
+    const g = sh2.fires.start(r2.id, r2.x + 2, r2.cy); sh2.fires.update(0.01, sh2);
+    const near = { x: r2.x + 3, dying: false, hp: 100, takeDamage(d) { this.hp -= d; } }, far = { x: r2.x + r2.w - 3, dying: false, hp: 100, takeDamage(d) { this.hp -= d; } };
+    g.update(1, { ...r2, system: null }, [near, far]);
+    ok(near.hp < 100 && far.hp === 100, 'the man in the burning part is burned; the man at the far wall is not');
+    /* a real hit by the left wall (honest break_check: the source alone let „the middle" pass) */
+    {
+      const sh3 = new Ship('frigate', true, 0, 0), r3 = sh3.rooms.find(r => r.system);
+      const def = { ...sb.WEAPON_DEFS.laser_basic, fireChance: 1, breachChance: 0 };
+      const rnd = Math.random; Math.random = () => 0.999;
+      try { sh3.receiveHit({ def, x: r3.x + 3, y: r3.cy, targetX: r3.x + 3, targetY: r3.cy, fromPlayer: false, gunners: [], type: 'laser' }); }
+      finally { Math.random = rnd; }
+      sh3.fires.update(0.01, sh3);
+      const fr = sh3.fires.getFiresInRoom(r3.id);
+      ok(fr.length === 1 && fr[0].cell === 0, `a shot's fire starts where it hit — by the left wall, part 0 (${fr.map(f => f.cell)})`);
+    }
+  });
+})();
+
+// ============================================================
+section('480. update291 (jj 3.12 9:20, part 4): one sky over the port — the apron\'s painted sky over the hangar\'s roof and in its opening; a lock being hacked shows a padlock and five cells in the hacker\'s colour, chirps as it is worked and gives with a confirm');
+// ============================================================
+(function testUpdate291d() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, Door, Audio } = sb;
+  const ctx = initRenderer(sb);
+  const SH = read('js/stationhull.js');
+  /* ── 1. ONE SKY ── */
+  ok(/function _apronSky\(ctx, A, x, y, w, h, s\)/.test(SH) && /if \(A && _apronSky\(ctx, A, x, y, w, h, s\)\) return;/.test(SH), 'the port\'s sky is the apron\'s painted one');
+  ok(/if \(head > 0\) _sky\(ctx, 0, 0, _dock\.w, head, 7, A, s\);/.test(SH) && /_sky\(ctx, 0, 0, ww, head, 3, A, s\);/.test(SH), 'over the hangar\'s roof, in the port and in its picture');
+  ok(/if \(!_apronSky\(ctx, A, ox, dy, ow, oh, ky\) && /.test(SH), 'in the roof\'s opening too');
+  /* ── 2. THE HACK ── */
+  quiet(() => {
+    const sh = new Ship('frigate', true, 0, 0);
+    const d = sh.doors.find(x => !x.isAirlock);
+    let ticks = 0, done = 0;
+    const rt = Audio.sfx.hackTick, rd = Audio.sfx.hackDone;
+    Audio.sfx.hackTick = () => { ticks++; }; Audio.sfx.hackDone = () => { done++; };
+    try { for (let i = 0; i < 60 && !d.isHackedBy('enemy'); i++) d.hackBy('enemy', 0.05); }
+    finally { Audio.sfx.hackTick = rt; Audio.sfx.hackDone = rd; }
+    ok(ticks >= Math.floor(Door.HACK_TIME / Door.HACK_TICK) - 1 && done === 1, `the lock chirps as it is worked (${ticks}) and gives with a confirm (${done})`);
+    ok(d._hackDoneT > 0 && d._hackSide === 'enemy', 'cracked: the bar flashes a moment, in their colour');
+    ok(typeof sb.Audio.sfx.hackTick === 'function' && typeof sb.Audio.sfx.hackDone === 'function', 'both sounds exist');
+    /* the bar */
+    const d2 = sh.doors.find(x => !x.isAirlock && x !== d);
+    d2.hackBy('player', Door.HACK_TIME * 0.5);
+    const fills = [];
+    const real = ctx.fillRect;
+    ctx.fillRect = function (x, y, w, h) { fills.push({ w, h, col: ctx.fillStyle }); return real.apply(this, arguments); };
+    try { d2._drawHackBar(ctx, 40); } finally { ctx.fillRect = real; }
+    const lit = fills.filter(f => f.col === '#1aff8c' && f.h > 2);
+    ok(lit.length >= 3, `ours hacking: green cells, half of five lit (${lit.length} green rects)`);
+    ok(/if \(this\.hackT > 0 \|\| this\._hackDoneT > 0\) this\._drawHackBar\(ctx, h\);/.test(read('js/ship.js')), 'a door draws it while its lock is worked');
+  });
 })();
 
 // ============================================================

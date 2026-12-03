@@ -208,6 +208,14 @@ const Audio = (() => {
     s.stop(now + dur + 0.05);
   }
   /** A metal stop at `when`: `base` Hz sets how big the thing is that hit. */
+  /* A SOFT THUD (update291, jj 3.12: „przy wlocie i wylocie z hangaru jest takie jakbyś stukanie, dźwięk młotka — wyrzuć
+     to"): the bay's latches and stops and the gear's seat were `_clank`s — a ringing strike, four of them in a row, which
+     is a hammer. A heavy thing settling is a low, short body with no ring. */
+  function _thud(when, gain = 0.08) {
+    if (!_enabled || !ctx || _hush > 0) return;
+    _voice({ src: 'osc', type: 'sine', freq: [[0, 70], [0.16, 42]], dur: 0.18, when, gain: [[0, 0], [0.012, gain * 1.4], [0.18, 0]] });
+    _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 180]] }, dur: 0.16, when, gain: [[0, 0], [0.015, gain * 1.2], [0.16, 0]] });
+  }
   function _clank(when, base = 150, gain = 0.08) {
     if (!_enabled || !ctx || _hush > 0) return;
     _voice({ src: 'osc', type: 'sine', freq: [[0, base * 0.55], [0.18, base * 0.3]], dur: 0.2, when, gain: [[0, gain * 1.6], [0.2, 0]] });
@@ -539,19 +547,18 @@ const Audio = (() => {
     bayDoors(opening = true) {
       if (!ctx) return;
       const t = ctx.currentTime, len = 1.15;
-      _clank(t, 190, 0.06);                                                                  // the latch
+      _thud(t, 0.035);                                                                       // the latch (no ring — update291)
       _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 2600]] }, dur: 0.35,     // the seal lets go
                gain: [[0, 0], [0.01, opening ? 0.05 : 0.02], [0.35, 0]] });
       _voice({ src: 'osc', type: 'sawtooth', freq: [[0, 34], [0.22, 50], [len - 0.2, 50], [len, 38]], dur: len,   // the motor
-               filter: { type: 'lowpass', freq: [[0, 320]], Q: 1.2 }, gain: [[0, 0], [0.18, 0.09], [len - 0.15, 0.09], [len, 0]],
-               lfo: { rate: 9, depth: 0.35 } });
+               filter: { type: 'lowpass', freq: [[0, 320]], Q: 1.2 }, gain: [[0, 0], [0.18, 0.09], [len - 0.15, 0.09], [len, 0]] });   // a steady motor, no knock (update291)
       _voice({ src: 'osc', type: 'sawtooth', freq: [[0, 69], [0.22, 101], [len - 0.2, 101], [len, 77]], dur: len,
                filter: { type: 'lowpass', freq: [[0, 500]] }, gain: [[0, 0], [0.18, 0.03], [len - 0.15, 0.03], [len, 0]] });
       _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 160], [len, 220]], Q: 0.9 }, dur: len,   // the track
-               gain: [[0, 0], [0.2, 0.22], [len - 0.15, 0.22], [len, 0]], lfo: { rate: 13, depth: 0.5 } });
+               gain: [[0, 0], [0.2, 0.16], [len - 0.15, 0.16], [len, 0]] });   // a smooth run, no 13 Hz knock (update291)
       _voice({ src: 'osc', type: 'sine', freq: [[0, opening ? 380 : 460], [len, opening ? 520 : 360]], dur: len,   // the servo
                gain: [[0, 0], [0.25, 0.012], [len - 0.2, 0.012], [len, 0]], lfo: { rate: 5, depth: 6, freq: true } });
-      _clank(t + len - 0.03, 120, 0.1);                                                      // the stop
+      _thud(t + len - 0.03, 0.06);                                                           // the stop (no ring — update291)
       if (!opening) _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 4200], [0.45, 2500]], Q: 1.5 }, dur: 0.45,   // sealed
                              when: t + len + 0.05, gain: [[0, 0], [0.02, 0.025], [0.45, 0]] });
     },
@@ -577,10 +584,30 @@ const Audio = (() => {
       _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 1800], [len, 2600]] }, dur: len,
                gain: [[0, 0], [0.05, 0.04], [len - 0.3, 0.025], [len, 0]] });
       _voice({ src: 'osc', type: 'square', freq: [[0, down ? 118 : 92], [len, down ? 92 : 118]], dur: len,
-               filter: { type: 'lowpass', freq: [[0, 650]] }, gain: [[0, 0], [0.08, 0.022], [len - 0.1, 0.022], [len, 0]],
-               lfo: { rate: 24, depth: 0.3 } });
-      if (down) { _clank(t + len, 80, 0.12); _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 140]] }, dur: 0.35, when: t + len, gain: [[0, 0.3], [0.35, 0]] }); }
-      else _clank(t + len, 170, 0.07);
+               filter: { type: 'lowpass', freq: [[0, 650]] }, gain: [[0, 0], [0.08, 0.016], [len - 0.1, 0.016], [len, 0]] });   // no 24 Hz rattle (update291)
+      if (down) { _thud(t + len, 0.09); _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 140]] }, dur: 0.35, when: t + len, gain: [[0, 0.22], [0.35, 0]] }); }
+      else _thud(t + len, 0.05);
+    },
+    /** A KEYPAD CHIRP while a lock is worked (update291): a short square blip that climbs with the progress `p`, a tick
+     *  of static under it — at most one every 0.12 s however many hands are at it. */
+    hackTick(p = 0) {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (now - (this._hackTickAt ?? -1) < 0.12) return;
+      this._hackTickAt = now;
+      const f = 620 + 520 * Math.max(0, Math.min(1, p));
+      _voice({ src: 'osc', type: 'square', freq: [[0, f], [0.045, f * 1.04]], dur: 0.05, filter: { type: 'lowpass', freq: [[0, 2400]] },
+               gain: [[0, 0], [0.004, 0.018], [0.05, 0]] });
+      _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 3200]], Q: 2 }, dur: 0.03, gain: [[0, 0.008], [0.03, 0]] });
+    },
+    /** THE LOCK GIVES (update291): two rising confirm tones and the bolts drawn back. */
+    hackDone() {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      _voice({ src: 'osc', type: 'square', freq: [[0, 880]], dur: 0.07, filter: { type: 'lowpass', freq: [[0, 2600]] }, gain: [[0, 0], [0.005, 0.02], [0.07, 0]] });
+      _voice({ src: 'osc', type: 'square', freq: [[0, 1320]], dur: 0.1, when: t + 0.08, filter: { type: 'lowpass', freq: [[0, 2600]] }, gain: [[0, 0], [0.005, 0.022], [0.1, 0]] });
+      _thud(t + 0.16, 0.05);
+      _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 1800], [0.12, 900]], Q: 1.2 }, dur: 0.14, when: t + 0.16, gain: [[0, 0.03], [0.14, 0]] });
     },
     /** The engines winding down after she settles (a falling whine, the rush dying), or spooling up before she lifts. */
     engineSpool(up = false) {

@@ -62,7 +62,8 @@ const FIGHTER = {
   SPEED: 150,              // px/s in flight
   SLOW: 0.4,               // her speed with the engine out
   LIFT_TIME: 2.4,          // s for the lift to go all the way down, or up
-  FIRE_EVERY: [7, 5.5, 4.5], // s between her shots, by the hangar's powered level (1, 2, 3+)
+  FIRE_EVERY: [9, 7.5, 6],  // s between her shots, by the hangar's powered level (1, 2, 3+) — update291 (jj 3.12: „myśliwiec strzela trochę za szybko"; was 7, 5.5, 4.5)
+  DOGFIGHT_EVERY: 0.75,    // …a burst at their fighter comes this share of it (was 0.6)
   RANGE: 520,              // px: she shoots from no farther than this
   DOGFIGHT_HIT: 0.55,      // the chance one fighter's burst finds another (before her dodge)
   DODGE: 0.25,             // her dodge with engine and helm whole; + DODGE_SKILL a level of her pilot's piloting
@@ -96,7 +97,9 @@ const FIGHTER = {
      szybka się zasuwa — i odwrotnie przy wysiadaniu") */
   CANOPY_TIME: 0.4,        // s to slide it all the way back (or shut)
   CANOPY_SLIDE: 0.8,       // how far back it slides, in canopies
-  CLIMB_TIME: 0.45,        // s up the side into the seat (or down out of it)
+  CLIMB_TIME: 0.9,         // s up her ladder into the seat (or down out of it) — update291: a climb, not a hop (was 0.45)
+  LADDER_TIME: 0.3,        // s for the boarding ladder to fold down from under her cockpit (or back up)
+  HATCH_TIME: 0.8,         // s for a robot to ride up into her droid hatch (or down out of it) — update291
   HEAD_UP: 19,             // px from a crewman's feet to his head
 };
 
@@ -239,6 +242,62 @@ const Fighters = (() => {
     const want = f.climb && (f.climb.phase === 'open' || f.climb.phase === 'climb') ? 1 : 0;
     const d = dt / FIGHTER.CANOPY_TIME;
     f.canopy = Math.max(0, Math.min(1, (f.canopy ?? 0) + (want > (f.canopy ?? 0) ? d : -d)));
+    /* HER LADDER (update291, jj 3.12: „wejście i wyjście załoganta i robota z myśliwca zrób lepiej, teraz mało realnie to
+       wygląda"): it folds down from under her cockpit while a man climbs, and back up after him */
+    const dl = dt / FIGHTER.LADDER_TIME;
+    f.ladder = Math.max(0, Math.min(1, (f.ladder ?? 0) + (want > (f.ladder ?? 0) ? dl : -dl)));
+    const wantH = f.botClimb ? 1 : 0;
+    f.hatch = Math.max(0, Math.min(1, (f.hatch ?? 0) + (wantH > (f.hatch ?? 0) ? dl : -dl)));
+  }
+  /** A climb in steps — a rung at a time, not a slide (update291). */
+  function rungs(p) { const n = 5, q = p * n, i = Math.floor(q), r = q - i; return Math.min(1, (i + (r < 0.35 ? r / 0.35 : 1)) / n); }
+  /** Where a robot stands under her droid hatch, and her roof over it (update291). */
+  function socketSpot(ship, room, f, G) {
+    const s = onPlatform(ship, G, f.lift), tail = s.x - s.face * FIGHTER.LEN * G.kx / 2;
+    const x = tail + s.face * SOCKET * G.kx;
+    const floor = ship.floorWalkY ? ship.floorWalkY(room.floor, room.cy) : room.cy;
+    return { x: Math.max(room.x + 6, Math.min(room.x + room.w - 6, x)), floor, roof: s.floor - FIGHTER.BODY.ROOF * G.ky };
+  }
+  /** THE ROBOT'S WAY IN AND OUT (update291, jj 3.12: „robot i załogant wychodzą oddzielnie z myśliwca — teraz wyszli na
+   *  raz"): his own turn, after the man — he walks under her hatch, it opens, he rides up into it; out, the other way:
+   *  up out of the hatch and down her side to the deck. One at a time: never while the man is on the ladder. */
+  function botStep(dt, ship, sys, f, room, G) {
+    const k = f.botClimb;
+    if (!k) return;
+    const spot = socketSpot(ship, room, f, G), c = k.c;
+    if (c) c._climbTick = 0;                                         // the crew's own legs stay off while this runs
+    if (f.state !== 'docked' || f.lift > 0) { if (c && !c._inFighter) { c._climbing = false; c.y = spot.floor; } f.botClimb = null; return; }
+    if (k.dir === 'in') {
+      if (!c || c.dead || c.roomId !== room.id || f.bot) { if (c) c._climbing = false; f.botClimb = null; return; }
+      if (k.phase === 'walk') {
+        if (!c._waypoints?.length && Math.abs(c.x - spot.x) > 3) {
+          if ((k.tries = (k.tries ?? 0) + 1) > 3) { k.phase = 'up'; k.t = 0; return; }
+          c.moveToOnShip(ship, spot.x, spot.floor);
+        }
+        if (!c._waypoints?.length && Math.abs(c.x - spot.x) <= 3) { k.phase = 'up'; k.t = 0; }
+        return;
+      }
+      if (k.phase === 'up') {
+        if (f.climb || (f.hatch ?? 0) < 1) { c._waypoints = []; return; }          // the man first; the hatch open
+        k.t += dt; c._waypoints = [];
+        const p = Math.min(1, k.t / FIGHTER.HATCH_TIME);
+        c.x = spot.x; c.y = spot.floor + (spot.roof - spot.floor) * rungs(p);
+        if (p >= 1) { c._climbing = false; c.y = spot.floor; board(ship, f, c); f.botClimb = null; }
+      }
+      return;
+    }
+    /* out: after the man is down */
+    if (f.climb) return;
+    if (!k.c) {
+      if ((f.hatch ?? 0) < 1) return;
+      const b = f.bot; f.bot = null;
+      if (!b) { f.botClimb = null; return; }
+      putBack(ship, sys, b); k.c = b; b._climbing = true; b.x = spot.x; b.y = spot.roof; k.t = 0;
+    }
+    k.t += dt;
+    const q = Math.min(1, k.t / FIGHTER.HATCH_TIME), m = k.c;
+    m.x = spot.x; m.y = spot.roof + (spot.floor - spot.roof) * rungs(q); m._waypoints = [];
+    if (q >= 1) { m._climbing = false; m.y = spot.floor; f.botClimb = null; }
   }
   /** HE CLIMBS IN — OR OUT (update270): walk under the cockpit, the canopy slides back, up into the seat (on the
    *  roster until he is in it), the canopy shuts; out the other way round: open, down onto the deck, shut. */
@@ -259,11 +318,11 @@ const Fighters = (() => {
         if (!c._waypoints?.length && Math.abs(c.x - spot.x) <= 3) { k.phase = 'open'; c._facing = f.face ?? 1; }
         return;
       }
-      if (k.phase === 'open') { c._waypoints = []; if (f.canopy >= 1) { k.phase = 'climb'; k.t = 0; } return; }
+      if (k.phase === 'open') { c._waypoints = []; if (f.canopy >= 1 && (f.ladder ?? 0) >= 1) { k.phase = 'climb'; k.t = 0; } return; }
       if (k.phase === 'climb') {
         k.t += dt; c._waypoints = [];
         const p = Math.min(1, k.t / FIGHTER.CLIMB_TIME);
-        c.x = spot.x; c.y = spot.floor + (spot.seat - spot.floor) * p;
+        c.x = spot.x - (f.face ?? 1) * 3 * (1 - p); c.y = spot.floor + (spot.seat - spot.floor) * rungs(p); c._facing = f.face ?? 1;
         if (p >= 1) { c._climbing = false; c.y = spot.floor; board(ship, f, c); k.phase = 'close'; }
         return;
       }
@@ -271,7 +330,7 @@ const Fighters = (() => {
       return;
     }
     /* out */
-    if (k.phase === 'open') { if (f.canopy >= 1) { k.phase = 'climb'; k.t = 0; } return; }
+    if (k.phase === 'open') { if (f.canopy >= 1 && (f.ladder ?? 0) >= 1) { k.phase = 'climb'; k.t = 0; } return; }
     if (k.phase === 'climb') {
       if (!k.c) {                                                   // the first frame down: out of the seat, onto her side
         const p = f.pilot; f.pilot = null;
@@ -280,7 +339,7 @@ const Fighters = (() => {
       }
       k.t += dt;
       const q = Math.min(1, k.t / FIGHTER.CLIMB_TIME), m = k.c;
-      m.x = spot.x; m.y = spot.seat + (spot.floor - spot.seat) * q; m._waypoints = [];
+      m.x = spot.x - (f.face ?? 1) * 3 * q; m.y = spot.seat + (spot.floor - spot.seat) * rungs(q); m._waypoints = [];
       if (q >= 1) { m._climbing = false; m.y = spot.floor; k.phase = 'close'; }
       return;
     }
@@ -288,8 +347,8 @@ const Fighters = (() => {
   }
   /** Out of her by the canopy (OUT on the platform): the robot at once, the man down her side. */
   function climbOut(ship, sys, f) {
-    if (f.bot) { const b = f.bot; f.bot = null; putBack(ship, sys, b); }
     if (f.pilot) f.climb = { dir: 'out', phase: 'open', c: null, t: 0 };
+    if (f.bot) f.botClimb = { dir: 'out', c: null, t: 0 };       // after him, by its hatch (update291)
   }
 
   /** Everyone of this ship's who is out in a fighter or waiting to be picked up (for the save). */
@@ -438,6 +497,8 @@ const Fighters = (() => {
   function step(dt, ship, foe, sys, fighting, combat) {
     const f = of(sys), room = roomOf(ship, sys);
     if (!room) return;
+    _stepped.add(ship);
+    if (f.state === 'crashing') { crashStep(dt, ship, sys, f); return; }
     const G = geom(ship, room);
     f._G = G;
     canopyStep(dt, f);
@@ -465,7 +526,7 @@ const Fighters = (() => {
         if (go && f.lift >= 1) {                                   // down under the keel: she flies off
           const s = onPlatform(ship, G, 1);
           f.state = 'out'; f.x = s.x; f.y = s.floor - G.fighterH / 2; f.face = s.face;
-          f.vx = s.face * FIGHTER.SPEED * 0.6; f.vy = 0; f.cd = 1.2; f.wp = null;
+          f.vx = s.face * FIGHTER.SPEED * 0.6; f.vy = 0; f.cd = f.cdMax = 1.2; f.wp = null;
           if (typeof Audio !== 'undefined' && ship.isPlayer) Audio.sfx?.weaponCharge?.();
         }
         break;
@@ -547,14 +608,15 @@ const Fighters = (() => {
         if (!sys.isDisabled()) mend(dt, f);
         if (f.lift <= 0) boardWaiting(ship, sys, f);                // the stick or the socket (update263)
         climbStep(dt, ship, sys, f, roomOf(ship, sys), G);
+        botStep(dt, ship, sys, f, roomOf(ship, sys), G);                // the robot's own turn (update291)
         if (f.pilot && !pilotOk(f.pilot) && f.lift <= 0) { disembark(ship, sys, f); f.order = 'hold'; }
         if (f.order === 'launch' && !fightOn) f.order = 'hold';
-        const go = f.order === 'launch' && !launchWhy(ship, sys, f, fightOn) && !f.climb && !(f.canopy > 0);   // the canopy shut first (update270)
+        const go = f.order === 'launch' && !launchWhy(ship, sys, f, fightOn) && !f.climb && !f.botClimb && !(f.canopy > 0) && !(f.ladder > 0) && !(f.hatch > 0);   // the canopy shut first (update270); the ladder and the hatch too (update291)
         liftTo(go ? 1 : 0);
         if (go && f.lift >= 1) {
           const s = onPlatform(ship, G, 1);
           f.state = 'out'; f.order = 'out'; f.x = s.x; f.y = s.floor - G.fighterH / 2; f.face = s.face;
-          f.vx = s.face * FIGHTER.SPEED * 0.6; f.vy = 0; f.cd = 1.2; f.wp = null;
+          f.vx = s.face * FIGHTER.SPEED * 0.6; f.vy = 0; f.cd = f.cdMax = 1.2; f.wp = null;
           if (typeof Audio !== 'undefined') Audio.sfx?.weaponCharge?.();
         }
         break;
@@ -622,11 +684,12 @@ const Fighters = (() => {
       if (typeof UI !== 'undefined') UI.notify?.(`${c.name} climbs into the cockpit — LAUNCH on the hangar's power bar.`, 'info');
       return;
     }
-    c._boardFighter = null;
-    board(ship, f, c);
-    c.homeRoomId = sys.roomId;
-    if (typeof UI !== 'undefined') UI.notify?.(c.isRobot ? `${c.name} is in her droid socket — he mends her in the fight.`
-                                                         : `${c.name} is in the cockpit — LAUNCH on the hangar's power bar.`, 'info');
+    /* A ROBOT WALKS UNDER HER HATCH AND RIDES UP INTO IT (update291) — its own turn, after the man */
+    if (f.botClimb) return;
+    c._boardFighter = null; c.homeRoomId = sys.roomId; c._climbing = true;
+    if (typeof TASK !== 'undefined') c.task = TASK.IDLE;
+    f.botClimb = { dir: 'in', phase: 'walk', c, t: 0 };
+    if (typeof UI !== 'undefined') UI.notify?.(`${c.name} climbs into her droid socket — he mends her in the fight.`, 'info');
   }
 
   /** An order from the hangar's buttons: 'launch' | 'recall' | 'out' (the pilot climbs out) | 'hold'. {ok, message} */
@@ -635,7 +698,7 @@ const Fighters = (() => {
     if (act === 'out') {
       if (f.state !== 'docked' || f.lift > 0) return { ok: false, message: 'She is not on her platform.' };
       if (!aboard(f).length) return { ok: false, message: 'Nobody is in her.' };
-      if (f.climb) return { ok: false, message: 'Somebody is climbing in or out of her.' };
+      if (f.climb || f.botClimb) return { ok: false, message: 'Somebody is climbing in or out of her.' };
       climbOut(ship, sys, f); f.order = 'hold';
       return { ok: true, message: 'Out of her, onto the deck.' };
     }
@@ -735,6 +798,76 @@ const Fighters = (() => {
   function away(ship) {
     return hangars(ship).filter(sys => { const f = sys._fighter; return f && ['out', 'returning', 'outside'].includes(f.state); });
   }
+  /* ══ EJECT (update291, jj 3.12: „pilota i robota można ewakuować z myśliwca, wtedy myśliwiec się rozbija o księżyc —
+   * animacja, wybuch; to po to, jak samolotowi grozi zniszczenie, mało HP i nie ma czasu, aby wezwać myśliwiec") ══
+   * Out, coming home or waiting outside: her pilot and her robot go out on their seats and are picked up after the
+   * fight, as from a shoot-down (FIGHTER.EJECT_HP); she falls onto the moon and goes up. The bay is empty — a yard
+   * sells a new one. Left outside after a fight (off the screen) the ship takes them aboard at once. */
+  const CRASH = { G: 170, SPIN: 1.4, MAX_T: 4.5, GROUND: 600, BELOW: 140 };
+  function eject(ship, sys) {
+    const f = of(sys);
+    if (!['out', 'returning', 'outside'].includes(f.state)) return { ok: false, message: 'She is on her platform — climb out instead.' };
+    const men = aboard(f);
+    if (!men.length) return { ok: false, message: 'Nobody is in her.' };
+    f.pilot = null; f.bot = null;
+    if (f.state === 'outside') {
+      men.forEach(c => { if (!c.dead) c.hp = Math.max(1, Math.min(c.hp, Math.round(c.maxHp * FIGHTER.EJECT_HP))); putBack(ship, sys, c); });
+      f.state = 'lost'; f.hp = 0; f.noRebuild = true; f.order = 'hold'; f.lift = 0;
+      return { ok: true, message: `${men.map(c => c.name).join(' and ')} ejected — picked up; she is lost. A yard sells a new one.` };
+    }
+    men.forEach(c => { c._ejected = true; (f.ejected = f.ejected ?? []).push(c); });
+    f.state = 'crashing'; f.order = 'hold'; f.tracer = null;
+    f.crash = { t: 0, spin: 0, ground: Math.max(CRASH.GROUND, f.y + CRASH.BELOW) };
+    f.vy = Math.max(20, f.vy ?? 0); f.vx = (f.vx ?? 0) * 0.5;
+    if (typeof Particles !== 'undefined') Particles.floatText?.(f.x, f.y - 14, 'EJECT', '#ffd700', 11);
+    if (typeof Audio !== 'undefined') Audio.sfx?.weaponCharge?.();
+    return { ok: true, message: `${men.map(c => c.name).join(' and ')} ejected — we pick them up after the fight. She is going down.` };
+  }
+  function crashStep(dt, ship, sys, f) {
+    const k = f.crash ?? (f.crash = { t: 0, spin: 0, ground: CRASH.GROUND });
+    k.t += dt;
+    f.vy += CRASH.G * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+    k.spin += (f.face ?? 1) * CRASH.SPIN * dt;
+    if (f.y < k.ground && k.t < CRASH.MAX_T) return;
+    /* she meets the moon */
+    if (!(typeof PixFX !== 'undefined' && PixFX.spawn?.('ship_boom', f.x, f.y, { scale: 0.5 }))) Particles?.explosion?.(f.x, f.y, 1.2);
+    if (typeof Audio !== 'undefined') Audio.sfx?.explosion?.();
+    if (typeof Camera !== 'undefined') Camera.shake?.(6, 0.3);
+    f.state = 'lost'; f.hp = 0; f.noRebuild = true; f.lift = 0; f.vx = f.vy = 0; f.crash = null;
+  }
+  /** Ours in the air under (x, y) — for her menu (RECALL, EJECT). */
+  function airAt(ship, x, y) {
+    if (!ours(ship)) return null;
+    for (const sys of hangars(ship)) {
+      const f = sys._fighter, G = f?._G;
+      if (!f || !G || (f.state !== 'out' && f.state !== 'returning')) continue;
+      if (overHer(x, y, f.x, f.y + G.fighterH / 2, G.kx, G.ky)) return sys;
+    }
+    return null;
+  }
+  /* NOBODY FORGETS HER (update291, jj 3.12: „jak zniszczyłem przeciwnika statek, ale miałem abordaż, to nie mogłem wezwać
+     z powrotem myśliwca"): the frames the fight does not tick her (the loot, an event, the decks still being cleared)
+     game.js asks here at the end of the frame — a hull nobody stepped this frame idles: RECALL still brings her home. */
+  let _stepped = new WeakSet();
+  function catchUp(dt, ship, run = true) {
+    if (run && ship && !_stepped.has(ship)) idle(dt, ship);
+    _stepped = new WeakSet();
+  }
+  /* SHE LANDS WITH US IN PORT (update291, jj 3.12: „straciłem myśliwiec — po walce wleciałem do outpostu i jak wyleciałem,
+     myśliwiec zniknął"): docking at a station or a block's gate, one of ours still out there comes in with the ship —
+     onto her platform, the lift up, her pilot in her. */
+  function homeAll(ship) {
+    const back = [];
+    if (!ours(ship)) return back;
+    hangars(ship).forEach(sys => {
+      const f = sys._fighter;
+      if (!f || !['out', 'returning', 'outside'].includes(f.state)) return;
+      f.state = 'docked'; f.lift = 0; f.order = 'hold'; f.vx = f.vy = 0; f.tracer = null; f.wp = null;
+      back.push(sys);
+    });
+    return back;
+  }
+
   /** We jumped with her outside: she and her pilot are lost (jj: „zostawiony = tracimy pilota i myśliwiec"). */
   function abandon(ship) {
     const lost = [];
@@ -837,7 +970,7 @@ const Fighters = (() => {
     const theirs = hangars(foe).filter(s => s._fighter && s._fighter.state === 'out');
     if (theirs.length) {
       const tSys = theirs[0], t = tSys._fighter;
-      f.cd = fireEvery(sys) * 0.6;
+      f.cd = f.cdMax = fireEvery(sys) * FIGHTER.DOGFIGHT_EVERY;
       f.face = t.x >= f.x ? 1 : -1;
       /* her pilot's eye: his weapons skill (update256) */
       const eye = FIGHTER.DOGFIGHT_HIT + FIGHTER.EYE_SKILL * (f.pilot?.getSkillLevel?.('weapons') ?? 0);
@@ -852,7 +985,7 @@ const Fighters = (() => {
     const rooms = (foe.rooms ?? []).filter(r => r.system || r.type !== 'empty');
     const room = rooms.length ? rooms[Math.floor(rnd() * rooms.length)] : null;
     if (!room || Math.hypot(room.cx - f.x, room.cy - f.y) > FIGHTER.RANGE) { f.cd = 0.5; return; }
-    f.cd = fireEvery(sys);
+    f.cd = f.cdMax = fireEvery(sys);
     f.face = room.cx >= f.x ? 1 : -1;
     if (combat?._projectiles && typeof Projectile !== 'undefined') {
       const p = new Projectile({ x: f.x + f.face * 30, y: f.y, targetX: room.cx, targetY: room.cy, speed: FIGHTER.SHOT.projectileSpeed,
@@ -915,6 +1048,30 @@ const Fighters = (() => {
     });
   }
 
+  /* ══ HER SKIN (update291, jj 3.12: „trzeba zrobić poszycie dla myśliwców, aby nie było widać środka — dopiero jak gracz
+   * najedzie na myśliwiec, odsłania się wnętrze") ════════════════════════════════════════════════════════════════
+   * Shut she is armour: plates over her four rooms, her canopy tinted, the droid's hatch on her roof. The mouse over
+   * her lifts the skin (eased, COVER_FADE s) and her rooms, her pilot, her droid at work and her card show. GPT's
+   * plating (`fighter_roof`, `fighter_roof_enemy`, the v32 kit) takes the place of the plates drawn here the moment
+   * the files are listed — cut to ROOF_BOX, in her units, from her tail and her skids. */
+  const COVER_FADE = 0.18;
+  const ROOF_BOX = { u0: -8, u1: 152, v0: -1, v1: 38 };
+  /** Is (mx, my) on her? `cx` her middle, `floor` under her skids, in px. */
+  function overHer(mx, my, cx, floor, kx, ky) {
+    if (mx == null || my == null) return false;
+    const half = FIGHTER.LEN * kx / 2 + 6;
+    return mx >= cx - half && mx <= cx + half && my >= floor - (FIGHTER.H + 4) * ky && my <= floor + 4;
+  }
+  /** Her skin's alpha this frame: 1 shut, 0 lifted — toward `open` (the mouse on her). */
+  function coverStep(f, open, now) {
+    const t = now ?? ((typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000);
+    const dt = Math.max(0, Math.min(0.1, t - (f._covT ?? t))); f._covT = t;
+    const want = open ? 0 : 1, k = dt / COVER_FADE;
+    f._cov = f._cov == null ? want : (want > f._cov ? Math.min(want, f._cov + k) : Math.max(want, f._cov - k));
+    return f._cov;
+  }
+  const _mouse = () => (typeof Input !== 'undefined' && Input.mouse) ? Input.mouse : null;
+
   // ── drawing ─────────────────────────────────────────────────
   function img(name) {
     if (typeof Assets === 'undefined' || !Assets.source || Assets.source(name) !== 'file') return null;
@@ -949,8 +1106,10 @@ const Fighters = (() => {
     });
     /* the fighter on the platform */
     if (f.state === 'docked') {
-      const s = onPlatform(ship, G, f.lift);
-      drawFighter(ctx, s.x, s.floor, G.kx, G.ky, s.face, T, f.hp / hullMax(f), { f, enemy: !ship.isPlayer });
+      const s = onPlatform(ship, G, f.lift), m = _mouse();
+      const cover = coverStep(f, overHer(m?.x, m?.y, s.x, s.floor, G.kx, G.ky));       // her skin (update291)
+      drawFighter(ctx, s.x, s.floor, G.kx, G.ky, s.face, T, f.hp / hullMax(f), { f, enemy: !ship.isPlayer, cover });
+      drawClimb(ctx, f, s.x, s.floor, G.kx, G.ky, s.face);                              // the ladder while somebody climbs (update291)
     }
     /* the platform: a piece of the floor */
     const pl = img('lift_terra_platform');
@@ -1054,12 +1213,65 @@ const Fighters = (() => {
     poly([[ha - 1 + sl, B.ROOF - 0.5], [ha + 5 + sl, B.TOP], [hb - 6 + sl, B.TOP], [hb + 6 + sl, B.ROOF - 3], [hb + sl, B.CEIL - 6], [ha + 2 + sl, B.CEIL - 6]], glass);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(X(ha + 7 + sl), Y(B.TOP - 1)); ctx.lineTo(X(hb - 7 + sl), Y(B.TOP - 1)); ctx.stroke();
     ctx.strokeStyle = '#11141a';
-    /* the droid: on his socket his head over her roof; on his rail down in a module */
-    drawDroid(ctx, f?.droid ?? { u: SOCKET, hp: FIGHTER.DROID_HP }, X, Y, kx, ky, face);
+    /* the droid: on his socket his head over her roof; on his rail down in a module — A ROBOT OF THE CREW IN HIS PLACE
+       (update291, jj 3.12: „jak dodamy robota do myśliwca, on powinien tam gdzieś być — miejsce na niego"): ours stands
+       in her socket, his head and visor out of her hatch; at work he is down on the rail in the room he mends */
+    const D = { ...(f?.droid ?? { u: SOCKET, hp: FIGHTER.DROID_HP }), bot: f?.bot ?? null };
+    const onSocket = Math.abs(D.u - SOCKET) < 0.5;
+    if (!onSocket) drawDroid(ctx, D, X, Y, kx, ky, face);              // in a room: under her skin
+    /* HER SKIN (update291): the plates over her rooms, shut unless the mouse is on her */
+    const cover = o.cover ?? 1;
+    if (cover > 0.01) drawSkin(ctx, { X, Y, R, poly, B, enemy, hullC, hullL, accent, kx, ky, face, f, alpha: cover });
+    if (onSocket) drawDroid(ctx, D, X, Y, kx, ky, face);               // on his socket: out of her hatch, over the skin
     if (health < 1) {                                                 // hurt: soot on her
       ctx.fillStyle = `rgba(20,14,10,${0.35 * (1 - health)})`;
       poly([[2, 9], [2, 29], [12, B.ROOF], [124, B.ROOF - 0.5], [138, 26], [150, 17], [146, 12], [124, B.FLOOR], [14, B.FLOOR]], ctx.fillStyle, false);
     }
+    ctx.restore();
+  }
+
+  /** HER SKIN (update291): GPT's plating when it is there, the plates drawn here until then. */
+  function drawSkin(ctx, S) {
+    const { X, Y, R, poly, B, enemy, hullC, hullL, kx, ky, face, alpha } = S;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const art = img(enemy ? 'fighter_roof_enemy' : 'fighter_roof');
+    if (art) {
+      const xa = X(ROOF_BOX.u0), xb = X(ROOF_BOX.u1), y0 = Y(ROOF_BOX.v1), y1 = Y(ROOF_BOX.v0);
+      ctx.translate((xa + xb) / 2, 0); if (face < 0) ctx.scale(-1, 1);
+      const w = Math.abs(xb - xa);
+      ctx.drawImage(art, -w / 2, y0, w, y1 - y0);
+      ctx.restore();
+      return;
+    }
+    const [ha, hb] = SPANS.mods[3], a0 = SPANS.parts[0][0] - 0.5;
+    const plate = enemy ? '#2b3039' : '#7a838f', seam = enemy ? '#16191f' : '#4f5762', rivet = enemy ? '#c9952f' : '#b9c2cc';
+    /* the plates over the three rooms and under the canopy */
+    ctx.fillStyle = plate; ctx.fillRect(...R(a0, ha, B.FLOOR - 0.2, B.CEIL + 0.2));
+    ctx.fillRect(...R(ha - 0.2, hb + 0.5, B.FLOOR - 0.2, B.CEIL - 6));
+    ctx.fillStyle = hullL; ctx.fillRect(...R(a0, hb, B.CEIL - 0.4, B.CEIL + 0.2));          // the light along the plates' top
+    /* a seam at every bulkhead, a rivet top and bottom */
+    SPANS.parts.forEach(([pa, pb]) => {
+      ctx.fillStyle = seam; ctx.fillRect(...R(pa + 1, pb - 1, B.FLOOR, B.CEIL));
+      ctx.fillStyle = rivet;
+      [B.FLOOR + 2, B.CEIL - 2].forEach(v => ctx.fillRect(...R(pa - 1.6, pa - 0.4, v - 0.6, v + 0.6)));
+      [B.FLOOR + 2, B.CEIL - 2].forEach(v => ctx.fillRect(...R(pb + 0.4, pb + 1.6, v - 0.6, v + 0.6)));
+    });
+    /* a hatch on each room's plate, and a vent strip */
+    SPANS.mods.slice(0, 3).forEach(([ma, mb]) => {
+      ctx.fillStyle = seam; ctx.fillRect(...R(ma + 4, mb - 4, B.FLOOR + 5, B.FLOOR + 5.6));
+      ctx.fillRect(...R(ma + 4, mb - 4, B.CEIL - 6, B.CEIL - 5.4));
+      ctx.fillStyle = enemy ? '#20242c' : '#69727e';
+      for (let u = ma + 5; u < mb - 5; u += 3) ctx.fillRect(...R(u, u + 1.2, B.FLOOR + 8, B.FLOOR + 13));
+    });
+    /* the canopy tinted: the glass darkened, the pilot a shadow behind it */
+    const sl = -(S.f?.canopy ?? 0) * FIGHTER.CANOPY_SLIDE * (hb - ha);
+    poly([[ha - 1 + sl, B.ROOF - 0.5], [ha + 5 + sl, B.TOP], [hb - 6 + sl, B.TOP], [hb + 6 + sl, B.ROOF - 3], [hb + sl, B.CEIL - 6], [ha + 2 + sl, B.CEIL - 6]],
+         enemy ? 'rgba(120,80,20,0.7)' : 'rgba(30,70,110,0.62)');
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(X(ha + 7 + sl), Y(B.TOP - 1)); ctx.lineTo(X(hb - 7 + sl), Y(B.TOP - 1)); ctx.stroke();
+    /* the droid's hatch on her roof, behind the canopy */
+    ctx.fillStyle = seam; ctx.fillRect(...R(SOCKET - 3.5, SOCKET + 3.5, B.ROOF - 0.8, B.ROOF + 0.4));
+    void hullC; void kx; void ky;
     ctx.restore();
   }
 
@@ -1087,6 +1299,16 @@ const Fighters = (() => {
   function drawDroid(ctx, D, X, Y, kx, ky, face) {
     const B = FIGHTER.BODY, onSocket = Math.abs(D.u - SOCKET) < 0.5, dead = D.hp <= 0;
     const s = Math.min(kx, ky);
+    if (D.bot && typeof Robots !== 'undefined' && Robots.drawAt) {      // our robot, small, in her socket or on her rail (update291)
+      const k = 0.5 * s;
+      const feet = onSocket ? Y(B.ROOF - 4) : Y(B.FLOOR + 1);
+      Robots.drawAt(ctx, D.bot, X(D.u), feet, k, face);
+      if (!onSocket && D.working) {
+        const now = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+        if (Math.sin(now * 40) > 0) { ctx.fillStyle = '#fff2a0'; ctx.fillRect(X(D.u) + face * 5 * s - 1, feet - 6 * s, 2, 2); }
+      }
+      return;
+    }
     const hx = X(D.u), hy = onSocket ? Y(B.ROOF + 2.4) : Y(B.CEIL - 9);
     ctx.save();
     if (!onSocket) {                                                  // the body hanging from the rail, and the arm
@@ -1109,6 +1331,55 @@ const Fighters = (() => {
     ctx.fillRect(hx + face * 0.6 * s - 0.6 * s, hy - 0.6 * s, 1.3 * s, 1.2 * s);
     ctx.restore();
   }
+
+  /** HER GUN'S CHARGE (update291): five boxes under her (over theirs), filling as the next shot comes — the weapon
+   *  card's boxes in small; grey with her gun out. */
+  function drawCharge(ctx, ship, f, x, y, G) {
+    const n = 5, bw = 6, bh = 3, gap = 2, W = n * bw + (n - 1) * gap, up = !ship.isPlayer;
+    const cx = Math.round(x - W / 2), cy = Math.round(up ? y - G.fighterH / 2 - 7 : y + G.fighterH / 2 + 4);
+    const dead = !works(f, 'wpn');
+    const p = dead ? 0 : Math.max(0, Math.min(1, 1 - (f.cd ?? 0) / Math.max(0.01, f.cdMax ?? fireEveryOf(f))));
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const fill = Math.max(0, Math.min(1, p * n - i));
+      ctx.fillStyle = 'rgba(8,12,20,0.85)'; ctx.fillRect(cx + i * (bw + gap) - 0.5, cy - 0.5, bw + 1, bh + 1);
+      if (fill > 0) { ctx.fillStyle = dead ? '#55606e' : p >= 1 ? '#ffe066' : (ship.isPlayer ? '#4db8ff' : '#ff6a5a'); ctx.fillRect(cx + i * (bw + gap), cy, bw * fill, bh); }
+    }
+    ctx.restore();
+  }
+  /** HER LADDER AND HER HATCH (update291): the boarding ladder down from under her cockpit to the deck while a man
+   *  climbs; the droid's hatch lid tipped open while a robot rides it. `cx`, `floor` hers on the platform. */
+  function drawClimb(ctx, f, cx, floor, kx, ky, face) {
+    const B = FIGHTER.BODY, tail = cx - face * FIGHTER.LEN * kx / 2, X = (u) => tail + face * u * kx, Y = (v) => floor - v * ky;
+    const [ha, hb] = SPANS.mods[3];
+    ctx.save();
+    const L = f.ladder ?? 0;
+    if (L > 0.01) {
+      const lx = X((ha + hb) / 2) - face * 3 * kx, top = Y(B.FLOOR + 2), deck = floor + 16 * ky * L;   // out of her belly, down to the deck
+      ctx.strokeStyle = '#9aa3ae'; ctx.lineWidth = Math.max(1, 0.8 * kx);
+      ctx.beginPath(); ctx.moveTo(lx - 2.5 * kx, top); ctx.lineTo(lx - 2.5 * kx, deck); ctx.moveTo(lx + 2.5 * kx, top); ctx.lineTo(lx + 2.5 * kx, deck); ctx.stroke();
+      ctx.lineWidth = Math.max(0.8, 0.6 * kx);
+      for (let y = top + 3 * ky; y < deck; y += 3.5 * ky) { ctx.beginPath(); ctx.moveTo(lx - 2.5 * kx, y); ctx.lineTo(lx + 2.5 * kx, y); ctx.stroke(); }
+    }
+    const H = f.hatch ?? 0;
+    if (H > 0.01) {
+      const hx = X(SOCKET), hy = Y(B.ROOF);
+      ctx.translate(hx - face * 3.5 * kx, hy); ctx.rotate(-face * H * 1.6);
+      ctx.fillStyle = '#4f5762'; ctx.fillRect(face > 0 ? 0 : -7 * kx, -1.2 * ky, 7 * kx, 1.2 * ky);
+    }
+    ctx.restore();
+  }
+  /** EJECTED, SHE FALLS (update291, jj 3.12: „pilota i robota można ewakuować z myśliwca — wtedy myśliwiec się rozbija o
+   *  księżyc, animacja wybuch"): nose down, spinning a little, smoke behind her, until she meets the ground. */
+  function drawCrash(ctx, f, G, T, enemy, now) {
+    const k = f.crash ?? { t: 0, spin: 0 };
+    ctx.save();
+    ctx.translate(f.x, f.y); ctx.rotate(k.spin);
+    drawFighter(ctx, 0, G.fighterH / 2, G.kx, G.ky, f.face, T, 0.3, { f: { ...f, pilot: null, bot: null }, enemy, cover: 1 });
+    ctx.restore();
+    if (typeof Particles !== 'undefined' && Math.sin(now * 37 + f.x) > 0.6) Particles.damageSmoke?.(f.x - f.face * 20, f.y);
+  }
+  const fireEveryOf = (f) => FIGHTER.FIRE_EVERY[Math.max(0, Math.min(FIGHTER.FIRE_EVERY.length, f.lv ?? 1) - 1)];
 
   /** Her card, beside her in the air (jj 25.10: the labels by the machines, not on them): her hull in boxes, her four
    *  modules as icons in their state, her pilot. Ours under her, theirs over her. */
@@ -1146,7 +1417,7 @@ const Fighters = (() => {
           ctx.save(); ctx.strokeStyle = ship.isPlayer ? 'rgba(143,228,255,0.9)' : 'rgba(255,110,90,0.9)'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(f.tracer.x0, f.tracer.y0); ctx.lineTo(f.tracer.x1, f.tracer.y1); ctx.stroke(); ctx.restore();
         }
-        if (f.state !== 'out' && f.state !== 'returning') return;     // on her platform she is the lift's (drawLift)
+        if (f.state !== 'out' && f.state !== 'returning' && f.state !== 'crashing') return;     // on her platform she is the lift's (drawLift)
         const G = geom(ship, room), T = ship.trim ? ship.trim() : null;
         f._G = G;
         const bob = Math.sin(now * 3 + String(sys.roomId).length) * 1.2;
@@ -1159,8 +1430,15 @@ const Fighters = (() => {
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.ellipse(tail - f.face * fl, f.y + bob, Math.max(1, fl), 3 * G.ky, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        drawFighter(ctx, f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky, f.face, T, f.hp / hullMax(f), { f, enemy: !ship.isPlayer });
-        drawCard(ctx, ship, sys, f, f.x, f.y, G);
+        if (f.state === 'crashing') { drawCrash(ctx, f, G, T, !ship.isPlayer, now); return; }   // ejected: she falls (update291)
+        const hov = overHer(o.mouse?.x, o.mouse?.y, f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky);
+        const cover = coverStep(f, hov, now);
+        drawFighter(ctx, f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky, f.face, T, f.hp / hullMax(f), { f, enemy: !ship.isPlayer, cover });
+        /* HER CARD UNDER THE MOUSE ONLY (update291, jj 3.12: „info — te zielone bary myśliwca — tylko się pojawiają, jak
+           najedziemy na myśliwiec"); HER GUN'S CHARGE ALWAYS (jj: „nie widać postępu przy strzelaniu myśliwca — powinien być
+           jak przy ładowaniu broni") */
+        if (hov || cover < 0.5) drawCard(ctx, ship, sys, f, f.x, f.y, G);
+        drawCharge(ctx, ship, f, f.x, f.y, G);
         if (o.aiming && !ship.isPlayer) {
           const R = modRects(f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky, f.face);
           const mx = o.mouse?.x, my = o.mouse?.y;
@@ -1193,7 +1471,8 @@ const Fighters = (() => {
            shootDown, modRects, airRects, target, targetAt, targetLive, aimFor, track, receiveHit, hitModule, dodge, crewAway,
            board, disembark, climbOut, cockpitSpot, refit, levelOf, SPANS, SOCKET,
            tierOf, markOf, poweredTier, setMark, isLost, restore, saveOf, order, buttons, buttonAt, boardAt, away, abandon, idle,
-           liftWhy, launchWhy, AUTO, aboard, iconAct, boardWhy };
+           liftWhy, launchWhy, AUTO, aboard, iconAct, boardWhy,
+           eject, airAt, catchUp, homeAll, coverStep, overHer, drawCharge, drawSkin, socketSpot, CRASH, ROOF_BOX };
 })();
 
 if (typeof window !== 'undefined') { window.Fighters = Fighters; window.FIGHTER = FIGHTER; }

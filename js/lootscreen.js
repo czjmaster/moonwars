@@ -729,8 +729,16 @@ const LootScreen = (() => {
       stats.push(['his weight', wt < 0 ? '[+]slims him[/]' : wt > 0 ? '[!]puts it on[/]' : 'no change']);
       if (d.meat === false) stats.push(['the cat', '[!]will not touch it[/]']);
     }
+    /* A PAPYRUS OR A SEAL, A TABLET: WHICH SIDE OF THE WALL (update291, jj 3.12: „jak mamy papirusy i pieczątki, to powinno
+       być info, że to Sumer lub Egipt, aby gracz od razu wiedział, o co chodzi"): the eye of Egypt or the star of Sumer
+       in the title and a row that says it — the colours and icons of the Ma'at bar. */
+    const fam = (d.kind === 'record' || d.kind === 'tablet') ? (d.chipFamily ?? null) : null;
+    if (fam === 'egypt' || fam === 'sumer') {
+      stats.push(['side', fam === 'egypt' ? "{egypt:Egypt} — the dark side of the wall, a heavy Ma'at"
+                                          : "{sumer:Sumer} — the light side of the wall, a light Ma'at"]);
+    }
     const body = gun ? `${gun.role || ''} ${d.desc || ''}`.trim() : (d.desc || '');
-    return { title, col, icon: KIND_ICON[d.kind] ?? null, sub: sub.join('  ·  '), body: RichText.auto(body), stats };
+    return { title, col, icon: fam === 'egypt' || fam === 'sumer' ? fam : (KIND_ICON[d.kind] ?? null), sub: sub.join('  ·  '), body: RichText.auto(body), stats };
   }
   let _tipItem = null;                                               // the item a locked tip is about
   /** The tip box of an item at the mouse — here, and on the base's loadout and SUPPLY (update254). */
@@ -784,7 +792,7 @@ const LootScreen = (() => {
      row and he takes it; click anywhere else and the list closes. */
   function armRows() {
     if (!_armPick || !_opts.armCrew) return null;
-    const men = (_opts.armCrew() ?? []).filter(m => m && !m.isPet && !m.dead && m.state !== 'dead').slice(0, 8);
+    const men = (_opts.armCrew() ?? []).filter(m => m && !m.isPet && !m.isRobot && !m.dead && m.state !== 'dead').slice(0, 8);
     const w = 300, rowH = 44, h = 46 + men.length * rowH;
     const x = 862, y = Math.max(60, 452 - h);
     return { x, y, w, h, rows: men.map((m, i) => ({ man: m, x: x + 6, y: y + 42 + i * rowH, w: w - 12, h: rowH - 4 })) };

@@ -1833,7 +1833,9 @@ const UI = (() => {
        cat, which has ONE skill now, would have had 150 pixels of
        empty box under it. Count the rows and size the box. */
     const nSkills = Object.keys(crew.skills).filter(k => SKILL_DEFS[k]).length;
-    const nBars   = ((typeof SUIT_AIR !== 'undefined' && crew.airMax && crew.airMax() > 0) ? 1 : 0)
+    /* A ROBOT (update291, jj 3.12: „roboty nie używają O2, nie mają głodu"): no AIR, no FOOD — its ENERGY instead. */
+    const nBars   = crew.isRobot ? 1
+                  : ((typeof SUIT_AIR !== 'undefined' && crew.airMax && crew.airMax() > 0) ? 1 : 0)
                   + ((typeof HUNGER !== 'undefined') ? 1 : 0);
     /* HIS RANK, IN HIS FILE (update97). The insignia on the roster row
        used to carry a tooltip of its own, and it opened ON TOP of this
@@ -1861,7 +1863,7 @@ const UI = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText(crew.corpLabel || '', PX + 8, PY + 31 + HEAD);
     ctx.fillStyle = '#8ba0b8';
-    ctx.fillText(`HP ${Math.ceil(crew.hp)}/${crew.maxHp}`, PX + 78, PY + 31 + HEAD);
+    ctx.fillText(`${crew.isRobot ? 'FRAME' : 'HP'} ${Math.ceil(crew.hp)}/${crew.maxHp}`, PX + 78, PY + 31 + HEAD);   // a robot has a frame, not a body (update291)
 
     /* ── LIFE SUPPORT (update47) ────────────────────────────
        Two meters that kill slowly, above the skills, because they are
@@ -1906,12 +1908,15 @@ const UI = (() => {
       sy += 22;
     };
 
-    if (typeof SUIT_AIR !== 'undefined' && crew.airMax && crew.airMax() > 0) {
+    if (crew.isRobot && typeof Robots !== 'undefined') {
+      const e = Robots.energyFrac(crew);
+      bar('ENERGY', e, e < 0.2 ? '#ff2d44' : e < 0.5 ? '#ffb020' : '#ffd84a', `${Math.round(e * 100)}%`, true);
+    } else if (typeof SUIT_AIR !== 'undefined' && crew.airMax && crew.airMax() > 0) {
       const f = crew.airFrac();
       bar('AIR', f, f < SUIT_AIR.LOW_FRACTION ? '#ff2d44' : '#4db8ff',
           `${Math.ceil(crew.air ?? 0)}s / ${Math.round(crew.airMax())}s`);   // seconds — stays a bar
     }
-    if (typeof HUNGER !== 'undefined') {
+    if (typeof HUNGER !== 'undefined' && !crew.isRobot) {
       const h = Utils.clamp((crew.hunger ?? 100) / 100, 0, 1);
       bar('FOOD', h,
           crew.hunger <= HUNGER.STARVING ? '#ff2d44'

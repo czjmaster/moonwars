@@ -1994,7 +1994,9 @@ class CrewMember {
         const room = ship.getRoomById(this.roomId);
         if (!room) break;
 
-        const fire = ship.fires.getFiresInRoom(room.id)[0];
+        /* THE NEAREST FLAME FIRST, ONE AT A TIME (update291, jj 3.12: „gaszenie pożaru po kolei, pojedynczo — jak są 3
+           ogniki, to gasimy po kolei"): of the module's burning parts, the one by him */
+        const fire = ship.fires.getFiresInRoom(room.id).sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0];
         if (fire) { this.assignTask(TASK.FIRE, fire); break; }
 
         const breach = ship.breaches.getBreachesInRoom(room.id)[0];

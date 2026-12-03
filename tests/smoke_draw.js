@@ -1541,7 +1541,7 @@ step('base MESS — the card is a summary and the FILE holds the detail', () => 
     assert(/SHIP COMMANDER/.test(f), 'and says what he is');
     assert(/Corporal/.test(f) && /LEVEL 4 \/ 24/.test(f), 'his rank and level');
     assert(/MA'AT/.test(f) && /20 \/ 100/.test(f), 'his Ma\'at, in full');
-    assert(/Sumerian columns/.test(f), 'and what that karma actually buys him');
+    assert(/Sumerian/.test(f) && /columns/.test(f), 'and what that karma actually buys him');   // update291: in RichText, the word with its icon
     assert(/SPECIALISATIONS/.test(f) && /Repair/.test(f), 'his specialisations');
     assert(/DESTINY TABLETS/.test(f) && /4\/25 cells/.test(f), 'and his board, read-only');
     assert(/CLOSE/.test(f), 'with a way out');

@@ -138,11 +138,13 @@ const Robots = (() => {
   /* ── THE PICTURE ───────────────────────────────────────────
    * Drawn in code, by maker (shape) and trade (the tool on its arm): HYDRA a dome, EMBER a wedge, BASTION a block,
    * ZEPHYR tall and slim. Feet on its spot, like a man; lying when wrecked. */
+  /* LOWER (update291, jj 3.12: „roboty muszą być niższe, aby dobrze się mieściły w myśliwcach"): every body 4 px shorter
+     (it was 15, 16, 14, 18) — a head under a man's shoulder, and room in her socket */
   const SHAPE = {
-    aquarius: { w: 14, h: 15, head: 'dome' },
-    phoenix:  { w: 13, h: 16, head: 'wedge' },
-    terra:    { w: 17, h: 14, head: 'block' },
-    pegasus:  { w: 11, h: 18, head: 'mast' },
+    aquarius: { w: 14, h: 11, head: 'dome' },
+    phoenix:  { w: 13, h: 12, head: 'wedge' },
+    terra:    { w: 17, h: 10, head: 'block' },
+    pegasus:  { w: 11, h: 14, head: 'mast' },
   };
   function body(g, c, x, y, t, lying, s = 1) {
     const sh = SHAPE[c.race] ?? SHAPE.aquarius;
@@ -194,6 +196,15 @@ const Robots = (() => {
       ctx.fillText('⚡', c.x, c.y - 30 - Math.sin(t * 4)); ctx.restore();
     }
   }
+  /** Small, anywhere (update291): in her droid socket, on her rail — `s` its scale, `face` which way it looks. */
+  function drawAt(ctx, c, x, y, s = 0.5, face = 1) {
+    const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    ctx.save(); ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
+    body(ctx, { ...c, _waypoints: [] }, 0, 0, t + (c.id?.length ?? 0), false, s);
+    ctx.restore();
+  }
+  /** How tall it stands, in px at scale 1 (update291). */
+  function heightOf(c) { const sh = SHAPE[c?.race] ?? SHAPE.aquarius; return 6 + sh.h + (sh.head === 'mast' ? 6 : 0); }
   /** Its card picture (CrewArt.portraitCanvas). */
   const _faces = new Map();
   function portraitCanvas(c, size = 96) {
@@ -224,5 +235,5 @@ const Robots = (() => {
   }
 
   return { ROBOT, MODELS: ROBOT_MODELS, KINDS: ROBOT_KINDS, isRobot, make, offer, tick, effort, energyMax, energyFrac,
-           chargerOf, drawBody, portraitCanvas, describe, kind, model };
+           chargerOf, drawBody, drawAt, heightOf, SHAPE, portraitCanvas, describe, kind, model };
 })();
