@@ -1255,7 +1255,123 @@ const Renderer = (() => {
     { key: 'sumer',   label: 'SUMERIAN' },
     { key: 'orders',  label: 'ORDERS' },
     { key: 'records', label: 'RECORDS' },     // update182: papyri and seals
+    { key: 'chronicle', label: 'CHRONICLE' }, // update296: the pages of what the moon was
   ];
+
+  /* ══ THE CHRONICLE (update296 — plan v3.3 pkt 14) ══════════════════════════════════════════════
+   * The pages found, read where they were kept: the Book's CHRONICLE tab in flight, the café at home. On the
+   * left the stages (A open, the rest nameless until their time); on the right the stage's pages in order —
+   * a card for each one found (NEW until opened), a blank for each still out there — or one page, read.
+   * Pure drawing, like the Book: it hands back the rectangles (`cards` of kind 'page', `back`). */
+  const CHRON = { LEFT: 196, GAP: 14, COLS: 4, CARD_H: 132 };
+  function _chronData() {
+    const B = (typeof Base !== 'undefined' && Base.chronicleIds) ? Base : null;
+    const got = B ? B.chronicleIds() : [], unread = B ? B.unreadPages() : [];
+    return { got, unread, stages: (typeof Lore !== 'undefined' && Lore.chronicleStages) ? Lore.chronicleStages(got) : [] };
+  }
+  function _drawChronicleBody(ctx, R, st = {}) {
+    const out = { cards: [], back: null, stages: [] };
+    if (typeof Lore === 'undefined' || !Lore.PAGES) return out;
+    const D = _chronData(), have = new Set(D.got), unread = new Set(D.unread);
+    const T = (s, x, y, col, size, al = 'left', font = 'Share Tech Mono') => { ctx.font = `${size}px ${font}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    // ── the stages ──
+    D.stages.forEach((s, i) => {
+      const r = { x: R.x, y: R.y + i * 62, w: CHRON.LEFT, h: 54 };
+      out.stages.push({ ...r, key: s.key });
+      ctx.fillStyle = s.open ? 'rgba(185,166,232,0.10)' : 'rgba(10,12,22,0.7)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = s.open ? '#b9a6e8' : '#2a2f44'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      T(s.key, r.x + 10, r.y + 34, s.open ? '#d8c4ff' : '#3a4058', 22, 'left', 'Orbitron');
+      if (s.open) {
+        ctx.font = '10px Share Tech Mono, monospace';
+        T(_clipTo(ctx, s.label ?? '', r.w - 48), r.x + 40, r.y + 18, '#e8dcff', 10);
+        T(s.years ?? '', r.x + 40, r.y + 31, '#7a90a8', 9);
+        const k = s.of ? s.have / s.of : 0;
+        ctx.fillStyle = '#1a1830'; ctx.fillRect(r.x + 40, r.y + 39, r.w - 80, 4);
+        ctx.fillStyle = k >= 1 ? '#1aff8c' : '#b9a6e8'; ctx.fillRect(r.x + 40, r.y + 39, (r.w - 80) * k, 4);
+        T(`${s.have}/${s.of}`, r.x + r.w - 10, r.y + 44, k >= 1 ? '#1aff8c' : '#d8c4ff', 10, 'right');
+      } else T('\u2014 not yet \u2014', r.x + 40, r.y + 31, '#3a4058', 10);
+    });
+    const A = { x: R.x + CHRON.LEFT + CHRON.GAP, y: R.y, w: R.w - CHRON.LEFT - CHRON.GAP, h: R.h };
+    const open = st.page ? Lore.pageById(st.page) : null;
+    if (open && have.has(open.id)) {
+      // ── one page, read ──
+      const K = Lore.CHRONICLE_KINDS[open.kind] ?? { label: 'PAGE', col: '#d8c4ff' };
+      ctx.fillStyle = 'rgba(14,12,24,0.96)'; ctx.fillRect(A.x, A.y, A.w, A.h);
+      ctx.strokeStyle = K.col + '88'; ctx.strokeRect(A.x + 0.5, A.y + 0.5, A.w - 1, A.h - 1);
+      ctx.fillStyle = K.col; ctx.fillRect(A.x, A.y, 3, A.h);
+      T(`${K.label}  \u00B7  ${open.date}  \u00B7  STAGE ${open.stage}`, A.x + 20, A.y + 24, K.col, 10);
+      T(open.title, A.x + 20, A.y + 52, '#f0e8ff', 18, 'left', 'Orbitron');
+      ctx.font = '10px Share Tech Mono, monospace';
+      T(_clipTo(ctx, open.by, A.w - 40), A.x + 20, A.y + 72, '#7a90a8', 10);
+      ctx.font = '13px Share Tech Mono, monospace'; ctx.fillStyle = '#d8e2f0'; ctx.textAlign = 'left';
+      _wrap(ctx, open.text, A.w - 48).slice(0, 12).forEach((l, n) => ctx.fillText(l, A.x + 20, A.y + 104 + n * 20));
+      const b = { x: A.x + 20, y: A.y + A.h - 40, w: 150, h: 26 };
+      out.back = b;
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+      ctx.fillStyle = hot ? 'rgba(185,166,232,0.25)' : 'rgba(20,24,40,0.9)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#b9a6e8'; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      T('\u25C0 ALL PAGES', b.x + b.w / 2, b.y + 17, '#d8c4ff', 11, 'center');
+      ctx.textAlign = 'left';
+      return out;
+    }
+    // ── the open stage's pages ──
+    const stage = [...D.stages].reverse().find(s => s.open) ?? D.stages[0];
+    const pages = Lore.PAGES.filter(p => p.stage === stage?.key);
+    T(stage?.label ? `${stage.key} \u00B7 ${stage.label} \u00B7 ${stage.years}` : '', A.x, A.y + 10, '#d8c4ff', 11);
+    const CW = Math.floor((A.w - (CHRON.COLS - 1) * 10) / CHRON.COLS);
+    pages.forEach((p, n) => {
+      const r = { x: A.x + (n % CHRON.COLS) * (CW + 10), y: A.y + 22 + Math.floor(n / CHRON.COLS) * (CHRON.CARD_H + 10), w: CW, h: CHRON.CARD_H };
+      if (!have.has(p.id)) {
+        ctx.setLineDash?.([4, 4]); ctx.strokeStyle = '#2f3550'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash?.([]);
+        T('?', r.x + r.w / 2, r.y + r.h / 2 + 6, '#2f3550', 22, 'center', 'Orbitron');
+        T('not found yet', r.x + r.w / 2, r.y + r.h - 14, '#3a4058', 9, 'center');
+        return;
+      }
+      const K = Lore.CHRONICLE_KINDS[p.kind] ?? { label: 'PAGE', col: '#d8c4ff' };
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+      ctx.fillStyle = hot ? 'rgba(185,166,232,0.16)' : 'rgba(14,12,24,0.95)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = K.col + (hot ? 'ff' : '77'); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      ctx.fillStyle = K.col; ctx.fillRect(r.x, r.y, r.w, 2);
+      T(K.label, r.x + 8, r.y + 18, K.col, 9);
+      T(p.date, r.x + r.w - 8, r.y + 18, '#7a90a8', 9, 'right');
+      ctx.font = '12px Share Tech Mono, monospace'; ctx.fillStyle = '#f0e8ff'; ctx.textAlign = 'left';
+      _wrap(ctx, p.title, r.w - 16).slice(0, 2).forEach((l, k) => ctx.fillText(l, r.x + 8, r.y + 42 + k * 15));
+      ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#6a7a90';
+      _wrap(ctx, p.by, r.w - 16).slice(0, 2).forEach((l, k) => ctx.fillText(l, r.x + 8, r.y + 84 + k * 11));
+      if (unread.has(p.id)) {
+        ctx.fillStyle = '#ff9ad8'; ctx.fillRect(r.x + 8, r.y + r.h - 22, 34, 14);
+        T('NEW', r.x + 25, r.y + r.h - 11, '#14081a', 9, 'center');
+      } else T('read', r.x + 8, r.y + r.h - 11, '#4a5a70', 9);
+      out.cards.push({ ...r, kind: 'page', key: p.id });
+    });
+    ctx.textAlign = 'left';
+    return out;
+  }
+  /** The Chronicle on its own, over the base (the café): a panel with CLOSE. */
+  function drawChronicle(ctx, st = {}) {
+    const PW = 860, PH = 470;
+    const px = Math.round(_W / 2 - PW / 2), py = Math.round(_H / 2 - PH / 2);
+    ctx.fillStyle = 'rgba(4,7,14,0.72)'; ctx.fillRect(0, 0, _W, _H);
+    ctx.fillStyle = 'rgba(16,14,26,0.98)'; ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
+    ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#d8c4ff'; ctx.font = '16px Orbitron, monospace';
+    ctx.fillText('THE CHRONICLE', px + 20, py + 30);
+    ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText('pages of what the moon was, kept at the Moon Dust Caf\u00E9', px + 210, py + 28);
+    const body = _drawChronicleBody(ctx, { x: px + 20, y: py + 50, w: PW - 40, h: PH - 50 - 48 }, st);
+    const close = { x: px + PW - 92, y: py + PH - 36, w: 80, h: 24 };
+    const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, close.x, close.y, close.w, close.h);
+    ctx.fillStyle = hot ? 'rgba(185,166,232,0.25)' : 'rgba(20,24,40,0.9)'; ctx.beginPath(); ctx.roundRect(close.x, close.y, close.w, close.h, 4); ctx.fill();
+    ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(close.x, close.y, close.w, close.h, 4); ctx.stroke();
+    ctx.fillStyle = '#d8c4ff'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('CLOSE', close.x + close.w / 2, close.y + 16);
+    ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
+    return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back };
+  }
+  /** Where pages come from, in a line under the Chronicle. */
+  const CHRON_HOW = 'pages are found: the first contract won, then now and then \u00B7 a body searched \u00B7 a word with Mei (MESS)';
   function drawTabletBook(ctx, cap, st = {}) {
     const PW = 860, PH = 500;
     const px = Math.round(_W / 2 - PW / 2), py = Math.round(_H / 2 - PH / 2);
@@ -1305,6 +1421,11 @@ const Renderer = (() => {
       ctx.textAlign = 'center';
       ctx.fillText(t.label, r.x + r.w / 2, r.y + 15);
       ctx.textAlign = 'left';
+      if (t.key === 'chronicle') {                       // pages not read yet (update296)
+        const n = _chronData().unread.length;
+        if (n > 0) { ctx.fillStyle = '#ff9ad8'; ctx.beginPath(); ctx.arc(r.x + r.w - 6, r.y + 4, 7, 0, Math.PI * 2); ctx.fill();
+                     ctx.fillStyle = '#14081a'; ctx.font = 'bold 9px Share Tech Mono, monospace'; ctx.textAlign = 'center'; ctx.fillText(String(n), r.x + r.w - 6, r.y + 7); ctx.textAlign = 'left'; }
+      }
     });
 
     const COLS = 4, GAP = 12, CX = px + 20, CY = py + 86;
@@ -1317,7 +1438,11 @@ const Renderer = (() => {
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.stroke();
     };
 
-    if (tab === 'records') {
+    if (tab === 'chronicle') {
+      const r = _drawChronicleBody(ctx, { x: CX, y: CY - 4, w: PW - 40, h: PH - 86 - 44 }, { page: st.page ?? null });
+      out.cards.push(...r.cards);
+      out.back = r.back;
+    } else if (tab === 'records') {
       /* ── THE RECORDS (update182): the recipes live HERE and nowhere
          else — jj: "trzeba znać przepis i mieć zapis". Only what is on
          his board; a record he has not found is a recipe he does not
@@ -1472,6 +1597,7 @@ const Renderer = (() => {
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText(tab === 'records'
                    ? 'a record fires by itself when its recipe is done at FINISH   ·   B or Esc: close'
+                   : tab === 'chronicle' ? `${CHRON_HOW}   ·   B or Esc: close`
                    : 'click: use   ·   right click: on/off the quick bar   ·   B or Esc: close',
                  px + 20, py + PH - 20);
     const c = out.close;
@@ -5970,7 +6096,7 @@ const Renderer = (() => {
     clear,
     drawBackground, drawSkyIn,
     drawNebula, drawAsteroidField,
-    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, moduleIconState, reactorPips, enemyStripBottom,
+    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
     bodyMenuRects, drawBodyMenu, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
     drawPips, PIP_HP,

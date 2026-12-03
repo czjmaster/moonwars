@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.295';
+const GAME_VERSION = '0.296';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -3229,6 +3229,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     /* standing over him, in his room (update220) — anything else is an errand, not a search */
     if (!_overBody(doer, body)) return _orderSearch(body, doer);
+    /* a page folded in a pocket, now and then (update296) — theirs, not ours */
+    if (!body.searched && !body.isPlayer && typeof Lore !== 'undefined' && Math.random() < (Lore.CHRONICLE_DROP?.body ?? 0))
+      _chroniclePage('body', `folded in ${body.name}'s pocket`);
     body.searched = true;
     const g = _bodyGrid(body);
     _armBack(body);
@@ -4378,7 +4381,22 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         night: !!ck.night, toNight: ck.toNight,
       }, Math.random() * 1e9, Base.meiSaid?.()?.text ?? null);
       Base.setMei(said);
+      /* a page for the Chronicle with a contract won (update296): always the first time, then now and then */
+      if (!o.defeat && Base.chronicleIds && (!Base.chronicleIds().length || Math.random() < (Lore.CHRONICLE_DROP?.win ?? 0)))
+        _chroniclePage('win');
     } catch (e) { console.warn('[Game] home again:', e); }
+  }
+
+  /* THE CHRONICLE (update296): the next page found — kept in the base, said in a line. `from` is where it came
+     from (win · body · mei); `where` adds how, in the line. Returns the page, or null when every page is found. */
+  function _chroniclePage(from, where = null) {
+    try {
+      if (typeof Lore === 'undefined' || typeof Base === 'undefined' || !Base.notePage) return null;
+      const p = Lore.nextPage(Base.chronicleIds());
+      if (!p || !Base.notePage(p.id, from)) return null;
+      UI.notify(`A page for the Chronicle${where ? ' \u2014 ' + where : ''}: \u201C${p.title}\u201D. The Book (B) \u2192 CHRONICLE.`, 'good');
+      return p;
+    } catch (e) { console.warn('[Game] chronicle:', e); return null; }
   }
 
   function _travelTo(nodeId) {
@@ -6533,7 +6551,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _bookState(where) {
-    return { tab: _B().tab, where, inCombat: where === 'combat' };
+    return { tab: _B().tab, where, inCombat: where === 'combat', page: _B().page ?? null };   // page: the Chronicle's open page (update296)
   }
 
   function _drawBook(ctx) {
@@ -6550,9 +6568,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _pressConsumed = true;
     if (left && at(r.close)) { _B().open = false; Audio.sfx.uiClick?.(); return; }
     const tab = r.tabs.find(at);
-    if (left && tab) { _B().tab = tab.key; Audio.sfx.uiClick?.(); return; }
+    if (left && tab) { _B().tab = tab.key; _B().page = null; Audio.sfx.uiClick?.(); return; }
+    if (left && at(r.back)) { _B().page = null; Audio.sfx.uiClick?.(); return; }   // the Chronicle: back to its pages (update296)
     const card = r.cards.find(at);
     if (card) {
+      if (card.kind === 'page') { if (left) { _B().page = card.key; Base.readPage?.(card.key); Audio.sfx.uiClick?.(); } return; }
       if (card.kind === 'tablet') {
         if (right) {
           const on = Chips.toggleQuick(_commander, card.key);
@@ -7905,7 +7925,6 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (a?.act === 'stall') _openStall(a.key);
       else if (a?.act === 'depart') _castOff();
       else if (a?.act === 'hire') _hireAtBar(a.idx);
-      else if (a?.act === 'mei') _askMei();
       else if (a?.act === 'back') PortView.closeBar();
       else if (a?.act === 'svc') _portService(a.key, a.n);
       else if (a?.act === 'modules') PortView.openPlans();          // the plans, a room of the yard (update151)
@@ -8126,37 +8145,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   /** SIGN ON at the bar (update146): the station's own hire, the save
    *  written at once — a hand signed on is aboard from this moment. */
-  /* ── MEI (update184) ───────────────────────────────────────
-   * A rumour, once a visit, for PortView.meiPrice(): with
-   * Chips.RECORD_DROP.mei a record off her shelf (one he does not carry),
-   * otherwise the recipe of one he has neither carried nor heard of —
-   * kept on the commander (`cap.heard`), shown in the Book as HEARD OF.
-   * Nothing left to tell, or no commander to tell it to: a record. */
-  function _askMei() {
-    const st = _station;
-    if (!st || typeof PortView === 'undefined' || PortView.meiBlock()) return false;
-    const price = PortView.meiPrice(), run = Save.getRun();
-    Save.updateRun({ scrap: (run?.scrap ?? 0) - price });
-    st._note?.('A word with Mei', 1, -price);
-    const cap = _commander;
-    const owned = (typeof Chips !== 'undefined') ? Chips.recordsOwned(cap) : [];
-    const heard = Array.isArray(cap?.heard) ? cap.heard : [];
-    const unheard = Object.keys(RECORD_DEFS).filter(k => !owned.includes(k) && !heard.includes(k));
-    if (!cap || !unheard.length || Math.random() < Chips.RECORD_DROP.mei) {
-      const it = _awardRecord('Mei', 'Mei slides it across the bar');
-      const label = it?.def?.label ?? CARGO_ITEMS[_queuedRecords[_queuedRecords.length - 1]]?.label ?? 'a record';
-      st.stock.mei = { said: `"Somebody left this with me and never came back. ${label} — it's yours now."` };
-    } else {
-      const key = unheard[Math.floor(Math.random() * unheard.length) % unheard.length];
-      const def = RECORD_DEFS[key], K = RECORD_KINDS[def.kind];
-      cap.heard = [...heard, key];
-      Base.saveCommander?.(cap);
-      st.stock.mei = { said: `"There's a ${K.label.toLowerCase()} going round — ${def.label}. They say it works if you put ${def.recipe}."`, heard: key };
-      UI.notify(`Mei: the recipe of ${def.label} — it is in the Book now. Find the ${K.label.toLowerCase()}.`, 'good');
-    }
-    _saveShip?.();
-    return true;
-  }
+  /* ── MEI (update184 → update296) ──────────────────────────────
+   * She sold a rumour at every port's bar; in the book she keeps one café, the Moon Dust in Central Dome
+   * (jj 3.12 18:23: „Mei tylko w bazę Central Dome"). The word with her is the base's now — Base.askMei, the
+   * MESS — and a port's barman sends you home to her (PortView). */
 
   function _hireAtBar(idx) {
     const r = _station.buyCrew(idx, _playerShip, Save.getRun());

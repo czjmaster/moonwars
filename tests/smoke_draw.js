@@ -2252,24 +2252,28 @@ step('update183 — every record\'s scene, every moment of it, the hull listing 
   Commander.setActive(null); T.commander = null; T.enemyShip = null; T.STATE = 'map';
 });
 
-step('update184 — Mei at the bar (her price, too poor, what she said), the Book\'s HEARD OF cards, the archive event', () => {
-  const { Commander, Station, PortView, EVENTS } = sb;
+step('update184 → 296 — the bar sends you to Mei in Central Dome; her café at the base; the Book\'s HEARD OF cards and its CHRONICLE, the archive event', () => {
+  const { Commander, Station, PortView, EVENTS, Base, Lore } = sb;
   Save.startRun(); Save.updateRun({ scrap: 500 });
   const sh = new Ship('frigate', true, 80, 120);
   const st = new Station(2, 4242, { type: 'science' });
   PortView.open(st, sh); PortView.openBar();
   const seen = capture(ctx, () => PortView.draw(ctx));
-  assert(seen.text.some(o => /ASK MEI — 80 CC/.test(o.t)), 'Mei and her sector-2 price');
-  Save.updateRun({ scrap: 5 }); PortView.draw(ctx);
-  st.stock.mei = { said: '"There\'s a papyrus going round — MELTDOWN. They say it works if you put two different guns into their REACTOR within 2 s."', heard: 'meltdown' };
-  const seen2 = capture(ctx, () => PortView.draw(ctx));
-  assert(seen2.text.some(o => /papyrus going round/.test(o.t)), 'what she said, wrapped in her panel');
+  assert(!seen.text.some(o => /ASK MEI/.test(o.t)) && seen.text.some(o => /Moon Dust Caf/.test(o.t)), 'no Mei at a port\'s bar — the barman sends you home to her');
   PortView.close();
   const cap = Commander.fromCrew({ id: 'h184', name: 'Imhotep', race: 'terra', skills: {} });
   cap.level = 24; cap.heard = ['meltdown', 'white_flag', 'sanctuary'];
   const b = capture(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'records', where: 'map' }));
   assert(b.text.filter(o => /HEARD OF/.test(o.t)).length === 3, 'three HEARD OF cards');
   Renderer.drawEventPopup(EVENTS.find(e => e.id === 'research_archive'), -1);
+  Base.notePage('a1_frame', 'win'); Base.notePage('a2_water', 'mei');
+  const ch = capture(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map' }));
+  assert(ch.text.some(o => /The third ring/.test(o.t)) && ch.text.some(o => /not found yet/.test(o.t)), 'the CHRONICLE tab: pages found, pages not');
+  const pg = capture(ctx, () => Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', page: 'a2_water' }));
+  assert(pg.text.some(o => /Forty litres/.test(o.t)) && pg.text.some(o => /ALL PAGES/.test(o.t)), 'a page, read');
+  const bp = capture(ctx, () => Renderer.drawChronicle(ctx, {}));
+  assert(bp.text.some(o => /THE CHRONICLE/.test(o.t)) && bp.text.some(o => /CLOSE/.test(o.t)), 'the Chronicle over the base');
+  assert(Lore.PAGES.length >= 8, 'stage A written');
 });
 
 step('Particles.draw', () => Particles.draw(ctx, 1));

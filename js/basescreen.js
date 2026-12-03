@@ -128,6 +128,7 @@ const BaseScreen = (() => {
   /* Which commander's file is open over the base, and how far down the
      promotion queue has been scrolled (update52a). */
   let _dossierId   = null;
+  let _chron       = null;     // the Chronicle open over the base: { page } (update296)
   let _promoScroll = 0;
   /* The pending SELL, waiting for a yes (update54). Holds the action it
      will run and nothing else — the confirmation does not carry a copy
@@ -177,6 +178,7 @@ const BaseScreen = (() => {
   function open() {
     const b = Base.get();
     _tab = 'HANGAR'; _groupLast = {}; _yardPick = null;
+    _chron = null;              // update296
     _town = true;               // every visit starts in the street, not behind a door
     /* THE HULL YOU CAME HOME IN IS STILL SELECTED (update54).
        She docks at the END of the hangar list (checkoutShip splices her
@@ -434,7 +436,8 @@ const BaseScreen = (() => {
        (update111): ENTER starts the contract, ESCAPE goes back. Nothing
        under a modal answers them — the dossier, the rename field and the
        question all sit ON TOP of the briefing and keep their own keys. */
-    const modal = !!(_rename || _confirm || _dossierId);
+    const modal = !!(_rename || _confirm || _dossierId || _chron);
+    if (_chron && Input.isPressed('Escape')) { if (_chron.page) _chron.page = null; else _chron = null; return null; }   // update296
     if (_screen && !modal) {
       return _screen === 'loadout' ? _loUpdate(dt) : _destUpdate(dt);
     } else if (!_screen && !modal && (Input.isPressed('Enter') || Input.isPressed('NumpadEnter'))) {
@@ -583,6 +586,20 @@ const BaseScreen = (() => {
       /* The board is a screen of its own — hand the id up to
          game.js exactly the way PACK HOLD is handed up. */
       case 'cpu':         _cpuId = arg; return 'cpu';
+      /* the café (update296) */
+      case 'askMei': {
+        const r = Base.askMei();
+        if (!r.ok) { _say(r.message, false); break; }
+        const p = r.kind === 'page' && typeof Lore !== 'undefined' ? Lore.pageById(r.key) : null;
+        _say(p ? `Mei: a page for the Chronicle \u2014 \u201C${p.title}\u201D.`
+             : r.kind === 'record' ? `Mei: ${CARGO_ITEMS?.[r.key]?.label ?? 'a record'} \u2014 on the SUPPLY shelf now.`
+             : `Mei: the recipe of ${RECORD_DEFS?.[r.key]?.label ?? 'a record'} \u2014 every commander at the table has heard it.`, true);
+        break;
+      }
+      case 'chronicle':      _chron = { page: null }; break;
+      case 'chronPage':      if (_chron) { _chron.page = arg; Base.readPage?.(arg); } break;
+      case 'chronBack':      if (_chron) _chron.page = null; break;
+      case 'chronClose':     _chron = null; break;
       case 'adoptCat': {
         const r = Base.adoptCat();
         _say(r.message, r.ok);
@@ -1054,6 +1071,17 @@ const BaseScreen = (() => {
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'dossierClose' });
     } else if (_dossierId) {
       _dossierId = null;      // he was lost or promoted away while open
+    }
+
+    /* ── THE CHRONICLE, OVER EVERYTHING (update296): the same modal contract — its own buttons only ── */
+    if (_chron && typeof Renderer !== 'undefined' && Renderer.drawChronicle) {
+      _zones = [];
+      const r = Renderer.drawChronicle(ctx, { page: _chron.page });
+      _zones.push({ ...r.close, act: 'chronClose' });
+      if (r.back) _zones.push({ ...r.back, act: 'chronBack' });
+      r.cards.forEach(c => _zones.push({ ...c, act: 'chronPage', arg: c.key }));
+      _zones.push({ ...r.panel, act: 'noop' });
+      _zones.push({ x: 0, y: 0, w: W, h: H, act: 'chronClose' });
     }
 
     /* ── THE RENAME FIELD (update54) ───────────────────────────
@@ -2506,7 +2534,8 @@ const BaseScreen = (() => {
     const m = pens + 1, BW = Math.min(150, Math.floor((pen.w - 250 - (m - 1) * 12) / m));
     const baskets = Array.from({ length: m }, (_, i) => ({ i, x: pen.x + 16 + i * (BW + 12), y: pen.y + 34, w: BW, h: 156, ghost: i >= pens }));
     return { office, pen, card, window: window_, desks, baskets,
-             adopt: { x: pen.x + pen.w - 214, y: pen.y + pen.h - 48, w: 200, h: 36 } };
+             adopt: { x: pen.x + pen.w - 214, y: pen.y + pen.h - 48, w: 200, h: 36 },
+             cafe: { x: pen.x + pen.w - 214, y: pen.y + 34, w: 200, h: 112 } };    // Mei's counter (update296)
   }
 
   /** The window onto the sky over the moon: drifting stars, the ruined Earth, a comet now and then. */
@@ -2664,6 +2693,27 @@ const BaseScreen = (() => {
     const catPrice = Base.PRICE?.cat ?? 60, canCat = pets.length < pens && Base.cc() >= catPrice;
     _btn(ctx, R.adopt.x, R.adopt.y, R.adopt.w, R.adopt.h, `ADOPT A CAT — ${catPrice} CC`,
          { act: canCat ? 'adoptCat' : null, enabled: canCat, col: '#ffc861', sub: pets.length >= pens ? 'every basket taken' : 'the station keeps cats' });
+
+    /* ── THE MOON DUST CAFÉ, BELOW (update296): a word with Mei — her rumours moved here from every port's bar —
+       and the Chronicle, the pages brought home. ── */
+    {
+      const Cf = R.cafe, L = (typeof Lore !== 'undefined') ? Lore : null;
+      ctx.fillStyle = 'rgba(14,8,20,0.94)'; ctx.fillRect(Cf.x, Cf.y, Cf.w, Cf.h);
+      ctx.strokeStyle = '#ff9ad866'; ctx.lineWidth = 1; ctx.strokeRect(Cf.x + 0.5, Cf.y + 0.5, Cf.w - 1, Cf.h - 1);
+      F(Cf.x, Cf.y, 3, Cf.h, '#ff9ad8');
+      T('MOON DUST CAF\u00C9', Cf.x + 10, Cf.y + 15, '#ff9ad8', 10, 'left', true);
+      T('Mei', Cf.x + Cf.w - 10, Cf.y + 15, '#9a80b0', 10, 'right');
+      const asked = !!Base.meiAsked?.(), price = Base.MEI_PRICE ?? 60;
+      const said = asked ? (Base.get().meiAsk?.said ?? '') : String(L?.MEI_ASK?.idle ?? '').replace('{price}', price);
+      ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = asked ? '#ffd8f0' : '#c8b8d8';
+      _wrap(ctx, `\u201C${said}\u201D`, Cf.x + 10, Cf.y + 30, Cf.w - 20, 11, 3);
+      const why = Base.meiAskBlock?.() ?? null;
+      _btn(ctx, Cf.x + 10, Cf.y + 66, Cf.w - 20, 20, why ? why : `A WORD WITH MEI \u2014 ${price} CC`,
+           { act: why ? null : 'askMei', enabled: !why, col: '#ff9ad8', font: '10px Share Tech Mono, monospace' });
+      const ids = Base.chronicleIds?.() ?? [], fresh = Base.unreadPages?.().length ?? 0, all = L?.PAGES?.length ?? 0;
+      _btn(ctx, Cf.x + 10, Cf.y + 88, Cf.w - 20, 20, `THE CHRONICLE ${ids.length}/${all}${fresh ? ` \u00B7 ${fresh} NEW` : ''}`,
+           { act: 'chronicle', col: '#d8c4ff', font: '10px Share Tech Mono, monospace' });
+    }
 
     // ── READY FOR THE CHAIR ──
     const C = R.card;

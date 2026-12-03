@@ -300,6 +300,11 @@ const Base = (() => {
       mei: null,
       /* WHAT HAROLD SAID (update295): his count at the last landing { text, kind } — THE GATE's keeper says it. */
       harold: null,
+      /* THE CHRONICLE (update296): the pages found { id, from, day } in the order found, and those not read yet. */
+      chronicle: { got: [], unread: [] },
+      /* A WORD WITH MEI (update296 — her rumours moved from every port's bar to her café): what she said when
+         last asked, and on which lunar day — once a visit home (the day is the visit: a contract always moves it). */
+      meiAsk: null,
     };
   }
 
@@ -366,6 +371,87 @@ const Base = (() => {
     m.seen = true;
     Save.save?.();
     return true;
+  }
+
+  /* ══ THE CHRONICLE (update296) ══════════════════════════════════════════════════════════════════════
+     The pages live in the base save — what the moon was is the player's to know, not one commander's. */
+  function chronicle() {
+    const b = get();
+    if (!b.chronicle || !Array.isArray(b.chronicle.got)) b.chronicle = { got: [], unread: [] };
+    if (!Array.isArray(b.chronicle.unread)) b.chronicle.unread = [];
+    return b.chronicle;
+  }
+  function chronicleIds() { return chronicle().got.map(g => g.id); }
+  /** A page found: kept (once), and unread until it is opened. Returns the entry, or null if it was known. */
+  function notePage(id, from = null) {
+    if (!id) return null;
+    const c = chronicle();
+    if (c.got.some(g => g.id === id)) return null;
+    const e = { id: String(id), from: from ?? null, day: Math.floor(get().lunarDay ?? 0) };
+    c.got.push(e);
+    c.unread.push(e.id);
+    Save.save?.();
+    return e;
+  }
+  /** It has been opened. True when it was unread. */
+  function readPage(id) {
+    const c = chronicle(), i = c.unread.indexOf(id);
+    if (i < 0) return false;
+    c.unread.splice(i, 1);
+    Save.save?.();
+    return true;
+  }
+  function unreadPages() { return [...chronicle().unread]; }
+
+  /* ══ A WORD WITH MEI (update296, jj 3.12 18:23: „Mei tylko w bazę Central Dome") ═══════════════════════
+     The rumour she sold at every port's bar (update184) is hers again, in the Moon Dust Café: once a visit
+     home, MEI_PRICE CC from the base's purse. A page for the Chronicle now and then (CHRONICLE_DROP.mei); else
+     a record off her shelf (Chips.RECORD_DROP.mei, or when there is nothing left to tell) onto the SUPPLY shelf;
+     else the recipe of a record nobody at the commanders' table carries or has heard of — told to all of them. */
+  const MEI_PRICE = 60;
+  function meiAsked() { const a = get().meiAsk; return !!(a && a.day === get().lunarDay); }
+  /** Why she will not talk now (a short reason), or null. */
+  function meiAskBlock() {
+    if (meiAsked()) return 'ASKED THIS VISIT';
+    if (cc() < MEI_PRICE) return `NEED ${MEI_PRICE - cc()} MORE CC`;
+    return null;
+  }
+  function askMei(rnd = Math.random) {
+    const why = meiAskBlock();
+    if (why) return { ok: false, message: why };
+    const L = (typeof Lore !== 'undefined') ? Lore : null;
+    const caps = commanders().filter(c => !c.away);
+    const owned = new Set(), known = new Set();
+    caps.forEach(c => {
+      try { (typeof Chips !== 'undefined' ? Chips.recordsOwned(c) : []).forEach(k => { owned.add(k); known.add(k); }); } catch (e) { /* */ }
+      (Array.isArray(c.heard) ? c.heard : []).forEach(k => known.add(k));
+    });
+    const defs = (typeof RECORD_DEFS !== 'undefined') ? RECORD_DEFS : {};
+    const unheard = Object.keys(defs).filter(k => !known.has(k));
+    const page = L ? L.nextPage(chronicleIds()) : null;
+    let out = null;
+    if (page && rnd() < (L.CHRONICLE_DROP?.mei ?? 0)) {
+      notePage(page.id, 'mei');
+      out = { kind: 'page', key: page.id, said: L.MEI_ASK.page };
+    } else if (!caps.length || !unheard.length || rnd() < ((typeof Chips !== 'undefined' ? Chips.RECORD_DROP?.mei : null) ?? 0.3)) {
+      if (typeof Chips === 'undefined' || !Chips.rollRecord) return { ok: false, message: 'She has nothing for you today.' };
+      const key = Chips.rollRecord([...owned]);
+      const g = warehouseGrid();
+      if (!g || !g.add(key)) return { ok: false, message: 'SUPPLY is full — make room on the shelf first.' };
+      commitWarehouse(g);
+      const label = (typeof CARGO_ITEMS !== 'undefined' ? CARGO_ITEMS[key]?.label : null) ?? key;
+      out = { kind: 'record', key, said: (L?.MEI_ASK.record ?? '{label}').replace('{label}', label) };
+    } else {
+      const key = unheard[Math.floor(rnd() * unheard.length) % unheard.length];
+      const def = defs[key], K = (typeof RECORD_KINDS !== 'undefined') ? RECORD_KINDS[def.kind] : null;
+      caps.forEach(c => { c.heard = [...(Array.isArray(c.heard) ? c.heard : []), key]; saveCommander(c); });
+      out = { kind: 'recipe', key, said: (L?.MEI_ASK.recipe ?? '{label}').replace('{kind}', String(K?.label ?? 'record').toLowerCase())
+                                         .replace('{label}', def.label).replace('{recipe}', def.recipe) };
+    }
+    spend(MEI_PRICE);
+    get().meiAsk = { day: get().lunarDay, ...out };
+    _commit();
+    return { ok: true, ...out };
   }
 
   /** A brand-new base is not empty — you start with fuel, warheads and
@@ -2087,6 +2173,8 @@ const Base = (() => {
     PRICE,
     LUNAR, clock, advanceClock, nightLevel, sunPath,        // update294
     meiSaid, setMei, meiSeen,                               // update294
+    chronicle, chronicleIds, notePage, readPage, unreadPages,       // update296
+    MEI_PRICE, meiAsked, meiAskBlock, askMei,
     haroldSaid, setHarold,                                  // update295
   };
 })();

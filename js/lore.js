@@ -271,6 +271,82 @@ const Lore = (() => {
     return { kind: k, text: pool[Math.floor(_rng(seed)() * pool.length) % pool.length] };
   }
 
+  /* ══ THE CHRONICLE (update296 — plan v3.3 pkt 14–16) ══════════════════════════════════════════════
+   * Pages of what the moon was before the game: logs, a note in a glove, readings that are too good, an error
+   * that will not go away. They are found (the first contract won, a body searched, a word with Mei) and kept
+   * in the base save; the Book reads them (CHRONICLE). Stage by stage, IN ORDER — the next page found is always
+   * the first one not yet found, so the story is told the way it was written.
+   * THE BOOK'S RULES HOLD HERE MORE THAN ANYWHERE: stage A is THE PHENOMENON ONLY — the builders' years
+   * (2029–2033, some two thousand people) and things the instruments do that instruments should not do. No
+   * catastrophe, no lists, no survivors, no mineral, no name for what is behind it (pkt 11: phenomenon, then
+   * connection, then name). Stages B–E stay nameless and empty until their pages are written. */
+  const CHRONICLE_STAGES = [
+    { key: 'A', label: 'THE FIRST TWO THOUSAND', years: '2029–2033' },
+    { key: 'B', label: null }, { key: 'C', label: null }, { key: 'D', label: null }, { key: 'E', label: null },
+  ];
+  const CHRONICLE_KINDS = {
+    log:       { label: 'LOG',       col: '#9fd0ff' },
+    telemetry: { label: 'TELEMETRY', col: '#7affc8' },
+    note:      { label: 'NOTE',      col: '#ffd27a' },
+    scan:      { label: 'SCAN',      col: '#ff8a8a' },
+    council:   { label: 'NOTICE',    col: '#c8b0ff' },
+  };
+  const PAGES = [
+    { id: 'a1_frame', stage: 'A', kind: 'log', date: '2029-06-02', title: 'The third ring',
+      by: 'Construction log · Central Dome, shift C',
+      text: 'Third ring of the dome frame closed today. Two thousand and eleven names on the roster, and every one of them signed the regolith wall by the inner airlock. Somebody drew a cat under the last name. Nobody rubbed it out.' },
+    { id: 'a2_water', stage: 'A', kind: 'log', date: '2030-01-19', title: 'Forty litres',
+      by: 'Construction log · south pole pumping station',
+      text: 'First ice up from the cold traps. Forty litres. We drank a toast with a cupful before the rest went into the tanks. It tasted of nothing at all, which the pump chief says is the best thing water can taste of.' },
+    { id: 'a3_perfect', stage: 'A', kind: 'telemetry', date: '2030-08-04', title: 'A perfect sector',
+      by: 'Survey telemetry · rover R-12, sector 7',
+      text: 'SURFACE 121.0 · 121.0 · 121.0 · 121.0 °C. DUST 0.00 · 0.00 · 0.00. No drift, no noise, no error margin. Technician’s note: no instrument on this moon has ever read perfect. Recalibrated. Same readings.' },
+    { id: 'a4_glove', stage: 'A', kind: 'note', date: '2030-11-27', title: 'A note in a glove',
+      by: 'Found in a work glove · bay four',
+      text: 'If the gauge in bay four says green, check it with your hand anyway. Twice this month it said green with the outer door open. Don’t log it. They’ll only replace the gauge again. — J.' },
+    { id: 'a5_rim', stage: 'A', kind: 'scan', date: '2031-03-11', title: 'The crater rim',
+      by: 'Orbital scan · relay L2, strip 40',
+      text: 'SCAN ERROR · SCAN ERROR · SCAN ERROR. Three passes over the same crater rim; the rest of the strip came back clean. Logged as a lens fault. Lens replaced. Fourth pass: SCAN ERROR.' },
+    { id: 'a6_quiet', stage: 'A', kind: 'log', date: '2031-11-23', title: 'Night shift',
+      by: 'Construction log · Central Dome, shift A',
+      text: 'Fourteen days of dark again. At 02:40 the hum of the air plant stopped for about a minute. Not the plant — the counters prove it ran. The sound stopped. Everyone on shift heard it stop. Nobody wants it in the log, so I am putting it in the log.' },
+    { id: 'a7_notice', stage: 'A', kind: 'council', date: '2032-05-01', title: 'Notice to all crews',
+      by: 'Corporation Council · notice 14',
+      text: 'Crews will not leave sampling equipment outside the marked survey lanes. Equipment left overnight in sector 7 has twice come back with its memory clean: no data, no fault, no error. This is not a reason to stop logging. It is a reason to log more.' },
+    { id: 'a8_rollcall', stage: 'A', kind: 'log', date: '2033-08-30', title: 'Roll call',
+      by: 'Construction log · Central Dome, end of the building year',
+      text: 'Roll call: two thousand and four. Seven went home on the supply shuttle, and one was born in the medbay — the first. The dome lights stayed on all night. First time nobody asked us to save power.' },
+  ];
+  /* where pages come from, and how often (pkt 15): the first contract won always brings one; after that a
+     won contract now and then, a body searched seldom, a word with Mei in her café often */
+  const CHRONICLE_DROP = { win: 0.4, body: 0.1, mei: 0.35 };
+  function pageById(id) { return PAGES.find(p => p.id === id) ?? null; }
+  /** The next page to be found: the first in order that is not among `got` (ids). null when all are found. */
+  function nextPage(got = []) { const have = new Set(got); return PAGES.find(p => !have.has(p.id)) ?? null; }
+  /** How far each stage is: { key, label, years, have, of, open } — a stage is open once the one before is full. */
+  function chronicleStages(got = []) {
+    const have = new Set(got);
+    let open = true;
+    return CHRONICLE_STAGES.map(s => {
+      const pages = PAGES.filter(p => p.stage === s.key);
+      const n = pages.filter(p => have.has(p.id)).length;
+      const row = { key: s.key, label: open && pages.length ? s.label : null, years: open && pages.length ? s.years : null,
+                    have: n, of: pages.length, open: open && pages.length > 0 };
+      open = open && pages.length > 0 && n === pages.length;
+      return row;
+    });
+  }
+  /* What Mei says when she is asked (update296 — the word with her moved from every port's bar to her café). */
+  const MEI_ASK = {
+    page:   'A crew left this on my counter and never came back for it. It looks old. You keep things like that, don’t you?',
+    record: 'Somebody left this with me and never came back. {label} — it’s yours now.',
+    recipe: 'There’s a {kind} going round — {label}. They say it works if you put {recipe}.',
+    idle:   'Papyri, seals, what the dead wrote down — I hear things. {price} CC and you hear them too.',
+    asked:  'That’s all I have this time. Come back after your next contract.',
+  };
+  /* …and what a barman in a port says now that she is not there */
+  const BARMAN_ON_MEI = 'Rumours, papyri, old pages? That’s Mei — the Moon Dust Café in Central Dome. Ask her when you’re home.';
+
   /* THE LOADING SCREEN (update294): a motto under the bar, while the art is made. */
   function showOnLoading(doc = (typeof document !== 'undefined' ? document : null)) {
     const el = doc?.getElementById?.('loading-motto');
@@ -285,7 +361,9 @@ const Lore = (() => {
   }
 
   return { BY, MOTTOS, MEI, mottosFor, motto, byline, meiLine, hash, showOnLoading,
-           HAROLD, HAROLD_IDLE, haroldLine, MARCUS, marcusTip, MEI_IDLE };   // update295
+           HAROLD, HAROLD_IDLE, haroldLine, MARCUS, marcusTip, MEI_IDLE,   // update295
+           CHRONICLE_STAGES, CHRONICLE_KINDS, PAGES, CHRONICLE_DROP, pageById, nextPage, chronicleStages,
+           MEI_ASK, BARMAN_ON_MEI };   // update296
 })();
 if (typeof window !== 'undefined') window.Lore = Lore;
 try { Lore.showOnLoading(); } catch (e) { /* the loading screen can do without it */ }

@@ -40421,48 +40421,21 @@ section('371. Where records come from: wrecks and wreckage (rarely), the boss (a
     T.commander = null; Commander.setActive(null);
   }
 
-  /* ── 6. MEI ── */
+  /* ── 6. MEI — in her café at home now, not behind every port's bar (update296; her word with you: section 485) ── */
   {
     Save.load(); Save.startRun(); Save.updateRun({ scrap: 500 });
     const sh = new Ship('frigate', true, 80, 120); T.playerShip = sh;
     const st = new Station(1, 1234, { type: 'general' });
     T.station = st; PortView.open(st, sh); PortView.openBar();
-    const cap = capOf(); Commander.setActive(cap); T.commander = cap;
-    ok(PortView.meiPrice() === 60 && PortView.meiBlock() === null, 'sector 1: 60 CC, and she will talk');
-    // the bar shows her
-    let t = captureText(ctx, () => PortView.draw(ctx)).map(d => d.t);
-    ok(t.includes('MEI') && t.some(s => /ASK MEI — 60 CC/.test(s)), 'the bar shows Mei and her price');
-    // a recipe
-    const said = withRandom(0.9, () => quietly(() => T._askMei()));
-    ok(Save.getRun().scrap === 440, `she is paid (${Save.getRun().scrap})`);
-    ok(Array.isArray(cap.heard) && cap.heard.length === 1 && RECORD_DEFS[cap.heard[0]], `a recipe: ${cap.heard?.[0]}`);
-    ok(st.stock.mei?.heard === cap.heard[0] && st.stock.mei.said.includes(RECORD_DEFS[cap.heard[0]].recipe), 'and what she said is the recipe');
-    ok(said.some(m => /it is in the Book now/.test(m)), 'which goes in the Book');
-    ok(/ASKED THIS VISIT/.test(PortView.meiBlock()), 'once a visit');
-    ok(st.serialise().stock.mei?.heard === cap.heard[0], 'and the port remembers it on reload');
-    t = captureText(ctx, () => PortView.draw(ctx)).map(d => d.t);
-    ok(t.some(s => /recipe|works if you put/.test(s)) || t.some(s => /They say/.test(s)), 'the bar shows what she said');
-    // the Book: HEARD OF
+    const t = captureText(ctx, () => PortView.draw(ctx)).map(d => d.t);
+    ok(!t.some(s => /ASK MEI/.test(s)) && t.some(s => /Moon Dust Caf/.test(s)), 'the bar: no Mei — the barman sends you home to her café');
+    ok(typeof T._askMei === 'undefined' && !/act === 'mei'/.test(src('js/game.js')), 'and nothing at the bar answers to her name');
+    // the Book: HEARD OF, as before
+    const cap = capOf(); cap.heard = ['meltdown'];
     let out;
     const bt = captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'records', where: 'map' }); }).map(d => d.t);
-    ok(out.cards.some(c => c.kind === 'heard' && c.key === cap.heard[0]) && bt.some(s => /HEARD OF/.test(s)), 'the Book: HEARD OF, with the recipe');
-    // a record, next port
-    const st2 = new Station(1, 99, { type: 'general' });
-    T.station = st2; PortView.open(st2, sh);
-    withRandom(0, () => quietly(() => T._askMei()));
-    ok(recs(sh.cargo).length === 1 && /it's yours now/.test(st2.stock.mei.said), 'now and then: a record off her shelf');
-    // nothing left to tell: a record
-    const st3 = new Station(1, 7, { type: 'general' });
-    T.station = st3; PortView.open(st3, sh);
-    cap.heard = Object.keys(RECORD_DEFS);
-    withRandom(0.9, () => quietly(() => T._askMei()));
-    ok(recs(sh.cargo).length === 2, 'he has heard it all: she sells a record');
-    // too poor
-    const st4 = new Station(1, 8, { type: 'general' });
-    T.station = st4; PortView.open(st4, sh); Save.updateRun({ scrap: 10 });
-    ok(/NEED 50 MORE CC/.test(PortView.meiBlock()) && T._askMei() === false && Save.getRun().scrap === 10, 'too poor: nothing, for nothing');
-    PortView.close(); T.station = null; T.commander = null; Commander.setActive(null);
-    ok(/else if \(a\?\.act === 'mei'\) _askMei\(\);/.test(src('js/game.js')), 'the click reaches her');
+    ok(out.cards.some(c => c.kind === 'heard' && c.key === 'meltdown') && bt.some(s => /HEARD OF/.test(s)), 'the Book: HEARD OF, with the recipe');
+    PortView.close(); T.station = null;
   }
 })();
 
@@ -50741,7 +50714,143 @@ section('484. update295 (jj 3.12 — „ok zaladowane co dalej", the story\'s se
     ok(/if \(this\._catWatch\(cat, dt\)\) return;\n\n      \/\/ ── 5\. Wander ──/.test(s), 'staring comes before wandering off');
     ok(/this\.crew\.forEach\(c => \{ if \(c && c\.isPet && c\._stare\) this\._drawCatStare\(ctx, c, now\); \}\);/.test(s), 'and is drawn with the crew');
   });
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.295), 'version 0.295');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.295), 'version 0.295');
+})();
+
+section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", kryształy A, teksty OK): THE CHRONICLE — stage A, eight pages of the builders\' years and of instruments that read too well; found with the first contract won (then now and then), in a searched pocket, from Mei; kept in the base, read in the Book (CHRONICLE) and over the café — and MEI\'S WORD moved from every port\'s bar to her café at home —');
+// ============================================================
+(function testUpdate296() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Lore, Base, Save, Renderer, BaseScreen, PortView, UI, Commander } = sb;
+  const ctx = initRenderer(sb);
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+
+  /* THE PAGES */
+  const P = Lore.PAGES, ids = P.map(p => p.id);
+  ok(P.length === 8 && P.every(p => p.stage === 'A') && new Set(ids).size === P.length, `stage A: ${P.length} pages, every id its own`);
+  ok(P.every(p => p.title && p.by && p.text && p.text.length <= 320 && /^20(29|3[0-3])-\d\d-\d\d$/.test(p.date) && Lore.CHRONICLE_KINDS[p.kind]), 'each: a kind, a date in the builders\' years (2029–2033), a title, a source, a short text');
+  ok(P.every((p, i) => i === 0 || P[i - 1].date <= p.date), 'in the order they were written');
+  const words = P.map(p => `${p.title} ${p.by} ${p.text}`).join(' | ');
+  ok(!/asteroid|impact|evacuat|survivor|Lunara|crystal|mineral|Fomalhaut|Foundation\b|Atlant|dead Earth|catastroph|Hello, World|\bark\b|bunker/i.test(words), 'the book\'s rules: no catastrophe, no list, no survivors, no mineral, no name — the phenomenon only');
+  ok(/perfect/i.test(words) && /SCAN ERROR/.test(words) && /hum .*stopped|sound stopped/i.test(words) && /green with the outer door open/.test(words), 'the phenomenon: readings too good, an error that stays, a silence, a gauge that lies');
+  ok(Lore.nextPage([]).id === P[0].id && Lore.nextPage([P[0].id]).id === P[1].id && Lore.nextPage([P[1].id]).id === P[0].id && Lore.nextPage(ids) === null, 'found in order — the first not yet found, and none when all are');
+  const S0 = Lore.chronicleStages([]), S8 = Lore.chronicleStages(ids);
+  ok(S0[0].open && S0[0].label === 'THE FIRST TWO THOUSAND' && S0[0].have === 0 && S0[0].of === 8 && S0.slice(1).every(s => !s.open && s.label === null), 'stage A open, B–E nameless');
+  ok(S8[0].have === 8 && S8.slice(1).every(s => !s.open), 'A full: B stays shut until it is written');
+  ok(Object.values(Lore.CHRONICLE_DROP).every(v => v > 0 && v < 1), 'pages are found now and then');
+  ok(/Moon Dust Caf/.test(Lore.BARMAN_ON_MEI) && /Central Dome/.test(Lore.BARMAN_ON_MEI) && ['page', 'record', 'recipe', 'idle'].every(k => Lore.MEI_ASK[k]), 'the barman sends you to her; her café has its words');
+
+  /* KEPT IN THE BASE */
+  quiet(() => {
+    Save.reset();
+    ok(Base.chronicleIds().length === 0 && Base.unreadPages().length === 0, 'a new base: no pages');
+    const e = Base.notePage('a1_frame', 'win');
+    ok(e && e.from === 'win' && Base.notePage('a1_frame', 'mei') === null && Base.chronicleIds().length === 1, 'a page kept once');
+    ok(Base.unreadPages()[0] === 'a1_frame' && Base.readPage('a1_frame') && !Base.readPage('a1_frame') && !Base.unreadPages().length, 'NEW until read');
+    ok(Save.getRaw().base.chronicle.got[0].id === 'a1_frame', 'in the save');
+  });
+
+  /* A WORD WITH MEI — IN HER CAFÉ */
+  quiet(() => {
+    const T = sb.Game.__test;
+    Save.reset(); T._newGame();
+    Base.earn(500);
+    const cc0 = Base.cc();
+    ok(Base.MEI_PRICE === 60 && Base.meiAskBlock() === null, 'once a visit, 60 CC from the base\'s purse');
+    const a = Base.askMei(() => 0);
+    ok(a.ok && a.kind === 'page' && Base.chronicleIds()[0] === P[0].id && /left this on my counter/.test(a.said), `a page for the Chronicle („${a.said}")`);
+    ok(Base.cc() === cc0 - 60 && Base.meiAsked() && Base.meiAskBlock() === 'ASKED THIS VISIT', 'paid; asked');
+    ok(!Base.askMei(() => 0).ok && Base.cc() === cc0 - 60, 'not twice in a visit');
+    Base.advanceClock(1);
+    ok(Base.meiAskBlock() === null, 'the next visit home she talks again');
+    const caps = Base.commanders();
+    const keys = Object.keys(sb.RECORD_DEFS), keep = keys[0];
+    caps.forEach(c => { c.heard = keys.slice(1); Base.saveCommander(c); });
+    const r = Base.askMei(() => 0.99);
+    ok(r.ok && r.kind === 'recipe' && r.key === keep && Base.commanders().every(c => c.heard.includes(keep)), `a recipe nobody at the table has heard (${r.key}) — told to every commander`);
+    ok(r.said.includes(sb.RECORD_DEFS[keep].recipe), 'and what she said is the recipe');
+    Base.advanceClock(1);
+    caps.forEach(c => { c.heard = keys.slice(); Base.saveCommander(c); });
+    const r2 = Base.askMei(() => 0.99);
+    const shelf = Base.warehouseGrid().items.map(i => i.defKey);
+    ok(r2.ok && r2.kind === 'record' && shelf.includes(r2.key) && /it’s yours now/.test(r2.said), `nothing left to tell: a record onto the SUPPLY shelf (${r2.key})`);
+    Base.advanceClock(1);
+    Base.spend(Base.cc() - 10);
+    ok(/NEED 50 MORE CC/.test(Base.meiAskBlock()) && !Base.askMei().ok && Base.cc() === 10, 'too poor: nothing, for nothing');
+  });
+
+  /* FOUND ON THE WAY */
+  {
+    const T = sb.Game.__test;
+    quiet(() => Save.reset());
+    let said = heard(() => withRandom(0.99, () => T._homeAgain({ banked: 100 })));
+    ok(Base.chronicleIds()[0] === P[0].id && said.some(m => /A page for the Chronicle: “The third ring”/.test(m)), 'the first contract won: always a page');
+    said = heard(() => withRandom(0.99, () => T._homeAgain({ banked: 100 })));
+    ok(Base.chronicleIds().length === 1, 'after that, not every time');
+    heard(() => withRandom(0.0, () => T._homeAgain({ banked: 100 })));
+    ok(Base.chronicleIds().length === 2, '…but now and then');
+    heard(() => withRandom(0.0, () => T._homeAgain({ defeat: true })));
+    ok(Base.chronicleIds().length === 2, 'a ship lost brings nothing home');
+    ids.forEach(id => Base.notePage(id, 'test'));
+    ok(T._chroniclePage('win') === null, 'every page found: no more');
+    const g = read('js/game.js');
+    ok(/if \(!body\.searched && !body\.isPlayer && typeof Lore !== 'undefined' && Math\.random\(\) < \(Lore\.CHRONICLE_DROP\?\.body \?\? 0\)\)\n      _chroniclePage\('body', `folded in \$\{body\.name\}'s pocket`\);/.test(g), 'a page folded in a searched pocket, now and then');
+    ok(/if \(card\.kind === 'page'\) \{ if \(left\) \{ _B\(\)\.page = card\.key; Base\.readPage\?\.\(card\.key\);/.test(g) && /if \(left && at\(r\.back\)\) \{ _B\(\)\.page = null;/.test(g), 'the Book opens a page (and it is read), and goes back to the pages');
+  }
+
+  /* THE BOOK'S CHRONICLE */
+  quiet(() => {
+    Save.reset();
+    Base.notePage('a1_frame', 'win'); Base.notePage('a2_water', 'mei'); Base.readPage('a1_frame');
+    const cap = Commander.fromCrew({ id: 'c296', name: 'Imhotep', race: 'terra', skills: {} });
+    let out;
+    const tx = captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map' }); }).map(o => o.t);
+    ok(out.tabs.some(t => t.key === 'chronicle'), 'a CHRONICLE tab in the Book');
+    ok(out.cards.filter(c => c.kind === 'page').map(c => c.key).join() === 'a1_frame,a2_water', 'a card for each page found, and only those');
+    ok(tx.filter(s => s === 'not found yet').length === 6 && tx.includes('NEW') && tx.includes('read'), 'six blanks; the unread one NEW');
+    const tx2 = captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', page: 'a2_water' }); }).map(o => o.t);
+    ok(out.back && tx2.includes('Forty litres') && tx2.some(s => s.startsWith('First ice up from the cold traps')), 'a page, read whole');
+    captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', page: 'a5_rim' }); });
+    ok(!out.back && out.cards.length === 2, 'a page not found cannot be opened');
+  });
+
+  /* THE CAFÉ AT HOME */
+  quiet(() => {
+    const T = sb.Game.__test;
+    Save.reset(); T._newGame(); Base.earn(500);
+    BaseScreen.open(); BaseScreen._act('building', 'MESS');
+    let tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(tx.includes('MOON DUST CAFÉ') && tx.includes('A WORD WITH MEI — 60 CC') && tx.some(s => /^THE CHRONICLE 0\/8/.test(s)), 'the MESS: Mei\'s counter, her price, the Chronicle');
+    const cc0 = Base.cc();
+    withRandom(0.0, () => BaseScreen._act('askMei'));
+    tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(Base.cc() === cc0 - 60 && tx.includes('ASKED THIS VISIT') && tx.some(s => /^THE CHRONICLE 1\/8 · 1 NEW/.test(s)), 'asked: a page, NEW');
+    BaseScreen._act('chronicle');
+    tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(tx.includes('THE CHRONICLE') && BaseScreen._zonesFor('chronPage').length === 1 && BaseScreen._zonesFor('loadout').length === 0 && BaseScreen._zonesFor('chronClose').length >= 1, 'the Chronicle over the base — only its own buttons live');
+    BaseScreen._act('chronPage', P[0].id);
+    tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(tx.includes(P[0].title) && !Base.unreadPages().length && BaseScreen._zonesFor('chronBack').length === 1, 'a page opened is read');
+    BaseScreen._act('chronClose');
+    captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('chronPage').length === 0 && BaseScreen._zonesFor('loadout').length === 1, 'closed: the base again');
+  });
+
+  /* THE PORT'S BAR */
+  quiet(() => {
+    Save.startRun(); Save.updateRun({ scrap: 500 });
+    const sh = new sb.Ship('frigate', true, 80, 120), st = new sb.Station(1, 4321, { type: 'general' });
+    PortView.open(st, sh); PortView.openBar();
+    const tx = captureText(ctx, () => PortView.draw(ctx)).map(o => o.t);
+    ok(!tx.some(s => /ASK MEI|MEI$/.test(s)) && tx.some(s => /Moon Dust Caf/.test(s)) && typeof PortView.meiPrice === 'undefined', 'no Mei behind a port\'s bar: the barman sends you home to her');
+    PortView.close();
+  });
+  ok(read('tools/crystals_A/src/krysztaly_A_gpt.png').length > 1000, 'the crystals jj chose (variant A), kept for their update');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.296), 'version 0.296');
 })();
 
 section('27. Engine boots and runs a frame');
