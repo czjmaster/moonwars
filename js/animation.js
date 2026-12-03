@@ -186,77 +186,117 @@ const Animation = (() => {
   }
 
   /**
-   * MOON RAT — long, low, and going somewhere.
+   * DUST HOPPER (update293, jj 3.12: „zmień je na hoppera i aby odpowiadał grafika do książki").
    *
-   * Read against a spider it has to be instantly different: a spider is
-   * a wide hunched disc that sits still, a rat is a horizontal body
-   * with a snout at one end and a tail at the other, and it is always
-   * mid-scurry. Four short legs, not eight long ones.
+   * The book's animal, not a rat: Aquarius bred it from a hamster, a gerbil and a bacterium that stores oxygen, to eat
+   * the biofilm in the ducts. Grey, light, a round hamster head with a big dark eye, LONG STRONG HIND LEGS (in a sixth
+   * of a g it clears eight metres), short front paws, a thin tail with a tuft. It SITS UP when it stops and it HOPS
+   * when it goes — nothing in it scurries. Its cheeks hold air (jj 3.12: „hoppery mają policzki z powietrzem"):
+   * `puff` draws them blown up, which is what a hopper in a dry duct looks like.
+   *
+   * Drawn FACING RIGHT with the feet on y = 0 (frame y 48, so `Pest.FEET` 8 at the 32 px size still holds). One
+   * function, four key poses blended: SIT, CROUCH, LEAP, REAR (the fight).
    */
-  function _genRat(baseColor, mode = 'idle') {
+  const HOPPER_POSES = {
+    //        body [cx, cy, rx, ry, rot]     head      thigh [cx, cy, rx, ry, rot]  hind foot        front paw        tail [x0,y0, cx,cy, x1,y1]
+    sit:    { b: [0, -11, 7.5, 9, -0.35],   h: [6, -20.5],   th: [-3.5, -5.5, 7, 5.5, -0.2], ft: [-9, -0.8, 5, -0.8],  fp: [5, -11, 8, -7],    tl: [-8, -3, -18, 0, -26, -2] },
+    crouch: { b: [0, -7.5, 9.5, 6.5, -0.08], h: [10, -11.5],  th: [-4, -5, 8, 5, 0],          ft: [-11, -0.8, 3, -0.8], fp: [8, -5, 11, -1],    tl: [-9, -6, -19, -4, -27, -1] },
+    leap:   { b: [1, -10, 11.5, 5, -0.22],  h: [13.5, -15.5], th: [-6, -8, 6.5, 4.5, -0.5],   ft: [-10, -6, -22, -1.5], fp: [10, -10, 17, -8],  tl: [-10, -10, -20, -12, -29, -9] },
+    rear:   { b: [0, -13, 7, 9.5, -0.6],    h: [4.5, -23.5], th: [-3, -5.5, 7, 5.5, -0.2],   ft: [-9, -0.8, 5, -0.8],  fp: [6, -17, 11, -18],  tl: [-8, -3, -18, 0, -26, -1] },
+  };
+  function _hopperBlend(A, B, k) {
+    const out = {};
+    for (const key of Object.keys(A)) out[key] = A[key].map((v, i) => v + (B[key][i] - v) * k);
+    return out;
+  }
+  /** One hopper, in a pose, with its feet on (0, 0) of `ctx`. Exported for anything that wants one drawn by hand. */
+  function drawHopper(ctx, P, color = '#9b9ea3', opts = {}) {
+    const line = '#24262b', belly = '#c9cbce', dark = '#6e7177';
+    const { puff = false, open = false, blink = false, lift = 0 } = opts;
+    ctx.save();
+    ctx.translate(0, -lift);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // Tail: thin, long, a tuft at the end.
+    const t = P.tl;
+    ctx.strokeStyle = dark; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.quadraticCurveTo(t[2], t[3], t[4], t[5]); ctx.stroke();
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.ellipse(t[4] - 1, t[5], 3, 1.8, Math.atan2(t[5] - t[3], t[4] - t[2]), 0, Math.PI * 2); ctx.fill();
+    // Hind foot — long, the jumper's lever.
+    const f = P.ft;
+    ctx.strokeStyle = line; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(f[2], f[3]); ctx.stroke();
+    // Body, then the big thigh over it.
+    const b = P.b;
+    ctx.fillStyle = color; ctx.strokeStyle = line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(b[0], b[1], b[2], b[3], b[4], 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = belly;
+    ctx.beginPath(); ctx.ellipse(b[0] + b[2] * 0.35, b[1] + b[3] * 0.2, b[2] * 0.5, b[3] * 0.62, b[4], 0, Math.PI * 2); ctx.fill();
+    const th = P.th;
+    ctx.fillStyle = '#8a8d92';
+    ctx.beginPath(); ctx.ellipse(th[0], th[1], th[2], th[3], th[4], 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 0.9; ctx.stroke();
+    // Dust in the fur — regolith gets everywhere.
+    ctx.fillStyle = 'rgba(214,214,206,0.7)';
+    [[-3, -1.5], [1.5, 1], [-1, 3]].forEach(([dx, dy]) => ctx.fillRect(b[0] + dx, b[1] + dy, 1, 1));
+    // Front paw.
+    const p = P.fp;
+    ctx.strokeStyle = line; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.stroke();
+    // Head: round, a hamster's, with the cheek that holds the air.
+    const [hx, hy] = P.h;
+    ctx.fillStyle = color; ctx.strokeStyle = line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(hx, hy, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = puff ? '#d8dbe0' : '#b4b7bb';
+    ctx.beginPath(); ctx.ellipse(hx + 2.2, hy + 3, puff ? 5.4 : 3.2, puff ? 4.6 : 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    if (puff) { ctx.strokeStyle = line; ctx.lineWidth = 0.8; ctx.stroke(); }
+    // Ear — small and round.
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(hx - 2.6, hy - 5.6, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = '#c99a9a';
+    ctx.beginPath(); ctx.arc(hx - 2.6, hy - 5.6, 1.2, 0, Math.PI * 2); ctx.fill();
+    // The eye — big, dark, wet; the thing that says "not a rat".
+    ctx.fillStyle = '#0d0e12';
+    if (blink) { ctx.fillRect(hx + 1.3, hy - 1.2, 3, 0.9); }
+    else {
+      ctx.beginPath(); ctx.arc(hx + 2.6, hy - 1, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(hx + 3.1, hy - 2.3, 1, 1);
+    }
+    // Nose, whiskers, and the teeth when it turns on you.
+    ctx.fillStyle = '#d49a9a';
+    ctx.beginPath(); ctx.arc(hx + 6, hy + 0.6, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(230,230,230,0.55)'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(hx + 5, hy + 1.5); ctx.lineTo(hx + 10, hy + 0.5);
+    ctx.moveTo(hx + 5, hy + 2); ctx.lineTo(hx + 10, hy + 3); ctx.stroke();
+    if (open) {
+      ctx.fillStyle = '#2a1014'; ctx.fillRect(hx + 3.5, hy + 3, 3, 2);
+      ctx.fillStyle = '#fff4d0'; ctx.fillRect(hx + 4, hy + 3, 0.9, 2); ctx.fillRect(hx + 5.2, hy + 3, 0.9, 2);
+    }
+    ctx.restore();
+  }
+
+  function _genRat(baseColor, mode = 'idle', puff = false) {
+    const P = HOPPER_POSES;
     return _makeFrames(6, (ctx, t) => {
-      const step = Math.sin(t * Math.PI * 2);
+      const wave = Math.sin(t * Math.PI * 2);
       ctx.save();
-      ctx.translate(32, 40 + (mode === 'idle' ? step * 0.5 : 0));
-      /* THE RAT WALKED BACKWARDS BOTH WAYS (update86a) — the cat's bug
-         from update47, all over again. Pest.draw mirrors the frame when
-         `_facing` is -1, so the art must face RIGHT; it was drawn head
-         at negative x, and the rat went everywhere tail first. The
-         player saw it: "animacja narazie jest tylko w jednym kierunku".
-         Mirrored here, once, so draw() stays the one place that knows
-         about direction. */
-      ctx.scale(-1, 1);
-      if (mode === 'fight') ctx.rotate(-0.16 * step);
-
-      // Tail — a thin whip that lags behind the body.
-      ctx.strokeStyle = '#6a5c4b';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(9, 0);
-      ctx.quadraticCurveTo(17 + step * 2, -3 + step * 2, 22 + step * 3, 3 - step * 3);
-      ctx.stroke();
-
-      // Legs: four stubby ones, front pair out of phase with the back.
-      ctx.strokeStyle = '#0f0d0a';
-      ctx.lineWidth = 2;
-      [[-6, 0], [-2, Math.PI], [3, Math.PI / 2], [7, -Math.PI / 2]].forEach(([lx, ph]) => {
-        const sw = (mode === 'idle' ? 1.2 : 3.2) * Math.sin(t * Math.PI * 2 + ph);
-        ctx.beginPath();
-        ctx.moveTo(lx, 2);
-        ctx.lineTo(lx + sw * 0.6, 8);
-        ctx.stroke();
-      });
-
-      // Body — a long ellipse lying down, never upright.
-      ctx.fillStyle = baseColor;
-      ctx.beginPath(); ctx.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#07080f'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2); ctx.stroke();
-
-      // Head and snout, pointing the way it is going.
-      ctx.fillStyle = baseColor;
-      ctx.beginPath(); ctx.ellipse(-11, -1, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#07080f';
-      ctx.beginPath(); ctx.ellipse(-11, -1, 5, 4, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#4a3f34';
-      ctx.beginPath(); ctx.moveTo(-15, -1); ctx.lineTo(-19, 1); ctx.lineTo(-15, 2);
-      ctx.closePath(); ctx.fill();
-
-      // Ear — one round disc, the silhouette detail that says "rodent".
-      ctx.fillStyle = '#8d7b66';
-      ctx.beginPath(); ctx.arc(-9, -5, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#07080f'; ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.arc(-9, -5, 3, 0, Math.PI * 2); ctx.stroke();
-
-      // Eye, and teeth when it turns on you.
-      ctx.fillStyle = mode === 'fight' ? '#ffdf6a' : '#2a2016';
-      ctx.fillRect(-13, -2, 2, 2);
-      if (mode === 'fight') {
-        ctx.strokeStyle = '#fff4d0'; ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-17, 1); ctx.lineTo(-16, 4);
-        ctx.moveTo(-15, 1); ctx.lineTo(-14, 4);
-        ctx.stroke();
+      ctx.translate(32, 48);
+      if (mode === 'walk') {
+        // A HOP, start to finish, in six frames: crouch, push, fly, land.
+        const k = Math.sin(t * Math.PI);
+        drawHopper(ctx, _hopperBlend(P.crouch, P.leap, k), baseColor, { puff, lift: k * 6 });
+      } else if (mode === 'leap') {
+        drawHopper(ctx, _hopperBlend(P.leap, P.crouch, 0.08 + 0.08 * wave), baseColor, { puff });
+      } else if (mode === 'crouch') {
+        ctx.translate(0, 0.3 * wave);
+        drawHopper(ctx, P.crouch, baseColor, { puff });
+      } else if (mode === 'fight') {
+        ctx.rotate(-0.06 * wave);
+        drawHopper(ctx, _hopperBlend(P.sit, P.rear, 0.7 + 0.3 * wave), baseColor, { puff, open: true });
+      } else {
+        // Sitting up, alert: a breath, and now and then a blink.
+        drawHopper(ctx, _hopperBlend(P.sit, P.crouch, 0.04 + 0.04 * wave), baseColor, { puff, blink: wave > 0.93 });
       }
       ctx.restore();
     });
@@ -808,9 +848,11 @@ const Animation = (() => {
                                  state === 'fight' ? 10 : state === 'walk' ? 12 : 6, true);
   }
 
-  function ratAnim(state = 'idle', color = '#b3a189') {
-    const key = state + '_' + color;
-    if (!_ratCache.has(key)) _ratCache.set(key, _genRat(color, state));
+  /** A DUST HOPPER's animation (update293 — the name stays `ratAnim`, as the save's `rat` key does). `puff`: its
+   *  cheeks blown up with held air. */
+  function ratAnim(state = 'idle', color = '#9b9ea3', puff = false) {
+    const key = state + '_' + color + (puff ? '_puff' : '');
+    if (!_ratCache.has(key)) _ratCache.set(key, _genRat(color, state, puff));
     return new AnimationInstance(_ratCache.get(key),
                                  state === 'fight' ? 10 : state === 'walk' ? 12 : 6, true);
   }
@@ -894,7 +936,7 @@ const Animation = (() => {
 
   return {
     init,
-    crewIdle, crewWalk, crewRepair, crewFight, crewDie, crewByColor, ratAnim, catAnim,
+    crewIdle, crewWalk, crewRepair, crewFight, crewDie, crewByColor, ratAnim, catAnim, drawHopper, HOPPER_POSES,
     spiderAnim, drawEggSac,
     weaponCharge, shieldPulse, explosion, fire,
     AnimationInstance,

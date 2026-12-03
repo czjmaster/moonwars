@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.292';
+const GAME_VERSION = '0.293';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -7153,8 +7153,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }));
     }
     UI.notify(n > 1
-      ? `Moon rats in the ducts — ${n} of them, came aboard with the cargo.`
-      : 'Something is moving in the ducts. A moon rat came aboard with the cargo.',
+      ? `Dust hoppers in the ducts — ${n} of them, came aboard with the cargo.`
+      : 'Something is hopping in the ducts. A dust hopper came aboard with the cargo.',
       'alert');
     Audio.sfx.bossWarning?.();
     return n;
@@ -7659,7 +7659,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        support (see wreck.js makeDerelict).
        NOTHING IS BURNING EITHER (update39) — see wreck.js. */
     UI.notify(nest === 'rat'
-      ? 'Docked. Her hull is cold and the ducts are squeaking — rats have had this one. '
+      ? 'Docked. Her hull is cold and the ducts are squeaking — dust hoppers have had this one. '
         + 'Send a boarding party through every compartment.'
       : 'Docked. Her hull is cold and something is living in the ducts — '
         + 'send a boarding party through every compartment.', 'alert');

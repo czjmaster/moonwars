@@ -1235,7 +1235,7 @@ const Base = (() => {
                        'Selene Grain Co-op', 'Kepler Instruments', 'Aitken Deep Drilling', 'Grimaldi Salvage'];
   const JOB_PORTS = ['any', 'general', 'military', 'science', 'outpost'];
   /* THE PASSENGERS (update162): somebody who matters, carried alive. */
-  const VIP_NAMES = ['Dr. Ilse Marrow', 'Envoy Teodor Kask', 'Magistrate Ona Vey', 'Prof. Aldo Brin', 'Inspector Mira Solt',
+  const VIP_NAMES = ['Dr. Ilse Marrow', 'Envoy Teodor Kask', 'Magistrate Ona Vey', 'Prof. Aldo Brin', 'Inspector Tamsin Solt',
                      'Bishop Celso Rane', 'Director Yuki Stavr', 'Captain Ruth Okafor'];
   const VIP_KARMA = -4;
   function _rollVip() {
@@ -1254,7 +1254,7 @@ const Base = (() => {
      cell door he starts working; out of the airlock, he is on the WANTED board. */
   const CONVICT_KARMA = -3;
   const CONVICT_COURTS = ['Luna Penal Authority', 'Mare Imbrium Court', 'Tycho Circuit Court', 'Copernicus Assizes', 'Fleet Provost Marshal'];
-  const CONVICT_NAMES = ['Kerr Duval', 'Dag Morrow', 'Vic Hale', 'Sel Brandt', 'Oona Pike', 'Tor Hallam', 'Ines Coyle', 'Juno Teague',
+  const CONVICT_NAMES = ['Kerr Duval', 'Dag Morrow', 'Vic Halden', 'Sel Brandt', 'Oona Pike', 'Tor Hallam', 'Ines Coyle', 'Juno Teague',
                          'Brec Ashby', 'Lio Varga', 'Mads Orrin', 'Pell Quist'];
   function _rollConvict() {
     /* THE PRISON IS WHERE THE CONTRACT PUTS IT (update213): the last sector but one of a

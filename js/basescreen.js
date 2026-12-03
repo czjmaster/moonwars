@@ -1986,7 +1986,7 @@ const BaseScreen = (() => {
     T('FOR SALE', C.x + 18, C.y + 22, '#ffd700', 10, 'left', true);
     ctx.font = '18px Orbitron, monospace'; ctx.fillStyle = '#e8f4ff'; ctx.textAlign = 'left';
     ctx.fillText(d.label.toUpperCase(), C.x + 18, C.y + 46);
-    if (yard) T(`${(CORP_DEFS[yard]?.label ?? yard).toUpperCase()} YARD`, C.x + C.w - 18, C.y + 44, ycol, 10, 'right', true);
+    if (yard) T(`${(CORP_DEFS[yard]?.fullName ?? CORP_DEFS[yard]?.label ?? yard).toUpperCase()} YARD`, C.x + C.w - 18, C.y + 44, ycol, 10, 'right', true);   // full name, update293
     ctx.font = '10px Share Tech Mono, monospace'; ctx.fillStyle = '#c8d8f0';
     _wrap(ctx, d.blurb ?? '', C.x + 18, C.y + 68, C.w - 36, 14, 2);
     if (yard) T(BUILDER_TRAITS[yard]?.blurb ?? '', C.x + 18, C.y + 102, ycol, 10);
@@ -3309,7 +3309,7 @@ const BaseScreen = (() => {
      ever did: what it caught. */
   const CAT_GRAVE_TIERS = [
     { min: 0,  key: 'paw',    label: "ship's cat" },
-    { min: 3,  key: 'ratter', label: 'ratter'     },
+    { min: 3,  key: 'ratter', label: 'duct cat'   },   // the key stays; no rats on the Moon since update293
     { min: 8,  key: 'hunter', label: 'hunter'     },
     { min: 16, key: 'legend', label: 'legend'     },
   ];

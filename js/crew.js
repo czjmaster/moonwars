@@ -172,31 +172,41 @@ const XP_RATES = {
    every name is now drawn against the names IN PLAY (CrewMember.
    namesInPlay — our hull, theirs, the barracks), not just the hull it
    lands on. */
+/* THE BOOK'S PEOPLE ARE NOT IN THE HAT (update293). Kroniki Lunary — jj's novel, the same world — owns Orion, Lyra,
+   Mira, Kael and Hale (Aiden Orion, his sister Lyra, Kael Orion, Mira Solen, Marcus Hale). A random hand called Lyra
+   would be read as her. They are swapped for Ronan, Lumi, Maren, Holt and Kestrel; a save that already has one keeps
+   him — and RETIRED_WOMEN still knows Lyra and Mira, so she is still "her". */
 const CREW_NAMES = [
-  'Orion','Vega','Lyra','Atlas','Nova','Rex','Juno','Titan',
-  'Zara','Cass','Drake','Mira','Pyx','Sol','Echo','Rigel',
+  'Ronan','Vega','Lumi','Atlas','Nova','Rex','Juno','Titan',
+  'Zara','Cass','Drake','Maren','Pyx','Sol','Echo','Rigel',
   'Cora','Dax','Iris','Mars','Nyx','Pax','Quinn','Rho',
   'Sable','Talon','Uma','Vox','Wren','Xeno','Yuki','Zeb',
   'Frost','Blaze','Storm','Arc','Ash','Bryn','Cato','Dara',
-  'Eli','Faye','Gale','Hale','Ilse','Jett','Kade','Lark',
+  'Eli','Faye','Gale','Holt','Ilse','Jett','Kade','Lark',
   'Milo','Nash','Oona','Pike','Rafe','Sage','Tess','Ulf',
   'Vale','Wade','Yara','Zane','Ada','Bex','Cyr','Dov',
   'Ember','Fenn','Gus','Hux','Ivo','Jace','Kit','Lux',
   'Mace','Nell','Odo','Pia','Reno','Silas','Tycho','Una',
   'Vic','Wolf','Xan','Yves','Zola','Bram','Cleo','Dune',
-  'Enzo','Flint','Gaia','Hugo','Ines','Jory','Kael','Lior',
+  'Enzo','Flint','Gaia','Hugo','Ines','Jory','Kestrel','Lior',
 ];
 
 /* HER, NOT HIM (update216, jj's review: "TAKE HIM ALONG / his file także przy kobietach — Cora, Iris").
    The pool's women's names; a renamed hand goes by the new name. Anything not on the list is "he". */
 const CREW_WOMEN = new Set([
-  'Vega','Lyra','Nova','Juno','Zara','Cass','Mira','Cora','Iris','Nyx','Uma','Wren','Yuki','Dara','Faye',
+  'Vega','Lumi','Nova','Juno','Zara','Cass','Maren','Cora','Iris','Nyx','Uma','Wren','Yuki','Dara','Faye',
   'Ilse','Oona','Tess','Yara','Ada','Bex','Ember','Nell','Pia','Una','Zola','Cleo','Gaia','Ines','Sable',
+  /* RETIRED FROM THE HAT, NOT FROM THE SHIP (update293): Lyra and Mira are the book's; nobody new is called that,
+     but a save that has one keeps her — and she is still "her". Kept apart in RETIRED_WOMEN so the pool's own
+     list stays the pool's. */
 ]);
+const RETIRED_WOMEN = new Set(['Lyra', 'Mira']);
+/** A woman's name — from the pool, or one it no longer draws (update293). */
+function crewWomanName(name) { return CREW_WOMEN.has(name) || RETIRED_WOMEN.has(name); }
 /** { he, him, his, He, Him, His } for a crew record or a crewman — by name. */
 function crewPron(rec) {
   const name = String(rec?.name ?? '').replace(/^"|"$/g, '').trim();
-  const f = rec?.female === true || (rec?.female !== false && CREW_WOMEN.has(name));
+  const f = rec?.female === true || (rec?.female !== false && crewWomanName(name));
   const p = f ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };
   return { ...p, He: p.he[0].toUpperCase() + p.he.slice(1), Him: p.him[0].toUpperCase() + p.him.slice(1), His: p.his[0].toUpperCase() + p.his.slice(1) };
 }
@@ -233,17 +243,24 @@ const CORP_PERK_TEXT = {
   phoenix:  'Hard-wired for a fight — learns their specialities twice as fast.',
 };
 
+/* THE FOUR CORPORATIONS BY THEIR FULL NAMES (update293, the book's canon — MASTER_BIBLE v1.2; jj 3.12: Phoenix is
+   RED, the book's orange is a slip; Pegasus does the shields too). `label` stays the short word every strip and badge
+   is sized for; `fullName` is for the places with room — the hiring booth, the yard's card — and `trade` is what the
+   corporation does on the Moon, for whatever tells the story next. */
 const CORP_DEFS = {
   aquarius: {
     label: 'Aquarius', color: '#4db8ff',
+    fullName: 'Aquarius', trade: 'water, biospheres, science and life support',
     xpBonus: { shields: 2, repair: 2 },
   },
   pegasus: {
     label: 'Pegasus', color: '#9fdcff',
+    fullName: 'Pegasus Air', trade: 'oxygen, atmosphere, transport, communications and shields',
     xpBonus: { piloting: 2 },
   },
   terra: {
     label: 'Terra', color: '#ff9a40',
+    fullName: 'Terra Corporation', trade: 'energy, infrastructure and the joining of man and machine',
     xpBonus: { engines: 2 },
     cyborg: true,
     /* EIGHTY, NOT A HUNDRED (update55). A cyborg who also runs a module
@@ -256,6 +273,7 @@ const CORP_DEFS = {
   },
   phoenix: {
     label: 'Phoenix', color: '#ff5544',
+    fullName: 'Phoenix Dynamics', trade: 'military technology, lasers and hydrogen',
     xpBonus: { weapons: 2, combat: 2, firefight: 2 },
   },
   /* MOON CATS (update45). The answer to the rats — but not an

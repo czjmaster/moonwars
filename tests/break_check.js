@@ -3983,8 +3983,9 @@ const BREAKS = [
     name: '#86a the rat walks tail first again',
     file: F('animation.js'),
     browser: true,
-    from: '         about direction. */\n      ctx.scale(-1, 1);\n      if (mode === \'fight\') ctx.rotate(-0.16 * step);',
-    to:   '         about direction. */\n      if (mode === \'fight\') ctx.rotate(-0.16 * step);',
+    /* re-aimed (update293): the dust hopper is drawn facing right by construction; the bug is a mirror added back. */
+    from: '      ctx.translate(32, 48);\n      if (mode === \'walk\') {',
+    to:   '      ctx.translate(32, 48);\n      ctx.scale(-1, 1);\n      if (mode === \'walk\') {',
   },
   {
     name: '#86a the climb is drawn flat',
@@ -17041,7 +17042,7 @@ const BREAKS = [
   {
     name: "#216 HIM for her",
     file: F("crew.js"),
-    from: "  const f = rec?.female === true || (rec?.female !== false && CREW_WOMEN.has(name));",
+    from: "  const f = rec?.female === true || (rec?.female !== false && crewWomanName(name));",   // re-aimed update293
     to:   "  const f = rec?.female === true;",
   },
   {
@@ -20070,6 +20071,29 @@ const BREAKS = [
     from: "roof: s.floor - NICHE.floor * G.ky };", to: "roof: s.floor - FIGHTER.BODY.ROOF * G.ky };" },
   { name: "#292 no niche in the drawn plates", file: F('fighters.js'),
     from: "    ctx.fillStyle = enemy ? '#0d0f13' : '#2a3038'; ctx.fillRect(...R(NICHE.u0, NICHE.u1, NICHE.floor, B.ROOF + 0.4));\n", to: "" },
+  /* ── update293: the dust hopper, its cheeks and its jumps; the book's names; the corporations' full names ── */
+  { name: "#293 the hopper is a moon rat again", file: F('pests.js'),
+    from: "    label: 'Dust Hopper', color: '#9b9ea3',", to: "    label: 'Moon Rat', color: '#b3a189'," },
+  { name: "#293 no air in its cheeks", file: F('pests.js'),
+    from: "  AIR_SECONDS: 30,", to: "  AIR_SECONDS: 12," },
+  { name: "#293 it scurries, never hops", file: F('ship.js'),
+    from: "    if (p.isRat) {\n      /* A DUST HOPPER JUMPS", to: "    if (false && p.isRat) {\n      /* A DUST HOPPER JUMPS" },
+  { name: "#293 one jump the whole way", file: F('ship.js'),
+    from: "        const dist = Math.min(H.DIST, Math.abs(d));", to: "        const dist = Math.abs(d);" },
+  { name: "#293 an old jump carried to a new target", file: F('ship.js'),
+    from: "      p._hop = null;                       // a new way to go", to: "      //p._hop = null;                     // a new way to go" },
+  { name: "#293 the cheeks never puff", file: F('ship.js'),
+    from: "      p.setPuff?.(!!dry);", to: "      //p.setPuff?.(!!dry);" },
+  { name: "#293 the puff is not in the look", file: F('pests.js'),
+    from: "    const key = state + (this.isRat && this._puff ? '+puff' : '');", to: "    const key = state;" },
+  { name: "#293 Lyra back in the hat", file: F('crew.js'),
+    from: "  'Ronan','Vega','Lumi','Atlas',", to: "  'Ronan','Vega','Lyra','Atlas'," },
+  { name: "#293 an old save's Lyra is him", file: F('crew.js'),
+    from: "function crewWomanName(name) { return CREW_WOMEN.has(name) || RETIRED_WOMEN.has(name); }", to: "function crewWomanName(name) { return CREW_WOMEN.has(name); }" },
+  { name: "#293 the booth says the short name", file: F('portview.js'),
+    from: "`${corp.fullName || corp.label || m.race || ''}: ${perk}`", to: "`${corp.label || m.race || ''}: ${perk}`" },
+  { name: "#293 Pegasus without the shields", file: F('crew.js'),
+    from: "trade: 'oxygen, atmosphere, transport, communications and shields',", to: "trade: 'oxygen, atmosphere, transport and communications'," },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

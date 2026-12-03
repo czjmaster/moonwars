@@ -797,9 +797,9 @@ const UI = (() => {
             const d = card(right, here ? '#3a4a1a' : '#5a2a2a');
             const t = document.createElement('div');
             t.style.cssText = 'color:#e8f4ff;font-size:13px;font-weight:bold';
-            t.textContent = '🐀 DUCT FUMIGATION';
+            t.textContent = '🐹 DUCT FUMIGATION';
             d.appendChild(t);
-            line(d, 'in the ducts', [rats ? `${rats} rat${rats > 1 ? 's' : ''}` : '',
+            line(d, 'in the ducts', [rats ? `${rats} dust hopper${rats > 1 ? 's' : ''}` : '',
                                      spiders ? `${spiders} spider${spiders > 1 ? 's' : ''}` : '']
                                      .filter(Boolean).join(', '), '#ffb020');
             if (!here) {

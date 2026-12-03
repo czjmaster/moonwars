@@ -315,7 +315,7 @@ const PortView = (() => {
     'The patrol boss changes course when his shields go down. Hit him early.',
     'A derelict out past the belt still has her hold sealed. Nobody came back.',
     'Somebody is paying in He-3 for bodies. Science post, they say.',
-    'Rats in the ducts again. Keep the rations stowed or they find them.',
+    'Hoppers in the ducts again. Keep the rations stowed or they find them.',
     'The Gate crews want ore, not money. Bring ore.',
     'An ion cannon will strip a shield in one go — if you can feed it the power.',
     'Two hands from the last crew that came through never made it home.',
@@ -658,7 +658,7 @@ const PortView = (() => {
       }
       const corp = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[m.race]) || {};
       const perk = (typeof CORP_PERK_TEXT !== 'undefined' && CORP_PERK_TEXT[m.race]) || 'Steady hand, no special training.';
-      const words = (m.isRobot && typeof Robots !== 'undefined') ? Robots.describe(m) : `${corp.label || m.race || ''}: ${perk}`;   // update257
+      const words = (m.isRobot && typeof Robots !== 'undefined') ? Robots.describe(m) : `${corp.fullName || corp.label || m.race || ''}: ${perk}`;   // update257; the full name since update293
       let y = b.y + 100, cur = '';
       const per = 62;
       const lines = [];

@@ -109,7 +109,7 @@ const CrewArt = (() => {
   function wantsFemale(rec) {
     if (rec?.female === true || rec?.female === false) return rec.female;
     const name = String(rec?.name ?? '').replace(/^"|"$/g, '').trim();
-    if (typeof CREW_WOMEN !== 'undefined' && CREW_WOMEN.has(name)) return true;
+    if (typeof crewWomanName === 'function' ? crewWomanName(name) : (typeof CREW_WOMEN !== 'undefined' && CREW_WOMEN.has(name))) return true;   // + the retired ones (update293)
     if (typeof CREW_NAMES !== 'undefined' && CREW_NAMES.includes(name)) return false;
     return null;
   }

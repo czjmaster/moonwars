@@ -287,7 +287,7 @@ const Patrol = (() => {
     S.inspectors = [];
     for (let i = 0; i < PATROL.INSPECTORS; i++) {
       const c = (typeof CrewMember !== 'undefined')
-        ? new CrewMember({ isPlayer: false, race: crewOf[i]?.race ?? 'terra', name: `Inspector ${['Hale', 'Ross', 'Keel'][i] ?? i + 1}` })
+        ? new CrewMember({ isPlayer: false, race: crewOf[i]?.race ?? 'terra', name: `Inspector ${['Brask', 'Ross', 'Keel'][i] ?? i + 1}` })
         : { isPlayer: false };
       c.x = entry.x + (i ? (entry.x > entry.room.cx ? -10 : 10) : 0); c.y = y;
       c.roomId = entry.room.id; c._waypoints = [];

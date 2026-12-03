@@ -21015,7 +21015,9 @@ section('257. A module holds three A SIDE, and a brawl is duels');
     ok(!!o2, 'the room has an oxygen record');
     const hp0 = { spider: spider.hp, rat: rat.hp };
     // update85: it is the DUCT's air a pest breathes, not the room's.
-    for (let i = 0; i < 400; i++) { o2.level = 0; o2.duct = 0; sh.pestTick(0.05); }
+    /* update293: a dust hopper holds AIR_SECONDS in its cheeks (30, was 12) — the run is that plus twenty. */
+    const N = Math.round((sb.RAT_TUNING.AIR_SECONDS + 20) / 0.05);
+    for (let i = 0; i < N; i++) { o2.level = 0; o2.duct = 0; sh.pestTick(0.05); }
     ok(o2.duct === 0, `the duct really is empty (${o2.duct})`);
     ok(spider.hp === hp0.spider && !spider.dead, `the spider is untouched (${spider.hp}/${hp0.spider})`);
     ok(rat.dead, `the rat suffocates in the duct (${rat.hp}/${hp0.rat})`);
@@ -22639,7 +22641,7 @@ section('266. The duct has its own air, and fire goes through it');
     ok(!!lock, 'the engine room has an airlock');
     let roomEmptyAt = null, ductEmptyAt = null, ratDeadAt = null, t = 0;
     let ductWhenRoomEmpty = null;
-    for (let i = 0; i < 600 && !(ratDeadAt != null); i++) {
+    for (let i = 0; i < 600 + Math.round(sb.RAT_TUNING.AIR_SECONDS / 0.05) && !(ratDeadAt != null); i++) {   // + its cheeks (update293)
       lock.mode = 'open';               // the player's click: the panel cycles open
       sh.update(0.05); t += 0.05;
       if (roomEmptyAt == null && ro.level <= OXYGEN.ROOM_EMPTY) { roomEmptyAt = t; ductWhenRoomEmpty = ro.duct; }
@@ -22772,7 +22774,7 @@ section('266. The duct has its own air, and fire goes through it');
     for (let i = 0; i < 60; i++) { ro.level = 0; ro.duct = 0; sh.pestTick(0.05); }
     ok(rat.hp < rat.maxHp, 'then its breath runs out and it starts to die');
     ro.level = 1; ro.duct = 1;
-    for (let i = 0; i < 100; i++) sh.pestTick(0.05);
+    for (let i = 0; i < 100 + Math.ceil(RT.AIR_SECONDS / sb.SUIT_AIR.REFILL_PER_SEC / 0.05); i++) sh.pestTick(0.05);   // cheeks to fill (update293)
     ok(rat.air === RT.AIR_SECONDS, 'and with air back, it gets its breath back');
     // It breathes the DUCT: an empty room under a full duct costs it nothing.
     for (let i = 0; i < 400; i++) { ro.level = 0; ro.duct = 1; sh.pestTick(0.05); }
@@ -24501,7 +24503,7 @@ section('272. The vent network: one open lock drains the ship; lifts run on spar
     const rat = sh.addPest(new Pest({ kind: 'rat', roomId: 'r_engines', x: sh.getRoomById('r_engines').cx, level: 3 }));
     rat._moveT = 1e9;
     let t = 0;
-    while (!rat.dead && t < 40) { run(0.5); t += 0.5; }
+    while (!rat.dead && t < 40 + sb.RAT_TUNING.AIR_SECONDS) { run(0.5); t += 0.5; }   // + the air in its cheeks (update293)
     ok(rat.dead, `a rat over an open airlock suffocates (${t}s)`);
     const far = sh.addPest(new Pest({ kind: 'rat', roomId: 'r_crew3', x: sh.getRoomById('r_crew3').cx, level: 3 }));
     far._moveT = 1e9;
@@ -50326,10 +50328,96 @@ section('481. update292 (jj 3.12 11:06): GPT\'s art — the fighter\'s plating (
   const FI = read('js/fighters.js');
   ok(/roof: s\.floor - NICHE\.floor \* G\.ky/.test(FI), 'climbing in, he rides up into the niche');
   ok(/ctx\.fillRect\(\.\.\.R\(NICHE\.u0, NICHE\.u1, NICHE\.floor, B\.ROOF \+ 0\.4\)\);/.test(FI), 'the plates drawn in code have the niche too');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.292), 'version 0.292');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.292), 'version 0.292 or later');
 })();
 
 // ============================================================
+section('482. update293 (jj 3.12 12:11–13:24): the DUST HOPPER in the rat\'s place — the book\'s animal, grey, a hamster\'s head, long hind legs; it sits up, it hops half a module at a go, its cheeks hold air (30 s, puffed in a dry duct); the book\'s names out of the hat; the four corporations by their full names —');
+// ============================================================
+(function testUpdate293() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, Pest, PEST_DEFS, RAT_TUNING, CORP_DEFS, CREW_NAMES, CREW_WOMEN } = sb;
+  /* THE ANIMAL */
+  ok(PEST_DEFS.rat.label === 'Dust Hopper', `the rat's key is a Dust Hopper (${PEST_DEFS.rat.label})`);
+  ok([1, 2, 3].every(l => /Dust Hopper/.test(RAT_TUNING.LEVELS[l].label) && !/rat/i.test(RAT_TUNING.LEVELS[l].label)),
+     `young, grown and adult are hoppers (${[1, 2, 3].map(l => RAT_TUNING.LEVELS[l].label).join(', ')})`);
+  ok(new Pest({ kind: 'rat' }).label === 'Young Dust Hopper', 'a new one is a young hopper');
+  const gameSrc = read('js/game.js'), mapSrc = read('js/map.js');
+  ok(!/moon rat|Moon rats/i.test(gameSrc.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'no moon rat left in what the game says');
+  ok(/title: 'A Cat for the Ducts'/.test(mapSrc) && /lost its whole grain load to dust hoppers/.test(mapSrc), 'the cat seller\'s story is about hoppers');
+  /* ITS CHEEKS */
+  ok(RAT_TUNING.AIR_SECONDS === 30, `air in its cheeks: ${RAT_TUNING.AIR_SECONDS} s (a rat held 12)`);
+  quiet(() => {
+    const sh = new Ship('frigate', true, 0, 0);
+    const room = sh.rooms[0], o2 = sh.oxygen.getRoom(room.id);
+    const h = sh.addPest(new Pest({ kind: 'rat', roomId: room.id, x: room.cx, level: 3 }));
+    h._moveT = 1e9;
+    ok(!h._puff, 'in a full duct its cheeks are flat');
+    for (let i = 0; i < 400; i++) { o2.level = 0; o2.duct = 0; sh.pestTick(0.05); }
+    ok(!h.dead && h.hp === h.maxHp, `twenty seconds in a dry duct and it is unhurt (${h.hp}/${h.maxHp})`);
+    ok(h._puff === true && /\+puff$/.test(h._animKey), `living on its cheeks, drawn with them blown up (${h._animKey})`);
+    o2.level = 1; o2.duct = 1; sh.pestTick(0.05);
+    ok(h._puff === false && !/puff/.test(h._animKey), 'air back: the cheeks go down');
+    for (let i = 0; i < 1200 && !h.dead; i++) { o2.level = 0; o2.duct = 0; sh.pestTick(0.05); }
+    ok(h.dead, 'but dry long enough, the cheeks run out too');
+  });
+  /* IT HOPS */
+  quiet(() => {
+    const sh = new Ship('frigate', true, 0, 0);
+    const room = sh.rooms.reduce((a, r) => (r.w > a.w ? r : a), sh.rooms[0]);
+    const H = RAT_TUNING.HOP, E = Pest.EDGE;
+    const h = sh.addPest(new Pest({ kind: 'rat', roomId: room.id, x: room.x + E, level: 1 }));
+    h._moveT = 1e9; h._tx = room.x + room.w - E; h._via = null;
+    const xs = [], lifts = [];
+    let rests = 0, flights = 0, maxJump = 0, lastX = h.x, jumpFrom = h.x;
+    for (let i = 0; i < 400 && h._tx != null; i++) {
+      sh.pestTick(0.02);
+      xs.push(h.x); lifts.push(h.hopLift);
+      if (h._hop) { flights++; } else if (h._tx != null) { rests++; }
+      if (h.x === lastX && h.x !== jumpFrom) { maxJump = Math.max(maxJump, Math.abs(h.x - jumpFrom)); jumpFrom = h.x; }
+      lastX = h.x;
+    }
+    ok(h._tx == null && Math.abs(h.x - (room.x + room.w - E)) < 0.01, `it gets there (${h.x.toFixed(1)})`);
+    ok(rests > 0 && flights > 0, `in jumps and rests, not a scurry (${flights} ticks in the air, ${rests} sitting)`);
+    ok(maxJump > 0 && maxJump <= H.DIST + 0.01, `no jump longer than ${H.DIST} px — half a module (${maxJump.toFixed(1)})`);
+    ok(Math.max(...lifts) > 0 && Math.max(...lifts) <= H.HEIGHT * h.scale + 0.01, `off the duct floor mid-jump, within the duct (${Math.max(...lifts).toFixed(2)} px)`);
+    ok(h.hopLift === 0, 'and on the floor when it has arrived');
+    /* a new way to go drops a half-done jump */
+    h._hop = { t: 0.1, dur: 0.4, x0: 0, x1: 999 }; h._tx = null; h._moveT = 0;
+    sh.pestTick(0.02);
+    ok(!h._hop || h._hop.x0 !== 0, 'a new target never inherits an old jump');
+  });
+  /* THE ANIMATION'S KEY */
+  quiet(() => {
+    const p = new Pest({ kind: 'rat' });
+    p._setAnim('idle'); const k0 = p._animKey;
+    ok(p.setPuff(true) === true && p._animKey === 'idle+puff' && k0 === 'idle', 'cheeks up is another look of the same state');
+    ok(p.setPuff(true) === false, 'and asking twice changes nothing');
+    const s = new Pest({ kind: 'spider' });
+    ok(s.setPuff(true) === false && !s._puff, 'a spider has no cheeks');
+  });
+  /* THE BOOK'S NAMES */
+  const book = ['Orion', 'Lyra', 'Mira', 'Kael', 'Hale'];
+  ok(book.every(n => !CREW_NAMES.includes(n)), 'Orion, Lyra, Mira, Kael and Hale are not drawn for a crewman');
+  ok(CREW_NAMES.length === 96 && new Set(CREW_NAMES).size === 96, `the hat still holds 96 names, all different (${CREW_NAMES.length})`);
+  ok(['Ronan', 'Lumi', 'Maren', 'Holt', 'Kestrel'].every(n => CREW_NAMES.includes(n)), 'five new ones in their place');
+  ok(CREW_WOMEN.has('Lumi') && CREW_WOMEN.has('Maren') && !CREW_WOMEN.has('Lyra') && sb.RETIRED_WOMEN.has('Lyra') && sb.RETIRED_WOMEN.has('Mira'), 'Lumi and Maren in the pool\'s women; Lyra and Mira retired');
+  ok(sb.crewPron({ name: 'Lyra' }).he === 'she' && sb.crewPron({ name: 'Maren' }).he === 'she' && sb.crewPron({ name: 'Kestrel' }).he === 'he', 'an old save\'s Lyra is still "her"');
+  const src = ['js/patrol.js', 'js/base.js', 'js/prisonview.js', 'js/save.js'].map(read).join('\n');
+  ok(!/Inspector \$\{\['Hale'|'Vic Hale'|'Inspector Mira Solt'|'Mira Quell'/.test(src), 'no Hale or Mira among inspectors, convicts, passengers or pirates');
+  /* THE CORPORATIONS */
+  ok(CORP_DEFS.terra.fullName === 'Terra Corporation' && CORP_DEFS.aquarius.fullName === 'Aquarius'
+     && CORP_DEFS.phoenix.fullName === 'Phoenix Dynamics' && CORP_DEFS.pegasus.fullName === 'Pegasus Air', 'the four by their full names');
+  ok(/shields/.test(CORP_DEFS.pegasus.trade) && /oxygen/.test(CORP_DEFS.pegasus.trade), 'Pegasus: air and the shields too');
+  ok(CORP_DEFS.phoenix.color === '#ff5544', 'Phoenix stays red');
+  ok(CORP_DEFS.terra.label === 'Terra' && CORP_DEFS.pegasus.label === 'Pegasus', 'the short label every strip is sized for is unchanged');
+  ok(/corp\.fullName \|\| corp\.label/.test(read('js/portview.js')), 'the hiring booth says the full name');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.293), 'version 0.293');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

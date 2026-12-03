@@ -49,9 +49,9 @@ const EVENTS = [
   },
   {
     id: 'ratter_for_sale',
-    title: 'The Ratter',
+    title: 'A Cat for the Ducts',
     text: 'A dock hand at the transfer post has a crate with air holes and a '
-        + 'story about a freighter that lost its whole grain load to vermin. '
+        + 'story about a freighter that lost its whole grain load to dust hoppers. '
         + '"She earns her rations," he says. "Twice over."',
     speaker: { seed: 0x5a17, role: 'DOCK HAND', colour: '#8a7a52' },
     choices: [

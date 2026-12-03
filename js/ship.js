@@ -5250,7 +5250,7 @@ class Ship {
       case 'oxygen': {
         const per = OXYGEN.PER_POWER / OXYGEN.BREATHING;
         row(`1 powered level = air for ${per} people`, pw > 0);
-        row('A cat breathes half a man, a rat a quarter, a spider nothing', true);
+        row('A cat breathes half a man, a dust hopper a quarter, a spider nothing', true);
         const mouths = this.crew.filter(c => c && !c.dead && !c.dying && !c.frozen && c.inRoom !== false).length;
         row(`Now: air for ${pw * per} — ${mouths} aboard`, pw * per >= mouths);
         break;
@@ -6287,6 +6287,7 @@ class Ship {
       /* Thinner than ROOM_EMPTY is no air (update90) — the vent network
          empties a duct ever more slowly and would never quite reach 0. */
       const dry = ro && ro.duct <= OXYGEN.ROOM_EMPTY;
+      p.setPuff?.(!!dry);                  // a hopper living on the air in its cheeks shows it (update293)
       if (ro && !dry && typeof SUIT_AIR !== 'undefined') {
         p.air = Math.min(T.AIR_SECONDS, (p.air ?? T.AIR_SECONDS) + SUIT_AIR.REFILL_PER_SEC * dt);
       } else if (dry && (p.air = Math.max(0, (p.air ?? T.AIR_SECONDS) - dt)) <= 0 &&
@@ -6497,6 +6498,7 @@ class Ship {
       return;
     }
     if (p._tx == null) {
+      p._hop = null;                       // a new way to go: no half-finished jump comes with it (update293)
       p._moveT -= dt;
       if (p._moveT <= 0) {
         p._moveT = Utils.randFloat(PEST_TUNING.MOVE_MIN, PEST_TUNING.MOVE_MAX);
@@ -6520,11 +6522,32 @@ class Ship {
       }
     }
 
-    const step = p.def.speed * dt;
     const d = p._tx - p.x;
     p._facing = d >= 0 ? 1 : -1;
-    p._setAnim('walk');
-    if (Math.abs(d) > step) { p.x += Math.sign(d) * step; return; }
+    if (p.isRat) {
+      /* A DUST HOPPER JUMPS (update293, jj 3.12: half a module a jump). It sits crouched between jumps, then flies
+         up to HOP.DIST px in one go — the same ground covered as the old scurry, in bursts. */
+      const H = RAT_TUNING.HOP;
+      if (!p._hop) {
+        p._hopRest = (p._hopRest ?? 0) - dt;
+        p._setAnim('crouch');
+        if (p._hopRest > 0) return;
+        const dist = Math.min(H.DIST, Math.abs(d));
+        p._hop = { t: 0, dur: Math.max(0.12, dist / H.SPEED), x0: p.x, x1: p.x + Math.sign(d) * dist };
+      }
+      const hop = p._hop;
+      hop.t += dt;
+      p._setAnim('leap');
+      p.x = hop.x0 + (hop.x1 - hop.x0) * Utils.clamp(hop.t / hop.dur, 0, 1);
+      if (hop.t < hop.dur) return;
+      p._hop = null;
+      p._hopRest = Utils.randFloat(H.REST_MIN, H.REST_MAX);
+      if (Math.abs(p._tx - p.x) > 0.5) { p._setAnim('crouch'); return; }
+    } else {
+      const step = p.def.speed * dt;
+      p._setAnim('walk');
+      if (Math.abs(d) > step) { p.x += Math.sign(d) * step; return; }
+    }
     p.x = p._tx;
     p._tx = null;
     if (p._via != null) {
@@ -6595,7 +6618,7 @@ class Ship {
       if (rat._starveT >= T.STARVE_EVERY) {
         rat._starveT = 0;
         if (rat.takeDamage(1, 'starvation')) {
-          this._pestDied(rat, 'A rat starved to death in the ducts.');
+          this._pestDied(rat, 'A dust hopper starved to death in the ducts.');
           return true;
         }
       }

@@ -85,11 +85,11 @@ const PrisonView = (() => {
                 '"Leave him with me for an hour. You will get your map."',
                 '"There are things on this map nobody charts. I know where."'];
   const TALK = ['"Two transports came in frozen this week. One woke on the way. Keep your power up."',
-                '"The mess cat caught three this shift. The mice are winning anyway."',
+                '"The mess cat caught three hoppers this shift. The hoppers are winning anyway."',
                 '"A courier cut his slab power to save a gun. The man he carried is on the board now."',
                 '"Block C is full. Whoever you bring, he gets a field and a bunk and no view."'];
   const STAFF = '#5f7392', GUARD = '#38506e', WARDEN = '#b08a3a', INMATE = '#e07020';
-  const INMATES = ['Dag Morrow', 'Vic Hale', 'Sel Brandt', 'Oona Pike', 'Rask Vole', 'Bo Linde', 'Juno Teague', 'Kerr Duval', 'Tor Hallam', 'Ines Coyle'];
+  const INMATES = ['Dag Morrow', 'Vic Halden', 'Sel Brandt', 'Oona Pike', 'Rask Vole', 'Bo Linde', 'Juno Teague', 'Kerr Duval', 'Tor Hallam', 'Ines Coyle'];
 
   let _p = null, _ship = null, _opts = {}, _t = 0, _zones = [], _sel = null, _hot = null;
   let _block = null, _ours = null, _anims = new Map(), _lastT = null;
@@ -300,10 +300,10 @@ const PrisonView = (() => {
       cx = hole - 6 + (r.x + 16 - hole + 6) * q; cdir = q < 1 ? -1 : 1; cstate = q < 1 ? 'walk' : 'idle'; carry = h.lucky && q < 0.25;
     }
     F(hole + 2, floor - 5, 6, 5, '#05060a');
-    if ((t % 5) < 3) { F(hole + 2, floor - 4, 3, 3, '#8a7a6a'); F(hole + 2, floor - 3, 1, 1, '#ff6a6a'); }   // the one that never gets caught
+    if ((t % 5) < 3) { F(hole + 2, floor - 4, 3, 3, '#9b9ea3'); F(hole + 2, floor - 3, 1, 1, '#0d0e12'); }   // the one that never gets caught — a dust hopper since update293, its big dark eye
     if (mouse && typeof Animation !== 'undefined') {
       const key = h.phase === 'watch' ? 'mouseIdle' : 'mouseRun';
-      let a = _anims.get(key); if (!a) { a = Animation.ratAnim(h.phase === 'watch' ? 'idle' : 'walk', '#8a7a6a'); _anims.set(key, a); }
+      let a = _anims.get(key); if (!a) { a = Animation.ratAnim(h.phase === 'watch' ? 'idle' : 'walk', '#9b9ea3'); _anims.set(key, a); }
       a.update(dt);
       const s2 = 0.6; ctx.save(); if (mdir < 0) { ctx.scale(-1, 1); ctx.translate(-mx * 2, 0); } a.draw(ctx, mx, floor - 8 * s2, 32 * s2, 32 * s2); ctx.restore();
     }
@@ -312,7 +312,7 @@ const PrisonView = (() => {
       let a = _anims.get(key); if (!a) { a = Animation.catAnim(cstate, '#3a3a42'); _anims.set(key, a); }
       a.update(dt * (cstate === 'walk' ? 1.6 : 1));
       ctx.save(); if (cdir < 0) { ctx.scale(-1, 1); ctx.translate(-cx * 2, 0); } a.draw(ctx, cx, wy(r), 32, 32); ctx.restore();
-      if (carry) F(cx - 9, floor - 7, 3, 2, '#8a7a6a');
+      if (carry) F(cx - 9, floor - 7, 3, 2, '#9b9ea3');
     }
   }
 

@@ -108,7 +108,7 @@ const Save = (() => {
   }
   const PIRATE_NAMES = [
     'Rask Vole', 'Odile Crane', 'Bern Halloway', 'Sable Nix', 'Corvin Dax',
-    'Mira Quell', 'Tobin Skarr', 'Yara Voss', 'Elan Ruck', 'Petra Ashe',
+    'Nira Quell', 'Tobin Skarr', 'Yara Voss', 'Elan Ruck', 'Petra Ashe',
   ];
 
   /** What a name on the list is worth, from his level and nothing else.

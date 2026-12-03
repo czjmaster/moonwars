@@ -47,8 +47,10 @@
    ginger wins in five and comes out badly hurt. A spider from a deep
    wreck (tough 3) is still more than any cat should take on alone. */
 const PEST_DEFS = {
+  /* `rat` IS THE DUST HOPPER (update293, jj 3.12: „co do szczurów … zmień je na hoppera"). The key stays, so every
+     save with a `rat` in its ducts loads one; only the animal changed — the book's, bred by Aquarius to eat biofilm. */
   rat: {
-    label: 'Moon Rat', color: '#b3a189',
+    label: 'Dust Hopper', color: '#9b9ea3',
     hp: 18, hpPerTough: 0,
     speed: 22,                    // px/s along the duct
   },
@@ -80,14 +82,21 @@ const PEST_DEFS = {
 const RAT_TUNING = {
   /** Hit points and drawn size, by level. */
   LEVELS: {
-    1: { hp: 10, scale: 0.7,  label: 'Young Moon Rat' },
-    2: { hp: 18, scale: 0.85, label: 'Moon Rat' },
-    3: { hp: 28, scale: 1.0,  label: 'Adult Moon Rat' },
+    1: { hp: 10, scale: 0.7,  label: 'Young Dust Hopper' },
+    2: { hp: 18, scale: 0.85, label: 'Dust Hopper' },
+    3: { hp: 28, scale: 1.0,  label: 'Adult Dust Hopper' },
   },
   /** Seconds of breath once its air is gone — a normal suit's worth
    *  (update86b, the player's pick): cutting the air kills the rats AND
    *  hurts the crew, unless somebody patches them up afterwards. */
-  AIR_SECONDS: 12,
+  /* AIR IN ITS CHEEKS (update293, jj 3.12: „hoppery mają policzki z powietrzem … mogą przetrzymywać gromadzić
+     powietrze"). Was 12, a suit's worth, when it was a rat; a hopper fills its cheeks and lasts far longer, so
+     venting a deck costs the crew more before the ducts are clear. Drawn: puffed cheeks in a dry duct. */
+  AIR_SECONDS: 30,
+  /* IT HOPS (update293, the book: „przeskoczył prawie osiem metrów"; jj: about half a module a jump). A jump
+     covers up to DIST px at SPEED px/s, rising HEIGHT px at its top; it sits REST_MIN..REST_MAX s between jumps.
+     Its average pace stays near the old scurry (22 px/s). */
+  HOP: { DIST: 50, SPEED: 115, HEIGHT: 5, REST_MIN: 1.2, REST_MAX: 2.0 },
   /** Fullness lost per second: 100 → 0 in twenty minutes. */
   HUNGER_PER_SEC: 1 / 12,
   /** It goes looking for food below this. */
@@ -209,6 +218,10 @@ class Pest {
     this._biteBackT = 0;
     this._facing  = 1;
     this._animState = null;
+    this._animKey = null;
+    this._puff    = false;    // a hopper's cheeks full of held air (update293)
+    this._hop     = null;     // { t, dur, x0, x1 } — a jump under way (update293)
+    this._hopRest = 0;
     this.anim     = null;
     this._setAnim('idle');
   }
@@ -272,6 +285,7 @@ class Pest {
     this.dormant  = false;
     this.revealed = true;
     this._animState = null;
+    this._animKey = null;
     return true;
   }
 
@@ -289,12 +303,30 @@ class Pest {
   // ── Drawing ──────────────────────────────────────────────
 
   _setAnim(state) {
-    if (this._animState === state && this.anim) return;
+    /* A hopper's cheeks are part of its look (update293): the same state with the cheeks blown up is another
+       animation, so the key is the state AND the puff. */
+    const key = state + (this.isRat && this._puff ? '+puff' : '');
+    if (this._animKey === key && this.anim) return;
     this._animState = state;
+    this._animKey = key;
     if (typeof Animation === 'undefined') return;
     this.anim = this.isSpider
       ? Animation.spiderAnim?.(state, this.color)
-      : Animation.ratAnim?.(state, this.color);
+      : Animation.ratAnim?.(state, this.color, !!this._puff);
+  }
+  /** Cheeks blown up or not (update293): set by the duct's air, redraws only on a change. */
+  setPuff(on) {
+    on = !!on && this.isRat;
+    if (on === !!this._puff) return false;
+    this._puff = on;
+    this._setAnim(this._animState || 'idle');
+    return true;
+  }
+  /** How high off the duct floor it is this moment, mid-jump (update293); 0 on the ground. */
+  get hopLift() {
+    const h = this._hop;
+    if (!h || this._tx == null || !this.isRat) return 0;
+    return Math.sin(Math.PI * Utils.clamp(h.t / (h.dur || 1), 0, 1)) * RAT_TUNING.HOP.HEIGHT * this.scale;
   }
 
   /** The sprite's feet sit this far below the point `anim.draw` is
@@ -374,6 +406,7 @@ class Pest {
     // A smaller body stands on the same duct floor (update86).
     const s = this.scale;
     if (s !== 1 && !p) y = floor - Pest.FEET * s;
+    if (!p) y -= this.hopLift;            // in the air, mid-jump (update293)
     ctx.save();
     if (this._facing === -1) {
       ctx.scale(-1, 1);
