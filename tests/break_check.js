@@ -20059,6 +20059,17 @@ const BREAKS = [
     from: "    const col = done ? '#ffffff' : ours ? '#1aff8c' : '#ff4a5a';", to: "    const col = '#ffd700';" },
   { name: "#291d no bar while worked", file: F('ship.js'),
     from: "    if (this.hackT > 0 || this._hackDoneT > 0) this._drawHackBar(ctx, h);", to: "" },
+  /* ── update292: GPT's art, the robot's niche ── */
+  { name: "#292 the socket back on the bulkhead", file: F('fighters.js'),
+    from: "  const SOCKET = (NICHE.u0 + NICHE.u1) / 2;", to: "  const SOCKET = (SPANS.parts[3][0] + SPANS.parts[3][1]) / 2;" },
+  { name: "#292 the robot standing on her roof", file: F('fighters.js'),
+    from: "      const feet = onSocket ? Y(NICHE.floor) : Y(B.FLOOR + 1);", to: "      const feet = onSocket ? Y(B.ROOF - 4) : Y(B.FLOOR + 1);" },
+  { name: "#292 the robot too big for the niche", file: F('fighters.js'),
+    from: "      const k = Math.min(0.5 * s, (B.ROOF + 1.6 - NICHE.floor) * ky / tall);", to: "      const k = 0.5 * s;" },
+  { name: "#292 he climbs onto her roof", file: F('fighters.js'),
+    from: "roof: s.floor - NICHE.floor * G.ky };", to: "roof: s.floor - FIGHTER.BODY.ROOF * G.ky };" },
+  { name: "#292 no niche in the drawn plates", file: F('fighters.js'),
+    from: "    ctx.fillStyle = enemy ? '#0d0f13' : '#2a3038'; ctx.fillRect(...R(NICHE.u0, NICHE.u1, NICHE.floor, B.ROOF + 0.4));\n", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

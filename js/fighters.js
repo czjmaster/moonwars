@@ -119,7 +119,12 @@ const Fighters = (() => {
     });
     return { mods: out, parts };
   })();
-  const SOCKET = (SPANS.parts[3][0] + SPANS.parts[3][1]) / 2;     // the droid's socket: the bulkhead behind the cockpit
+  /* HER ROBOT'S NICHE (update292, jj 3.12: „myśliwiec ma wnękę na robota — dopasuj, on tam powinien siedzieć, a w razie
+     naprawy zjeżdża do modułów i naprawia, jak trzeba"): GPT's plating (v32) has a recess in her roof over her gun room,
+     measured on the sheet — u 77…87.5, its floor at v 26.9 (her roof is at 32). The droid's socket is its middle: he sits
+     there, his head over her roof line, and runs down his rail to a broken module from it. */
+  const NICHE = { u0: 77, u1: 87.5, floor: 26.9 };
+  const SOCKET = (NICHE.u0 + NICHE.u1) / 2;                        // the droid's socket: the niche in her roof
   const modMid = (i) => (SPANS.mods[i][0] + SPANS.mods[i][1]) / 2;
 
   /* update256: THE BAY'S TIER AND HER MARK. A hangar is two pips a tier (like the shields); her Mk is bought at a
@@ -256,7 +261,7 @@ const Fighters = (() => {
     const s = onPlatform(ship, G, f.lift), tail = s.x - s.face * FIGHTER.LEN * G.kx / 2;
     const x = tail + s.face * SOCKET * G.kx;
     const floor = ship.floorWalkY ? ship.floorWalkY(room.floor, room.cy) : room.cy;
-    return { x: Math.max(room.x + 6, Math.min(room.x + room.w - 6, x)), floor, roof: s.floor - FIGHTER.BODY.ROOF * G.ky };
+    return { x: Math.max(room.x + 6, Math.min(room.x + room.w - 6, x)), floor, roof: s.floor - NICHE.floor * G.ky };   // up into the niche (update292)
   }
   /** THE ROBOT'S WAY IN AND OUT (update291, jj 3.12: „robot i załogant wychodzą oddzielnie z myśliwca — teraz wyszli na
    *  raz"): his own turn, after the man — he walks under her hatch, it opens, he rides up into it; out, the other way:
@@ -1270,7 +1275,9 @@ const Fighters = (() => {
          enemy ? 'rgba(120,80,20,0.7)' : 'rgba(30,70,110,0.62)');
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(X(ha + 7 + sl), Y(B.TOP - 1)); ctx.lineTo(X(hb - 7 + sl), Y(B.TOP - 1)); ctx.stroke();
     /* the droid's hatch on her roof, behind the canopy */
-    ctx.fillStyle = seam; ctx.fillRect(...R(SOCKET - 3.5, SOCKET + 3.5, B.ROOF - 0.8, B.ROOF + 0.4));
+    /* the niche in her roof, as on GPT's plating (update292): a dark recess down to its floor */
+    ctx.fillStyle = enemy ? '#0d0f13' : '#2a3038'; ctx.fillRect(...R(NICHE.u0, NICHE.u1, NICHE.floor, B.ROOF + 0.4));
+    ctx.fillStyle = seam; ctx.fillRect(...R(NICHE.u0, NICHE.u1, NICHE.floor - 0.4, NICHE.floor + 0.3));
     void hullC; void kx; void ky;
     ctx.restore();
   }
@@ -1300,8 +1307,11 @@ const Fighters = (() => {
     const B = FIGHTER.BODY, onSocket = Math.abs(D.u - SOCKET) < 0.5, dead = D.hp <= 0;
     const s = Math.min(kx, ky);
     if (D.bot && typeof Robots !== 'undefined' && Robots.drawAt) {      // our robot, small, in her socket or on her rail (update291)
-      const k = 0.5 * s;
-      const feet = onSocket ? Y(B.ROOF - 4) : Y(B.FLOOR + 1);
+      /* in the niche: sized so his head just clears her roof (the niche 4.9 u deep, he stands 6.5 u); on the rail: the
+         same robot, on the module's floor (update292) */
+      const tall = Robots.heightOf ? Robots.heightOf(D.bot) : 20;
+      const k = Math.min(0.5 * s, (B.ROOF + 1.6 - NICHE.floor) * ky / tall);
+      const feet = onSocket ? Y(NICHE.floor) : Y(B.FLOOR + 1);
       Robots.drawAt(ctx, D.bot, X(D.u), feet, k, face);
       if (!onSocket && D.working) {
         const now = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
@@ -1309,7 +1319,7 @@ const Fighters = (() => {
       }
       return;
     }
-    const hx = X(D.u), hy = onSocket ? Y(B.ROOF + 2.4) : Y(B.CEIL - 9);
+    const hx = X(D.u), hy = onSocket ? Y(NICHE.floor + 3.2) : Y(B.CEIL - 9);          // in the niche, his head over the roof line (update292)
     ctx.save();
     if (!onSocket) {                                                  // the body hanging from the rail, and the arm
       ctx.fillStyle = dead ? '#3a3a3a' : '#6f7782';
@@ -1363,7 +1373,7 @@ const Fighters = (() => {
     }
     const H = f.hatch ?? 0;
     if (H > 0.01) {
-      const hx = X(SOCKET), hy = Y(B.ROOF);
+      const hx = X(SOCKET), hy = Y(NICHE.floor);
       ctx.translate(hx - face * 3.5 * kx, hy); ctx.rotate(-face * H * 1.6);
       ctx.fillStyle = '#4f5762'; ctx.fillRect(face > 0 ? 0 : -7 * kx, -1.2 * ky, 7 * kx, 1.2 * ky);
     }
@@ -1469,7 +1479,7 @@ const Fighters = (() => {
 
   return { of, hangars, refusal, fireEvery, geom, platformY, update, step, settle, drawInRoom, drawBelow, drawAir, drawFighter, status,
            shootDown, modRects, airRects, target, targetAt, targetLive, aimFor, track, receiveHit, hitModule, dodge, crewAway,
-           board, disembark, climbOut, cockpitSpot, refit, levelOf, SPANS, SOCKET,
+           board, disembark, climbOut, cockpitSpot, refit, levelOf, SPANS, SOCKET, NICHE,
            tierOf, markOf, poweredTier, setMark, isLost, restore, saveOf, order, buttons, buttonAt, boardAt, away, abandon, idle,
            liftWhy, launchWhy, AUTO, aboard, iconAct, boardWhy,
            eject, airAt, catchUp, homeAll, coverStep, overHer, drawCharge, drawSkin, socketSpot, CRASH, ROOF_BOX };

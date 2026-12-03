@@ -46667,7 +46667,7 @@ section('438. jj 22.11 (252): the fighter of mini modules — ENG · O₂ · WPN
        'each 24 u wide (the cockpit a little more), a 3 u bulkhead with a way through before each');
     const P = { x0: 32, x1: 198, floor: 38 };
     ok(FIGHTER.LEN <= P.x1 - P.x0 && S.mods[3][1] < FIGHTER.LEN && FIGHTER.H <= P.floor, `she fits her platform (${FIGHTER.LEN} u of ${P.x1 - P.x0}) and the hangar's height (${FIGHTER.H} u of ${P.floor})`);
-    ok(Fighters.SOCKET > S.mods[2][1] && Fighters.SOCKET < S.mods[3][0], 'the droid\'s socket: the bulkhead right behind the cockpit');
+    ok(Fighters.SOCKET > S.mods[2][0] && Fighters.SOCKET < S.mods[3][0], 'the droid\'s socket: behind the cockpit (update292: the niche in her roof, over her gun room)');
     const R = Fighters.modRects(500, 300, 1, 1, 1), L = Fighters.modRects(500, 300, 1, 1, -1);
     ok(R[3].cx > R[0].cx && L[3].cx < L[0].cx && Math.abs((R[3].cx - 500) + (L[3].cx - 500)) < 1e-6, 'facing right her cockpit is at the right; theirs, facing left, mirrored');
     ok(R.every(r => Math.abs(r.h - 23) < 1e-6), 'every module 23 u tall');
@@ -49191,7 +49191,7 @@ section('472. jj 2.12 (286): the pixel effects — hull hits (laser, ion, warhea
   ok(!!PixFX && typeof PixFX.drawAt === 'function' && typeof PixFX.spawn === 'function', 'PixFX is loaded');
   ok(NAMES.every(n => PixFX.SHEETS[n]), 'a sheet for every effect: ' + NAMES.join(', '));
   const man = JSON.parse(read('art/manifest.json'));
-  ok(man.version === 'update286', 'the art\'s version is bumped (update286)');
+  ok(+String(man.version).replace('update', '') >= 286, 'the art\'s version is bumped (update286 or later)');
   NAMES.forEach(n => {
     const s = PixFX.SHEETS[n], file = path.join(__dirname, '..', 'art', 'fx_' + n + '.png');
     ok(man.sprites.includes('fx_' + n) && fs.existsSync(file), `fx_${n}.png is there and listed`);
@@ -50039,7 +50039,7 @@ section('477. update291 (jj 3.12 9:20, part 1): robots — no bites, no air or f
     ok(/drawStatIcon\(ctx, k, LX \+ 18, ly - 9, 10, tc\);/.test(RN) && /\{sumer:\$\{wall - 1\} Sumerian\} columns · \{egypt:/.test(RN), 'his file: each attribute with its icon; the columns with theirs');
   }
 
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.291), 'version 0.291');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.291), 'version 0.291 or later');
 })();
 
 // ============================================================
@@ -50275,6 +50275,58 @@ section('480. update291 (jj 3.12 9:20, part 4): one sky over the port — the ap
     ok(lit.length >= 3, `ours hacking: green cells, half of five lit (${lit.length} green rects)`);
     ok(/if \(this\.hackT > 0 \|\| this\._hackDoneT > 0\) this\._drawHackBar\(ctx, h\);/.test(read('js/ship.js')), 'a door draws it while its lock is worked');
   });
+})();
+
+// ============================================================
+section('481. update292 (jj 3.12 11:06): GPT\'s art — the fighter\'s plating (v32) cut into ROOF_BOX, the robot\'s niche in her roof: he sits in it and runs down to a broken module; nine icons (v30, v31) in the set');
+// ============================================================
+(function testUpdate292() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Fighters, FIGHTER, Robots, Ship } = sb;
+  const ctx = initRenderer(sb);
+  const man = JSON.parse(read('art/manifest.json'));
+  const files = ['stat_maat', 'stat_egypt', 'stat_sumer', 'stat_intelligence', 'stat_leadership', 'stat_endurance', 'stat_robot', 'stat_fighter', 'stat_eject', 'fighter_roof', 'fighter_roof_enemy'];
+  ok(files.every(n => man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png'))), 'the eleven pictures are in art/ and listed');
+  ok(man.version === 'update292', `the art's version bumped (${man.version})`);
+  const png = (n) => { const b = fs.readFileSync(path.join(__dirname, '..', 'art', n + '.png')); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
+  ok(files.slice(0, 9).every(n => png(n).w === 128 && png(n).h === 128), 'the icons 128 px, like the v29 set');
+  const R = Fighters.ROOF_BOX, r = png('fighter_roof'), e = png('fighter_roof_enemy');
+  ok(Math.abs(r.w / r.h - (R.u1 - R.u0) / (R.v1 - R.v0)) < 0.05 && r.w === e.w && r.h === e.h, `her plating has ROOF_BOX's shape (${r.w}×${r.h})`);
+  /* THE NICHE */
+  const N = Fighters.NICHE;
+  ok(N && N.u0 === 77 && N.u1 === 87.5 && N.floor === 26.9 && Fighters.SOCKET === (N.u0 + N.u1) / 2, `the socket is the niche in her roof (u ${N?.u0}…${N?.u1}, floor ${N?.floor})`);
+  ok(Fighters.SOCKET > Fighters.SPANS.mods[2][0] && Fighters.SOCKET < Fighters.SPANS.mods[2][1], '…over her gun room');
+  /* he sits in it: his feet on its floor, his head just over her roof */
+  quiet(() => {
+    const bot = Robots.make('pegasus', 'repair');
+    let at = null;
+    const real = Robots.drawAt;
+    Robots.drawAt = function (c2, c, x, y, k) { at = { y, k }; };
+    try { Fighters.drawFighter(ctx, 200, 200, 1, 1, 1, null, 1, { f: { bot, droid: { u: Fighters.SOCKET, hp: 2 }, mods: [], canopy: 0 }, cover: 1 }); }
+    finally { Robots.drawAt = real; }
+    const top = at ? at.y - Robots.heightOf(bot) * at.k : null;
+    ok(at && Math.abs(at.y - (200 - N.floor)) < 0.01, `in the niche: his feet on its floor (${at?.y})`);
+    ok(top != null && top < 200 - FIGHTER.BODY.ROOF && top > 200 - FIGHTER.BODY.ROOF - 3, `his head just over her roof line (${top?.toFixed(1)} vs roof ${200 - FIGHTER.BODY.ROOF})`);
+  });
+  /* he goes down to a broken module and back */
+  quiet(() => {
+    const sh = new Ship('enemy_geb', true, 80, 120);
+    const hs = Fighters.hangars(sh)[0], f = Fighters.of(hs);
+    f.bot = Robots.make('terra', 'repair');
+    f.mods[0].hp = 0;
+    for (let i = 0; i < 400 && !f.droid.working; i++) Fighters.idle(0.05, sh);
+    ok(f.droid.working && Math.abs(f.droid.u - (Fighters.SPANS.mods[0][0] + Fighters.SPANS.mods[0][1]) / 2) < 1, `out of the niche, down to her broken engine (${f.droid.u.toFixed(1)})`);
+    for (let i = 0; i < 4000 && f.mods[0].hp < f.mods[0].max; i++) Fighters.idle(0.05, sh);
+    for (let i = 0; i < 400 && Math.abs(f.droid.u - Fighters.SOCKET) > 0.4; i++) Fighters.idle(0.05, sh);
+    ok(f.mods[0].hp >= f.mods[0].max && Math.abs(f.droid.u - Fighters.SOCKET) < 0.5, 'mended, back in his niche');
+  });
+  const FI = read('js/fighters.js');
+  ok(/roof: s\.floor - NICHE\.floor \* G\.ky/.test(FI), 'climbing in, he rides up into the niche');
+  ok(/ctx\.fillRect\(\.\.\.R\(NICHE\.u0, NICHE\.u1, NICHE\.floor, B\.ROOF \+ 0\.4\)\);/.test(FI), 'the plates drawn in code have the niche too');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.292), 'version 0.292');
 })();
 
 // ============================================================
