@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.293';
+const GAME_VERSION = '0.294';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -174,6 +174,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  than depend on the player editing HTML, load them ourselves. */
   const LATE_MODULES = [
     { name: 'Base',       src: 'js/base.js' },
+    /* update294 — the words of the world: mottos and Mei (a stale index.html has no line for it). */
+    { name: 'Lore',       src: 'js/lore.js' },
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -927,6 +929,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     let _cap0 = null;
     try { _cap0 = Base.giveStarterCaptain?.() ?? null; } catch (e) { console.warn('[Game] starter captain:', e); }
     UI.notify?.('A new game. The base is yours to build.', 'info');
+    /* MEI'S FIRST WORD (update294): over the mess the first time the base opens — the Moon Dust Café is there. */
+    try { if (typeof Lore !== 'undefined') Base.setMei?.(Lore.meiLine({ first: true })); } catch (e) { /* */ }
     if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist`
                          + ` (${(Commander.ATTRS ?? []).filter(k => Commander.attr(_cap0, k) > 0).map(k => `${k} ${Commander.attr(_cap0, k)}`).join(', ')}).`, 'good');
   }
@@ -4341,6 +4345,42 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return false;
   }
 
+  /* A MOTTO ON THE JUMP (update294, the plan's point 5): not on every one — a saying read every 1.8 s is wallpaper.
+     The first jump of a contract has one, then one every few jumps (JUMP_MOTTO: never two in a row, always by the
+     fourth), never the same twice running. */
+  const JUMP_MOTTO = { CHANCE: 0.3, MIN_GAP: 2, MAX_GAP: 4 };
+  let _mottoGap = JUMP_MOTTO.MAX_GAP, _mottoLast = null;
+  function _jumpMotto() {
+    if (typeof Lore === 'undefined') return null;
+    _mottoGap++;
+    if (_mottoGap < JUMP_MOTTO.MIN_GAP || (_mottoGap < JUMP_MOTTO.MAX_GAP && Math.random() >= JUMP_MOTTO.CHANCE)) return null;
+    const m = Lore.motto('jump', Math.random() * 1e9, _mottoLast);
+    if (!m) return null;
+    _mottoGap = 0; _mottoLast = m.id;
+    return m;
+  }
+  /* HOME AGAIN (update294): the trip back takes a lunar day, and Mei says what she sees. Called with the run's
+     tally closed and before the run record is thrown away — the hull, the hoppers and the commander still aboard. */
+  function _homeAgain(o = {}) {
+    try {
+      if (typeof Base === 'undefined') return;
+      Base.advanceClock?.(Base.LUNAR?.HOME ?? 1);
+      if (typeof Lore === 'undefined' || !Base.setMei) return;
+      const ck = Base.clock?.() ?? {}, T = (typeof RunTally !== 'undefined') ? RunTally.last?.() : null;
+      const sh = _playerShip;
+      const said = Lore.meiLine({
+        defeat: !!o.defeat,
+        lost: (T?.fallen?.length ?? 0),
+        hull: sh && sh.hullMax ? sh.hull / sh.hullMax : 1,
+        hoppers: o.defeat ? 0 : (sh?.pests ?? []).filter(p => p && p.isRat && p.alive).length,
+        karma: o.defeat ? 50 : (_commander?.karma ?? 50),
+        banked: o.banked ?? 0,
+        night: !!ck.night, toNight: ck.toNight,
+      }, Math.random() * 1e9, Base.meiSaid?.()?.text ?? null);
+      Base.setMei(said);
+    } catch (e) { console.warn('[Game] home again:', e); }
+  }
+
   function _travelTo(nodeId) {
     if (!_sectorMap) return;
     const wasPicking = _sectorMap.awaitingStartPick;
@@ -4389,8 +4429,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         if (af <= 0) UI.notify('The air tank is EMPTY — the O₂ module has nothing to make air from. Find a port!', 'alert');
         else if (af < TANKS.LOW) UI.notify(`Air tank low: ${Math.round(Tanks.litres(_playerShip, 'air'))} L left`, 'warn');
       }
-      // The jump, filmed (update118) — the outcome below happens at once.
-      if (typeof JumpScene !== 'undefined') JumpScene.jump(_playerShip);
+      /* A JUMP TAKES A QUARTER OF A LUNAR DAY (update294) — the clock the base and the HUD read. */
+      if (typeof Base !== 'undefined') Base.advanceClock?.(Base.LUNAR?.JUMP ?? 0.25);
+      // The jump, filmed (update118) — the outcome below happens at once. Now and then with a motto (update294).
+      if (typeof JumpScene !== 'undefined') { const m = _jumpMotto(); JumpScene.jump(_playerShip, m ? { motto: m } : undefined); }
       // A jump is also when badly packed cargo bites: an uncooled core
       // spoils whatever is touching it.
       const spoiled = _playerShip?.cargo?.hazardTick?.() ?? [];
@@ -8365,6 +8407,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   /** Launch a contract with the loadout the base handed us. */
   function _startContract(loadout) {
+    _mottoGap = JUMP_MOTTO.MAX_GAP;          // a contract's first jump carries a motto (update294)
     Save.startRun();
     const mission = loadout.mission || MISSIONS.patrol;
     Save.updateRun({
@@ -10195,7 +10238,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (typeof RunTally !== 'undefined') RunTally.close({
         victory: true, banked, rescued: _dockRep?.rescued ?? 0, prisoners: _dockRep?.prisoners ?? 0,
         bounty: _dockRep?.bounty ?? 0, crewHome: _dockRep?.crewStored ?? 0, missionLabel: mission?.label ?? null,
+        motto: (typeof Lore !== 'undefined') ? Lore.motto('end') : null,          // under the summary (update294)
       });
+      _homeAgain({ banked });                                                     // update294
       Save.endRun(true);
       STATE = 'outcome'; _beginFade(); _outcomeTimer = 0;
       Audio.stopMusic(1.0);
@@ -10428,7 +10473,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       victory: false, banked: 0, rescued: 0, prisoners: 0, bounty: 0, crewHome: 0,
       missionLabel: MISSIONS[Save.getRun()?.mission]?.label ?? null, lostShip,
       lostWith: (_playerShip?.crew ?? []).filter(c => c.isPlayer && !c.isPet && !c.isPassenger && !c.dead).map(c => c.name),
+      motto: (typeof Lore !== 'undefined') ? Lore.motto('end') : null,            // under the summary (update294)
     });
+    _homeAgain({ defeat: true });                                                 // update294
     _outcomeType='defeat'; _outcomeScrap=0;
     Save.endRun(false); Audio.stopMusic(1.0); Audio.stinger('defeat');
     STATE='outcome'; _beginFade(); _outcomeTimer=0;

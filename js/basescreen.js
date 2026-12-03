@@ -2538,7 +2538,8 @@ const BaseScreen = (() => {
       const k = mp / 0.12, x = W.x + 300 + k * 160, y = W.y + 10 + k * 60;
       ctx.strokeStyle = 'rgba(255,240,200,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 14, y - 5); ctx.stroke();
     }
-    ctx.fillStyle = '#4b4d57'; ctx.beginPath(); ctx.moveTo(W.x, W.y + W.h);          // the moon at the foot of the glass
+    const nl = (typeof Base !== 'undefined' && Base.nightLevel) ? Base.nightLevel() : 0;   // in earthshine at night (update294)
+    ctx.fillStyle = nl > 0.5 ? '#262a3a' : nl > 0 ? '#3a3d4a' : '#4b4d57'; ctx.beginPath(); ctx.moveTo(W.x, W.y + W.h);          // the moon at the foot of the glass
     for (let x = 0; x <= W.w; x += 8) ctx.lineTo(W.x + x, W.y + W.h - 20 + Math.sin(x * 0.02) * 5 + Math.sin(x * 0.07) * 2);
     ctx.lineTo(W.x + W.w, W.y + W.h); ctx.fill();
     ctx.restore();
@@ -3152,7 +3153,7 @@ const BaseScreen = (() => {
 
   /** The hill itself, under the title and the tabs. */
   function _drawHillBack(ctx, W, H) {
-    if (typeof TownView !== 'undefined') TownView.drawHill(ctx, _buriedGraves().length);
+    if (typeof TownView !== 'undefined') TownView.drawHill(ctx, _buriedGraves().length, Base.nightLevel?.() ?? 0);   // night too (update294)
     // the title and the tabs sit on a dark band over the sky
     const fade = ctx.createLinearGradient(0, 50, 0, 120);
     fade.addColorStop(0, 'rgba(4,6,12,0.70)'); fade.addColorStop(1, 'rgba(4,6,12,0)');
@@ -3496,7 +3497,13 @@ const BaseScreen = (() => {
       ctx.fillText(g.sector ? `sector ${g.sector}` : 'off the charts', x + 12, y + 56);
       return;
     }
-    const W = 258, H = 158;
+    /* AN EPITAPH (update294): a line from the world's mottos, the same one every time for the same stone. */
+    const epi = (typeof Lore !== 'undefined') ? Lore.motto('grave', Lore.hash(`${g.id ?? ''}|${g.name ?? ''}`)) : null;
+    ctx.font = '10px Share Tech Mono, monospace';
+    const epiLines = [];
+    if (epi) { let cur = ''; `\u201C${epi.text}\u201D`.split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 234) { epiLines.push(cur); cur = w; } else cur = t2; }); if (cur) epiLines.push(cur); }
+    const EL = epiLines.slice(0, 3);
+    const W = 258, H = 158 + (EL.length ? EL.length * 13 + 8 : 0);
     let x = Utils.clamp(z.x + 20, px + 8, px + pw - W - 8);
     let y = Utils.clamp(z.y - H - 8, py + 8, py + ph - H - 8);
     const tier = _graveTier(g);
@@ -3590,6 +3597,11 @@ const BaseScreen = (() => {
     ctx.fillStyle = '#3d4a63';
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText('R.I.P.', x + 12, y + 148);
+    if (EL.length) {
+      ctx.strokeStyle = 'rgba(255,215,0,0.18)'; ctx.beginPath(); ctx.moveTo(x + 12, y + 156); ctx.lineTo(x + W - 12, y + 156); ctx.stroke();
+      ctx.fillStyle = '#b8a98a'; ctx.font = '10px Share Tech Mono, monospace';
+      EL.forEach((l, i) => ctx.fillText(l, x + 12, y + 170 + i * 13));
+    }
   }
 
   /** A drawn pictogram for each permanent upgrade. */
@@ -5635,7 +5647,8 @@ const BaseScreen = (() => {
       hangar:   { status: say(() => `${b.ships.length}/${Base.shipSlots()} berths · ${hull ? (SHIP_CATALOG[hull.key]?.label || hull.key) : 'no ship'}`) },
       armoury:  { status: say(() => `${pl(Base.armoury().length, 'gun')} on the rack`) },
       barracks: { status: say(() => `${b.barracks.length}/${Base.barracksCap()} bunks taken`) },
-      mess:     { status: say(() => `${pl((b.commanders ?? []).length, 'commander')} · ${Base.promotable().length} ready for promotion`) },
+      mess:     { status: say(() => `${pl((b.commanders ?? []).length, 'commander')} · ${Base.promotable().length} ready for promotion`),
+                  quote: say(() => { const m = Base.meiSaid?.(); return m?.text ? `Mei: \u201C${m.text}\u201D` : ''; }) },   // update294
       supply:   { status: say(() => `${pl(Base.warehouseGrid().items.length, 'stack')} on the shelf`) },
       works:    { status: say(() => { const js = Base.jobs?.() ?? []; return `${pl(js.length, 'offer')} · ${js.filter(j => j.taken).length} taken`; }) },
       wanted:   { status: say(() => `${pl((Save.wanted?.() ?? []).length, 'poster')} on the board`) },
@@ -5644,8 +5657,25 @@ const BaseScreen = (() => {
     };
   }
 
+  /* MEI OVER THE MESS (update294): a new line from her shows over the dome for MEI_SAY seconds of the town being
+     on screen — in, held, out — and then it has been seen (Base.meiSeen); after that it lives on the mess's tip. */
+  const MEI_SAY = { IN: 0.5, HOLD: 14, OUT: 1.5 };
+  let _meiOn = 0;
+  function _meiSay(dt) {
+    const m = (typeof Base !== 'undefined' && Base.meiSaid) ? Base.meiSaid() : null;
+    if (!m || m.seen) { _meiOn = 0; return null; }
+    _meiOn += dt;
+    const end = MEI_SAY.IN + MEI_SAY.HOLD + MEI_SAY.OUT;
+    if (_meiOn >= end) { Base.meiSeen?.(); _meiOn = 0; return null; }
+    const a = Math.min(1, _meiOn / MEI_SAY.IN, (end - _meiOn) / MEI_SAY.OUT);
+    return { who: 'MEI', where: 'mess', text: m.text, a };
+  }
+  let _townT = null;
+
   function _drawTown(ctx, W, H, b) {
-    const r = TownView.draw(ctx, { T: _blink, mx: Input.mouse.x, my: Input.mouse.y, info: _townInfo(b) });
+    const dt = _townT == null ? 0 : Math.max(0, Math.min(0.25, _blink - _townT)); _townT = _blink;
+    const night = Base.nightLevel?.() ?? 0, sun = Base.sunPath?.() ?? null;
+    const r = TownView.draw(ctx, { T: _blink, mx: Input.mouse.x, my: Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt) });
     // the title over the sky
     ctx.fillStyle = 'rgba(4,6,12,.72)';
     ctx.fillRect(0, 0, W, 52);
@@ -5666,6 +5696,16 @@ const BaseScreen = (() => {
     ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 26, 35);
     ctx.textAlign = 'left';
+    /* THE DAY OVER CENTRAL DOME (update294): a chip under the title — DAY 10 · 4 to night. */
+    if (Renderer.drawLunarClock) {
+      ctx.save(); ctx.font = 'bold 12px Share Tech Mono, monospace';
+      const L = Renderer.lunarClockText?.(Base.clock?.()), w = L ? 36 + ctx.measureText(L.label + '  ' + L.sub).width : 160;
+      ctx.restore();
+      ctx.fillStyle = 'rgba(4,6,12,.72)'; ctx.beginPath(); ctx.roundRect(20, 56, w, 22, 4); ctx.fill();
+      ctx.strokeStyle = (Base.clock?.()?.night ? '#9fbcff' : '#ffd37a') + '55'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(20.5, 56.5, w - 1, 21, 4); ctx.stroke();
+      Renderer.drawLunarClock(ctx, 28, 72, { sub: true, size: 12 });
+    }
     if (r.hot) Audio.hoverCue?.(`town:${r.hot}`);
     _drawTownBar(ctx, W, H, b);
     // after the bar's buttons, so a button over a roof is the button

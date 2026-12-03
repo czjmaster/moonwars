@@ -291,7 +291,71 @@ const Base = (() => {
       // so that packing the hold and then closing the game cannot make
       // those items evaporate — they left the shelf, they must be SOMEWHERE.
       packedHold: null,
+      /* THE LUNAR CLOCK (update294): days since the start of this lunar day, 0…28 — fourteen of sun, fourteen of
+         night (the book: „jeden księżycowy dzień trwał prawie czternaście ziemskich dób, po nim równie długa noc").
+         A new game starts on the TENTH day, as Księga II does. */
+      lunarDay: 9,            // = LUNAR.START (below; a literal here — _default() may run before that line)
+      /* WHAT MEI SAID (update294): her last line { text, kind, seen } — shown once over the mess when the base
+         opens, then on the mess's tip. */
+      mei: null,
     };
+  }
+
+  /* ══ THE LUNAR CLOCK (update294, jj 3.12: „zróbmy b fabułę" — the plan's point 4) ══════════════════════
+   * Central Dome keeps the Moon's own day: DAY 1…14 under the Sun, NIGHT 1…14 after it. A jump costs a quarter
+   * of a day; the trip home from a contract, one. The home base is dark at night (TownView), the HUD says which
+   * day it is, and Mei notices. One number in the save (`lunarDay`), everything else read off it. */
+  const LUNAR = { HALF: 14, CYCLE: 28, START: 9, JUMP: 0.25, HOME: 1 };
+  /** Where in the lunar day we are: { night, n (1…14), toNight / toDay (whole days left after today), t (0…28) }. */
+  function clock() {
+    const raw = Number(get().lunarDay);
+    const t = (((Number.isFinite(raw) ? raw : LUNAR.START) % LUNAR.CYCLE) + LUNAR.CYCLE) % LUNAR.CYCLE;
+    const night = t >= LUNAR.HALF;
+    const n = Math.min(LUNAR.HALF, Math.floor(night ? t - LUNAR.HALF : t) + 1);
+    return { t, night, n, toNight: night ? null : LUNAR.HALF - n, toDay: night ? LUNAR.HALF - n : null,
+             label: `${night ? 'NIGHT' : 'DAY'} ${n}` };
+  }
+  /** Time passes: `days` of it (a jump, the trip home). */
+  function advanceClock(days) {
+    const d = Number(days);
+    if (!Number.isFinite(d) || d <= 0) return clock();
+    const b = get();
+    b.lunarDay = ((Number(b.lunarDay) || 0) + d) % LUNAR.CYCLE;
+    Save.save?.();
+    return clock();
+  }
+  /** How dark the base is, 0 (noon) … 1 (night): the first and the last day are the half-light of dawn and dusk. */
+  function nightLevel() {
+    const { t, night } = clock();
+    if (night) {
+      const into = t - LUNAR.HALF, left = LUNAR.CYCLE - t;
+      return Math.min(1, 0.55 + 0.45 * Math.min(1, into, left));
+    }
+    const edge = Math.min(t, LUNAR.HALF - t);          // days from sunrise or sunset
+    return edge >= 1 ? 0 : 0.45 * (1 - edge);
+  }
+  /** Where the Sun stands: 0 (rising, the left) … 1 (setting, the right), or null at night. */
+  function sunPath() {
+    const { t, night } = clock();
+    return night ? null : t / LUNAR.HALF;
+  }
+
+  /** Mei's last line, or null. */
+  function meiSaid() { return get().mei ?? null; }
+  /** She says something new (a { text, kind } from Lore.meiLine): shown once over the mess. */
+  function setMei(line) {
+    if (!line?.text) return null;
+    get().mei = { text: String(line.text), kind: line.kind ?? 'any', seen: false };
+    Save.save?.();
+    return get().mei;
+  }
+  /** The line has been seen over the mess; from now on it is in the mess's tip only. */
+  function meiSeen() {
+    const m = get().mei;
+    if (!m || m.seen) return false;
+    m.seen = true;
+    Save.save?.();
+    return true;
   }
 
   /** A brand-new base is not empty — you start with fuel, warheads and
@@ -2011,6 +2075,8 @@ const Base = (() => {
     shipTanks, tankPumpQuote, fillShipTanks, tankRefusal, TANK_GATE, begRefusal, BEG,
     missions, catalog,
     PRICE,
+    LUNAR, clock, advanceClock, nightLevel, sunPath,        // update294
+    meiSaid, setMei, meiSeen,                               // update294
   };
 })();
 

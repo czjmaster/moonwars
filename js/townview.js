@@ -42,7 +42,7 @@ const TownView = (() => {
     { key: 'barracks', n: 3, tab: 'CREW',     name: 'BARRACKS', col: '#9fe4ff', at: [60, 150],  body: [14, 166, 92, 66],
       blurb: 'bunks for the hands you hired' },
     { key: 'mess',     n: 4, tab: 'MESS',     name: 'MESS',     col: '#ffb050', at: [418, 186], body: [384, 198, 72, 40],
-      blurb: 'the table where commanders are made, and the pen' },
+      blurb: 'Moon Dust Café below; the commanders\' table and the pen' },   // Mei's café under the dome (update294)
     { key: 'supply',   n: 5, tab: 'SUPPLY',   name: 'SUPPLY',   col: '#ffd780', at: [62, 254],  body: [10, 262, 124, 50],
       blurb: 'the shelf: He2, warheads, medkits and loot' },
     /* DISPATCH (update161): the old workshop, closed in update154 "for later"
@@ -515,18 +515,100 @@ const TownView = (() => {
    * the description in the tooltip. Returns the hot place and the click
    * zones: one per place (its label, and its body), arg = its tab.
    */
+  /* ══ NIGHT AND DAY OVER THE BASE (update294, the lunar clock — Base.clock) ═════════════════════════════
+   * The painting is made once, in daylight. NIGHT is laid over it, not painted into it: a MULTIPLY wash that
+   * leaves the black sky alone and takes the ground, the buildings and the ridge down to the blue of earthshine
+   * (white at the top of the gradient = no change), then the glow layer is laid on AGAIN, so every lamp, window
+   * and beacon reads brighter in the dark. `n` 0 (noon) … 1 (night) — Base.nightLevel. */
+  const NIGHT_WASH = { sky: 0.30, edge: 0.43, ground: [88, 100, 148], deep: [66, 76, 120], ridge: [176, 184, 214], relight: 0.8 };
+  function nightWash(ctx, n, sky = NIGHT_WASH.sky, edge = NIGHT_WASH.edge) {
+    if (!(n > 0)) return false;
+    const k = Math.min(1, n), W = PW * 2, H = PH * 2;
+    const c = (rgb) => `rgb(${rgb.map(v => Math.round(255 + (v - 255) * k)).join(',')})`;
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(sky, '#ffffff');
+    g.addColorStop((sky + edge) / 2, c(NIGHT_WASH.ridge));
+    g.addColorStop(edge, c(NIGHT_WASH.ground)); g.addColorStop(1, c(NIGHT_WASH.deep));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    return true;
+  }
+  /** Where the Sun stands over the base: `k` 0 (sunrise, left) … 1 (sunset, right); an arc that stays clear of
+   *  the ridges and climbs over the Gate's ring. Screen pixels. */
+  function sunAt(k) {
+    const q = Math.max(0, Math.min(1, k));
+    return { x: 200 + q * 880, y: 230 - Math.sin(Math.PI * q) * 170 };
+  }
+  function _drawSun(ctx, k) {
+    const { x, y } = sunAt(k);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 74);
+    g.addColorStop(0, 'rgba(255,244,214,0.55)'); g.addColorStop(0.18, 'rgba(255,226,170,0.22)'); g.addColorStop(1, 'rgba(255,210,150,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 74, y - 74, 148, 148);
+    ctx.strokeStyle = 'rgba(255,240,210,0.28)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 4; i++) {                       // the hard four-point glint of an airless sky
+      const a = i * Math.PI / 2 + Math.PI / 4, L = i % 2 ? 30 : 40;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke();
+    }
+    ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── SOMEBODY SAYS SOMETHING OVER A BUILDING (update294): Mei, over the mess, when the base opens ── */
+  function _drawSay(ctx, s) {
+    const b = byKey(s.where ?? 'mess');
+    if (!b || !s.text) return null;
+    const a = Math.max(0, Math.min(1, s.a ?? 1));
+    if (a <= 0) return null;
+    const r = _labelRect(ctx, b, false);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = '11px Share Tech Mono, monospace';
+    const words = `\u201C${s.text}\u201D`.split(' '), lines = [], MAXW = 340;
+    let cur = '';
+    words.forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > MAXW) { lines.push(cur); cur = w; } else cur = t2; });
+    if (cur) lines.push(cur);
+    const L = lines.slice(0, 3), w = Math.max(...L.map(l => ctx.measureText(l).width), 160) + 24, h = 26 + L.length * 15;
+    const bx = Math.round(Math.max(8, Math.min(PW * 2 - w - 8, r.x + r.w / 2 - w / 2 - 40))), by = r.y - h - 12;
+    ctx.fillStyle = 'rgba(16,8,20,0.94)';
+    ctx.beginPath(); ctx.roundRect(bx, by, w, h, 6); ctx.fill();
+    ctx.strokeStyle = '#ff9ad8'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(bx + 0.5, by + 0.5, w - 1, h - 1, 6); ctx.stroke();
+    const tx = Math.max(bx + 14, Math.min(bx + w - 14, r.x + r.w / 2));           // the tail, down to the label
+    ctx.fillStyle = 'rgba(16,8,20,0.94)';
+    ctx.beginPath(); ctx.moveTo(tx - 7, by + h - 1); ctx.lineTo(tx + 7, by + h - 1); ctx.lineTo(tx, by + h + 9); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ff9ad8';
+    ctx.beginPath(); ctx.moveTo(tx - 7, by + h); ctx.lineTo(tx, by + h + 9); ctx.lineTo(tx + 7, by + h); ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ff9ad8'; ctx.font = 'bold 10px Share Tech Mono, monospace';
+    ctx.fillText(s.who ?? 'MEI', bx + 12, by + 16);
+    ctx.fillStyle = '#9a80b0'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText(s.place ?? '· Moon Dust Café', bx + 12 + ctx.measureText((s.who ?? 'MEI') + ' ').width + 4, by + 16);
+    ctx.fillStyle = '#ffe8f4'; ctx.font = '11px Share Tech Mono, monospace';
+    L.forEach((l, i) => ctx.fillText(l, bx + 12, by + 32 + i * 15));
+    ctx.restore();
+    return { x: bx, y: by, w, h, lines: L };
+  }
+
   function draw(ctx, o = {}) {
     const T = o.T ?? 0, mx = o.mx ?? -1, my = o.my ?? -1;
     const hot = hitAt(ctx, mx, my);
     if (hot !== _hotKey) { _hotKey = hot; _hotSince = T; }
     const t = T - _hotSince;
     const p = town();
+    const n = Math.max(0, Math.min(1, o.night ?? 0));
     if (p) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(p.img, 0, 0, PW * 2, PH * 2);
+      nightWash(ctx, n);                                   // night over the ground (update294)
+      if (o.sun != null) _drawSun(ctx, o.sun);             // the Sun on its arc, by day (update294)
       ctx.globalCompositeOperation = 'lighter';
       ctx.drawImage(p.glow, 0, 0);
+      if (n > 0) { ctx.globalAlpha = NIGHT_WASH.relight * n; ctx.drawImage(p.glow, 0, 0); ctx.globalAlpha = 1; }   // the lights, brighter in the dark
       ctx.restore();
     } else {
       ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2);
@@ -563,7 +645,13 @@ const TownView = (() => {
     if (hot) {
       const b = byKey(hot), r = _labelRect(ctx, b, true);
       const status = o.info?.[hot]?.status || '';
-      const TW = 340, TH = status ? 46 : 30;
+      /* A QUOTE UNDER THE STATUS (update294): what Mei last said, on the mess's tip — two lines at most. */
+      const quote = o.info?.[hot]?.quote || '';
+      ctx.font = '10px Share Tech Mono, monospace';
+      const qLines = [];
+      if (quote) { let cur = ''; quote.split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 316) { qLines.push(cur); cur = w; } else cur = t2; }); if (cur) qLines.push(cur); }
+      const QL = qLines.slice(0, 2);
+      const TW = 340, TH = (status ? 46 : 30) + QL.length * 14;
       const tx = Math.max(8, Math.min(PW * 2 - TW - 8, r.x + r.w / 2 - TW / 2));
       // over the label, so the place itself (and what it is doing) stays in sight;
       // under it only where the title band would be in the way
@@ -574,9 +662,12 @@ const TownView = (() => {
       ctx.fillStyle = '#e8f4ff'; ctx.font = '11px Share Tech Mono, monospace';
       ctx.fillText(b.blurb, tx + TW / 2, ty + 18);
       if (status) { ctx.fillStyle = b.col; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText(status, tx + TW / 2, ty + 36); }
+      if (QL.length) { ctx.fillStyle = '#ff9ad8'; ctx.font = '10px Share Tech Mono, monospace'; QL.forEach((l, i) => ctx.fillText(l, tx + TW / 2, ty + (status ? 50 : 34) + i * 14)); }
     }
+    /* Mei's bubble — only while nothing is under the pointer, so it never sits on a tip (update294). */
+    const said = (!hot && o.say) ? _drawSay(ctx, o.say) : null;
     ctx.textAlign = 'left';
-    return { hot, zones };
+    return { hot, zones, said };
   }
 
   /* ── THE HILL ──────────────────────────────────────────── */
@@ -734,14 +825,17 @@ const TownView = (() => {
   }
 
   /** The hill for `n` of our dead, full screen. */
-  function drawHill(ctx, n) {
+  function drawHill(ctx, n, night = 0) {
     const p = hill(hillTier(n));
     if (!p) { ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2); return; }
+    const k = Math.max(0, Math.min(1, night));
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(p.img, 0, 0, PW * 2, PH * 2);
+    nightWash(ctx, k * 0.85, 0.18, 0.34);                // the hill at night (update294): its lanterns carry it
     ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(p.glow, 0, 0);
+    if (k > 0) { ctx.globalAlpha = NIGHT_WASH.relight * k; ctx.drawImage(p.glow, 0, 0); ctx.globalAlpha = 1; }
     ctx.restore();
   }
 
@@ -908,6 +1002,7 @@ const TownView = (() => {
     town, draw, hitAt, bodyRect,
     labelRect: (ctx, key, on = false) => _labelRect(ctx, byKey(key), on),
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,
+    nightWash, sunAt, NIGHT_WASH,                   // update294
     /** Where the stair crosses a terrace, in screen pixels: no marker there. */
     stairSpan: (row) => [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
     BARRACK_WINDOWS,

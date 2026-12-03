@@ -39656,7 +39656,7 @@ section('367. More combos and the run in one window (180, jj 30.10: "podwójne i
   ok(lost.includes('SHIP DESTROYED') && lost.includes('Vera — with the ship') && lost.includes('Bastet lost'), 'lost: the ship and everyone who went down with her');
   const g = read('js/game.js');
   ok((g.match(/if \(typeof RunTally !== 'undefined'\) RunTally\.close\(\{/g) ?? []).length === 2
-     && /if \(typeof RunTally !== 'undefined'\) RunTally\.close\(\{[\s\S]{0,400}?\}\);\s*Save\.endRun\(true\)/.test(g),
+     && /if \(typeof RunTally !== 'undefined'\) RunTally\.close\(\{[\s\S]{0,500}?\}\);\s*(?:_homeAgain\([^)]*\);[^\n]*\n\s*)?Save\.endRun\(true\)/.test(g),   // update294: Mei's line in between
      'closed on both endings, before the run record is thrown away');
   ok(/Renderer\.drawOutcome\(_outcomeType, _outcomeScrap, typeof RunTally !== 'undefined' \? RunTally\.last\(\) : null, _outcomeTimer\)/.test(g),
      'and the outcome screen is handed it');
@@ -50415,7 +50415,161 @@ section('482. update293 (jj 3.12 12:11–13:24): the DUST HOPPER in the rat\'s p
   ok(CORP_DEFS.phoenix.color === '#ff5544', 'Phoenix stays red');
   ok(CORP_DEFS.terra.label === 'Terra' && CORP_DEFS.pegasus.label === 'Pegasus', 'the short label every strip is sized for is unchanged');
   ok(/corp\.fullName \|\| corp\.label/.test(read('js/portview.js')), 'the hiring booth says the full name');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.293), 'version 0.293');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.293), 'version 0.293 or later');
+})();
+
+section('483. update294 (jj 3.12 14:41 — „zróbmy b fabułę"): the LUNAR CLOCK (DAY 1–14, NIGHT 1–14; a jump a quarter, home a day) on the HUD and over the base; the base at NIGHT (a wash and its lights) and the SUN on its arc by day; MOTTOS on the jump, the loading screen, the summary and the stones; MEI of the Moon Dust Café — a line each time a ship comes home —');
+// ============================================================
+(function testUpdate294() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Lore, Base, Save, Renderer, TownView, JumpScene, RunTally } = sb;
+  const ctx = initRenderer(sb);
+  /* THE WORDS */
+  const M = Lore.MOTTOS, ids = M.map(m => m.id);
+  ok(M.length >= 30 && new Set(ids).size === ids.length, `${M.length} mottos, every id its own`);
+  ok(['jump', 'load', 'end', 'grave'].every(a => Lore.mottosFor(a).length >= 6), `enough for every place (${['jump', 'load', 'end', 'grave'].map(a => a + ' ' + Lore.mottosFor(a).length).join(', ')})`);
+  ok(M.every(m => m.at.length && m.text.length <= 110 && (m.by === null || Lore.BY[m.by])), 'each has a place, a short line and a known source');
+  /* the book's rules: Book I's catastrophe, the crystals, Lunara and the Foundation answers are not ours to tell */
+  const all = M.map(m => m.text).concat(...Object.values(Lore.MEI)).join(' | ');
+  ok(!/asteroid|impact|evacuat|survivor|Lunara|crystal|Fomalhaut|Foundation\b|Atlant|dead Earth|Earth (is|was) dead/i.test(all), 'no spoiler of the book in any line');
+  ok(!/feel(ing)?\b.*(coming|tonight)|premonition|I sense|bad feeling|something is coming/i.test(Lore.MEI ? Object.values(Lore.MEI).flat().join(' ') : ''), 'Mei observes — no premonitions');
+  const a1 = Lore.motto('grave', 4242), a2 = Lore.motto('grave', 4242);
+  ok(a1 && a1.text === a2.text && Lore.mottosFor('grave').some(m => m.text === a1.text), 'a seed says the same thing every time');
+  ok(Lore.motto('jump', 1, Lore.motto('jump', 1).id).id !== Lore.motto('jump', 1).id, 'and never the one it is told to avoid');
+  ok(Lore.byline({ by: 'MMHe3 Safety Manual' }) === '\u2014 MMHe3 Safety Manual' && Lore.byline({ by: null }) === '', 'the byline');
+  /* MEI: what came home decides */
+  const k = (c) => Lore.meiLine(c, 3).kind;
+  ok(k({ first: true }) === 'first' && k({ defeat: true, lost: 3 }) === 'defeat' && k({ lost: 1, hoppers: 2 }) === 'lost'
+     && k({ hoppers: 1, hull: 0.2 }) === 'hoppers' && k({ hull: 0.2, karma: 90 }) === 'hurt' && k({ karma: 90, banked: 999 }) === 'light'
+     && k({ karma: 10 }) === 'dark' && k({ banked: 500, night: true }) === 'rich' && k({ night: true, toNight: 3 }) === 'night'
+     && k({ toNight: 4 }) === 'dusk' && k({ toNight: 9 }) === 'any', 'Mei: first, defeat, the fallen, hoppers, a burnt hull, the scale, the pay, the night, the dusk — in that order');
+  ok(Lore.meiLine({ toNight: 4 }, 1).text.startsWith('Four days') && Lore.meiLine({ toNight: 1 }, 1).text.startsWith('One day'), `the dusk counts (${Lore.meiLine({ toNight: 4 }, 1).text})`);
+  ok(Lore.MEI.any.length > 2 && Lore.meiLine({}, 5, Lore.meiLine({}, 5).text).text !== Lore.meiLine({}, 5).text, 'she does not repeat herself');
+  /* the loading screen */
+  const els = {}, doc = { getElementById: (id) => id === 'loading-motto' ? (els.m = { kids: [], textContent: 'x', appendChild(c) { this.kids.push(c); } }) : null,
+                          createElement: () => ({ className: '', textContent: '' }) };
+  const shown = Lore.showOnLoading(doc);
+  ok(shown && els.m.textContent === '' && els.m.kids[0].className === 'motto-text' && els.m.kids[0].textContent.includes(shown.text), 'a motto under the loading bar');
+  const html = read('index.html');
+  ok(/js\/save\.js"><\/script>\s*<script src="js\/lore\.js"><\/script>/.test(html) && /<div id="loading-motto"><\/div>/.test(html), 'lore.js is loaded after save.js, the loading screen has its line');
+  ok(/#loading-motto/.test(read('css/ui.css')) && /name: 'Lore',\s+src: 'js\/lore\.js'/.test(read('js/game.js')), '…styled, and a stale index.html loads it at run time');
+
+  /* THE CLOCK */
+  quiet(() => {
+    Save.reset();
+    const c0 = Base.clock();
+    ok(c0.label === 'DAY 10' && c0.toNight === 4 && !c0.night, `a new game opens on the tenth day, four to night (${c0.label}, ${c0.toNight})`);
+    for (let i = 0; i < 4; i++) Base.advanceClock(Base.LUNAR.JUMP);
+    ok(Base.clock().label === 'DAY 11', `four jumps make a day (${Base.clock().label})`);
+    Base.advanceClock(5);
+    const c1 = Base.clock();
+    ok(c1.night && c1.label === 'NIGHT 2' && c1.toDay === 12 && c1.toNight === null, `then the night (${c1.label}, ${c1.toDay} to dawn)`);
+    Base.advanceClock(13.5);
+    ok(Base.clock().label === 'DAY 1' && Base.get().lunarDay < 28, `and round again (${Base.clock().label}, ${Base.get().lunarDay})`);
+    ok(Base.advanceClock(-3).label === 'DAY 1' && Base.advanceClock(NaN).label === 'DAY 1', 'time does not run backwards');
+    const lv = (d) => { Base.get().lunarDay = d; return Base.nightLevel(); };
+    ok(lv(7) === 0 && lv(21) === 1 && lv(0.5) > 0 && lv(0.5) < 0.45 && lv(13.8) > 0 && lv(14.05) >= 0.55, `noon 0, midnight 1, dawn and dusk half-lit (${[7, 21, 0.5, 13.8, 14.05].map(lv).map(v => v.toFixed(2)).join(' ')})`);
+    Base.get().lunarDay = 21;
+    ok(Base.sunPath() === null, 'no Sun at night');
+    Base.get().lunarDay = 7;
+    ok(Math.abs(Base.sunPath() - 0.5) < 1e-9, 'at noon the Sun is half way over');
+    const S = TownView.sunAt;
+    ok([0, 0.25, 0.5, 0.64, 0.75, 1].every(q => S(q).x >= 200 && S(q).x <= 1080 && S(q).y <= 230 && S(q).y >= 50)
+       && [0.53, 0.6, 0.68].every(q => S(q).y < 128), 'its arc stays over the ridges and clears the Gate\'s ring');
+    /* the clock on the screen */
+    Base.get().lunarDay = 9;
+    const t1 = captureText(ctx, () => Renderer.drawLunarClock(ctx, 100, 50, { sub: true })).map(o => o.t);
+    ok(t1.includes('DAY 10') && t1.some(s => /4 to night/.test(s)), `DAY 10 · 4 to night (${t1.join('|')})`);
+    Base.get().lunarDay = 19.5;
+    const t2 = captureText(ctx, () => Renderer.drawLunarClock(ctx, 100, 50, { sub: true })).map(o => o.t);
+    ok(t2.includes('NIGHT 6') && t2.some(s => /8 to dawn/.test(s)), `NIGHT 6 · 8 to dawn (${t2.join('|')})`);
+    Base.get().lunarDay = 27.5;
+    const box = Renderer.drawLunarClock(ctx, 430 + 462, 54, { align: 'right', size: 11 });
+    ok(box && box.x + box.w <= 430 + 466 && box.x > 430 + 390, `on the HUD under the plate's end, clear of the goals line (${box?.x.toFixed(0)}…${(box?.x + box?.w).toFixed(0)}, ${box?.label})`);
+    ok(/drawLunarClock\(ctx, resX \+ 462, 54, \{ align: 'right', size: 11 \}\)/.test(read('js/renderer.js')), 'the HUD draws it there');
+  });
+
+  /* NIGHT OVER THE BASE */
+  {
+    const ops = [];
+    const rec = new Proxy({}, { get: (t, p) => p === 'createLinearGradient' ? () => ({ addColorStop: (o, c) => ops.push(['stop', o, c]) }) : (typeof t[p] === 'function' || t[p] === undefined) && !['globalCompositeOperation', 'fillStyle'].includes(p) ? (...a) => ops.push([p, ...a]) : t[p],
+                                set: (t, p, v) => { t[p] = v; ops.push(['set', p, v]); return true; } });
+    ok(TownView.nightWash(rec, 0) === false && !ops.length, 'noon: nothing laid over the town');
+    ok(TownView.nightWash(rec, 1) === true && ops.some(o => o[0] === 'set' && o[1] === 'globalCompositeOperation' && o[2] === 'multiply') && ops.some(o => o[0] === 'fillRect'), 'night: a multiply wash over it');
+    const stops = ops.filter(o => o[0] === 'stop');
+    ok(stops[0]?.[2] === '#ffffff' && stops[1]?.[2] === '#ffffff' && /rgb\(88,100,148\)/.test(stops.find(s => s[1] === TownView.NIGHT_WASH.edge)?.[2]), 'the black sky untouched, the ground taken down to earthshine blue');
+    const src = read('js/townview.js');
+    ok(/nightWash\(ctx, n\);[\s\S]{0,200}_drawSun\(ctx, o\.sun\)[\s\S]{0,200}ctx\.drawImage\(p\.glow, 0, 0\);\s*if \(n > 0\) \{ ctx\.globalAlpha = NIGHT_WASH\.relight \* n; ctx\.drawImage\(p\.glow, 0, 0\)/.test(src), 'the town: wash, the Sun, the lights — and the lights again, brighter, at night');
+    ok(/nightWash\(ctx, k \* 0\.85, 0\.18, 0\.34\)/.test(src) && /TownView\.drawHill\(ctx, _buriedGraves\(\)\.length, Base\.nightLevel\?\.\(\) \?\? 0\)/.test(read('js/basescreen.js')), 'the hill has its night too');
+  }
+
+  /* MEI OVER THE MESS */
+  quiet(() => {
+    const said = TownView.draw(ctx, { T: 1, mx: -1, my: -1, say: { who: 'MEI', where: 'mess', text: 'Same as always? Same as always.', a: 1 } }).said;
+    ok(said && said.lines.length === 1 && said.w > 160 && said.y + said.h < 400, `Mei's bubble over the mess (${said?.x},${said?.y} ${said?.w}×${said?.h})`);
+    const words = captureText(ctx, () => TownView.draw(ctx, { T: 1, mx: -1, my: -1, say: { who: 'MEI', text: 'Same as always? Same as always.', a: 1 } })).map(o => o.t);
+    ok(words.includes('MEI') && words.some(s => s.includes('Same as always')), 'her name and her words');
+    const over = TownView.draw(ctx, { T: 2, mx: 840, my: 436, say: { who: 'MEI', text: 'Same as always? Same as always.', a: 1 } });
+    ok(over.hot === 'mess' && over.said === null, `with the pointer on a place her bubble steps aside for its tip (${over.hot})`);
+    Save.reset();
+    ok(Base.meiSaid() === null && Base.setMei({ text: 'Hi.', kind: 'any' }).seen === false && Base.meiSeen() === true && Base.meiSaid().seen === true && Base.meiSeen() === false, 'a line is new once, then seen');
+    ok(/quote: say\(\(\) => \{ const m = Base\.meiSaid\?\.\(\); return m\?\.text \? `Mei: \\u201C\$\{m\.text\}\\u201D` : ''; \}\)/.test(read('js/basescreen.js')), 'and stays on the mess\'s tip');
+    const T = sb.Game.__test;
+    T._newGame();
+    ok(Base.meiSaid()?.kind === 'first' && !Base.meiSaid().seen, `a new game: her first word waits over the mess („${Base.meiSaid()?.text}")`);
+  });
+
+  /* HOME AGAIN, AND THE JUMP */
+  quiet(() => {
+    const T = sb.Game.__test;
+    Save.reset();
+    Base.get().lunarDay = 3;
+    T._homeAgain({ defeat: true });
+    ok(Math.abs(Base.get().lunarDay - 4) < 1e-9 && Base.meiSaid()?.kind === 'defeat', `home takes a day, and Mei saw the ship was lost (${Base.meiSaid()?.text})`);
+    T._homeAgain({ banked: 900 });
+    ok(Base.meiSaid()?.kind === 'rich' || Base.meiSaid()?.kind === 'lost' || Base.meiSaid()?.kind === 'hoppers' || Base.meiSaid()?.kind === 'hurt', `a paid ship comes home (${Base.meiSaid()?.kind})`);
+    const g = read('js/game.js');
+    ok(/Base\.advanceClock\?\.\(Base\.LUNAR\?\.JUMP \?\? 0\.25\);/.test(g) && (g.match(/_homeAgain\(\{/g) ?? []).length === 2, 'a jump moves the clock; both endings come home');
+    ok((g.match(/motto: \(typeof Lore !== 'undefined'\) \? Lore\.motto\('end'\) : null/g) ?? []).length === 2, 'both summaries get a motto');
+    T.mottoGap = 99;
+    const first = T._jumpMotto();
+    ok(first && first.text && T.mottoGap === 0, 'the first jump of a contract carries a motto');
+    ok(T._jumpMotto() === null, 'the next one never');
+    let got = 0;
+    for (let i = 0; i < 400; i++) { T.mottoGap = 1; if (T._jumpMotto()) got++; }
+    ok(got > 60 && got < 180, `then now and then (${got}/400 at the second jump)`);
+    T.mottoGap = 3;
+    ok(!!T._jumpMotto(), 'and always by the fourth');
+    /* the film holds for it */
+    JumpScene.enabled = true; JumpScene.reset();
+    const sh = new sb.Ship('frigate', true, 80, 120);
+    JumpScene.jump(sh, { motto: { text: 'Every jump is a door you cannot close behind you.', by: 'Pegasus Air flight school' } });
+    const c = JumpScene.current();
+    ok(c.hold === JumpScene.MOTTO_HOLD && Math.abs(c.dur - (JumpScene.OUT_T + JumpScene.FADE_T + JumpScene.MOTTO_HOLD)) < 1e-9, `a jump with a motto holds still first (${c.hold} s)`);
+    const tx = captureText(ctx, () => { JumpScene.update(1.0); JumpScene.draw(ctx, 1280, 720); }).map(o => o.t);
+    ok(tx.some(s => s.includes('Every jump is a door')) && tx.some(s => s.includes('Pegasus Air flight school')), 'the motto under the ship, and who said it');
+    ok(JumpScene.covers(), 'the film still covers the screen');
+    JumpScene.update(JumpScene.MOTTO_HOLD + JumpScene.OUT_T - 1.0 + 0.01);
+    ok(!JumpScene.covers(), 'until the drive has run');
+    JumpScene.reset();
+    JumpScene.jump(sh);
+    ok(JumpScene.current().hold === 0 && Math.abs(JumpScene.current().dur - (JumpScene.OUT_T + JumpScene.FADE_T)) < 1e-9, 'without one, the film is as it was');
+    JumpScene.reset(); JumpScene.enabled = false;
+  });
+
+  /* THE SUMMARY AND THE STONES */
+  quiet(() => {
+    const T = { wins: 1, kills: 2, wrecked: 0, combos: {}, jobs: [], fallen: [], xp: 0, xpBy: {}, sector: 1, victory: true, banked: 100, missionLabel: 'Courier Run',
+                motto: { text: 'A good landing is any landing your crew walks away from.', by: 'Pegasus Air flight school' } };
+    const w = captureText(ctx, () => Renderer.drawOutcome('victory', 100, T, 5)).map(o => o.t);
+    ok(w.some(s => s.includes('A good landing')) && w.some(s => s.includes('Pegasus Air')), 'a motto under the contract\'s summary');
+    const bs = read('js/basescreen.js');
+    ok(/Lore\.motto\('grave', Lore\.hash\(`\$\{g\.id \?\? ''\}\|\$\{g\.name \?\? ''\}`\)\)/.test(bs) && /EL\.forEach\(\(l, i\) => ctx\.fillText\(l, x \+ 12, y \+ 170 \+ i \* 13\)\)/.test(bs), 'an epitaph on every stone\'s card, the same one for the same stone');
+  });
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.294), 'version 0.294');
 })();
 
 section('27. Engine boots and runs a frame');

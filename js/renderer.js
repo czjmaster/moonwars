@@ -2150,6 +2150,9 @@ const Renderer = (() => {
     }
     ctx.fillStyle = '#4db8ff';
     ctx.fillText(`SEC ${run.sector}`, resX + 400, 28);
+    /* THE DAY, under the plate's right end (update294) — clear of the goals line (RUN_GOALS_BOX ends at +390). */
+    drawLunarClock(ctx, resX + 462, 54, { align: 'right', size: 11 });
+    ctx.font = 'bold 12px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     _drawHuntChips(ctx);                 // the hunts, beside the plate (update160)
     ctx.font = '12px Share Tech Mono, monospace';
 
@@ -4771,6 +4774,15 @@ const Renderer = (() => {
     }
     ctx.textAlign = 'center'; ctx.fillStyle = '#4a6080'; ctx.font = F(12);
     ctx.fillText('Press [ENTER] to continue', cx, y0 + ch + (S ? 100 : 40));
+    /* A MOTTO UNDER IT ALL (update294) — won or lost, the world has a word for it (`T.motto`, rolled at close). */
+    if (T.motto?.text) {
+      const a = Math.min(1, Math.max(0, (t - 1.2) / 0.8));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#8fa0b4'; ctx.font = F(13);
+      ctx.fillText(`\u201C${T.motto.text}\u201D`, cx, H - 40);
+      if (T.motto.by) { ctx.fillStyle = '#5f7893'; ctx.font = F(11); ctx.fillText(`\u2014 ${T.motto.by}`, cx, H - 22); }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 
@@ -5050,6 +5062,50 @@ const Renderer = (() => {
     eject:        [['rect', 3, 5.2, 4, 1.4, true], ['line', 3.4, 5.2, 3.4, 2], ['line', 3.4, 2, 6.4, 2],
                    ['line', 2.4, 7.8, 2.4, 9.8], ['line', 5, 7.8, 5, 9.8], ['line', 7.6, 7.8, 7.6, 9.8], ['poly', [5, 0, 6.6, 1.6, 3.4, 1.6], true]],
   };
+  /* ── THE LUNAR CLOCK (update294) ──────────────────────────
+   * DAY n under a small sun, NIGHT n under a crescent — read off Base.clock(). `o.sub` adds how long until it
+   * turns („4 to night"); `o.align` left | right | center; returns the box it took. The HUD, the base and the
+   * tests all draw it with this one function. */
+  function lunarClockText(c) {
+    if (!c) return null;
+    const sub = c.night ? (c.toDay > 0 ? `${c.toDay} to dawn` : 'dawn next') : (c.toNight > 0 ? `${c.toNight} to night` : 'dusk');
+    return { label: c.label, sub, col: c.night ? '#9fbcff' : '#ffd37a' };
+  }
+  function drawLunarClock(ctx, x, y, o = {}) {
+    const c = (typeof Base !== 'undefined' && Base.clock) ? Base.clock() : null;
+    const L = lunarClockText(c);
+    if (!L) return null;
+    const size = o.size ?? 12;
+    ctx.save();
+    ctx.font = `bold ${size}px Share Tech Mono, monospace`;
+    const lw = ctx.measureText(L.label).width;
+    ctx.font = `${size - 1}px Share Tech Mono, monospace`;
+    const sw = o.sub ? ctx.measureText('  ' + L.sub).width : 0;
+    const total = 18 + lw + sw;
+    const x0 = o.align === 'right' ? x - total : o.align === 'center' ? x - total / 2 : x;
+    const gx = x0 + 7, gy = y - size * 0.36;
+    if (c.night) {                                   // a crescent: the lit side of a moon over the Moon
+      ctx.fillStyle = L.col;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 5, Math.PI * 0.35, Math.PI * 1.65, false);
+      ctx.arc(gx + 2.6, gy - 0.6, 4.2, Math.PI * 1.45, Math.PI * 0.55, true);
+      ctx.closePath(); ctx.fill();
+    } else {                                         // a sun: a disc and eight short rays
+      ctx.fillStyle = L.col; ctx.strokeStyle = L.col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        ctx.beginPath(); ctx.moveTo(gx + Math.cos(a) * 4.6, gy + Math.sin(a) * 4.6); ctx.lineTo(gx + Math.cos(a) * 6.4, gy + Math.sin(a) * 6.4); ctx.stroke();
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.font = `bold ${size}px Share Tech Mono, monospace`; ctx.fillStyle = L.col;
+    ctx.fillText(L.label, x0 + 16, y);
+    if (o.sub) { ctx.font = `${size - 1}px Share Tech Mono, monospace`; ctx.fillStyle = '#7a90a8'; ctx.fillText('  ' + L.sub, x0 + 16 + lw, y); }
+    ctx.restore();
+    return { x: x0, y: y - size, w: total, h: size + 4, label: L.label, sub: L.sub, night: !!c.night };
+  }
+
   function drawStatIcon(ctx, kind, x, y, size, col) {
     const art = statArt(kind, col);
     if (art) {
@@ -5935,6 +5991,7 @@ const Renderer = (() => {
     drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
     drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, maatWord, maatCol,
+    drawLunarClock, lunarClockText,                 // update294
     RANK_INSIGNIA, INSIGNIA_TIERS, insigniaTier, insigniaParts, drawRankInsignia,
     SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys,
     onMenuButton,
@@ -5997,10 +6054,14 @@ const JumpScene = (() => {
     if (cur) queue.push(s); else cur = s;
   }
 
-  /** The map's jump. Returns true when a film was started. */
-  function jump(ship) {
+  /* A MOTTO BEFORE THE DRIVE SPOOLS (update294): a jump that carries one holds still for MOTTO_HOLD s first — the
+     ship at rest among the stars and the line under her — then runs as always. Every phase is shifted by `hold`. */
+  const MOTTO_HOLD = 2.4;
+  /** The map's jump. Returns true when a film was started. `o.motto`: { text, by } to show before it. */
+  function jump(ship, o = {}) {
     if (!enabled || !ship) return false;
-    _push({ kind: 'jump', ship, t: 0, dur: OUT_T + FADE_T, sound: false });
+    const motto = o?.motto?.text ? o.motto : null, hold = motto ? MOTTO_HOLD : 0;
+    _push({ kind: 'jump', ship, t: 0, dur: OUT_T + FADE_T + hold, hold, motto, sound: false });
     return true;
   }
 
@@ -6042,7 +6103,7 @@ const JumpScene = (() => {
 
   function update(dt) {
     if (!cur) return;
-    if (!cur.sound) {
+    if (!cur.sound && cur.t >= (cur.hold ?? 0)) {              // the drive's sound when the drive starts (update294)
       cur.sound = true;
       try {
         if (cur.kind === 'jump') { Audio.sfx.ftlJump?.(); setTimeout(() => Audio.stinger('jump'), 1000); }   // the chord rides the tear (update172)
@@ -6071,7 +6132,7 @@ const JumpScene = (() => {
   }
 
   /** The film fills the screen (the jump before its flash fades). */
-  function covers() { return !!cur && cur.kind === 'jump' && cur.t < OUT_T; }
+  function covers() { return !!cur && cur.kind === 'jump' && cur.t < OUT_T + (cur.hold ?? 0); }
   function active() { return !!cur; }
 
   /**
@@ -6123,7 +6184,7 @@ const JumpScene = (() => {
   /** The full-screen film — only while `covers()`. */
   function draw(ctx, W, H) {
     if (!covers()) return;
-    const s = cur, t = s.t, ship = s.ship;
+    const s = cur, t = s.t - (s.hold ?? 0), ship = s.ship;   // t < 0: the motto's hold (update294)
     const tRun = OUT.charge, tStr = tRun + OUT.run, tFl = tStr + OUT.stretch;
     // speed of the world going past, and how far she has gone
     const run = clamp01((t - tRun) / OUT.run), str = clamp01((t - tStr) / OUT.stretch);
@@ -6149,7 +6210,7 @@ const JumpScene = (() => {
       // the run-up: she pulls ahead, faster and faster
       const fwd = run * run * 160 + str * 420;
       // the charge: a little tremor while the drive spools
-      const shake = t < tRun ? Math.sin(t * 90) * (t / tRun) * 1.5 : 0;
+      const shake = t < tRun ? Math.sin(t * 90) * (Math.max(0, t) / tRun) * 1.5 : 0;
       ctx.save();
       ctx.translate(cx - (b.x + b.w / 2) + fwd + shake, cy - (b.y + b.h / 2));
 
@@ -6208,6 +6269,7 @@ const JumpScene = (() => {
       ctx.fillStyle = `rgba(235,248,255,${clamp01((t - tFl) / OUT.flash)})`;
       ctx.fillRect(0, 0, W, H);
     }
+    if (s.motto) _drawMotto(ctx, W, H, s);
     ctx.fillStyle = 'rgba(120,150,190,0.7)';
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
@@ -6215,13 +6277,39 @@ const JumpScene = (() => {
     ctx.restore();
   }
 
+  /** The motto under the ship (update294): in as the film opens, out as the drive spools. Two lines at most. */
+  function _drawMotto(ctx, W, H, s) {
+    const hold = s.hold ?? 0;
+    const a = clamp01(s.t / 0.4) * clamp01((hold + OUT.charge * 0.6 - s.t) / 0.5);
+    if (a <= 0) return;
+    const m = s.motto, maxW = Math.min(820, W - 160), y0 = Math.round(H * 0.79);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '16px Share Tech Mono, monospace';
+    const words = `\u201C${m.text}\u201D`.split(' '), lines = [];
+    let cur = '';
+    words.forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > maxW) { lines.push(cur); cur = w; } else cur = t2; });
+    if (cur) lines.push(cur);
+    lines.slice(0, 2).forEach((l, i) => {
+      ctx.fillStyle = `rgba(214,226,246,${0.95 * a})`;
+      ctx.fillText(l, W / 2, y0 + i * 22);
+    });
+    if (m.by) {
+      ctx.font = '12px Share Tech Mono, monospace';
+      ctx.fillStyle = `rgba(122,144,168,${a})`;
+      ctx.fillText(`\u2014 ${m.by}`, W / 2, y0 + Math.min(2, lines.length) * 22 + 6);
+    }
+    ctx.restore();
+  }
+
   /** What the film puts OVER the game: the jump's flash fading off the
    *  far side, and the flash of a hull dropping out in front of you. */
   function drawOverlay(ctx, W, H) {
     if (!cur) return;
-    if (cur.kind === 'jump' && cur.t >= OUT_T) {
+    const out = OUT_T + (cur.hold ?? 0);                       // after the motto's hold (update294)
+    if (cur.kind === 'jump' && cur.t >= out) {
       ctx.save();
-      ctx.fillStyle = `rgba(235,248,255,${1 - clamp01((cur.t - OUT_T) / FADE_T)})`;
+      ctx.fillStyle = `rgba(235,248,255,${1 - clamp01((cur.t - out) / FADE_T)})`;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
       return;
@@ -6249,9 +6337,9 @@ const JumpScene = (() => {
   return {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; },
     jump, arrive, update, skip, active, covers, placement, drawShip, draw, drawOverlay, flies,
-    OUT, OUT_T, FADE_T, ARR, ARR_T, STILL_ROOF_AT, SKIP_HINT,
+    OUT, OUT_T, FADE_T, ARR, ARR_T, STILL_ROOF_AT, SKIP_HINT, MOTTO_HOLD,
     /** The film playing now, for tests (kind, t, dur) — or null. */
-    current: () => cur ? { kind: cur.kind, t: cur.t, dur: cur.dur, enemySlides: !!cur.enemySlides } : null,
+    current: () => cur ? { kind: cur.kind, t: cur.t, dur: cur.dur, enemySlides: !!cur.enemySlides, hold: cur.hold ?? 0, motto: cur.motto ?? null } : null,
     queued: () => queue.length,
     reset() { cur = null; queue.length = 0; },
   };
