@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.288';
+const GAME_VERSION = '0.289';
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
@@ -1998,12 +1998,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      również na wrogim statku, jak by nasz zginął lub przeciwnika załogant"): a
      body over there — theirs, or one of ours who fell boarding — is searched
      by one of ours standing in that room. */
+  const _downedFoe = (c) => !!c && !c.isPlayer && !c.isPrisoner && !c.isPet && !c.isPassenger && !c._survivor && !c.dead && !c.dying && c.down;
   function _foeHands(room) {
     return (_enemyShip?.crew ?? []).filter(c => c && c.isPlayer && c.alive && !c.isPet && c.roomId === room);
   }
   function _foeBodyUnderCursor(mx, my) {
     if (!_enemyShip) return null;
-    const b = _nearestCrew(mx, my, _enemyShip.crew.filter(c => c && c.dead && !c.ejected && !c.isPet
+    /* …AND ONE OF THEIRS DOWN OVER THERE (update289, autoplay: a man of ours beat theirs to the floor on her deck, could
+       not touch him, and his mates got him back on his feet — boarding parties lost fights they had won). FINISH, as
+       on our deck, by one of ours in his compartment. */
+    const b = _nearestCrew(mx, my, _enemyShip.crew.filter(c => c && !c.ejected && !c.isPet
+      && (c.dead || (_downedFoe(c)))
       && _hitsCrew(mx, my - CrewMember.BODY_DROP, c)), () => CrewMember.BODY_DROP);
     return b && _foeHands(b.roomId).length ? b : null;
   }
@@ -2068,7 +2073,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _bodyMenuBody() {
     if (!_bodyMenu || !_playerShip) return null;
     return _playerShip.crew.find(c => c && c.id === _bodyMenu.id && !c.ejected)
-        || (_enemyShip?.crew ?? []).find(c => c && c.id === _bodyMenu.id && c.dead && !c.ejected) || null;   // over there (update204)
+        || (_enemyShip?.crew ?? []).find(c => c && c.id === _bodyMenu.id && (c.dead || _downedFoe(c)) && !c.ejected) || null;   // over there (update204; the beaten, update289)
   }
   const _onTheirDeck = (body) => !!(body && _enemyShip?.crew?.includes(body));
 
@@ -2344,7 +2349,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (hit && body && _playerShip) {
         /* A GREYED ROW SAYS WHY. It cannot be carried out, but the
            player clicked it and is owed a sentence. */
-        const why = _playerShip.menuRefusal(body, hit.act);
+        const why = _menuRefusal(body, hit.act);
         if (why) {
           UI.notify(`${hit.act.toUpperCase()} — ${why}.`, 'warn');
         } else {
@@ -2643,7 +2648,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _pressConsumed = true;
       return;
     }
-    if (_orderRefused('board')) { _pressConsumed = true; return; }
+    if (_orderRefused('board')) {
+      _pressConsumed = true;
+      /* …AND HOW TO LEAVE HER (update289, autoplay: a hulk nobody could be sent into, the bot pressing BOARD for
+         minutes): once per wreck, the way out. */
+      if (_wreckMode && !_wreckBoardHint) { _wreckBoardHint = true; UI.notify('Nobody can be sent across her — CAST OFF (R) leaves the hulk.', 'info'); }
+      return;
+    }
     // Only crew still aboard OUR ship can be sent — boarders already on
     // the enemy hull are handled by RECALL instead (see _recallBoarders).
     const sel = UI.getSelectedCrewAll()
@@ -3138,8 +3149,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   /** FINISH a beaten boarder (update287): one of ours in his compartment does it; it is a helpless man killed, so it
    *  costs the commander FINISH_DOWNED karma. He falls and is a body — searchable, baggable, ventable. */
+  /* FINISH is asked of the deck he lies on — ours or hers (update289): „nobody of ours in his compartment" counts the
+     men standing over him there. Every other row is the ship's own rule, asked of ours as before. */
+  function _menuRefusal(body, act) {
+    const ship = act === 'finish' ? (_shipOfBody(body) ?? _playerShip) : _playerShip;
+    return ship ? ship.menuRefusal(body, act) : 'no ship';
+  }
   function _finishDowned(body) {
-    const why = _playerShip?.menuRefusal(body, 'finish');
+    const why = _menuRefusal(body, 'finish');
     if (why) return { ok: false, message: `FINISH — ${why}.` };
     body.killOutright?.();
     const d = (typeof Commander !== 'undefined') ? (Commander.KARMA?.FINISH_DOWNED ?? -2) : 0;
@@ -4884,7 +4901,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         // landed on no room, and cleared the selection — so pressing
         // BOARD dropped the very crew it had just sent.
         _pressConsumed = true;
-        if (_canRetreat()) {
+        if (_wreckMode) _castOffWreck();
+        else if (_canRetreat()) {
           CombatManager.initiateRetreat(1);
           UI.notify('FTL jump initiated…', 'warn');
           _warnOutsideOnRetreat();
@@ -4892,7 +4910,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
     }
     if (Input.isPressed('KeyR')) {
-      if (_canRetreat()) {
+      if (_wreckMode) _castOffWreck();
+      else if (_canRetreat()) {
         CombatManager.initiateRetreat(1);
         UI.notify('FTL jump initiated…', 'warn');
         _warnOutsideOnRetreat();
@@ -5189,7 +5208,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const body = _bodyMenuBody();
     if (!body) { _bodyMenu = null; return; }
     Renderer.drawBodyMenu(ctx, _bodyMenu.x, _bodyMenu.y, body.name,
-                          (act) => _playerShip.menuRefusal(body, act),
+                          (act) => _menuRefusal(body, act),
                           _menuActsFor(body));
   }
 
@@ -7140,6 +7159,29 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _wreckMode = false; _wreckLoot = null; _wreckLooted = false;
   }
 
+  /* CAST OFF A HULK, NOT A JUMP (update289, autoplay: docked at a wreck with the He2 tank dry and too little knowledge
+     to BOARD — the drive would not spin up, nobody could go across, and there was no way off her, ever). Letting go of
+     the clamps is not a jump: R / CAST OFF puts us back on the chart at the same node, no spool, no He2, no commander
+     needed — as leaving her searched hold always did. Nobody standing is left on her: RECALL them first. A man down
+     over there is lost with her. */
+  function _castOffWreck() {
+    if (!_wreckMode || !_enemyShip) return false;
+    const over = _enemyShip.crew.filter(c => c && c.isPlayer && c.alive && !c.isPet && !c._survivor);
+    if (over.length || _boardingParty) {
+      UI.notify(_boardingParty ? 'Our people are crossing — wait for them, then CAST OFF.'
+                               : `${over.length === 1 ? over[0].name + ' is' : over.length + ' of ours are'} still over there — RECALL first, then CAST OFF.`, 'warn');
+      return false;
+    }
+    _recoverBoarders({ aboardLost: 'left on the hulk when we cast off' });
+    CombatManager.end(); _enemyShip = null;
+    _playerShip.reactor.penalty = 0; _nebulaCombat = false;
+    _clearWreckMode();
+    UI.notify('Clamps off — we drift clear of the hulk. Her hold stays with her.', 'info');
+    _leaveFight(); _beginFade(); Audio.playMusic('explore');
+    _saveShip();
+    return true;
+  }
+
   function _endCombatPeacefully() {
     _recoverBoarders();
     CombatManager.end();
@@ -7494,6 +7536,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      zero, which would read as "out of time" the moment it was shown. */
   let _wreckSecs   = Ship.LOOT_SECONDS;
   let _wreckLooted = false;
+  let _wreckBoardHint = false;   // the way out said once a hulk (update289)
 
   /** Step 1: line up on the hulk. */
   function _beginDocking(sector, opts = {}) {
@@ -7557,6 +7600,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (Math.random() < WRECK_SURVIVOR_SHARE) placeSurvivor(_enemyShip, _enemyShip.dockRoomId);
     _wreckMode   = true;
     _wreckLooted = false;
+    _wreckBoardHint = false;
     _wreckSecs   = opts.seconds ?? Ship.LOOT_SECONDS;
     const lean = nest === 'rat';
     _wreckLoot   = makeWreckGrid(sector, opts.rich

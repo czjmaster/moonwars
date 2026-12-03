@@ -7,6 +7,10 @@
    day: a throw, a frame that draws NaN, a screen nobody can leave, a man walking on the spot, a fight no one wins.
 
      node tools/autoplay.js [contracts=12] [seed=1] [--mission=patrol] [--verbose]
+       --mixed / --strong      a bought hull, better guns, a robot (every other contract / all)
+       --wrecks [--brood=1]    dock with hulks and walk them room by room (update289)
+       --board [--trace-board] send a party across in a fight, FINISH the beaten (update289)
+       --one-engine            every contract in one engine, the heap weighed after each (node --expose-gc …)
 
    Every contract is played in a fresh engine with Math.random seeded (seed + contract number), so a finding can be
    replayed alone: node tools/autoplay.js 1 <seed of that contract> --mission=<its mission>.
@@ -25,6 +29,14 @@ const ONLY = (args.find(a => a.startsWith('--mission=')) ?? '').split('=')[1] ||
 const VERBOSE = args.includes('--verbose');
 /* --strong: a bought hull, better guns and a robot aboard — to reach the later sectors, the bosses, the fighters */
 const STRONG = args.includes('--strong') ? 'all' : args.includes('--mixed') ? 'mixed' : null;
+/* --wrecks (update289): the bot docks with hulks and walks them — a wreck at one node in two, a party of three
+   across, room by room until every compartment is searched (the real clock, update287), the spiders and the brood
+   mother as the game has them (--brood=1 puts her on every hulk). The fights are the same as without it. */
+const WRECKS = args.includes('--wrecks');
+/* --board (update289): in a fight the bot also sends a party across — two or three men, once her shields are down or
+   after a while — and walks them from room to room of hers to where her people are. */
+const BOARD = args.includes('--board');
+const BROOD_P = parseFloat((args.find(a => a.startsWith('--brood=')) ?? '').split('=')[1] || '0.35');
 const STRONG_HULLS = ['enemy_geb', 'frigate', 'isis', 'osiris'];
 const DT = 1 / 30;
 const MAX_SIM = parseFloat((args.find(a => a.startsWith('--max=')) ?? '').split('=')[1] || '5400');   // sim seconds a contract
@@ -40,8 +52,12 @@ function mulberry32(a) {
 }
 
 /** One contract, start to outcome. Returns its record. */
+/* --one-engine (update289): every contract in the SAME engine, one after another — a page left open all evening.
+   The heap is weighed after each one (run node with --expose-gc for a clean number). */
+const ONE_ENGINE = args.includes('--one-engine');
+let _sharedSb = null;
 function playContract(mission, seed, strong = false) {
-  const sb = loadEngine();
+  const sb = ONE_ENGINE ? (_sharedSb ??= loadEngine()) : loadEngine();
   /* one clock for everything, so a seed plays the same game twice */
   let simMs = 1.7e12;
   vm.runInContext('Math.random = __rnd; Date.now = () => __clock(); if (typeof performance !== "undefined") performance.now = () => __clock() - 1.7e12;',
@@ -50,10 +66,12 @@ function playContract(mission, seed, strong = false) {
   /* the real game, as near as a harness lets it be */
   if (sb.PATROL) sb.PATROL.on = true;
   if (sb.Ship?.FOE_AWAY) sb.Ship.FOE_AWAY.on = true;
+  if (WRECKS) { if (sb.Ship?.WRECK_SEARCH) sb.Ship.WRECK_SEARCH.on = true; if (sb.BROOD) sb.BROOD.CHANCE = BROOD_P; }
+  const wreckAt = new Set();     // the nodes a hulk was offered at (--wrecks)
   const { Save, Base, BaseScreen, Game, Input, CombatManager, Fighters, Renderer } = sb;
   const T = Game.__test;
   const rec = { mission, seed, result: 'unfinished', sim: 0, sectors: 0, fights: 0, events: 0, ports: 0, jumps: 0,
-                errors: [], stalls: [], nans: [], stuck: [], notes: [], states: {}, end: null, fightLog: [] };
+                errors: [], stalls: [], nans: [], stuck: [], notes: [], states: {}, end: null, fightLog: [], wrecks: [] };
   const err = (where, e) => {
     const key = `${where}: ${e?.message ?? e}`;
     const have = rec.errors.find(x => x.key === key);
@@ -62,6 +80,7 @@ function playContract(mission, seed, strong = false) {
   };
   const log = [];
   const notify = sb.UI.notify;
+  const unwrap = [() => { sb.UI.notify = notify; }];          // what the bot put round the game, taken off at the end (--one-engine)
   sb.UI.notify = function (m, t) { log.push(`[${rec.sim.toFixed(0)}s ${T.STATE}] ${m}`); if (log.length > 400) log.shift(); return notify.apply(sb.UI, arguments); };
   const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
 
@@ -90,9 +109,9 @@ function playContract(mission, seed, strong = false) {
     let r = quiet(() => BaseScreen._act('launch'));
     if (BaseScreen._state().confirm) r = quiet(() => BaseScreen._act('confirmYes'));
     const lo = quiet(() => BaseScreen.consumeLaunch());
-    if (!lo || !lo.ok) { rec.result = 'no-launch'; rec.notes.push(`launch refused: ${JSON.stringify(r)} ${lo?.message ?? ''}`); return rec; }
+    if (!lo || !lo.ok) { rec.result = 'no-launch'; rec.notes.push(`launch refused: ${JSON.stringify(r)} ${lo?.message ?? ''}`); unwrap.forEach(f => f()); return rec; }
     quiet(() => T._startContract(lo));
-  } catch (e) { err('launch', e); rec.result = 'crash-at-launch'; return rec; }
+  } catch (e) { err('launch', e); rec.result = 'crash-at-launch'; unwrap.forEach(f => f()); return rec; }
   if (strong && T.playerShip) {
     const P = T.playerShip;
     const guns = ['laser_burst', 'missile_basic', 'laser_heavy'];
@@ -106,6 +125,7 @@ function playContract(mission, seed, strong = false) {
   let lastLoot = null;
   for (const k of ['openLoot', 'openHold']) {
     const real = sb.LootScreen[k];
+    unwrap.push(() => { sb.LootScreen[k] = real; });
     sb.LootScreen[k] = function (...a) {
       const o = a.find(x => x && typeof x === 'object' && !x.items && ('onClose' in x || 'doneLabel' in x || 'title' in x)) ?? {};
       lastLoot = { k, state: T.STATE, title: o.title ?? null, done: o.doneLabel ?? null, timed: o.seconds ?? o.timer ?? null, from: String(new Error().stack).split('\n')[2]?.trim() };
@@ -126,6 +146,135 @@ function playContract(mission, seed, strong = false) {
   try { Renderer.init(sb.document.createElement('canvas')); ctx = Renderer.getCtx(); } catch (e) { ctx = null; err('renderer init', e); }
   const watchPos = new Map();     // crew id → { x, y, t }
 
+  /* ── WHAT A PLAYER DOES ABOUT A REFUSED JUMP (update289: shared by the map and a hulk) ── */
+  function remedy(last) {
+    const P = T.playerShip;
+    const sendTo = (type) => {
+      const room = P?.rooms.find(r => r.type === type);
+      const there = P?.crew.some(c => c.alive && c.roomId === room?.id && !c.isPet);
+      const hand = P?.crew.find(c => c.alive && !c.isPet && !c.isPassenger && !c.isPrisoner && c.roomId !== room?.id);
+      if (room && hand && !there) { hand.homeRoomId = room.id; hand.moveToOnShip(P, ...P.stationSlot(room, 0)); rec.notes.push(`bot: sent ${hand.name} to the ${type}`); }
+    };
+    const power = (type) => { const sys = P?.getSystem?.(type); if (sys && P.setPower) { P.setPower(type, sys.level); rec.notes.push(`bot: power to ${type}`); } };
+    if (/helm|cockpit/i.test(last)) { if (/power/i.test(last)) power('piloting'); else sendTo('piloting'); }
+    if (/engine/i.test(last)) { if (/power/i.test(last)) power('engines'); else sendTo('engines'); }
+  }
+
+  /* ── THE BOARDING BOT (--board, update289) ── */
+  let bb = null;
+  function boardBot(P, E, f) {
+    const { UI } = sb;
+    if (!bb || bb.ship !== E) { bb = { ship: E, t0: rec.sim, sent: false }; rec.boardings = rec.boardings ?? []; }
+    const theirs = E.crew.filter(c => !c.isPlayer && c.alive && !c.down);
+    const ours = E.crew.filter(c => c.isPlayer && !c.dead && !c.dying);
+    if (!bb.sent && !T.boardingParty && theirs.length && (f % 30) === 0 &&
+        (rec.sim - bb.t0 > 25 || (E.shieldBars ?? 1) === 0)) {
+      const hands = P.crew.filter(c => c.alive && c.isPlayer && !c.isPet && !c.isPassenger && !c.isPrisoner && !c.frozen && !c.down &&
+                                      !c.isRobot && c.hp > c.maxHp * 0.6 && P.getRoomById(c.roomId)?.type !== 'piloting')
+                          .sort((a, b) => b.hp - a.hp).slice(0, 2 + (rnd() < 0.5 ? 1 : 0));
+      if (hands.length >= 2) {
+        UI.selectCrewGroup(hands);
+        quiet(() => T._launchBoarders());
+        if (T.boardingParty) { bb.sent = true; bb.rec = { t: +rec.sim.toFixed(1), n: hands.length, foe: E.layoutKey, theirs: theirs.length }; rec.boardings.push(bb.rec); }
+      }
+    }
+    /* one of hers down in a room with one of ours: FINISH him, as a player would (update289) — or his mates stand him up */
+    if (ours.length && (f % 30) === 5) E.crew.filter(c => !c.isPlayer && c.down && !c.dead && !c.dying && !c.isPrisoner && !c._survivor).forEach(b => {
+      if (!ours.some(o => o.alive && o.roomId === b.roomId)) return;
+      const r = quiet(() => T._finishDowned(b));
+      if (r?.ok && bb.rec) bb.rec.finished = (bb.rec.finished ?? 0) + 1;
+    });
+    /* aboard: idle men go to the nearest room with one of hers standing in it */
+    if (ours.length && theirs.length && (f % 45) === 20) {
+      ours.forEach(c => {
+        if (c.down || (c._waypoints?.length ?? 0) > 0) return;
+        if (theirs.some(e => e.roomId === c.roomId)) return;                     // already at it
+        const rooms = [...new Set(theirs.map(e => e.roomId))].map(id => E.getRoomById(id)).filter(Boolean);
+        if (!rooms.length) return;
+        const r = rooms.reduce((a, b) => Math.hypot(b.cx - c.x, b.cy - c.y) < Math.hypot(a.cx - c.x, a.cy - c.y) ? b : a);
+        const spots = [0.5, 0.3, 0.7, 0.15, 0.85].map(k => [r.x + r.w * k, r.cy]);
+        const [mx, my] = spots.find(([x, y]) => !T._crewUnderCursor(x, y)) ?? spots[0];
+        UI.selectCrew(c);
+        quiet(() => T._crewClickResolve(mx, my, false));
+      });
+      UI.deselectCrew?.();
+    }
+    if (bb.rec) { bb.rec.ours = ours.length; bb.rec.theirsLeft = theirs.length; bb.rec.secs = +(rec.sim - bb.rec.t).toFixed(1); }
+    if (args.includes('--trace-board') && bb.rec && (f % 60) === 0 && (ours.length || T.boardingParty)) {
+      const d = (c) => `${c.name}:${Math.round(c.hp)}${c.down ? 'D' : ''} ${c._animState ?? ''} ${c.task ?? ''} r=${c.roomId} wp${c._waypoints?.length ?? 0}${c._hacking ? ' HACK' : ''}${c.combatTarget || c._meleeTarget ? ' T' : ''} air${Math.round(c.air ?? -1)}`;
+      (bb.rec.trace ??= []).push(`${rec.sim.toFixed(0)}s party=${!!T.boardingParty} OURS ${ours.map(d).join(' | ')} || THEIRS ${E.crew.filter(c => !c.isPlayer && !c.dead).map(d).join(' | ')}`);
+    }
+  }
+
+  /* ── THE WRECK BOT (--wrecks, update289): three across, then room by room, as a player clicks it ── */
+  let wb = null;
+  function wreckBot(P, E, f) {
+    const { UI } = sb;
+    if (!wb || wb.ship !== E) {
+      wb = { ship: E, t0: rec.sim, launches: 0, rec: { t: +rec.sim.toFixed(1), rooms: E.rooms.length, brood: !!(E.pests ?? []).some(p => p.big),
+             spiders: (E.pests ?? []).length, result: null, secs: null, lost: 0, launches: 0, orders: 0 } };
+      rec.wrecks.push(wb.rec);
+    }
+    const st = wb.rec;
+    const aboard = E.crew.filter(c => c.isPlayer && !c.dead && !c.dying && !c._survivor);
+    const party = T.boardingParty;
+    if (!party && !aboard.length && rec.sim - wb.t0 > 1 && wb.launches < 3 && (f % 30) === 0) {
+      const hands = P.crew.filter(c => c.alive && c.isPlayer && !c.isPet && !c.isPassenger && !c.isPrisoner && !c.frozen && !c.down &&
+                                      !c.isRobot && c.hp > c.maxHp * 0.45).sort((a, b) => b.hp - a.hp).slice(0, 3);
+      if (hands.length) {
+        UI.selectCrewGroup(hands);
+        quiet(() => T._launchBoarders());
+        if (T.boardingParty) { wb.launches++; st.launches = wb.launches; st.party = hands.length; }
+        else if ((f % 300) === 0) rec.notes.push(`wreck: BOARD refused — ${log.slice(-1)[0] ?? ''}`);
+      }
+    }
+    /* every second: whoever stands in a searched room and is not walking goes to the nearest room nobody has been
+       through and nobody else is heading for — through the real click (select him, click the room) */
+    if (aboard.length && (f % 30) === 15) {
+      const open = E.rooms.filter(r => !E.isSearched(r.id));
+      const heading = new Set(aboard.map(c => c._wbAim).filter(Boolean));
+      const click = (c, r) => {
+        /* a click on the floor, not on a man standing there (that selects him, twice selects all) */
+        const spots = [0.5, 0.3, 0.7, 0.15, 0.85].map(k => [r.x + r.w * k, r.cy]);
+        const [mx, my] = spots.find(([x, y]) => !T._crewUnderCursor(x, y)) ?? spots[0];
+        UI.selectCrew(c);
+        quiet(() => T._crewClickResolve(mx, my, false));
+        st.orders++;
+      };
+      aboard.forEach(c => {
+        if (c.down || (c._waypoints?.length ?? 0) > 0) return;
+        /* a survivor on his shoulders: to the hatch we came in by */
+        if (c.carrying) { const dock = E.getRoomById(E.dockRoomId); if (dock && c.roomId !== dock.id) { click(c, dock); st.carried = true; } return; }
+        if (c.roomId != null && !E.isSearched(c.roomId)) return;               // still going through this one
+        const left = open.filter(r => !heading.has(r.id) || open.length <= aboard.length);
+        if (!left.length) return;
+        const r = left.reduce((a, b) => Math.hypot(b.cx - c.x, b.cy - c.y) < Math.hypot(a.cx - c.x, a.cy - c.y) ? b : a);
+        c._wbAim = r.id; heading.add(r.id);
+        click(c, r);
+      });
+      UI.deselectCrew?.();
+    }
+    const dead = P.crew.concat(E.crew).filter(c => c.isPlayer && c.dead && c._wbCounted !== true);
+    dead.forEach(c => { c._wbCounted = true; st.lost++; });
+    st.secs = +(rec.sim - wb.t0).toFixed(1);
+    st.searched = E.rooms.filter(r => E.isSearched(r.id)).length;
+    const bm = (E.pests ?? []).find(p => p.big && !p.dead && p.hp > 0);
+    if (st.brood && !bm) st.broodDead = true;                                   // gone from the hulk: killed
+    if (bm) { st.broodHp = Math.round(Math.min(st.broodHp ?? 1e9, bm.hp)); if (bm.dead || bm.hp <= 0) st.broodDead = true;
+              st.broodRooms = st.broodRooms ?? []; if (st.broodRooms[st.broodRooms.length - 1] !== bm.roomId) st.broodRooms.push(bm.roomId); }
+    /* nobody left to send: cast off, as a player would (the jump key) */
+    if (!party && !aboard.length && (wb.launches >= 3 || rec.sim - wb.t0 > 90) && (f % 60) === 0) {
+      remedy(log.slice(-3).join(' '));          // what the jump wants first, as on the map
+      press('KeyR'); st.castOff = true;
+    }
+    if (rec.sim - wb.t0 > 480 && !st.result) {
+      st.result = 'past 8 min';
+      rec.stalls.push({ t: rec.sim, what: 'a wreck past 8 minutes', searched: st.searched, rooms: st.rooms, aboard: aboard.length,
+                        where: aboard.map(c => `${c.name}@${c.roomId}${c.down ? ' DOWN' : ''} wp${c._waypoints?.length ?? 0}`), last: log.slice(-3) });
+      return 'stop';
+    }
+  }
+
   const frames = Math.ceil(MAX_SIM / DT);
   for (let f = 0; f < frames; f++) {
     rec.sim += DT; simMs += DT * 1000;
@@ -135,6 +284,7 @@ function playContract(mission, seed, strong = false) {
     rec.states[S] = (rec.states[S] ?? 0) + DT;
     if (S !== lastState) {
       if (lastState === 'combat' && rec._fight) { rec._fight.secs = +(rec.sim - rec._fight.t0).toFixed(1); rec._fight.end = CombatManager.state; rec._fight.foeHull = T.enemyShip?.hull ?? null; rec._fight.hull = T.playerShip?.hull; rec.fightLog.push(rec._fight); rec._fight = null; }
+      if (lastState === 'combat' && wb && !wb.rec.result) wb.rec.result = S === 'loot' ? 'cleared' : `left to ${S}`;
       if (S === 'combat') rec._fight = { t0: rec.sim, foe: T.enemyShip?.layoutKey ?? null, foeHull0: T.enemyShip?.hull ?? null, hull0: T.playerShip?.hull };
       stateT = 0; lastState = S;
     } else stateT += DT;
@@ -149,7 +299,15 @@ function playContract(mission, seed, strong = false) {
         mapWait += DT;
         const P0 = T.playerShip;
         if (Fighters && P0 && Fighters.away(P0).length) Fighters.away(P0).forEach(sys => quiet(() => Fighters.order(P0, sys, 'recall')));
-        if (map && mapWait > 2.5) {
+        if (WRECKS && map && mapWait > 2.5 && !map.awaitingStartPick && !wreckAt.has(map.currentId) && T.playerShip) {
+          wreckAt.add(map.currentId);
+          if (rnd() < 0.5) {
+            mapWait = 0;
+            rec.wrecks.push({ t: +rec.sim.toFixed(1), sector: Save.getRun()?.sector ?? 1, node: map.currentId });
+            quiet(() => T._beginDocking(Save.getRun()?.sector ?? 1, {}));
+          }
+        }
+        if (map && mapWait > 2.5 && T.STATE === 'map') {
           mapWait = 0;
           const opts = map.awaitingStartPick ? map.startNodes : map.reachable();
           if (!opts.length) { rec.stalls.push({ t: rec.sim, what: 'map: no reachable node', node: map.currentId }); break; }
@@ -163,16 +321,7 @@ function playContract(mission, seed, strong = false) {
             refusals++;
             /* what a player does about it: a hand to the helm, a hand to the engines */
             const last = log.slice(-3).join(' ');
-            const P = T.playerShip;
-            const sendTo = (type) => {
-              const room = P?.rooms.find(r => r.type === type);
-              const there = P?.crew.some(c => c.alive && c.roomId === room?.id && !c.isPet);
-              const hand = P?.crew.find(c => c.alive && !c.isPet && !c.isPassenger && !c.isPrisoner && c.roomId !== room?.id);
-              if (room && hand && !there) { hand.homeRoomId = room.id; hand.moveToOnShip(P, ...P.stationSlot(room, 0)); rec.notes.push(`bot: sent ${hand.name} to the ${type}`); }
-            };
-            const power = (type) => { const sys = P?.getSystem?.(type); if (sys && P.setPower) { P.setPower(type, sys.level); rec.notes.push(`bot: power to ${type}`); } };
-            if (/helm|cockpit/i.test(last)) { if (/power/i.test(last)) power('piloting'); else sendTo('piloting'); }
-            if (/engine/i.test(last)) { if (/power/i.test(last)) power('engines'); else sendTo('engines'); }
+            remedy(last);
             if (refusals === 1 || refusals % 20 === 0) rec.notes.push(`jump refused x${refusals}: ${log.slice(-1)[0] ?? ''}`);
             if (refusals > 60) {
               const P1 = T.playerShip;
@@ -215,10 +364,15 @@ function playContract(mission, seed, strong = false) {
           const away = Fighters ? Fighters.away(P) : [];
           away.forEach(sys => quiet(() => Fighters.order(P, sys, 'recall')));
           rec._winT = (rec._winT ?? 0) + DT;
-          if (rec._winT > 3 && !away.length) press('Enter');
-          if (rec._winT > 120) { rec.stalls.push({ t: rec.sim, what: 'won, but cannot leave the fight in 2 min', away: away.length, last: log.slice(-3) }); break; }
+          if (rec._winT > 3 && (!away.length || rec._winT > 40)) press('Enter');     // a lift with no power: go, she waits outside
+          /* her lift wants power to bring her in: as a player, give it (update289) */
+          if (away.length && (f % 60) === 0) away.forEach(sys => { const why = Fighters.of(sys).why ?? ''; if (/power/.test(why) && P.setPower) P.setPower(sys.type, sys.level); });
+          if (rec._winT > 120) { rec.stalls.push({ t: rec.sim, what: 'won, but cannot leave the fight in 2 min', away: away.length, last: log.slice(-3),
+                                                fighters: away.map(sys => { const fi = Fighters.of(sys); return Object.fromEntries(Object.entries(fi).filter(([k, v]) => v == null || typeof v !== 'object').map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(1) : v])); }) }); break; }
         } else rec._winT = 0;
-        if (P && E && !E.destroyed) {
+        if (T.wreckMode && P && E) { if (wreckBot(P, E, f) === 'stop') break; }
+        else if (BOARD && P && E && !E.destroyed && E.hull > 0 && CombatManager.isActive?.()) boardBot(P, E, f);
+        else if (P && E && !E.destroyed) {
           const aim = E.rooms.find(r => r.type === 'weapons') ?? E.rooms.find(r => r.type === 'shields') ?? E.rooms[0];
           P.weapons.forEach(w => { if (w) { w.autoFire = true; if (!w.targetRoom || !E.rooms.includes(w.targetRoom)) w.targetRoom = aim; } });
           /* her fighter on orders */
@@ -253,7 +407,8 @@ function playContract(mission, seed, strong = false) {
         if (stateT > 1) quiet(() => T._leavePrison?.());
         if (stateT > 10) { rec.stalls.push({ t: rec.sim, what: 'prison will not let go' }); break; }
       } else if (S === 'docking') {
-        if (stateT > 0.5) press('Escape');
+        if (!WRECKS) { if (stateT > 0.5) press('Escape'); }
+        else if (stateT > 0.6 && (f % 7) === 0 && rnd() < 0.2) press('Space');     // clamps: a good dock, a bad one, as it falls
         if (stateT > 20) { rec.stalls.push({ t: rec.sim, what: 'docking minigame will not end' }); break; }
       } else if (S === 'promo') {
         if (stateT > 0.3 && (f % 10) === 0) { const o = T._promoRects?.()?.opts?.[0]; if (o) click(o.x + 2, o.y + 2); }
@@ -283,8 +438,9 @@ function playContract(mission, seed, strong = false) {
       const bad = (v) => typeof v === 'number' && !Number.isFinite(v);
       if (P) {
         if (bad(P.hull)) rec.nans.push({ t: rec.sim, what: 'player hull', v: P.hull });
-        P.crew.forEach(c => {
-          if (bad(c.hp) || bad(c.x) || bad(c.y) || bad(c.air) || bad(c.hunger) || (c.isRobot && bad(c.energy))) rec.nans.push({ t: rec.sim, what: `crew ${c.name}`, hp: c.hp, x: c.x, y: c.y, air: c.air });
+        [...P.crew, ...((T.wreckMode ? T.enemyShip?.crew : null) ?? []).filter(c => c.isPlayer)].forEach(c => {
+          if (bad(c.hp) || bad(c.x) || bad(c.y) || bad(c.air) || bad(c.hunger) || (c.isRobot && bad(c.energy)) ||
+              (c._zg && (bad(c._zg.ox) || bad(c._zg.oy) || bad(c._zg.rot)))) rec.nans.push({ t: rec.sim, what: `crew ${c.name}`, hp: c.hp, x: c.x, y: c.y, air: c.air });
           /* walking on the spot */
           if (!c.dead && !c.down && (c._waypoints?.length ?? 0) > 0) {
             const w = watchPos.get(c.id);
@@ -314,6 +470,7 @@ function playContract(mission, seed, strong = false) {
     if (rec.errors.length > 40) { rec.notes.push('too many errors — stopped'); break; }
   }
   Input.isPressed = realPressed;
+  unwrap.forEach(f => f());
   /* how it ended */
   const S = T.STATE;
   if (S === 'base' || S === 'menu') {
@@ -337,10 +494,11 @@ for (let i = 0; i < N; i++) {
   const strong = STRONG === 'all' || (STRONG === 'mixed' && i % 2 === 1);
   try { r = playContract(mission, seed, strong); if (strong) r.strong = true; }
   catch (e) { r = { mission, seed, result: 'harness-crash', errors: [{ key: e.message, stack: e.stack }] }; }
+  if (ONE_ENGINE) { global.gc?.(); r.heapMB = +(process.memoryUsage().heapUsed / 1048576).toFixed(1); }
   out.push(r);
   const line = `#${i + 1} ${mission.padEnd(10)}${strong ? '*' : ' '}seed ${seed}: ${String(r.result).padEnd(18)} sim ${Math.round(r.sim ?? 0)}s, sectors ${r.sectors}, fights ${r.fights}, events ${r.events}, ports ${r.ports}` +
                `${r.errors?.length ? `, ERRORS ${r.errors.length}` : ''}${r.stalls?.length ? `, STALLS ${r.stalls.length}` : ''}${r.nans?.length ? `, NaN ${r.nans.length}` : ''}${r.stuck?.length ? `, STUCK ${r.stuck.length}` : ''}`;
-  console.log(line);
+  console.log(line + (r.heapMB != null ? `, heap ${r.heapMB} MB` : ''));
   if (VERBOSE) { (r.errors ?? []).forEach(e => console.log('   ERR', e.key, `x${e.n}`, `\n${e.stack}`)); (r.stalls ?? []).forEach(s => console.log('   STALL', JSON.stringify(s))); }
 }
 const sum = {
@@ -352,5 +510,17 @@ const sum = {
   stuck: out.flatMap(r => (r.stuck ?? []).map(s => `${r.mission}/${r.seed}: ${s.name} ${s.state} room ${s.room} → ${s.home} task ${s.task}${s.robot ? ' (robot)' : ''}`)),
   nans: out.flatMap(r => (r.nans ?? []).map(s => `${r.mission}/${r.seed}: ${s.what}`)),
 };
+if (BOARD) {
+  const bs = out.flatMap(r => (r.boardings ?? []).map(b => ({ ...b, run: `${r.mission}/${r.seed}` })));
+  sum.boardings = { sent: bs.length, cleared: bs.filter(b => b.theirsLeft === 0).length, wipedOut: bs.filter(b => b.ours === 0).length };
+}
+if (WRECKS) {
+  const ws = out.flatMap(r => (r.wrecks ?? []).filter(w => w.rooms).map(w => ({ ...w, run: `${r.mission}/${r.seed}` })));
+  const done = ws.filter(w => w.result === 'cleared');
+  sum.wrecks = { boarded: ws.length, cleared: done.length, other: ws.filter(w => w.result !== 'cleared').map(w => `${w.run}: ${w.result ?? 'unfinished'} (${w.searched}/${w.rooms} rooms, ${w.secs} s, lost ${w.lost})`),
+                 secsAvg: done.length ? +(done.reduce((a, w) => a + w.secs, 0) / done.length).toFixed(1) : null,
+                 secsMax: done.length ? Math.max(...done.map(w => w.secs)) : null,
+                 lost: ws.reduce((a, w) => a + w.lost, 0), brood: ws.filter(w => w.brood).length, broodKilled: ws.filter(w => w.broodDead).length };
+}
 fs.writeFileSync(path.join(__dirname, 'autoplay-report.json'), JSON.stringify({ sum, runs: out }, null, 1));
 console.log('\n' + JSON.stringify(sum, null, 1));

@@ -1646,6 +1646,8 @@ const Renderer = (() => {
     /* HELD (update171): the beam has us — the button says why it is dead. */
     const held = inCombat && typeof CombatManager !== 'undefined' && CombatManager.tractorLocked?.();
     if (held) btn(R.retreat, 'TRACTOR LOCK', '#5fe8ff', true);
+    /* at a hulk the same button lets go of the clamps (update289): no jump, no commander needed */
+    else if (inCombat && typeof CombatManager !== 'undefined' && CombatManager.enemyShip?.isDerelict) btn(R.retreat, 'CAST OFF [R]', '#ff7c20', true);
     else btn(R.retreat, 'RETREAT [R]', '#ff7c20', has && inCombat);
   }
 

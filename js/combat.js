@@ -303,7 +303,10 @@ class Combat {
       case COMBAT_STATE.ENTERING:   this._updateEntering(dt);   break;
       case COMBAT_STATE.ACTIVE:     this._updateActive(dt); this._updateAsteroids(dt); break;
       case COMBAT_STATE.RETREATING: this._updateRetreating(dt); break;
-      case COMBAT_STATE.VICTORY:
+      /* OUR FIGHTER FLIES ON AFTER THE WIN (update289, autoplay: the win came with her out — she hung in the air, and
+         RECALL did nothing, until the jump): the fight is over, so she flies as she does on the map — RECALL brings her
+         home, anything else keeps her loitering under the keel. */
+      case COMBAT_STATE.VICTORY:    if (typeof Fighters !== 'undefined') Fighters.idle(dt, this.playerShip); break;
       case COMBAT_STATE.DEFEAT:     /* handled by Game */        break;
     }
 
@@ -425,7 +428,8 @@ class Combat {
         UI.notify('Their ship is gone — but their boarders are still aboard. Clear the decks!', 'alert');
       }
       /* A wreck does not aim. Everything below this line is the enemy
-         SHIP acting, and it has stopped being a ship. */
+         SHIP acting, and it has stopped being a ship. Ours still flies (update289): the same as after the win. */
+      if (typeof Fighters !== 'undefined') Fighters.idle(dt, this.playerShip);
       return;
     }
 

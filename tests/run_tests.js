@@ -49617,7 +49617,167 @@ section('474. jj 2.12 13:15 (288): men float in zero-G — drift, bounce off dec
   ok(/head\("MA'AT"\);/.test(read('js/renderer.js')) && /drawMaatBar\(ctx, LX \+ 14, ly - 6, 190, karma/.test(read('js/renderer.js')), 'the commander\'s file: MA\'AT, and the bar');
   ok(/MW_BREAK_CHECK: '1'/.test(read('tests/break_check.js')) && /if \(process\.env\.MW_BREAK_CHECK\) return;/.test(read('tests/run_tests.js')),
      'break_check no longer counts a revert „caught" by its own missing anchor (section 430 skipped under it)');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.288), 'version 0.288');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.288), 'version 0.288 or later');
+})();
+
+// ============================================================
+section('475. update289 (autoplay through wrecks and boardings): our fighter flies on after the win and while we clear the decks; the dock says when nobody can be sent across; a hulk nobody can board says how to leave her, and leaving her is CAST OFF, not a jump; one of hers down on her deck can be FINISHED');
+// ============================================================
+(function testUpdate289() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+
+  /* ── 1. OUR FIGHTER AFTER THE WIN: RECALL brings her home, she does not hang in the air */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Save, CombatManager, Fighters, CrewMember } = sb;
+    Save.load(); Save.startRun();
+    const mk = () => {
+      const P = new Ship('enemy_geb', true, 80, 120), E = new Ship('enemy_frigate', false, 850, 120);
+      P._allocateDefaultPower(); E._allocateDefaultPower();
+      const hs = Fighters.hangars(P)[0]; hs.isDisabled = () => false; hs.effectivePower = () => 2; P.consoleOperator = () => ({ isPlayer: true });
+      CombatManager.begin(P, E, 'normal');
+      const f = Fighters.of(hs); f.state = 'out'; f.order = 'recall'; f.x = 600; f.y = 420; f.vx = 0; f.vy = 0; f.lift = 0;
+      f.pilot = new CrewMember({ name: 'Ace', isPlayer: true }); f.pilot._inFighter = true;
+      return { P, E, f };
+    };
+    {
+      const { f } = mk();
+      CombatManager.state = 'victory';
+      const x0 = f.x, y0 = f.y;
+      for (let i = 0; i < 10; i++) CombatManager.update(0.05);
+      ok(f.state === 'returning', `won with her out on RECALL: she turns for home (${f.state})`);
+      for (let i = 0; i < 40; i++) CombatManager.update(0.05);
+      ok(Math.hypot(f.x - x0, f.y - y0) > 5, `and she flies there — not hung in the air (moved ${Math.hypot(f.x - x0, f.y - y0).toFixed(1)} px)`);
+      quiet(() => CombatManager.end());
+    }
+    {
+      const { P, E, f } = mk();
+      CombatManager.state = 'active';
+      const foe = new CrewMember({ name: 'Axe', isPlayer: false }); P.addCrew(foe, true);
+      E.hull = 0;
+      for (let i = 0; i < 10; i++) CombatManager.update(0.05);
+      ok(CombatManager.state === 'active' && CombatManager.enemyDown, 'her hull gone, a boarder of hers still on our deck: the fight goes on');
+      ok(f.state === 'returning', `and our fighter, recalled, turns for home meanwhile (${f.state})`);
+      quiet(() => CombatManager.end());
+    }
+    ok(/case COMBAT_STATE\.VICTORY:\s+if \(typeof Fighters !== 'undefined'\) Fighters\.idle\(dt, this\.playerShip\); break;/.test(read('js/combat.js')),
+       'the win steps our hangar as the map does (Fighters.idle)');
+  });
+
+  /* ── 2. THE DOCK SAYS WHEN NOBODY CAN BE SENT ACROSS */
+  quiet(() => {
+    const sb = loadEngine(); const { EventView, Commander, Save } = sb;
+    Save.load(); Save.startRun();
+    const ch = { label: 'Dock and strip the hold', result: { dockWreck: true, seconds: 55 } };
+    Commander.setActive(null);
+    ok(/no commander to send a party/.test(EventView.choiceHint(ch)), 'no commander: the dock says nobody can send a party');
+    const cap = Commander.fromCrew({ id: 'c289', name: 'Voss', race: 'terra', skills: {} });
+    Commander.setActive(cap);
+    cap.knowledge = Commander.knowledgeMax(cap);
+    ok(!/boarding needs/.test(EventView.choiceHint(ch)), 'knowledge enough for BOARDING: nothing extra on the dock');
+    cap.knowledge = 2;
+    const h = EventView.choiceHint(ch);
+    ok(/boarding needs \{knowledge:5 knowledge\}, 2 left/.test(h), `short of it: the dock says what BOARDING needs and what is left (${h})`);
+    const runs = sb.RichText.parse(h);
+    ok(runs.some(r => r.key === 'knowledge' || r.icon === 'knowledge'), 'with the knowledge badge');
+    ok(!/boarding needs/.test(EventView.choiceHint({ label: 'Leave it', result: {} })), 'and only on a dock');
+    Commander.setActive(null);
+  });
+
+  /* ── 3. A HULK NOBODY CAN BOARD SAYS HOW TO LEAVE HER — once */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Save, Game, Commander, UI } = sb;
+    const T = Game.__test;
+    Save.load(); Save.startRun();
+    const ship = new Ship('frigate', true, 80, 120); ship._allocateDefaultPower();
+    sb.makeStartingCrew().forEach(c => ship.addCrew(c));
+    T.playerShip = ship;
+    const cap = Commander.fromCrew({ id: 'c289b', name: 'Voss', race: 'terra', skills: {} });
+    Commander.setActive(cap); T.commander = cap; cap.knowledge = 1;
+    T._startWreckBoarding(2, { seconds: 40 });
+    const said = []; const n0 = UI.notify; UI.notify = (m, t) => { said.push(String(m)); return n0.call(UI, m, t); };
+    try {
+      UI.selectCrewGroup(ship.crew.filter(c => c.alive).slice(0, 2));
+      T._launchBoarders(); T._launchBoarders();
+    } finally { UI.notify = n0; }
+    ok(said.filter(m => /not enough knowledge/.test(m)).length === 2, 'BOARDING refused, short of knowledge');
+    ok(said.filter(m => /CAST OFF \(R\) leaves the hulk/.test(m)).length === 1, 'and the way out is said once, not at every press');
+    T._startWreckBoarding(2, { seconds: 40 });
+    const said2 = []; UI.notify = (m, t) => { said2.push(String(m)); return n0.call(UI, m, t); };
+    try { UI.selectCrewGroup(ship.crew.filter(c => c.alive).slice(0, 2)); T._launchBoarders(); } finally { UI.notify = n0; }
+    ok(said2.some(m => /CAST OFF \(R\) leaves the hulk/.test(m)), 'a new hulk, said again');
+    Commander.setActive(null); T.commander = null;
+  });
+
+  /* ── 3b. CAST OFF A HULK: no jump, no He2, no commander — and nobody standing left on her */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Save, Game, Commander, UI, Input, CombatManager, Renderer } = sb;
+    const T = Game.__test;
+    Save.load(); Save.startRun();
+    const ship = new Ship('frigate', true, 80, 120); ship._allocateDefaultPower();
+    sb.makeStartingCrew().forEach(c => ship.addCrew(c));
+    T.playerShip = ship; T.commander = null; Commander.setActive(null);
+    sb.Tanks.ensure(ship); ship.tanks.he2 = 0;
+    T._startWreckBoarding(2, { seconds: 40 });
+    ok(sb.Tanks.amount(ship, 'he2') === 0 && /dry/.test(T._jumpRefusal() ?? ''), `the drive would not spin up (${T._jumpRefusal()})`);
+    ok(T.STATE === 'combat' && T.wreckMode, 'docked at a hulk, the tank dry, no commander');
+    /* one of ours over there: refused, and says what to do */
+    const man = ship.crew.find(c => c.alive);
+    ship.crew.splice(ship.crew.indexOf(man), 1); T.enemyShip.addCrew(man, true);
+    const said = []; const n0 = UI.notify; UI.notify = (m, t) => { said.push(String(m)); return n0.call(UI, m, t); };
+    const press = (k) => { const real = Input.isPressed; Input.isPressed = (c) => c === k; try { T._updateCombat(0.02); } finally { Input.isPressed = real; } };
+    try {
+      press('KeyR');
+      ok(T.STATE === 'combat' && T.wreckMode && said.some(m => /still over there — RECALL first, then CAST OFF/.test(m)), 'one of ours standing on her: no casting off — RECALL first');
+      T.enemyShip.crew.splice(T.enemyShip.crew.indexOf(man), 1); ship.addCrew(man, true);
+      press('KeyR');
+    } finally { UI.notify = n0; }
+    ok(T.STATE === 'map' && !T.wreckMode && !T.enemyShip, `everyone home: R lets go of the clamps — back on the chart (${T.STATE})`);
+    ok(CombatManager.state !== 'retreating' && !said.some(m => /FTL jump initiated|DRIVE WILL NOT SPIN UP|No commander/i.test(m)), 'no spool, no jump, no commander asked for — the tank dry made no difference');
+    ok(said.some(m => /Clamps off/.test(m)), 'and it says so');
+    ok(/CombatManager\.enemyShip\?\.isDerelict\) btn\(R\.retreat, 'CAST OFF \[R\]'/.test(read('js/renderer.js')), 'the button at a hulk reads CAST OFF [R]');
+  });
+
+  /* ── 4. ONE OF HERS DOWN ON HER DECK: FINISH, by one of ours over him */
+  quiet(() => {
+    const sb = loadEngine(); const { Ship, Game, Save, CrewMember, Commander } = sb; const T = Game.__test;
+    Save.load(); Save.startRun();
+    const ship = new Ship('frigate', true, 80, 120); ship._allocateDefaultPower();
+    sb.makeStartingCrew().forEach(c => ship.addCrew(c)); ship.assignStations();
+    const her = new Ship('enemy_frigate', false, 850, 120); her._allocateDefaultPower();
+    T.playerShip = ship; T.enemyShip = her;
+    const room = her.rooms[0];
+    const put = (m, dx) => { m.roomId = room.id; m.x = room.cx + dx; m.y = her.floorWalkY(room.floor, room.cy); m._waypoints = []; };
+    const ours = ship.crew[0]; ship.crew.splice(ship.crew.indexOf(ours), 1); her.addCrew(ours, true); put(ours, -30);
+    const foe = sb.makeEnemyCrew(1)[0]; her.addCrew(foe, true); put(foe, 20); foe.hp = 1; foe.state = 'injured';
+    ok(foe.down && !foe.dead, 'one of hers is down on her deck');
+    T.bodyMenu = null;
+    const hit = T._bodyUnderCursor(foe.x, foe.y + CrewMember.BODY_DROP);
+    ok(hit === foe, 'with one of ours in his compartment the cursor finds him');
+    ok(T._menuActsFor(foe).join() === 'finish', 'and his row is FINISH');
+    T.bodyMenu = { id: foe.id, x: foe.x, y: foe.y };
+    ok(T._bodyMenuBody() === foe, 'the menu stays on him over there');
+    T.bodyMenu = null;
+    const cap = { id: 'c', name: 'Cap', karma: 50 }; T.commander = cap;
+    const r = T._finishDowned(foe);
+    ok(r.ok && (foe.dying || foe.dead) && cap.karma === 50 + Commander.KARMA.FINISH_DOWNED, `finished over there, and it cost Ma'at as on our deck (${cap.karma})`);
+    const foe2 = sb.makeEnemyCrew(1)[0]; her.addCrew(foe2, true); put(foe2, 25); foe2.hp = 1; foe2.state = 'injured';
+    ours.roomId = her.rooms[1].id;
+    ok(T._bodyUnderCursor(foe2.x, foe2.y + CrewMember.BODY_DROP) !== foe2, 'nobody of ours in his compartment: he is not ours to touch');
+    ok(/nobody of ours/.test(T._finishDowned(foe2).message ?? ''), 'and FINISH says why');
+    ok(!foe2.dead && !foe2.dying, 'he lives');
+    T.commander = null; T.enemyShip = null;
+  });
+
+  /* ── 5. THE BOT: --wrecks and --board */
+  {
+    const A = read('tools/autoplay.js');
+    ok(/const WRECKS = args\.includes\('--wrecks'\);/.test(A) && /function wreckBot\(P, E, f\)/.test(A), 'autoplay walks hulks (--wrecks): docks, sends three across, room by room');
+    ok(/const BOARD = args\.includes\('--board'\);/.test(A) && /function boardBot\(P, E, f\)/.test(A), 'and boards in a fight (--board)');
+    ok(/T\._crewClickResolve\(mx, my, false\)/.test(A) && /!T\._crewUnderCursor\(x, y\)/.test(A), 'through the real click, on the floor beside the men, not on them');
+  }
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.289), 'version 0.289');
 })();
 
 // ============================================================

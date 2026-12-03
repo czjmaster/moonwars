@@ -246,6 +246,13 @@ const EventView = (() => {
     else if (neg && !saysCC) out.push(`[-]{cc:\u2212${-neg[1]}${neg[0] !== neg[1] ? '–' + -neg[0] : ''} CC}[/]`);
     if (r.combat) out.push('[!]{fight:a fight}[/]');
     if (r.dockWreck) out.push(`[*]dock ${r.seconds ?? ''} s[/]` + (r.hazard ? ' [-]{fire:venting}[/]' : ''));
+    /* NOBODY TO SEND ACROSS (update289, autoplay: docked with 3 knowledge, BOARDING refused, the hulk left as it was —
+       hull scraped and He2 burned for nothing): the choice says so before the clamps bite. */
+    if (r.dockWreck && typeof Commander !== 'undefined' && Commander.orderRefusal && Commander.orderRefusal('board')) {
+      out.push(Commander.active?.()
+        ? `[-]boarding needs {knowledge:${Commander.orderCost?.('board') ?? 5} knowledge}, ${Math.floor(Commander.knowledge?.(Commander.active()) ?? 0)} left[/]`
+        : '[-]no commander to send a party[/]');
+    }
     /* the module's own badge in front of its name (update287) */
     if (r.system_upgrade) {
       const lbl = (typeof SYSTEM_DEFS !== 'undefined' && SYSTEM_DEFS[r.system_upgrade]?.label) || r.system_upgrade;

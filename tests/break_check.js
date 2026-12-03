@@ -1645,7 +1645,7 @@ const BREAKS = [
   {
     name: '#68 a greyed row swallows the click in silence',
     file: F('game.js'),
-    from: "        const why = _playerShip.menuRefusal(body, hit.act);\n        if (why) {",
+    from: "        const why = _menuRefusal(body, hit.act);\n        if (why) {",
     to:   "        const why = null;\n        if (why) {",
   },
   {
@@ -19918,6 +19918,28 @@ const BREAKS = [
     from: "        ctx.fillText(`${km > 0 ? '+' : ''}${km} MA'AT`, right, r.y + 24);", to: "        ctx.fillText(`${km > 0 ? '+' : ''}${km} KARMA`, right, r.y + 24);" },
   { name: "#288 the bar without its ends", file: F('renderer.js'),
     from: "      drawStatIcon(ctx, 'egypt', x - 15, y + h / 2 - 6, 12, MAAT_EGYPT);\n", to: "" },
+  { name: "#289 our fighter hangs in the air after the win", file: F('combat.js'),
+    from: "      case COMBAT_STATE.VICTORY:    if (typeof Fighters !== 'undefined') Fighters.idle(dt, this.playerShip); break;", to: "      case COMBAT_STATE.VICTORY:    break;" },
+  { name: "#289 …and while we clear the decks", file: F('combat.js'),
+    from: "      if (typeof Fighters !== 'undefined') Fighters.idle(dt, this.playerShip);\n      return;", to: "      return;" },
+  { name: "#289 the dock never says nobody can be sent across", file: F('eventview.js'),
+    from: "    if (r.dockWreck && typeof Commander !== 'undefined' && Commander.orderRefusal && Commander.orderRefusal('board')) {", to: "    if (false) {" },
+  { name: "#289 the way out said at every press", file: F('game.js'),
+    from: "      if (_wreckMode && !_wreckBoardHint) { _wreckBoardHint = true; UI.notify(", to: "      if (_wreckMode) { UI.notify(" },
+  { name: "#289 a new hulk never says it again", file: F('game.js'),
+    from: "    _wreckLooted = false;\n    _wreckBoardHint = false;\n", to: "    _wreckLooted = false;\n" },
+  { name: "#289 one of hers down on her deck is nobody's to touch", file: F('game.js'),
+    from: "      && (c.dead || (_downedFoe(c)))\n", to: "      && c.dead\n" },
+  { name: "#289 the menu lets go of him over there", file: F('game.js'),
+    from: "find(c => c && c.id === _bodyMenu.id && (c.dead || _downedFoe(c)) && !c.ejected)", to: "find(c => c && c.id === _bodyMenu.id && c.dead && !c.ejected)" },
+  { name: "#289 FINISH counts the men on our deck", file: F('game.js'),
+    from: "    const ship = act === 'finish' ? (_shipOfBody(body) ?? _playerShip) : _playerShip;", to: "    const ship = _playerShip;" },
+  { name: "#289 a hulk is left only by a jump", file: F('game.js'),
+    from: "    if (Input.isPressed('KeyR')) {\n      if (_wreckMode) _castOffWreck();\n      else if (_canRetreat()) {", to: "    if (Input.isPressed('KeyR')) {\n      if (_canRetreat()) {" },
+  { name: "#289 cast off with our men still on her", file: F('game.js'),
+    from: "    if (over.length || _boardingParty) {", to: "    if (false) {" },
+  { name: "#289 the button says RETREAT at a hulk", file: F('renderer.js'),
+    from: "    else if (inCombat && typeof CombatManager !== 'undefined' && CombatManager.enemyShip?.isDerelict) btn(R.retreat, 'CAST OFF [R]', '#ff7c20', true);\n", to: "" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

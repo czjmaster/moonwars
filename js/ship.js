@@ -7236,7 +7236,7 @@ class Ship {
     if (act === 'thaw')   return person?.frozen ? null : 'he is not in a slab';
     /* SEARCH A BODY (update187, jj 31.10: "dodać akcję przeszukania martwego
        ciała"): one of theirs, dead on our deck, not yet gone through. */
-    if (act === 'finish') {                                    // a beaten boarder on our deck (update287)
+    if (act === 'finish') {                                    // a beaten boarder on our deck (update287), or one of hers on hers (update289)
       if (!person || person.dead || person.dying || !person.down) return 'he is not down';
       if (person.isPlayer) return 'he is one of ours';
       const ours = this.crew.some(c => c && c.isPlayer && c.alive && !c.isPet && c.roomId === person.roomId);
