@@ -93,6 +93,7 @@ const BaseScreen = (() => {
   let _hold      = null;          // CargoGrid packed for the launch
   let _store     = null;          // CargoGrid of what the base can hand over
   let _mission   = 'patrol';
+  let _story     = null;        // the chapter picked on the DISPATCH board (update297, js/story.js)
   let _zones     = [];            // {x,y,w,h,act,arg}
   let _launch    = null;          // filled when the player commits
   let _flash     = '';            // last message
@@ -207,6 +208,12 @@ const BaseScreen = (() => {
        with one click. */
     _mission = (Base.missions().find(m =>
       typeof missionRefusal !== 'function' || !missionRefusal(m)) || {}).id || 'courier';
+    /* A NEW GAME OPENS ON ITS NEXT CHAPTER (update297): the story is the way in; an older save picks it itself. */
+    _story = null;
+    {
+      const nx = typeof Story !== 'undefined' ? Story.next() : null;
+      if (nx && Base.get().story?.fresh) { _story = nx.id; _mission = nx.mission; }
+    }
     // Sensible default load: fill up on what we have, within reason
     _fuel     = 0;  // He2 rides in cells in the hold now, not as a number
     _missiles = 0;                 // missiles ride in racks now, not as a number
@@ -625,7 +632,12 @@ const BaseScreen = (() => {
                      text: `${o.label} for ${o.cost} CC?`, detail: `${o.now}  →  ${o.next}` };
         break;
       }
-      case 'mission':  _mission = arg; break;
+      case 'mission':  _mission = arg; _story = null; break;
+      case 'story': {                                                // a chapter (update297)
+        const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; }
+        break;
+      }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
       case 'scrollBerth': _berthScroll += arg; _clampScroll(); break;
       case 'scrollCrew':  _crewScroll  += arg; _clampScroll(); break;
@@ -817,6 +829,7 @@ const BaseScreen = (() => {
       case 'doLaunch': {
         _commitPack();
         _departEntry = Base.get().ships[_shipIdx] ?? null;
+        _storyKitten();
         const res = Base.launch({
           shipIndex: _shipIdx,
           crewIds: [..._picked],
@@ -825,6 +838,7 @@ const BaseScreen = (() => {
           posts: _posts,
           fuel: _fuel, missiles: _missiles,
           mission: _mission,
+          story: _story,          // update297
           hold: _hold,
           store: _store,          // the live shelf, not a re-read of the save
         });
@@ -4011,7 +4025,10 @@ const BaseScreen = (() => {
   /** The launch as it stands, in words — the bar under the tabs reads this. */
   function _briefSummary() {
     const b = Base.get();
-    const m = Base.missions().find(x => x.id === _mission) || null;
+    let m = Base.missions().find(x => x.id === _mission) || null;
+    /* a chapter reads as itself on every summary (update297) */
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (m && ch) m = { ...m, label: `CH.${ch.n} \u00B7 ${ch.title}` };
     const entry = b.ships[_shipIdx];
     const cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
     const crew = Base.crew().filter(c => _picked.has(c.id)).length;
@@ -5220,13 +5237,32 @@ const BaseScreen = (() => {
   /** The date the map shows: now, unless a test pinned it. */
   function _orreryNow() { return _orreryDate ? new Date(_orreryDate) : new Date(); }
 
+  /* NOX'S KITTEN (update297, chapter 2 — „Nox had kittens. Take one with you"): at the launch, when no animal is
+     picked for the run, the one in the pen goes — or Mei hands a kitten over, free. Returns what happened. */
+  function _storyKitten() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.kitten || _petId) return null;
+    const kept = Base.pets?.() ?? [];
+    if (kept.length) { _petId = kept[0].id; return 'pen'; }
+    const r = Base.adoptCat?.(null, true);
+    if (!r?.ok) return null;
+    _petId = r.pet.id;
+    _say(`Mei: \u201CNox had kittens. This one is ${r.pet.name}. Feed her and she will keep your ducts clean.\u201D`, true);
+    return 'gift';
+  }
+
   function _destRects(W = Renderer.getWidth(), H = Renderer.getHeight()) {
     const list = Base.missions();
+    /* THE CHAPTER ON TOP (update297): while one is open, its card leads and the contracts close up under it */
+    const ch = typeof Story !== 'undefined' ? Story.next() : null;
+    const top = ch ? 94 + 54 : 94, step = ch ? 75 : 78, h = ch ? 71 : 72;
+    const end = top + list.length * step;
     return {
       panel: { x: 820, y: 16, w: 444, h: 690 },
-      cards: list.map((m, i) => ({ x: 832, y: 94 + i * 78, w: 420, h: 72, id: m.id })),
+      story: ch ? { x: 832, y: 94, w: 420, h: 48, id: ch.id } : null,
+      cards: list.map((m, i) => ({ x: 832, y: top + i * step, w: 420, h, id: m.id })),
       /* who flies, with what each of them can do (update154) — between the cards and FLYING WITH */
-      crew:   { x: 832, y: 94 + list.length * 78 + 8, w: 420, h: Math.max(0, (642 - 54 - 12) - (94 + list.length * 78 + 8)) },
+      crew:   { x: 832, y: end + 8, w: 420, h: Math.max(0, (642 - 54 - 12) - (end + 8)) },
       back:   { x: 832, y: 642, w: 140, h: 52 },
       launch: { x: 984, y: 642, w: 268, h: 52 },
       gate:   { x: 24, y: 664, w: 260, h: 40 },
@@ -5401,10 +5437,31 @@ const BaseScreen = (() => {
       ctx.fillText('Locked — the Moon Gate opens it.', P.x + P.w / 2, P.y + 170);
       ctx.textAlign = 'left';
     } else {
+      /* ── THE CHAPTER (update297): who hands it over, what it is, one line — gold, over the contracts ── */
+      if (R.story && _destMoon === 'luna') {
+        const ch = Story.chapterById(R.story.id), S = R.story, on = _story === ch.id;
+        const who = Story.GIVERS[ch.giver]?.name ?? '';
+        ctx.save();
+        ctx.fillStyle = on ? 'rgba(255,210,122,0.16)' : 'rgba(30,24,12,0.95)';
+        ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, 5); ctx.fill();
+        ctx.strokeStyle = on ? '#ffd27a' : '#6a5630'; ctx.lineWidth = on ? 2 : 1;
+        ctx.beginPath(); ctx.roundRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1, 5); ctx.stroke();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = on ? '#fff2d0' : '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
+        ctx.fillText(_clip(ctx, `CHAPTER ${ch.n} \u00B7 ${ch.title}`, S.w - 130), S.x + 14, S.y + 20);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(`ACT I \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
+        ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
+        ctx.fillText('STORY', S.x + S.w - 12, S.y + 38);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(_clip(ctx, ch.line, S.w - 80), S.x + 14, S.y + 38);
+        _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: 'story', arg: ch.id });
+      }
       Base.missions().forEach((m, i) => {
         const c = R.cards[i];
         const closed = (typeof missionRefusal === 'function') ? missionRefusal(m) : null;
-        const on = _mission === m.id && !closed;
+        const on = _mission === m.id && !closed && !_story;
         ctx.save();
         ctx.fillStyle = on ? 'rgba(26,140,255,0.16)' : closed ? 'rgba(10,12,20,0.9)' : 'rgba(13,18,32,0.95)';
         ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 5); ctx.fill();
@@ -5486,7 +5543,7 @@ const BaseScreen = (() => {
     _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
          { act: can ? 'launch' : null, enabled: can, col: flying ? '#ffb020' : '#1aff8c',
            font: '18px Orbitron, monospace',
-           sub: can ? `${mission.label} · ${reg.label}  [ENTER]` : 'pick an open contract' });
+           sub: can ? `${S.mission?.label ?? mission.label} · ${reg.label}  [ENTER]` : 'pick an open contract' });   // a chapter by its name (update297)
   }
 
   function _destUpdate(dt) {
@@ -5844,9 +5901,10 @@ const BaseScreen = (() => {
     _levels: _entryLevels,
     // exposed for tests
     notifBox,
+    _storyKitten,                                    // update297 (tests)
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
-                     fuel: _fuel, missiles: _missiles, mission: _mission,
+                     fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,
                      hold: _hold, store: _store, packed: _holdSummary(),
                      yardScroll: _yardScroll, berthScroll: _berthScroll,
                      yardVis: hangarRects().yardVis, berthVis: hangarRects().berthVis, yardPick: _yardPick,

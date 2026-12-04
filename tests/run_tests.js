@@ -50850,7 +50850,148 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
     PortView.close();
   });
   ok(read('tools/crystals_A/src/krysztaly_A_gpt.png').length > 1000, 'the crystals jj chose (variant A), kept for their update');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.296), 'version 0.296');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.296), 'version 0.296');
+})();
+
+section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… story progress, aby powoli w misjach poznawać mechaniki i story"; „zróbmy tak, będziemy powoli dopracowywać"): ACT I IN CHAPTERS — a chapter on the DISPATCH board, handed over by Marcus or Mei, a briefing over the map, closed by a won contract; a new game meets the hoppers in THEIR chapter (2), and Mei hands over one of Nox\'s kittens —');
+// ============================================================
+(function testUpdate297() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, BaseScreen, TownView, UI, MISSIONS, Input, Renderer } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const launchCh = (id) => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), mission: 'courier', story: id });
+  /* a launch takes the ship out of the hangar: every launch from a base of its own */
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+
+  /* THE CHAPTERS */
+  const C = Story.CHAPTERS;
+  ok(C.length >= 2 && C[0].id === 'ch1' && C[1].id === 'ch2' && C.every((c, i) => c.n === i + 1), `Act I: ${C.length} chapters written, in order`);
+  ok(C.every(c => MISSIONS[c.mission] && Story.GIVERS[c.giver] && TownView.KEEPERS[Story.GIVERS[c.giver].tab]), 'each flies a real contract and is handed over by a keeper of the base');
+  ok(C.every(c => c.title && c.line && c.brief && c.hints?.length && c.done), 'a title, a line for the board, a briefing, what is new, a word at the end');
+  ok(C[0].giver === 'marcus' && C[1].giver === 'mei' && C[1].kitten && C[1].stowaways === 2, 'FIRST RUN from Marcus; A CAT FOR THE DUCTS from Mei, with a kitten and two stowaways');
+  ok(Story.teacher('pests')?.id === 'ch2' && Story.teacher('fire') === null && C[0].off.includes('pests'), 'the hoppers are chapter 2\'s; nothing else is held back yet');
+  const words = C.map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' | ');
+  ok(!/Lunara|crystal|mineral|Fomalhaut|evacuat|catastroph|survivor/i.test(words), 'no spoiler in a chapter\'s words');
+  ok(/click the pips/.test(C[0].hints.join(' ')) && /SPACE pauses/.test(C[0].hints.join(' ')) && /1–4/.test(C[0].hints.join(' ')), 'the hints name controls that exist (pips, guns 1–4, Space)');
+
+  /* WHO SEES WHAT */
+  quiet(() => {
+    Save.reset(); Save.load();
+    ok(Base.get().story === null && Story.on('pests') && Story.next()?.id === 'ch1', 'a save from before the chapters: everything as it was — and the chapters still on offer');
+    Story.beginFresh();
+    ok(Base.get().story.fresh && !Story.on('pests') && Story.on('fire'), 'a new game: no hoppers before their chapter; what has no chapter yet stays');
+    Save.startRun(); Save.updateRun({ story: 'ch2' });
+    ok(Story.current()?.id === 'ch2' && Story.on('pests'), 'their own chapter brings them');
+    Save.updateRun({ story: 'ch1' });
+    ok(!Story.on('pests'), 'the first keeps them out');
+    Save.updateRun({ story: null });
+    ok(Story.complete('ch1')?.id === 'ch1' && Story.complete('ch1') === null && Story.next()?.id === 'ch2', 'a chapter closes once; the next comes up');
+    Story.complete('ch2');
+    ok(Story.on('pests') && Story.next() === null || Story.next()?.n > 2, 'chapter 2 done: the hoppers for good');
+    Save.reset(); Save.load(); Save.startRun(); Save.updateRun({ story: 'ch1' });
+    ok(!Story.on('pests'), 'and a chapter keeps out what it keeps out, in any save');
+  });
+
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+  ok(Base.get().story?.fresh === true && Story.next()?.id === 'ch1' && !Story.on('pests'), 'NEW GAME: the chapters from the start');
+
+  /* THE LAUNCH CARRIES IT */
+  quiet(() => {
+    fresh(); ok(launchCh('ch1').story === 'ch1', 'a chapter launched on its contract');
+    fresh(); ok(launchCh('nope').story === null, 'no such chapter: an ordinary contract');
+    fresh(['ch1']); ok(launchCh('ch1').story === null, 'a chapter done does not fly again');
+    fresh(['ch1']); ok(launchCh('ch2').story === 'ch2', 'the next one does');
+  });
+
+  /* THE BRIEFING, THE START, THE END */
+  {
+    quiet(() => fresh());
+    let said = heard(() => T._startContract(launchCh('ch1')));
+    ok(Save.getRun().story === 'ch1' && T._runStory === 'ch1' && T._storyCard?.ch?.id === 'ch1', 'the run carries the chapter; the map opens on its briefing');
+    ok(said.some(m => /^CH\.1 · FIRST RUN — 1 sector\. Good hunting\./.test(m)), 'and says its name');
+    let box = null;
+    const tx = captureText(ctx, () => { box = T._drawStoryCard(ctx, T._storyCard); }).map(o => o.t);
+    ok(box && tx.includes('FIRST RUN') && tx.includes('ACT I · CHAPTER 1') && tx.includes('Marcus') && tx.includes('NEW IN THIS CHAPTER') && tx.includes('click to begin'), 'the briefing: chapter, Marcus, what is new');
+    ok(box.hints.length === Story.CHAPTERS[0].hints.length && box.y >= 20 && box.y + box.h <= 720, `every hint, on the screen (${box.y}..${box.y + box.h})`);
+    ok(/    if \(_storyCard\) _drawStoryCard\(ctx, _storyCard\);/.test(read('js/game.js')), 'drawn over the map');
+    Input.mouse.leftPressed = true;
+    quiet(() => T._updateMap(0.5));
+    Input.mouse.leftPressed = false;
+    ok(T._storyCard === null, 'a click and it is put away');
+    said = heard(() => T._homeAgain({ banked: 10 }));
+    ok(Story.isDone('ch1') && said.some(m => /^CHAPTER 1 · FIRST RUN — done\. Marcus: “.+” Next on the DISPATCH board: A CAT FOR THE DUCTS\./.test(m)), 'won: closed, Marcus says so, the next one is named');
+    ok(T._runStory === null, 'and the run lets it go');
+    quiet(() => { const done = Story.doneIds(); fresh(done); T._startContract(launchCh('ch2')); });
+    heard(() => T._homeAgain({ defeat: true }));
+    ok(!Story.isDone('ch2') && Story.next()?.id === 'ch2', 'lost: the chapter waits');
+    ok(/const storyId = _runStory \?\? Save\.getRun\?\.\(\)\?\.story \?\? null;/.test(read('js/game.js')), 'a run resumed after a reload still closes its chapter');
+  }
+
+  /* THE HOPPERS, IN THEIR CHAPTER */
+  {
+    quiet(() => { fresh(); T._startContract(launchCh('ch1')); });
+    const P = T.playerShip;
+    const fill = () => { while (P.cargo.add('ration_pack')); };
+    quiet(fill);
+    let n = withRandom(0, () => heard(() => T._rollForRats()));
+    ok(P.pests.filter(p => p.isRat).length === 0, 'chapter 1, a full hold of rations: no hoppers');
+    quiet(() => { fresh(['ch1']); T._startContract(launchCh('ch2')); });
+    const Q = T.playerShip;
+    const said = heard(() => { n = T._rollForRats(); });
+    ok(n === 2 && Q.pests.filter(p => p.isRat && p.alive).length === 2 && said.some(m => /out of the Aquarius seed crates\. Mei warned you\./.test(m)), 'chapter 2, the first jump: two hoppers out of the seed crates — always');
+    ok(Save.getRun().storyStowed && withRandom(0.99, () => quiet(() => T._rollForRats())) === 0, 'once; after that the ordinary odds');
+    quiet(() => { fresh(); T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier' })); });
+    const R = T.playerShip; quiet(() => { while (R.cargo.add('ration_pack')); });
+    withRandom(0, () => quiet(() => T._rollForRats()));
+    ok(R.pests.filter(p => p.isRat).length === 0, 'an ordinary contract in a new game: none before their chapter');
+    ok(/if \(typeof Story === 'undefined' \|\| Story\.on\('pests'\)\) populateDerelict\(_enemyShip, sector, nest\);/.test(read('js/game.js')), 'a wreck has no nest before their chapter either');
+  }
+
+  /* THE DISPATCH BOARD */
+  quiet(() => {
+    Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh();
+    BaseScreen.open();
+    ok(BaseScreen._state().story === 'ch1' && BaseScreen._state().mission === 'courier', 'a new game opens on its next chapter');
+    BaseScreen._set({ screen: 'dest' });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(tx.includes('CHAPTER 1 · FIRST RUN') && tx.includes('ACT I · from Marcus') && tx.includes('STORY') && BaseScreen._zonesFor('story').length === 1, 'the chapter leads the board, from Marcus');
+    ok(tx.some(s => /^CH\.1 · FIRST RUN · LUNA/.test(s)), 'LAUNCH names it');
+    BaseScreen._act('mission', 'courier');
+    ok(BaseScreen._state().story === null, 'an ordinary contract picked: no chapter');
+    BaseScreen._act('story', 'ch1');
+    ok(BaseScreen._state().story === 'ch1', 'and back');
+    const cards = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('mission').length >= 1 && /const on = _mission === m\.id && !closed && !_story;/.test(read('js/basescreen.js')), 'the Courier card is not lit under the chapter');
+    launchNow(BaseScreen);
+    const lo = BaseScreen.consumeLaunch();
+    ok(lo && lo.story === 'ch1', 'LAUNCH from the board: the chapter flies');
+    Save.reset(); Save.load(); BaseScreen.open();
+    ok(BaseScreen._state().story === null, 'an older save picks a chapter itself');
+  });
+
+  /* NOX'S KITTEN */
+  quiet(() => {
+    Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); Story.complete('ch1');
+    (Base.get().pets ?? []).length = 0;
+    BaseScreen.open();
+    const cc0 = Base.cc();
+    ok(BaseScreen._state().story === 'ch2' && BaseScreen._storyKitten() === 'gift' && Base.pets().length === 1 && Base.cc() === cc0, 'chapter 2: Mei hands one of Nox\'s kittens over — free');
+    ok(BaseScreen._state().petId === Base.pets()[0].id && BaseScreen._storyKitten() === null, 'and she flies; once');
+    BaseScreen._set({ petId: null });
+    ok(BaseScreen._storyKitten() === 'pen' && Base.pets().length === 1 && BaseScreen._state().petId === Base.pets()[0].id, 'a cat in the pen already, none picked: she goes');
+    BaseScreen._act('mission', 'courier'); BaseScreen.open(); BaseScreen._act('mission', 'courier');
+    ok(BaseScreen._storyKitten() === null, 'no chapter, no kitten');
+    const cc1 = Base.cc();
+    ok(Base.adoptCat(null, false).ok ? Base.cc() < cc1 : true, 'an ordinary cat is still paid for');
+  });
+  ok(/<script src="js\/story\.js"><\/script>/.test(read('index.html')) && /\{ name: 'Story',\s*src: 'js\/story\.js' \}/.test(read('js/game.js')) && /window\.Story = Story;/.test(read('js/story.js')), 'loaded by index.html, and by a stale one at runtime');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.297), 'version 0.297');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -305,6 +305,8 @@ const Base = (() => {
       /* A WORD WITH MEI (update296 — her rumours moved from every port's bar to her café): what she said when
          last asked, and on which lunar day — once a visit home (the day is the visit: a contract always moves it). */
       meiAsk: null,
+      /* THE CHAPTERS OF ACT I (update297, js/story.js): { done: [ids], fresh } — null in a save from before them. */
+      story: null,
     };
   }
 
@@ -1100,15 +1102,15 @@ const Base = (() => {
    * must not do is what update45's docking bug did, which was let an
    * animal into the barracks where the game would offer it a console.
    */
-  function adoptCat(kind = null) {
+  function adoptCat(kind = null, free = false) {
     const b = get();
     b.pets = b.pets ?? [];
     if (b.pets.length >= petCap()) {
       return { ok: false, message: 'No free pen — build another.' };
     }
-    if (cc() < PRICE.cat) return { ok: false, message: `Need ${PRICE.cat} CC.` };
+    if (!free && cc() < PRICE.cat) return { ok: false, message: `Need ${PRICE.cat} CC.` };
     if (typeof makeCat !== 'function') return { ok: false, message: 'No cats today.' };
-    spend(PRICE.cat);
+    if (!free) spend(PRICE.cat);              // one of Nox's kittens is a gift (update297, chapter 2)
     const cat = makeCat(kind || Utils.pick(['black', 'ginger']), null, takenNames());
     b.pets.push(cat.serialise());
     _commit();
@@ -1862,7 +1864,7 @@ const Base = (() => {
                     posts = null,
                     fuel = 0, missiles = 0,
                     mission = 'patrol', weapons = [], hold = null,
-                    store: liveStore = null } = {}) {
+                    store: liveStore = null, story = null } = {}) {
     const b = get();
     const entry = b.ships[shipIndex];
     if (!entry) return { ok: false, message: 'Pick a ship first.' };
@@ -1989,6 +1991,8 @@ const Base = (() => {
       hold: hold ? hold.serialise() : null,
       packedGuns,
       mission: MISSIONS[mission],
+      /* the chapter flown (update297): only one still open, and only on its own contract */
+      story: (story && typeof Story !== 'undefined' && Story.chapterById(story)?.mission === mission && !Story.isDone(story)) ? story : null,
       jobs: jobsOut,                  // the jobs aboard (update161)
       /* Where the player posted each man in the loadout (update113) —
          only men who are actually flying. */

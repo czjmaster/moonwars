@@ -1,0 +1,115 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════
+ * STORY — THE CHAPTERS OF ACT I (update297)
+ *
+ * jj 4.12.2026: „nie mieszałbym za bardzo mechaniki w grze, i tak dużo jest dla gracza do poznania …
+ * trzeba się skupić na dobrym story progress, aby powoli w misjach poznawać mechaniki i story" — and
+ * „zróbmy tak, będziemy powoli dopracowywać". Plan: project doc `claude/sciezka-fabularna-akt1-2026-12-04.md`.
+ *
+ * A CHAPTER is a contract on the DISPATCH board with a name, a person at the base who hands it to you
+ * (Marcus, Mei, Harold — their keepers in the town, TownView.KEEPERS), one new thing to learn (`teaches`)
+ * and what stays out of it until later (`off`). It flies as one of the MISSIONS (`mission`); the run
+ * carries its id (`Save.getRun().story`). A won contract closes it; the next one comes up.
+ *
+ * DOSING (`on(mech)`): what a new player has not been shown yet does not happen to him. Three rules:
+ *   1. inside a chapter, what it keeps out (`off`) is out, and what it teaches is in;
+ *   2. a mechanic is held back only in a NEW GAME (Base `story.fresh`, set by game.js `_newGame`) — a save
+ *      from before the chapters sees everything it always saw;
+ *   3. only a mechanic whose chapter has been WRITTEN is held back — until it exists, nothing is taken away.
+ * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
+const Story = (() => {
+
+  /** The things a chapter can teach or keep out. Only those with a chapter of their own are ever held back. */
+  const MECH = {
+    pests: 'dust hoppers and spiders in the ducts',
+  };
+
+  /** Who hands a chapter over: the base building he or she keeps (TownView.KEEPERS). */
+  const GIVERS = {
+    marcus: { name: 'Marcus', tab: 'HANGAR', role: 'senior engineer · the dock' },
+    mei:    { name: 'Mei',    tab: 'MESS',   role: 'Moon Dust Café' },
+    harold: { name: 'Harold', tab: 'GATE',   role: 'checkpoint · Central Dome' },
+  };
+
+  /* ACT I. Two written so far; the rest of the table in the plan doc comes one or two at a time. The words
+     are true to the game: every hint names a control that exists (game.js `_handlePowerBarClick`, the gun
+     cards and Digit1–4, Space pauses, the cat's stare of update295, the hoppers' cheeks of update293). */
+  const CHAPTERS = [
+    { id: 'ch1', n: 1, title: 'FIRST RUN', giver: 'marcus', mission: 'courier',
+      teaches: [], off: ['pests'],
+      line: 'One sector, one delivery, nobody at the end. Learn her.',
+      brief: 'One sector, one delivery and nobody waiting for you at the end of it. Learn her before somebody '
+           + 'teaches you the hard way. Feed the shields, fire when the gun is charged, and bring her back with '
+           + 'the hull you took out.',
+      hints: [
+        'POWER — every module runs on the reactor: click the pips on its bar (bottom left). A dark pip puts power in, a lit one takes it out.',
+        'SHIELDS — a hull with a shield module stops shots before they reach the plating: keep it powered. Not every hull carries one.',
+        'GUNS — a gun charges by itself. Click its card (or 1–4), then the module on their hull you want hit. AUTO fires for you.',
+        'SPACE pauses the fight. Give your orders, then let it run.',
+      ],
+      done: 'Not a scratch on the paint? Then you were lucky, or good. Mei has something for you next.' },
+    { id: 'ch2', n: 2, title: 'A CAT FOR THE DUCTS', giver: 'mei', mission: 'courier',
+      teaches: ['pests'], off: [], kitten: true, stowaways: 2,
+      line: 'Seed crates came in with passengers. Take a kitten.',
+      brief: 'The last seed crates from Aquarius came with passengers — dust hoppers. They were bred to carry '
+           + 'air in their cheeks; now they carry themselves into every hold on the moon. Nox had kittens. '
+           + 'Take one with you. Feed her, and she will keep your ducts clean.',
+      hints: [
+        'HOPPERS — they live in the ducts, eat the food in your hold, grow, and chew the wiring. A full hold with rations draws them in.',
+        'THE CAT — a hungry cat goes up into the duct after them. A fed one stays below and stares at the grille: something is up there.',
+        'FOOD — crew and cat eat from the hold: rations, green rations, field meals. Keep some aboard.',
+      ],
+      done: 'She came back fat and proud. Keep her — Nox has more where she came from.' },
+  ];
+
+  const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;
+  /** The chapter that teaches a mechanic, if one has been written. */
+  const teacher = (mech) => CHAPTERS.find(c => (c.teaches ?? []).includes(mech)) ?? null;
+
+  /* THE PLAYER'S PLACE IN IT, in the base save: { done: [ids], fresh } — fresh only for a game begun with
+     the chapters in it. Missing (an older save, a test's empty base) reads as „seen it all". */
+  function _state() {
+    const b = (typeof Base !== 'undefined' && Base.get) ? Base.get() : null;
+    const s = b?.story;
+    return (s && Array.isArray(s.done)) ? s : null;
+  }
+  function _ensure() {
+    const b = Base.get();
+    if (!b.story || !Array.isArray(b.story.done)) b.story = { done: [], fresh: false };
+    return b.story;
+  }
+  /** A new game: the chapters from the start, the mechanics held back until their chapter. */
+  function beginFresh() { Base.get().story = { done: [], fresh: true }; Save.save?.(); }
+  function isDone(id) { return !!_state()?.done.includes(id); }
+  function doneIds() { return [...(_state()?.done ?? [])]; }
+  /** The next chapter on the board: the first not yet flown to the end. null when every written one is done. */
+  function next() { return CHAPTERS.find(c => !isDone(c.id)) ?? null; }
+  /** The chapter this run is flying, or null. */
+  function current() {
+    const id = (typeof Save !== 'undefined' && Save.getRun) ? Save.getRun()?.story : null;
+    return id ? chapterById(id) : null;
+  }
+  /** Closed: a won contract of it. Returns the chapter, or null if it was closed already. */
+  function complete(id) {
+    const ch = chapterById(id);
+    if (!ch || isDone(id)) return null;
+    _ensure().done.push(id);
+    Save.save?.();
+    return ch;
+  }
+  /** Does this happen to the player now? (the three rules at the top) */
+  function on(mech) {
+    const ch = current();
+    if (ch?.off?.includes(mech)) return false;
+    if (ch?.teaches?.includes(mech)) return true;
+    const t = teacher(mech);
+    if (!t) return true;
+    const s = _state();
+    if (!s || !s.fresh) return true;
+    return s.done.includes(t.id);
+  }
+
+  return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on };
+})();
+
+/* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */
+if (typeof window !== 'undefined') window.Story = Story;

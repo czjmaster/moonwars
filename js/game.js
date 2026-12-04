@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.296';
+const GAME_VERSION = '0.297';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -165,6 +165,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** How often an asteroid node holds a fight (update100); the rest is a quiet crossing. */
   const ASTEROID_FIGHT_ODDS = 0.7;
   let _surrenderAsked = false;  // enemy already offered surrender this fight
+  let _runStory = null;         // the chapter this contract is (update297, js/story.js)
+  let _storyCard = null;        // its briefing over the map, until clicked away: { ch, t }
 
   // ── Boot ──────────────────────────────────────────────────
   /** Modules that arrived AFTER the first release of index.html.
@@ -176,6 +178,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Base',       src: 'js/base.js' },
     /* update294 — the words of the world: mottos and Mei (a stale index.html has no line for it). */
     { name: 'Lore',       src: 'js/lore.js' },
+    /* update297 — the chapters of Act I: a contract with a name, one thing to learn at a time. */
+    { name: 'Story',      src: 'js/story.js' },
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -931,6 +935,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     UI.notify?.('A new game. The base is yours to build.', 'info');
     /* MEI'S FIRST WORD (update294): over the mess the first time the base opens — the Moon Dust Café is there. */
     try { if (typeof Lore !== 'undefined') Base.setMei?.(Lore.meiLine({ first: true })); } catch (e) { /* */ }
+    try { if (typeof Story !== 'undefined') Story.beginFresh(); } catch (e) { /* */ }   // the chapters from the start (update297)
     if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist`
                          + ` (${(Commander.ATTRS ?? []).filter(k => Commander.attr(_cap0, k) > 0).map(k => `${k} ${Commander.attr(_cap0, k)}`).join(', ')}).`, 'good');
   }
@@ -1232,6 +1237,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        moves or takes a click — a modal that leaves the jump nodes live
        is how a player ends up jumping while reading. */
     if (_dossier) { _updateDossier(); return; }
+    /* THE CHAPTER'S BRIEFING (update297) takes the map until it is clicked away. */
+    if (_storyCard) {
+      _storyCard.t += dt;
+      if (_storyCard.t > 0.4 && (Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Enter') || Input.isPressed('Escape'))) {
+        _storyCard = null; Audio.sfx.uiClick?.();
+      }
+      return;
+    }
     // What an event did (update106): the window takes the map's input until closed.
     if (_updateEventResult()) return;
     // The Book of tablets (update99) — B, on the map as in a fight.
@@ -1564,6 +1577,63 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _drawProbeBtn(ctx);
     if (_jumpPrompt && _mapView === 'map') _drawJumpPrompt(ctx);
     if (_mapView === 'map' && _atPort()) _drawDockBtn(ctx);
+    if (_storyCard) _drawStoryCard(ctx, _storyCard);              // update297
+  }
+
+  /* THE BRIEFING (update297): who hands the chapter over (the keeper's face from the base), what it is about,
+     and the few things new in it — each a control that exists. Returns the panel for tests. */
+  const STORY_CARD = { W: 700, PAD: 22 };
+  function _drawStoryCard(ctx, sc) {
+    const ch = sc?.ch;
+    if (!ch) return null;
+    const W = Renderer.getWidth(), H = Renderer.getHeight();
+    const giver = (typeof Story !== 'undefined' && Story.GIVERS[ch.giver]) || { name: '', tab: null, role: '' };
+    const kp = (giver.tab && typeof TownView !== 'undefined') ? TownView.keeper(giver.tab) : null;
+    const pw = STORY_CARD.W, P = STORY_CARD.PAD, tx = 150;
+    ctx.save();
+    ctx.font = '12px Share Tech Mono, monospace';
+    const brief = _wrapLines(ctx, ch.brief, pw - tx - P);
+    ctx.font = '11px Share Tech Mono, monospace';
+    const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 14));
+    const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44;
+    const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2));
+    ctx.globalAlpha = Math.min(1, (sc.t ?? 1) / 0.3);
+    ctx.fillStyle = 'rgba(4,7,14,0.6)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(12,16,28,0.97)'; ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText(`ACT I \u00B7 CHAPTER ${ch.n}`, px + P, py + 26);
+    ctx.fillStyle = '#fff2d0'; ctx.font = '20px Orbitron, monospace';
+    ctx.fillText(ch.title, px + P, py + 54);
+    const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    if (pc) { ctx.fillStyle = '#1a2436'; ctx.fillRect(px + P, py + 72, 108, 108); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, px + P, py + 72, 108, 108); }
+    ctx.fillStyle = '#e8f0ff'; ctx.font = '12px Share Tech Mono, monospace';
+    ctx.fillText(`${giver.name}`, px + tx, py + 82);
+    ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText(giver.role, px + tx + ctx.measureText(`${giver.name}  `).width + 30, py + 82);
+    ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
+    brief.forEach((l, i) => ctx.fillText(l, px + tx, py + 104 + i * 17));
+    let y = py + 86 + Math.max(110, brief.length * 17) + 14;
+    ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText('NEW IN THIS CHAPTER', px + P, y); y += 20;
+    hints.forEach(lines => {
+      ctx.fillStyle = '#ffd27a'; ctx.fillRect(px + P, y - 8, 4, 4);
+      ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
+      lines.forEach((l, i) => ctx.fillText(l, px + P + 14, y + i * 15));
+      y += lines.length * 15 + 6;
+    });
+    ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('click to begin', px + pw / 2, py + ph - 16);
+    ctx.restore();
+    return { x: px, y: py, w: pw, h: ph, brief, hints };
+  }
+  /** Words to lines that fit `maxW` in the current font. */
+  function _wrapLines(ctx, text, maxW) {
+    const out = []; let cur = '';
+    String(text ?? '').split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t; });
+    if (cur) out.push(cur);
+    return out;
   }
 
   /** FTL escape rules: working engines + manned working cockpit, never vs boss */
@@ -4381,6 +4451,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         night: !!ck.night, toNight: ck.toNight,
       }, Math.random() * 1e9, Base.meiSaid?.()?.text ?? null);
       Base.setMei(said);
+      /* THE CHAPTER CLOSED (update297): a won contract of it — the one who handed it over says so */
+      const storyId = _runStory ?? Save.getRun?.()?.story ?? null;      // a run resumed after a reload still knows it
+      if (!o.defeat && storyId && typeof Story !== 'undefined') {
+        const ch = Story.complete(storyId);
+        if (ch) {
+          const who = Story.GIVERS[ch.giver]?.name ?? '';
+          const nx = Story.next();
+          UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
+        }
+      }
+      _runStory = null;
       /* a page for the Chronicle with a contract won (update296): always the first time, then now and then */
       if (!o.defeat && Base.chronicleIds && (!Base.chronicleIds().length || Math.random() < (Lore.CHRONICLE_DROP?.win ?? 0)))
         _chroniclePage('win');
@@ -7190,7 +7271,26 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const hold = ship?.cargo;
     if (!ship || !hold) return 0;
 
+    /* NOT YET (update297, js/story.js): a new game meets the hoppers in their chapter, not before. */
+    if (typeof Story !== 'undefined' && !Story.on('pests')) return 0;
     const aboard = ship.pests.filter(p => p.isRat && !p.dead).length;
+    /* THEIR CHAPTER (update297): the crates came aboard with passengers — on the first jump, always. */
+    {
+      const ch = typeof Story !== 'undefined' ? Story.current() : null, run = Save.getRun?.();
+      if (ch?.stowaways && run && !run.storyStowed) {
+        Save.updateRun({ storyStowed: true });
+        const rooms = ship.rooms.filter(r => r.system).length ? ship.rooms.filter(r => r.system) : ship.rooms;
+        if (rooms.length) {
+          for (let i = 0; i < ch.stowaways; i++) {
+            const room = rooms[(i * 2 + 1) % rooms.length];
+            ship.addPest(new Pest({ kind: 'rat', roomId: room.id, level: 1, x: room.cx + Utils.randFloat(-16, 16) }));
+          }
+          UI.notify(`Dust hoppers in the ducts \u2014 ${ch.stowaways} of them, out of the Aquarius seed crates. Mei warned you.`, 'alert');
+          Audio.sfx.bossWarning?.();
+          return ch.stowaways;
+        }
+      }
+    }
     /* (A rat aboard used to spoil a ration here, once a jump, on a coin
        toss. Since update86 it EATS — all the time, one portion at a
        meal, and grows on it: Ship._ratLife. Two ways for a rat to take
@@ -7686,7 +7786,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Commander?.setEnemy?.(null);
     _enemyShip = opts.wreck ?? makeDerelict(sector);     // the one you lined up on (update234)
     const nest = opts.nest ?? derelictNestKind();
-    populateDerelict(_enemyShip, sector, nest);
+    if (typeof Story === 'undefined' || Story.on('pests')) populateDerelict(_enemyShip, sector, nest);   // empty, before their chapter (update297)
     // Where our party comes aboard — and where a survivor is carried to (update90b).
     _enemyShip.dockRoomId = _wreckDockRoomId();
     _enemyShip.dockRoomIds = _wreckDockRoomIds();
@@ -8412,6 +8512,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* ── THE JOBS TAKEN AT DISPATCH (update161) ── they replaced the side
        objectives: frozen copies, their crates already in the hold. */
     Save.updateRun({ jobs: (loadout.jobs ?? []).map(j => ({ ...j })) });
+    /* THE CHAPTER FLOWN (update297, js/story.js): the run carries it; the map opens on its briefing. */
+    _runStory = loadout.story ?? null;
+    Save.updateRun({ story: _runStory });
+    _storyCard = (_runStory && typeof Story !== 'undefined' && Story.chapterById(_runStory)) ? { ch: Story.chapterById(_runStory), t: 0 } : null;
     const run = Save.getRun();
     _savedStations = null;
     BossManager.reset(mission.boss);
@@ -8546,7 +8650,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     STATE = 'map'; _beginFade();
     _showShipAfterTakeOff();
     Audio.playMusic('explore');
-    UI.notify(`${mission.label} — ${mission.sectors} sectors. Good hunting.`, 'good');
+    {
+      const ch = (_runStory && typeof Story !== 'undefined') ? Story.chapterById(_runStory) : null;   // a chapter by its name (update297)
+      UI.notify(`${ch ? `CH.${ch.n} \u00B7 ${ch.title}` : mission.label} — ${mission.sectors} sector${mission.sectors === 1 ? '' : 's'}. Good hunting.`, 'good');
+    }
   }
 
   /** Contract complete and docked: bank the ship, the survivors and
