@@ -116,6 +116,7 @@ class BreachManager {
 
   /** Open a new breach in a room */
   open(roomId, x, y) {
+    if (this.held?.()) return null;              // not yet — chapter 3 (update298, js/story.js 'hazards')
     const b = new HullBreach(roomId, x, y);
     this._breaches.push(b);
     Audio.sfx.hullBreach();

@@ -50991,7 +50991,87 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     ok(Base.adoptCat(null, false).ok ? Base.cc() < cc1 : true, 'an ordinary cat is still paid for');
   });
   ok(/<script src="js\/story\.js"><\/script>/.test(read('index.html')) && /\{ name: 'Story',\s*src: 'js\/story\.js' \}/.test(read('js/game.js')) && /window\.Story = Story;/.test(read('js/story.js')), 'loaded by index.html, and by a stale one at runtime');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.297), 'version 0.297');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.297), 'version 0.297');
+})();
+
+section('487. update298 (jj 4.12 18:34 — „ok załadowane"; Act I, chapter 3): FIRE AND AIR from Marcus — in a new game nothing on our own hull catches fire or tears open before it; in it, the first hit sets a fire and a later one opens a hole; the briefing tells how the game puts them out —');
+// ============================================================
+(function testUpdate298() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, Ship, BaseScreen } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const ship = (mine = true) => { const s = new Ship('frigate', mine, 80, 120); s._allocateDefaultPower?.(); const sh = s.getSystem('shields'); if (sh) s.systems = s.systems.filter(x => x !== sh); return s; };
+  const roomOf = (s) => s.rooms.find(r => r.system && r.type !== 'reactor');
+  const lit = (s) => s.fires.fires.filter(f => !f.out).length;
+  const holes = (s) => s.breaches.breaches.length;
+  const hit = (s, n) => {
+    const room = roomOf(s), def = { type: 'laser', damage: 1, shield_damage: 1, hull_damage: 1, fireChance: 0, breachChance: 0 };
+    let landed = 0;
+    for (let i = 0; i < 400 && landed < n; i++) { const r = s.receiveHit({ def, x: room.cx, y: room.cy }); if (r && r.roomHit) landed++; }
+    return landed;
+  };
+
+  /* THE CHAPTER */
+  const ch3 = Story.chapterById('ch3');
+  ok(ch3 && ch3.n === 3 && ch3.giver === 'marcus' && ch3.mission === 'courier' && ch3.promise && ch3.teaches.includes('hazards'), 'chapter 3, FIRE AND AIR, from Marcus');
+  ok(Story.teacher('hazards')?.id === 'ch3' && Story.chapterById('ch1').off.includes('hazards') && Story.chapterById('ch2').off.includes('hazards'), 'fire and holes are its; chapters 1 and 2 keep them out');
+  ok(['FIRE', 'VENT', 'BREACH', 'AIR', 'REPAIRS'].every(k => ch3.hints.some(h => h.startsWith(k + ' —'))), 'what is new: fire, venting, breaches, air, repairs');
+  ok(/quarter at a time/.test(ch3.hints[0]) && /airlock door/.test(ch3.hints[1]) && /O₂ module/.test(ch3.hints[3]), 'in the game\'s own rules (four parts, an airlock vents, the O₂ module)');
+  ok(!/Lunara|crystal|mineral|evacuat|catastroph/i.test([ch3.brief, ch3.line, ch3.done, ...ch3.hints].join(' ')), 'no spoiler');
+
+  /* NOTHING CATCHES BEFORE IT — ON OUR HULL */
+  quiet(() => {
+    fresh();
+    const P = ship(true), E = ship(false), r = roomOf(P), re = roomOf(E);
+    ok(P.fires.start(r.id, r.cx, r.cy) === null && P.breaches.open(r.id, r.cx, r.cy) === null && !lit(P) && !holes(P), 'a new game: no fire, no hole on our own hull');
+    ok(!!E.fires.start(re.id, re.cx, re.cy) && !!E.breaches.open(re.id, re.cx, re.cy), 'theirs burns and tears as before');
+    Save.reset(); Save.load();
+    const V = ship(true), rv = roomOf(V);
+    ok(!!V.fires.start(rv.id, rv.cx, rv.cy) && !!V.breaches.open(rv.id, rv.cx, rv.cy), 'an older save: as it always was');
+    Save.startRun(); Save.updateRun({ story: 'ch1' });
+    const V1 = ship(true), r1 = roomOf(V1);
+    ok(V1.fires.start(r1.id, r1.cx, r1.cy) === null, 'chapter 1 keeps them out in any save');
+    fresh(['ch1', 'ch2']); Save.startRun(); Save.updateRun({ story: 'ch3' });
+    const C = ship(true), rc = roomOf(C);
+    ok(!!C.fires.start(rc.id, rc.cx, rc.cy), 'chapter 3 brings them');
+    fresh(['ch1', 'ch2', 'ch3']);
+    const D = ship(true), rd = roomOf(D);
+    ok(!!D.fires.start(rd.id, rd.cx, rd.cy) && !!D.breaches.open(rd.id, rd.cx, rd.cy), 'and after it, for good');
+  });
+  ok(/const lit = this\.fires\.start\(room\.id, room\.cx, room\.cy\);\n        if \(lit && this\.isPlayer/.test(read('js/ship.js')), 'the reactor says it caught fire only when it did');
+
+  /* ITS PROMISE */
+  quiet(() => {
+    fresh(['ch1', 'ch2']); Save.startRun(); Save.updateRun({ story: 'ch3' });
+    const P = ship(true);
+    ok(hit(P, 1) === 1 && lit(P) >= 1 && holes(P) === 0 && Save.getRun().storyFire && !Save.getRun().storyBreach, 'the first hit on the hull: a fire — even from a gun that never lights one');
+    hit(P, 1);
+    ok(holes(P) === 1 && Save.getRun().storyBreach, 'a later one: a hole');
+    const f = lit(P);
+    hit(P, 5);
+    ok(holes(P) === 1 && lit(P) <= f, 'then only what the guns do themselves');
+    fresh(['ch1', 'ch2', 'ch3']); Save.startRun();
+    const Q = ship(true);
+    hit(Q, 3);
+    ok(!lit(Q) && !holes(Q), 'no chapter, no promise');
+  });
+
+  /* ON THE BOARD, AND ITS BRIEFING */
+  quiet(() => {
+    fresh(['ch1', 'ch2']);
+    BaseScreen.open(); BaseScreen._set({ screen: 'dest' });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(BaseScreen._state().story === 'ch3' && tx.includes('CHAPTER 3 · FIRE AND AIR') && tx.includes('ACT I · from Marcus'), 'after the cat: FIRE AND AIR on the board, from Marcus');
+    let box = null;
+    const bt = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: ch3, t: 1 }); }).map(o => o.t);
+    ok(box && box.y >= 20 && box.y + box.h <= 700 && box.hints.length === 5 && bt.includes('FIRE AND AIR'), `the briefing: five things, on the screen (${box && box.y}..${box && box.y + box.h})`);
+  });
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.298), 'version 0.298');
 })();
 
 section('27. Engine boots and runs a frame');

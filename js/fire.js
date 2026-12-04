@@ -246,6 +246,7 @@ class FireManager {
    *  Absolute Zero IV's five seconds with no new fire (update101). */
   start(roomId, x, y) {
     if ((this.noIgniteT ?? 0) > 0) return null;
+    if (this.held?.()) return null;              // not yet — chapter 3 (update297/298, js/story.js 'hazards')
     // Don't stack fires too close together — one fire a part (update291: the same part grows)
     const existing = this._fires.find(f =>
       !f.out && f.roomId === roomId && (this._room && f.cell != null

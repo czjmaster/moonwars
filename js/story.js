@@ -21,6 +21,7 @@ const Story = (() => {
   /** The things a chapter can teach or keep out. Only those with a chapter of their own are ever held back. */
   const MECH = {
     pests: 'dust hoppers and spiders in the ducts',
+    hazards: 'fire and hull breaches on your own ship',          // update298 — chapter 3
   };
 
   /** Who hands a chapter over: the base building he or she keeps (TownView.KEEPERS). */
@@ -35,7 +36,7 @@ const Story = (() => {
      cards and Digit1–4, Space pauses, the cat's stare of update295, the hoppers' cheeks of update293). */
   const CHAPTERS = [
     { id: 'ch1', n: 1, title: 'FIRST RUN', giver: 'marcus', mission: 'courier',
-      teaches: [], off: ['pests'],
+      teaches: [], off: ['pests', 'hazards'],
       line: 'One sector, one delivery, nobody at the end. Learn her.',
       brief: 'One sector, one delivery and nobody waiting for you at the end of it. Learn her before somebody '
            + 'teaches you the hard way. Feed the shields, fire when the gun is charged, and bring her back with '
@@ -48,7 +49,7 @@ const Story = (() => {
       ],
       done: 'Not a scratch on the paint? Then you were lucky, or good. Mei has something for you next.' },
     { id: 'ch2', n: 2, title: 'A CAT FOR THE DUCTS', giver: 'mei', mission: 'courier',
-      teaches: ['pests'], off: [], kitten: true, stowaways: 2,
+      teaches: ['pests'], off: ['hazards'], kitten: true, stowaways: 2,
       line: 'Seed crates came in with passengers. Take a kitten.',
       brief: 'The last seed crates from Aquarius came with passengers — dust hoppers. They were bred to carry '
            + 'air in their cheeks; now they carry themselves into every hold on the moon. Nox had kittens. '
@@ -59,6 +60,23 @@ const Story = (() => {
         'FOOD — crew and cat eat from the hold: rations, green rations, field meals. Keep some aboard.',
       ],
       done: 'She came back fat and proud. Keep her — Nox has more where she came from.' },
+    /* update298 — FIRE AND AIR: the first hit on the hull sets a fire, a later one opens a hole (`promise`,
+       ship.js takeHit); the hints are the game's own rules (fire.js parts and venting, breach.js patching,
+       oxygen.js and tanks.js, the repair of a module by a man in it). */
+    { id: 'ch3', n: 3, title: 'FIRE AND AIR', giver: 'marcus', mission: 'courier',
+      teaches: ['hazards'], off: [], promise: true,
+      line: 'Something will burn, something will leak. Keep her breathing.',
+      brief: 'Out there every hit asks you something: what burns, what leaks, what you let go. This run '
+           + 'something will catch fire and something will open to space — not maybe, it will. Put the '
+           + 'fire out, patch the hole, keep the air coming. Pegasus makes the air; you only have to keep it in.',
+      hints: [
+        'FIRE — it takes a module a quarter at a time and moves on only when all four burn. Your people put it out by standing in it: send them in early.',
+        'VENT — click an airlock door on the outer wall: a module with no air does not burn. Get your people out first, and close it after.',
+        'BREACH — a heavy hit can hole the hull and the air runs out of the module. A man in the module patches it.',
+        'AIR — the O₂ module makes air out of the air tank. If it goes dark, every module starts to run thin. Repair it first.',
+        'REPAIRS — a hit module loses its bars; a man inside repairs them one by one. Broken is not gone.',
+      ],
+      done: 'Scorched, holed and still breathing. That is the job.' },
   ];
 
   const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;
@@ -68,9 +86,11 @@ const Story = (() => {
   /* THE PLAYER'S PLACE IN IT, in the base save: { done: [ids], fresh } — fresh only for a game begun with
      the chapters in it. Missing (an older save, a test's empty base) reads as „seen it all". */
   function _state() {
-    const b = (typeof Base !== 'undefined' && Base.get) ? Base.get() : null;
-    const s = b?.story;
-    return (s && Array.isArray(s.done)) ? s : null;
+    try {
+      const b = (typeof Base !== 'undefined' && Base.get) ? Base.get() : null;
+      const s = b?.story;
+      return (s && Array.isArray(s.done)) ? s : null;
+    } catch (e) { return null; }       // no save loaded yet: nothing is held back
   }
   function _ensure() {
     const b = Base.get();
@@ -85,8 +105,10 @@ const Story = (() => {
   function next() { return CHAPTERS.find(c => !isDone(c.id)) ?? null; }
   /** The chapter this run is flying, or null. */
   function current() {
-    const id = (typeof Save !== 'undefined' && Save.getRun) ? Save.getRun()?.story : null;
-    return id ? chapterById(id) : null;
+    try {
+      const id = (typeof Save !== 'undefined' && Save.getRun) ? Save.getRun()?.story : null;
+      return id ? chapterById(id) : null;
+    } catch (e) { return null; }
   }
   /** Closed: a won contract of it. Returns the chapter, or null if it was closed already. */
   function complete(id) {

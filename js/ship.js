@@ -2258,6 +2258,11 @@ class Ship {
     /** The repair bay's drones (update229) — rebuilt from the bay, never saved. */
     this.drones   = [];
     this.breaches = new BreachManager();
+    /* FIRE AND HOLES WAIT FOR THEIR CHAPTER (update298, js/story.js 'hazards'): on our own hull, in a new game,
+       before chapter 3 nothing catches and nothing tears — every source goes through these two doors. */
+    const held = () => !!this.isPlayer && typeof Story !== 'undefined' && !Story.on('hazards');
+    this.fires.held = held;
+    this.breaches.held = held;
     // Expose breaches list directly for compatibility
     Object.defineProperty(this, 'breachesList', {
       get: () => this.breaches.breaches
@@ -5586,8 +5591,8 @@ class Ship {
       this._heatHazardT -= H.hazardInterval;
       const band = H.fireChance.find(b => this.reactorHeat >= b.heat);
       if (band && room && Math.random() < band.p) {
-        this.fires.start(room.id, room.cx, room.cy);
-        if (this.isPlayer && typeof UI !== 'undefined') UI.notify('The reactor is so hot its room caught fire!', 'alert');
+        const lit = this.fires.start(room.id, room.cx, room.cy);
+        if (lit && this.isPlayer && typeof UI !== 'undefined') UI.notify('The reactor is so hot its room caught fire!', 'alert');
       }
       // Sparks over a hot core — more as it climbs. Drawing only.
       if (room && this.reactorHeat >= H.warnHeat) {
@@ -6082,7 +6087,11 @@ class Ship {
     // any 2+ hit 25% of the time", which made every heavy laser a hull
     // breacher and gave the designer no way to say otherwise.
     const breachP = def.breachChance ?? (pierces ? 0.5 : dmg >= 2 ? 0.25 : 0);
-    if (breachP > 0 && Math.random() < breachP) {
+    /* CHAPTER 3 PROMISES BOTH (update298): the first hit on our hull sets a fire, a later one opens a hole */
+    const promised = (this.isPlayer && typeof Story !== 'undefined' && Story.current()?.promise) ? (Save.getRun?.() ?? null) : null;
+    const promiseHole = !!(promised && promised.storyFire && !promised.storyBreach);
+    if (promiseHole || (breachP > 0 && Math.random() < breachP)) {
+      if (promiseHole) Save.updateRun({ storyBreach: true });
       /* THE HOLE IS WHERE A MAN CAN REACH IT (update250, jj 21.11: „jak naprawiają dziurę załogant strasznie skacze,
          może bo dziura jest na dachu… zrób robienie dziur w wentylacji na linii wentylacja–podłoga; nie sięgają
          i naprawić nie mogą"): it used to open anywhere in the room — up under the ceiling a man standing on the
@@ -6094,7 +6103,9 @@ class Ship {
 
     // Fire chance — per weapon, 25% unless the def says otherwise
     // (the starting laser is deliberately tamer, see WEAPON_DEFS).
-    if (Math.random() < (def.fireChance ?? 0.25)) {
+    const promiseFire = !!(promised && !promised.storyFire);
+    if (promiseFire) Save.updateRun({ storyFire: true });
+    if (promiseFire || Math.random() < (def.fireChance ?? 0.25)) {
       /* in the part of the module NEAREST THE HIT (update291) — not its middle */
       const hx = Number.isFinite(proj.x) && roomHit.contains?.(proj.x, proj.y) ? proj.x
                : Number.isFinite(proj.targetX) ? Math.max(roomHit.x + 1, Math.min(roomHit.x + roomHit.w - 1, proj.targetX)) : roomHit.cx;
