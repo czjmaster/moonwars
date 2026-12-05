@@ -3796,6 +3796,18 @@ const BaseScreen = (() => {
     F(A.x, A.y, A.w, A.h, '#0a0e16');
     for (let x = A.x; x < A.x + A.w; x += 48) F(x, A.y, 1, A.h, 'rgba(122,208,255,0.05)');
     T('DISPATCH · CONTRACTS OUT OF LUNA', A.x + 16, A.y + 24, COL, 13, 'left', false, 'Orbitron');
+    /* SHUT TILL HAROLD'S CHAPTER (update299, js/story.js 'jobs'): a new game meets the jobs office in chapter 4 */
+    if (Base.jobsOpen && !Base.jobsOpen()) {
+      F(A.x + 120, A.y + 150, A.w - 240, 170, '#141018'); F(A.x + 120, A.y + 150, A.w - 240, 4, '#ffb84a');
+      ctx.strokeStyle = '#ffb84a66'; ctx.lineWidth = 1; ctx.strokeRect(A.x + 120.5, A.y + 150.5, A.w - 241, 169);
+      T('THE JOBS OFFICE IS SHUT', A.x + A.w / 2, A.y + 200, '#ffb84a', 16, 'center', false, 'Orbitron');
+      T('No captain off the street gets a job here. Deliver one for Harold first —', A.x + A.w / 2, A.y + 236, '#c8d8f0', 12, 'center');
+      T('ACT I \u00B7 CHAPTER 4 \u00B7 THE PORT, on the DISPATCH board.', A.x + A.w / 2, A.y + 256, '#c8d8f0', 12, 'center');
+      T('sealed crates, passengers and convicts for the ports of the moon', A.x + A.w / 2, A.y + 292, '#5f7893', 10, 'center');
+      F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)');
+      ctx.textAlign = 'left';
+      return;
+    }
     T(`${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 23, '#5f7893', 10, 'right');
     R.cards.forEach(c => {
       const j = jobs[c.i];
@@ -5677,6 +5689,8 @@ const BaseScreen = (() => {
   /** The keeper's line — the hangar chief says how she really is (update208, the demo
    *  review: "She is fuelled" over two empty tanks and an empty cradle). */
   function _keeperLine(kp, b) {
+    if (kp.tab === 'DISPATCH' && Base.jobsOpen && !Base.jobsOpen())               // the office shut (update299)
+      return 'Not yet. Carry one crate for Harold — chapter 4 — and the board is yours.';
     if (kp.tab !== 'HANGAR') return kp.line;
     if (!b.ships[_shipIdx]) return 'The cradle is empty. Pick a hull from the yard below.';
     const t = Base.shipTanks?.(_shipIdx);
@@ -5763,7 +5777,8 @@ const BaseScreen = (() => {
       mess:     { status: say(() => `${pl((b.commanders ?? []).length, 'commander')} · ${Base.promotable().length} ready for promotion`),
                   quote: say(() => { const m = Base.meiSaid?.(); return m?.text ? `Mei: \u201C${m.text}\u201D` : ''; }) },   // update294
       supply:   { status: say(() => `${pl(Base.warehouseGrid().items.length, 'stack')} on the shelf`) },
-      works:    { status: say(() => { const js = Base.jobs?.() ?? []; return `${pl(js.length, 'offer')} · ${js.filter(j => j.taken).length} taken`; }) },
+      works:    { status: say(() => { if (Base.jobsOpen && !Base.jobsOpen()) return 'shut — opens after chapter 4, THE PORT';   // update299
+                                      const js = Base.jobs?.() ?? []; return `${pl(js.length, 'offer')} · ${js.filter(j => j.taken).length} taken`; }) },
       wanted:   { status: say(() => `${pl((Save.wanted?.() ?? []).length, 'poster')} on the board`) },
       gate:     { status: say(() => `${gate}/${GATE_PARTS.length} kinds of parts in store · locked in this version`),
                   quote: named('GATE') },

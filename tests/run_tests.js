@@ -47018,6 +47018,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
     const b = Base.get();
     b.jobs = [{ id: 'jx', kind: 'cargo', client: 'X', sector: 2, crates: 1, pay: 50, fine: 0 }];
     Save.addScrapBank(1000);
+    b.story = null;        // a new game's jobs office is shut till chapter 4 (update299) — this is about the sector gate
     const r = Base.takeJob('jx');
     ok(!r.ok && /Sector 2 is not open yet/.test(r.message) && !b.jobs[0].taken, 'a job for a sector not open yet cannot be taken');
     sb.SECTOR_GATE.on = false;
@@ -51071,7 +51072,81 @@ section('487. update298 (jj 4.12 18:34 — „ok załadowane"; Act I, chapter 3)
     const bt = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: ch3, t: 1 }); }).map(o => o.t);
     ok(box && box.y >= 20 && box.y + box.h <= 700 && box.hints.length === 5 && bt.includes('FIRE AND AIR'), `the briefing: five things, on the screen (${box && box.y}..${box && box.y + box.h})`);
   });
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.298), 'version 0.298');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.298), 'version 0.298');
+})();
+
+section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): THE PORT from Harold — his sealed crate for a trade port of the sector, signed for or the chapter waits; till then a new game\'s jobs office in DISPATCH is shut; THE CRATER no longer sells rumours (they are Mei\'s, 296) —');
+// ============================================================
+(function testUpdate299() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, BaseScreen, UI, Station, CargoGrid, PortView } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const launch = (story, hold = new CargoGrid(12, 12)) => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), mission: 'courier', story, hold });
+
+  /* THE CHAPTER */
+  const ch4 = Story.chapterById('ch4');
+  ok(ch4 && ch4.n === 4 && ch4.giver === 'harold' && ch4.mission === 'courier' && ch4.needsJob && ch4.teaches.includes('jobs'), 'chapter 4, THE PORT, from Harold');
+  ok(ch4.job.port === 'general' && ch4.job.crates === 1 && ch4.job.pay > 0 && Story.teacher('jobs')?.id === 'ch4', 'his sealed crate for a trade port; the jobs office is his chapter\'s');
+  ok(['PORTS', 'THE JOB', 'THE CRATER', 'THE STALLS'].every(k => ch4.hints.some(h => h.startsWith(k + ' —'))) && /SIGN ON/.test(ch4.hints.join(' ')) && /QUARTERMASTER/.test(ch4.hints.join(' ')), 'what is new: the port, the job, the bar, the stalls — by their names in the port');
+  ok(/DISPATCH/.test(ch4.done) && !/Lunara|crystal|mineral|evacuat/i.test([ch4.brief, ch4.line, ch4.done, ...ch4.hints].join(' ')), 'its last word opens the jobs office; no spoiler');
+
+  /* THE OFFICE IS SHUT TILL THEN */
+  quiet(() => {
+    fresh();
+    const b = Base.get(), j = Base.jobs()[0];
+    ok(!Base.jobsOpen() && j && /shut/.test(Base.takeJob(j.id).message) && !Base.jobs()[0].taken, 'a new game: the jobs office is shut');
+    BaseScreen.open(); BaseScreen._act('building', 'DISPATCH');
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+    ok(tx.includes('THE JOBS OFFICE IS SHUT') && BaseScreen._zonesFor('jobTake').length === 0 && tx.some(s => /^Not yet\. Carry one crate for Harold/.test(s)), 'DISPATCH says so, the dispatcher too, and nothing can be taken');
+    fresh(['ch1', 'ch2', 'ch3', 'ch4']);
+    ok(Base.jobsOpen() && Base.takeJob(Base.jobs()[0].id).ok, 'after Harold\'s chapter: open');
+    Save.reset(); Save.load(); Base.earn(3000);
+    ok(Base.jobsOpen() && Base.takeJob(Base.jobs()[0].id).ok, 'an older save: open as always');
+  });
+  ok(/works:    \{ status: say\(\(\) => \{ if \(Base\.jobsOpen && !Base\.jobsOpen\(\)\) return 'shut — opens after chapter 4, THE PORT';/.test(read('js/basescreen.js')), 'the town\'s tip on the office says it too');
+
+  /* HIS CRATE RIDES ALONG */
+  quiet(() => {
+    fresh(['ch1', 'ch2', 'ch3']);
+    const hold = new CargoGrid(12, 12);
+    const r = launch('ch4', hold);
+    const sj = (r.jobs ?? []).find(x => x.story === 'ch4');
+    ok(r.ok && r.story === 'ch4' && sj && sj.port === 'general' && sj.sector === 1 && sj.state === 'aboard' && sj.depositPaid === 0 && sj.fine === 0, 'chapter 4 launched: Harold\'s job aboard — no deposit, no fine');
+    ok(hold.items.filter(it => it.defKey === 'sealed_crate' && it.meta?.jobId === sj.id).length === 1 || hold.items.filter(it => it.def?.tag === 'sealed').length === 1, 'one sealed crate in the hold');
+    ok(Base.jobKarma(sj) === 0, 'and failing it weighs nothing on the scales');
+    fresh(['ch1', 'ch2', 'ch3']);
+    const tiny = new CargoGrid(1, 1); tiny.add('ration_pack');
+    const nr = launch('ch4', tiny);
+    ok(!nr.ok && /No room in the hold for Harold/.test(nr.message), 'no room for it: the launch waits');
+    fresh(['ch1', 'ch2', 'ch3']);
+    ok(!(launch('ch1').jobs ?? []).some(x => x.story), 'no other chapter carries it');
+  });
+
+  /* SIGNED FOR — OR THE CHAPTER WAITS */
+  {
+    quiet(() => { fresh(['ch1', 'ch2', 'ch3']); T._startContract(launch('ch4')); });
+    const port = new Station(1, 777, { type: 'general' });
+    let said = heard(() => T._homeAgain({ banked: 0 }));
+    ok(!Story.isDone('ch4') && said.some(m => /CHAPTER 4 · THE PORT — not yet\. Harold: “The crate never reached a trade port/.test(m)), 'won, but the crate never reached a port: not yet — Harold says so');
+    quiet(() => { fresh(['ch1', 'ch2', 'ch3']); T._startContract(launch('ch4')); });
+    const wrong = Base.deliverJobs(new Station(1, 778, { type: 'military' }), T.playerShip, 1);
+    ok(!wrong.length, 'a fleet yard does not sign for it');
+    const got = Base.deliverJobs(port, T.playerShip, 1);
+    ok(got.length === 1 && got[0].ok && Save.getRun().jobs.find(j => j.story === 'ch4').state === 'delivered', 'a trade port signs for it');
+    said = heard(() => T._homeAgain({ banked: 0 }));
+    ok(Story.isDone('ch4') && said.some(m => /^CHAPTER 4 · THE PORT — done\. Harold: “Signed for/.test(m)) && Base.jobsOpen(), 'delivered and won: closed — and the jobs office is open');
+    ok(/r\.job\.story \? `Job failed — \$\{r\.job\.client\}: \$\{r\.job\.why\}\. No fine; the chapter waits\.`/.test(read('js/game.js')), 'a chapter\'s job that fails costs nothing and says so');
+  }
+
+  /* THE CRATER */
+  ok(/\{ key: 'bar',\s+name: 'THE CRATER',\s+sub: 'bar · hire',/.test(read('js/portview.js')) && !/bar · hire · rumours/.test(read('js/portview.js')), 'THE CRATER: bar and hire — the rumours went to Mei\'s café (296)');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.299), 'version 0.299');
 })();
 
 section('27. Engine boots and runs a frame');

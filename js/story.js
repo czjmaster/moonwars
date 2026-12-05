@@ -22,6 +22,7 @@ const Story = (() => {
   const MECH = {
     pests: 'dust hoppers and spiders in the ducts',
     hazards: 'fire and hull breaches on your own ship',          // update298 — chapter 3
+    jobs: 'the jobs office in DISPATCH: crates, passengers, convicts',   // update299 — chapter 4
   };
 
   /** Who hands a chapter over: the base building he or she keeps (TownView.KEEPERS). */
@@ -77,6 +78,23 @@ const Story = (() => {
         'REPAIRS — a hit module loses its bars; a man inside repairs them one by one. Broken is not gone.',
       ],
       done: 'Scorched, holed and still breathing. That is the job.' },
+    /* update299 — THE PORT: Harold's sealed crate rides along (`job`, Base.launch) and goes to a trade port of the
+       sector — the map always has one (update213); the chapter closes only when it was signed for (`needsJob`).
+       Till then a new game's jobs office in DISPATCH is shut ('jobs'). */
+    { id: 'ch4', n: 4, title: 'THE PORT', giver: 'harold', mission: 'courier',
+      teaches: ['jobs'], off: [], needsJob: true,
+      job: { client: 'Harold, Central Dome', crates: 1, port: 'general', pay: 60 },
+      line: 'A sealed crate for the trade port. Nobody asks what is in it.',
+      brief: 'A sealed crate for the trade port, and nobody asks what is in it — that is the job. Dock, hand it '
+           + 'over, and while you are there walk the promenade: the bar signs on hands, the quartermaster sells '
+           + 'He2, the broker buys what you bring back. A port is where a contract pays for itself.',
+      hints: [
+        'PORTS — jump to a port on the map and you dock. Customs look at your hold first; then the promenade is yours.',
+        'THE JOB — the sealed crate rides in your hold. Dock at a trade port and it is handed over by itself, paid on the spot. Not delivered by the end of the contract, the job fails.',
+        'THE CRATER — the bar signs on hands: pick one and SIGN ON. Each corporation\'s people are better at something.',
+        'THE STALLS — QUARTERMASTER: He2, ammo, food. BROKER: buys cargo and ore. GUNSMITH and DRYDOCK: guns, hull and modules. CLINIC: wounds and pests.',
+      ],
+      done: 'Signed for, and the count is right. The jobs office in DISPATCH is open to you now — pick your own.' },
   ];
 
   const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;

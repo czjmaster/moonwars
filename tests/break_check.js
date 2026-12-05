@@ -12342,8 +12342,8 @@ const BREAKS = [
   {
     name: "#161 no room, and the launch goes ahead",
     file: F("base.js"),
-    from: "            placed.forEach(p => hold?.remove(p));\n            return { ok: false, message:",
-    to:   "            continue; placed.forEach(p => hold?.remove(p));\n            return { ok: false, message:",
+    from: "            placed.forEach(p => hold?.remove(p));\n            return { ok: false, message: `No room in the hold for ${j.client}'s",
+    to:   "            continue; placed.forEach(p => hold?.remove(p));\n            return { ok: false, message: `No room in the hold for ${j.client}'s",
   },
   {
     name: "#161 the jobs aboard stay on the board too",
@@ -12512,8 +12512,8 @@ const BREAKS = [
   {
     name: "#162 a dead passenger costs no more than a crate",
     file: F("base.js"),
-    from: "  function jobKarma(j) { return j?.kind === 'vip' ? VIP_KARMA : j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }",   /* relocated for update163 */
-    to:   "  function jobKarma(j) { return j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }",
+    from: "  function jobKarma(j) { if (j?.story) return 0; return j?.kind === 'vip' ? VIP_KARMA : j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }",   /* relocated for update163, 299 */
+    to:   "  function jobKarma(j) { if (j?.story) return 0; return j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }",
   },
   {
     name: "#162 a passenger stays aboard after the contract",
@@ -20219,7 +20219,7 @@ const BREAKS = [
   { name: "#297 a won chapter stays open", file: F('game.js'),
     from: "        const ch = Story.complete(storyId);", to: "        const ch = null;" },
   { name: "#297 a lost one closes", file: F('game.js'),
-    from: "      if (!o.defeat && storyId && typeof Story !== 'undefined') {", to: "      if (storyId && typeof Story !== 'undefined') {" },
+    from: "      if (!o.defeat && storyId && typeof Story !== 'undefined' && !unpaid) {", to: "      if (storyId && typeof Story !== 'undefined' && !unpaid) {" },
   { name: "#297 the run keeps the chapter after it", file: F('game.js'),
     from: "      _runStory = null;\n      /* a page for the Chronicle", to: "      /* a page for the Chronicle" },
   { name: "#297 hoppers before their chapter", file: F('game.js'),
@@ -20277,6 +20277,37 @@ const BREAKS = [
     from: "      teaches: [], off: ['pests', 'hazards'],", to: "      teaches: [], off: ['pests']," },
   { name: "#298 chapter 3 promises nothing", file: F('story.js'),
     from: "      teaches: ['hazards'], off: [], promise: true,", to: "      teaches: ['hazards'], off: []," },
+  /* update299 — chapter 4, the port */
+  { name: "#299 the office open to anyone", file: F('base.js'),
+    from: "    if (!jobsOpen()) return { ok: false, message: 'The jobs office is shut — Harold opens it after chapter 4, THE PORT.' };\n", to: "" },
+  { name: "#299 the office never shuts", file: F('base.js'),
+    from: "  function jobsOpen() { return typeof Story === 'undefined' || Story.on('jobs'); }", to: "  function jobsOpen() { return true; }" },
+  { name: "#299 DISPATCH draws a shut office open", file: F('basescreen.js'),
+    from: "    if (Base.jobsOpen && !Base.jobsOpen()) {\n      F(A.x + 120", to: "    if (false) {\n      F(A.x + 120" },
+  { name: "#299 the dispatcher does not say why", file: F('basescreen.js'),
+    from: "    if (kp.tab === 'DISPATCH' && Base.jobsOpen && !Base.jobsOpen())", to: "    if (false)" },
+  { name: "#299 the town's tip does not say it", file: F('basescreen.js'),
+    from: "if (Base.jobsOpen && !Base.jobsOpen()) return 'shut — opens after chapter 4, THE PORT';   // update299\n", to: "" },
+  { name: "#299 no crate for Harold", file: F('base.js'),
+    from: "      if (chap?.job && chap.mission === mission && !Story.isDone(chap.id)) {", to: "      if (false) {" },
+  { name: "#299 Harold wants a deposit", file: F('base.js'),
+    from: "port: chap.job.port ?? 'any', sector: 1, pay: chap.job.pay ?? 0, deposit: 0, fine: 0, depositPaid: 0, taken: true };", to: "port: chap.job.port ?? 'any', sector: 1, pay: chap.job.pay ?? 0, deposit: 0, fine: 30, taken: true };" },
+  { name: "#299 no room for his crate, and she flies", file: F('base.js'),
+    from: "            return { ok: false, message: `No room in the hold for ${sj.client}'s sealed crate — make room first.` };", to: "            continue;" },
+  { name: "#299 his crate weighs on the scales", file: F('base.js'),
+    from: "  function jobKarma(j) { if (j?.story) return 0; return", to: "  function jobKarma(j) { return" },
+  { name: "#299 the chapter closes without the crate", file: F('game.js'),
+    from: "      const unpaid = !!(owe?.needsJob && !(Save.getRun?.()?.jobs ?? []).some(j => j.story === owe.id && j.state === 'delivered'));", to: "      const unpaid = false;" },
+  { name: "#299 Harold says nothing of the crate", file: F('game.js'),
+    from: "      if (unpaid) {\n        UI.notify(", to: "      if (false) {\n        UI.notify(" },
+  { name: "#299 chapter 4 needs no crate", file: F('story.js'),
+    from: "      teaches: ['jobs'], off: [], needsJob: true,", to: "      teaches: ['jobs'], off: []," },
+  { name: "#299 the office is nobody's chapter", file: F('story.js'),
+    from: "      teaches: ['jobs'], off: [], needsJob: true,", to: "      teaches: [], off: [], needsJob: true," },
+  { name: "#299 his failed crate costs like any", file: F('game.js'),
+    from: "    rep.forEach(r => UI.notify(r.job.story ? `Job failed — ${r.job.client}: ${r.job.why}. No fine; the chapter waits.`      // a chapter's job (update299)\n      : `Job failed", to: "    rep.forEach(r => UI.notify(`Job failed" },
+  { name: "#299 the bar sells rumours again", file: F('portview.js'),
+    from: "name: 'THE CRATER',    sub: 'bar · hire',", to: "name: 'THE CRATER',    sub: 'bar · hire · rumours'," },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

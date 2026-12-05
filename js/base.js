@@ -1472,8 +1472,11 @@ const Base = (() => {
     if (!Array.isArray(b.jobs)) _refreshJobs();
     return get().jobs.map(j => ({ ...j }));
   }
+  /** The jobs office is shut in a new game until Harold's chapter (update299, js/story.js 'jobs'). */
+  function jobsOpen() { return typeof Story === 'undefined' || Story.on('jobs'); }
   function takeJob(id) {
     const b = get(), j = (b.jobs ?? []).find(x => x.id === id);
+    if (!jobsOpen()) return { ok: false, message: 'The jobs office is shut — Harold opens it after chapter 4, THE PORT.' };
     if (!j || j.taken) return { ok: false, message: 'No such job on the board.' };
     if (b.jobs.filter(x => x.taken).length >= JOB_MAX) return { ok: false, message: `${JOB_MAX} jobs already — drop one first.` };
     /* a job deeper than the contracts open to you waits (update253, the sector gate) */
@@ -1555,7 +1558,7 @@ const Base = (() => {
   }
 
   /** The karma a failed job costs. */
-  function jobKarma(j) { return j?.kind === 'vip' ? VIP_KARMA : j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }
+  function jobKarma(j) { if (j?.story) return 0; return j?.kind === 'vip' ? VIP_KARMA : j?.kind === 'convict' ? CONVICT_KARMA : JOB_KARMA; }   // a chapter's job weighs nothing on the scales (update299)
 
   /** A convict is out of the airlock (update163): his transport has failed. */
   function convictGone(jobId) {
@@ -1917,6 +1920,22 @@ const Base = (() => {
         }
         jobsOut.push({ ...j, state: 'aboard', sector: j.kind === 'convict' ? SectorMap.prisonSector(reach) : j.sector });
       }
+      /* THE CHAPTER'S OWN JOB (update299, chapter 4): Harold's sealed crate, no deposit, no fine, for a port the
+         map is bound to have (update213 reads the run's jobs) — aboard like any job's, or the launch is refused. */
+      const chap = (story && typeof Story !== 'undefined') ? Story.chapterById(story) : null;
+      if (chap?.job && chap.mission === mission && !Story.isDone(chap.id)) {
+        const sj = { id: `story_${chap.id}`, kind: 'cargo', story: chap.id, client: chap.job.client, crates: chap.job.crates ?? 1,
+                     port: chap.job.port ?? 'any', sector: 1, pay: chap.job.pay ?? 0, deposit: 0, fine: 0, depositPaid: 0, taken: true };
+        for (let k = 0; k < sj.crates; k++) {
+          const it = new CargoItem('sealed_crate', { jobId: sj.id, client: sj.client });
+          if (!hold || !hold.autoPlace(it)) {
+            placed.forEach(p => hold?.remove(p));
+            return { ok: false, message: `No room in the hold for ${sj.client}'s sealed crate — make room first.` };
+          }
+          placed.push(it);
+        }
+        jobsOut.push({ ...sj, state: 'aboard' });
+      }
     }
     b.jobs = (b.jobs ?? []).filter(j => !jobsOut.some(o => o.id === j.id));
 
@@ -2178,6 +2197,7 @@ const Base = (() => {
     LUNAR, clock, advanceClock, nightLevel, sunPath,        // update294
     meiSaid, setMei, meiSeen,                               // update294
     chronicle, chronicleIds, notePage, readPage, unreadPages,       // update296
+    jobsOpen,                                                       // update299
     MEI_PRICE, meiAsked, meiAskBlock, askMei,
     haroldSaid, setHarold,                                  // update295
   };

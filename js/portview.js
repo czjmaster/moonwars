@@ -43,7 +43,7 @@ const PortView = (() => {
     { key: 'drydock', name: 'DRYDOCK',       sub: 'hull · modules',          col: '#4db8ff', awn: '#1d4f7a', icon: 'wrench', suit: '#2a4a6a' },
     { key: 'guns',    name: 'GUNSMITH',      sub: 'weapons',                 col: '#ff5566', awn: '#6e1f2a', icon: 'gun',    suit: '#5a2a30' },
     { key: 'qm',      name: 'QUARTERMASTER', sub: 'He2 · ammo · food',       col: '#ffb020', awn: '#6a4a10', icon: 'crate',  suit: '#5a4a20' },
-    { key: 'bar',     name: 'THE CRATER',    sub: 'bar · hire · rumours',    col: '#c06bff', awn: '#46205e', icon: 'glass',  suit: '#3a2050' },
+    { key: 'bar',     name: 'THE CRATER',    sub: 'bar · hire',              col: '#c06bff', awn: '#46205e', icon: 'glass',  suit: '#3a2050' },
     { key: 'clinic',  name: 'CLINIC',        sub: 'heal · cure · fumigate',  col: '#1aff8c', awn: '#145a3a', icon: 'cross',  suit: '#c8e0d8' },
     { key: 'broker',  name: 'BROKER',        sub: 'sell cargo · ore',        col: '#ffd700', awn: '#5a5010', icon: 'coin',   suit: '#4a4420' },
   ];

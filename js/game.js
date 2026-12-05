@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.298';
+const GAME_VERSION = '0.299';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -4453,7 +4453,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       Base.setMei(said);
       /* THE CHAPTER CLOSED (update297): a won contract of it — the one who handed it over says so */
       const storyId = _runStory ?? Save.getRun?.()?.story ?? null;      // a run resumed after a reload still knows it
-      if (!o.defeat && storyId && typeof Story !== 'undefined') {
+      /* a chapter with a job of its own closes only when the job was signed for (update299, chapter 4) */
+      const owe = (!o.defeat && storyId && typeof Story !== 'undefined') ? Story.chapterById(storyId) : null;
+      const unpaid = !!(owe?.needsJob && !(Save.getRun?.()?.jobs ?? []).some(j => j.story === owe.id && j.state === 'delivered'));
+      if (unpaid) {
+        UI.notify(`CHAPTER ${owe.n} \u00B7 ${owe.title} \u2014 not yet. ${Story.GIVERS[owe.giver]?.name ?? ''}: \u201CThe crate never reached a trade port. Take it again.\u201D`, 'warn');
+      }
+      if (!o.defeat && storyId && typeof Story !== 'undefined' && !unpaid) {
         const ch = Story.complete(storyId);
         if (ch) {
           const who = Story.GIVERS[ch.giver]?.name ?? '';
@@ -10061,7 +10067,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** The contract is over: what was not delivered is settled (update161). */
   function _settleJobs() {
     const rep = Base.settleJobs?.(_playerShip, _commander) ?? [];
-    rep.forEach(r => UI.notify(`Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, Ma'at ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
+    rep.forEach(r => UI.notify(r.job.story ? `Job failed — ${r.job.client}: ${r.job.why}. No fine; the chapter waits.`      // a chapter's job (update299)
+      : `Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, Ma'at ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
     if (rep.length && _commander) Base.saveCommander?.(_commander);
     return rep;
   }
