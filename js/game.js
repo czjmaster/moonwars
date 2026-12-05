@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.300';
+const GAME_VERSION = '0.301';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -166,6 +166,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const ASTEROID_FIGHT_ODDS = 0.7;
   let _surrenderAsked = false;  // enemy already offered surrender this fight
   let _runStory = null;         // the chapter this contract is (update297, js/story.js)
+  let _storyFinishPending = false;   // the finale answered: end the contract once its window is closed (update301)
   let _storyCard = null;        // its briefing over the map, until clicked away: { ch, t }
 
   // ── Boot ──────────────────────────────────────────────────
@@ -1247,6 +1248,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     // What an event did (update106): the window takes the map's input until closed.
     if (_updateEventResult()) return;
+    /* THE END OF ACT I (update301): the finale's window closed — the contract ends as at any exit beacon */
+    if (_storyFinishPending && !_event) { _storyFinishPending = false; _nextSector(); return; }
     // The Book of tablets (update99) — B, on the map as in a fight.
     if (_bookKey()) return;
     if (_B().open) { _updateBook('map'); return; }
@@ -1609,9 +1612,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
     if (pc) { ctx.fillStyle = '#1a2436'; ctx.fillRect(px + P, py + 72, 108, 108); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, px + P, py + 72, 108, 108); }
     ctx.fillStyle = '#e8f0ff'; ctx.font = '12px Share Tech Mono, monospace';
-    ctx.fillText(`${giver.name}`, px + tx, py + 82);
+    const gname = Story.giverName?.(ch.giver) || giver.name || '';      // the marshal's is his keeper's (update301)
+    ctx.fillText(`${gname}`, px + tx, py + 82);
     ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(giver.role, px + tx + ctx.measureText(`${giver.name}  `).width + 30, py + 82);
+    ctx.fillText(giver.role, px + tx + ctx.measureText(`${gname}  `).width + 30, py + 82);
     ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
     brief.forEach((l, i) => ctx.fillText(l, px + tx, py + 104 + i * 17));
     let y = py + 86 + Math.max(110, brief.length * 17) + 14;
@@ -2715,6 +2719,45 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  step outside, drift slowly across the void to the enemy's
    *  airlock, SMASH its door open (takes a while), then storm in.
    *  Non-Pegasus crew suffocate the whole way. */
+  /* THE LAST BEACON OF ACT I (update301, chapter 9 `finale`): in the chapter's last sector the exit beacon is a field
+     of dead hulls that read perfect — the event (Story.finaleEvent) instead of the jump out. Once. */
+  function _storyFinale() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (!ch?.finale) return false;
+    const run = Save.getRun?.();
+    const final = run?.finalSector ?? MISSIONS[run?.mission]?.sectors ?? 1;
+    if (!run || run.storyFinaleDone || (run.sector ?? 1) < final) return false;
+    _event = Story.finaleEvent();
+    STATE = 'event'; _beginFade();
+    return true;
+  }
+  /* MEI'S SEAL (update301, chapter 7 `record`): on the flying commander's board where a cell takes it and it works,
+     else in the hold; its recipe heard either way. Once a run. Returns 'board' | 'hold' | null. */
+  function _storyRecord() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    const run = Save.getRun?.();
+    if (!ch?.record || !run || run.storyRecord || typeof Chips === 'undefined' || !_playerShip) return null;
+    Save.updateRun({ storyRecord: true });
+    const key = Chips.recordItemKey ? Chips.recordItemKey(ch.record) : ch.record;
+    const def = CARGO_ITEMS[key];
+    if (!def) return null;
+    let where = null;
+    if (_commander) {
+      _commander.heard = [...new Set([...(Array.isArray(_commander.heard) ? _commander.heard : []), ch.record])];
+      const g = Chips.board(_commander), it = new CargoItem(key);
+      for (let y = 0; g && y < g.rows && !where; y++) for (let x = 0; x < g.cols && !where; x++) {
+        if (!g.fits(it, x, y)) continue;
+        g.place(it, x, y);
+        if (Chips.itemLevel(_commander, it) > 0) { Chips.commit(_commander, g); where = 'board'; }
+        else g.remove(it);
+      }
+      Base.saveCommander?.(_commander);
+    }
+    if (!where && _playerShip.cargo?.add(key)) where = 'hold';
+    UI.notify(`Mei: \u201CA seal \u2014 ${Chips.RECORDS?.[ch.record]?.label ?? def.label}. ${where === 'board' ? `It is on ${_commander?.name ?? 'your commander'}'s board` : where === 'hold' ? 'It is in your hold — put it on his board at home' : 'No room for it, I am sorry'}; the recipe is in your Book.\u201D`, where ? 'good' : 'warn');
+    return where;
+  }
+
   /* CHAPTER 5 PROMISES THEM (update300, js/story.js `boarders`): once in the chapter, when the first enemy's hull
      is down to STORY_BOARD.HULL, up to STORY_BOARD.MEN of them come across for our airlock — the same party the
      refused-surrender storm sends. They always leave somebody aboard. Returns the party, or null. */
@@ -4485,12 +4528,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const owe = (!o.defeat && storyId && typeof Story !== 'undefined') ? Story.chapterById(storyId) : null;
       const unpaid = !!(owe?.needsJob && !(Save.getRun?.()?.jobs ?? []).some(j => j.story === owe.id && j.state === 'delivered'));
       if (unpaid) {
-        UI.notify(`CHAPTER ${owe.n} \u00B7 ${owe.title} \u2014 not yet. ${Story.GIVERS[owe.giver]?.name ?? ''}: \u201CThe crate never reached a trade port. Take it again.\u201D`, 'warn');
+        UI.notify(`CHAPTER ${owe.n} \u00B7 ${owe.title} \u2014 not yet. ${Story.giverName(owe.giver)}: \u201CThe crate never reached a trade port. Take it again.\u201D`, 'warn');
       }
       if (!o.defeat && storyId && typeof Story !== 'undefined' && !unpaid) {
         const ch = Story.complete(storyId);
         if (ch) {
-          const who = Story.GIVERS[ch.giver]?.name ?? '';
+          const who = Story.giverName(ch.giver);
           const nx = Story.next();
           UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
         }
@@ -4663,6 +4706,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // Exit lane carries over: top exit → top start of the next
       // sector, middle → middle, bottom → bottom.
       Save.updateRun({ lane: node.row });
+      if (_storyFinale()) return;                  // the end of Act I waits at this beacon (update301)
       _nextSector();
     } else if (t === 'boss') {
       // Resume at the phase already reached — fleeing and coming back
@@ -6667,7 +6711,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _bookState(where) {
-    return { tab: _B().tab, where, inCombat: where === 'combat', page: _B().page ?? null };   // page: the Chronicle's open page (update296)
+    return { tab: _B().tab, where, inCombat: where === 'combat', page: _B().page ?? null, stage: _B().chronStage ?? null };   // the Chronicle's open page (296) and stage (301)
   }
 
   function _drawBook(ctx) {
@@ -6689,6 +6733,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const card = r.cards.find(at);
     if (card) {
       if (card.kind === 'page') { if (left) { _B().page = card.key; Base.readPage?.(card.key); Audio.sfx.uiClick?.(); } return; }
+      if (card.kind === 'stage') { if (left) { _B().chronStage = card.key; _B().page = null; Audio.sfx.uiClick?.(); } return; }   // update301
       if (card.kind === 'tablet') {
         if (right) {
           const on = Chips.toggleQuick(_commander, card.key);
@@ -6731,6 +6776,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       damaged: new Map((sh?.systems ?? []).map(s => [s, s.damagedLevels ?? 0])),
       hp: new Map((sh?.crew ?? []).map(c => [c, c.hp ?? 0])),
       karma: _commander?.karma ?? 0,
+      /* the stone of the finale (update301) — so the window shows it, not an empty frame */
+      stone: (sh?.cargo?.items ?? []).filter(it => it.defKey === 'lunar_crystal').length,
     };
   }
   function _outcomeDiff(a, b) {
@@ -6744,6 +6791,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       levelsUp: (sh?.systems ?? []).filter(s => a.levels.has(s) && s.level > a.levels.get(s)),
       burned: (sh?.systems ?? []).filter(s => a.damaged.has(s) && (s.damagedLevels ?? 0) > a.damaged.get(s)),
       hpLost, karma: b.karma - a.karma,
+      item: (b.stone ?? 0) > (a.stone ?? 0) ? 'lunar_crystal' : null,
     };
   }
 
@@ -6917,6 +6965,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const result = _event.choices[idx]?.result ?? {};
     const run = Save.getRun();
     if (!run) { _event = null; STATE = 'map'; return; }
+    /* THE FINALE OF ACT I (update301): the stone, if they cut it; a page either way; then the contract ends */
+    if (result.storyFinale) {
+      Save.updateRun({ storyFinaleDone: true });
+      if (result.storyItem && _playerShip?.cargo) {
+        const lab = CARGO_ITEMS[result.storyItem]?.label ?? result.storyItem;
+        if (_playerShip.cargo.add(result.storyItem)) UI.notify(`${lab} — cut loose and stowed. It is cold through the gloves.`, 'good');
+        else UI.notify(`${lab} — no room in the hold; it stays on its rock.`, 'warn');
+      }
+      _chroniclePage('finale', 'logged at the last beacon');
+      _storyFinishPending = true;
+    }
     /* AN ANSWER TO THE PATROL (update231): back to the fight, she hears it. */
     if (result.patrol) {
       _event = null;
@@ -8552,6 +8611,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _runStory = loadout.story ?? null;
     Save.updateRun({ story: _runStory });
     _storyCard = (_runStory && typeof Story !== 'undefined' && Story.chapterById(_runStory)) ? { ch: Story.chapterById(_runStory), t: 0 } : null;
+    _storyFinishPending = false;
     const run = Save.getRun();
     _savedStations = null;
     BossManager.reset(mission.boss);
@@ -8690,6 +8750,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const ch = (_runStory && typeof Story !== 'undefined') ? Story.chapterById(_runStory) : null;   // a chapter by its name (update297)
       UI.notify(`${ch ? `CH.${ch.n} \u00B7 ${ch.title}` : mission.label} — ${mission.sectors} sector${mission.sectors === 1 ? '' : 's'}. Good hunting.`, 'good');
     }
+    _storyRecord();                                  // chapter 7: Mei's seal (update301)
   }
 
   /** Contract complete and docked: bank the ship, the survivors and
@@ -10505,6 +10566,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   let _queuedRecords = [];
   function _awardRecord(from, how = `${from}'s captain kept it`) {
     if (typeof Chips === 'undefined' || !Chips.rollRecord || !_playerShip?.cargo) return null;
+    if (typeof Story !== 'undefined' && !Story.on('records')) return null;      // not before chapter 7 (update301)
     const key = Chips.rollRecord(Chips.recordsOwned(_commander));
     const it = _playerShip.cargo.add(key);
     const def = CARGO_ITEMS[key];

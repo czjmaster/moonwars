@@ -40,6 +40,7 @@ const RewardView = (() => {
                        burnout: 'fire', weapon: 'dmg', gun: 'dmg', crew: 'xp' };
   function pick(d) {
     if (!d) return { kind: 'nothing' };
+    if (d.item) return { kind: 'item', key: d.item, badge: 'STOWED' };
     if (d.newCrew?.length) return { kind: 'crew', rec: d.newCrew[0], badge: d.newCrew.length > 1 ? `+${d.newCrew.length} CREW` : 'NEW CREW' };
     if (d.newPets?.length) return { kind: 'pet', rec: d.newPets[0], badge: 'ABOARD' };
     if (d.levelsUp?.length) return { kind: 'upgrade', sys: d.levelsUp[0], badge: `LEVEL ${d.levelsUp[0].level}` };
@@ -66,6 +67,7 @@ const RewardView = (() => {
     if (!d) return [{ kind: 'nothing' }];
     const out = [];
     const add = (p) => { if (p && !out.some(o => o.kind === p.kind)) out.push(p); };
+    if (d.item) add({ kind: 'item', key: d.item, badge: 'STOWED' });
     if (d.newCrew?.length) add({ kind: 'crew', rec: d.newCrew[0], badge: d.newCrew.length > 1 ? `+${d.newCrew.length} CREW` : 'NEW CREW' });
     if (d.newPets?.length) add({ kind: 'pet', rec: d.newPets[0], badge: 'ABOARD' });
     if (d.levelsUp?.length) add({ kind: 'upgrade', sys: d.levelsUp[0], badge: `LEVEL ${d.levelsUp[0].level}` });
@@ -95,7 +97,7 @@ const RewardView = (() => {
   const TINT = {
     crew: '#4db8ff', pet: '#ffd780', upgrade: '#1aff8c', hurt: '#ff5566', burnout: '#ff7c20',
     fuel: '#4dd8c0', fuelBurn: '#ffb020', air: '#8fe4ff', he3: '#cfe4ff', airLost: '#ffb020', missiles: '#ffb347', cc: '#ffd700', paid: '#ff9a50',
-    gun: '#ff7c20', crewOffer: '#4db8ff',
+    gun: '#ff7c20', crewOffer: '#4db8ff', item: '#bfe6ff',
     karmaUp: '#1aff8c', karmaDown: '#ff5566', nothing: '#4a6080',
   };
 
@@ -205,6 +207,14 @@ const RewardView = (() => {
         ctx.restore();
       });
       if (Math.floor(t * 3) % 2 === 0) { ctx.fillStyle = '#e8f6ff'; ctx.fillRect(cx + 10, cy - 24, 2, 6); ctx.fillRect(cx + 8, cy - 22, 6, 2); }
+    } else if (kind === 'item' && pic.key && typeof LootScreen !== 'undefined' && LootScreen.drawCargoItem && typeof CargoItem !== 'undefined') {
+      /* A THING CARRIED HOME (update301): the finale's stone, standing in the frame as it lies in the hold */
+      const it = new CargoItem(pic.key), C = LootScreen.CELL ?? 36;
+      const sc = Math.min(2.4, (A.h - 40) / (C * (it.def.h ?? 1)), (A.w - 40) / (C * (it.def.w ?? 1)));
+      ctx.save(); ctx.translate(cx, cy + Math.sin(t * 1.6) * 2); ctx.scale(sc, sc);
+      try { LootScreen.drawCargoItem(ctx, it, -C * (it.def.w ?? 1) / 2, -C * (it.def.h ?? 1) / 2, 1, false, false); } catch (e) { /* a picture only */ }
+      ctx.restore();
+      if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#e8f6ff'; ctx.fillRect(cx + 12, cy - 30, 2, 6); ctx.fillRect(cx + 10, cy - 28, 6, 2); }
     } else if (kind === 'gun' && pic.key && typeof Renderer !== 'undefined' && Renderer.drawWeaponIcon) {
       Renderer.drawWeaponIcon(ctx, pic.key, cx - 54, cy - 30, 108, 44, {});
       ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';

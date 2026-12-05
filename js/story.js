@@ -24,6 +24,9 @@ const Story = (() => {
     hazards: 'fire and hull breaches on your own ship',          // update298 — chapter 3
     jobs: 'the jobs office in DISPATCH: crates, passengers, convicts',   // update299 — chapter 4
     boarding: 'going across to their hull, and their storm of ours',     // update300 — chapter 5
+    long: 'contracts of two sectors and more',                           // update301 — chapter 6
+    records: 'papyri and seals: the records on the commander\'s board',  // update301 — chapter 7
+    carrier: 'a carrier of your own: her hangar, her fighter, her robot', // update301 — chapter 8
   };
 
   /** Who hands a chapter over: the base building he or she keeps (TownView.KEEPERS). */
@@ -31,7 +34,16 @@ const Story = (() => {
     marcus: { name: 'Marcus', tab: 'HANGAR', role: 'senior engineer · the dock' },
     mei:    { name: 'Mei',    tab: 'MESS',   role: 'Moon Dust Café' },
     harold: { name: 'Harold', tab: 'GATE',   role: 'checkpoint · Central Dome' },
+    /* the WANTED board's marshal (update301, chapter 6): his name is the keeper's own, rolled like any keeper's */
+    marshal: { name: null,    tab: 'WANTED', role: 'marshal · the yard' },
   };
+  /** Who hands it over, by name: a fixed one, or the keeper's of that building. */
+  function giverName(key) {
+    const g = GIVERS[key];
+    if (!g) return '';
+    if (g.name) return g.name;
+    try { return (typeof TownView !== 'undefined' && TownView.keeper(g.tab)?.name) || 'the marshal'; } catch (e) { return 'the marshal'; }
+  }
 
   /* ACT I. Two written so far; the rest of the table in the plan doc comes one or two at a time. The words
      are true to the game: every hint names a control that exists (game.js `_handlePowerBarClick`, the gun
@@ -116,7 +128,90 @@ const Story = (() => {
         'PRISONERS — a beaten crew may beg for mercy. Take some of them into your cells, and keep the carbonite bay powered or they thaw.',
       ],
       done: 'You went over and you came back. Phoenix would hire you for that. Don\'t let them.' },
+    /* update301 — the rest of Act I, four at once (jj 5.12 20:37: „zrób większy update, wszystko co masz").
+       BORDER PATROL: the first contract of two sectors and a warlord at the end of it (MISSIONS.patrol, Rakh's
+       carrier). Till then a new game flies one-sector contracts only ('long', base.js missionRefusal). The hints:
+       the exit beacon, fuel for two, the posters and the bounty, their fighters (fighters.js: a gun and a click on
+       one of her little modules). */
+    { id: 'ch6', n: 6, title: 'BORDER PATROL', giver: 'marshal', mission: 'patrol',
+      teaches: ['long'], off: [],
+      line: 'Two sectors, and a warlord\'s carrier at the end of them.',
+      brief: 'Two sectors out, and at the end of the second a warlord called Rakh sits on a carrier and calls the lane '
+           + 'his. The yard wants the lane back. Some of the ships on the way have their faces on my board — bring '
+           + 'them in and the yard pays. Alive pays double, a body pays half.',
+      hints: [
+        'SECTORS — a sector ends at its exit beacon on the right of the map. Jump to it and the next one opens.',
+        'FUEL — two sectors burn twice the He2. Count it before you leave, and buy more at a port on the way.',
+        'WANTED — a ship marked on the map has a face on the WANTED board. Beat her: the bounty is paid at home, more for her captain alive in a cell.',
+        'THEIR FIGHTERS — a carrier launches one at you. Pick a gun, click one of her little modules; she can dodge.',
+      ],
+      done: 'Rakh\'s carrier is scrap and the lane is the yard\'s. The long contracts are open to you now.' },
+    /* PAPYRI AND SEALS: Mei hands a seal over — OPEN HAND, on the commander's board when there is a cell for it,
+       else in the hold (game.js `_storyRecord`), its recipe heard. Till then a new game finds no records: no drop,
+       and no record or recipe at her café ('records'). The hints: chips.js RECORD_KINDS and finish.js. */
+    { id: 'ch7', n: 7, title: 'PAPYRI AND SEALS', giver: 'mei', mission: 'courier',
+      teaches: ['records'], off: [], record: 'open_hand',
+      line: 'What the dead wrote down. She kept one for you.',
+      brief: 'Papyri and seals — what the dead wrote down, and they wrote it to be used. A papyrus ends a fight in '
+           + 'fire; a seal ends it with their colours struck. I kept one for you: a seal, OPEN HAND. It is with your '
+           + 'commander now, and how to use it is in your Book. Which way you lean is your business. The scale keeps '
+           + 'count either way.',
+      hints: [
+        'RECORDS — a papyrus is Egypt\'s, an ECLIPSE: their ship goes up. A seal is Sumer\'s, a QUARTER: they strike their colours and hand over what they have.',
+        'THE RECIPE — every record has one, in the Book (B) → RECORDS. Nothing in a fight tells you; you have to remember.',
+        'FINISH — when their hull is down to its last points the screen says FINISH HER! Do what the recipe says and the record fires. It costs knowledge.',
+        'MA\'AT — a papyrus moves the scale down, a seal moves it up. The wall on the commander\'s board walks with it; a record on its far side goes dark.',
+        'THE BOARD — at home, in the MESS: KIT & SKILLS. Drag records and tablets from the shelf onto his board.',
+      ],
+      done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
+    /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
+       (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
+       Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
+    { id: 'ch8', n: 8, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
+      teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
+      line: 'Terra sends you a carrier. Fly her and bring her fighter home.',
+      brief: 'Terra has a carrier for you — a Geb, out of their yard, with a fighter in her bay and a robot to launch '
+           + 'it. They want her flown by somebody who comes back. A fighter is a little ship with a man in it: keep '
+           + 'her powered, keep him at the console, and she does the rest.',
+      hints: [
+        'THE HANGAR — a carrier\'s hangar is a module: power it and put somebody at its launch console. In a fight her fighter goes down on the lift and flies at them.',
+        'THE PILOT — the one at the console flies her. Shot down, he ejects and is picked up after the fight, hurt.',
+        'THE DROID — her repair droid runs to a broken module of hers and mends it, in the air too.',
+        'THE ROBOT — Terra\'s operator unit came with her. A robot needs no air: he can sit at the console through anything.',
+      ],
+      done: 'She came back, and so did her pilot. Terra says keep her. I say keep her fuelled.' },
+    /* PERFECT READINGS — the end of Act I: the exit beacon of her one sector is a field of dead hulls that all read
+       perfect, and between them a clear stone (game.js `_storyFinale`, `finale`). Cut a piece loose — the first
+       Unidentified Mineral (cargo.js, jj's art variant A) — or log it; either way a page for the Chronicle, and
+       the contract ends. Plan pkt 11: the phenomenon, then the connection; the name stays unsaid. */
+    { id: 'ch9', n: 9, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], finale: true,
+      line: 'Wrecks that read perfect. Go and look. Bring something back.',
+      brief: 'Out past the last beacon there are wrecks that read perfect. Full air, full power, not a scratch — on '
+           + 'the scanner. I have been an engineer for thirty years and no hull I ever touched read perfect. Go and '
+           + 'look at them. Do not trust the screen. Trust your hands, and bring me something back.',
+      hints: [
+        'THE LAST BEACON — this time the exit of the sector is not empty. Jump to it and see.',
+        'TRUST YOUR HANDS — what the scanner says out there, it says. What you find is what you bring home.',
+      ],
+      done: 'That is not quartz. That is not anything I know. Put it on the shelf — and write it down. The end of the first part of this story.' },
   ];
+
+  /* THE FINALE OF ACT I (update301, chapter 9): the event at the last beacon. Both answers bring a page; the first
+     brings the stone. `storyFinale` tells game.js to give them and end the contract. */
+  function finaleEvent() {
+    return {
+      id: 'story_perfect_readings', title: 'Perfect Readings',
+      text: 'The last beacon of the lane sits in a field of dead hulls. Three of them, years cold, and every one reads '
+          + 'perfect on the scanner: full air, full power, not a scratch. The hulls are open to space. Between them, '
+          + 'on a rock the size of a dome, something clear catches the floodlights — and the hum of our own ship goes '
+          + 'quiet while we look at it.',
+      choices: [
+        { label: 'Cut a piece of it loose', result: { storyFinale: true, storyItem: 'lunar_crystal' } },
+        { label: 'Log it and leave it be',  result: { storyFinale: true } },
+      ],
+    };
+  }
 
   const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;
   /** The chapter that teaches a mechanic, if one has been written. */
@@ -169,7 +264,8 @@ const Story = (() => {
     return s.done.includes(t.id);
   }
 
-  return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on };
+  return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
+           giverName, finaleEvent };
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

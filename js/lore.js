@@ -282,7 +282,9 @@ const Lore = (() => {
    * connection, then name). Stages B–E stay nameless and empty until their pages are written. */
   const CHRONICLE_STAGES = [
     { key: 'A', label: 'THE FIRST TWO THOUSAND', years: '2029–2033' },
-    { key: 'B', label: null }, { key: 'C', label: null }, { key: 'D', label: null }, { key: 'E', label: null },
+    /* B (update301): THE CONNECTION — the readings and the glass found side by side; the thing itself unnamed */
+    { key: 'B', label: 'THE QUIET SEAM', years: '2031–2033' },
+    { key: 'C', label: null }, { key: 'D', label: null }, { key: 'E', label: null },
   ];
   const CHRONICLE_KINDS = {
     log:       { label: 'LOG',       col: '#9fd0ff' },
@@ -316,6 +318,27 @@ const Lore = (() => {
     { id: 'a8_rollcall', stage: 'A', kind: 'log', date: '2033-08-30', title: 'Roll call',
       by: 'Construction log · Central Dome, end of the building year',
       text: 'Roll call: two thousand and four. Seven went home on the supply shuttle, and one was born in the medbay — the first. The dome lights stayed on all night. First time nobody asked us to save power.' },
+    /* ── STAGE B (update301, plan pkt 11 „najpierw zjawisko, potem związek, na końcu nazwa"): the CONNECTION. The
+       perfect readings and the silence turn up where a clear, cold stone turns up. Nobody names it. Same years, same
+       people (J. of the glove, the shift logs, the Council), no catastrophe, no list, no word for what it is. ── */
+    { id: 'b1_core', stage: 'B', kind: 'note', date: '2031-06-14', title: 'Glass in the core',
+      by: 'Drill log · core sample 7-114',
+      text: 'Sample 7-114 came up with glass in it. Not slag, not quartz: clear, and cold to the touch a long while after it should have warmed. The drill went quiet for the last two metres — not stopped, quiet.' },
+    { id: 'b2_corr', stage: 'B', kind: 'telemetry', date: '2031-09-02', title: 'Fourteen sites',
+      by: 'Survey telemetry · quarterly summary, sector 7',
+      text: 'Perfect readings logged at 14 sites this quarter. 11 of them within 40 m of a clear outcrop. Correlation noted. Cause unknown. Recommend the outcrops are mapped before the next quarter, not after.' },
+    { id: 'b3_seam', stage: 'B', kind: 'log', date: '2032-02-20', title: 'The quiet seam',
+      by: 'Mining shift log · Mare Imbrium, crew 3',
+      text: 'Everything out here hums: the suit, the drill, the lights in your visor. Near the clear seam nothing does. The men call it the quiet seam. They work it fast and they do not stop to talk.' },
+    { id: 'b4_notice', stage: 'B', kind: 'council', date: '2032-07-11', title: 'Notice 22: samples',
+      by: 'Corporation Council · notice 22',
+      text: 'All clear mineral samples from sector 7 are to be logged, sealed and handed to the survey office. No sample leaves the dome in a private pocket. This notice is not a rumour and is not to become one.' },
+    { id: 'b5_spec', stage: 'B', kind: 'scan', date: '2033-01-30', title: 'No match',
+      by: 'Survey lab · spectrometer run, sample 7-114',
+      text: 'SPECTRUM UNRESOLVED. No match in the library. Three labs, three instruments, the same blank line. The sample read 0.0 drift for the whole run — the only thing in the lab that did.' },
+    { id: 'b6_box', stage: 'B', kind: 'note', date: '2033-05-08', title: 'A note on a sample box',
+      by: 'Taped to a sealed sample box · survey office',
+      text: 'It was colder in the box than out of it. Boxes do not do that. Somebody log it before they take it away. — J.' },
   ];
   /* where pages come from, and how often (pkt 15): the first contract won always brings one; after that a
      won contract now and then, a body searched seldom, a word with Mei in her café often */

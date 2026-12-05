@@ -574,7 +574,7 @@ const BaseScreen = (() => {
         _screen = 'dest';
         // A contract this commander cannot take is not left lit.
         const m = Base.missions().find(x => x.id === _mission);
-        if (!m || (typeof missionRefusal === 'function' && missionRefusal(m))) {
+        if (!m || (typeof missionRefusal === 'function' && missionRefusal(m, null, _story))) {
           _mission = (Base.missions().find(x => typeof missionRefusal !== 'function' || !missionRefusal(x)) || {}).id || _mission;
         }
         break;
@@ -606,6 +606,7 @@ const BaseScreen = (() => {
       case 'chronicle':      _chron = { page: null }; break;
       case 'chronPage':      if (_chron) { _chron.page = arg; Base.readPage?.(arg); } break;
       case 'chronBack':      if (_chron) _chron.page = null; break;
+      case 'chronStage':     if (_chron) { _chron.stage = arg; _chron.page = null; } break;     // update301
       case 'chronClose':     _chron = null; break;
       case 'adoptCat': {
         const r = Base.adoptCat();
@@ -635,7 +636,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -830,6 +831,7 @@ const BaseScreen = (() => {
         _commitPack();
         _departEntry = Base.get().ships[_shipIdx] ?? null;
         _storyKitten();
+        _storyCarrier();
         const res = Base.launch({
           shipIndex: _shipIdx,
           crewIds: [..._picked],
@@ -1090,10 +1092,11 @@ const BaseScreen = (() => {
     /* ── THE CHRONICLE, OVER EVERYTHING (update296): the same modal contract — its own buttons only ── */
     if (_chron && typeof Renderer !== 'undefined' && Renderer.drawChronicle) {
       _zones = [];
-      const r = Renderer.drawChronicle(ctx, { page: _chron.page });
+      const r = Renderer.drawChronicle(ctx, { page: _chron.page, stage: _chron.stage ?? null });
       _zones.push({ ...r.close, act: 'chronClose' });
       if (r.back) _zones.push({ ...r.back, act: 'chronBack' });
       r.cards.forEach(c => _zones.push({ ...c, act: 'chronPage', arg: c.key }));
+      (r.stages ?? []).forEach(s => _zones.push({ ...s, act: 'chronStage', arg: s.key }));       // update301
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'chronClose' });
     }
@@ -2724,7 +2727,8 @@ const BaseScreen = (() => {
       const why = Base.meiAskBlock?.() ?? null;
       _btn(ctx, Cf.x + 10, Cf.y + 66, Cf.w - 20, 20, why ? why : `A WORD WITH MEI \u2014 ${price} CC`,
            { act: why ? null : 'askMei', enabled: !why, col: '#ff9ad8', font: '10px Share Tech Mono, monospace' });
-      const ids = Base.chronicleIds?.() ?? [], fresh = Base.unreadPages?.().length ?? 0, all = L?.PAGES?.length ?? 0;
+      const ids = Base.chronicleIds?.() ?? [], fresh = Base.unreadPages?.().length ?? 0;
+      const all = (L?.chronicleStages?.(ids) ?? []).filter(s => s.open).reduce((n, s) => n + s.of, 0) || (L?.PAGES?.length ?? 0);   // the open stages' pages (update301)
       _btn(ctx, Cf.x + 10, Cf.y + 88, Cf.w - 20, 20, `THE CHRONICLE ${ids.length}/${all}${fresh ? ` \u00B7 ${fresh} NEW` : ''}`,
            { act: 'chronicle', col: '#d8c4ff', font: '10px Share Tech Mono, monospace' });
     }
@@ -4046,7 +4050,7 @@ const BaseScreen = (() => {
     const crew = Base.crew().filter(c => _picked.has(c.id)).length;
     const h = _holdCounts();
     return {
-      mission: m, missionClosed: !!(m && typeof missionRefusal === 'function' && missionRefusal(m)),
+      mission: m, missionClosed: !!(m && typeof missionRefusal === 'function' && missionRefusal(m, null, _story)),
       ship: entry ? (SHIP_CATALOG[entry.key]?.label ?? entry.key) : null,
       commander: cap ? `${cap.name} · L${cap.level}` : null,
       crew, used: h.used, cap: h.cap, fuel: h.fuel, missiles: h.missiles, heal: h.heal, food: h.food,
@@ -5263,6 +5267,25 @@ const BaseScreen = (() => {
     return 'gift';
   }
 
+  /* TERRA'S CARRIER (update301, chapter 8): the chapter flies a carrier — the one in the hangar is picked, or
+     Terra sends a Geb into a free berth, free. Returns 'picked' | 'gift' | null. */
+  function _storyCarrier() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.needsCarrier) return null;
+    const isCarrier = (e) => !!(e && typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[e.key]?.carrier);
+    const ships = Base.get().ships ?? [];
+    if (isCarrier(ships[_shipIdx])) return 'picked';
+    let i = ships.findIndex(isCarrier), how = 'picked';
+    if (i < 0) {
+      const r = Base.giftCarrier?.(ch.carrierGift ?? 'enemy_geb');
+      _say(r?.ok ? `Marcus: \u201CTerra sent her over. ${r.message}\u201D` : (r?.message ?? 'No carrier.'), !!r?.ok);
+      if (!r?.ok) return null;
+      i = r.index; how = 'gift';
+    }
+    _act('ship', i);
+    return _shipIdx === i ? how : null;
+  }
+
   function _destRects(W = Renderer.getWidth(), H = Renderer.getHeight()) {
     const list = Base.missions();
     /* THE CHAPTER ON TOP (update297): while one is open, its card leads and the contracts close up under it */
@@ -5452,7 +5475,7 @@ const BaseScreen = (() => {
       /* ── THE CHAPTER (update297): who hands it over, what it is, one line — gold, over the contracts ── */
       if (R.story && _destMoon === 'luna') {
         const ch = Story.chapterById(R.story.id), S = R.story, on = _story === ch.id;
-        const who = Story.GIVERS[ch.giver]?.name ?? '';
+        const who = Story.giverName(ch.giver);          // the marshal's is his keeper's (update301)
         ctx.save();
         ctx.fillStyle = on ? 'rgba(255,210,122,0.16)' : 'rgba(30,24,12,0.95)';
         ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, 5); ctx.fill();
@@ -5917,6 +5940,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
+    _storyCarrier,                                   // update301 (tests)
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

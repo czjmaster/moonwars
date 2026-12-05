@@ -222,6 +222,14 @@ const CARGO_ITEMS = {
     w: 1, h: 1, value: 45, col: '#4db8ff', kind: 'trade', science: 1.5,
     desc: 'Someone\'s navigation logs. Research posts pay well.',
   },
+  /* THE FIRST OF THE GLASS (update301, Act I chapter 9 PERFECT READINGS — jj 3.12: crystals variant A, „przezroczyste,
+     zimny błękit"; the picture is his, tools/crystals_A/src). Plan pkt 11 and 18: the name comes last — till stage E of
+     the Chronicle it is only „Unidentified mineral". Research posts pay most for it; nobody can say what it is. */
+  lunar_crystal: {
+    label: 'Unidentified Mineral', short: 'MIN',
+    w: 1, h: 2, value: 120, col: '#bfe6ff', kind: 'trade', science: 1.8,
+    desc: 'Clear as glass, and cold longer than anything should stay cold. No lab on the moon can say what it is.',
+  },
   drone_core: {
     label: 'Drone Core', short: 'DRN',
     w: 2, h: 2, value: 80, col: '#8a7dff', kind: 'trade',

@@ -47001,6 +47001,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
   ok(Base.unitPrice('air') === 10 && Base.SHOP_UNIT.air === 50, `50 L of air at the base: ${Base.unitPrice('air')} CC`);
   {
     sb.SECTOR_GATE.on = true;
+    Base.get().story = null;       // the sector gate itself, not chapter 6's (update301 holds long contracts in a new game)
     const st = Save.getRaw().stats;
     st.bestSectors = 0; st.victories = 0;
     ok(sb.missionRefusal(MISSIONS.courier) == null && /finish a 1-sector/.test(sb.missionRefusal(MISSIONS.patrol) ?? '')
@@ -50731,17 +50732,17 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
   const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
 
   /* THE PAGES */
-  const P = Lore.PAGES, ids = P.map(p => p.id);
+  const P = Lore.PAGES.filter(p => p.stage === 'A'), ids = P.map(p => p.id);
   ok(P.length === 8 && P.every(p => p.stage === 'A') && new Set(ids).size === P.length, `stage A: ${P.length} pages, every id its own`);
   ok(P.every(p => p.title && p.by && p.text && p.text.length <= 320 && /^20(29|3[0-3])-\d\d-\d\d$/.test(p.date) && Lore.CHRONICLE_KINDS[p.kind]), 'each: a kind, a date in the builders\' years (2029–2033), a title, a source, a short text');
   ok(P.every((p, i) => i === 0 || P[i - 1].date <= p.date), 'in the order they were written');
   const words = P.map(p => `${p.title} ${p.by} ${p.text}`).join(' | ');
   ok(!/asteroid|impact|evacuat|survivor|Lunara|crystal|mineral|Fomalhaut|Foundation\b|Atlant|dead Earth|catastroph|Hello, World|\bark\b|bunker/i.test(words), 'the book\'s rules: no catastrophe, no list, no survivors, no mineral, no name — the phenomenon only');
   ok(/perfect/i.test(words) && /SCAN ERROR/.test(words) && /hum .*stopped|sound stopped/i.test(words) && /green with the outer door open/.test(words), 'the phenomenon: readings too good, an error that stays, a silence, a gauge that lies');
-  ok(Lore.nextPage([]).id === P[0].id && Lore.nextPage([P[0].id]).id === P[1].id && Lore.nextPage([P[1].id]).id === P[0].id && Lore.nextPage(ids) === null, 'found in order — the first not yet found, and none when all are');
+  ok(Lore.nextPage([]).id === P[0].id && Lore.nextPage([P[0].id]).id === P[1].id && Lore.nextPage([P[1].id]).id === P[0].id && Lore.nextPage(Lore.PAGES.map(p => p.id)) === null, 'found in order — the first not yet found, and none when all are');
   const S0 = Lore.chronicleStages([]), S8 = Lore.chronicleStages(ids);
   ok(S0[0].open && S0[0].label === 'THE FIRST TWO THOUSAND' && S0[0].have === 0 && S0[0].of === 8 && S0.slice(1).every(s => !s.open && s.label === null), 'stage A open, B–E nameless');
-  ok(S8[0].have === 8 && S8.slice(1).every(s => !s.open), 'A full: B stays shut until it is written');
+  ok(S8[0].have === 8 && S8[1].open && S8.slice(2).every(s => !s.open), 'A full: B opens (written in update301); C–E stay shut until they are');
   ok(Object.values(Lore.CHRONICLE_DROP).every(v => v > 0 && v < 1), 'pages are found now and then');
   ok(/Moon Dust Caf/.test(Lore.BARMAN_ON_MEI) && /Central Dome/.test(Lore.BARMAN_ON_MEI) && ['page', 'record', 'recipe', 'idle'].every(k => Lore.MEI_ASK[k]), 'the barman sends you to her; her café has its words');
 
@@ -50759,6 +50760,7 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
   quiet(() => {
     const T = sb.Game.__test;
     Save.reset(); T._newGame();
+    sb.Story.complete('ch7');          // records are chapter 7's in a new game (update301) — this is about her café
     Base.earn(500);
     const cc0 = Base.cc();
     ok(Base.MEI_PRICE === 60 && Base.meiAskBlock() === null, 'once a visit, 60 CC from the base\'s purse');
@@ -50796,7 +50798,7 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
     ok(Base.chronicleIds().length === 2, '…but now and then');
     heard(() => withRandom(0.0, () => T._homeAgain({ defeat: true })));
     ok(Base.chronicleIds().length === 2, 'a ship lost brings nothing home');
-    ids.forEach(id => Base.notePage(id, 'test'));
+    Lore.PAGES.forEach(p => Base.notePage(p.id, 'test'));
     ok(T._chroniclePage('win') === null, 'every page found: no more');
     const g = read('js/game.js');
     ok(/if \(!body\.searched && !body\.isPlayer && typeof Lore !== 'undefined' && Math\.random\(\) < \(Lore\.CHRONICLE_DROP\?\.body \?\? 0\)\)\n      _chroniclePage\('body', `folded in \$\{body\.name\}'s pocket`\);/.test(g), 'a page folded in a searched pocket, now and then');
@@ -50816,7 +50818,7 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
     const tx2 = captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', page: 'a2_water' }); }).map(o => o.t);
     ok(out.back && tx2.includes('Forty litres') && tx2.some(s => s.startsWith('First ice up from the cold traps')), 'a page, read whole');
     captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', page: 'a5_rim' }); });
-    ok(!out.back && out.cards.length === 2, 'a page not found cannot be opened');
+    ok(!out.back && out.cards.filter(c => c.kind === 'page').length === 2, 'a page not found cannot be opened');
   });
 
   /* THE CAFÉ AT HOME */
@@ -51222,7 +51224,161 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
     if (F2) { F2.hull = 1; ok(T._storyBoarders() === null, 'no chapter, no promised storm'); CombatManager.end(); }
   }
   ok(/_storyBoarders\(\);                                       \/\/ chapter 5's assault team/.test(read('js/game.js')), 'checked every frame of a fight');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.3), 'version 0.300');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.3), 'version 0.300');
+})();
+
+section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co masz"): THE REST OF ACT I — 6 BORDER PATROL (the marshal; two sectors and more wait for it), 7 PAPYRI AND SEALS (Mei\'s seal; records wait for it), 8 FIGHTERS (Terra\'s Geb; carriers wait for it), 9 PERFECT READINGS (the last beacon, the first Unidentified Mineral from jj\'s art, a page); the Chronicle\'s stage B, THE QUIET SEAM —');
+// ============================================================
+(function testUpdate301() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, UI, CargoGrid, BaseScreen, Renderer, Lore, TownView, MISSIONS, CARGO_ITEMS, Chips, Commander } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const upTo = (n) => Array.from({ length: n }, (_, i) => `ch${i + 1}`);
+  const fresh = (done = [], game = false) => { Save.reset(); Save.load(); if (game) T._newGame(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); Save.getRaw().stats.bestSectors = 1; };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const launch = (story, mission = 'courier', o = {}) => Base.launch({ shipIndex: o.ship ?? 0, crewIds: Base.crew().map(c => c.id), commanderId: o.cap ?? null, mission, story, hold: new CargoGrid(12, 12) });
+
+  /* THE FOUR CHAPTERS */
+  const [c6, c7, c8, c9] = ['ch6', 'ch7', 'ch8', 'ch9'].map(id => Story.chapterById(id));
+  ok(Story.CHAPTERS.length === 9 && Story.CHAPTERS.every((c, i) => c.n === i + 1), 'Act I: all nine chapters');
+  ok(c6.giver === 'marshal' && c6.mission === 'patrol' && c6.teaches.includes('long') && Story.teacher('long') === c6, '6 BORDER PATROL: the marshal, two sectors — the long contracts are its');
+  ok(quiet(() => { Save.reset(); Save.load(); return Story.giverName('marshal') === TownView.keeper('WANTED').name && Story.giverName('marshal').length > 0; }), `the marshal by his keeper's name (${quiet(() => Story.giverName('marshal'))})`);
+  ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === c7, '7 PAPYRI AND SEALS: Mei, with a seal (OPEN HAND)');
+  ok(c8.giver === 'marcus' && c8.teaches.includes('carrier') && c8.needsCarrier && sb.SHIP_LAYOUTS[c8.carrierGift]?.carrier && Story.teacher('carrier') === c8, '8 FIGHTERS: Marcus, a carrier — Terra\'s Geb');
+  ok(c9.giver === 'marcus' && c9.finale && /perfect/i.test(c9.brief), '9 PERFECT READINGS: Marcus, the end of Act I');
+  ok(['SECTORS', 'FUEL', 'WANTED', 'THEIR FIGHTERS'].every(k => c6.hints.some(h => h.startsWith(k + ' —'))) && ['RECORDS', 'THE RECIPE', 'FINISH', 'MA\'AT', 'THE BOARD'].every(k => c7.hints.some(h => h.startsWith(k + ' —')))
+     && ['THE HANGAR', 'THE PILOT', 'THE DROID', 'THE ROBOT'].every(k => c8.hints.some(h => h.startsWith(k + ' —'))), 'what is new in each, by the game\'s own names');
+  ok(/FINISH HER!/.test(c7.hints.join(' ')) && /KIT & SKILLS/.test(c7.hints.join(' ')) && /launch console/.test(c8.hints.join(' ')) && /needs no air/.test(c8.hints.join(' ')), 'the words the screens use (FINISH HER!, KIT & SKILLS, the launch console)');
+  const words = [c6, c7, c8, c9].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' | ') + Story.finaleEvent().text;
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(words), 'no spoiler: the stone is not named');
+
+  /* 6 — TWO SECTORS AND MORE WAIT FOR IT */
+  quiet(() => {
+    fresh(upTo(5));
+    ok(/two sectors and more come with ACT I · CHAPTER 6/.test(sb.missionRefusal(MISSIONS.patrol) ?? '') && /CHAPTER 6/.test(sb.missionRefusal(MISSIONS.relief) ?? ''), 'a new game: no long contract before chapter 6');
+    ok(sb.missionRefusal(MISSIONS.patrol, null, 'ch6') == null && sb.missionRefusal(MISSIONS.courier) == null, 'but chapter 6 flies its own; one sector as ever');
+    ok(launch('ch6', 'patrol').story === 'ch6', 'chapter 6 launched on a patrol');
+    fresh(upTo(5));
+    ok(!launch(null, 'patrol').ok, 'an ordinary patrol: refused');
+    fresh(upTo(6));
+    ok(sb.missionRefusal(MISSIONS.patrol) == null, 'after it: open');
+    Save.reset(); Save.load(); Save.getRaw().stats.bestSectors = 1;
+    ok(sb.missionRefusal(MISSIONS.patrol) == null, 'an older save: as before');
+  });
+
+  /* 7 — RECORDS WAIT FOR IT; MEI'S SEAL */
+  {
+    quiet(() => { fresh(upTo(6)); T._startContract(launch(null)); });
+    const r0 = T._awardRecord('a test');
+    ok(r0 === null && !T.playerShip.cargo.items.some(i => i.def?.record), 'a new game: no record before chapter 7');
+    quiet(() => { Lore.PAGES.forEach(p => Base.notePage(p.id, 't')); Base.earn(200); });
+    const cc0 = Base.cc(), m = quiet(() => Base.askMei(() => 0.99));
+    ok(!m.ok && Base.cc() === cc0 && /nothing for you yet/.test(m.message), 'and Mei, with no page left, has nothing — and takes nothing');
+    quiet(() => { fresh(upTo(6)); Base.earn(200); });
+    const m2 = quiet(() => Base.askMei(() => 0.99));
+    ok(m2.ok && m2.kind === 'page', 'with a page, always the page');
+    quiet(() => { fresh(upTo(7)); T._startContract(launch(null)); });
+    ok(!!T._awardRecord('a test'), 'after it: records as before');
+    quiet(() => { fresh(upTo(6), true); });
+    const cap = Base.commanders()[0];
+    const said = heard(() => T._startContract(launch('ch7', 'courier', { cap: cap.id })));
+    const C = T.commander ?? cap, owned = Chips.recordsOwned(C), inHold = T.playerShip.cargo.items.some(i => i.defKey === 'record_open_hand');
+    ok(Save.getRun().storyRecord && (owned.includes('open_hand') || inHold) && (C.heard ?? []).includes('open_hand'), `chapter 7: Mei's seal — ${owned.includes('open_hand') ? 'on his board' : 'in the hold'} — and its recipe heard`);
+    ok(said.some(m => /^Mei: “A seal — OPEN HAND\./.test(m)), 'Mei says so');
+    ok(quiet(() => T._storyRecord()) === null, 'once');
+  }
+
+  /* 8 — TERRA'S CARRIER */
+  quiet(() => {
+    fresh(upTo(6));
+    ok(/after ACT I · CHAPTER 8/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before chapter 8');
+    fresh(upTo(7));
+    const cc0 = Base.cc(), n0 = Base.get().ships.length, crew0 = Base.crew().length;
+    BaseScreen.open(); BaseScreen._act('story', 'ch8');
+    const ships = Base.get().ships, gi = ships.findIndex(e => sb.SHIP_LAYOUTS[e.key]?.carrier);
+    ok(gi >= 0 && ships.length === n0 + 1 && Base.cc() === cc0 && BaseScreen._state().shipIdx === gi, 'chapter 8 picked: Terra\'s Geb in the hangar, free, and picked');
+    ok(Base.crew().length === crew0 + 1 && Base.crew().some(c => c.isRobot), 'with her robot in the barracks');
+    ok(BaseScreen._storyCarrier() === 'picked' && Base.get().ships.length === n0 + 1, 'no second one');
+    BaseScreen._act('ship', 0);
+    const no = Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch8', hold: new CargoGrid(12, 12) });
+    ok(!no.ok && /CHAPTER 8 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
+    fresh(upTo(7));
+    while (Base.get().ships.length < Base.shipSlots()) Base.get().ships.push({ key: Base.get().ships[0].key, data: null });
+    ok(!Base.giftCarrier('enemy_geb').ok, 'no free berth: Terra waits');
+    fresh(upTo(8));
+    Base.earn(2000); Base.buyShipSlot?.();
+    ok(Base.buyShip('enemy_geb').ok, 'after it: the yard sells carriers');
+  });
+
+  /* 9 — THE LAST BEACON */
+  {
+    quiet(() => { fresh(upTo(8)); T._startContract(launch('ch9')); });
+    ok(quiet(() => T._storyFinale()) === true && T.STATE === 'event' && T.event?.id === 'story_perfect_readings', 'chapter 9, the exit beacon of her sector: the field of perfect wrecks');
+    const ev = T.event;
+    ok(ev.choices.length === 2 && ev.choices[0].result.storyItem === 'lunar_crystal' && ev.choices.every(c => c.result.storyFinale), 'cut a piece loose, or log it');
+    const pages0 = Base.chronicleIds().length;
+    const said = heard(() => T._resolveEvent(0));
+    ok(T.playerShip.cargo.items.some(i => i.defKey === 'lunar_crystal') && said.some(m => /Unidentified Mineral — cut loose and stowed/.test(m)), 'the stone in the hold — cold through the gloves');
+    ok(Base.chronicleIds().length === pages0 + 1 && Save.getRun().storyFinaleDone && T._storyFinishPending === true, 'a page for the Chronicle; the contract to end');
+    ok(T.eventResult?.pic?.kind === 'item' && T.eventResult.pic.key === 'lunar_crystal' && T.eventResult.pics?.[0]?.kind === 'item', `the window shows the stone, not an empty frame (${T.eventResult?.pic?.kind})`);
+    {
+      const LS = sb.LootScreen, drawn = [], real = LS.drawCargoItem;
+      LS.drawCargoItem = function (c, it) { drawn.push(it.defKey); };
+      const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
+      try { sb.RewardView.draw(ctx, T.eventResult.pic, { x: 0, y: 0, w: 160, h: 160 }, 1); } finally { LS.drawCargoItem = real; }
+      ok(drawn.join() === 'lunar_crystal', `painted as it lies in the hold (${drawn.join()})`);
+    }
+    T.eventResult = null; T.event = null; T.STATE = 'map';
+    sb.Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.5)); sb.Input.mouse.leftPressed = false;   // the briefing, put away
+    quiet(() => T._updateMap(0.05));
+    ok(T._storyFinishPending === false && T.STATE !== 'map', `the window closed: the contract ends (${T.STATE})`);
+    quiet(() => { fresh(upTo(8)); T._startContract(launch('ch9')); });
+    T.STATE = 'map'; T._storyFinale(); heard(() => T._resolveEvent(1));
+    ok(!T.playerShip.cargo.items.some(i => i.defKey === 'lunar_crystal') && Save.getRun().storyFinaleDone, 'logged and left: no stone, the same end');
+    ok(T.eventResult?.pic?.kind !== 'item', 'logged and left: no stone in the window either');
+    ok(quiet(() => T._storyFinale()) === false, 'once');
+    quiet(() => { fresh(upTo(8)); T._startContract(launch('ch9')); });
+    Save.updateRun({ finalSector: 2 });
+    ok(quiet(() => T._storyFinale()) === false, 'not in a sector before the last');
+    quiet(() => { fresh(upTo(9)); T._startContract(launch(null)); });
+    ok(quiet(() => T._storyFinale()) === false, 'no chapter 9, no field of wrecks');
+    ok(/if \(_storyFinale\(\)\) return;                  \/\/ the end of Act I waits at this beacon/.test(read('js/game.js')), 'it waits at the exit beacon');
+  }
+
+  /* THE STONE */
+  const M = CARGO_ITEMS.lunar_crystal;
+  ok(M && M.label === 'Unidentified Mineral' && M.w === 1 && M.h === 2 && M.value > 0 && !/crystal/i.test(M.desc), 'Unidentified Mineral: one by two cells, its name unsaid');
+  const man = JSON.parse(read('art/manifest.json'));
+  ok(JSON.stringify(man).includes('item_lunar_crystal') && fs.existsSync(path.join(__dirname, '..', 'art', 'item_lunar_crystal.png')), 'its picture cut from jj\'s art (variant A), 320 px like every item');
+
+  /* THE CHRONICLE, STAGE B */
+  const B = Lore.PAGES.filter(p => p.stage === 'B');
+  ok(B.length === 6 && B.every(p => /^203[1-3]-/.test(p.date) && Lore.CHRONICLE_KINDS[p.kind]) && new Set(B.map(p => p.id)).size === 6, 'stage B: six pages, the same builders\' years');
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant|dead Earth/i.test(B.map(p => p.title + p.by + p.text).join(' ')), 'the connection, not the name');
+  ok(/perfect readings/i.test(B.map(p => p.text).join(' ')) && /— J\.$/.test(B[B.length - 1].text), 'the readings meet the stone; J. of the glove again');
+  quiet(() => {
+    Save.reset(); Save.load();
+    Lore.PAGES.filter(p => p.stage === 'A').forEach(p => Base.notePage(p.id, 't'));
+    const S = Lore.chronicleStages(Base.chronicleIds());
+    ok(S[1].open && S[1].label === 'THE QUIET SEAM' && !S[2].open, 'A full: THE QUIET SEAM opens');
+    const cap = Commander.fromCrew({ id: 'c301', name: 'Imhotep', race: 'terra', skills: {} });
+    let out;
+    captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map' }); });
+    ok(out.cards.filter(c => c.kind === 'stage').map(c => c.key).join() === 'A,B' && !out.cards.some(c => c.kind === 'page'), 'the Book: B shown (nothing found in it yet), A and B to pick');
+    captureText(ctx, () => { out = Renderer.drawTabletBook(ctx, cap, { tab: 'chronicle', where: 'map', stage: 'A' }); });
+    ok(out.cards.filter(c => c.kind === 'page').length === 8, 'A picked: its eight pages, still to read');
+    BaseScreen.open(); BaseScreen._act('chronicle'); captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('chronStage').length === 2, 'over the base too');
+    BaseScreen._act('chronStage', 'A'); captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('chronPage').length === 8, '…A\'s pages');
+    BaseScreen._act('chronClose');
+  });
+  ok(/if \(card\.kind === 'stage'\) \{ if \(left\) \{ _B\(\)\.chronStage = card\.key;/.test(read('js/game.js')), 'the Book takes the click on a stage');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.301), 'version 0.301');
 })();
 
 section('27. Engine boots and runs a frame');

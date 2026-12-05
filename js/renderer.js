@@ -1274,13 +1274,15 @@ const Renderer = (() => {
     if (typeof Lore === 'undefined' || !Lore.PAGES) return out;
     const D = _chronData(), have = new Set(D.got), unread = new Set(D.unread);
     const T = (s, x, y, col, size, al = 'left', font = 'Share Tech Mono') => { ctx.font = `${size}px ${font}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
-    // ── the stages ──
+    // ── the stages: an open one is picked by a click (update301 — with B open, A must still be readable) ──
+    const shown = (st.stage && D.stages.find(s => s.key === st.stage && s.open)) || [...D.stages].reverse().find(s => s.open) || D.stages[0];
     D.stages.forEach((s, i) => {
       const r = { x: R.x, y: R.y + i * 62, w: CHRON.LEFT, h: 54 };
-      out.stages.push({ ...r, key: s.key });
-      ctx.fillStyle = s.open ? 'rgba(185,166,232,0.10)' : 'rgba(10,12,22,0.7)';
+      out.stages.push({ ...r, key: s.key, open: s.open });
+      const on = s.open && shown && s.key === shown.key;
+      ctx.fillStyle = on ? 'rgba(185,166,232,0.22)' : s.open ? 'rgba(185,166,232,0.10)' : 'rgba(10,12,22,0.7)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = s.open ? '#b9a6e8' : '#2a2f44'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      ctx.strokeStyle = on ? '#e8dcff' : s.open ? '#b9a6e8' : '#2a2f44'; ctx.lineWidth = on ? 2 : 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.lineWidth = 1;
       T(s.key, r.x + 10, r.y + 34, s.open ? '#d8c4ff' : '#3a4058', 22, 'left', 'Orbitron');
       if (s.open) {
         ctx.font = '10px Share Tech Mono, monospace';
@@ -1315,8 +1317,8 @@ const Renderer = (() => {
       ctx.textAlign = 'left';
       return out;
     }
-    // ── the open stage's pages ──
-    const stage = [...D.stages].reverse().find(s => s.open) ?? D.stages[0];
+    // ── the stage's pages ──
+    const stage = shown;
     const pages = Lore.PAGES.filter(p => p.stage === stage?.key);
     T(stage?.label ? `${stage.key} \u00B7 ${stage.label} \u00B7 ${stage.years}` : '', A.x, A.y + 10, '#d8c4ff', 11);
     const CW = Math.floor((A.w - (CHRON.COLS - 1) * 10) / CHRON.COLS);
@@ -1368,7 +1370,8 @@ const Renderer = (() => {
     ctx.fillText('CLOSE', close.x + close.w / 2, close.y + 16);
     ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
-    return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back };
+    return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
+             stages: body.back ? [] : body.stages.filter(s => s.open) };
   }
   /** Where pages come from, in a line under the Chronicle. */
   const CHRON_HOW = 'pages are found: the first contract won, then now and then \u00B7 a body searched \u00B7 a word with Mei (MESS)';
@@ -1439,8 +1442,9 @@ const Renderer = (() => {
     };
 
     if (tab === 'chronicle') {
-      const r = _drawChronicleBody(ctx, { x: CX, y: CY - 4, w: PW - 40, h: PH - 86 - 44 }, { page: st.page ?? null });
+      const r = _drawChronicleBody(ctx, { x: CX, y: CY - 4, w: PW - 40, h: PH - 86 - 44 }, { page: st.page ?? null, stage: st.stage ?? null });
       out.cards.push(...r.cards);
+      if (!r.back) r.stages.filter(s => s.open).forEach(s => out.cards.push({ ...s, kind: 'stage' }));   // update301
       out.back = r.back;
     } else if (tab === 'records') {
       /* ── THE RECORDS (update182): the recipes live HERE and nowhere

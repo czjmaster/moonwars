@@ -173,7 +173,14 @@ function sectorsCleared() {
     return st.bestSectors ?? ((st.victories ?? 0) > 0 ? 1 : 0);     // a save from before: a won contract counts as one sector
   } catch (e) { return 0; }
 }
-function missionRefusal(m, karma = null) {
+function missionRefusal(m, karma = null, story = null) {
+  /* TWO SECTORS AND MORE WAIT FOR THEIR CHAPTER (update301, js/story.js 'long'): a new game flies one-sector
+     contracts until ACT I · CHAPTER 6 — except the chapter itself, on its own contract (`story`). */
+  if (m && (m.sectors ?? 1) > 1 && typeof Story !== 'undefined' && !Story.on('long')) {
+    const ch = story ? Story.chapterById(story) : null;
+    if (!(ch && ch.mission === m.id && ch.teaches?.includes('long') && !Story.isDone(ch.id)))
+      return 'Locked — two sectors and more come with ACT I · CHAPTER 6.';
+  }
   if (m && SECTOR_GATE.on && (m.sectors ?? 1) > sectorsCleared() + 1) {
     const need = (m.sectors ?? 1) - 1;
     return `Locked — finish a ${need}-sector contract first.`;
@@ -431,8 +438,11 @@ const Base = (() => {
     const defs = (typeof RECORD_DEFS !== 'undefined') ? RECORD_DEFS : {};
     const unheard = Object.keys(defs).filter(k => !known.has(k));
     const page = L ? L.nextPage(chronicleIds()) : null;
+    /* NO RECORDS BEFORE THEIR CHAPTER (update301, 'records'): a page if she has one, else nothing — and nothing paid */
+    const recs = typeof Story === 'undefined' || Story.on('records');
+    if (!recs && !page) return { ok: false, message: 'She has nothing for you yet — come back after another contract.' };
     let out = null;
-    if (page && rnd() < (L.CHRONICLE_DROP?.mei ?? 0)) {
+    if (page && (!recs || rnd() < (L.CHRONICLE_DROP?.mei ?? 0))) {
       notePage(page.id, 'mei');
       out = { kind: 'page', key: page.id, said: L.MEI_ASK.page };
     } else if (!caps.length || !unheard.length || rnd() < ((typeof Chips !== 'undefined' ? Chips.RECORD_DROP?.mei : null) ?? 0.3)) {
@@ -1120,10 +1130,14 @@ const Base = (() => {
   // ── Hangar ──────────────────────────────────────────────
   function ships() { return [...get().ships]; }
 
+  /** Terra sells a new game no carrier before Marcus has flown one with you (update301, 'carrier'). */
+  function carriersOpen() { return typeof Story === 'undefined' || Story.on('carrier'); }
   function buyShip(key) {
     const b   = get();
     const def = SHIP_CATALOG[key];
     if (!def) return { ok: false, message: 'Unknown hull.' };
+    if (typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier && !carriersOpen())
+      return { ok: false, message: 'Terra sells her carriers after ACT I · CHAPTER 8 — Marcus has one for you then.' };
     if (b.ships.length >= shipSlots()) {
       return { ok: false, message: 'No free berth — buy another slot.' };
     }
@@ -1140,6 +1154,21 @@ const Base = (() => {
       return { ok: true, message: `${def.label} delivered with her fighter — no bunk for her robot (build more barracks).` };
     }
     return { ok: true, message: `${def.label} delivered to the hangar.` };
+  }
+  /* TERRA'S CARRIER (update301, chapter 8): free, into a free berth, with her robot like a bought one. */
+  function giftCarrier(key = 'enemy_geb') {
+    const b = get(), def = SHIP_CATALOG[key];
+    if (!def || !(typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier)) return { ok: false, message: 'No such carrier.' };
+    if (b.ships.length >= shipSlots()) return { ok: false, message: `No free berth for Terra's ${def.label} — free one in the HANGAR.` };
+    b.ships.push({ key, data: null });
+    _commit();
+    let robot = null;
+    if (typeof Robots !== 'undefined') {
+      const race = SHIP_LAYOUTS[key].race ?? 'terra';
+      const bot = Robots.make(Robots.MODELS[race] ? race : 'terra', 'operator', { serial: 10 + b.ships.length });
+      if (addCrew(bot.serialise())) robot = bot;
+    }
+    return { ok: true, index: b.ships.length - 1, robot, message: `Terra's ${def.label} is in the hangar — her fighter in the bay${robot ? ` and ${robot.name} in the barracks` : ''}.` };
   }
 
   // ── Armoury (spare guns) ────────────────────────────────
@@ -1879,8 +1908,14 @@ const Base = (() => {
        for — and the reason is the card's own sentence, not a second
        way of saying it. */
     {
-      const why = missionRefusal(MISSIONS[mission]);
+      const why = missionRefusal(MISSIONS[mission], null, story);
       if (why) return { ok: false, message: why };
+    }
+    /* A CHAPTER THAT FLIES A CARRIER (update301, chapter 8) flies one or not at all */
+    {
+      const ch = (story && typeof Story !== 'undefined') ? Story.chapterById(story) : null;
+      if (ch?.needsCarrier && !Story.isDone(ch.id) && !(typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[entry.key]?.carrier))
+        return { ok: false, message: `CHAPTER ${ch.n} flies a carrier — pick her in the HANGAR.` };
     }
 
     /* THE HOLD IS ALREADY PACKED — those items physically left the shelf
@@ -2198,6 +2233,7 @@ const Base = (() => {
     meiSaid, setMei, meiSeen,                               // update294
     chronicle, chronicleIds, notePage, readPage, unreadPages,       // update296
     jobsOpen,                                                       // update299
+    carriersOpen, giftCarrier,                                      // update301
     MEI_PRICE, meiAsked, meiAskBlock, askMei,
     haroldSaid, setHarold,                                  // update295
   };
