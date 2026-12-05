@@ -50919,12 +50919,17 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     ok(Save.getRun().story === 'ch1' && T._runStory === 'ch1' && T._storyCard?.ch?.id === 'ch1', 'the run carries the chapter; the map opens on its briefing');
     ok(said.some(m => /^CH\.1 · FIRST RUN — 1 sector\. Good hunting\./.test(m)), 'and says its name');
     let box = null;
-    const tx = captureText(ctx, () => { box = T._drawStoryCard(ctx, T._storyCard); }).map(o => o.t);
+    const tx = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: T._storyCard.ch, t: 99 }); }).map(o => o.t);   // past its title (update302)
     ok(box && tx.includes('FIRST RUN') && tx.includes('ACT I · CHAPTER 1') && tx.includes('Marcus') && tx.includes('NEW IN THIS CHAPTER') && tx.includes('click to begin'), 'the briefing: chapter, Marcus, what is new');
     ok(box.hints.length === Story.CHAPTERS[0].hints.length && box.y >= 20 && box.y + box.h <= 720, `every hint, on the screen (${box.y}..${box.y + box.h})`);
-    ok(/    if \(_storyCard\) _drawStoryCard\(ctx, _storyCard\);/.test(read('js/game.js')), 'drawn over the map');
+    ok(/    if \(STATE === 'map' && _storyCard\) _drawStoryCard\(ctx, _storyCard\);/.test(read('js/game.js')), 'drawn over the map — over its log too (update302)');
     Input.mouse.leftPressed = true;
     quiet(() => T._updateMap(0.5));
+    Input.mouse.leftPressed = false;
+    ok(T._storyCard !== null && T._storyCard.t === sb.StoryView.OPEN.HOLD, 'a click cuts its title short — the card comes up (update302)');
+    quiet(() => T._updateMap(0.5));
+    Input.mouse.leftPressed = true;
+    quiet(() => T._updateMap(0.05));
     Input.mouse.leftPressed = false;
     ok(T._storyCard === null, 'a click and it is put away');
     said = heard(() => T._homeAgain({ banked: 10 }));
@@ -51071,7 +51076,7 @@ section('487. update298 (jj 4.12 18:34 — „ok załadowane"; Act I, chapter 3)
     const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
     ok(BaseScreen._state().story === 'ch3' && tx.includes('CHAPTER 3 · FIRE AND AIR') && tx.includes('ACT I · from Marcus'), 'after the cat: FIRE AND AIR on the board, from Marcus');
     let box = null;
-    const bt = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: ch3, t: 1 }); }).map(o => o.t);
+    const bt = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: ch3, t: 99 }); }).map(o => o.t);
     ok(box && box.y >= 20 && box.y + box.h <= 700 && box.hints.length === 5 && bt.includes('FIRE AND AIR'), `the briefing: five things, on the screen (${box && box.y}..${box && box.y + box.h})`);
   });
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.298), 'version 0.298');
@@ -51333,7 +51338,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
       ok(drawn.join() === 'lunar_crystal', `painted as it lies in the hold (${drawn.join()})`);
     }
     T.eventResult = null; T.event = null; T.STATE = 'map';
-    sb.Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.5)); sb.Input.mouse.leftPressed = false;   // the briefing, put away
+    T._storyCard = null;                                                                                  // the briefing, put away
     quiet(() => T._updateMap(0.05));
     ok(T._storyFinishPending === false && T.STATE !== 'map', `the window closed: the contract ends (${T.STATE})`);
     quiet(() => { fresh(upTo(8)); T._startContract(launch('ch9')); });
@@ -51378,7 +51383,217 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
     BaseScreen._act('chronClose');
   });
   ok(/if \(card\.kind === 'stage'\) \{ if \(left\) \{ _B\(\)\.chronStage = card\.key;/.test(read('js/game.js')), 'the Book takes the click on a stage');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.301), 'version 0.301');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.301), 'version 0.301');
+})();
+
+section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, ja będę musiał trochę pograć i potestować"; „do story trzeba zrobić jakieś animacje, musi to dobrze wyglądać"): ACT I FROM A NEW GAME TO ITS END in one go — the veterans picked after the first green crew, Terra\'s robot aboard in chapter 8; how the chapters look (js/storyview.js): a title before each briefing, the last beacon played before its window with jj\'s crystals, a COMPLETE stamp in the base, THE END OF ACT I, the board after it —');
+// ============================================================
+(function testUpdate302() {
+  const fs = require('fs'), path = require('path');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, UI, BaseScreen, Renderer, Lore, Input } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const W = Renderer.getWidth(), H = Renderer.getHeight();
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const joined = (fn) => captureText(ctx, fn).map(o => o.t).join('');
+  const press = (code, fn) => { const k = Input.isPressed; Input.isPressed = (c) => c === code; try { return fn(); } finally { Input.isPressed = k; } };
+
+  /* THE MODULE */
+  ok(typeof StoryView === 'object' && typeof StoryView.drawOpening === 'function' && typeof StoryView.drawFinaleScene === 'function'
+     && typeof StoryView.drawDone === 'function' && typeof StoryView.drawActEnd === 'function', 'js/storyview.js: the four pictures');
+  ok(/<script src="js\/story\.js"><\/script>\s*<script src="js\/storyview\.js"><\/script>/.test(read('index.html')) && /\{ name: 'StoryView',  src: 'js\/storyview\.js' \}/.test(read('js/game.js'))
+     && /window\.StoryView = StoryView/.test(read('js/storyview.js')), 'in index.html, among the late modules, and on window');
+  const man = JSON.parse(read('art/manifest.json'));
+  ok(['story_crystals', 'story_crystals_mid'].every(n => man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png'))), 'jj\'s crystals, cut from tools/crystals_A, in the manifest');
+
+  /* ── ACT I FROM A NEW GAME TO ITS END, THE WAY A PLAYER LAUNCHES IT ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+    ok(Base.get().story?.fresh && Base.crew().length === 0, 'a new game: nobody in the barracks yet');
+    const flown = [], green = [], robots = [];
+    let carrier = null, broke = null;
+    for (const ch of Story.CHAPTERS) {
+      quiet(() => BaseScreen.open());
+      if (BaseScreen._state().story !== ch.id) { broke = `${ch.id}: the board opened on ${BaseScreen._state().story}`; break; }
+      quiet(() => launchNow(BaseScreen));
+      const lo = BaseScreen.consumeLaunch();
+      if (!lo || lo.story !== ch.id) { broke = `${ch.id}: no launch`; break; }
+      const said = heard(() => T._startContract(lo));
+      if (said.some(m => /fresh crew signed on/.test(m))) green.push(ch.id);
+      if (ch.needsCarrier) { carrier = T.playerShip.layoutKey; robots.push(...T.playerShip.crew.filter(c => c.isRobot).map(c => c.name)); }
+      const run = Save.getRun();
+      if (ch.needsJob) (run.jobs ?? []).filter(j => j.story === ch.id).forEach(j => { j.state = 'delivered'; });
+      if (ch.finale) {
+        Save.updateRun({ sector: run.finalSector ?? 1 });
+        T.STATE = 'map';
+        quiet(() => T._storyFinale());
+        heard(() => T._resolveEvent(0));
+        T.eventResult = null; T.event = null;
+      }
+      T.STATE = 'map';
+      heard(() => T._finishContract());
+      if (T.STATE === 'landing') for (let i = 0; i < 200 && T.STATE === 'landing'; i++) { Input.mouse.leftPressed = true; quiet(() => T._updateLanding(0.1)); Input.mouse.leftPressed = false; }
+      if (!Story.isDone(ch.id)) { broke = `${ch.id}: not closed (${T.STATE})`; break; }
+      if (Story.news()?.id !== ch.id) { broke = `${ch.id}: not announced`; break; }
+      Story.clearNews();
+      flown.push(ch.id);
+    }
+    ok(!broke && flown.length === 9 && Story.actDone(), `nine chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
+    ok(green.join() === 'ch1', `green hands only the first time — then the veterans (${green.join()})`);
+    ok(carrier === 'enemy_geb' && robots.length === 1, `chapter 8 on Terra's Geb, with her robot aboard (${carrier}, ${robots.join()})`);
+    ok(Story.next() === null && Base.warehouseGrid().items.some(it => it.defKey === 'lunar_crystal'), 'and at the end: no chapter left, the stone on the shelf');
+  }
+
+  /* THE GREEN HANDS COME HOME AS VETERANS */
+  quiet(() => {
+    Save.reset(); Save.load();
+    const b = Base.get();
+    for (let i = 0; i < 3; i++) Base.addCrew(sb.makeStartingCrew()[0].serialise());
+    b.lastCrew = [];
+    BaseScreen.open();
+    ok(BaseScreen._state().picked?.length === 3 || [...(BaseScreen._state().picked ?? [])].length === 3, 'nobody went last time: the men in the barracks are picked');
+    b.lastCrew = [Base.crew()[0].id];
+    BaseScreen.open();
+    ok([...(BaseScreen._state().picked ?? [])].length === 1, 'a roster chosen last time is still honoured');
+  });
+
+  /* ── 1. THE TITLE BEFORE THE BRIEFING ── */
+  {
+    const O = StoryView.OPEN, ch = Story.chapterById('ch3');
+    quiet(() => { Save.reset(); Save.load(); });
+    const t0 = joined(() => { const r = T._drawStoryCard(ctx, { ch, t: 0.5 }); ok(r?.opening === true, 'first the title, alone'); });
+    ok(t0.includes('ACT I') && !t0.includes('NEW IN THIS CHAPTER'), `the kicker typing; no briefing yet (${t0.slice(0, 40)})`);
+    const t1 = joined(() => T._drawStoryCard(ctx, { ch, t: 2.0 }));
+    ok(t1.includes('FIRE AND AIR') && t1.includes(ch.line) && /from Marcus/.test(t1), `the name drawn letter by letter, its line, from Marcus (${t1.slice(0, 60)})`);
+    const t2 = joined(() => T._drawStoryCard(ctx, { ch, t: O.HOLD + O.OUT + 1 }));
+    ok(t2.includes('NEW IN THIS CHAPTER') && t2.includes('click to begin'), 'then the card');
+    ok(StoryView.cardIn(O.HOLD).dy > 0 && StoryView.cardIn(O.HOLD + O.OUT).dy === 0 && StoryView.cardIn(O.HOLD + O.OUT).k === 1, 'it comes up from below');
+    ok(/if \(STATE === 'map' && _storyCard\) _drawStoryCard\(ctx, _storyCard\);/.test(read('js/game.js'))
+       && read('js/game.js').indexOf("if (STATE === 'map' && _storyCard) _drawStoryCard") > read('js/game.js').indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'over the log and the HUD: drawn after them');
+    T._storyCard = { ch, t: 0.2 };
+    Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.01)); Input.mouse.leftPressed = false;
+    ok(T._storyCard?.t === O.HOLD, 'a click cuts the title short');
+    Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.01)); Input.mouse.leftPressed = false;
+    ok(T._storyCard !== null, 'not the same click twice: the card stays a moment');
+    quiet(() => T._updateMap(0.5));
+    Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.01)); Input.mouse.leftPressed = false;
+    ok(T._storyCard === null, 'then a click puts it away');
+    T.STATE = 'map'; T._storyCard = { ch, t: 0.2 }; T.paused = false;
+    press('Space', () => quiet(() => T._step(0.05)));
+    ok(T.paused === false && T._storyCard?.t >= O.HOLD, 'SPACE skips the title — and does not pause the game under it');
+    ok(T._canPause() === false, 'no pause over the briefing');
+    T._storyCard = null;
+    ok(T._canPause() === true, 'on the map again: as before');
+  }
+
+  /* ── 2. THE LAST BEACON, PLAYED ── */
+  {
+    const S = StoryView.SCENE;
+    quiet(() => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); ['ch1','ch2','ch3','ch4','ch5','ch6','ch7','ch8'].forEach(id => Story.complete(id)); });
+    quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch9', hold: new sb.CargoGrid(12, 12) })));
+    T._storyCard = null; T.STATE = 'map';
+    quiet(() => T._storyFinale());
+    ok(T.STATE === 'event' && T._storyScene && T._storyScene.t === 0, 'the last beacon: the scene first');
+    const lines = joined(() => StoryView.drawFinaleScene(ctx, 6.1, W, H));
+    ok(StoryView.SCAN_LINES.slice(0, 4).every(l => lines.includes(l)) && /CONTACT 3   HULL 100%   AIR 100%   POWER 100%/.test(lines), 'the scanner: three of them, every one reads 100%');
+    ok(!/Lunara|crystal|Fomalhaut|evacuat|survivor/i.test(StoryView.SCAN_LINES.join(' ')), 'and names nothing');
+    const realG = sb.Assets.get, big = { width: 480, height: 427 }, mid = { width: 240, height: 355 }, drawn = [];
+    sb.Assets.get = (n) => n === 'story_crystals' ? big : n === 'story_crystals_mid' ? mid : realG(n);
+    const keep = ctx.drawImage; ctx.drawImage = function (im) { drawn.push(im); };
+    try { StoryView.drawFinaleScene(ctx, 5, W, H); } finally { ctx.drawImage = keep; sb.Assets.get = realG; }
+    ok(drawn.includes(big) && drawn.includes(mid), 'jj\'s stones in it, the near one and the far one');
+    let threw = null; try { quiet(() => StoryView.drawFinaleScene(ctx, 5, W, H)); } catch (e) { threw = e.message; }
+    ok(!threw, 'and drawn stones while the pictures load');
+    ok(StoryView.drawFinaleScene(ctx, S.LEN, W, H).done, 'it ends');
+    ok(read('js/game.js').indexOf('StoryView.drawFinaleScene(ctx, _storyScene.t') > read('js/game.js').indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'over the HUD');
+    Input.mouse.leftPressed = true; T._updateStoryScene(0.1); Input.mouse.leftPressed = false;
+    ok(T._storyScene !== null, 'a click in its first moment does not cut it');
+    Input.mouse.leftPressed = true; T._updateStoryScene(S.SKIP); Input.mouse.leftPressed = false;
+    ok(T._storyScene === null, 'after that, a click goes closer: the window');
+    quiet(() => T._storyFinale());
+    ok(T._storyScene === null || Save.getRun().storyFinaleDone === undefined, 'the beacon again (not answered yet)');
+    T._storyScene = { t: 0 };
+    T._updateStoryScene(S.LEN + 0.1);
+    ok(T._storyScene === null, 'or it ends by itself');
+    T._storyScene = { t: 0 }; T.STATE = 'event';
+    quiet(() => T._step(S.LEN + 0.1));
+    ok(T._storyScene === null, 'the frame runs it');
+    ok(/EventView\.update\(dt, STATE === 'event' && !_storyScene \? _event : null\)/.test(read('js/game.js')), 'the window types nothing while the scene plays');
+    T._storyScene = { t: 1 };
+    heard(() => T._resolveEvent(0));
+    ok(T._storyScene === null && Save.getRun().storyFinaleDone, 'answered: the scene is gone with it');
+  }
+
+  /* ── 3. A CHAPTER CLOSED, IN THE BASE ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); Story.complete('ch1'); Story.complete('ch2'); });
+    quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch3', hold: new sb.CargoGrid(12, 12) })));
+    heard(() => T._homeAgain({ banked: 10 }));
+    ok(Story.isDone('ch3') && Story.news()?.id === 'ch3', 'won: closed, and kept to be shown');
+    ok(!Story.actDone(), 'three of nine: the act goes on');
+    Save.save(); Save.load();
+    ok(Story.news()?.id === 'ch3', 'in the save: a reload between the two still shows it');
+    quiet(() => BaseScreen.open());
+    ok(BaseScreen._news()?.id === 'ch3', 'the base opens on it');
+    BaseScreen._set({ news: { id: 'ch3', t: 4 } });
+    const tx = joined(() => BaseScreen.draw(ctx));
+    ok(tx.includes('COMPLETE') && tx.includes('FIRE AND AIR') && tx.includes(Story.chapterById('ch3').done.slice(0, 20)) && /NEXT ON THE DISPATCH BOARD — CHAPTER 4 · THE PORT, from Harold/.test(tx),
+       'the stamp, Marcus\'s words, the next one');
+    ok(BaseScreen._zonesFor('newsClose').length >= 1 && BaseScreen._zonesFor('story').length === 0 && BaseScreen._zonesFor('building').length === 0, 'over everything: only its own button answers');
+    BaseScreen._set({ news: { id: 'ch3', t: 0.3 } });
+    press('Enter', () => BaseScreen.update(0.1));
+    ok(BaseScreen._news() !== null && !BaseScreen._state().screen, 'ENTER in its first moment: it stays — and the base under it does not take the key');
+    press('Enter', () => BaseScreen.update(0.4));
+    ok(BaseScreen._news() === null && Story.news() === null, 'then ENTER lets it go — for good');
+    quiet(() => BaseScreen.open());
+    ok(BaseScreen._news() === null, 'not shown twice');
+    const typed = (t) => StoryView.drawDone(ctx, { ch: Story.chapterById('ch3'), who: 'Marcus', next: null }, t, W, H);
+    ok(!typed(0.5).typed && typed(9).typed, 'his words typed out');
+    ok(!/Story\.complete\(/.test(read('js/basescreen.js').match(/case 'newsClose':.*$/m)?.[0] ?? ''), 'closing it closes no chapter');
+  }
+
+  /* ── 4. THE END OF ACT I ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); Story.CHAPTERS.forEach(c => Story.complete(c.id)); Story.announce('ch9'); Lore.PAGES.slice(0, 3).forEach(p => Base.notePage(p.id, 't')); });
+    quiet(() => BaseScreen.open());
+    BaseScreen._set({ news: { id: 'ch9', t: 12 } });
+    const tx = joined(() => BaseScreen.draw(ctx));
+    ok(tx.includes('THE END OF ACT I') && tx.includes('PERFECT READINGS') && tx.includes('THE STONE') && tx.includes('logged, and left on its rock'), 'after the last chapter: THE END OF ACT I — and the stone, left');
+    const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
+    ok(info.rows[0].join() === 'CHAPTERS,9 of 9' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
+    quiet(() => { const g = Base.warehouseGrid(); g.add('lunar_crystal'); Base.commitWarehouse(g); });
+    ok(BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null).rows.some(r => r[0] === 'THE STONE' && r[1] === 'on the shelf'), 'or on the shelf');
+    ok(BaseScreen._zonesFor('newsClose').length === 1, 'nothing behind it answers, and a stray click does not end it: only CONTINUE');
+    BaseScreen._act('newsClose');
+    BaseScreen._set({ screen: 'dest' });
+    const board = joined(() => BaseScreen.draw(ctx));
+    ok(BaseScreen._destRects().actDone && !BaseScreen._destRects().story && board.includes('ACT I · COMPLETE') && /ACT II — being written/.test(board), 'the board after it: ACT I · COMPLETE, Act II to come');
+    ok(BaseScreen._zonesFor('story').length === 0, 'read, not clicked');
+  }
+
+  /* THE STORY'S NEWS, BY ITSELF */
+  quiet(() => {
+    Save.reset(); Save.load();
+    Story.announce('nope');
+    ok(Story.news() === null && Base.get().story == null, 'no news of a chapter that is not — the save untouched');
+    Story.announce('ch4');
+    ok(Story.news()?.id === 'ch4' && Base.get().story?.fresh === false, 'an older save keeps it too (and stays an older save)');
+    Story.clearNews();
+    ok(Story.news() === null && Story.lastChapter().id === 'ch9' && !Story.actDone(), 'cleared; the last chapter is nine; not all flown');
+  });
+
+  /* TERRA'S ROBOT GOES WITH HER */
+  quiet(() => {
+    Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); ['ch1','ch2','ch3','ch4','ch5','ch6','ch7'].forEach(id => Story.complete(id));
+    BaseScreen.open(); BaseScreen._act('story', 'ch8');
+    const bot = Base.crew().find(c => c.isRobot);
+    ok(bot && [...BaseScreen._state().picked].includes(bot.id), 'chapter 8: her robot picked with her — the briefing says he came with her');
+  });
+
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.302), 'version 0.302');
 })();
 
 section('27. Engine boots and runs a frame');

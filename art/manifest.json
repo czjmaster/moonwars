@@ -537,7 +537,9 @@
     "stat_eject",
     "fighter_roof",
     "fighter_roof_enemy",
-    "item_lunar_crystal"
+    "item_lunar_crystal",
+    "story_crystals",
+    "story_crystals_mid"
   ],
   "webp": [
     "bg_combat_far",

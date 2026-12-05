@@ -252,6 +252,15 @@ const Story = (() => {
     Save.save?.();
     return ch;
   }
+  /* A CHAPTER CLOSED, TO BE SHOWN (update302): game.js names it when a contract closes one; the base shows it
+     (StoryView.drawDone, or drawActEnd after the last) the next time it opens, and lets it go. In the save, so a
+     reload between the two still shows it. */
+  function announce(id) { if (!chapterById(id)) return; _ensure().news = id; Save.save?.(); }
+  function news() { const id = _state()?.news; return id ? chapterById(id) : null; }
+  function clearNews() { const s = _state(); if (s && s.news) { delete s.news; Save.save?.(); } }
+  /** Every chapter of the act flown. */
+  function actDone() { return CHAPTERS.every(c => isDone(c.id)); }
+  const lastChapter = () => CHAPTERS[CHAPTERS.length - 1];
   /** Does this happen to the player now? (the three rules at the top) */
   function on(mech) {
     const ch = current();
@@ -265,7 +274,7 @@ const Story = (() => {
   }
 
   return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
-           giverName, finaleEvent };
+           giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter };
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

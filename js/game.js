@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.301';
+const GAME_VERSION = '0.302';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -167,6 +167,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   let _surrenderAsked = false;  // enemy already offered surrender this fight
   let _runStory = null;         // the chapter this contract is (update297, js/story.js)
   let _storyFinishPending = false;   // the finale answered: end the contract once its window is closed (update301)
+  let _storyScene = null;            // chapter 9's last beacon, played before its window: { t } (update302, StoryView)
   let _storyCard = null;        // its briefing over the map, until clicked away: { ch, t }
 
   // ── Boot ──────────────────────────────────────────────────
@@ -181,6 +182,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Lore',       src: 'js/lore.js' },
     /* update297 — the chapters of Act I: a contract with a name, one thing to learn at a time. */
     { name: 'Story',      src: 'js/story.js' },
+    /* update302 — how the chapters look: their titles, the last beacon, a chapter closed, the end of Act I. */
+    { name: 'StoryView',  src: 'js/storyview.js' },
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -366,7 +369,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  the player is expected to think against. Read in the loop and by
    *  the banner, so what can be paused and what SAYS it is paused can
    *  never be two different answers. */
-  function _canPause() { return STATE === 'combat' || STATE === 'map'; }
+  /* not over a chapter's title and briefing (update302): SPACE skips them — it must not also stop their clock */
+  function _canPause() { return (STATE === 'combat' || STATE === 'map') && !_storyCard; }
 
   // ── Update ────────────────────────────────────────────────
   /** Screens with no deck of ours under them — no fire roar, no hiss (update250). */
@@ -406,7 +410,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (now('landing')) _updateLanding(dt);
     _feedTick(dt);                                       // the TANK levers (update242)
     // the event window types its text (update136); off the screen it forgets
-    if (typeof EventView !== 'undefined') EventView.update(dt, STATE === 'event' ? _event : null);
+    if (now('event') && _storyScene) _updateStoryScene(dt);          // update302: the scene before the window
+    if (typeof EventView !== 'undefined') EventView.update(dt, STATE === 'event' && !_storyScene ? _event : null);
     // The racks in the hold are the ammo. Whatever moved them — looting,
     // merging, jettisoning, a spoiled rack — the readout follows.
     if (STATE === 'map' || STATE === 'combat' || STATE === 'loot' ||
@@ -465,6 +470,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // The Book sits over everything, the log window included (update99).
     if (_B().open && (STATE === 'combat' || STATE === 'map') && _commander) _drawBook(ctx);
     if (STATE === 'map') _drawEventResult(ctx);       // update106: what an event did
+    /* THE CHAPTER'S TITLE AND BRIEFING (update297) over the log and the HUD too (update302: its letterbox is the screen) */
+    if (STATE === 'map' && _storyCard) _drawStoryCard(ctx, _storyCard);
+    /* CHAPTER 9'S LAST BEACON (update302), before its window: the whole screen, HUD and all */
+    if (STATE === 'event' && _storyScene && typeof StoryView !== 'undefined') StoryView.drawFinaleScene(ctx, _storyScene.t, Renderer.getWidth(), Renderer.getHeight());
     _drawFade(ctx);
     if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
     if (_paused) _drawPause(ctx);
@@ -1241,9 +1250,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE CHAPTER'S BRIEFING (update297) takes the map until it is clicked away. */
     if (_storyCard) {
       _storyCard.t += dt;
-      if (_storyCard.t > 0.4 && (Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Enter') || Input.isPressed('Escape'))) {
-        _storyCard = null; Audio.sfx.uiClick?.();
-      }
+      /* its title first (update302, StoryView.drawOpening): a click cuts the title to the card, the next puts it away */
+      const hold = typeof StoryView !== 'undefined' ? StoryView.OPEN.HOLD : 0;
+      const press = Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Enter') || Input.isPressed('Escape');
+      if (press && _storyCard.t < hold) { _storyCard.t = hold; Audio.sfx.uiClick?.(); }
+      else if (press && _storyCard.t > hold + 0.4) { _storyCard = null; Audio.sfx.uiClick?.(); }
       return;
     }
     // What an event did (update106): the window takes the map's input until closed.
@@ -1580,7 +1591,6 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _drawProbeBtn(ctx);
     if (_jumpPrompt && _mapView === 'map') _drawJumpPrompt(ctx);
     if (_mapView === 'map' && _atPort()) _drawDockBtn(ctx);
-    if (_storyCard) _drawStoryCard(ctx, _storyCard);              // update297
   }
 
   /* THE BRIEFING (update297): who hands the chapter over (the keeper's face from the base), what it is about,
@@ -1593,14 +1603,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const giver = (typeof Story !== 'undefined' && Story.GIVERS[ch.giver]) || { name: '', tab: null, role: '' };
     const kp = (giver.tab && typeof TownView !== 'undefined') ? TownView.keeper(giver.tab) : null;
     const pw = STORY_CARD.W, P = STORY_CARD.PAD, tx = 150;
+    /* THE TITLE BEFORE THE CARD (update302): drawn alone until StoryView.OPEN.HOLD, then the card comes up over it */
+    const SV = typeof StoryView !== 'undefined' ? StoryView : null;
+    const gname0 = Story.giverName?.(ch.giver) || giver.name || '';
+    if (SV && (sc.t ?? 0) < SV.OPEN.HOLD + SV.OPEN.OUT) SV.drawOpening(ctx, ch, sc.t ?? 0, W, H, gname0, giver.role);
+    if (SV && (sc.t ?? 0) < SV.OPEN.HOLD) return { opening: true, x: 0, y: 0, w: W, h: H, brief: [], hints: [] };
+    const rise = SV ? SV.cardIn(sc.t ?? 0) : { k: Math.min(1, (sc.t ?? 1) / 0.3), dy: 0 };
     ctx.save();
     ctx.font = '12px Share Tech Mono, monospace';
     const brief = _wrapLines(ctx, ch.brief, pw - tx - P);
     ctx.font = '11px Share Tech Mono, monospace';
     const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 14));
     const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44;
-    const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2));
-    ctx.globalAlpha = Math.min(1, (sc.t ?? 1) / 0.3);
+    const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
+    ctx.globalAlpha = rise.k;
     ctx.fillStyle = 'rgba(4,7,14,0.6)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(12,16,28,0.97)'; ctx.fillRect(px, py, pw, ph);
     ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
@@ -1611,6 +1627,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillText(ch.title, px + P, py + 54);
     const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
     if (pc) { ctx.fillStyle = '#1a2436'; ctx.fillRect(px + P, py + 72, 108, 108); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, px + P, py + 72, 108, 108); }
+    if (SV) { SV.radioIn(ctx, px + P, py + 72, 108, 108, (sc.t ?? 0) - SV.OPEN.HOLD - 0.15); ctx.globalAlpha = rise.k; }   // he comes in over the radio
     ctx.fillStyle = '#e8f0ff'; ctx.font = '12px Share Tech Mono, monospace';
     const gname = Story.giverName?.(ch.giver) || giver.name || '';      // the marshal's is his keeper's (update301)
     ctx.fillText(`${gname}`, px + tx, py + 82);
@@ -1628,9 +1645,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       y += lines.length * 15 + 6;
     });
     ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.globalAlpha = rise.k * (Math.floor((sc.t ?? 0) * 2) % 2 === 0 ? 1 : 0.55);
     ctx.fillText('click to begin', px + pw / 2, py + ph - 16);
     ctx.restore();
-    return { x: px, y: py, w: pw, h: ph, brief, hints };
+    return { x: px, y: py - rise.dy, w: pw, h: ph, brief, hints };
   }
   /** Words to lines that fit `maxW` in the current font. */
   function _wrapLines(ctx, text, maxW) {
@@ -2729,7 +2747,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!run || run.storyFinaleDone || (run.sector ?? 1) < final) return false;
     _event = Story.finaleEvent();
     STATE = 'event'; _beginFade();
+    _storyScene = typeof StoryView !== 'undefined' ? { t: 0 } : null;     // the field of them first (update302)
     return true;
+  }
+  /* THE LAST BEACON, PLAYED (update302): the scene runs its length, or a click cuts it short; then the window. */
+  function _updateStoryScene(dt) {
+    if (!_storyScene) return;
+    _storyScene.t += dt;
+    const S = StoryView.SCENE;
+    const press = Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Enter') || Input.isPressed('Escape');
+    if (_storyScene.t >= S.LEN || (press && _storyScene.t > S.SKIP)) { _storyScene = null; Input.mouse.leftPressed = false; }
   }
   /* MEI'S SEAL (update301, chapter 7 `record`): on the flying commander's board where a cell takes it and it works,
      else in the hold; its recipe heard either way. Once a run. Returns 'board' | 'hold' | null. */
@@ -4533,6 +4560,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (!o.defeat && storyId && typeof Story !== 'undefined' && !unpaid) {
         const ch = Story.complete(storyId);
         if (ch) {
+          Story.announce?.(ch.id);                       // the base shows it when it opens (update302, StoryView)
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
           UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
@@ -6087,6 +6115,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _drawEvent(ctx) {
     Renderer.drawBackground(0);
     if (!_event) return;
+    if (_storyScene && typeof StoryView !== 'undefined') return;     // the last beacon plays first — over the HUD, in _draw (update302)
     if (_event.pickOne && _event.pickKeys) {
       const hover = _drawRewardPick(ctx);
       let pick = Input.mouse.leftPressed ? hover : -1;
@@ -6967,6 +6996,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!run) { _event = null; STATE = 'map'; return; }
     /* THE FINALE OF ACT I (update301): the stone, if they cut it; a page either way; then the contract ends */
     if (result.storyFinale) {
+      _storyScene = null;
       Save.updateRun({ storyFinaleDone: true });
       if (result.storyItem && _playerShip?.cargo) {
         const lab = CARGO_ITEMS[result.storyItem]?.label ?? result.storyItem;
@@ -8612,6 +8642,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Save.updateRun({ story: _runStory });
     _storyCard = (_runStory && typeof Story !== 'undefined' && Story.chapterById(_runStory)) ? { ch: Story.chapterById(_runStory), t: 0 } : null;
     _storyFinishPending = false;
+    _storyScene = null;
     const run = Save.getRun();
     _savedStations = null;
     BossManager.reset(mission.boss);

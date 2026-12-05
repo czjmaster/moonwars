@@ -130,6 +130,7 @@ const BaseScreen = (() => {
      promotion queue has been scrolled (update52a). */
   let _dossierId   = null;
   let _chron       = null;     // the Chronicle open over the base: { page } (update296)
+  let _news        = null;     // a chapter closed, shown once over the base: { id, t } (update302, StoryView)
   let _promoScroll = 0;
   /* The pending SELL, waiting for a yes (update54). Holds the action it
      will run and nothing else — the confirmation does not carry a copy
@@ -180,6 +181,9 @@ const BaseScreen = (() => {
     const b = Base.get();
     _tab = 'HANGAR'; _groupLast = {}; _yardPick = null;
     _chron = null;              // update296
+    /* A CHAPTER CLOSED ON THE WAY HOME (update302): the one who gave it meets you at the door — once */
+    _news = null;
+    try { const nw = (typeof Story !== 'undefined' && Story.news) ? Story.news() : null; if (nw) _news = { id: nw.id, t: 0 }; } catch (e) { _news = null; }
     _town = true;               // every visit starts in the street, not behind a door
     /* THE HULL YOU CAME HOME IN IS STILL SELECTED (update54).
        She docks at the END of the hangar list (checkoutShip splices her
@@ -237,7 +241,10 @@ const BaseScreen = (() => {
     const homeCrew = Base.crew();
     const remembered = (b.lastCrew ?? []).filter(id => homeCrew.some(c => c.id === id));
     if (remembered.length) remembered.forEach(id => _picked.add(id));
-    else if (!b.lastCrew) homeCrew.slice(0, 4).forEach(c => _picked.add(c.id));
+    /* nobody went last time — the guild's green hands flew her (a new game's first contract), and they are the
+       men in the barracks now: the board picks them, or chapter 2 sends a second green crew and docking has to
+       let three go (update302) */
+    else if (!b.lastCrew?.length) homeCrew.slice(0, 4).forEach(c => _picked.add(c.id));
     _launch = null;
   }
 
@@ -443,7 +450,13 @@ const BaseScreen = (() => {
        (update111): ENTER starts the contract, ESCAPE goes back. Nothing
        under a modal answers them — the dossier, the rename field and the
        question all sit ON TOP of the briefing and keep their own keys. */
-    const modal = !!(_rename || _confirm || _dossierId || _chron);
+    if (_news) {                    // update302: ENTER, SPACE or ESCAPE after a moment lets it go
+      _news.t += dt;
+      if (_news.t > 0.6 && (Input.isPressed('Enter') || Input.isPressed('NumpadEnter') || Input.isPressed('Space') || Input.isPressed('Escape'))) {
+        _act('newsClose'); return null;
+      }
+    }
+    const modal = !!(_rename || _confirm || _dossierId || _chron || _news);
     if (_chron && Input.isPressed('Escape')) { if (_chron.page) _chron.page = null; else _chron = null; return null; }   // update296
     if (_screen && !modal) {
       return _screen === 'loadout' ? _loUpdate(dt) : _destUpdate(dt);
@@ -608,6 +621,7 @@ const BaseScreen = (() => {
       case 'chronBack':      if (_chron) _chron.page = null; break;
       case 'chronStage':     if (_chron) { _chron.stage = arg; _chron.page = null; } break;     // update301
       case 'chronClose':     _chron = null; break;
+      case 'newsClose':      if (typeof Story !== 'undefined') Story.clearNews?.(); _news = null; break;     // update302
       case 'adoptCat': {
         const r = Base.adoptCat();
         _say(r.message, r.ok);
@@ -1099,6 +1113,26 @@ const BaseScreen = (() => {
       (r.stages ?? []).forEach(s => _zones.push({ ...s, act: 'chronStage', arg: s.key }));       // update301
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'chronClose' });
+    }
+
+    /* ── A CHAPTER CLOSED, OVER EVERYTHING (update302): the giver, the stamp, the next one — or, after the last, the
+       end of Act I. Its own button only; a click beside the small card puts it away after a second. ── */
+    if (_news && typeof StoryView !== 'undefined' && typeof Story !== 'undefined') {
+      const ch = Story.chapterById(_news.id);
+      if (!ch) _news = null;
+      else {
+        _zones = [];
+        const last = Story.lastChapter?.()?.id === ch.id;
+        const who = Story.giverName(ch.giver), face = StoryView.giverFace(ch.giver);
+        const nx = Story.next();
+        const r = last
+          ? StoryView.drawActEnd(ctx, _actEndInfo(ch, who, face), _news.t, W, H)
+          : StoryView.drawDone(ctx, { ch, who, role: Story.GIVERS?.[ch.giver]?.role ?? '', face, mouse: Input.mouse,
+                                      next: nx ? { n: nx.n, title: nx.title, who: Story.giverName(nx.giver) } : null }, _news.t, W, H);
+        _zones.push({ ...r.ok, act: 'newsClose' });
+        if (r.panel) _zones.push({ ...r.panel, act: 'noop' });
+        _zones.push({ x: 0, y: 0, w: W, h: H, act: (!last && _news.t > 1) ? 'newsClose' : 'noop' });
+      }
     }
 
     /* ── THE RENAME FIELD (update54) ───────────────────────────
@@ -5269,6 +5303,22 @@ const BaseScreen = (() => {
 
   /* TERRA'S CARRIER (update301, chapter 8): the chapter flies a carrier — the one in the hangar is picked, or
      Terra sends a Geb into a free berth, free. Returns 'picked' | 'gift' | null. */
+  /** What the end of Act I lists (update302): chapters, contracts, CC, the Chronicle's open pages, the stone. */
+  function _actEndInfo(ch, who, face) {
+    const rows = [['CHAPTERS', `${Story.doneIds().length} of ${Story.CHAPTERS.length}`]];
+    try {
+      const st = (typeof Save !== 'undefined' && Save.getRaw) ? (Save.getRaw()?.stats ?? {}) : {};
+      if (st.runs) rows.push(['CONTRACTS WON', `${st.victories ?? 0} of ${st.runs}`]);
+      if (st.scrapEarned) rows.push(['CC EARNED', `${st.scrapEarned}`]);
+      const ids = Base.chronicleIds?.() ?? [];
+      const open = (typeof Lore !== 'undefined' && Lore.chronicleStages) ? Lore.chronicleStages(ids).filter(s => s.open) : [];
+      if (open.length) rows.push(['THE CHRONICLE', `${open.reduce((n, s) => n + s.have, 0)} of ${open.reduce((n, s) => n + s.of, 0)} pages`]);
+      const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
+      rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
+    } catch (e) { /* the rows we have */ }
+    return { rows, quote: ch.done, who, face, mouse: Input.mouse };
+  }
+
   function _storyCarrier() {
     const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
     if (!ch?.needsCarrier) return null;
@@ -5281,6 +5331,8 @@ const BaseScreen = (() => {
       _say(r?.ok ? `Marcus: \u201CTerra sent her over. ${r.message}\u201D` : (r?.message ?? 'No carrier.'), !!r?.ok);
       if (!r?.ok) return null;
       i = r.index; how = 'gift';
+      /* her robot goes with her (update302): the briefing says he came with her — he was left in the barracks */
+      if (r.robot?.id && Base.crew().some(c => c.id === r.robot.id)) _picked.add(r.robot.id);
     }
     _act('ship', i);
     return _shipIdx === i ? how : null;
@@ -5290,11 +5342,14 @@ const BaseScreen = (() => {
     const list = Base.missions();
     /* THE CHAPTER ON TOP (update297): while one is open, its card leads and the contracts close up under it */
     const ch = typeof Story !== 'undefined' ? Story.next() : null;
-    const top = ch ? 94 + 54 : 94, step = ch ? 75 : 78, h = ch ? 71 : 72;
+    /* …and once the act is flown, a strip in its place that says so (update302) — read, not clicked */
+    const fin = !ch && typeof Story !== 'undefined' && !!Story.actDone?.();
+    const top = (ch || fin) ? 94 + 54 : 94, step = (ch || fin) ? 75 : 78, h = (ch || fin) ? 71 : 72;
     const end = top + list.length * step;
     return {
       panel: { x: 820, y: 16, w: 444, h: 690 },
       story: ch ? { x: 832, y: 94, w: 420, h: 48, id: ch.id } : null,
+      actDone: fin ? { x: 832, y: 94, w: 420, h: 48 } : null,
       cards: list.map((m, i) => ({ x: 832, y: top + i * step, w: 420, h, id: m.id })),
       /* who flies, with what each of them can do (update154) — between the cards and FLYING WITH */
       crew:   { x: 832, y: end + 8, w: 420, h: Math.max(0, (642 - 54 - 12) - (end + 8)) },
@@ -5492,6 +5547,22 @@ const BaseScreen = (() => {
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, ch.line, S.w - 80), S.x + 14, S.y + 38);
         _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: 'story', arg: ch.id });
+      }
+      /* THE ACT BEHIND YOU (update302): no chapter card any more — the strip says why, and what comes */
+      if (R.actDone && _destMoon === 'luna') {
+        const S = R.actDone;
+        ctx.save();
+        ctx.fillStyle = 'rgba(30,24,12,0.6)';
+        ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, 5); ctx.fill();
+        ctx.strokeStyle = '#4a3c22'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1, 5); ctx.stroke();
+        ctx.restore();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
+        ctx.fillText('ACT I \u00B7 COMPLETE', S.x + 14, S.y + 20);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(`${Story.CHAPTERS.length} chapters flown`, S.x + S.w - 12, S.y + 19);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText('ACT II \u2014 being written. Until then: contracts, jobs, the wanted board.', S.x + 14, S.y + 38);
       }
       Base.missions().forEach((m, i) => {
         const c = R.cards[i];
@@ -5940,7 +6011,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier,                                   // update301 (tests)
+    _storyCarrier, _news: () => _news, _actEndInfo, _destRects,                       // update301/302 (tests)
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,
@@ -5970,6 +6041,7 @@ const BaseScreen = (() => {
       if (o.rename !== undefined) _rename = o.rename;
       if (o.shipIdx !== undefined) { _shipIdx = o.shipIdx; _buildHold(); }
       if (o.picked !== undefined) _picked = new Set(o.picked);
+      if (o.news !== undefined) _news = o.news;                        // update302
       if (o.commanderId !== undefined) _commanderId = o.commanderId;
       if (o.petId !== undefined) _petId = o.petId;
       if (o.blink !== undefined) _blink = o.blink;          // the animations' clock (update156: the comet)

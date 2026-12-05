@@ -1,0 +1,527 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════
+ * STORYVIEW — HOW THE CHAPTERS LOOK (update302)
+ *
+ * jj 5.12.2026: „do story trzeba zrobić jakieś animacje, musi to dobrze wyglądać". The chapters of Act I
+ * (js/story.js) were a card over the map and a line in the log. Four pictures here, all drawn in code but
+ * the stone, which is jj's own art (art/story_crystals*.png, cut from tools/crystals_A/src):
+ *
+ *   drawOpening     — the title of a chapter before its briefing: letterbox, ACT I · CHAPTER N typed,
+ *                     the name drawn together from wide letters, a gold rule, the giver's one line.
+ *   drawFinaleScene — chapter 9's last beacon before its window: three dead hulls whose lights all read
+ *                     green, the scanner typing 100% for each, a floodlight finding the stone.
+ *   drawDone        — a chapter closed, in the base: the one who gave it, a COMPLETE stamp, the next one.
+ *   drawActEnd      — the end of Act I: what the player found, the stone, Act II to come.
+ *
+ * Pure drawing: the callers (game.js `_drawStoryCard`, `_drawEvent`; basescreen.js `_news`) own the
+ * clocks and the clicks. Every function takes the time `t` in seconds since it began.
+ * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
+const StoryView = (() => {
+  const GOLD = '#ffd27a', PALE = '#fff2d0', DIM = '#7a90a8', TEXT = '#d8e2f0', GREEN = '#1aff8c', ICE = '#bfe6ff';
+  const MONO = 'Share Tech Mono, monospace', ORB = 'Orbitron, monospace';
+
+  /** The chapter's title before its briefing: when each part comes, and when the card takes over. */
+  const OPEN = { VEIL: 0.4, BARS: 0.45, KICK: 0.25, TITLE: 0.7, SET: 1.0, RULE: 1.2, LINE: 1.6, HOLD: 2.9, OUT: 0.4, BAR_H: 64 };
+  /** The last beacon: how long it plays before the window opens by itself, and when a click may cut it. */
+  const SCENE = { LEN: 8.0, SKIP: 0.6, HUD: 1.0, BEAM: 2.4, STONE: 3.0, CAPTION: 4.4, HINT: 5.2 };
+  /** A chapter closed: the panel, the stamp's fall, the giver's words. */
+  const DONE = { W: 640, H: 300, STAMP: 0.35, FALL: 0.22, TYPE: 0.7, CPS: 40 };
+
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const ease = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+  function _rng(seed) {
+    let s = (seed >>> 0) || 7;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  const _img = (name) => {
+    try { return (typeof Assets !== 'undefined' && Assets.get) ? Assets.get(name) : null; } catch (e) { return null; }
+  };
+  const _drawable = (im) => !!(im && im.width > 0 && im.height > 0);
+
+  /** Letters drawn one by one `sp` apart, centred on `cx` (or from it, `align` 'left'). Returns the width. */
+  function spaced(ctx, text, cx, y, sp, align = 'center') {
+    const chars = [...String(text ?? '')];
+    const ws = chars.map(c => ctx.measureText(c).width);
+    const total = ws.reduce((a, b) => a + b, 0) + sp * Math.max(0, chars.length - 1);
+    let x = align === 'center' ? cx - total / 2 : cx;
+    const xs = [];
+    const keep = ctx.textAlign;
+    ctx.textAlign = 'left';
+    chars.forEach((c, i) => { ctx.fillText(c, x, y); xs.push(x + ws[i] / 2); x += ws[i] + sp; });
+    ctx.textAlign = keep;
+    return { w: total, xs };
+  }
+
+  /** Words to lines that fit `maxW` in the current font. */
+  function wrap(ctx, text, maxW) {
+    const out = []; let cur = '';
+    String(text ?? '').split(' ').forEach(w => {
+      const t = cur ? cur + ' ' + w : w;
+      if (cur && ctx.measureText(t).width > maxW) { out.push(cur); cur = w; } else cur = t;
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  /** Black bars top and bottom; `k` 0 (gone) … 1 (in). */
+  function bars(ctx, W, H, k, h = OPEN.BAR_H) {
+    const b = Math.round(h * clamp01(k));
+    if (b <= 0) return;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, b);
+    ctx.fillRect(0, H - b, W, b);
+  }
+
+  /** Stars that drift left, slowly; the same sky every time for one seed. */
+  function stars(ctx, W, H, t, seed = 11, n = 140, drift = 6) {
+    const r = _rng(seed);
+    for (let i = 0; i < n; i++) {
+      const x0 = r() * W, y = r() * H, z = 0.3 + r() * 0.7, tw = r() * 6.28;
+      const x = ((x0 - t * drift * z) % W + W) % W;
+      const a = 0.25 + 0.55 * z * (0.75 + 0.25 * Math.sin(t * 1.7 + tw));
+      ctx.fillStyle = `rgba(210,225,255,${a.toFixed(3)})`;
+      const s = z > 0.85 ? 2 : 1;
+      ctx.fillRect(Math.round(x), Math.round(y), s, s);
+    }
+  }
+
+  /** The face of whoever hands a chapter over (Story.GIVERS → the keeper of that building → a portrait). */
+  function giverFace(giverKey) {
+    try {
+      const g = (typeof Story !== 'undefined' && Story.GIVERS) ? Story.GIVERS[giverKey] : null;
+      const kp = (g?.tab && typeof TownView !== 'undefined' && TownView.keeper) ? TownView.keeper(g.tab) : null;
+      return (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    } catch (e) { return null; }
+  }
+
+  /** A face coming in over a radio: lines of static that thin out over `len` seconds. */
+  function radioIn(ctx, x, y, w, h, t, len = 0.8) {
+    const k = 1 - clamp01(t / len);
+    if (k <= 0) return;
+    const r = _rng(Math.floor(t * 30) + 3);
+    ctx.save();
+    ctx.globalAlpha = 0.85 * k;
+    ctx.fillStyle = '#0a0f18'; ctx.fillRect(x, y, w, h);
+    for (let i = 0; i < 14; i++) {
+      const ly = y + Math.floor(r() * h), lh = 1 + Math.floor(r() * 3);
+      ctx.fillStyle = r() < 0.5 ? 'rgba(200,220,255,0.7)' : 'rgba(120,140,170,0.6)';
+      ctx.fillRect(x, ly, w, lh);
+    }
+    ctx.restore();
+  }
+
+  /* ── 1. THE OPENING ─────────────────────────────────────────────────────────────────────────────────── */
+  /** The title of chapter `ch` at `t`. `who`/`role`: who hands it over. Drawn until OPEN.HOLD + OPEN.OUT, the
+   *  last part fading out under the briefing card. Returns what was drawn, for tests. */
+  function drawOpening(ctx, ch, t, W, H, who = '', role = '') {
+    if (!ch) return null;
+    const O = OPEN, out = clamp01((t - O.HOLD) / O.OUT);
+    ctx.save();
+    ctx.fillStyle = `rgba(2,4,9,${(0.88 * ease(t / O.VEIL) * (1 - 0.3 * out)).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+    bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4)));
+    /* the group fades out as the card comes */
+    const g = 1 - ease((t - (O.HOLD - 0.35)) / 0.45);
+    const cy = Math.round(H / 2 - 10);
+    if (g > 0) {
+      ctx.globalAlpha = g;
+      ctx.textAlign = 'center';
+      /* ACT I · CHAPTER N, typed */
+      const kick = `ACT I · CHAPTER ${ch.n}`;
+      const nk = Math.max(0, Math.min(kick.length, Math.floor((t - O.KICK) / 0.035)));
+      ctx.fillStyle = GOLD; ctx.font = `11px ${MONO}`;
+      if (nk > 0) spaced(ctx, kick.slice(0, nk), W / 2, cy - 46, 3);
+      /* the name, drawn together */
+      const a = ease((t - O.TITLE) / 0.6), set = ease((t - O.TITLE) / O.SET);
+      ctx.font = `38px ${ORB}`;
+      let T = { w: 0, xs: [] };
+      if (a > 0) {
+        ctx.globalAlpha = g * a;
+        ctx.fillStyle = PALE;
+        T = spaced(ctx, ch.title, W / 2, cy, 4 + 22 * (1 - set));
+        /* a light runs along it once it has settled */
+        const sweep = (t - (O.TITLE + O.SET)) / 0.7;
+        if (sweep > 0 && sweep < 1 && T.xs.length) {
+          const sx = (W / 2 - T.w / 2) + sweep * (T.w + 80) - 40;
+          [...ch.title].forEach((c, i) => {
+            const d = Math.abs(T.xs[i] - sx);
+            if (d < 34) {
+              ctx.globalAlpha = g * (1 - d / 34) * 0.9;
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.fillText(c, T.xs[i], cy);
+            }
+          });
+        }
+      }
+      /* the gold rule, from the middle out */
+      const rw = (Math.max(T.w, 120) + 70) * ease((t - O.RULE) / 0.6);
+      if (rw > 1) {
+        ctx.globalAlpha = g;
+        ctx.fillStyle = GOLD;
+        ctx.fillRect(Math.round(W / 2 - rw / 2), cy + 20, Math.round(rw), 1);
+        if (t > O.RULE + 0.6) {
+          [W / 2 - rw / 2, W / 2 + rw / 2].forEach(x => { ctx.save(); ctx.translate(x, cy + 20.5); ctx.rotate(Math.PI / 4); ctx.fillRect(-3, -3, 6, 6); ctx.restore(); });
+        }
+      }
+      /* the one line, and whose */
+      const l = ease((t - O.LINE) / 0.5);
+      if (l > 0) {
+        ctx.globalAlpha = g * l;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#c8d8f0'; ctx.font = `14px ${MONO}`;
+        ctx.fillText(ch.line ?? '', W / 2, cy + 50);
+        if (who) {
+          ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`;
+          ctx.fillText(`from ${who}${role ? ' · ' + role : ''}`, W / 2, cy + 74);
+        }
+      }
+      ctx.globalAlpha = g * (Math.floor(t * 2) % 2 === 0 ? 0.8 : 0.45) * clamp01((t - 1.0) / 0.4);
+      ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.textAlign = 'right';
+      ctx.fillText('click to skip', W - 24, H - 24);
+    }
+    ctx.restore();
+    return { title: ch.title, kick: `ACT I · CHAPTER ${ch.n}`, g };
+  }
+  /** How far the briefing card has come up (0 … 1) at `t`, and how far below its place it still is. */
+  function cardIn(t) {
+    const k = ease((t - OPEN.HOLD) / OPEN.OUT);
+    return { k, dy: Math.round((1 - k) * 36) };
+  }
+
+  /* ── 2. THE LAST BEACON ─────────────────────────────────────────────────────────────────────────────── */
+  /** A dead hull: a ship's long profile, a tower, two cold nozzles, torn open — and every light on it green. */
+  function _hull(ctx, x, y, len, rot, seed, t) {
+    const r = _rng(seed);
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(rot);
+    const L = len / 2, h = len * (0.17 + r() * 0.05);
+    const shade = (y0, y1) => {
+      const g = ctx.createLinearGradient?.(0, y0, 0, y1);
+      if (!g) return '#151b26';
+      g.addColorStop(0, '#323d52'); g.addColorStop(0.45, '#151b26'); g.addColorStop(1, '#06080d');
+      return g;
+    };
+    /* the tower, behind the hull's top line */
+    const tw = L * (0.24 + r() * 0.1), tx = -L * (0.1 + r() * 0.25);
+    ctx.fillStyle = shade(-h * 0.85, -h * 0.4);
+    ctx.fillRect(tx, -h * 0.82, tw, h * 0.4);
+    ctx.fillStyle = 'rgba(150,180,220,0.25)'; ctx.fillRect(tx, -h * 0.82, tw, 1);
+    /* two nozzles at the stern, long cold */
+    ctx.fillStyle = '#0b0f16';
+    [-0.22, 0.12].forEach(o => ctx.fillRect(-L - h * 0.28, h * o, h * 0.3, h * 0.2));
+    /* the profile: stern at -L, nose at +L */
+    const top = [[-L, -h * 0.34], [-L * 0.84, -h * 0.5], [-L * 0.2, -h * 0.5], [L * 0.18, -h * 0.42], [L * 0.64, -h * 0.24], [L, -h * 0.04]];
+    const bot = [[L, h * 0.06], [L * 0.6, h * 0.3], [L * 0.1, h * 0.5], [-L * 0.6, h * 0.5], [-L * 0.86, h * 0.4], [-L, h * 0.3]];
+    ctx.beginPath(); [...top, ...bot].forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
+    ctx.fillStyle = shade(-h / 2, h / 2); ctx.fill();
+    /* light on the upper edge only: they are far, and the sun is above */
+    ctx.strokeStyle = 'rgba(150,180,220,0.32)'; ctx.lineWidth = 1;
+    ctx.beginPath(); top.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+    /* plates and a row of dark ports */
+    ctx.strokeStyle = 'rgba(80,100,130,0.28)';
+    for (let i = 1; i < 7; i++) { const px = -L + (len / 7) * i; ctx.beginPath(); ctx.moveTo(px, -h * 0.44); ctx.lineTo(px, h * 0.44); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    for (let i = 0; i < 9; i++) ctx.fillRect(-L * 0.7 + i * L * 0.16, -h * 0.1, h * 0.07, h * 0.07);
+    /* the tear: open to space, the stars behind it, a few spars bent out */
+    const hx = (r() - 0.6) * L * 0.8, hr = h * (0.3 + r() * 0.12);
+    const edge = [];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = hr * (0.55 + r() * 0.6); edge.push([hx + Math.cos(a) * rr * 1.5, Math.sin(a) * rr]); }
+    ctx.beginPath(); edge.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath();
+    ctx.fillStyle = '#03050a'; ctx.fill();
+    ctx.strokeStyle = 'rgba(120,135,160,0.45)'; ctx.stroke();
+    ctx.fillStyle = 'rgba(210,225,255,0.7)';
+    for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(hx + (r() - 0.5) * hr * 1.6), Math.round((r() - 0.5) * hr), 1, 1);
+    ctx.strokeStyle = 'rgba(90,105,130,0.8)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) {
+      const [ex, ey] = edge[Math.floor(r() * edge.length)];
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + (r() - 0.5) * hr, ey + (ey < 0 ? -1 : 1) * hr * (0.3 + r() * 0.5)); ctx.stroke();
+    }
+    /* every running light green — the scanner's „perfect" on the hull itself */
+    for (let k = 0; k < 4; k++) {
+      const lx = -L * 0.8 + r() * L * 1.6, ly = (r() < 0.5 ? -1 : 1) * h * (0.2 + r() * 0.15);
+      const on = Math.floor(t * 1.5 + k * 0.7 + seed) % 3 !== 0;
+      if (on) {
+        ctx.fillStyle = 'rgba(26,255,140,0.22)'; ctx.fillRect(lx - 3, ly - 3, 7, 7);
+        ctx.fillStyle = GREEN; ctx.fillRect(lx - 1, ly - 1, 3, 3);
+      }
+    }
+    ctx.restore();
+  }
+
+  /** The stone on its rock, at (cx, base), `hgt` tall; jj's picture, or a drawn stand-in while it loads. */
+  function _stone(ctx, name, cx, base, hgt, alpha, t) {
+    if (alpha <= 0) return;
+    const im = _img(name);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (_drawable(im)) {
+      const w = hgt * im.width / im.height;
+      ctx.drawImage(im, Math.round(cx - w / 2), Math.round(base - hgt), Math.round(w), Math.round(hgt));
+    } else {
+      ctx.fillStyle = '#5a5f68';
+      ctx.beginPath(); ctx.ellipse(cx, base - hgt * 0.1, hgt * 0.6, hgt * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      [[-0.18, 0.55, -0.25], [0, 0.85, 0.02], [0.2, 0.6, 0.28], [0.36, 0.35, 0.5]].forEach(([dx, hh, ang]) => {
+        ctx.save(); ctx.translate(cx + dx * hgt, base - hgt * 0.16); ctx.rotate(ang);
+        const w = hgt * 0.11, L = hgt * hh;
+        ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w, -L); ctx.lineTo(0, -L - w * 1.4); ctx.lineTo(w, -L); ctx.lineTo(w, 0); ctx.closePath();
+        ctx.fillStyle = 'rgba(200,230,255,0.55)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(235,248,255,0.9)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.restore();
+      });
+    }
+    /* cold, and it glows the way nothing cold should */
+    const glow = ctx.createRadialGradient?.(cx, base - hgt * 0.55, 4, cx, base - hgt * 0.55, hgt * 0.75);
+    if (glow) {
+      const a = (0.10 + 0.06 * Math.sin(t * 2.2)) * alpha;
+      glow.addColorStop(0, `rgba(191,230,255,${a.toFixed(3)})`); glow.addColorStop(1, 'rgba(191,230,255,0)');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = glow; ctx.fillRect(cx - hgt, base - hgt * 1.4, hgt * 2, hgt * 1.6);
+    }
+    ctx.restore();
+  }
+
+  /** The scanner's lines for the scene, in the order they are typed. */
+  const SCAN_LINES = [
+    'SCANNER · 3 CONTACTS · NO TRANSPONDERS',
+    'CONTACT 1   HULL 100%   AIR 100%   POWER 100%',
+    'CONTACT 2   HULL 100%   AIR 100%   POWER 100%',
+    'CONTACT 3   HULL 100%   AIR 100%   POWER 100%',
+    'READS PERFECT',
+  ];
+
+  /** Chapter 9's last beacon at `t`. Returns { done } once it has played (SCENE.LEN). */
+  function drawFinaleScene(ctx, t, W, H) {
+    const S = SCENE;
+    ctx.save();
+    ctx.fillStyle = '#020309'; ctx.fillRect(0, 0, W, H);
+    const sky = ctx.createLinearGradient?.(0, 0, 0, H);
+    if (sky) { sky.addColorStop(0, 'rgba(10,16,34,0.9)'); sky.addColorStop(1, 'rgba(2,3,8,0.9)'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H); }
+    stars(ctx, W, H, t, 29, 170, 5);
+    /* the three of them, drifting */
+    const hin = ease((t - 0.4) / 1.4);
+    ctx.globalAlpha = hin;
+    _hull(ctx, W * 0.20 - t * 3, H * 0.34, W * 0.26, -0.18, 101, t);
+    _hull(ctx, W * 0.82 + t * 2, H * 0.24, W * 0.20, 0.22, 202, t);
+    _hull(ctx, W * 0.43 + t * 1.5, H * 0.53, W * 0.16, 0.05, 303, t);
+    ctx.globalAlpha = 1;
+    /* a far rock with a smaller stone, then the near one */
+    const sk = ease((t - S.STONE) / 1.2);
+    _stone(ctx, 'story_crystals_mid', W * 0.22, H * 0.78, H * 0.2, sk * 0.55, t);
+    /* the floodlight finds it */
+    const bk = ease((t - S.BEAM) / 1.4);
+    if (bk > 0) {
+      const ox = -40, oy = H * 0.66, tx = W * 0.64, ty = H * 0.62 - (1 - bk) * H * 0.4;
+      const ang = Math.atan2(ty - oy, tx - ox), len = Math.hypot(tx - ox, ty - oy) * 1.15, spread = 0.11;
+      const beam = ctx.createLinearGradient?.(ox, oy, tx, ty);
+      if (beam) { beam.addColorStop(0, `rgba(230,240,255,${(0.22 * bk).toFixed(3)})`); beam.addColorStop(1, 'rgba(230,240,255,0)'); ctx.fillStyle = beam; }
+      else ctx.fillStyle = `rgba(230,240,255,${(0.1 * bk).toFixed(3)})`;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(ang - spread) * len, oy + Math.sin(ang - spread) * len);
+      ctx.lineTo(ox + Math.cos(ang + spread) * len, oy + Math.sin(ang + spread) * len);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    _stone(ctx, 'story_crystals', W * 0.64, H * 0.86, H * 0.46, sk, t);
+    /* the scanner says what it says */
+    const chars = Math.max(0, Math.floor((t - S.HUD) * 48));
+    let left = chars;
+    ctx.font = `12px ${MONO}`; ctx.textAlign = 'left';
+    const hx = 36, hy = OPEN.BAR_H + 34;
+    SCAN_LINES.forEach((ln, i) => {
+      if (left <= 0) return;
+      const s = ln.slice(0, left); left -= ln.length;
+      const last = i === SCAN_LINES.length - 1;
+      if (last && left >= 0 && Math.floor(t * 2.5) % 2 === 1) return;      // it blinks, once typed
+      ctx.fillStyle = last ? GOLD : GREEN;
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(s, hx, hy + i * 18);
+    });
+    ctx.globalAlpha = 1;
+    /* the frame */
+    bars(ctx, W, H, ease(t / 0.6));
+    const fadeIn = 1 - ease(t / 0.8);
+    if (fadeIn > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeIn.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    /* the name of it, low in the frame */
+    const ck = ease((t - S.CAPTION) / 0.8);
+    if (ck > 0) {
+      ctx.globalAlpha = ck;
+      ctx.fillStyle = GOLD; ctx.font = `10px ${MONO}`; ctx.textAlign = 'center';
+      ctx.fillText('ACT I · CHAPTER 9', W / 2, H - OPEN.BAR_H + 22);
+      ctx.fillStyle = PALE; ctx.font = `20px ${ORB}`;
+      spaced(ctx, 'PERFECT READINGS', W / 2, H - OPEN.BAR_H + 48, 2 + 10 * (1 - ck));
+    }
+    if (t > S.HINT) {
+      ctx.globalAlpha = Math.floor(t * 2) % 2 === 0 ? 0.8 : 0.4;
+      ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.textAlign = 'right';
+      ctx.fillText('click to go closer', W - 24, H - 24);
+    }
+    ctx.restore();
+    return { done: t >= S.LEN, lines: SCAN_LINES };
+  }
+
+  /* ── 3. A CHAPTER CLOSED ────────────────────────────────────────────────────────────────────────────── */
+  /** `info`: { ch, who, role, face, next: { n, title, who } | null, mouse }. Returns { panel, ok, quote }. */
+  function drawDone(ctx, info, t, W, H) {
+    const ch = info?.ch;
+    if (!ch) return null;
+    const D = DONE, P = 24, pw = D.W, ph = D.H;
+    const shake = (t > D.STAMP + D.FALL && t < D.STAMP + D.FALL + 0.2) ? Math.sin(t * 90) * 3 * (1 - (t - D.STAMP - D.FALL) / 0.2) : 0;
+    const px = Math.round(W / 2 - pw / 2 + shake), py = Math.round(H / 2 - ph / 2);
+    const a = ease(t / 0.25);
+    ctx.save();
+    ctx.fillStyle = `rgba(3,5,10,${(0.72 * a).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(12,16,28,0.97)'; ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = GOLD; ctx.font = `10px ${MONO}`;
+    ctx.fillText(`ACT I · CHAPTER ${ch.n}`, px + P, py + 28);
+    ctx.fillStyle = PALE; ctx.font = `22px ${ORB}`;
+    ctx.fillText(ch.title, px + P, py + 58);
+    /* the one who gave it */
+    const fx = px + P, fy = py + 80, fs = 96;
+    ctx.fillStyle = '#1a2436'; ctx.fillRect(fx, fy, fs, fs);
+    if (info.face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, fx, fy, fs, fs); }
+    radioIn(ctx, fx, fy, fs, fs, t - 0.25, 0.7);
+    ctx.globalAlpha = a;
+    const tx = fx + fs + 18, tw = pw - (tx - px) - P;
+    ctx.fillStyle = '#e8f0ff'; ctx.font = `12px ${MONO}`;
+    ctx.fillText(info.who ?? '', tx, fy + 12);
+    if (info.role) { ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.fillText(info.role, tx + ctx.measureText(`${info.who ?? ''}  `).width + 30, fy + 12); }
+    /* what he says, typed */
+    ctx.font = `13px ${MONO}`;
+    const quote = `“${ch.done ?? ''}”`;
+    const lines = wrap(ctx, quote, tw);
+    let n = Math.max(0, Math.floor((t - D.TYPE) * D.CPS));
+    ctx.fillStyle = TEXT;
+    lines.forEach((l, i) => { if (n <= 0) return; ctx.fillText(l.slice(0, n), tx, fy + 36 + i * 18); n -= l.length + 1; });
+    const typed = t >= D.TYPE + quote.length / D.CPS;
+    /* the next one */
+    if (info.next) {
+      ctx.globalAlpha = a * ease((t - (D.TYPE + quote.length / D.CPS)) / 0.5);
+      ctx.fillStyle = '#c8a860'; ctx.font = `11px ${MONO}`;
+      ctx.fillText(`NEXT ON THE DISPATCH BOARD — CHAPTER ${info.next.n} · ${info.next.title}${info.next.who ? `, from ${info.next.who}` : ''}`, px + P, py + ph - 70);
+    }
+    /* the button */
+    ctx.globalAlpha = a;
+    const ok = { x: Math.round(px + pw / 2 - 100), y: py + ph - 52, w: 200, h: 34 };
+    const hot = info.mouse && info.mouse.x >= ok.x && info.mouse.x <= ok.x + ok.w && info.mouse.y >= ok.y && info.mouse.y <= ok.y + ok.h;
+    ctx.fillStyle = hot ? 'rgba(255,210,122,0.22)' : 'rgba(255,210,122,0.08)'; ctx.fillRect(ok.x, ok.y, ok.w, ok.h);
+    ctx.strokeStyle = hot ? GOLD : '#6a5630'; ctx.lineWidth = 1.5; ctx.strokeRect(ok.x + 0.5, ok.y + 0.5, ok.w - 1, ok.h - 1);
+    ctx.fillStyle = PALE; ctx.font = `13px ${MONO}`; ctx.textAlign = 'center';
+    ctx.fillText('CONTINUE [ENTER]', ok.x + ok.w / 2, ok.y + 22);
+    /* the stamp falls */
+    const sk = (t - D.STAMP) / D.FALL;
+    if (sk > 0) _stamp(ctx, px + pw - 120, py + 50, ease(sk), t - D.STAMP - D.FALL);
+    ctx.restore();
+    return { panel: { x: px, y: py, w: pw, h: ph }, ok, quote: lines, typed };
+  }
+
+  /** COMPLETE, in gold, falling from twice its size onto the panel; dust when it lands. */
+  function _stamp(ctx, cx, cy, k, after, word = 'COMPLETE') {
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-0.14);
+    const s = 2.6 - 1.6 * k;
+    ctx.scale(s, s);
+    ctx.globalAlpha = 0.92 * k;
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5;
+    ctx.strokeRect(-82, -22, 164, 44);
+    ctx.lineWidth = 1; ctx.strokeRect(-77, -17, 154, 34);
+    ctx.fillStyle = GOLD; ctx.font = `20px ${ORB}`; ctx.textAlign = 'center';
+    ctx.fillText(word, 0, 8);
+    ctx.restore();
+    if (after > 0 && after < 0.6) {
+      const r = _rng(77);
+      ctx.save();
+      for (let i = 0; i < 12; i++) {
+        const ang = r() * Math.PI * 2, sp = 40 + r() * 70, d = sp * after;
+        ctx.globalAlpha = 0.7 * (1 - after / 0.6);
+        ctx.fillStyle = r() < 0.5 ? GOLD : '#c8a860';
+        ctx.fillRect(Math.round(cx + Math.cos(ang) * (70 + d)), Math.round(cy + Math.sin(ang) * (24 + d * 0.5)), 2, 2);
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ── 4. THE END OF ACT I ────────────────────────────────────────────────────────────────────────────── */
+  /** `info`: { rows: [[label, value]], quote, who, face, mouse }. Returns { ok }. */
+  function drawActEnd(ctx, info, t, W, H) {
+    ctx.save();
+    ctx.fillStyle = `rgba(2,3,8,${(0.96 * ease(t / 0.5)).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+    const a = ease(t / 0.5);
+    ctx.globalAlpha = a;
+    stars(ctx, W, H, t, 41, 120, 3);
+    ctx.globalAlpha = 1;
+    _stone(ctx, 'story_crystals', W * 0.73, H * 0.84, H * 0.6, ease((t - 0.6) / 1.6), t);
+    bars(ctx, W, H, ease(t / 0.5), 48);
+    const lx = Math.round(W * 0.09);
+    let y = Math.round(H * 0.2);
+    ctx.textAlign = 'left';
+    ctx.globalAlpha = ease((t - 0.3) / 0.4);
+    ctx.fillStyle = GOLD; ctx.font = `11px ${MONO}`;
+    spaced(ctx, 'MOON WARS · ACT I', lx, y, 3, 'left');
+    y += 50;
+    const tk = ease((t - 0.5) / 1.1);
+    if (tk > 0) {
+      ctx.globalAlpha = tk;
+      ctx.fillStyle = PALE; ctx.font = `36px ${ORB}`;
+      spaced(ctx, 'THE END OF ACT I', lx, y, 3 + 14 * (1 - tk), 'left');
+    }
+    y += 30;
+    ctx.globalAlpha = ease((t - 1.2) / 0.5);
+    ctx.fillStyle = GOLD; ctx.fillRect(lx, y - 8, Math.round(360 * ease((t - 1.1) / 0.7)), 1);
+    ctx.font = `13px ${MONO}`;
+    ctx.fillText('PERFECT READINGS', lx, y + 14);
+    y += 52;
+    /* what the player has, one row at a time */
+    (info?.rows ?? []).forEach(([label, value], i) => {
+      const k = ease((t - 1.8 - i * 0.25) / 0.4);
+      if (k <= 0) return;
+      ctx.globalAlpha = k;
+      ctx.fillStyle = DIM; ctx.font = `12px ${MONO}`; ctx.textAlign = 'left';
+      ctx.fillText(label, lx + (1 - k) * 12, y + i * 24);
+      ctx.fillStyle = PALE; ctx.textAlign = 'right';
+      ctx.fillText(String(value), lx + 440, y + i * 24);
+    });
+    ctx.textAlign = 'left';
+    y += (info?.rows?.length ?? 0) * 24 + 24;
+    /* the last word of the act */
+    const qt = 1.9 + (info?.rows?.length ?? 0) * 0.25 + 0.5;
+    if (info?.quote && t > qt) {
+      ctx.globalAlpha = ease((t - qt) / 0.4);
+      if (info.face) { ctx.fillStyle = '#1a2436'; ctx.fillRect(lx, y - 12, 48, 48); ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, lx, y - 12, 48, 48); }
+      ctx.fillStyle = '#e8f0ff'; ctx.font = `11px ${MONO}`;
+      ctx.fillText(info.who ?? '', lx + 60, y);
+      ctx.font = `12px ${MONO}`; ctx.fillStyle = TEXT;
+      let n = Math.floor((t - qt - 0.3) * 45);
+      wrap(ctx, `“${info.quote}”`, 400).forEach((l, i) => { if (n <= 0) return; ctx.fillText(l.slice(0, n), lx + 60, y + 18 + i * 16); n -= l.length + 1; });
+      y += 76;
+    }
+    const ek = ease((t - (qt + 2.2)) / 0.6);
+    if (ek > 0) {
+      ctx.globalAlpha = ek;
+      ctx.fillStyle = '#c8a860'; ctx.font = `11px ${MONO}`;
+      wrap(ctx, 'ACT II — being written. The DISPATCH board stays open: contracts, jobs, the wanted board.', 460)
+        .forEach((l, i) => ctx.fillText(l, lx, y + i * 16));
+    }
+    /* the button, there from the start: nobody has to watch it all */
+    ctx.globalAlpha = ease((t - 0.8) / 0.4);
+    const ok = { x: lx, y: H - 48 - 54, w: 200, h: 34 };
+    const m = info?.mouse, hot = m && m.x >= ok.x && m.x <= ok.x + ok.w && m.y >= ok.y && m.y <= ok.y + ok.h;
+    ctx.fillStyle = hot ? 'rgba(255,210,122,0.22)' : 'rgba(255,210,122,0.08)'; ctx.fillRect(ok.x, ok.y, ok.w, ok.h);
+    ctx.strokeStyle = hot ? GOLD : '#6a5630'; ctx.lineWidth = 1.5; ctx.strokeRect(ok.x + 0.5, ok.y + 0.5, ok.w - 1, ok.h - 1);
+    ctx.fillStyle = PALE; ctx.font = `13px ${MONO}`; ctx.textAlign = 'center';
+    ctx.fillText('CONTINUE [ENTER]', ok.x + ok.w / 2, ok.y + 22);
+    ctx.restore();
+    return { ok };
+  }
+
+  return { OPEN, SCENE, DONE, SCAN_LINES, ease, spaced, wrap, giverFace, radioIn,
+           drawOpening, cardIn, drawFinaleScene, drawDone, drawActEnd };
+})();
+
+/* a late module is found on window (game.js `_moduleLoaded`) */
+if (typeof window !== 'undefined') window.StoryView = StoryView;
