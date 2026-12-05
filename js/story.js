@@ -23,6 +23,7 @@ const Story = (() => {
     pests: 'dust hoppers and spiders in the ducts',
     hazards: 'fire and hull breaches on your own ship',          // update298 — chapter 3
     jobs: 'the jobs office in DISPATCH: crates, passengers, convicts',   // update299 — chapter 4
+    boarding: 'going across to their hull, and their storm of ours',     // update300 — chapter 5
   };
 
   /** Who hands a chapter over: the base building he or she keeps (TownView.KEEPERS). */
@@ -95,6 +96,26 @@ const Story = (() => {
         'THE STALLS — QUARTERMASTER: He2, ammo, food. BROKER: buys cargo and ore. GUNSMITH and DRYDOCK: guns, hull and modules. CLINIC: wounds and pests.',
       ],
       done: 'Signed for, and the count is right. The jobs office in DISPATCH is open to you now — pick your own.' },
+    /* update300 — BOARDING: once in the chapter their assault team comes for our airlock when the first enemy's
+       hull is down to 70% (`boarders`, game.js `_storyBoarders`). Till then a new game cannot go across in a fight
+       (BOARD refused; a wreck can always be walked) and a refused surrender does not storm us. The hints are the
+       game's: BOARD is an order (commander, knowledge), the void has no air but for Pegasus, RECALL, the mercy
+       prisoners in the carbonite cells. */
+    { id: 'ch5', n: 5, title: 'BOARDING', giver: 'harold', mission: 'courier',
+      teaches: ['boarding'], off: [], boarders: true,
+      line: 'Somebody always comes through a pressure door. Meet them.',
+      brief: 'I dug regolith before I stood at this gate, and every miner knows one thing about a pressure door: '
+           + 'sooner or later somebody comes through it. This run somebody will — their people, onto your deck. '
+           + 'Meet them at the lock. Then, if you have the stomach for it, go over and knock on theirs. Phoenix '
+           + 'does this for a living. You only have to come back.',
+      hints: [
+        'THEIR STORM — their assault team crosses to our airlock and breaks in. Put your fighters in the module behind it before they do.',
+        'BOARD — select your people, then BOARD: they walk to our airlock, cross the void and smash into theirs. It is an order: the commander pays for it in knowledge.',
+        'THE VOID — no air between the hulls: Pegasus people and robots cross unhurt; anybody else loses health every second out there.',
+        'RECALL — select the ones on their deck and RECALL: they come home the way they went.',
+        'PRISONERS — a beaten crew may beg for mercy. Take some of them into your cells, and keep the carbonite bay powered or they thaw.',
+      ],
+      done: 'You went over and you came back. Phoenix would hire you for that. Don\'t let them.' },
   ];
 
   const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;

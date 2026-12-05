@@ -20308,6 +20308,27 @@ const BREAKS = [
     from: "    rep.forEach(r => UI.notify(r.job.story ? `Job failed — ${r.job.client}: ${r.job.why}. No fine; the chapter waits.`      // a chapter's job (update299)\n      : `Job failed", to: "    rep.forEach(r => UI.notify(`Job failed" },
   { name: "#299 the bar sells rumours again", file: F('portview.js'),
     from: "name: 'THE CRATER',    sub: 'bar · hire',", to: "name: 'THE CRATER',    sub: 'bar · hire · rumours'," },
+  /* update300 — chapter 5, boarding */
+  { name: "#300 across before chapter 5", file: F('game.js'),
+    from: "    if (!_wreckMode && typeof Story !== 'undefined' && !Story.on('boarding')) {", to: "    if (false) {" },
+  { name: "#300 a wreck shut before chapter 5", file: F('game.js'),
+    from: "    if (!_wreckMode && typeof Story !== 'undefined' && !Story.on('boarding')) {", to: "    if (typeof Story !== 'undefined' && !Story.on('boarding')) {" },
+  { name: "#300 a refused surrender storms us before it", file: F('game.js'),
+    from: "          (typeof Story === 'undefined' || Story.on('boarding')) &&          // not before chapter 5 (update300)\n", to: "" },
+  { name: "#300 no storm in chapter 5", file: F('game.js'),
+    from: "    if (!ch?.boarders || _enemyParty || _wreckMode", to: "    if (true || !ch?.boarders || _enemyParty || _wreckMode" },
+  { name: "#300 they storm with their hull whole", file: F('game.js'),
+    from: "    if (!run || run.storyBoarded || _enemyShip.hull > _enemyShip.hullMax * STORY_BOARD.HULL) return null;", to: "    if (!run || run.storyBoarded) return null;" },
+  { name: "#300 the storm is not remembered", file: F('game.js'),
+    from: "    Save.updateRun({ storyBoarded: true });\n    const troops", to: "    const troops" },
+  { name: "#300 they all come and leave her empty", file: F('game.js'),
+    from: "    const send = Math.min(STORY_BOARD.MEN, Ship.ROOM_SLOTS, alive.length - 1);", to: "    const send = Math.min(STORY_BOARD.MEN, Ship.ROOM_SLOTS, alive.length);" },
+  { name: "#300 the storm never checked", file: F('game.js'),
+    from: "    _storyBoarders();                                       // chapter 5's assault team (update300)\n", to: "" },
+  { name: "#300 boarding is nobody's chapter", file: F('story.js'),
+    from: "      teaches: ['boarding'], off: [], boarders: true,", to: "      teaches: [], off: [], boarders: true," },
+  { name: "#300 chapter 5 promises no storm", file: F('story.js'),
+    from: "      teaches: ['boarding'], off: [], boarders: true,", to: "      teaches: ['boarding'], off: []," },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

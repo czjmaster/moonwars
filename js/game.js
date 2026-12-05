@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.299';
+const GAME_VERSION = '0.300';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -2715,8 +2715,36 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  step outside, drift slowly across the void to the enemy's
    *  airlock, SMASH its door open (takes a while), then storm in.
    *  Non-Pegasus crew suffocate the whole way. */
+  /* CHAPTER 5 PROMISES THEM (update300, js/story.js `boarders`): once in the chapter, when the first enemy's hull
+     is down to STORY_BOARD.HULL, up to STORY_BOARD.MEN of them come across for our airlock — the same party the
+     refused-surrender storm sends. They always leave somebody aboard. Returns the party, or null. */
+  const STORY_BOARD = { HULL: 0.7, MEN: 2 };
+  function _storyBoarders() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (!ch?.boarders || _enemyParty || _wreckMode || !_enemyShip || _enemyShip.destroyed || !_playerShip) return null;
+    if (!CombatManager.isActive?.()) return null;
+    const run = Save.getRun?.();
+    if (!run || run.storyBoarded || _enemyShip.hull > _enemyShip.hullMax * STORY_BOARD.HULL) return null;
+    const alive = _enemyShip.crew.filter(c => c.alive && !c.isPet && !c.isPrisoner);
+    const send = Math.min(STORY_BOARD.MEN, Ship.ROOM_SLOTS, alive.length - 1);
+    if (send <= 0) return null;
+    Save.updateRun({ storyBoarded: true });
+    const troops = alive.slice(-send);
+    troops.forEach(c => { c._waypoints = []; c.task = TASK.IDLE; });
+    _enemyParty = _makeParty(_enemyShip, _playerShip, troops);
+    if (_enemyParty) UI.notify('⚠ Their assault team is heading for their airlock — meet them at ours. Harold said they would.', 'alert');
+    return _enemyParty;
+  }
+
   function _launchBoarders() {
     if (_boardingParty) return;
+    /* NOT YET (update300, js/story.js 'boarding'): a new game goes across in chapter 5. A wreck is the event's own
+       business — it can always be walked. */
+    if (!_wreckMode && typeof Story !== 'undefined' && !Story.on('boarding')) {
+      UI.notify('Nobody aboard has gone across a hull yet — Harold teaches it: ACT I · CHAPTER 5, BOARDING.', 'warn');
+      _pressConsumed = true;
+      return;
+    }
     /* ── THERE HAS TO BE SOMETHING TO BOARD (update69) ─────────
      *
      * The player pressed BOARD after the fight was over — the enemy
@@ -4742,6 +4770,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _boardingParty = null;
     }
     if (_enemyParty    && _updateParty(_enemyParty, dt))    _enemyParty = null;
+    _storyBoarders();                                       // chapter 5's assault team (update300)
 
     /* AN ESCAPED PRISONER RUNS FOR OUR SHIP (update107). He goes the way a
        recalled boarder goes — their airlock, the void, ours — and a party
@@ -7098,6 +7127,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        * and a "boarding party" that abandons its own ship is a
        * different event with a different ending. */
       if (_enemyShip && !_counterBoarded && _enemyShip.crew.length > 1 &&
+          (typeof Story === 'undefined' || Story.on('boarding')) &&          // not before chapter 5 (update300)
           Math.random() < 0.6) {
         _counterBoarded = true;
         const alive  = _enemyShip.crew.filter(c => c.alive);

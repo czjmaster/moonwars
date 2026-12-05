@@ -51146,7 +51146,83 @@ section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): T
 
   /* THE CRATER */
   ok(/\{ key: 'bar',\s+name: 'THE CRATER',\s+sub: 'bar · hire',/.test(read('js/portview.js')) && !/bar · hire · rumours/.test(read('js/portview.js')), 'THE CRATER: bar and hire — the rumours went to Mei\'s café (296)');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.299), 'version 0.299');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.299), 'version 0.299');
+})();
+
+section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act I, chapter 5): BOARDING from Harold — their assault team comes for our airlock once in the chapter; till then a new game cannot go across in a fight and a refused surrender does not storm us; the briefing: BOARD, the void, RECALL, prisoners —');
+// ============================================================
+(function testUpdate300() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, UI, CargoGrid, CombatManager } = sb;
+  const ctx = initRenderer(sb);
+  const T = sb.Game.__test;
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const launch = (story) => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), mission: 'courier', story, hold: new CargoGrid(12, 12) });
+  const before = ['ch1', 'ch2', 'ch3', 'ch4'];
+  /* a fight with somebody to send: an enemy with two or more hands */
+  const fight = () => {
+    for (let t = 0; t < 40; t++) {
+      quiet(() => { T._startCombat('normal', false); for (let k = 0; k < 120 && !CombatManager.isActive(); k++) T._updateCombat(0.05); });
+      const E = T.enemyShip;
+      if (E && CombatManager.isActive() && E.crew.filter(c => c.alive && !c.isPet).length >= 2) return E;
+      CombatManager.end();
+    }
+    return null;
+  };
+
+  /* THE CHAPTER */
+  const ch5 = Story.chapterById('ch5');
+  ok(ch5 && ch5.n === 5 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'chapter 5, BOARDING, from Harold');
+  ok(['THEIR STORM', 'BOARD', 'THE VOID', 'RECALL', 'PRISONERS'].every(k => ch5.hints.some(h => h.startsWith(k + ' —'))), 'what is new: their storm, BOARD, the void, RECALL, prisoners');
+  ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /knowledge/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, the order\'s price');
+  ok(/regolith/.test(ch5.brief) && !/Lunara|crystal|mineral|evacuat/i.test([ch5.brief, ch5.line, ch5.done, ...ch5.hints].join(' ')), 'Harold the miner; no spoiler');
+
+  /* NOT ACROSS BEFORE IT */
+  {
+    quiet(() => { fresh(before); T._startContract(launch(null)); });
+    let said = heard(() => T._launchBoarders());
+    ok(said.some(m => /Harold teaches it: ACT I · CHAPTER 5, BOARDING/.test(m)) && !T.boardingParty, 'a new game, before chapter 5: BOARD says who teaches it');
+    quiet(() => { fresh([...before, 'ch5']); T._startContract(launch(null)); });
+    said = heard(() => T._launchBoarders());
+    ok(!said.some(m => /Harold teaches it/.test(m)), 'after it: the order is the order');
+    quiet(() => { Save.reset(); Save.load(); Base.earn(3000); T._startContract(launch(null)); });
+    said = heard(() => T._launchBoarders());
+    ok(!said.some(m => /Harold teaches it/.test(m)), 'an older save: as always');
+    const g = read('js/game.js');
+    ok(/if \(!_wreckMode && typeof Story !== 'undefined' && !Story\.on\('boarding'\)\) \{/.test(g), 'a wreck can always be walked');
+    ok(/\(typeof Story === 'undefined' \|\| Story\.on\('boarding'\)\) &&          \/\/ not before chapter 5/.test(g), 'a refused surrender does not storm us before it');
+  }
+
+  /* THEIR STORM, IN IT */
+  {
+    quiet(() => { fresh(before); T._startContract(launch('ch5')); });
+    const E = fight();
+    ok(!!E, 'a fight with two or more of them');
+    if (E) {
+      E.hull = E.hullMax;
+      ok(T._storyBoarders() === null && !Save.getRun().storyBoarded, 'their hull whole: they stay home');
+      E.hull = Math.floor(E.hullMax * 0.6);
+      /* two hands aboard: one comes, one stays — an empty hull is a derelict, not a ship that boards */
+      const two = E.crew.filter(c => c.alive && !c.isPet).slice(0, 2);
+      E.crew = E.crew.filter(c => c.isPet || two.includes(c));
+      let party = null;
+      const said = heard(() => { party = T._storyBoarders(); });
+      const left = E.crew.filter(c => c.alive && !c.isPet && !party?.members?.some(m => m.c === c));
+      ok(party && T.enemyParty === party && Save.getRun().storyBoarded && said.some(m => /assault team .* meet them at ours\. Harold said they would\./.test(m)), 'down to 70%: their assault team comes for our airlock — Harold said so');
+      ok((party.members?.length ?? 0) === 1 && left.length === 1, `of two, one comes and one stays aboard (${party?.members?.length} / ${left.length})`);
+      ok(T._storyBoarders() === null, 'once');
+      CombatManager.end();
+    }
+    quiet(() => { fresh([...before, 'ch5']); T._startContract(launch(null)); });
+    const F2 = fight();
+    if (F2) { F2.hull = 1; ok(T._storyBoarders() === null, 'no chapter, no promised storm'); CombatManager.end(); }
+  }
+  ok(/_storyBoarders\(\);                                       \/\/ chapter 5's assault team/.test(read('js/game.js')), 'checked every frame of a fight');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.3), 'version 0.300');
 })();
 
 section('27. Engine boots and runs a frame');
