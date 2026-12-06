@@ -51806,7 +51806,89 @@ section('494. update305 (jj 6.12 22:41 — „info o akcie, tekst za szybko znik
   const c1 = Story.chapterById('ch1');
   ok(!/shield/i.test([c1.brief, c1.line, ...(c1.hints ?? [])].join(' ')), 'chapter 1 says nothing of shields');
   ok((c1.hints ?? []).some(h => /^THE HELM — /.test(h)), 'it says the helm instead');
-  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.305), 'version 0.305');
+  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.305), 'version 0.305');
+})();
+
+section('495. update306 (jj 6.12 23:16 — „zrób po 2 na każdą gałąź, ale zrób tak, że nie zrobisz wszystkich drzewek, max 2 — czyli jak jesteś na 25 lev, to tylko połowę max odkryjesz; nie zapomnij o wentylacji w Phoenix"): THE CAPTAIN\'S PATH — four paths in four colours out of his four attributes, two specialties (the special orders) on each, two paths at most, so four at most and half the tree at the top; his crew trades already on it; a window of its own (T); and Phoenix\'s duct grille, which never reached the game —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Commander, CaptainTree } = sb;
+  const C = Commander;
+  /* the shape */
+  ok(C.TREE_PATHS.map(p => p.key).join() === 'leadership,intelligence,endurance,maat', 'four paths: LEADERSHIP, INTELLIGENCE, ENDURANCE, MA\'AT');
+  ok(C.TREE_PATHS.map(p => p.col).join() === '#ffd24a,#4ab0ff,#ff5a4a,#4adc8a', 'yellow, blue, red, green');
+  ok(C.TREE_PATHS.every(p => C.ATTRS.includes(p.attr)) && new Set(C.TREE_PATHS.map(p => p.attr)).size === 4, 'each path one of his four attributes (MA\'AT = knowledge)');
+  const all = C.TREE_PATHS.flatMap(p => p.specs);
+  ok(C.TREE_PATHS.every(p => p.specs.length === 2) && all.length === 8 && new Set(all).size === 8 && Object.keys(C.ORDERS).every(k => all.includes(k)), 'two specialties on each path: the eight special orders, each once');
+  ok(C.TREE_MAX_SPECS === 4 && C.TREE_MAX_PATHS === 2 && C.TREE_SPEC_AT.join() === '6,12', 'a specialty at 6 and at 12 points; two paths, four specialties at most');
+  ok(C.MAX_LEVEL * 2 <= C.TREE_PATHS.length * C.TREE_PATH_MAX, `at the top of his rank: ${C.MAX_LEVEL} points of ${C.TREE_PATHS.length * C.TREE_PATH_MAX} — half the tree at most`);
+  /* the points */
+  const mk = (o = {}) => C.migrate({ id: 'x', name: 'Rhea', race: 'terra', level: 24, xp: 0, karma: 50, specialties: [], attrs: {}, chips: [], ...o });
+  let cap = mk();
+  ok(Array.isArray(cap.tree) && cap.tree.length === 0, 'an older record gets an empty tree');
+  let n = 0; while (C.spendPoint(cap, 'leadership')) n++;
+  ok(n === 12 && C.attr(cap, 'leadership') === 12 && C.pointsOwed(cap) === 12, 'a path is twelve deep — the thirteenth point refused');
+  ok(!C.spendPoint(cap, 'bogus'), 'and no word that is not an attribute');
+  /* the specialties */
+  cap = mk({ level: 10, attrs: { leadership: 5 } });
+  ok(/6 points in LEADERSHIP \(5 now\)/.test(C.specRefusal(cap, 'combat')), `not before six points (${C.specRefusal(cap, 'combat')})`);
+  C.spendPoint(cap, 'leadership');
+  ok(C.specRefusal(cap, 'combat') === null && C.specsOpen(cap).join() === 'combat', 'at six: BATTLE FURY open');
+  ok(/first BATTLE FURY/.test(C.specRefusal(cap, 'weapons')), 'the second after the first');
+  ok(C.takeSpec(cap, 'combat') && cap.tree.join() === 'combat' && !C.takeSpec(cap, 'combat'), 'taken, once');
+  ok(C.ordersFor(cap).some(o => o.key === 'combat') && sb.Commander.orderRefusal('combat', cap) === null, 'and it is an order he can give');
+  cap = mk({ attrs: { leadership: 12, intelligence: 12, endurance: 0, knowledge: 0 } });
+  ['combat', 'weapons', 'piloting', 'engines'].forEach(k => C.takeSpec(cap, k));
+  ok(C.knownSpecs(cap).length === 4 && C.pathsTaken(cap).length === 2, 'two paths walked to the top: four specialties');
+  cap.attrs.knowledge = 6;
+  ok(/four specialties at most/.test(C.specRefusal(cap, 'firefight')), 'no fifth');
+  cap = mk({ attrs: { leadership: 6, intelligence: 6, knowledge: 6 } });
+  C.takeSpec(cap, 'combat'); C.takeSpec(cap, 'piloting');
+  ok(/two paths at most/.test(C.specRefusal(cap, 'firefight')) && C.pathsTaken(cap).length === 2, 'a third path is shut once two are chosen');
+  /* his years in the crew */
+  cap = mk({ level: 3, specialties: ['repair'], attrs: { endurance: 0 } });
+  ok(C.knownSpecs(cap).includes('repair') && C.pathsTaken(cap).join() === 'endurance' && C.fromCrewSpec(cap, 'repair'), 'a trade he mastered in the crew is lit on the tree from the first day, without points — and it is one of his two paths');
+  ok(CaptainTree.stateOf(cap, CaptainTree.layout().nodes.find(z => z.key === 'repair')) === 'crew', 'drawn as CREW');
+  cap = mk({ specialties: ['repair', 'piloting', 'combat', 'shields', 'weapons'], attrs: { knowledge: 12 } });
+  ok(C.ordersFor(cap).length === 5 && C.specsOpen(cap).length === 0, 'an old master of five trades keeps all five orders — and takes nothing more');
+  /* the window */
+  cap = mk({ level: 8, attrs: { leadership: 5 } });
+  const L = CaptainTree.layout();
+  /* jj 6.12 23:39: „nie zmieniaj designu, ten był dobry" — the v2 mockup: per path five small nodes (3+3, 2+2+2) and two seals */
+  const smalls = L.nodes.filter(z => z.kind === 'small');
+  ok(smalls.length === 20 && L.nodes.filter(z => z.kind === 'spec').length === 8, '20 small nodes and 8 big seals, as in the mockup');
+  ok(C.TREE_PATHS.every(p => smalls.filter(z => z.path === p).reduce((a, z) => a + z.to - z.from, 0) === C.TREE_PATH_MAX), 'each path\'s small nodes hold its twelve points');
+  const lead = L.nodes.filter(z => z.path.key === 'leadership');
+  ok(lead[0].x === 560 && lead[0].y === 560 && lead[2].kind === 'spec' && lead[2].x === 470 && lead[2].y === 395 && L.root.x === 640 && L.root.y === 640, 'in the mockup\'s places: the anchor at the foot, LEADERSHIP up and to the left');
+  const sm = (path, from) => L.nodes.find(z => z.kind === 'small' && z.path.key === path && z.from === from);
+  ok(CaptainTree.click(cap, sm('leadership', 6).x, sm('leadership', 6).y)?.refused, 'a node above the next: refused, with a reason');
+  ok(CaptainTree.stateOf(cap, sm('leadership', 3)) === 'next' && CaptainTree.filled(cap, sm('leadership', 3)) === 2, 'the node being filled: 2 of 3');
+  ok(CaptainTree.click(cap, sm('leadership', 3).x, sm('leadership', 3).y)?.spent === 'leadership' && C.attr(cap, 'leadership') === 6, 'a click on it: a point spent');
+  const fury = L.nodes.find(z => z.key === 'combat');
+  ok(CaptainTree.click(cap, fury.x, fury.y)?.spec === 'combat' && cap.tree.includes('combat'), 'its big node: the specialty taken');
+  ok(CaptainTree.click(cap, L.close.x + 5, L.close.y + 5)?.close === true, 'the ✕ closes it');
+  const texts = [];
+  const ctx = new Proxy({ measureText: (t) => ({ width: String(t).length * 7 }), fillText: (t) => texts.push(String(t)) },
+    { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  CaptainTree.draw(ctx, cap, 1, { x: fury.x, y: fury.y });
+  const J = texts.join('|');
+  ok(/T\|H\|E\|/.test(J) && /specialties 1 of 4 · paths 1 of 2/.test(J) && /two paths at most/.test(J), 'its head (THE CAPTAIN — HIS ROAD, letter by letter) and its rule');
+  ok(/BATTLE FURY — big seal, a SPECIALTY \(1\/1\)/.test(J), 'what the mouse is on, in words, in the mockup\'s box');
+  /* in the game */
+  const g = read('js/game.js');
+  ok(/if \(_tree\) \{ _updateTree\(dt\); return; \}\n    if \(_commander && Input\.isPressed\('KeyT'\)/.test(g), 'T on the map opens it, and it takes the map while open');
+  ok(/if \(Input\.isPressed\('KeyT'\)\) \{ _openTree\(_promo\.cap\); return; \}/.test(g) && /\[T\] THE CAPTAIN'S PATH/.test(g), 'and from the promotion screen, which says so');
+  ok(/\[T\] THE CAPTAIN'S PATH/.test(read('js/renderer.js')), 'and his file names it');
+  const T = sb.Game.__test;
+  cap = mk({ level: 4 });
+  ok(T._openTree(cap) === true && T._tree?.cap === cap, 'opened');
+  T._tree = null;
+  ok(/<script src="js\/captaintree\.js"><\/script>/.test(read('index.html')) && /\{ name: 'CaptainTree', src: 'js\/captaintree\.js' \}/.test(g), 'registered');
+  /* Phoenix's duct */
+  ok(/duct_front/.test(read('tools/phoenix_v303/from_terra.py')) && !/art\/duct_front_phoenix\.png'\)\)\n/.test(read('tools/phoenix_v303/cut.py').replace(/^#.*$/mg, '')), 'Phoenix\'s duct front: Terra\'s grille in her colours over jj\'s duct (from_terra.py), no longer cut from the GPT room');
+  ok(require('fs').statSync(require('path').join(__dirname, '..', 'art/duct_front_phoenix.png')).size < 30000, 'the new grille, not the old cut');
+  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.306), 'version 0.306');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -1,0 +1,222 @@
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════
+ * MOON WARS — captaintree.js (update306)  THE CAPTAIN'S PATH — the window
+ *
+ * jj 6.12: „drzewko w osobnym oknie… coś na wzór ARC Raiders — 4 kolory, 4 ścieżki"; „po 2 [specjalności] na każdą
+ * gałąź, ale tak, że nie zrobisz wszystkich drzewek — max 2: na 25 lev tylko połowę odkryjesz".
+ *
+ * jj 6.12 23:39: „nie zmieniaj designu, ten był dobry, zrób taki" — the look of the v2 mockup (kit/mock/drzewko.html):
+ * the anchor at the foot, LEADERSHIP up-left and INTELLIGENCE up-right, MA'AT out to the left and ENDURANCE to the
+ * right; round small nodes with their n/m under them, big seals (the specialties) with a halo and their name.
+ * Each path is twelve points (his attribute, one point a level as since update98) over five small nodes —
+ * 3 + 3 to the first seal (6 points), then 2 + 2 + 2 to the second (12) — and its two seals are its two special orders. The rules are all in commander.js (TREE_*, specRefusal,
+ * spendPoint); this file draws them and turns a click into one of their doors.
+ *
+ * Pure drawing plus `click`: game.js owns when it is open (T on the map, on the promotion screen, from his file).
+ * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
+const CaptainTree = (() => {
+  const GOLD = '#ffd27a', PALE = '#fff2d0', DIM = '#9fb4d0', TEXT = '#d8e2f0', GREY = '#3a4356', RING = '#4a5468', INK = '#0b0f18';
+  const MONO = 'Share Tech Mono, monospace', ORB = 'Orbitron, monospace';
+  /* the mockup's places, on the 1280 × 720 screen. Per path: s1 s2 BIG1 s3 s4 BIG2 s5 — `p` is the parent's index */
+  const ROOT = { x: 640, y: 640, r: 28 };
+  const SHAPE = {
+    leadership:   { name: [470, 140], nodes: [[560, 560], [520, 480], [470, 395], [420, 310], [520, 320], [470, 225], [570, 230]], icons: ['♟', '⚑', '✋', '⚖', '♜'] },
+    intelligence: { name: [800, 140], nodes: [[720, 560], [760, 480], [800, 395], [740, 310], [850, 310], [800, 225], [900, 225]], icons: ['✶', '◎', '✎', '⌖', '☰'] },
+    endurance:    { name: [1160, 220], nodes: [[780, 640], [880, 610], [980, 560], [1060, 480], [1000, 450], [1160, 300], [1100, 390]], icons: ['✚', '♥', '⚔', '⛨', '☾'] },
+    maat:         { name: [120, 220], nodes: [[500, 640], [400, 610], [300, 560], [220, 480], [320, 450], [120, 300], [180, 390]], icons: ['☼', '✧', '◈', '◬', '✦'] },
+  };
+  /* small nodes: their share of the path's twelve points; the seals sit after the 2nd and (with all twelve) the 5th */
+  const SMALL = [{ from: 0, to: 3 }, { from: 3, to: 6 }, null, { from: 6, to: 8 }, { from: 8, to: 10 }, null, { from: 10, to: 12 }];
+  const PARENT = [-1, 0, 1, 2, 2, 3, 4];          // s1←root, s2←s1, BIG1←s2, s3←BIG1, s4←BIG1, BIG2←s3, s5←s4
+  const R_SMALL = 16, R_BIG = 30;
+  const G = { ROOT, SHAPE, CLOSE: { x: 1222, y: 76, w: 40, h: 24 } };
+
+  /** Every node and its place. */
+  function layout() {
+    const paths = (typeof Commander !== 'undefined' ? Commander.TREE_PATHS : []);
+    const nodes = [];
+    paths.forEach(p => {
+      const sh = SHAPE[p.key]; if (!sh) return;
+      let ic = 0;
+      sh.nodes.forEach(([x, y], j) => {
+        const par = PARENT[j] < 0 ? ROOT : { x: sh.nodes[PARENT[j]][0], y: sh.nodes[PARENT[j]][1] };
+        if (SMALL[j]) nodes.push({ kind: 'small', path: p, j, from: SMALL[j].from, to: SMALL[j].to, x, y, r: R_SMALL, px: par.x, py: par.y, icon: sh.icons[ic++] });
+        else { const si = j === 2 ? 0 : 1; nodes.push({ kind: 'spec', path: p, j, key: p.specs[si], si, x, y, r: R_BIG, px: par.x, py: par.y }); }
+      });
+    });
+    return { nodes, close: G.CLOSE, root: ROOT };
+  }
+
+  function _hit(n, x, y) { return Math.hypot(x - n.x, y - n.y) <= n.r + 5; }
+
+  /** What a node is, for its colour and its words. */
+  function stateOf(cap, n) {
+    const C = Commander;
+    if (n.kind === 'small') {
+      const have = C.attr(cap, n.path.attr);
+      if (have >= n.to) return 'full';
+      if (have >= n.from) return (C.pointsOwed(cap) > 0) ? 'next' : (have > n.from ? 'part' : 'off');
+      return 'off';
+    }
+    if (C.knownSpecs(cap).includes(n.key)) return C.fromCrewSpec(cap, n.key) ? 'crew' : 'on';
+    if (!C.specRefusal(cap, n.key)) return 'open';
+    const taken = C.pathsTaken(cap);
+    if (!taken.includes(n.path.key) && taken.length >= C.TREE_MAX_PATHS) return 'shut';
+    return 'off';
+  }
+  /** Points in this small node. */
+  function filled(cap, n) { return Math.max(0, Math.min(n.to - n.from, Commander.attr(cap, n.path.attr) - n.from)); }
+  const lit = (st) => st === 'full' || st === 'part' || st === 'on' || st === 'crew' || (st === 'next');
+
+  function _circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+
+  /** The whole window. `t`: seconds open (the pulse). Returns the node under the mouse, or null. */
+  function draw(ctx, cap, t = 0, mouse = null, W = 1280, H = 720) {
+    if (!cap || typeof Commander === 'undefined') return null;
+    const C = Commander, L = layout();
+    const mx = mouse?.x ?? -1, my = mouse?.y ?? -1;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+    ctx.save();
+    /* the mockup's dark, lighter round the anchor */
+    ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
+    const bg = ctx.createRadialGradient?.(640, 576, 0, 640, 576, 760);
+    if (bg) { bg.addColorStop(0, '#1a2030'); bg.addColorStop(0.7, '#07090f'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
+
+    /* the head */
+    const owed = C.pointsOwed(cap), specs = C.knownSpecs(cap), taken = C.pathsTaken(cap);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALE; ctx.font = `22px ${ORB}`;
+    let hx = 28; for (const ch of 'THE CAPTAIN — HIS ROAD') { ctx.fillText(ch, hx, 42); hx += ctx.measureText(ch).width + 4; }
+    ctx.font = `12px ${MONO}`;
+    const a = `${String(cap.name).toUpperCase()} · level ${cap.level} of ${C.MAX_LEVEL} · `, b = owed ? `${owed} point${owed > 1 ? 's' : ''} to spend` : 'no points to spend';
+    ctx.fillStyle = DIM; ctx.fillText(a, 30, 64);
+    ctx.fillStyle = owed ? GOLD : DIM; ctx.fillText(b, 30 + ctx.measureText(a).width, 64);
+    ctx.fillStyle = DIM; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, 30 + ctx.measureText(a + b).width, 64);
+    ctx.textAlign = 'right';
+    ctx.fillText('1 point a level · two SPECIALTIES (big seals) on each path', 1252, 34);
+    ctx.fillText('two paths at most — at the top he has walked half of it', 1252, 50);
+    /* the close box */
+    const cl = L.close, hotC = mx >= cl.x && mx <= cl.x + cl.w && my >= cl.y && my <= cl.y + cl.h;
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = hotC ? GOLD : RING; ctx.lineWidth = 1; ctx.strokeRect(cl.x + 0.5, cl.y + 0.5, cl.w - 1, cl.h - 1);
+    ctx.fillStyle = hotC ? GOLD : DIM; ctx.fillText('✕', cl.x + cl.w / 2, cl.y + 17);
+
+    /* the links first, under the nodes */
+    ctx.lineCap = 'round';
+    L.nodes.forEach(n => {
+      const on = lit(stateOf(cap, n)) && stateOf(cap, n) !== 'next' || (n.kind === 'small' && filled(cap, n) > 0);
+      ctx.strokeStyle = on ? n.path.col : GREY; ctx.lineWidth = on ? 6 : 3;
+      ctx.beginPath(); ctx.moveTo(n.px, n.py); ctx.lineTo(n.x, n.y); ctx.stroke();
+    });
+    ctx.strokeStyle = '#c8d4e8'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y + ROOT.r); ctx.lineTo(ROOT.x, H); ctx.stroke();
+
+    /* the anchor */
+    ctx.fillStyle = INK; _circle(ctx, ROOT.x, ROOT.y, ROOT.r + 4); ctx.fill();
+    ctx.strokeStyle = '#c8d4e8'; ctx.lineWidth = 4; _circle(ctx, ROOT.x, ROOT.y, ROOT.r + 4); ctx.stroke();
+    ctx.fillStyle = '#c8d4e8'; ctx.font = `24px ${MONO}`; ctx.fillText('⚓', ROOT.x, ROOT.y + 9);
+
+    /* the nodes */
+    let hover = null;
+    L.nodes.forEach(n => {
+      const st = stateOf(cap, n), c = n.path.col, big = n.kind === 'spec', hot = _hit(n, mx, my);
+      if (hot) hover = n;
+      const on = big ? (st === 'on' || st === 'crew') : filled(cap, n) > 0;
+      const r = n.r + 4 + (hot ? 2 : 0);
+      ctx.fillStyle = INK; _circle(ctx, n.x, n.y, r); ctx.fill();
+      const ready = st === 'next' || st === 'open';
+      ctx.strokeStyle = on || ready ? c : st === 'shut' ? '#3a2a2e' : RING;
+      ctx.lineWidth = (big ? 4 : 3) + (ready ? 2 * pulse : 0);
+      _circle(ctx, n.x, n.y, r); ctx.stroke();
+      if (big && on) { ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = c; ctx.lineWidth = 2; _circle(ctx, n.x, n.y, n.r + 10); ctx.stroke(); ctx.restore(); }
+      ctx.fillStyle = on || ready ? c : st === 'shut' ? '#4a3a3e' : '#7d879a';
+      ctx.font = `${big ? 24 : 15}px ${MONO}`;
+      ctx.fillText(big ? (C.ORDERS[n.key]?.glyph ?? '?') : n.icon, n.x, n.y + (big ? 9 : 6));
+      /* the n/m tag under it */
+      const have = big ? (on ? 1 : 0) : filled(cap, n), max = big ? 1 : n.to - n.from;
+      const bx = n.x - 14, by = n.y + n.r + 6;
+      ctx.fillStyle = INK; ctx.fillRect(bx, by, 28, 14);
+      ctx.strokeStyle = on ? c : RING; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 27, 13);
+      ctx.fillStyle = have >= max ? c : '#c8d4e8'; ctx.font = `10px ${MONO}`;
+      ctx.fillText(`${have}/${max}`, n.x, by + 11);
+      if (st === 'crew') { ctx.fillStyle = c; ctx.font = `9px ${MONO}`; ctx.fillText('CREW', n.x, by + 25); }
+      /* a seal's name beside it */
+      if (big) {
+        const left = n.x < 640, edge = n.x < 200 || n.x > 1080;     /* at the screen's edge: under its tag, not beside it */
+        ctx.textAlign = edge ? 'center' : left ? 'right' : 'left';
+        ctx.fillStyle = on || ready ? c : '#8a95a8'; ctx.font = `12px ${MONO}`;
+        if (edge) ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x, by + (st === 'crew' ? 40 : 30));
+        else ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x + (left ? -n.r - 12 : n.r + 12), n.y - n.r + 4);
+        ctx.textAlign = 'center';
+      }
+    });
+
+    /* the path names and their points */
+    C.TREE_PATHS.forEach(p => {
+      const sh = SHAPE[p.key]; if (!sh) return;
+      const have = C.attr(cap, p.attr), shut = !taken.includes(p.key) && taken.length >= C.TREE_MAX_PATHS;
+      ctx.fillStyle = p.col; ctx.font = `15px ${ORB}`;
+      let w = 0; for (const ch of p.label) w += ctx.measureText(ch).width + 2;
+      let x = sh.name[0] - (w - 2) / 2; ctx.textAlign = 'left';
+      for (const ch of p.label) { ctx.fillText(ch, x, sh.name[1]); x += ctx.measureText(ch).width + 2; }
+      ctx.textAlign = 'center'; ctx.font = `12px ${MONO}`;
+      ctx.fillText(`${have} point${have === 1 ? '' : 's'}${p.key === 'maat' ? ' · knowledge' : ''}`, sh.name[0], sh.name[1] + 18);
+      if (shut) { ctx.fillStyle = '#a06a6a'; ctx.font = `10px ${MONO}`; ctx.fillText('not his path', sh.name[0], sh.name[1] + 33); }
+    });
+
+    /* what the mouse is on — the mockup's box, bottom right (bottom left when the node is under it) */
+    if (hover) {
+      const st = stateOf(cap, hover);
+      let head, body, foot;
+      if (hover.kind === 'small') {
+        const probe = { ...cap, attrs: { ...cap.attrs, [hover.path.attr]: hover.to } };
+        head = `${hover.path.label} — small node (${filled(cap, hover)}/${hover.to - hover.from})`;
+        body = `${C.attrLine(probe, hover.path.attr)}. ${hover.path.blurb}`;
+        foot = st === 'full' ? 'his' : st === 'next' ? 'click: spend a point here' : C.attr(cap, hover.path.attr) < hover.from ? 'needs the node below it first' : 'no points to spend — the next comes with a level';
+      } else {
+        const o = C.ORDERS[hover.key];
+        head = `${o.label} — big seal, a SPECIALTY (${st === 'on' || st === 'crew' ? 1 : 0}/1)`;
+        body = `${o.desc} An order: ${o.cost} knowledge, once a fight.`;
+        foot = st === 'crew' ? 'his from the crew — he mastered the trade before the chair'
+             : st === 'on' ? 'his' : st === 'open' ? 'click: take it' : `Needs: ${C.TREE_SPEC_AT[hover.si]} points in ${hover.path.label}${hover.si ? ' · ' + C.ORDERS[hover.path.specs[0]].label : ''} — ${C.specRefusal(cap, hover.key) ?? ''}`;
+      }
+      ctx.font = `12px ${MONO}`;
+      const lines = [];
+      const wrapTo = (txt, col) => { let cur = ''; String(txt).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > 366 && cur) { lines.push([cur, col]); cur = wd; } else cur = tr; }); if (cur) lines.push([cur, col]); };
+      wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : DIM);
+      const bh = 30 + lines.length * 16;
+      let bx = 850, byy = H - 16 - bh;
+      if (hover.x > bx - 40 && hover.y > byy - 40) bx = 40;
+      ctx.fillStyle = 'rgba(11,15,24,0.93)'; ctx.fillRect(bx, byy, 390, bh);
+      ctx.strokeStyle = hover.path.col; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, byy + 0.5, 389, bh - 1);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = hover.path.col; ctx.fillText(head, bx + 12, byy + 20);
+      lines.forEach(([l, col], i) => { ctx.fillStyle = col; ctx.fillText(l, bx + 12, byy + 38 + i * 16); });
+    }
+    ctx.textAlign = 'center'; ctx.fillStyle = '#5f6b80'; ctx.font = `10px ${MONO}`;
+    ctx.fillText('T / ESC — close', 1242 - 60, 116);
+    ctx.textAlign = 'left';
+    ctx.restore();
+    return hover;
+  }
+
+  /** A click in the window: through the record's own doors. → { spent: attr } | { spec: key } | { close: true } | { refused: text } | null */
+  function click(cap, x, y) {
+    if (!cap || typeof Commander === 'undefined') return null;
+    const C = Commander, L = layout(), cl = L.close;
+    if (x >= cl.x && x <= cl.x + cl.w && y >= cl.y && y <= cl.y + cl.h) return { close: true };
+    const n = L.nodes.find(z => _hit(z, x, y));
+    if (!n) return null;
+    if (n.kind === 'small') {
+      const st = stateOf(cap, n);
+      if (st !== 'next') return st === 'full' ? null : { refused: C.attr(cap, n.path.attr) < n.from ? 'Fill the node below it first.' : 'No points to spend — the next comes with the next level.' };
+      return C.spendPoint(cap, n.path.attr) ? { spent: n.path.attr } : { refused: 'The path is full.' };
+    }
+    const why = C.specRefusal(cap, n.key);
+    if (why) return C.knownSpecs(cap).includes(n.key) ? null : { refused: why };
+    return C.takeSpec(cap, n.key) ? { spec: n.key } : null;
+  }
+
+  return { G, layout, stateOf, filled, draw, click };
+})();
+
+if (typeof window !== 'undefined') window.CaptainTree = CaptainTree;

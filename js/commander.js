@@ -218,6 +218,37 @@ const COMMANDER_ORDERS = {
   },
 };
 
+/* ── THE CAPTAIN'S PATH (update306) ─────────────────────────
+ *
+ * jj 6.12: a tree in the style of ARC Raiders — FOUR PATHS IN FOUR COLOURS out of one trunk; the special orders go
+ * INTO it; TWO SPECIALTIES ON EACH PATH; and „you will not do every path — two at most: at level 25 you have uncovered
+ * half of it, no more".
+ *
+ * The four paths ARE his four attributes (one point a level, as since update98 — nothing new to earn, nothing to
+ * migrate): LEADERSHIP yellow, INTELLIGENCE blue, ENDURANCE red, and MA'AT green, which is KNOWLEDGE — the pool his
+ * orders are paid from. A path is TREE_PATH_MAX points deep; its two specialties are the eight special orders, two to
+ * a path, open at TREE_SPEC_AT points in it, the second after the first.
+ *   · his levels give 24 points; the tree holds 4 × 12 = 48 → half of it, whatever he does;
+ *   · specialties on TWO paths at most, so FOUR at most (2 × 2);
+ *   · HIS YEARS IN THE CREW COUNT (jj: „musimy połączyć z załogą"): a trade he mastered before the chair is a
+ *     specialty he already holds — lit on the tree from his first day, with no points — and it fills its place in
+ *     the four and the two paths like any other. An old master of three trades keeps all three; he only adds no more.
+ * ──────────────────────────────────────────────────────────── */
+const TREE_PATHS = [
+  { key: 'leadership',   attr: 'leadership',   label: 'LEADERSHIP',   col: '#ffd24a', specs: ['combat', 'weapons'],
+    blurb: 'His own people: faster hands, a steadier crew.' },
+  { key: 'intelligence', attr: 'intelligence', label: 'INTELLIGENCE', col: '#4ab0ff', specs: ['piloting', 'engines'],
+    blurb: 'The helm and the drive; the tablets he can read.' },
+  { key: 'endurance',    attr: 'endurance',    label: 'ENDURANCE',    col: '#ff5a4a', specs: ['repair', 'crafting'],
+    blurb: 'A ship that holds together; men who last longer.' },
+  { key: 'maat',         attr: 'knowledge',    label: "MA'AT",        col: '#4adc8a', specs: ['firefight', 'shields'],
+    blurb: 'Knowledge — the pool every order is paid from. Order against chaos.' },
+];
+const TREE_PATH_MAX  = 12;
+const TREE_SPEC_AT   = [6, 12];
+const TREE_MAX_PATHS = 2;
+const TREE_MAX_SPECS = 4;
+
 const Commander = (() => {
 
   /* The commander currently flying. ONE reference to the run's own
@@ -314,6 +345,8 @@ const Commander = (() => {
       cap.attrs[k] = (typeof v === 'number' && v > 0) ? Math.floor(v) : 0;
     });
     if ('picks' in cap) delete cap.picks;
+    /* the specialties he took on the tree (update306); his crew trades stay in `specialties` */
+    if (!Array.isArray(cap.tree)) cap.tree = [];
     if (typeof cap.knowledge !== 'number' || !isFinite(cap.knowledge)) {
       cap.knowledge = knowledgeMax(cap);
     }
@@ -346,6 +379,8 @@ const Commander = (() => {
     if (!cap || pointsOwed(cap) <= 0) return false;
     if (!COMMANDER_ATTRS.includes(k)) return false;
     migrate(cap);
+    /* a path is twelve points deep (update306, the captain's path) */
+    if (cap.attrs[k] >= TREE_PATH_MAX) return false;
     cap.attrs[k] += 1;
     if (k === 'knowledge') cap.knowledge = Math.min(knowledgeMax(cap), cap.knowledge + KNOWLEDGE_PER_POINT);
     return true;
@@ -906,10 +941,50 @@ const Commander = (() => {
 
   /* ── The orders ─────────────────────────────────────────── */
 
-  /** The orders THIS commander can give — one per mastered skill. */
+  /** The orders THIS commander can give — one per mastered skill, and (update306) one per specialty from his tree. */
   function ordersFor(cap) {
-    const spec = Array.isArray(cap?.specialties) ? cap.specialties : [];
-    return spec.map(k => COMMANDER_ORDERS[k]).filter(Boolean);
+    return knownSpecs(cap).map(k => COMMANDER_ORDERS[k]).filter(Boolean);
+  }
+
+  /* ── THE CAPTAIN'S PATH (update306) ── */
+
+  /** Every specialty he holds: his crew trades first, then what he took on the tree. Orders only, no duplicates. */
+  function knownSpecs(cap) {
+    const crew = Array.isArray(cap?.specialties) ? cap.specialties : [];
+    const tree = Array.isArray(cap?.tree) ? cap.tree : [];
+    return [...new Set([...crew, ...tree])].filter(k => COMMANDER_ORDERS[k]);
+  }
+  /** Which path a specialty sits on (null for none). */
+  function pathOf(spec) { return TREE_PATHS.find(p => p.specs.includes(spec)) ?? null; }
+  /** The paths he has walked into — those with a specialty of his on them. */
+  function pathsTaken(cap) {
+    return [...new Set(knownSpecs(cap).map(k => pathOf(k)?.key).filter(Boolean))];
+  }
+  /** Did he learn it in the crew, before the chair? */
+  function fromCrewSpec(cap, spec) { return Array.isArray(cap?.specialties) && cap.specialties.includes(spec); }
+  /** WHY HE CANNOT TAKE THIS SPECIALTY, or null when he can. One rule for the tree's window and for the record. */
+  function specRefusal(cap, spec) {
+    const p = pathOf(spec);
+    if (!cap || !p) return 'No such specialty.';
+    const label = COMMANDER_ORDERS[spec].label;
+    if (knownSpecs(cap).includes(spec)) return `${label} — he has it already.`;
+    const i = p.specs.indexOf(spec);
+    if (i > 0 && !knownSpecs(cap).includes(p.specs[i - 1])) return `${label} — first ${COMMANDER_ORDERS[p.specs[i - 1]].label}.`;
+    if (attr(cap, p.attr) < TREE_SPEC_AT[i]) return `${label} — ${TREE_SPEC_AT[i]} points in ${p.label} (${attr(cap, p.attr)} now).`;
+    if (knownSpecs(cap).length >= TREE_MAX_SPECS) return `${label} — four specialties at most.`;
+    if (!pathsTaken(cap).includes(p.key) && pathsTaken(cap).length >= TREE_MAX_PATHS) return `${label} — two paths at most: he has chosen his.`;
+    return null;
+  }
+  /** Take it. Returns true when it was taken. */
+  function takeSpec(cap, spec) {
+    if (specRefusal(cap, spec)) return false;
+    migrate(cap);
+    cap.tree.push(spec);
+    return true;
+  }
+  /** What he could take right now — for a nudge on the promotion screen. */
+  function specsOpen(cap) {
+    return TREE_PATHS.flatMap(p => p.specs).filter(k => !specRefusal(cap, k));
   }
 
   /** Has this order already been spent in the fight we are in? */
@@ -1056,6 +1131,9 @@ const Commander = (() => {
     shift, preview, KARMA,
     ORDERS: COMMANDER_ORDERS,
     ROUTINE: ROUTINE_ORDERS,
+    /* the captain's path (update306) */
+    TREE_PATHS, TREE_PATH_MAX, TREE_SPEC_AT, TREE_MAX_PATHS, TREE_MAX_SPECS,
+    knownSpecs, pathOf, pathsTaken, fromCrewSpec, specRefusal, takeSpec, specsOpen,
     ordersFor, giveOrder, orderRefusal, orderUsed, orderLeft, orderBonus, orderCost,
     tickOrders, resetOrders,
     MAX_LEVEL: COMMANDER_MAX_LEVEL,

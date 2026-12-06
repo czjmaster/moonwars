@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.305';
+const GAME_VERSION = '0.306';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -186,6 +186,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'StoryView',  src: 'js/storyview.js' },
     /* update304 — Marcus on each module the first time it matters (a new game). */
     { name: 'ModuleTips', src: 'js/moduletips.js' },
+    { name: 'CaptainTree', src: 'js/captaintree.js' },   // update306: the captain's path
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -439,13 +440,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (STATE === 'menu')    _drawMenu(ctx);
     if (STATE === 'options') _drawOptions(ctx);
     if (STATE === 'base')    { BaseScreen.draw(ctx); BaseScreen.drawTips?.(ctx); }
-    if (STATE === 'map')     { _drawMap(ctx); if (_dossier && _commander) Renderer.drawCommanderDossier(ctx, _commander); }
+    if (STATE === 'map')     { _drawMap(ctx); if (_dossier && _commander) Renderer.drawCommanderDossier(ctx, _commander); if (_tree) _drawTree(ctx); }
     if (STATE === 'combat')  _drawCombat(ctx);
     if (STATE === 'event')   _drawEvent(ctx);
     if (STATE === 'station') _drawStation(ctx);
     if (STATE === 'prison' && typeof PrisonView !== 'undefined') PrisonView.draw(ctx);
     if (STATE === 'outcome') _drawOutcome(ctx);
-    if (STATE === 'promo')   _drawPromo(ctx);
+    if (STATE === 'promo')   { _drawPromo(ctx); if (_tree) _drawTree(ctx); }
     if (STATE === 'dismiss') _drawDismiss(ctx);
     if (STATE === 'loot')    LootScreen.draw(ctx);
     if (STATE === 'docking')  DockingGame.draw(ctx);
@@ -1250,6 +1251,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE FILE SWALLOWS THE MAP. While it is open nothing behind it
        moves or takes a click — a modal that leaves the jump nodes live
        is how a player ends up jumping while reading. */
+    /* THE CAPTAIN'S PATH (update306) takes the map while it is open; T opens it, from the map or from his file */
+    if (_tree) { _updateTree(dt); return; }
+    if (_commander && Input.isPressed('KeyT') && !_storyCard) { _dossier = false; _openTree(_commander); return; }
     if (_dossier) { _updateDossier(); return; }
     /* THE CHAPTER'S BRIEFING (update297) takes the map until it is clicked away. */
     if (_storyCard) {
@@ -6276,10 +6280,24 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillText(`→ ${Commander.attrLine(probe, o.key)}`, o.x + o.w - 14, o.y + 24);
       ctx.textAlign = 'left';
     });
+    /* THE CAPTAIN'S PATH (update306): the same points on the tree, and a specialty when one is open */
+    const open = Commander.specsOpen?.(cap) ?? [];
+    ctx.textAlign = 'center'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillStyle = open.length ? '#ffd27a' : '#7a90a8';
+    ctx.fillText(open.length ? `[T] THE CAPTAIN'S PATH — a specialty is open: ${open.map(k => Commander.ORDERS[k].label).join(', ')}`
+                             : "[T] THE CAPTAIN'S PATH — the same points, on the tree", panel.x + panel.w / 2, panel.y + panel.h - 8);
+    ctx.textAlign = 'left';
   }
 
   function _updatePromo(dt) {
     if (!_promo) { STATE = 'map'; return; }
+    /* the tree from here too (update306): a point spent on it is a point spent; when none is left the screen goes */
+    if (_tree) {
+      _updateTree(dt);
+      if (!_tree && Commander.pointsOwed(_promo.cap) <= 0) { const ret = _promo.ret; _promo = null; STATE = ret; }
+      return;
+    }
+    if (Input.isPressed('KeyT')) { _openTree(_promo.cap); return; }
     const { opts } = _promoRects();
     if (!Input.mouse.leftPressed) { _promoArmed = true; return; }
     if (!_promoArmed) return;
@@ -6303,6 +6321,40 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
   }
   let _promoArmed = true;
+
+  /* ══ THE CAPTAIN'S PATH (update306) ═══════════════════════
+   * jj 6.12: the tree in a window of its own — four paths in four colours, two specialties on each, two paths at most.
+   * The window is js/captaintree.js; the rules are Commander's. Here: when it is open, and what a click did. */
+  let _tree = null;            // { cap, t } while open
+  let _treeArmed = false;
+  function _openTree(cap) {
+    if (!cap || typeof CaptainTree === 'undefined' || typeof Commander === 'undefined') return false;
+    Commander.migrate(cap);
+    _tree = { cap, t: 0 };
+    _treeArmed = false;
+    Audio.sfx.uiClick?.();
+    return true;
+  }
+  function _updateTree(dt) {
+    if (!_tree) return;
+    _tree.t += dt;
+    if (Input.isPressed('KeyT') && _tree.t > 0.1 || Input.isPressed('Escape')) { _tree = null; Audio.sfx.uiClick?.(); return; }
+    if (!Input.mouse.leftPressed) { _treeArmed = true; return; }
+    if (!_treeArmed) return;
+    _treeArmed = false;
+    const r = CaptainTree.click(_tree.cap, Input.mouse.x, Input.mouse.y);
+    if (!r) return;
+    if (r.close) { _tree = null; Audio.sfx.uiClick?.(); return; }
+    if (r.refused) { UI.notify?.(r.refused, '#ff9a4d'); return; }
+    Base.saveCommander?.(_tree.cap);
+    if (r.spent === 'endurance' && _playerShip && _tree.cap === _commander) Commander.reseatMaxHp(_playerShip.crew);
+    if (r.spec) { Audio.sfx.levelUp?.(); UI.notify?.(`${_tree.cap.name}: ${Commander.ORDERS[r.spec].label} — a new order, once a fight.`, Commander.pathOf(r.spec)?.col); }
+    else Audio.sfx.uiClick?.();
+  }
+  function _drawTree(ctx) {
+    if (!_tree) return null;
+    return CaptainTree.draw(ctx, _tree.cap, _tree.t, Input.mouse, Renderer.getWidth?.() ?? 1280, Renderer.getHeight?.() ?? 720);
+  }
 
   /**
    * Is a promotion owed RIGHT NOW? Called every frame from the update

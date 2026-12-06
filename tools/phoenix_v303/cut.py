@@ -22,7 +22,8 @@ w.save(os.path.join(ROOT, 'art/room_wall_phoenix.png'))
 duct = L.crop((0, WALL_H + FLOOR_H, L.width, L.height)).resize((400, 80), Image.LANCZOS).convert('RGBA')
 d = np.array(duct).astype(int); lum = d[..., :3] @ [0.299, 0.587, 0.114]
 d[..., 3] = np.where(lum < 30, 0, 255)                  # the dark: open, the back shows through
-Image.fromarray(d.astype('uint8')).save(os.path.join(ROOT, 'art/duct_front_phoenix.png'))
+# update304: no longer written — the front grille is Terra's, repainted (from_terra.py); jj's duct shows through it
+# Image.fromarray(d.astype('uint8')).save(os.path.join(ROOT, 'art/duct_front_phoenix.png'))
 b = Image.open(os.path.join(HERE, 'src/duct_back_phoenix_gpt.png')).convert('RGB').crop((8, 162, 2165, 607))
 b.resize((400, 80), Image.LANCZOS).convert('RGBA').save(os.path.join(ROOT, 'art/duct_back_phoenix.png'))
 print('ok')

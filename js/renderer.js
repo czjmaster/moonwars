@@ -470,6 +470,14 @@ const Renderer = (() => {
         ly += 14;
       });
     }
+    /* THE CAPTAIN'S PATH (update306): what he took on the tree, in its path's colour, and the key to it */
+    if (typeof Commander !== 'undefined' && Commander.TREE_PATHS) {
+      (cap.tree ?? []).forEach(k => {
+        const p = Commander.pathOf(k), o = Commander.ORDERS[k];
+        if (p && o) line(`${o.label} · ${p.label}`, p.col);
+      });
+      line(`[T] THE CAPTAIN'S PATH — ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS} specialties`, '#ffd27a');
+    }
 
     // ── right column: the CPU board, read-only ──
     if (typeof Chips !== 'undefined') {

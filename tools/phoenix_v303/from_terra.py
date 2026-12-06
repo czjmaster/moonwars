@@ -16,6 +16,9 @@ TYPES = ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'react
 NAMES = [f'room_eq_{t}' for t in TYPES] + [f'door_{p}' for p in ['head', 'sill', 'leaf_top', 'leaf_bot']] \
       + [f'door_air_{p}' for p in ['head', 'sill', 'leaf_top', 'leaf_bot']] \
       + ['shaft_top', 'shaft_trunk', 'shaft_bottom', 'shaft_landing', 'lift_cabin']
+# update304 (jj 6.12 02:37: „zła wentylacja na Phoenix, ta ma być"): the duct's FRONT grille is Terra's too — jj's own picture of
+# the duct (duct_back_phoenix) shows through it, not hidden behind the grille cut from step A
+NAMES += ['duct_front']
 
 def ramp():
     w = np.array(Image.open(os.path.join(ART, 'room_wall_phoenix.png')).convert('RGB')).reshape(-1, 3).astype(float)
