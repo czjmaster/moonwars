@@ -20499,6 +20499,20 @@ const BREAKS = [
     from: "      if (seen(t) || !has(t)) continue;", to: "      if (seen(t)) continue;" },
   { name: "#304 the card over the crew list", file: F('moduletips.js'),
     from: "  const CARD = { W: 360, H: 104, X: 460, Y: 60,", to: "  const CARD = { W: 360, H: 104, X: 16, Y: 78," },
+  { name: "#305 the title as short as before", file: F('storyview.js'),
+    from: "HOLD: 5.2, OUT: 0.45", to: "HOLD: 2.9, OUT: 0.45" },
+  { name: "#305 no ACT I behind the name", file: F('storyview.js'),
+    from: "ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeText?.('ACT I', 0, 52);\n      ctx.fillStyle = 'rgba(255,210,122,0.25)'; ctx.fillText('ACT I', 0, 52);", to: "" },
+  { name: "#305 no sweep of light", file: F('storyview.js'),
+    from: "      if (sw > 0 && sw < 1) {", to: "      if (false) {" },
+  { name: "#305 the module card as short as before", file: F('moduletips.js'),
+    from: "LIFE: 18, GAP: 5", to: "LIFE: 11, GAP: 5" },
+  { name: "#305 no icon on the module card", file: F('moduletips.js'),
+    from: "{ ctx.save(); Renderer.drawSystemIcon(ctx, _cur.type, x + 78, y + 28, 14, '#ffd27a'); ctx.restore(); }", to: "{}" },
+  { name: "#305 hints know no module", file: F('story.js'),
+    from: "function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }", to: "function hintIcon(text) { return null; }" },
+  { name: "#305 chapter 1 speaks of shields again", file: F('story.js'),
+    from: "'THE HELM — with a pilot at the helm and power in the engines, their shots miss more often (EVD on the engine screen).'", to: "'SHIELDS — power in the shield module holds a layer that stops a shot (EVD on the engine screen).'" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *

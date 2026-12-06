@@ -51467,7 +51467,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     quiet(() => { Save.reset(); Save.load(); });
     const t0 = joined(() => { const r = T._drawStoryCard(ctx, { ch, t: 0.5 }); ok(r?.opening === true, 'first the title, alone'); });
     ok(t0.includes('ACT I') && !t0.includes('NEW IN THIS CHAPTER'), `the kicker typing; no briefing yet (${t0.slice(0, 40)})`);
-    const t1 = joined(() => T._drawStoryCard(ctx, { ch, t: 2.0 }));
+    const t1 = joined(() => T._drawStoryCard(ctx, { ch, t: O.LINE + 0.6 }));   /* update305: the times grew */
     ok(t1.includes('FIRE AND AIR') && t1.includes(ch.line) && /from Marcus/.test(t1), `the name drawn letter by letter, its line, from Marcus (${t1.slice(0, 60)})`);
     const t2 = joined(() => T._drawStoryCard(ctx, { ch, t: O.HOLD + O.OUT + 1 }));
     ok(t2.includes('NEW IN THIS CHAPTER') && t2.includes('click to begin'), 'then the card');
@@ -51767,7 +51767,46 @@ section('493. update304 (jj 6.12 02:12: „na razie użyj grafiki modułów z Te
      && g.indexOf("if (STATE === 'combat' && typeof ModuleTips !== 'undefined') ModuleTips.draw(") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
   ok(/<script src="js\/moduletips\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ModuleTips', src: 'js\/moduletips\.js' \}/.test(g), 'registered');
   ok(ModuleTips.CARD.X > 300, 'top middle, clear of the crew list');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.304), 'version 0.304');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.304), 'version 0.304');
+})();
+
+section('494. update305 (jj 6.12 22:41 — „info o akcie, tekst za szybko znika, gracz może nie zdążyć przeczytać, do tego przydałaby się jakaś duża animacja… info w tekście też powinny zawierać ikony shield czy innych, w 1 akcie info o shield jest zbędne"): the chapter title held 5 s with ACT I huge behind it and a sweep of light; Marcus\'s module cards 18 s, with the module\'s icon; each hint of a briefing under the icon of its module; no shields in chapter 1 —');
+(() => {
+  const quiet = (f) => { const o = console.log; console.log = () => {}; try { return f(); } finally { console.log = o; } };
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { StoryView, Story, ModuleTips } = sb;
+  /* the title, longer */
+  const O = StoryView.OPEN;
+  ok(O.HOLD >= 5 && O.LINE < O.HOLD - 2, `the title stays ${O.HOLD} s, its line ${(O.HOLD - O.LINE).toFixed(1)} s of it`);
+  const texts = [], calls = [];
+  const ctx = new Proxy({ canvas: { width: 1280, height: 720 }, measureText: (t) => ({ width: String(t).length * 8 }),
+    fillText: (t) => texts.push(String(t)), strokeText: (t) => texts.push('S:' + t),
+    createLinearGradient: () => { calls.push('grad'); return { addColorStop() {} }; } },
+    { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const ch = Story.chapterById('ch3');
+  StoryView.drawOpening(ctx, ch, 1.2, 1280, 720, 'Marcus', 'senior engineer');
+  ok(texts.includes('S:ACT I') && texts.includes('ACT I'), 'ACT I, huge, behind the name');
+  ok(calls.includes('grad'), 'a sweep of light across it, once');
+  texts.length = 0; calls.length = 0;
+  StoryView.drawOpening(ctx, ch, O.HOLD + O.OUT + 0.5, 1280, 720);
+  ok(!texts.includes('S:ACT I'), 'and gone with the title');
+  ok(/ctx\.font = `46px \$\{ORB\}`;/.test(read('js/storyview.js')), 'the name itself bigger (46 px)');
+  /* the module cards, longer, with the icon */
+  ok(ModuleTips.CARD.LIFE >= 18, `a card stays ${ModuleTips.CARD.LIFE} s`);
+  ok(/Renderer\.drawSystemIcon\(ctx, _cur\.type,/.test(read('js/moduletips.js')), 'with the module\'s own icon before its name');
+  /* icons in the briefing */
+  ok(Story.hintIcon('POWER — x') === 'reactor' && Story.hintIcon('SHIELDS — x') === 'shields' && Story.hintIcon('THE HELM — x') === 'piloting' && Story.hintIcon('nothing') === null, 'each hint knows its module');
+  const all = Story.CHAPTERS.flatMap(c => c.hints ?? []);
+  const iconed = all.filter(h => Story.hintIcon(h));
+  ok(iconed.length >= 18 && iconed.every(h => typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(Story.hintIcon(h)) !== '?'), `${iconed.length} of ${all.length} hints are about a module and carry its icon — each one a real module`);
+  const g = read('js/game.js');
+  ok(/const ic = Story\.hintIcon\?\.\(ch\.hints\?\.\[hi\]\);/.test(g) && /Renderer\.drawSystemIcon\(ctx, ic,/.test(g), 'drawn before each hint in the briefing');
+  /* no shields in chapter 1 — the first ship has none */
+  const c1 = Story.chapterById('ch1');
+  ok(!/shield/i.test([c1.brief, c1.line, ...(c1.hints ?? [])].join(' ')), 'chapter 1 says nothing of shields');
+  ok((c1.hints ?? []).some(h => /^THE HELM — /.test(h)), 'it says the helm instead');
+  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.305), 'version 0.305');
 })();
 
 section('27. Engine boots and runs a frame');

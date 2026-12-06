@@ -53,11 +53,11 @@ const Story = (() => {
       teaches: [], off: ['pests', 'hazards'],
       line: 'One sector, one delivery, nobody at the end. Learn her.',
       brief: 'One sector, one delivery and nobody waiting for you at the end of it. Learn her before somebody '
-           + 'teaches you the hard way. Feed the shields, fire when the gun is charged, and bring her back with '
+           + 'teaches you the hard way. Keep a hand at the helm, fire when the gun is charged, and bring her back with '
            + 'the hull you took out.',
       hints: [
         'POWER — every module runs on the reactor: click the pips on its bar (bottom left). A dark pip puts power in, a lit one takes it out.',
-        'SHIELDS — a hull with a shield module stops shots before they reach the plating: keep it powered. Not every hull carries one.',
+        'THE HELM — with a pilot at the helm and power in the engines, their shots miss more often (EVD on the engine screen).',
         'GUNS — a gun charges by itself. Click its card (or 1–4), then the module on their hull you want hit. AUTO fires for you.',
         'SPACE pauses the fight. Give your orders, then let it run.',
       ],
@@ -261,6 +261,15 @@ const Story = (() => {
   /** Every chapter of the act flown. */
   function actDone() { return CHAPTERS.every(c => isDone(c.id)); }
   const lastChapter = () => CHAPTERS[CHAPTERS.length - 1];
+  /* THE MODULE A HINT IS ABOUT (update305, jj 6.12: „info w tekście też powinny zawierać ikony — shield czy innych"): the
+     briefing draws that module's icon in front of the hint. By the word the hint opens with. */
+  const HINT_ICON = { 'POWER': 'reactor', 'SHIELDS': 'shields', 'GUNS': 'weapons', 'THE HELM': 'piloting', 'ENGINES': 'engines',
+                      'AIR': 'oxygen', 'VENT': 'oxygen', 'BREACH': 'oxygen', 'REPAIRS': 'autorepair', 'THE HANGAR': 'hangar',
+                      'THE PILOT': 'piloting', 'PRISONERS': 'carbonite', 'BOARD': 'weapons', 'FIRE': 'oxygen',
+                      'FUEL': 'engines', 'THEIR FIGHTERS': 'weapons', 'THE DROID': 'autorepair', 'THE ROBOT': 'autorepair',
+                      'RECALL': 'hangar', 'THEIR STORM': 'weapons', 'THE VOID': 'oxygen' };
+  /* a hint about no module of ours (a port, the cat, the board) keeps its gold mark */
+  function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
   function on(mech) {
     const ch = current();
@@ -274,7 +283,7 @@ const Story = (() => {
   }
 
   return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
-           giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter };
+           giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon };
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

@@ -20,7 +20,9 @@ const StoryView = (() => {
   const MONO = 'Share Tech Mono, monospace', ORB = 'Orbitron, monospace';
 
   /** The chapter's title before its briefing: when each part comes, and when the card takes over. */
-  const OPEN = { VEIL: 0.4, BARS: 0.45, KICK: 0.25, TITLE: 0.7, SET: 1.0, RULE: 1.2, LINE: 1.6, HOLD: 2.9, OUT: 0.4, BAR_H: 64 };
+  /* update305 (jj 6.12: „info o akcie — tekst za szybko znika… przydałaby się jakaś duża animacja"): 5.2 s (was 2.9), and behind
+     the name the act itself — ACT I, huge, settling out of the dark with a sweep of light. */
+  const OPEN = { VEIL: 0.4, BARS: 0.45, KICK: 0.35, TITLE: 1.0, SET: 1.2, RULE: 1.6, LINE: 2.1, HOLD: 5.2, OUT: 0.45, BAR_H: 72, BIG: 0.15 };
   /** The last beacon: how long it plays before the window opens by itself, and when a click may cut it. */
   const SCENE = { LEN: 8.0, SKIP: 0.6, HUD: 1.0, BEAM: 2.4, STONE: 3.0, CAPTION: 4.4, HINT: 5.2 };
   /** A chapter closed: the panel, the stamp's fall, the giver's words. */
@@ -122,6 +124,25 @@ const StoryView = (() => {
     /* the group fades out as the card comes */
     const g = 1 - ease((t - (O.HOLD - 0.35)) / 0.45);
     const cy = Math.round(H / 2 - 10);
+    /* THE ACT, BIG (update305): ACT I behind everything, from 130% down to its size, a faint outline that a light runs across */
+    if (g > 0) {
+      stars(ctx, W, H, t, 53, 110, 14);
+      const bk = ease((t - O.BIG) / 1.6), sc = 1.3 - 0.3 * bk;
+      ctx.save();
+      ctx.globalAlpha = g * 0.22 * bk;
+      ctx.translate(W / 2, cy - 8); ctx.scale(sc, sc);
+      ctx.font = `150px ${ORB}`; ctx.textAlign = 'center';
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeText?.('ACT I', 0, 52);
+      ctx.fillStyle = 'rgba(255,210,122,0.25)'; ctx.fillText('ACT I', 0, 52);
+      ctx.restore();
+      /* a beam of light across, once */
+      const sw = (t - 0.6) / 1.4;
+      if (sw > 0 && sw < 1) {
+        const bx = -200 + sw * (W + 400);
+        const gr = ctx.createLinearGradient?.(bx - 160, 0, bx + 160, 0);
+        if (gr) { gr.addColorStop(0, 'rgba(255,230,170,0)'); gr.addColorStop(0.5, `rgba(255,230,170,${(0.16 * g).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 160, O.BAR_H, 320, H - 2 * O.BAR_H); }
+      }
+    }
     if (g > 0) {
       ctx.globalAlpha = g;
       ctx.textAlign = 'center';
@@ -132,7 +153,7 @@ const StoryView = (() => {
       if (nk > 0) spaced(ctx, kick.slice(0, nk), W / 2, cy - 46, 3);
       /* the name, drawn together */
       const a = ease((t - O.TITLE) / 0.6), set = ease((t - O.TITLE) / O.SET);
-      ctx.font = `38px ${ORB}`;
+      ctx.font = `46px ${ORB}`;
       let T = { w: 0, xs: [] };
       if (a > 0) {
         ctx.globalAlpha = g * a;

@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.304';
+const GAME_VERSION = '0.305';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1617,7 +1617,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.font = '12px Share Tech Mono, monospace';
     const brief = _wrapLines(ctx, ch.brief, pw - tx - P);
     ctx.font = '11px Share Tech Mono, monospace';
-    const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 14));
+    const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 20));
     const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44;
     const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
     ctx.globalAlpha = rise.k;
@@ -1642,10 +1642,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     let y = py + 86 + Math.max(110, brief.length * 17) + 14;
     ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText('NEW IN THIS CHAPTER', px + P, y); y += 20;
-    hints.forEach(lines => {
-      ctx.fillStyle = '#ffd27a'; ctx.fillRect(px + P, y - 8, 4, 4);
+    hints.forEach((lines, hi) => {
+      /* the module's icon in front of a hint about it (update305); a gold point before the others */
+      const ic = Story.hintIcon?.(ch.hints?.[hi]);
+      if (ic && typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) { ctx.save(); Renderer.drawSystemIcon(ctx, ic, px + P + 6, y - 4, 14, '#ffd27a'); ctx.restore(); }
+      else { ctx.fillStyle = '#ffd27a'; ctx.fillRect(px + P, y - 8, 4, 4); }
       ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
-      lines.forEach((l, i) => ctx.fillText(l, px + P + 14, y + i * 15));
+      lines.forEach((l, i) => ctx.fillText(l, px + P + 20, y + i * 15));
       y += lines.length * 15 + 6;
     });
     ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'center';

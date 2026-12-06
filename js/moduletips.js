@@ -44,7 +44,8 @@ const ModuleTips = (() => {
   const AT = { weapons: 1.5, shields: 16, engines: 24, piloting: 30, reactor: 38, oxygen: 48, medbay: 56 };
   const OTHER_AT = 64, OTHER_STEP = 12;
   /* top middle, under the top bar — clear of the crew list (left) and the enemy's panel (right) */
-  const CARD = { W: 360, H: 104, X: 460, Y: 60, LIFE: 11, GAP: 5, FADE: 0.35 };
+  /* update305 (jj 6.12: „tekst za szybko znika, gracz może nie zdążyć przeczytać"): 18 s on screen (was 11), a click still puts it away */
+  const CARD = { W: 360, H: 104, X: 460, Y: 60, LIFE: 18, GAP: 5, FADE: 0.35 };
 
   let _cur = null;            // { type, t }
   let _gap = 0;               // seconds since the last went
@@ -116,8 +117,10 @@ const ModuleTips = (() => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText('MARCUS · A MODULE', x + 70, y + 16);
+    /* the module's own icon before its name (update305) */
+    if (typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) { ctx.save(); Renderer.drawSystemIcon(ctx, _cur.type, x + 78, y + 28, 14, '#ffd27a'); ctx.restore(); }
     ctx.fillStyle = '#fff2d0'; ctx.font = '13px Share Tech Mono, monospace';
-    ctx.fillText(T.name, x + 70, y + 32);
+    ctx.fillText(T.name, x + 90, y + 32);
     ctx.font = '10px Share Tech Mono, monospace';
     const lines = [[T.what, '#d8e2f0'], [T.hand, '#9fb4d0'], [T.tip, '#e8d8b0']];
     let ly = y + 48;
