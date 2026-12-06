@@ -1416,7 +1416,7 @@ class Combat {
     this._projectiles.forEach(p => {
       if (p.done || p.hit || p._resolved || p.flyOn || p.launchDelay > 0 || p.type === 'beam' || p.atFighter) return;
       const ship = p.fromPlayer ? this.enemyShip : this.playerShip;
-      if (!ship || !(ship.shieldBars > 0) || !ship.insideShield) return;
+      if (!ship || ship.destroyed || ship.hull <= 0 || !(ship.shieldBars > 0) || !ship.insideShield) return;
       if (Ship.piercesShields(p.def ?? {})) return;
       if (ship.insideShield(p.x, p.y)) { p.hit = true; p.done = true; p.atShield = true; }
     });
@@ -1428,6 +1428,9 @@ class Combat {
 
       const targetShip = p.fromPlayer ? this.enemyShip : this.playerShip;
       if (!targetShip) return;
+      /* A HULL ALREADY GONE TAKES NO SECOND SHOT (update303, jj 5.12: „strzelam 2 działami, 1 zabija statek, a następne
+         uderza w coś, czego już nie ma"): the shot in flight passes through where she was and flies on. */
+      if (targetShip.destroyed || targetShip.hull <= 0) { Combat._flyOn(p); return; }
       /* WHO SHOT AT CUSTOMS (update171): our shot landing on them — hull or
          bubble — provokes them; a rock of the field does not. */
       if (p.fromPlayer && !p.fromField) this._shotAtEnemy = true;

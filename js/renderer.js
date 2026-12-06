@@ -6186,11 +6186,19 @@ const JumpScene = (() => {
 
   /* A MOTTO BEFORE THE DRIVE SPOOLS (update294): a jump that carries one holds still for MOTTO_HOLD s first — the
      ship at rest among the stars and the line under her — then runs as always. Every phase is shifted by `hold`. */
-  const MOTTO_HOLD = 2.4;
+  const MOTTO_HOLD = 3.5;
+  /* …long enough to read (update303, jj 5.12: „te info przed walką, jak skoczę na mapie — za krótko, gracz nie zdąży
+     przeczytać"): 2.4 s was too short for two lines. Now by its length — 1.5 s and a third of a second a word, the name
+     under it counted, 3.5 s at least and 7 s at most. */
+  const MOTTO_PER_WORD = 0.32, MOTTO_MAX = 7;
+  const mottoHold = (m) => {
+    const n = `${m?.text ?? ''} ${m?.by ?? ''}`.trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(MOTTO_HOLD, Math.min(MOTTO_MAX, 1.5 + n * MOTTO_PER_WORD));
+  };
   /** The map's jump. Returns true when a film was started. `o.motto`: { text, by } to show before it. */
   function jump(ship, o = {}) {
     if (!enabled || !ship) return false;
-    const motto = o?.motto?.text ? o.motto : null, hold = motto ? MOTTO_HOLD : 0;
+    const motto = o?.motto?.text ? o.motto : null, hold = motto ? mottoHold(motto) : 0;
     _push({ kind: 'jump', ship, t: 0, dur: OUT_T + FADE_T + hold, hold, motto, sound: false });
     return true;
   }
@@ -6467,7 +6475,7 @@ const JumpScene = (() => {
   return {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; },
     jump, arrive, update, skip, active, covers, placement, drawShip, draw, drawOverlay, flies,
-    OUT, OUT_T, FADE_T, ARR, ARR_T, STILL_ROOF_AT, SKIP_HINT, MOTTO_HOLD,
+    OUT, OUT_T, FADE_T, ARR, ARR_T, STILL_ROOF_AT, SKIP_HINT, MOTTO_HOLD, mottoHold,
     /** The film playing now, for tests (kind, t, dur) — or null. */
     current: () => cur ? { kind: cur.kind, t: cur.t, dur: cur.dur, enemySlides: !!cur.enemySlides, hold: cur.hold ?? 0, motto: cur.motto ?? null } : null,
     queued: () => queue.length,

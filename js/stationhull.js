@@ -383,14 +383,20 @@ const StationScene = (() => {
      screens' sky (bg_stars, near black). The band over the roof and the opening now show the apron's sky — its upper
      part, at the apron's scale, tiled across. */
   const APRON_SKY = 600;                                  // the apron picture's rows that are sky (of 951)
+  /* …but not every apron's (update303, jj 5.12: „błąd graficzny nad wrotami outpostu — skała, i pod wrotami, jak się otworzą,
+     też widać kawałek skały"): Aquarius's, Pegasus's and Phoenix's hills rise into those rows (their highest peaks at 520, 499
+     and 473), and the band over the roof showed rock. Their sky: rows over the highest peak. */
+  const APRON_SKY_OF = { aquarius: 500, pegasus: 480, phoenix: 450 };
+  const apronSkyRows = (yard) => APRON_SKY_OF[yard] ?? APRON_SKY;
   function _apronSky(ctx, A, x, y, w, h, s) {
     const img = A?.apron;
     if (!img || !(w > 0) || !(h > 0) || !(s > 0)) return false;
-    const tw = (img.width || 1536) * s, th = APRON_SKY * s;
+    const rows = apronSkyRows(A.yard);
+    const tw = (img.width || 1536) * s, th = rows * s;
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     for (let ty = y + h - th; ty > y - th; ty -= th - 1) {
-      for (let tx = x; tx < x + w; tx += tw - 1) ctx.drawImage(img, 0, 0, img.width || 1536, APRON_SKY, tx, ty, tw, th);
+      for (let tx = x; tx < x + w; tx += tw - 1) ctx.drawImage(img, 0, 0, img.width || 1536, rows, tx, ty, tw, th);
     }
     ctx.restore();
     return true;
@@ -609,7 +615,7 @@ const StationScene = (() => {
     return true;
   }
 
-  return { draw, drawHome, drawHangarBack, hangarPic, hatchP, stallRooms, layoutKey, layout, WIN, _state: () => ({ station: _st, ours: _ours, dock: _dock, key: _key, layout: _L, phase: _phase, drawn: _drawn, gate: _gateDrawn, flight: _flight, home: _home, back: _back }), PORT_ART, portArt, hatchOpen };
+  return { draw, drawHome, drawHangarBack, hangarPic, hatchP, stallRooms, layoutKey, layout, WIN, _state: () => ({ station: _st, ours: _ours, dock: _dock, key: _key, layout: _L, phase: _phase, drawn: _drawn, gate: _gateDrawn, flight: _flight, home: _home, back: _back }), PORT_ART, portArt, hatchOpen, apronSkyRows };
 })();
 
 if (typeof window !== 'undefined') { window.STATION_HULLS = STATION_HULLS; window.StationScene = StationScene; }

@@ -660,11 +660,16 @@ const GUN_ART = {
 };
 /** How deep the base sits in its ring, below the ring's top (units). */
 GUN_ART.SEAT = 9.5;   // update250 (jj 21.11: „nowe działka niżej trochę, aby lepiej pasowały w slotach”): was 5 — the base stood in the upper half of the ring’s hole, the dark of the hole in front of it; now it goes down to the hole’s front lip
-/** The gun's picture and its measures, or null. */
-Weapon.hullArt = function (key) {
+/* IN THE COLOURS OF HER HULL (update303, jj 5.12: one colour did not suit every corporation's hull — bronze only
+   Terra's, silver neither Phoenix's red nor Terra's): `tools/guns/tint_gun.py` repaints a gun in each shipyard's roof
+   palette, `art/gun_<key>_<yard>.png`. The ship asks for her yard's; a gun without one keeps its own picture. */
+GUN_ART.YARDS = ['terra', 'aquarius', 'pegasus', 'phoenix'];
+/** The gun's picture and its measures, or null — in `yard`'s colours when there is that picture. */
+Weapon.hullArt = function (key, yard = null) {
   const A = GUN_ART[key];
-  if (!A || typeof Assets === 'undefined' || !Assets.source || Assets.source('gun_' + key) !== 'file') return null;
-  const img = Assets.get('gun_' + key);
+  if (!A || typeof Assets === 'undefined' || !Assets.source) return null;
+  const own = (n) => Assets.source(n) === 'file' ? Assets.get(n) : null;
+  const img = (yard && GUN_ART.YARDS.includes(yard) ? own(`gun_${key}_${yard}`) : null) || own('gun_' + key);
   return img && img.width ? { img, A } : null;
 };
 /** The drawn gun at its mount `m` ({ x, y, w, h, dir, art }): the picture (mirrored for theirs), kicked back by its

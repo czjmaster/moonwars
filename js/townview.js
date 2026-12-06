@@ -595,7 +595,9 @@ const TownView = (() => {
 
   /* NOX (update295 — the book's black cat of the Moon Dust Café): sits in front of the dome, the tail going, a
      blink now and then; at night only the eyes give it away. Pixels of 2, like the rest of the town. */
-  const NOX = { x: 800, y: 474, S: 2, BLINK: 4.2 };
+  /* update303 (jj 5.12: „kot w głównej bazie czarny nie ma hełmu i jest za duży na tle tej bazy"): smaller — pixels of
+     1.5 — and in a glass bubble helmet with a collar, like every cat that goes outside on the Moon. */
+  const NOX = { x: 802, y: 480, S: 1.5, BLINK: 4.2, HELMET: true };
   function _drawNox(ctx, T = 0, n = 0) {
     const { x, y, S } = NOX;
     const R = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + px * S), Math.round(y + py * S), w * S, h * S); };
@@ -617,6 +619,17 @@ const TownView = (() => {
       const eye = n > 0.3 ? '#9cff6a' : '#d8b040';
       if (n > 0.3) { ctx.globalAlpha = 0.3 * n; R(0, 1.5, 1.5, 1.5, eye); R(2, 1.5, 1.5, 1.5, eye); ctx.globalAlpha = 1; }
       R(0.5, 2, 0.5, 0.5, eye); R(2.5, 2, 0.5, 0.5, eye);
+    }
+    if (NOX.HELMET && typeof ctx.arc === 'function') {
+      /* the bubble: glass round the head, a steel collar on the shoulders, one glint */
+      const hx = x + 1.8 * S, hy = y + 1.9 * S, hr = 3.4 * S;
+      ctx.fillStyle = 'rgba(170,215,255,0.16)';
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(205,235,255,0.75)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.arc(hx, hy, hr - 1.2, Math.PI * 1.15, Math.PI * 1.45); ctx.stroke();
+      R(-0.6, 4.6, 5.2, 0.9, '#7d8796'); R(-0.6, 4.6, 5.2, 0.35, '#b8c2cf');
     }
     ctx.restore();
   }

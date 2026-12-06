@@ -8721,7 +8721,8 @@ class Ship {
   /* THE DRAWN DUCT (update226, GPT v15): the yard's duct, one picture a module (100 x 20), the back (inside: pipes,
      fans) under what crawls in it and the front (the grille) over it. A room wider than a module repeats it. */
   _drawVentArt(ctx, layer) {
-    const yard = this.partYard();
+    /* update303: a yard with its drawn duct but no drawn lift yet (Phoenix, GPT v33b) has its duct all the same */
+    const yard = this.partYard() ?? (typeof artYard === 'function' ? artYard(this.layoutKey) : null);
     if (!yard) return false;
     const back = partArt('duct_back', yard), front = partArt('duct_front', yard);
     if (!back || !front) return false;
@@ -9260,7 +9261,7 @@ class Ship {
       const my = onTop(x);
       /* A DRAWN GUN (update242): its base dropped into the socket ring under it (the ring nearest the mount, when
          her picture has rings), or stood on the roof where the old gun stood */
-      const art = typeof Weapon !== 'undefined' && Weapon.hullArt ? Weapon.hullArt(w.defKey) : null;
+      const art = typeof Weapon !== 'undefined' && Weapon.hullArt ? Weapon.hullArt(w.defKey, hullBuilder(this.layoutKey)) : null;   // her yard's colours (update303)
       if (art) {
         const A = art.A, c0 = x + GW / 2;
         const ring = (geom?.rings ?? []).filter(r => Math.abs(r.cx - c0) < 30).sort((a, b) => Math.abs(a.cx - c0) - Math.abs(b.cx - c0))[0];

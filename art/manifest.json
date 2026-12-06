@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update292",
+  "version": "update303",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -539,7 +539,14 @@
     "fighter_roof_enemy",
     "item_lunar_crystal",
     "story_crystals",
-    "story_crystals_mid"
+    "story_crystals_mid",
+    "gun_laser_basic_terra",
+    "gun_laser_basic_aquarius",
+    "gun_laser_basic_pegasus",
+    "gun_laser_basic_phoenix",
+    "room_wall_phoenix",
+    "duct_back_phoenix",
+    "duct_front_phoenix"
   ],
   "webp": [
     "bg_combat_far",

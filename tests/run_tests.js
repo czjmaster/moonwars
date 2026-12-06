@@ -45519,7 +45519,7 @@ section('427. jj on the duct and the seams (241, 17.11): the duct from GPT\'s sh
   } finally { Assets.source = realSource; Assets.get = realGet; }
   /* the art's version */
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
-  ok(/^update2\d\d$/.test(man.version), `the manifest names the art's version (${man.version})`);
+  ok(/^update\d{3}$/.test(man.version), `the manifest names the art's version (${man.version})`);
   ok(sb.Assets.artFile('duct_front_terra') === 'art/duct_front_terra.png', 'before the manifest is read: the bare file');
   asyncSection('427. the art\'s version on the address', async () => {
     const box = loadEngine(), srcs = [];
@@ -48091,7 +48091,7 @@ section('452. jj 26.11 (266): the Phoenix hulls\' engine pods whole again (no ho
       ok(tubes && tubes.map(t => t.n).join() === 'gear_aquarius_tube1,gear_aquarius_tube2,gear_aquarius_tube3', 'and its piston of three drawn tubes');
     } finally { A.has = realHas; A.get = realGet; A.source = realSource; }
   }
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.266) && /^update2(6[6-9]|[7-9]\d)$/.test(JSON.parse(read('art/manifest.json')).version), 'version 0.266 (or later), the art\'s update266 (or later)');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.266) && (+String(JSON.parse(read('art/manifest.json')).version).replace('update', '') >= 266), 'version 0.266 (or later), the art\'s update266 (or later)');
 })();
 
 // ============================================================
@@ -48108,7 +48108,7 @@ section('453. jj 26.11 (267): Aquarius\'s own doors, airlock and piston from GPT
   const parts = ['head', 'sill', 'leaf_top', 'leaf_bot'];
   const names = [...parts.map(p => `door_${p}_aquarius`), ...parts.map(p => `door_air_${p}_aquarius`), ...[1, 2, 3].map(i => `gear_aquarius_tube${i}`)];
   ok(names.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT7, 'art', n + '.png'))), `the eleven in art/ and in the manifest (${names.filter(n => !man.sprites.includes(n))})`);
-  ok(/^update2(6[7-9]|[7-9]\d)$/.test(man.version) && (+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.267), 'version 0.267 (or later), the art\'s update267');
+  ok((+String(man.version).replace('update', '') >= 267) && (+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.267), 'version 0.267 (or later), the art\'s update267');
   ok([...parts.map(p => [`door_${p}_aquarius`, `door_${p}_terra`]), ...parts.map(p => [`door_air_${p}_aquarius`, `door_air_${p}_terra`])]
      .every(([a, t]) => { const A = art(a), T = art(t); return A.w === T.w && A.h === T.h; }), 'each the size of Terra\'s same part');
   const T1 = art('gear_aquarius_tube1'), T3 = art('gear_aquarius_tube3');
@@ -48448,7 +48448,7 @@ section('458. jj 28.11 (272): food by rarity — metal paste, jadeite greens, si
   }));
   ['item_fridge_s', 'item_fridge_m', 'item_fridge_l', ...Object.keys(tiers).map(r => `item_tube_${r}`)].forEach(nm =>
     ok(fs.existsSync(path.join(__dirname, '..', 'art', nm + '.png')) && man.sprites.includes(nm), `${nm}.png is there, and listed`));
-  ok(!man.sprites.includes('item_ration_case') && /^update2(7[2-9]|[89]\d)$/.test(man.version), 'the 271 crates out of the manifest; the art\'s update272 (or later)');
+  ok(!man.sprites.includes('item_ration_case') && (+String(man.version).replace('update', '') >= 272), 'the 271 crates out of the manifest; the art\'s update272 (or later)');
   /* addFood: the part-full first, then the smallest fridge that holds the rest, else the biggest */
   {
     const g = new CargoGrid(6, 4);
@@ -49003,7 +49003,7 @@ section('468. jj 30.11 (282): the drawn icon set — thirty white silhouettes, r
   const miss = want.filter(k => !man.sprites.includes('stat_' + k) || !fs.existsSync(path.join(__dirname, '..', 'art', `stat_${k}.png`)));
   ok(!miss.length && want.length === 30, `the thirty icons in art/ and in the manifest${miss.length ? ' — missing ' + miss.join(', ') : ''}`);
   ok(!man.sprites.some(k => /^stat_corp_/.test(k)), 'the corporations keep their own shapes (made for colour-blind eyes)');
-  ok(/^update2(8[2-9]|9\d)$/.test(man.version), `the art's version moves on, so a browser fetches the new pictures (${man.version})`);
+  ok((+String(man.version).replace('update', '') >= 282), `the art's version moves on, so a browser fetches the new pictures (${man.version})`);
   /* with a picture: one drawImage, recoloured; the strokes not drawn */
   const realSrc = Assets.source, realGet = Assets.get;
   const img = { width: 128, height: 128 };
@@ -50267,7 +50267,7 @@ section('481. update292 (jj 3.12 11:06): GPT\'s art — the fighter\'s plating (
   const man = JSON.parse(read('art/manifest.json'));
   const files = ['stat_maat', 'stat_egypt', 'stat_sumer', 'stat_intelligence', 'stat_leadership', 'stat_endurance', 'stat_robot', 'stat_fighter', 'stat_eject', 'fighter_roof', 'fighter_roof_enemy'];
   ok(files.every(n => man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png'))), 'the eleven pictures are in art/ and listed');
-  ok(man.version === 'update292', `the art's version bumped (${man.version})`);
+  ok(+String(man.version).replace('update', '') >= 292, `the art's version bumped (${man.version})`);
   const png = (n) => { const b = fs.readFileSync(path.join(__dirname, '..', 'art', n + '.png')); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
   ok(files.slice(0, 9).every(n => png(n).w === 128 && png(n).h === 128), 'the icons 128 px, like the v29 set');
   const R = Fighters.ROOF_BOX, r = png('fighter_roof'), e = png('fighter_roof_enemy');
@@ -50523,11 +50523,12 @@ section('483. update294 (jj 3.12 14:41 — „zróbmy b fabułę"): the LUNAR CL
     const sh = new sb.Ship('frigate', true, 80, 120);
     JumpScene.jump(sh, { motto: { text: 'Every jump is a door you cannot close behind you.', by: 'Pegasus Air flight school' } });
     const c = JumpScene.current();
-    ok(c.hold === JumpScene.MOTTO_HOLD && Math.abs(c.dur - (JumpScene.OUT_T + JumpScene.FADE_T + JumpScene.MOTTO_HOLD)) < 1e-9, `a jump with a motto holds still first (${c.hold} s)`);
+    const HOLD = JumpScene.mottoHold({ text: 'Every jump is a door you cannot close behind you.', by: 'Pegasus Air flight school' });
+    ok(c.hold === HOLD && HOLD >= JumpScene.MOTTO_HOLD && Math.abs(c.dur - (JumpScene.OUT_T + JumpScene.FADE_T + HOLD)) < 1e-9, `a jump with a motto holds still first (${c.hold} s)`);
     const tx = captureText(ctx, () => { JumpScene.update(1.0); JumpScene.draw(ctx, 1280, 720); }).map(o => o.t);
     ok(tx.some(s => s.includes('Every jump is a door')) && tx.some(s => s.includes('Pegasus Air flight school')), 'the motto under the ship, and who said it');
     ok(JumpScene.covers(), 'the film still covers the screen');
-    JumpScene.update(JumpScene.MOTTO_HOLD + JumpScene.OUT_T - 1.0 + 0.01);
+    JumpScene.update(HOLD + JumpScene.OUT_T - 1.0 + 0.01);
     ok(!JumpScene.covers(), 'until the drive has run');
     JumpScene.reset();
     JumpScene.jump(sh);
@@ -51593,7 +51594,107 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     ok(bot && [...BaseScreen._state().picked].includes(bot.id), 'chapter 8: her robot picked with her — the briefing says he came with her');
   });
 
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.302), 'version 0.302');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.302), 'version 0.302');
+})();
+
+section('492. update303 (jj 5.12 23:29, after a round of play: „reszta po 1 rundzie wygląda spoko, fajnie się grało"): a shot at a hull already gone flies on; no rock over the port\'s roof or in its open gate; the jump\'s motto held long enough to read; Nox smaller, in a helmet; ship guns in the colours of the hull they stand on; Phoenix\'s wall, floor and duct from GPT —');
+// ============================================================
+(function testUpdate303() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Assets, JumpScene, TownView, Weapon, GUN_ART, StationScene } = sb;
+  initRenderer(sb);
+  /* pretend these files are there (the harness loads no pictures) */
+  const withFiles = (names, fn) => {
+    const s = Assets.source, g = Assets.get, has = new Set(names);
+    Assets.source = (n) => has.has(n) ? 'file' : s.call(Assets, n);
+    Assets.get = (n) => has.has(n) ? { width: n.startsWith('room_') ? 400 : n.startsWith('duct') ? 400 : 266, height: n.startsWith('room_') ? 200 : n.startsWith('duct') ? 80 : 93, _n: n } : g.call(Assets, n);
+    try { return fn(); } finally { Assets.source = s; Assets.get = g; }
+  };
+
+  /* A SHOT AT A HULL ALREADY GONE */
+  {
+    const { player, enemy } = makeCombat(sb);
+    const CM = sb.CombatManager;
+    const room = enemy.rooms.find(r => r.system) || enemy.rooms[0];
+    let hits = 0; const keep = enemy.receiveHit; enemy.receiveHit = function () { hits++; return keep.apply(this, arguments); };
+    const shoot = () => {
+      const def = sb.WEAPON_DEFS.laser_basic;
+      const p = new sb.Projectile({ x: room.cx - 200, y: room.cy, targetX: room.cx, targetY: room.cy, speed: 600, type: def.type, def, defKey: 'laser_basic', fromPlayer: true });
+      CM._projectiles = [p];
+      for (let i = 0; i < 200 && !p._resolved; i++) quiet(() => CM._updateProjectiles(1 / 60));
+      return p;
+    };
+    Object.defineProperty(enemy, 'evasion', { get: () => 0, configurable: true });
+    Object.defineProperty(enemy, 'shieldBars', { get: () => 0, configurable: true });
+    shoot();
+    const live = hits;
+    hits = 0; enemy.hull = 0;
+    const p = shoot();
+    ok(live >= 1 && hits === 0 && p._resolved, `a live hull is hit (${live}); one already gone is not — the second shot flies on (${hits})`);
+    enemy.receiveHit = keep;
+  }
+
+  /* THE PORT'S SKY: no hills in it */
+  ok(StationScene.apronSkyRows('pegasus') < 499 && StationScene.apronSkyRows('aquarius') < 520 && StationScene.apronSkyRows('phoenix') < 473 && StationScene.apronSkyRows('terra') === 600,
+     'each apron\'s sky ends over its highest hill (Pegasus, Aquarius, Phoenix); Terra\'s as before');
+  ok(/ctx\.drawImage\(img, 0, 0, img\.width \|\| 1536, rows, tx, ty, tw, th\)/.test(read('js/stationhull.js')) && /const rows = apronSkyRows\(A\.yard\);/.test(read('js/stationhull.js')),
+     'over the roof and in the open gate alike');
+
+  /* THE MOTTO, LONG ENOUGH TO READ */
+  {
+    const short = JumpScene.mottoHold({ text: 'Fly.', by: '' });
+    const mid = JumpScene.mottoHold({ text: 'Every jump is a door you cannot close behind you.', by: 'Pegasus Air flight school' });
+    const long = JumpScene.mottoHold({ text: Array(60).fill('word').join(' ') });
+    ok(short === JumpScene.MOTTO_HOLD && JumpScene.MOTTO_HOLD >= 3.5 && mid > 5 && mid < 7 && long === 7, `by its length: ${short} s, ${mid.toFixed(2)} s, ${long} s (was 2.4 for all)`);
+  }
+
+  /* NOX */
+  {
+    const arcs = [];
+    const fake = { fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, save() {}, restore() {}, fillRect() {}, beginPath() {}, fill() {}, stroke() {},
+                   arc(x, y, r) { arcs.push(r); } };
+    TownView.drawNox(fake, 1, 0);
+    ok(TownView.NOX.S < 2 && arcs.length >= 2 && arcs[0] > 3, `smaller (pixels of ${TownView.NOX.S}) and in a glass helmet (${arcs.length} arcs)`);
+  }
+
+  /* SHIP GUNS IN HER COLOURS */
+  {
+    const all = ['gun_laser_basic', ...GUN_ART.YARDS.map(y => `gun_laser_basic_${y}`)];
+    withFiles(all, () => {
+      ok(Weapon.hullArt('laser_basic', 'phoenix').img._n === 'gun_laser_basic_phoenix' && Weapon.hullArt('laser_basic', 'terra').img._n === 'gun_laser_basic_terra', 'a Phoenix gun red, a Terra gun Terra\'s');
+      ok(Weapon.hullArt('laser_basic', null).img._n === 'gun_laser_basic' && Weapon.hullArt('laser_basic', 'nope').img._n === 'gun_laser_basic', 'no yard (a station): its own picture');
+    });
+    withFiles(['gun_laser_basic'], () => ok(Weapon.hullArt('laser_basic', 'pegasus').img._n === 'gun_laser_basic', 'no yard picture yet: its own'));
+    ok(/Weapon\.hullArt\(w\.defKey, hullBuilder\(this\.layoutKey\)\)/.test(read('js/ship.js')), 'the ship asks for her hull\'s builder (Pegasus: Pegasus\'s, not the Aquarius rooms she borrows)');
+    const man = JSON.parse(read('art/manifest.json'));
+    ok(GUN_ART.YARDS.every(y => man.sprites.includes(`gun_laser_basic_${y}`) && fs.existsSync(path.join(__dirname, '..', 'art', `gun_laser_basic_${y}.png`)))
+       && fs.existsSync(path.join(__dirname, '..', 'tools/guns/tint_gun.py')), 'Laser Mk I in four colours, and the tool that makes them');
+  }
+
+  /* PHOENIX'S WALL, FLOOR, DUCT */
+  {
+    const man = JSON.parse(read('art/manifest.json'));
+    ok(['room_wall_phoenix', 'duct_back_phoenix', 'duct_front_phoenix'].every(n => man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png')))
+       && fs.existsSync(path.join(__dirname, '..', 'tools/phoenix_v303/cut.py')), 'cut from jj\'s GPT pictures (tools/phoenix_v303)');
+    withFiles(['room_wall_phoenix'], () => {
+      ok(!!sb.moduleWall('phoenix', 'default') && !!sb.moduleWall('phoenix', 'empty'), 'the empty module: the new wall');
+      ok(sb.moduleWall('phoenix', 'engines') === null && sb.moduleWall('terra', 'engines') === null, 'a module with machines waits for its own equipment picture (step B)');
+    });
+    withFiles(['room_wall_phoenix', 'room_eq_engines_phoenix'], () => {
+      const had = sb.MODULE_WALL_EQ.engines_phoenix; sb.MODULE_WALL_EQ.engines_phoenix = { screens: [] };
+      try { ok(!!sb.moduleWall('phoenix', 'engines'), 'and takes the wall once it has it'); } finally { if (had) sb.MODULE_WALL_EQ.engines_phoenix = had; else delete sb.MODULE_WALL_EQ.engines_phoenix; }
+    });
+    const osiris = new sb.Ship('osiris', true, 0, 0);
+    ok(osiris.partYard() === null, 'Phoenix has no drawn lift yet');
+    let drew = 0;
+    const ctx = { save() {}, restore() {}, drawImage() { drew++; }, imageSmoothingEnabled: false, fillRect() {}, beginPath() {}, rect() {}, clip() {} };
+    withFiles(['duct_back_phoenix', 'duct_front_phoenix'], () => { ok(osiris._drawVentArt(ctx, 'both') !== false && drew > 0, `but her duct is drawn (${drew} pieces)`); });
+  }
+
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.303), 'version 0.303');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -163,6 +163,13 @@ const MODULE_WALL = {
            /* the ship's modules; a port's or a prison block's own rooms (bar, cell, intake…) keep their pictures */
            types: ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'reactor', 'default', 'artillery', 'autorepair',
                    'carbonite', 'cloaking', 'tractor'] },
+  /* update303 (jj 5.12, GPT v33b step A: „ściana i podłoga spoko wyszła"): Phoenix's wall and floor, tools/phoenix_v303/cut.py.
+     `needsEq`: a module takes it only once its own equipment picture is there (step B, one module at a time) — till then it
+     keeps the picture it has; the empty module has nothing more to wait for. Plate and lamps measured on the picture. */
+  phoenix: { name: 'room_wall_phoenix', needsEq: true, plate: { x: 8.25, y: 11.9, w: 14.85, h: 10 },
+             lamps: { xs: [76.2, 80.0, 83.8, 88.1], y: 9.6, r: 1.25 },
+             types: ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'reactor', 'default', 'artillery', 'autorepair',
+                     'carbonite', 'cloaking', 'tractor'] },
 };
 /* THE MODULE'S OWN EQUIPMENT ON THE WALL (update237, jj 17.11: „wnętrza do modułów po kolei po jednym"): GPT drew each
    Terra module's machines on flat magenta; tools/terra_v19/cut_equipment.py cuts them out, brings their colours to the
@@ -211,6 +218,7 @@ function moduleWall(yard, type = 'default') {
   const t = type === 'empty' ? 'default' : (SYSTEM_ALIASES[type] ?? type);
   if (!W || !W.types.includes(t)) return null;
   if (!W || typeof Assets === 'undefined' || !Assets.source || Assets.source(W.name) !== 'file') return null;
+  if (W.needsEq && t !== 'default' && !(MODULE_WALL_EQ[`${t}_${yard}`] && Assets.source(`room_eq_${t}_${yard}`) === 'file')) return null;
   return moduleArtFits(Assets.get(W.name)) ? W : null;
 }
 function moduleArt(type, yard = null) {
