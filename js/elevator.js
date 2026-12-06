@@ -24,10 +24,12 @@ const PART_ART = {
   shaft: {
     terra:    { trunkH: 70, deck: true, ends: true },     // update236: one deck a picture, with its own top and bottom
     aquarius: { trunkH: 70, deck: true },
+    phoenix:  { trunkH: 70, deck: true, ends: true },     // update304: Terra's, repainted (tools/phoenix_v303/from_terra.py)
   },
   cabin: {
     terra:    { w: 30, h: 40, platform: true, drop: 4 },  // update236: the open cage, its floor on the modules' floor
     aquarius: { w: 28, h: 11.87, platform: true, drop: 2 },
+    phoenix:  { w: 30, h: 40, platform: true, drop: 4 },  // update304: Terra's cage, repainted
   },
 };
 

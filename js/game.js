@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.303';
+const GAME_VERSION = '0.304';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -184,6 +184,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Story',      src: 'js/story.js' },
     /* update302 — how the chapters look: their titles, the last beacon, a chapter closed, the end of Act I. */
     { name: 'StoryView',  src: 'js/storyview.js' },
+    /* update304 — Marcus on each module the first time it matters (a new game). */
+    { name: 'ModuleTips', src: 'js/moduletips.js' },
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -474,6 +476,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (STATE === 'map' && _storyCard) _drawStoryCard(ctx, _storyCard);
     /* CHAPTER 9'S LAST BEACON (update302), before its window: the whole screen, HUD and all */
     if (STATE === 'event' && _storyScene && typeof StoryView !== 'undefined') StoryView.drawFinaleScene(ctx, _storyScene.t, Renderer.getWidth(), Renderer.getHeight());
+    /* MARCUS ON A MODULE (update304), over the fight's HUD */
+    if (STATE === 'combat' && typeof ModuleTips !== 'undefined') ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? StoryView.giverFace('marcus') : null);
     _drawFade(ctx);
     if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
     if (_paused) _drawPause(ctx);
@@ -4773,6 +4777,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Chips?.tick?.(dt);              // …and the tablets in use (update99)
     if (CombatManager.enemyDown || ['victory', 'defeat', 'fled', 'enemy_fled'].includes(CombatManager.state)) _clearFight();   // update253
     if (!_playerShip || !_enemyShip) return;
+    /* MARCUS ON A MODULE (update304, js/moduletips.js): the first time one of hers matters, in a new game; a click on
+       the card puts it away and goes no further */
+    if (typeof ModuleTips !== 'undefined') {
+      const m = Input.mouse, took = ModuleTips.update(realDt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null);
+      if (took) m.leftPressed = false;
+    }
     _playerShip.update(dt);
     _enemyShip.update(dt);
 
@@ -9795,6 +9805,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        saved before the fight; the fight itself is written down here and struck off when it ends. A reload with it
        still written down starts it again, from the beginning (`_continueRun`). */
     _markFight(difficulty, nebula, opts);
+    if (typeof ModuleTips !== 'undefined') ModuleTips.beginFight();      // update304: the cards' clock
     /* A NEW FIGHT GIVES THE ORDERS BACK (update53). Once per fight is
        the rule, so "the fight" has to be a real boundary — and it is
        this line, the one place every gun duel begins. */

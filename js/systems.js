@@ -204,6 +204,12 @@ const MODULE_WALL_EQ = {
   cloaking_terra:  { screens: [{ x: 36.65, y: 11.4, w: 26.4, h: 8.25 }] },
   tractor_terra:   { screens: [{ x: 39.7, y: 11.0, w: 23.0, h: 7.55 }] },
 };
+/* PHOENIX BORROWS TERRA'S MACHINES (update304, jj 6.12: „na razie użyj grafiki modułów z Terra, tylko zamień kolory"):
+   tools/phoenix_v303/from_terra.py repaints them (room_eq_<type>_phoenix) — the same pictures, so the same windows. */
+Object.keys(MODULE_WALL_EQ).filter(k => k.endsWith('_terra')).forEach(k => {
+  const p = k.replace(/_terra$/, '_phoenix');
+  if (!MODULE_WALL_EQ[p]) MODULE_WALL_EQ[p] = MODULE_WALL_EQ[k];
+});
 /** A module's equipment picture over the yard's shared wall (update237), or null. */
 function moduleEquip(type, yard = null) {
   if (!moduleWall(yard, type)) return null;

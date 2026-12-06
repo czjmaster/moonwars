@@ -44149,7 +44149,7 @@ section('412. GPT v15 (226, jj 10.11: "dodaję plik drzwi i wind"): drawn doors 
   const scout = new Ship('scout', true, 100, 100), frig = new Ship('frigate', true, 100, 100);
   ok(scout.partYard() === 'terra' && frig.partYard() === 'aquarius', 'Terra and Aquarius hulls have the drawn parts');
   const other = Object.keys(sb.SHIP_LAYOUTS).find(k => ['phoenix'].includes(sb.hullBuilder(k)));
-  ok(other && new Ship(other, true, 100, 100).partYard() === null, `a ${sb.hullBuilder(other)} hull (${other}) keeps the code`);
+  ok(other && new Ship(other, true, 100, 100).partYard() === 'phoenix', `a ${sb.hullBuilder(other)} hull (${other}): Terra's parts, repainted (update304)`);
   /* nothing loaded (the tests, a missing file): the code draws as before */
   ok(partArt('duct_back', 'terra') === null && scout._drawVentArt({}, 'back') === false, 'no file: no drawn duct, the code paints it');
   /* with the files: a fake of each */
@@ -51688,13 +51688,86 @@ section('492. update303 (jj 5.12 23:29, after a round of play: „reszta po 1 ru
       try { ok(!!sb.moduleWall('phoenix', 'engines'), 'and takes the wall once it has it'); } finally { if (had) sb.MODULE_WALL_EQ.engines_phoenix = had; else delete sb.MODULE_WALL_EQ.engines_phoenix; }
     });
     const osiris = new sb.Ship('osiris', true, 0, 0);
-    ok(osiris.partYard() === null, 'Phoenix has no drawn lift yet');
+    ok([null, 'phoenix'].includes(osiris.partYard()), 'Phoenix: no drawn lift yet (update304: Terra\'s, repainted)');
     let drew = 0;
     const ctx = { save() {}, restore() {}, drawImage() { drew++; }, imageSmoothingEnabled: false, fillRect() {}, beginPath() {}, rect() {}, clip() {} };
     withFiles(['duct_back_phoenix', 'duct_front_phoenix'], () => { ok(osiris._drawVentArt(ctx, 'both') !== false && drew > 0, `but her duct is drawn (${drew} pieces)`); });
   }
 
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.303), 'version 0.303');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.303), 'version 0.303');
+})();
+
+section('493. update304 (jj 6.12 02:12: „na razie użyj grafiki modułów z Terra, tylko zamień kolory na odpowiednie… drzwi Terry później"; and 5.12: the story should teach every module): Phoenix\'s modules, lift and doors — Terra\'s, repainted; MARCUS on each module the first time it matters, in a new game —');
+// ============================================================
+(function testUpdate304() {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Assets, ModuleTips, Base, Save, Story } = sb;
+  const ctx = initRenderer(sb);
+  const withFiles = (names, fn) => {
+    const s = Assets.source, g = Assets.get, has = new Set(names);
+    Assets.source = (n) => has.has(n) ? 'file' : s.call(Assets, n);
+    Assets.get = (n) => has.has(n) ? { width: 400, height: 200, _n: n } : g.call(Assets, n);
+    try { return fn(); } finally { Assets.source = s; Assets.get = g; }
+  };
+
+  /* PHOENIX FROM TERRA */
+  const TYPES = ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'reactor', 'artillery', 'autorepair', 'carbonite', 'cloaking', 'tractor'];
+  const man = JSON.parse(read('art/manifest.json'));
+  const files = [...TYPES.map(t => `room_eq_${t}_phoenix`), ...['head', 'sill', 'leaf_top', 'leaf_bot'].flatMap(p => [`door_${p}_phoenix`, `door_air_${p}_phoenix`]),
+                 'shaft_top_phoenix', 'shaft_trunk_phoenix', 'shaft_bottom_phoenix', 'lift_cabin_phoenix'];
+  ok(files.every(n => man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png'))) && fs.existsSync(path.join(__dirname, '..', 'tools/phoenix_v303/from_terra.py')),
+     `Terra's machines, doors and lift repainted for Phoenix (${files.length} pictures, tools/phoenix_v303/from_terra.py)`);
+  ok(TYPES.every(t => sb.MODULE_WALL_EQ[`${t}_phoenix`] === sb.MODULE_WALL_EQ[`${t}_terra`]), 'the same pictures: the same screens and windows');
+  withFiles(['room_wall_phoenix', 'room_eq_engines_phoenix'], () => {
+    ok(!!sb.moduleWall('phoenix', 'engines') && sb.moduleEquip('engines', 'phoenix')?._n === 'room_eq_engines_phoenix', 'a Phoenix engine room: her wall, Terra\'s engines in her colours');
+  });
+  ok(!!sb.PART_ART.shaft.phoenix && !!sb.PART_ART.cabin.phoenix && new sb.Ship('osiris', true, 0, 0).partYard() === 'phoenix', 'her lift and her doors: her own (repainted) yard');
+
+  /* MARCUS ON A MODULE */
+  const fresh = () => quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); ModuleTips._reset(); });
+  fresh();
+  const ship = new sb.Ship('frigate', true, 0, 0);
+  ok(ModuleTips.active(), 'a new game: the cards are on');
+  ModuleTips.beginFight();
+  quiet(() => ModuleTips.update(0.5, ship));
+  ok(ModuleTips.current() === null, 'not in the first moment');
+  quiet(() => ModuleTips.update(1.2, ship));
+  ok(ModuleTips.current()?.type === 'weapons' && Base.get().story.modules.includes('weapons'), 'then WEAPONS — and it is remembered');
+  const tx = captureText(ctx, () => ModuleTips.draw(ctx)).map(o => o.t).join(' ');
+  ok(/WEAPONS/.test(tx) && /MARCUS/.test(tx) && tx.includes(ModuleTips.TIPS.weapons.tip), 'Marcus says what it is, what a hand gives, what to do');
+  const r = ModuleTips.draw(ctx).rect;
+  const took = quiet(() => ModuleTips.update(0.6, ship, { x: r.x + 5, y: r.y + 5 }));
+  ok(took === true && ModuleTips.current() === null, 'a click on it puts it away — and goes no further');
+  quiet(() => ModuleTips.update(1, ship));
+  ok(ModuleTips.current() === null, 'a few seconds before the next');
+  /* shields come when a shot takes a bar */
+  Object.defineProperty(ship, 'shieldBars', { get: () => 1, configurable: true });
+  Object.defineProperty(ship, 'shieldMax', { get: () => 2, configurable: true });
+  ok(ModuleTips.due(ship, 3) === 'shields', 'a bar of hers knocked down: SHIELDS, before its time');
+  delete ship.shieldBars; delete ship.shieldMax;
+  ok(ModuleTips.due(ship, 3) === null, 'nothing yet otherwise');
+  ok(ModuleTips.due(ship, 100) === 'shields', 'or when its time comes');
+  const noMedbay = { getSystem: (t) => ['weapons', 'shields', 'engines', 'piloting', 'reactor', 'oxygen'].includes(t) ? {} : null, crew: [] };
+  Base.get().story.modules = ['weapons', 'shields', 'engines', 'piloting', 'reactor', 'oxygen'];
+  ok(ModuleTips.due(noMedbay, 999) === null, 'only modules she has');
+  quiet(() => { Save.save(); Save.load(); });
+  ok(Base.get().story.modules.length === 6, 'what she has learned stays in the save');
+  /* an older save */
+  quiet(() => { Save.reset(); Save.load(); ModuleTips._reset(); });
+  Base.get().story = null;
+  ModuleTips.beginFight();
+  quiet(() => ModuleTips.update(5, ship));
+  ok(!ModuleTips.active() && ModuleTips.current() === null, 'an older save: nothing — its captain knows his ship');
+  /* in the game */
+  const g = read('js/game.js');
+  ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null\);\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
+     && g.indexOf("if (STATE === 'combat' && typeof ModuleTips !== 'undefined') ModuleTips.draw(") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
+  ok(/<script src="js\/moduletips\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ModuleTips', src: 'js\/moduletips\.js' \}/.test(g), 'registered');
+  ok(ModuleTips.CARD.X > 300, 'top middle, clear of the crew list');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.304), 'version 0.304');
 })();
 
 section('27. Engine boots and runs a frame');
