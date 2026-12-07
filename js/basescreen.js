@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -4087,7 +4087,7 @@ const BaseScreen = (() => {
     let m = Base.missions().find(x => x.id === _mission) || null;
     /* a chapter reads as itself on every summary (update297) */
     const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
-    if (m && ch) m = { ...m, label: `CH.${ch.n} \u00B7 ${ch.title}` };
+    if (m && ch) m = { ...m, label: `${(Story.actOf?.(ch)?.n ?? 1) > 1 ? `${Story.actOf(ch).roman}.` : ''}CH.${ch.n} \u00B7 ${ch.title}` };   // Act II's: II.CH.3 (update312)
     const entry = b.ships[_shipIdx];
     const cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
     const crew = Base.crew().filter(c => _picked.has(c.id)).length;
@@ -4132,6 +4132,12 @@ const BaseScreen = (() => {
       }
     }
     const picked = Base.crew().filter(c => _picked.has(c.id));
+    /* the chapter's crew (update312): three houses, two hands armed — said before LAUNCH refuses it */
+    {
+      const sch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+      const why = (sch && !Story.isDone(sch.id)) ? Base.crewRefusal?.(sch, picked.map(c => c.id)) : null;
+      if (why) out.push({ level: 'bad', text: why });
+    }
     const hurt = picked.filter(c => _crewHp(c).pct <= 0.3).length;
     if (hurt) out.push({ level: 'warn', text: `${hurt} wounded crew coming along.` });
     const sick = picked.filter(c => _crewPlague(c)).length;
@@ -5363,6 +5369,19 @@ const BaseScreen = (() => {
     return r.crew;
   }
 
+  /* THE PHOENIX INSPECTOR'S CRATE (update312, Act II chapter 4 `sidearmGift`): onto the shelf the first time the chapter
+     is picked. Once a save (Story.noteGift). */
+  function _storySidearm() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.sidearmGift || Story.gifted?.(ch.id)) return null;
+    const r = Base.giftSidearm?.(ch.sidearmGift.key, ch.sidearmGift.rarity);
+    if (!r?.ok) { if (r?.message) _say(r.message, false); return null; }
+    Story.noteGift(ch.id);
+    _syncStore?.();
+    _say(`Harold: \u201CThe inspector\u2019s crate \u2014 a ${r.label}. It is on your shelf; LOADOUT puts it in a hand.\u201D`, true);
+    return r.crate;
+  }
+
   function _storyCarrier() {
     const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
     if (!ch?.needsCarrier) return null;
@@ -6064,7 +6083,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _storyApprentice, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
+    _storyCarrier, _storyApprentice, _storySidearm, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

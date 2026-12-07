@@ -52203,7 +52203,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
   /* ── THE ACTS ── */
   const [a1, a2] = ['a2c1', 'a2c2'].map(id => Story.chapterById(id));
   ok(Story.ACTS.length === 2 && Story.ACTS[0].complete && !Story.ACTS[1].complete && Story.ACTS[1].of === 9, 'two acts: Act I written to its end, Act II begun (of nine)');
-  ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
+  ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).slice(0, act1.length + 2).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
   ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 4', 'named with their act: ACT II · CHAPTER 1');
   ok(Story.endsAct(Story.chapterById('ch9')) && !Story.endsAct(a2) && !Story.endsAct(a1), 'Act I\'s last ends it; Act II\'s last so far does not');
   ok(Story.CHAPTERS.length === 8 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s');
@@ -52277,21 +52277,22 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
     quiet(() => { for (let k = 0; k < 40 && !(Save.getRun().skillUps > 0); k++) man.addXP('piloting', 16); });
     ok(Save.getRun().skillUps >= 1, `a square learned is counted (${man.name}: piloting ${man.getSkillLevel('piloting')})`);
     const said2 = heard(() => T._homeAgain({ banked: 10 }));
-    ok(Story.isDone('a2c2') && said2.some(m => /LEARNING THE TRADE — done\. Marcus:/.test(m)) && Story.next() === null, 'then closed — and nothing more on the board');
-    /* the act not over */
-    quiet(() => { Story.announce('a2c2'); BaseScreen.open(); });
-    ok(!Story.endsAct(a2) && /^THE REST OF ACT II IS BEING WRITTEN — 2 of 9 chapters flown\.$/.test(BaseScreen._laterLine()), `the base shows its card, not an act's end: „${BaseScreen._laterLine()}"`);
+    ok(Story.isDone('a2c2') && said2.some(m => /LEARNING THE TRADE — done\. Marcus:/.test(m)) && Story.next()?.id === Story.ACT2_CHAPTERS[2]?.id, 'then closed — and the next of Act II on the board (update312: FOUR HOUSES)');
+    /* the act not over: its last chapter written so far (update312: counted, not named) */
+    const a2ids = Story.ACT2_CHAPTERS.map(c => c.id), aLast = a2ids[a2ids.length - 1], aN = a2ids.length;
+    quiet(() => { fresh([...act1, ...a2ids]); Story.announce(aLast); BaseScreen.open(); });
+    ok(!Story.endsAct(Story.chapterById(aLast)) && new RegExp(`^THE REST OF ACT II IS BEING WRITTEN — ${aN} of 9 chapters flown\\.$`).test(BaseScreen._laterLine()), `the base shows its card, not an act's end: „${BaseScreen._laterLine()}"`);
     {
       const c0 = initRenderer(sb);
-      BaseScreen._set({ news: { id: 'a2c2', t: 12 } });
+      BaseScreen._set({ news: { id: aLast, t: 12 } });
       const tx = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('|');
-      ok(tx.includes('COMPLETE') && tx.includes('LEARNING THE TRADE') && tx.includes('THE REST OF ACT II IS BEING WRITTEN') && !tx.includes('THE END OF ACT'), 'drawn: the stamp, and the rest being written — no act\'s end');
+      ok(tx.includes('COMPLETE') && tx.includes(Story.chapterById(aLast).title) && tx.includes('THE REST OF ACT II IS BEING WRITTEN') && !tx.includes('THE END OF ACT'), 'drawn: the stamp, and the rest being written — no act\'s end');
     }
     BaseScreen._act('newsClose');
     BaseScreen._set({ screen: 'dest' });
     const ctx = initRenderer(sb);
     const board = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('');
-    ok(BaseScreen._destRects().actDone && board.includes('ACT II · 2 OF 9') && board.includes('The rest of ACT II — being written'), 'and the board: ACT II · 2 OF 9, the rest being written');
+    ok(BaseScreen._destRects().actDone && board.includes(`ACT II · ${aN} OF 9`) && board.includes('The rest of ACT II — being written'), `and the board: ACT II · ${aN} OF 9, the rest being written`);
   }
 
   /* ── WHAT ACT I'S END SAYS COMES NEXT ── */
@@ -52300,7 +52301,88 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
   ok(/^ACT II · CHAPTER 1 — NEW FACES, from Harold, waits on the DISPATCH board\.$/.test(info.after ?? ''), `THE END OF ACT I names what comes: „${info.after}"`);
   ok(/info\?\.after \?\? 'ACT II — being written/.test(read('js/storyview.js')), 'drawn under it');
   ok(/const payLine = .*\(Story\.actOf\?\.\(ch\)\?\.n \?\? 1\) === 1\)/.test(G), 'Act I\'s pay is said on Act I\'s briefings only');
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.311), 'version 0.311');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.311), 'version 0.311');
+})();
+
+section('501. update312 (jj 7.12 06:05 — „załadowane, dalej"): ACT II · 3 FOUR HOUSES (Mei — three houses aboard or no launch; what each house does, and robots) and 4 STEEL IN EVERY HAND (Harold and a Phoenix inspector — a Jadeite pistol on the shelf, two hands armed or no launch, their people come aboard) —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, BaseScreen, CargoGrid, UI } = sb;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const act1 = Story.CHAPTERS.map(c => c.id);
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const man = (race, o = {}) => { const c = new sb.CrewMember({ isPlayer: true, race, name: `T${Math.floor(Math.random() * 1e6)}`, ...o }).serialise(); Base.addCrew(c); return c; };
+  const go = (story, ids) => quiet(() => Base.launch({ shipIndex: 0, crewIds: ids, mission: 'courier', story, hold: new CargoGrid(12, 12) }));
+
+  /* ── THE TWO CHAPTERS ── */
+  const [c3, c4] = ['a2c3', 'a2c4'].map(id => Story.chapterById(id));
+  ok(c3 && c4 && c3.n === 3 && c4.n === 4 && Story.actOf(c3).n === 2 && Story.actOf(c4).n === 2 && Story.ACT2_CHAPTERS.length === 4 && !Story.ACTS[1].complete, 'Act II: four chapters written of nine — not over yet');
+  ok(c3.giver === 'mei' && c3.houses === 3 && c4.giver === 'harold' && c4.armed === 2 && c4.boarders && c4.sidearmGift?.key === 'plasma_pistol' && c4.sidearmGift?.rarity === 'jadeite', 'FOUR HOUSES from Mei (three houses); STEEL IN EVERY HAND from Harold (two armed, their storm, a Jadeite pistol)');
+  ok(['TERRA', 'PEGASUS', 'AQUARIUS', 'PHOENIX', 'ROBOTS', 'THREE HOUSES'].every(k => c3.hints.some(h => h.startsWith(k + ' —'))) && ['SIDEARMS', 'THE KNIFE', 'THE PISTOL', 'THE RIFLE', 'RARITY', 'COMBAT', 'THEIR STORM'].every(k => c4.hints.some(h => h.startsWith(k + ' —'))), 'what is new in each, by the game\'s own names');
+  ok(/Cyborg/i.test(sb.CORP_PERK_TEXT.terra) && /cyborgs: a Terra hand powers the module they stand in, even with no reactor power/.test(c3.hints[0]) && /twice as fast/.test(c3.hints.join(' ')) && sb.CORP_DEFS.phoenix.xpBonus.weapons === 2, 'the words are the game\'s rules (CORP_PERK_TEXT, xpBonus)');
+  ok(/Six charges, three seconds to reload/.test(c4.hints.join(' ')) && sb.CREW_ARMS.plasma_pistol.ammo === 6 && sb.CREW_ARMS.plasma_pistol.reload === 3 && sb.CREW_ARMS.laser_rifle.reach === 1, '…and the sidearms\' (CREW_ARMS)');
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test([c3, c4].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
+  ok([c3, c4].every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })), 'every hint carries a picture: a house\'s glyph, a robot, the sidearm itself');
+  {
+    const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    ok(['house_terra', 'house_pegasus', 'house_aquarius', 'house_phoenix', 'robot', 'arm_laser_knife', 'arm_plasma_pistol', 'arm_laser_rifle'].every(k => quiet(() => StoryView.drawHintIcon(ctx, k, 20, 20, 14)) === true), 'and StoryView draws them');
+    const seen = [], kg = sb.Renderer.drawCorpGlyph, ki = sb.CrewArms.icon;
+    sb.Renderer.drawCorpGlyph = (c, rec, ...a) => { seen.push('glyph:' + rec.race); return true; };
+    sb.CrewArms.icon = (c, k, ...a) => { seen.push('arm:' + k); };
+    try { quiet(() => { StoryView.drawHintIcon(ctx, 'house_pegasus', 20, 20, 14); StoryView.drawHintIcon(ctx, 'arm_laser_rifle', 20, 20, 14); }); }
+    finally { sb.Renderer.drawCorpGlyph = kg; sb.CrewArms.icon = ki; }
+    ok(seen.join() === 'glyph:pegasus,arm:laser_rifle', `a house by its own glyph, a sidearm by its own picture (${seen.join()})`);
+  }
+
+  /* ── 3. THREE HOUSES OR NO LAUNCH ── */
+  {
+    quiet(() => fresh([...act1, 'a2c1', 'a2c2']));
+    ok(Story.next()?.id === 'a2c3', 'FOUR HOUSES next after LEARNING THE TRADE');
+    const a = quiet(() => man('terra')), b = quiet(() => man('terra')), c = quiet(() => man('pegasus'));
+    const r0 = go('a2c3', [a.id, b.id, c.id]);
+    ok(!r0.ok && /FOUR HOUSES flies with hands of 3 houses aboard — 2 picked \(Terra, Pegasus\)/.test(r0.message) && Base.crew().length >= 3, `two houses: refused, nothing left the base („${r0.message}")`);
+    ok(/nobody picked/.test(go('a2c3', []).message), 'nobody: refused');
+    quiet(() => { BaseScreen.open(); BaseScreen._act('story', 'a2c3'); BaseScreen._set({ picked: [a.id, b.id, c.id] }); });
+    ok(BaseScreen.briefingChecks().some(k => k.level === 'bad' && /FOUR HOUSES flies with hands of 3 houses/.test(k.text)), 'LOADOUT says so before LAUNCH does (a red line)');
+    const bot = quiet(() => { const r = sb.Robots.make('aquarius', 'operator', { serial: 7 }).serialise(); Base.addCrew(r); return r; });
+    const r1 = go('a2c3', [a.id, c.id, bot.id]);
+    ok(r1.ok && r1.story === 'a2c3', 'a robot counts for its maker: Terra, Pegasus and an Aquarius unit — away');
+    quiet(() => fresh([...act1, 'a2c1', 'a2c2']));
+    const d = quiet(() => man('terra')), e = quiet(() => man('pegasus')), f = quiet(() => man('phoenix'));
+    ok(go('a2c3', [d.id, e.id, f.id]).ok, 'three people of three houses — away');
+    quiet(() => fresh([...act1, 'a2c1', 'a2c2', 'a2c3']));
+    const g = quiet(() => man('terra')), h = quiet(() => man('terra'));
+    ok(go(null, [g.id, h.id]).ok, 'an ordinary contract does not ask');
+    ok(/const why = \(sch && !Story\.isDone\(sch\.id\)\) \? Base\.crewRefusal\?\.\(sch, picked\.map\(c => c\.id\)\) : null;/.test(read('js/basescreen.js')), 'LOADOUT says it before LAUNCH does');
+  }
+
+  /* ── 4. THE INSPECTOR'S CRATE, TWO HANDS ARMED ── */
+  {
+    quiet(() => { fresh([...act1, 'a2c1', 'a2c2', 'a2c3']); BaseScreen.open(); });
+    ok(Story.next()?.id === 'a2c4', 'STEEL IN EVERY HAND next');
+    const count = () => (Base.warehouseGrid().items ?? []).filter(i => i.defKey === 'arm_plasma_pistol_jadeite').length;
+    const n0 = count();
+    quiet(() => BaseScreen._act('story', 'a2c4'));
+    ok(count() === n0 + 1 && Story.gifted('a2c4') && BaseScreen._state().story === 'a2c4', 'picked: a Jadeite Plasma Pistol on the shelf');
+    quiet(() => BaseScreen._act('story', 'a2c4'));
+    ok(count() === n0 + 1, 'one, not two');
+    const a = quiet(() => man('phoenix')), b = quiet(() => man('terra'));
+    const r0 = go('a2c4', [a.id, b.id]);
+    ok(!r0.ok && /STEEL IN EVERY HAND flies with 2 hands armed at least — 0 now/.test(r0.message), `bare hands: refused („${r0.message}")`);
+    ok(quiet(() => Base.armCrew(a.id, 'arm_plasma_pistol_jadeite')).ok, 'the pistol into a hand');
+    ok(/1 now/.test(go('a2c4', [a.id, b.id]).message), 'one: refused');
+    const knife = (Base.warehouseGrid().items ?? []).find(i => sb.CrewArms.keyOfCrate(i.defKey));
+    if (!knife) quiet(() => { const g = Base.warehouseGrid(); g.autoPlace(new sb.CargoItem('arm_laser_knife')); Base.commitWarehouse(g); });
+    const k2 = (Base.warehouseGrid().items ?? []).find(i => sb.CrewArms.keyOfCrate(i.defKey));
+    ok(quiet(() => Base.armCrew(b.id, k2.defKey)).ok, 'a second one');
+    const r1 = go('a2c4', [a.id, b.id]);
+    ok(r1.ok && r1.story === 'a2c4', 'two hands armed — away');
+    ok(/if \(ch\.armed > 0\) \{\n      const n = men\.filter\(c => !c\.isRobot &&/.test(read('js/base.js')), 'a robot carries no sidearm, so it is never counted');
+  }
+
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.312), 'version 0.312');
 })();
 
 section('27. Engine boots and runs a frame');

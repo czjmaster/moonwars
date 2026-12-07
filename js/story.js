@@ -248,6 +248,47 @@ const Story = (() => {
         'THE APPRENTICE — the kid waits in the barracks and flies this contract. Any module worked teaches something.',
       ],
       done: 'The kid came back knowing something. That is how it starts — that is how it started for me.' },
+    /* FOUR HOUSES (update312): the contract flies with hands of three houses aboard or not at all (`houses`, Base.launch —
+       a robot counts for its maker). The hints are crew.js CORP_PERK_TEXT and CORP_DEFS.xpBonus (twice as fast), robots.js
+       (no lungs, no stomach, mended at the reactor, built-in skills). */
+    { id: 'a2c3', n: 3, title: 'FOUR HOUSES', giver: 'mei', mission: 'courier',
+      teaches: [], off: [], houses: 3,
+      line: 'Four houses run this moon. Take three of them out together.',
+      brief: 'Four houses run this moon, and every one of them eats at my counter. Aquarius grows what you eat and pipes the '
+           + 'water you drink. Terra digs the regolith and wires people to machines. Pegasus makes the air and keeps the lanes '
+           + 'talking. Phoenix keeps the peace — or says it does. A crew of one house knows one trick. Take three of them out '
+           + 'together this time, and watch what each of them is for.',
+      hints: [
+        'TERRA — cyborgs: a Terra hand powers the module they stand in, even with no reactor power, and has one box of health less. Engines learned twice as fast.',
+        'PEGASUS — vacuum-born: they do not breathe, so a breach or the void between two hulls does not choke them. Piloting learned twice as fast.',
+        'AQUARIUS — fireproof hide: no burns while putting a fire out. Shields and repair learned twice as fast.',
+        'PHOENIX — hard-wired for a fight: weapons, hand to hand and firefighting learned twice as fast.',
+        'ROBOTS — no lungs, no stomach: a robot breathes and eats nothing, mends at the reactor while it charges, and never learns.',
+        'THREE HOUSES — this contract flies with hands of three houses aboard, or not at all. A robot counts for its maker.',
+      ],
+      done: 'Now you know what each of them is for. Most crews never find out — they hire whoever is cheapest at the bar.' },
+    /* STEEL IN EVERY HAND (update312; the plan's „STEEL AND SUITS" — the game has no suits to put on, so the steel only): a
+       Phoenix inspector's crate, a Jadeite plasma pistol on the shelf when the chapter is picked (`sidearmGift`, basescreen
+       `_storySidearm`, Base.giftSidearm, once a save); the contract flies with two hands armed at least (`armed`, Base.launch);
+       their people cross to our lock as in Act I's chapter 5 (`boarders`, game.js `_storyBoarders`). The hints: crewarms.js
+       CREW_ARMS (the knife ×1.5 and faster, the pistol's room and six charges, the rifle's door), CREW_RARITY, `perLvl`. */
+    { id: 'a2c4', n: 4, title: 'STEEL IN EVERY HAND', giver: 'harold', mission: 'courier',
+      teaches: [], off: [], armed: 2, boarders: true, sidearmGift: { key: 'plasma_pistol', rarity: 'jadeite' },
+      line: 'A Phoenix licence, a pistol — and their people will come aboard.',
+      brief: 'A Phoenix inspector came through my gate this morning with a licence in your name and a crate to go with it: a '
+           + 'pistol, Jadeite, the green metal. Phoenix sells steel to anybody who signs for it; signing is the easy part. This '
+           + 'run their people will come over the lock, and fists will not be enough. Put steel in two hands at least before '
+           + 'you leave — and bring every one of those hands home.',
+      hints: [
+        'SIDEARMS — in LOADOUT drag a knife, a pistol or a rifle off the shelf onto a hand. Double-click it on them to take it off.',
+        'THE KNIFE — in a brawl it hits half as hard again as a fist, and faster.',
+        'THE PISTOL — shoots across the room they stand in, not through a door. Six charges, three seconds to reload.',
+        'THE RIFLE — the only one that reaches the next room, through an open door. Hard, and slow.',
+        'RARITY — Metal, Jadeite, Silver, Gold, Helium: the better the metal, the harder it hits. Helium adds a trick of its own.',
+        'COMBAT — every square of COMBAT adds to a pistol\'s or a rifle\'s shot. A hand who has brawled shoots harder.',
+        'THEIR STORM — this run their people cross to our airlock. Meet them with steel.',
+      ],
+      done: 'Every hand home, and the licence clean. Phoenix will be sorry — they hoped to sell you a funeral.' },
   ];
 
   /* THE ACTS (update311): which chapters are whose, and whether an act is written to its end. Act I is; its last chapter
@@ -417,6 +458,10 @@ const Story = (() => {
   /* Act II's are about people (update311): a face, a skill's squares, a coin (StoryView.drawHintIcon) */
   Object.assign(HINT_ICON, { 'THE CRATER': 'crew', 'THE FEE': 'cc', 'HOUSES': 'crew', 'RANK': 'squares', 'THE CREW': 'crew',
                              'SKILLS': 'squares', 'THE SQUARES': 'squares', 'WHERE THEY STAND': 'crew', '3/3': 'squares', 'THE APPRENTICE': 'crew' });
+  /* …the houses by their glyphs, a robot, the sidearms by their own pictures (update312) */
+  Object.assign(HINT_ICON, { 'TERRA': 'house_terra', 'PEGASUS': 'house_pegasus', 'AQUARIUS': 'house_aquarius', 'PHOENIX': 'house_phoenix',
+                             'ROBOTS': 'robot', 'THREE HOUSES': 'crew', 'SIDEARMS': 'arm_plasma_pistol', 'THE KNIFE': 'arm_laser_knife',
+                             'THE PISTOL': 'arm_plasma_pistol', 'THE RIFLE': 'arm_laser_rifle', 'RARITY': 'squares', 'COMBAT': 'arm_laser_knife' });
   /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */

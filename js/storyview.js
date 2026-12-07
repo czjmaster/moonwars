@@ -187,7 +187,9 @@ const StoryView = (() => {
 
   /** A HINT'S ICON (update305; 308: not only modules). A module → its system icon; a hopper or a cat → its own sprite, the one
    *  that runs in the ducts; food → a ration from the hold. Returns true when something was drawn. */
-  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1 };   // + Act II's people (update311)
+  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1,   // + Act II's people (update311)
+                           house_terra: 1, house_pegasus: 1, house_aquarius: 1, house_phoenix: 1, robot: 1,          // update312
+                           arm_laser_knife: 1, arm_plasma_pistol: 1, arm_laser_rifle: 1 };
   /* THE ACT A CHAPTER IS OF (update311): Story's word for it, Act I where there is no Story */
   function _actRoman(ch) { return (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.roman ?? 'I') : 'I'; }
   function _kick(ch) { return (typeof Story !== 'undefined' && Story.kick) ? Story.kick(ch) : `ACT I · CHAPTER ${ch?.n ?? ''}`; }
@@ -210,6 +212,27 @@ const StoryView = (() => {
           ctx.fillStyle = i < 2 ? col : 'rgba(255,210,122,0.18)'; ctx.fillRect(x0 + i * (q + gap), y0, q, q);
           ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x0 + i * (q + gap) + 0.5, y0 + 0.5, q - 1, q - 1);
         }
+        return true;
+      }
+      /* THE HOUSES, A ROBOT, THE SIDEARMS (update312): the corporation's own glyph (Renderer.drawCorpGlyph), a robot's
+         head, the weapon's own picture (CrewArms.icon) */
+      if (key.startsWith('house_') && typeof Renderer !== 'undefined' && Renderer.drawCorpGlyph) {
+        const sz = Math.round(s * 1.35);
+        return Renderer.drawCorpGlyph(ctx, { race: key.slice(6) }, Math.round(cx - sz / 2), Math.round(cy - sz / 2), sz);
+      }
+      if (key === 'robot') {
+        const w = Math.round(s * 1.1), h = Math.round(s * 0.9), x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2 + 1);
+        ctx.fillStyle = '#8a96a8'; ctx.fillRect(cx - 1, y0 - 4, 2, 4); ctx.fillRect(cx - 2, y0 - 5, 4, 2);
+        ctx.fillStyle = '#5a6476'; ctx.fillRect(x0, y0, w, h);
+        ctx.strokeStyle = '#c8d4e4'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+        ctx.fillStyle = '#5ff3ff'; ctx.fillRect(x0 + Math.round(w * 0.2), y0 + Math.round(h * 0.3), 3, 3); ctx.fillRect(x0 + w - Math.round(w * 0.2) - 3, y0 + Math.round(h * 0.3), 3, 3);
+        ctx.fillStyle = '#2a303c'; ctx.fillRect(x0 + Math.round(w * 0.25), y0 + h - 4, w - Math.round(w * 0.5), 2);
+        return true;
+      }
+      if (key.startsWith('arm_') && typeof CrewArms !== 'undefined' && CrewArms.icon && CrewArms.def?.(key.slice(4))) {
+        const k = key.slice(4), w = s * 2.4, h = s * 1.3;
+        ctx.imageSmoothingEnabled = false;
+        CrewArms.icon(ctx, k, cx, cy, CrewArms.iconScale ? CrewArms.iconScale(k, w, h) : 2, { w, h }, 'metal');
         return true;
       }
       if (key === 'cc') {

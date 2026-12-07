@@ -1098,6 +1098,18 @@ const Base = (() => {
 
   /* MARCUS'S APPRENTICE (update311, Act II chapter 2 LEARNING THE TRADE): a green hand off Terra's ore docks — not one
      square on his sheet — into the barracks, free. The chapter gives him once (basescreen `_storyApprentice`). */
+  /* THE PHOENIX INSPECTOR'S CRATE (update312, Act II chapter 4 STEEL IN EVERY HAND `sidearmGift`): a sidearm of that
+     metal onto the warehouse shelf, free. Once a save (basescreen `_storySidearm`, Story.noteGift). */
+  function giftSidearm(key = 'plasma_pistol', rarity = 'metal') {
+    if (typeof CrewArms === 'undefined' || typeof CargoItem === 'undefined') return { ok: false, message: '' };
+    const crate = CrewArms.crateKey(key, rarity);
+    if (!crate || !CARGO_ITEMS[crate]) return { ok: false, message: 'No such sidearm.' };
+    const g = warehouseGrid();
+    if (!g || !g.autoPlace(new CargoItem(crate))) return { ok: false, message: 'Harold: \u201CNo room on your shelf for the inspector\u2019s crate — clear a space, then pick the chapter again.\u201D' };
+    commitWarehouse(g);
+    return { ok: true, crate, label: CrewArms.labelOf ? CrewArms.labelOf(key, rarity) : CARGO_ITEMS[crate].label, message: `${CARGO_ITEMS[crate].label} on the shelf.` };
+  }
+
   function giftApprentice() {
     const b = get();
     if (typeof CrewMember === 'undefined') return { ok: false, message: '' };
@@ -1912,6 +1924,23 @@ const Base = (() => {
     return null;
   }
 
+  /** Why a chapter will not fly with these men (update312): null when it will. */
+  function crewRefusal(ch, crewIds = []) {
+    if (!ch) return null;
+    const men = (crewIds ?? []).map(id => (get().barracks ?? []).find(x => x.id === id)).filter(c => c && !c.isPet);
+    if (ch.houses > 0) {
+      const houses = new Set(men.map(c => c.race).filter(r => typeof CORP_DEFS !== 'undefined' && CORP_DEFS[r] && !CORP_DEFS[r].pet));
+      if (houses.size < ch.houses)
+        return `${ch.title} flies with hands of ${ch.houses} houses aboard — ${houses.size ? `${houses.size} picked (${[...houses].map(h => CORP_DEFS[h].label).join(', ')})` : 'nobody picked'}. Sign on more at a bar, or in the BARRACKS.`;
+    }
+    if (ch.armed > 0) {
+      const n = men.filter(c => !c.isRobot && typeof CrewArms !== 'undefined' && CrewArms.def(c.sidearm)).length;
+      if (n < ch.armed)
+        return `${ch.title} flies with ${ch.armed} hands armed at least — ${n} now. In LOADOUT drag a sidearm off the shelf onto a hand.`;
+    }
+    return null;
+  }
+
   function launch({ shipIndex = 0, crewIds = [], commanderId = null, petId = null,
                     posts = null,
                     fuel = 0, missiles = 0,
@@ -1936,6 +1965,10 @@ const Base = (() => {
       const ch = (story && typeof Story !== 'undefined') ? Story.chapterById(story) : null;
       if (ch?.needsCarrier && !Story.isDone(ch.id) && !(typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[entry.key]?.carrier))
         return { ok: false, message: `CHAPTER ${ch.n} flies a carrier — pick her in the HANGAR.` };
+      /* ACT II'S CHAPTERS WITH A CREW TO PICK (update312): who flies is the lesson — three houses (FOUR HOUSES), two hands
+         armed (STEEL IN EVERY HAND). Read off the men picked, before anything has left the base. */
+      const why = (ch && !Story.isDone(ch.id)) ? crewRefusal(ch, crewIds) : null;
+      if (why) return { ok: false, message: why };
     }
 
     /* THE HOLD IS ALREADY PACKED — those items physically left the shelf
@@ -2245,6 +2278,7 @@ const Base = (() => {
     giveHeliumGift, HELIUM_GIFT,                    // update181
     giveStarterCaptain,                             // update278
     giftApprentice,                                 // update311
+    giftSidearm, crewRefusal,                       // update312
     CHAIR_HELD,                                     // update310
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,
