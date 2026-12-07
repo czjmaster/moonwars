@@ -51791,7 +51791,7 @@ section('494. update305 (jj 6.12 22:41 — „info o akcie, tekst za szybko znik
   texts.length = 0; calls.length = 0;
   StoryView.drawOpening(ctx, ch, O.HOLD + O.OUT + 0.5, 1280, 720);
   ok(!texts.includes('S:ACT I'), 'and gone with the title');
-  ok(/ctx\.font = `46px \$\{ORB\}`;/.test(read('js/storyview.js')), 'the name itself bigger (46 px)');
+  ok(/ctx\.font = `4[68]px \$\{(ORB|SERIF)\}`;/.test(read('js/storyview.js')), 'the name itself bigger (46 px; 48 px in a serif since update307)');
   /* the module cards, longer, with the icon */
   ok(ModuleTips.CARD.LIFE >= 18, `a card stays ${ModuleTips.CARD.LIFE} s`);
   ok(/Renderer\.drawSystemIcon\(ctx, _cur\.type,/.test(read('js/moduletips.js')), 'with the module\'s own icon before its name');
@@ -51888,7 +51888,37 @@ section('495. update306 (jj 6.12 23:16 — „zrób po 2 na każdą gałąź, al
   /* Phoenix's duct */
   ok(/duct_front/.test(read('tools/phoenix_v303/from_terra.py')) && !/art\/duct_front_phoenix\.png'\)\)\n/.test(read('tools/phoenix_v303/cut.py').replace(/^#.*$/mg, '')), 'Phoenix\'s duct front: Terra\'s grille in her colours over jj\'s duct (from_terra.py), no longer cut from the GPT room');
   ok(require('fs').statSync(require('path').join(__dirname, '..', 'art/duct_front_phoenix.png')).size < 30000, 'the new grille, not the old cut');
-  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.306), 'version 0.306');
+  ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.306), 'version 0.306');
+})();
+
+section('496. update307 (jj 7.12 00:10 — „animacje coś w stylu jak miał Dune 1"): the chapter title over a dawn on the Moon — night sky to a warm glow, the Sun out from behind the limb, the grey ground with its craters, the camera rising — the act and the name in a tall serif, 6.2 s —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { StoryView, Story } = sb;
+  const O = StoryView.OPEN;
+  ok(O.HOLD >= 6, `held ${O.HOLD} s`);
+  const calls = [], texts = [];
+  const grad = () => ({ addColorStop() {} });
+  const ctx = new Proxy({ measureText: (t) => ({ width: String(t).length * 9 }), fillText: (t) => texts.push(String(t)), strokeText: (t) => texts.push('S:' + t),
+      createLinearGradient: () => { calls.push('lin'); return grad(); }, createRadialGradient: (...a) => { calls.push(['rad', ...a]); return grad(); },
+      arc: (...a) => calls.push(['arc', ...a]), ellipse: () => calls.push('crater') },
+    { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const ch = Story.chapterById('ch3');
+  StoryView.drawOpening(ctx, ch, 1.0, 1280, 720);
+  const sun1 = calls.find(c => Array.isArray(c) && c[0] === 'rad');
+  calls.length = 0;
+  StoryView.drawOpening(ctx, ch, 4.5, 1280, 720);
+  const sun2 = calls.find(c => Array.isArray(c) && c[0] === 'rad');
+  ok(sun1 && sun2 && sun2[2] < sun1[2], `the Sun climbs (${sun1?.[2]?.toFixed(0)} → ${sun2?.[2]?.toFixed(0)})`);
+  ok(calls.filter(c => c === 'crater').length >= 6 && calls.some(c => Array.isArray(c) && c[0] === 'arc' && c[3] > 2000), 'the ground: a great curve, its craters');
+  ok(calls.filter(c => c === 'lin').length >= 3, 'the sky, the flare and the ground in gradients');
+  ok(texts.includes('S:ACT I') && texts.join('').includes('CHAPTER 3') && !texts.includes('ACT I · CHAPTER 3'), 'ACT I above, CHAPTER 3 under it');
+  ok(/ctx\.font = `48px \$\{SERIF\}`;/.test(read('js/storyview.js')) && /const SERIF = 'Georgia/.test(read('js/storyview.js')), 'the name in a tall serif');
+  calls.length = 0;
+  StoryView.drawOpening(ctx, ch, O.HOLD + O.OUT + 0.6, 1280, 720);
+  ok(!calls.some(c => Array.isArray(c) && c[0] === 'rad'), 'and the dawn goes with the title');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.307), 'version 0.307');
 })();
 
 section('27. Engine boots and runs a frame');

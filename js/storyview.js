@@ -22,7 +22,11 @@ const StoryView = (() => {
   /** The chapter's title before its briefing: when each part comes, and when the card takes over. */
   /* update305 (jj 6.12: „info o akcie — tekst za szybko znika… przydałaby się jakaś duża animacja"): 5.2 s (was 2.9), and behind
      the name the act itself — ACT I, huge, settling out of the dark with a sweep of light. */
-  const OPEN = { VEIL: 0.4, BARS: 0.45, KICK: 0.35, TITLE: 1.0, SET: 1.2, RULE: 1.6, LINE: 2.1, HOLD: 5.2, OUT: 0.45, BAR_H: 72, BIG: 0.15 };
+  /* update307 (jj 7.12: „animacje coś w stylu jak miał Dune 1"): a scene, not a veil — the slow dawn over the Moon's limb of
+     Cryo's Dune (1992): a sky going from night to a warm glow, the Sun climbing out from behind the horizon, the camera drifting,
+     and the act and the name in a tall serif, fading in through the light. 6.2 s. */
+  const OPEN = { VEIL: 0.6, BARS: 0.45, KICK: 0.35, TITLE: 1.2, SET: 1.4, RULE: 1.9, LINE: 2.4, HOLD: 6.2, OUT: 0.5, BAR_H: 72, BIG: 0.1 };
+  const SERIF = 'Georgia, "Times New Roman", serif';
   /** The last beacon: how long it plays before the window opens by itself, and when a click may cut it. */
   const SCENE = { LEN: 8.0, SKIP: 0.6, HUD: 1.0, BEAM: 2.4, STONE: 3.0, CAPTION: 4.4, HINT: 5.2 };
   /** A chapter closed: the panel, the stamp's fall, the giver's words. */
@@ -86,6 +90,65 @@ const StoryView = (() => {
     }
   }
 
+  /** THE DAWN (update307 — jj 7.12: „coś w stylu jak miał Dune 1"). The slow sunrise of Cryo's Dune, on the Moon: the sky from
+   *  night to a warm band at the horizon, the Sun climbing out from behind the limb with a long flare along it, the grey curve of
+   *  the ground with its craters lit from the edge, and the whole picture drifting down a little as if the camera rose.
+   *  `g`: the title's own fade, so the scene leaves with it. */
+  function dawn(ctx, W, H, t, g, O = OPEN) {
+    const k = ease(t / (O.HOLD * 0.9));                  // how far the dawn has come
+    const drift = 14 * (1 - ease(t / O.HOLD));           // the camera rising
+    const hy = Math.round(H * 0.74 + drift);             // the horizon
+    ctx.save();
+    ctx.globalAlpha = g * ease(t / O.VEIL);
+    /* the sky */
+    const sky = ctx.createLinearGradient?.(0, 0, 0, hy);
+    if (sky) {
+      sky.addColorStop(0, '#03040a');
+      sky.addColorStop(0.55, k > 0 ? `rgb(${Math.round(8 + 18 * k)},${Math.round(8 + 10 * k)},${Math.round(22 + 16 * k)})` : '#080816');
+      sky.addColorStop(0.85, `rgb(${Math.round(20 + 70 * k)},${Math.round(14 + 30 * k)},${Math.round(34 + 12 * k)})`);
+      sky.addColorStop(1, `rgb(${Math.round(40 + 150 * k)},${Math.round(22 + 80 * k)},${Math.round(30 + 20 * k)})`);
+      ctx.fillStyle = sky;
+    } else ctx.fillStyle = '#05060d';
+    ctx.fillRect(0, 0, W, hy + 2);
+    /* the stars fade as the light comes */
+    ctx.save(); ctx.globalAlpha *= 1 - 0.75 * k; stars(ctx, W, hy, t, 53, 120, 3); ctx.restore();
+    /* the Sun, out from behind the limb, a little right of the middle */
+    const sx = W * 0.62, sy = hy + 26 - 64 * k;
+    const glow = ctx.createRadialGradient?.(sx, sy, 0, sx, sy, 260);
+    if (glow) {
+      glow.addColorStop(0, `rgba(255,236,190,${(0.95 * k).toFixed(3)})`);
+      glow.addColorStop(0.12, `rgba(255,196,120,${(0.55 * k).toFixed(3)})`);
+      glow.addColorStop(0.45, `rgba(200,110,60,${(0.18 * k).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(120,60,40,0)');
+      ctx.fillStyle = glow; ctx.fillRect(sx - 260, sy - 260, 520, 520);
+    }
+    ctx.fillStyle = `rgba(255,248,225,${(0.95 * k).toFixed(3)})`;
+    ctx.beginPath?.(); ctx.arc?.(sx, sy, 9, 0, Math.PI * 2); ctx.fill?.();
+    /* the flare along the horizon */
+    const fl = ctx.createLinearGradient?.(0, 0, W, 0);
+    if (fl) {
+      fl.addColorStop(0, 'rgba(255,200,140,0)'); fl.addColorStop(sx / W, `rgba(255,214,160,${(0.55 * k).toFixed(3)})`); fl.addColorStop(1, 'rgba(255,200,140,0)');
+      ctx.fillStyle = fl; ctx.fillRect(0, hy - 2, W, 3);
+    }
+    /* the ground: a great curve of grey, its edge lit, its craters long-shadowed */
+    const R = 2600, gcx = W / 2, gcy = hy + R;
+    ctx.fillStyle = '#05060b'; ctx.fillRect(0, hy, W, H - hy);      /* under the curve's ends: the dark side of the ground */
+    ctx.beginPath?.(); ctx.arc?.(gcx, gcy, R, 0, Math.PI * 2);
+    const gr = ctx.createLinearGradient?.(0, hy, 0, H);
+    if (gr) { gr.addColorStop(0, `rgb(${Math.round(70 + 60 * k)},${Math.round(62 + 40 * k)},${Math.round(62 + 22 * k)})`); gr.addColorStop(0.08, '#2a2a30'); gr.addColorStop(1, '#0b0b10'); ctx.fillStyle = gr; }
+    else ctx.fillStyle = '#1a1a20';
+    ctx.fill?.();
+    const r = _rng(907);
+    for (let i = 0; i < 9; i++) {
+      const cx = r() * W, cy2 = hy + 18 + Math.pow(r(), 1.4) * (H - hy - 20), rw = 18 + r() * 70, rh = rw * (0.14 + 0.1 * (cy2 - hy) / (H - hy));
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath?.(); ctx.ellipse?.(cx, cy2, rw, rh, 0, 0, Math.PI * 2); ctx.fill?.();
+      ctx.strokeStyle = `rgba(255,200,150,${(0.22 * k).toFixed(3)})`; ctx.lineWidth = 1;
+      ctx.beginPath?.(); ctx.ellipse?.(cx, cy2, rw, rh, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke?.();
+    }
+    ctx.restore();
+  }
+
   /** The face of whoever hands a chapter over (Story.GIVERS → the keeper of that building → a portrait). */
   function giverFace(giverKey) {
     try {
@@ -124,36 +187,30 @@ const StoryView = (() => {
     /* the group fades out as the card comes */
     const g = 1 - ease((t - (O.HOLD - 0.35)) / 0.45);
     const cy = Math.round(H / 2 - 10);
-    /* THE ACT, BIG (update305): ACT I behind everything, from 130% down to its size, a faint outline that a light runs across */
+    /* THE DAWN (update307, Dune 1): the scene under everything while the title is up */
+    if (g > 0) { dawn(ctx, W, H, t, g, O); bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4))); }
+    /* THE ACT in a tall serif, above the name, out of the light */
     if (g > 0) {
-      stars(ctx, W, H, t, 53, 110, 14);
-      const bk = ease((t - O.BIG) / 1.6), sc = 1.3 - 0.3 * bk;
+      const bk = ease((t - O.BIG) / 2.0);
       ctx.save();
-      ctx.globalAlpha = g * 0.22 * bk;
-      ctx.translate(W / 2, cy - 8); ctx.scale(sc, sc);
-      ctx.font = `150px ${ORB}`; ctx.textAlign = 'center';
-      ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeText?.('ACT I', 0, 52);
-      ctx.fillStyle = 'rgba(255,210,122,0.25)'; ctx.fillText('ACT I', 0, 52);
+      ctx.globalAlpha = g * 0.85 * bk;
+      ctx.font = `64px ${SERIF}`; ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(255,190,110,0.9)'; ctx.shadowBlur = 18 * bk;
+      ctx.strokeStyle = 'rgba(255,214,150,0.9)'; ctx.lineWidth = 1.2; ctx.strokeText?.('ACT I', W / 2, cy - 92 + 10 * (1 - bk));
+      ctx.fillStyle = 'rgba(255,226,170,0.18)'; ctx.fillText('ACT I', W / 2, cy - 92 + 10 * (1 - bk));
       ctx.restore();
-      /* a beam of light across, once */
-      const sw = (t - 0.6) / 1.4;
-      if (sw > 0 && sw < 1) {
-        const bx = -200 + sw * (W + 400);
-        const gr = ctx.createLinearGradient?.(bx - 160, 0, bx + 160, 0);
-        if (gr) { gr.addColorStop(0, 'rgba(255,230,170,0)'); gr.addColorStop(0.5, `rgba(255,230,170,${(0.16 * g).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,230,170,0)'); ctx.fillStyle = gr; ctx.fillRect(bx - 160, O.BAR_H, 320, H - 2 * O.BAR_H); }
-      }
     }
     if (g > 0) {
       ctx.globalAlpha = g;
       ctx.textAlign = 'center';
       /* ACT I · CHAPTER N, typed */
-      const kick = `ACT I · CHAPTER ${ch.n}`;
+      const kick = `CHAPTER ${ch.n}`;            /* the act stands above it, big (update307) */
       const nk = Math.max(0, Math.min(kick.length, Math.floor((t - O.KICK) / 0.035)));
       ctx.fillStyle = GOLD; ctx.font = `11px ${MONO}`;
       if (nk > 0) spaced(ctx, kick.slice(0, nk), W / 2, cy - 46, 3);
       /* the name, drawn together */
       const a = ease((t - O.TITLE) / 0.6), set = ease((t - O.TITLE) / O.SET);
-      ctx.font = `46px ${ORB}`;
+      ctx.font = `48px ${SERIF}`;
       let T = { w: 0, xs: [] };
       if (a > 0) {
         ctx.globalAlpha = g * a;

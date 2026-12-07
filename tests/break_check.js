@@ -20500,11 +20500,11 @@ const BREAKS = [
   { name: "#304 the card over the crew list", file: F('moduletips.js'),
     from: "  const CARD = { W: 360, H: 104, X: 460, Y: 60,", to: "  const CARD = { W: 360, H: 104, X: 16, Y: 78," },
   { name: "#305 the title as short as before", file: F('storyview.js'),
-    from: "HOLD: 5.2, OUT: 0.45", to: "HOLD: 2.9, OUT: 0.45" },
+    from: "HOLD: 6.2, OUT: 0.5", to: "HOLD: 2.9, OUT: 0.5" },
   { name: "#305 no ACT I behind the name", file: F('storyview.js'),
-    from: "ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeText?.('ACT I', 0, 52);\n      ctx.fillStyle = 'rgba(255,210,122,0.25)'; ctx.fillText('ACT I', 0, 52);", to: "" },
+    from: "ctx.strokeText?.('ACT I', W / 2, cy - 92 + 10 * (1 - bk));", to: "" },
   { name: "#305 no sweep of light", file: F('storyview.js'),
-    from: "      if (sw > 0 && sw < 1) {", to: "      if (false) {" },
+    from: "    if (g > 0) { dawn(ctx, W, H, t, g, O); bars(", to: "    if (false) { dawn(ctx, W, H, t, g, O); bars(" },
   { name: "#305 the module card as short as before", file: F('moduletips.js'),
     from: "LIFE: 18, GAP: 5", to: "LIFE: 11, GAP: 5" },
   { name: "#305 no icon on the module card", file: F('moduletips.js'),
@@ -20539,6 +20539,12 @@ const BREAKS = [
     from: "return C.fromCrewSpec(cap, n.key) ? 'crew' : 'on';", to: "return 'on';" },
   { name: "#306 the dossier hides the tree", file: F('renderer.js'),
     from: "      line(`[T] THE CAPTAIN'S PATH — ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS} specialties`, '#ffd27a');\n", to: "" },
+  { name: "#307 the title as short as update305's", file: F('storyview.js'),
+    from: "HOLD: 6.2, OUT: 0.5", to: "HOLD: 5.2, OUT: 0.5" },
+  { name: "#307 no Sun over the limb", file: F('storyview.js'),
+    from: "    const sx = W * 0.62, sy = hy + 26 - 64 * k;", to: "    const sx = -999, sy = -999;" },
+  { name: "#307 the name in Orbitron again", file: F('storyview.js'),
+    from: "      ctx.font = `48px ${SERIF}`;", to: "      ctx.font = `48px ${ORB}`;" },
 ];
 /* ── WHAT EACH REVERT COSTS, AND WHY (update72) ──────────────
  *
