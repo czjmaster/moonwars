@@ -50928,7 +50928,7 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     quiet(() => fresh());
     let said = heard(() => T._startContract(launchCh('ch1')));
     ok(Save.getRun().story === 'ch1' && T._runStory === 'ch1' && T._storyCard?.ch?.id === 'ch1', 'the run carries the chapter; the map opens on its briefing');
-    ok(said.some(m => /^CH\.1 · FIRST RUN — 1 sector\. Good hunting\./.test(m)), 'and says its name');
+    ok(said.some(m => /^ACT I · CHAPTER 1 · FIRST RUN — 1 sector\. Good hunting\./.test(m)), 'and says its name (update311: with its act)');
     let box = null;
     const tx = captureText(ctx, () => { box = T._drawStoryCard(ctx, { ch: T._storyCard.ch, t: 99 }); }).map(o => o.t);   // past its title (update302)
     ok(box && tx.includes('FIRST RUN') && tx.includes('ACT I · CHAPTER 1') && tx.includes('Marcus') && tx.includes('NEW IN THIS CHAPTER') && tx.includes('click to begin'), 'the briefing: chapter, Marcus, what is new');
@@ -50944,7 +50944,7 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     Input.mouse.leftPressed = false;
     ok(T._storyCard === null, 'a click and it is put away');
     said = heard(() => T._homeAgain({ banked: 10 }));
-    ok(Story.isDone('ch1') && said.some(m => /^CHAPTER 1 · FIRST RUN — done\. Marcus: “.+” Next on the DISPATCH board: A CAT FOR THE DUCTS\./.test(m)), 'won: closed, Marcus says so, the next one is named');
+    ok(Story.isDone('ch1') && said.some(m => /^ACT I · CHAPTER 1 · FIRST RUN — done\. Marcus: “.+” Next on the DISPATCH board: A CAT FOR THE DUCTS\./.test(m)), 'won: closed, Marcus says so, the next one is named');
     ok(T._runStory === null, 'and the run lets it go');
     quiet(() => { const done = Story.doneIds(); fresh(done); T._startContract(launchCh('ch2')); });
     heard(() => T._homeAgain({ defeat: true }));
@@ -51158,7 +51158,7 @@ section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): T
     const got = Base.deliverJobs(port, T.playerShip, 1);
     ok(got.length === 1 && got[0].ok && Save.getRun().jobs.find(j => j.story === 'ch4').state === 'delivered', 'a trade port signs for it');
     said = heard(() => T._homeAgain({ banked: 0 }));
-    ok(Story.isDone('ch4') && said.some(m => /^CHAPTER 4 · THE PORT — done\. Harold: “Signed for/.test(m)) && Base.jobsOpen(), 'delivered and won: closed — and the jobs office is open');
+    ok(Story.isDone('ch4') && said.some(m => /^ACT I · CHAPTER 4 · THE PORT — done\. Harold: “Signed for/.test(m)) && Base.jobsOpen(), 'delivered and won: closed — and the jobs office is open');
     ok(/r\.job\.story \? `Job failed — \$\{r\.job\.client\}: \$\{r\.job\.why\}\. No fine; the chapter waits\.`/.test(read('js/game.js')), 'a chapter\'s job that fails costs nothing and says so');
   }
 
@@ -51454,7 +51454,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     ok(Base.commanders().length === 1 && Base.commanders()[0].starter && !Story.captainHeld(), `the act flown without a captain — and at its end he waits in the mess (${Base.commanders()[0]?.name})`);
     ok(green.join() === 'ch1', `green hands only the first time — then the veterans (${green.join()})`);
     ok(carrier === 'enemy_geb' && robots.length === 1, `chapter 8 on Terra's Geb, with her robot aboard (${carrier}, ${robots.join()})`);
-    ok(Story.next() === null && Base.warehouseGrid().items.some(it => it.defKey === 'lunar_crystal'), 'and at the end: no chapter left, the stone on the shelf');
+    ok(Story.next()?.id === 'a2c1' && Base.warehouseGrid().items.some(it => it.defKey === 'lunar_crystal'), 'and at the end: Act I done (ACT II\'s first chapter next, update311), the stone on the shelf');
   }
 
   /* THE GREEN HANDS COME HOME AS VETERANS */
@@ -51550,7 +51550,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     ok(BaseScreen._news()?.id === 'ch3', 'the base opens on it');
     BaseScreen._set({ news: { id: 'ch3', t: 4 } });
     const tx = joined(() => BaseScreen.draw(ctx));
-    ok(tx.includes('COMPLETE') && tx.includes('FIRE AND AIR') && tx.includes(Story.chapterById('ch3').done.slice(0, 20)) && /NEXT ON THE DISPATCH BOARD — CHAPTER 4 · THE PORT, from Harold/.test(tx),
+    ok(tx.includes('COMPLETE') && tx.includes('FIRE AND AIR') && tx.includes(Story.chapterById('ch3').done.slice(0, 20)) && /NEXT ON THE DISPATCH BOARD — ACT I · CHAPTER 4 · THE PORT, from Harold/.test(tx),
        'the stamp, Marcus\'s words, the next one');
     ok(BaseScreen._zonesFor('newsClose').length >= 1 && BaseScreen._zonesFor('story').length === 0 && BaseScreen._zonesFor('building').length === 0, 'over everything: only its own button answers');
     BaseScreen._set({ news: { id: 'ch3', t: 0.3 } });
@@ -51580,8 +51580,9 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     BaseScreen._act('newsClose');
     BaseScreen._set({ screen: 'dest' });
     const board = joined(() => BaseScreen.draw(ctx));
-    ok(BaseScreen._destRects().actDone && !BaseScreen._destRects().story && board.includes('ACT I · COMPLETE') && /ACT II — being written/.test(board), 'the board after it: ACT I · COMPLETE, Act II to come');
-    ok(BaseScreen._zonesFor('story').length === 0, 'read, not clicked');
+    /* update311: Act II has begun — its first chapter is on the board where the strip stood */
+    ok(!BaseScreen._destRects().actDone && BaseScreen._destRects().story?.id === 'a2c1' && board.includes('ACT II · from Harold') && board.includes('NEW FACES'), 'the board after it: ACT II\'s first chapter, from Harold');
+    ok(BaseScreen._zonesFor('story').length === 1, 'picked like any chapter');
   }
 
   /* THE STORY'S NEWS, BY ITSELF */
@@ -52183,7 +52184,123 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
   /* ── THE OLD PROMOTION SCREEN IS GONE ── */
   ok(!/function _promoRects\(/.test(G) && /STATE = 'promo';\n    _openTree\(cap\);/.test(G), 'a level up opens THE CAPTAIN\'S PATH (the four rows of the old screen are gone)');
   ok(/PROMOTION — \$\{cap\.name\}/.test(G), 'with the promotion said over it');
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.310), 'version 0.310');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.310), 'version 0.310');
+})();
+
+section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II — THE CREW begins: the acts in Story (ACT II · CHAPTER n everywhere), 1 NEW FACES (Harold — a hand signed on at a port\'s bar, the first fee his), 2 LEARNING THE TRADE (Marcus — his apprentice off the ore docks, a square learned); the act not over till its ninth —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, BaseScreen, CargoGrid, UI } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const act1 = Story.CHAPTERS.map(c => c.id);
+  const launch = (story) => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), mission: 'courier', story, hold: new CargoGrid(12, 12) });
+
+  /* ── THE ACTS ── */
+  const [a1, a2] = ['a2c1', 'a2c2'].map(id => Story.chapterById(id));
+  ok(Story.ACTS.length === 2 && Story.ACTS[0].complete && !Story.ACTS[1].complete && Story.ACTS[1].of === 9, 'two acts: Act I written to its end, Act II begun (of nine)');
+  ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
+  ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 4', 'named with their act: ACT II · CHAPTER 1');
+  ok(Story.endsAct(Story.chapterById('ch9')) && !Story.endsAct(a2) && !Story.endsAct(a1), 'Act I\'s last ends it; Act II\'s last so far does not');
+  ok(Story.CHAPTERS.length === 8 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s');
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test([a1, a2].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
+  ok([a1, a2].every(c => c.hints.every(h => Story.hintIcon(h) && StoryView.CREATURE_ICONS[Story.hintIcon(h)])), 'every hint of theirs carries a picture: a face, a skill\'s squares, a coin');
+  {
+    const calls = [];
+    const ctx = new Proxy({ fillRect: () => calls.push('rect'), arc: () => calls.push('arc') }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    ok(['crew', 'squares', 'cc'].every(k => StoryView.drawHintIcon(ctx, k, 20, 20, 14) === true), 'and StoryView draws them');
+  }
+  quiet(() => fresh(act1));
+  ok(Story.next()?.id === 'a2c1' && Story.actDone(1) && !Story.actDone(2), 'Act I flown: NEW FACES is next on the board');
+
+  /* the title and the card name the act */
+  {
+    const texts = [];
+    const ctx = new Proxy({ canvas: { width: 1280, height: 720 }, measureText: (t) => ({ width: String(t).length * 8 }), fillText: (t) => texts.push(String(t)), strokeText: (t) => texts.push('S:' + t),
+      createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    const r = StoryView.drawOpening(ctx, a1, 1.2, 1280, 720, 'Harold', 'checkpoint');
+    ok(texts.includes('S:ACT II') && r.kick === 'ACT II · CHAPTER 1', 'its title: ACT II, huge, over CHAPTER 1');
+    const out = [];
+    const c2 = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => out.push(String(s)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    T._drawStoryCard(c2, { ch: a1, t: StoryView.OPEN.HOLD + 2, go: true });
+    const J = out.join('|');
+    ok(J.includes('ACT II · CHAPTER 1') && !J.includes('THE WHOLE ACT PAYS'), 'its briefing: ACT II · CHAPTER 1 — and not Act I\'s pay');
+  }
+
+  /* ── 1. NEW FACES ── */
+  {
+    quiet(() => { fresh(act1); Base.addCrew(sb.makeStartingCrew()[0].serialise()); });
+    const s0 = heard(() => T._startContract(launch('a2c1')));
+    const run = Save.getRun();
+    ok(run.story === 'a2c1' && run.storyPurse && run.scrap >= 60 + 50 && s0.some(m => /60 CC in your purse/.test(m)), `Harold puts the first fee in the purse (${run.scrap} CC)`);
+    ok(T._storyPurse() === 0, 'once');
+    ok(s0.some(m => /^ACT II · CHAPTER 1 · NEW FACES — 1 sector/.test(m)), 'the start line names it with its act');
+    const hands = quiet(() => Array.from({ length: 24 }, (_, k) => new sb.Station(1, 1000 + k * 77).stock.crew.filter(c => !c.robot).length));
+    ok(hands.every(n => n >= 2), `every bar of the contract has two hands at least (${hands.join(',')})`);
+    const said = heard(() => T._homeAgain({ banked: 10 }));
+    ok(!Story.isDone('a2c1') && said.some(m => /^ACT II · CHAPTER 1 · NEW FACES — not yet\. Harold: “Nobody new aboard/.test(m)), 'won with nobody signed on: not closed, Harold says why');
+    quiet(() => { fresh(act1); T._startContract(launch('a2c1')); });
+    const st2 = quiet(() => new sb.Station(1, 99));
+    const i = st2.stock.crew.findIndex(c => !c.robot);
+    const r = quiet(() => st2.buyCrew(i, T.playerShip, Save.getRun()));
+    ok(r.ok && Save.getRun().hired === 1, `a hand signed on at the bar is counted (${r.message})`);
+    const said2 = heard(() => T._homeAgain({ banked: 10 }));
+    ok(Story.isDone('a2c1') && said2.some(m => /^ACT II · CHAPTER 1 · NEW FACES — done\. Harold:/.test(m)) && Story.next()?.id === 'a2c2', 'then closed, and LEARNING THE TRADE next');
+    quiet(() => { Save.reset(); Save.load(); Base.earn(500); });
+    const st3 = quiet(() => new sb.Station(1, 4242));
+    void st3;
+    ok(/const want = \(typeof Story !== 'undefined' && Story\.current\?\.\(\)\?\.needsHire\) \? 2 : 0;/.test(read('js/station.js')), 'the two hands only on its contract');
+  }
+
+  /* ── 2. LEARNING THE TRADE ── */
+  {
+    quiet(() => { fresh([...act1, 'a2c1']); BaseScreen.open(); });
+    const n0 = Base.crew().length;
+    quiet(() => BaseScreen._act('story', 'a2c2'));
+    const boy = Base.crew().find(c => !Base.crew().slice(0, n0).some(o => o.id === c.id));
+    ok(Base.crew().length === n0 + 1 && boy && boy.race === 'terra' && Object.values(boy.skills ?? {}).every(s => (s.level ?? 0) === 0), `Marcus's apprentice in the barracks: ${boy?.name}, Terra, not one square`);
+    ok(BaseScreen._state().story === 'a2c2' && [...(BaseScreen._state().picked ?? [])].some(id => String(id) === String(boy?.id)), 'picked to fly it');
+    quiet(() => BaseScreen._act('story', 'a2c2'));
+    ok(Base.crew().length === n0 + 1 && Story.gifted('a2c2'), 'one, not two');
+    quiet(() => { T._startContract(launch('a2c2')); });
+    ok(T.playerShip.crew.some(c => String(c.id) === String(boy?.id)), 'and he is aboard');
+    const said = heard(() => T._homeAgain({ banked: 10 }));
+    ok(!Story.isDone('a2c2') && said.some(m => /LEARNING THE TRADE — not yet\. Marcus: “Nobody learned a thing/.test(m)), 'won with nobody learning: not closed');
+    quiet(() => { fresh([...act1, 'a2c1']); T._startContract(launch('a2c2')); });
+    const man = T.playerShip.crew.find(c => c.isPlayer && !c.isRobot && c.getSkillLevel('piloting') < 3);
+    quiet(() => { for (let k = 0; k < 40 && !(Save.getRun().skillUps > 0); k++) man.addXP('piloting', 16); });
+    ok(Save.getRun().skillUps >= 1, `a square learned is counted (${man.name}: piloting ${man.getSkillLevel('piloting')})`);
+    const said2 = heard(() => T._homeAgain({ banked: 10 }));
+    ok(Story.isDone('a2c2') && said2.some(m => /LEARNING THE TRADE — done\. Marcus:/.test(m)) && Story.next() === null, 'then closed — and nothing more on the board');
+    /* the act not over */
+    quiet(() => { Story.announce('a2c2'); BaseScreen.open(); });
+    ok(!Story.endsAct(a2) && /^THE REST OF ACT II IS BEING WRITTEN — 2 of 9 chapters flown\.$/.test(BaseScreen._laterLine()), `the base shows its card, not an act's end: „${BaseScreen._laterLine()}"`);
+    {
+      const c0 = initRenderer(sb);
+      BaseScreen._set({ news: { id: 'a2c2', t: 12 } });
+      const tx = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('|');
+      ok(tx.includes('COMPLETE') && tx.includes('LEARNING THE TRADE') && tx.includes('THE REST OF ACT II IS BEING WRITTEN') && !tx.includes('THE END OF ACT'), 'drawn: the stamp, and the rest being written — no act\'s end');
+    }
+    BaseScreen._act('newsClose');
+    BaseScreen._set({ screen: 'dest' });
+    const ctx = initRenderer(sb);
+    const board = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('');
+    ok(BaseScreen._destRects().actDone && board.includes('ACT II · 2 OF 9') && board.includes('The rest of ACT II — being written'), 'and the board: ACT II · 2 OF 9, the rest being written');
+  }
+
+  /* ── WHAT ACT I'S END SAYS COMES NEXT ── */
+  quiet(() => fresh(act1));
+  const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
+  ok(/^ACT II · CHAPTER 1 — NEW FACES, from Harold, waits on the DISPATCH board\.$/.test(info.after ?? ''), `THE END OF ACT I names what comes: „${info.after}"`);
+  ok(/info\?\.after \?\? 'ACT II — being written/.test(read('js/storyview.js')), 'drawn under it');
+  ok(/const payLine = .*\(Story\.actOf\?\.\(ch\)\?\.n \?\? 1\) === 1\)/.test(G), 'Act I\'s pay is said on Act I\'s briefings only');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.311), 'version 0.311');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -1122,13 +1122,15 @@ const BaseScreen = (() => {
       if (!ch) _news = null;
       else {
         _zones = [];
-        const last = Story.lastChapter?.()?.id === ch.id;
+        /* the end of an act written to its end (update311: Act II's last chapter so far is not one) */
+        const last = Story.endsAct ? Story.endsAct(ch) : Story.lastChapter?.()?.id === ch.id;
         const who = Story.giverName(ch.giver), face = StoryView.giverFace(ch.giver);
         const nx = Story.next();
         const r = last
           ? StoryView.drawActEnd(ctx, _actEndInfo(ch, who, face), _news.t, W, H)
           : StoryView.drawDone(ctx, { ch, who, role: Story.GIVERS?.[ch.giver]?.role ?? '', face, mouse: Input.mouse,
-                                      next: nx ? { n: nx.n, title: nx.title, who: Story.giverName(nx.giver) } : null }, _news.t, W, H);
+                                      next: nx ? { n: nx.n, title: nx.title, who: Story.giverName(nx.giver), kick: Story.kick?.(nx) } : null,
+                                      later: nx ? null : _laterLine() }, _news.t, W, H);
         _zones.push({ ...r.ok, act: 'newsClose' });
         if (r.panel) _zones.push({ ...r.panel, act: 'noop' });
         _zones.push({ x: 0, y: 0, w: W, h: H, act: (!last && _news.t > 1) ? 'newsClose' : 'noop' });
@@ -5336,7 +5338,29 @@ const BaseScreen = (() => {
     const cap0 = (Base.commanders?.() ?? []).find(c => c.starter) ?? null;
     const rewards = (Story.actRewards?.() ?? Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label),
       pic: r.kind === 'captain' ? { ...r.pic, rec: cap0 } : r.pic }));
-    return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards };
+    /* what comes after it (update311): the next act's first chapter, when it is written */
+    const nx = Story.next?.();
+    const after = nx ? `${Story.kick?.(nx) ?? 'NEXT'} — ${nx.title}, from ${Story.giverName(nx.giver)}, waits on the DISPATCH board.` : null;
+    return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards, after };
+  }
+
+  /* WHERE THE STORY STOPS FOR NOW (update311): an act begun and not yet written to its end */
+  function _laterLine() {
+    const p = Story.progress?.();
+    if (!p || p.complete) return null;
+    return `THE REST OF ACT ${p.act.roman} IS BEING WRITTEN — ${p.flown} of ${p.of} chapters flown.`;
+  }
+  /* MARCUS'S APPRENTICE (update311, Act II chapter 2 `apprentice`): a green hand off the ore docks, into the barracks the
+     first time the chapter is picked, and picked to fly it. Once a save (Story.noteGift). */
+  function _storyApprentice() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.apprentice || Story.gifted?.(ch.id)) return null;
+    const r = Base.giftApprentice?.();
+    if (!r?.ok) { if (r?.message) _say(r.message, false); return null; }
+    Story.noteGift(ch.id);
+    _picked.add(r.crew.id);
+    _say(`Marcus: \u201CThis is ${r.crew.name}, off the ore docks. Knows nothing. Put them where the work is.\u201D`, true);
+    return r.crew;
   }
 
   function _storyCarrier() {
@@ -5561,11 +5585,12 @@ const BaseScreen = (() => {
         ctx.fillStyle = on ? '#fff2d0' : '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, `CHAPTER ${ch.n} \u00B7 ${ch.title}`, S.w - 130), S.x + 14, S.y + 20);
         ctx.textAlign = 'right'; ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText(`ACT I \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
+        const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I' };                    // its own act (update311)
+        ctx.fillText(`ACT ${act.roman} \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
         ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText('STORY', S.x + S.w - 12, S.y + 38);
         /* the act's pay, under the card (update309) */
-        if (Story.actRewardsLine && !Story.actPaid?.()) {
+        if (Story.actRewardsLine && !Story.actPaid?.() && act.n === 1) {
           ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
           ctx.fillText(_clip(ctx, `ACT I PAYS: ${Story.actRewardsLine()}`, S.w - 10), S.x + 4, S.y + S.h + 12);
         }
@@ -5583,11 +5608,14 @@ const BaseScreen = (() => {
         ctx.beginPath(); ctx.roundRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1, 5); ctx.stroke();
         ctx.restore();
         ctx.textAlign = 'left'; ctx.fillStyle = '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
-        ctx.fillText('ACT I \u00B7 COMPLETE', S.x + 14, S.y + 20);
+        /* the act behind you, or the one being written (update311) */
+        const p = Story.progress?.() ?? { act: { roman: 'I' }, flown: Story.CHAPTERS.length, of: Story.CHAPTERS.length, complete: true };
+        ctx.fillText(p.complete ? `ACT ${p.act.roman} \u00B7 COMPLETE` : `ACT ${p.act.roman} \u00B7 ${p.flown} OF ${p.of}`, S.x + 14, S.y + 20);
         ctx.textAlign = 'right'; ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText(`${Story.CHAPTERS.length} chapters flown`, S.x + S.w - 12, S.y + 19);
+        ctx.fillText(`${p.flown} chapters flown`, S.x + S.w - 12, S.y + 19);
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText('ACT II \u2014 being written. Until then: contracts, jobs, the wanted board.', S.x + 14, S.y + 38);
+        ctx.fillText(p.complete ? 'ACT II \u2014 being written. Until then: contracts, jobs, the wanted board.'
+                                : `The rest of ACT ${p.act.roman} \u2014 being written. Until then: contracts, jobs, the wanted board.`, S.x + 14, S.y + 38);
       }
       Base.missions().forEach((m, i) => {
         const c = R.cards[i];
@@ -6036,7 +6064,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _news: () => _news, _actEndInfo, _destRects,                       // update301/302 (tests)
+    _storyCarrier, _storyApprentice, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

@@ -992,6 +992,10 @@ class CrewMember {
       sk.xp  -= threshold;
       sk.level++;
       Audio.sfx.levelUp();
+      /* A NEW SQUARE, COUNTED IN THE RUN (update311): Act II chapter 2 closes on one (Story.unmet `needsSkillUp`) */
+      if (this.isPlayer && !this.isPet) {
+        try { const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null; if (run) Save.updateRun({ skillUps: (run.skillUps ?? 0) + 1 }); } catch (e) { /* no run */ }
+      }
     }
     return amount;
   }

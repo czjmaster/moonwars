@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.310';
+const GAME_VERSION = '0.311';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1642,7 +1642,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.font = '11px Share Tech Mono, monospace';
     const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 20));
     /* WHAT THE ACT PAYS (update309): a line under the hints, until it has been paid */
-    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.()) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine()}` : null;
+    /* Act I's pay, on Act I's briefings only (update311) */
+    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.() && (Story.actOf?.(ch)?.n ?? 1) === 1) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine()}` : null;
     const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44 + (payLine ? 24 : 0);
     const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
     ctx.globalAlpha = rise.k;
@@ -1651,7 +1652,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(`ACT I \u00B7 CHAPTER ${ch.n}`, px + P, py + 26);
+    ctx.fillText(Story.kick ? Story.kick(ch) : `ACT I \u00B7 CHAPTER ${ch.n}`, px + P, py + 26);      // its own act (update311)
     ctx.fillStyle = '#fff2d0'; ctx.font = '20px Orbitron, monospace';
     ctx.fillText(ch.title, px + P, py + 54);
     const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
@@ -4599,9 +4600,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const storyId = _runStory ?? Save.getRun?.()?.story ?? null;      // a run resumed after a reload still knows it
       /* a chapter with a job of its own closes only when the job was signed for (update299, chapter 4) */
       const owe = (!o.defeat && storyId && typeof Story !== 'undefined') ? Story.chapterById(storyId) : null;
-      const unpaid = !!(owe?.needsJob && !(Save.getRun?.()?.jobs ?? []).some(j => j.story === owe.id && j.state === 'delivered'));
+      /* …and since update311 Act II's: a hand signed on (NEW FACES), a square learned (LEARNING THE TRADE) — Story.unmet */
+      const want = owe ? (Story.unmet ? Story.unmet(owe, Save.getRun?.()) : null) : null;
+      const unpaid = !!want;
       if (unpaid) {
-        UI.notify(`CHAPTER ${owe.n} \u00B7 ${owe.title} \u2014 not yet. ${Story.giverName(owe.giver)}: \u201CThe crate never reached a trade port. Take it again.\u201D`, 'warn');
+        UI.notify(`${Story.kick ? Story.kick(owe) : `CHAPTER ${owe.n}`} \u00B7 ${owe.title} \u2014 not yet. ${Story.giverName(owe.giver)}: \u201C${want}\u201D`, 'warn');
       }
       if (!o.defeat && storyId && typeof Story !== 'undefined' && !unpaid) {
         const ch = Story.complete(storyId);
@@ -4609,14 +4612,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           Story.announce?.(ch.id);                       // the base shows it when it opens (update302, StoryView)
           /* the last chapter: the act pays (update309) — shown on THE END OF ACT I */
           const paid = Story.payAct?.();
-          if (paid?.length) UI.notify(`ACT I \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');
+          if (paid?.length) UI.notify(`ACT I \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');   // Act I's pay (Act II's: when it is written)
           /* the captain among it (update310): who he is, and where he waits */
           const capLabel = (Story.ACT_REWARDS ?? []).find(r => r.kind === 'captain')?.label;
           const cap0 = (capLabel && paid?.includes(capLabel)) ? (Base.commanders?.() ?? []).find(c => c.starter) : null;
           if (cap0) UI.notify(`${cap0.name} waits in the MESS \u2014 your first captain. LOADOUT puts him in the chair; his path opens with T.`, 'good');
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
-          UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
+          UI.notify(`${Story.kick ? Story.kick(ch) : `CHAPTER ${ch.n}`} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
         }
       }
       _runStory = null;
@@ -8813,9 +8816,19 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Audio.playMusic('explore');
     {
       const ch = (_runStory && typeof Story !== 'undefined') ? Story.chapterById(_runStory) : null;   // a chapter by its name (update297)
-      UI.notify(`${ch ? `CH.${ch.n} \u00B7 ${ch.title}` : mission.label} — ${mission.sectors} sector${mission.sectors === 1 ? '' : 's'}. Good hunting.`, 'good');
+      UI.notify(`${ch ? `${Story.kick ? Story.kick(ch) : `CH.${ch.n}`} \u00B7 ${ch.title}` : mission.label} — ${mission.sectors} sector${mission.sectors === 1 ? '' : 's'}. Good hunting.`, 'good');
     }
     _storyRecord();                                  // chapter 7: Mei's seal (update301)
+    _storyPurse();                                   // Act II chapter 1: Harold's fee (update311)
+  }
+  /* HAROLD PAYS THE FIRST FEE (update311, Act II chapter 1 `purse`): into the contract's purse, once a run */
+  function _storyPurse() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    const run = Save.getRun?.();
+    if (!(ch?.purse > 0) || !run || run.storyPurse) return 0;
+    Save.updateRun({ scrap: (run.scrap ?? 0) + ch.purse, storyPurse: true });
+    UI.notify(`${Story.giverName(ch.giver)}: \u201C${ch.purse} CC in your purse \u2014 the first fee is mine. Spend it at a bar.\u201D`, 'good');
+    return ch.purse;
   }
 
   /** Contract complete and docked: bank the ship, the survivors and

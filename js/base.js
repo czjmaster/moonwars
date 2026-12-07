@@ -1096,6 +1096,19 @@ const Base = (() => {
     return Math.round(PRICE.recruit * f);
   }
 
+  /* MARCUS'S APPRENTICE (update311, Act II chapter 2 LEARNING THE TRADE): a green hand off Terra's ore docks — not one
+     square on his sheet — into the barracks, free. The chapter gives him once (basescreen `_storyApprentice`). */
+  function giftApprentice() {
+    const b = get();
+    if (typeof CrewMember === 'undefined') return { ok: false, message: '' };
+    if (b.barracks.length >= barracksCap())
+      return { ok: false, message: 'Marcus: \u201CNo bunk for the kid in the barracks — free one, then pick the chapter again.\u201D' };
+    const c = new CrewMember({ isPlayer: true, race: 'terra', name: pickUniqueName(CREW_NAMES, [...takenNames(), ...CrewMember.namesInPlay()]) });
+    const rec = c.serialise();
+    if (!addCrew(rec)) return { ok: false, message: 'No bunk in the barracks.' };
+    return { ok: true, crew: rec, message: `${rec.name} joins from the docks.` };
+  }
+
   function hireRecruit() {
     const b = get();
     if (b.barracks.length >= barracksCap()) {
@@ -2231,6 +2244,7 @@ const Base = (() => {
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
     giveStarterCaptain,                             // update278
+    giftApprentice,                                 // update311
     CHAIR_HELD,                                     // update310
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,

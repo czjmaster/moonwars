@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════════════════════════════════
- * STORY — THE CHAPTERS OF ACT I (update297)
+ * STORY — THE CHAPTERS OF ACT I (update297), AND OF ACT II (update311)
  *
  * jj 4.12.2026: „nie mieszałbym za bardzo mechaniki w grze, i tak dużo jest dla gracza do poznania …
  * trzeba się skupić na dobrym story progress, aby powoli w misjach poznawać mechaniki i story" — and
@@ -206,6 +206,82 @@ const Story = (() => {
       done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
   ];
 
+  /* ACT II — THE CREW (update311, jj 7.12: „ok działaj" on the plan `claude/plan-akt2-zaloga-2026-12-07.md`). Nine chapters
+     planned, written one or two at a time like Act I's; until the ninth exists the act is not over (`ACTS[1].complete`). Their
+     ids are their own (`a2c1`…) so Act I's stay what the saves know. Nothing in them is held back: what they teach about the
+     crew is in the game already — they put it in front of the player, one thing at a time. */
+  const ACT2_CHAPTERS = [
+    /* NEW FACES: a hand signed on at a port's bar closes it (`needsHire`, game.js `_hireAtBar` counts them in the run);
+       Harold puts the first fee in the contract's purse (`purse`), and every bar of the run has two hands at least
+       (station.js). The hints: portview.js THE CRATER, station.js `feeOf`, crew.js RANKS (the sum of the squares). */
+    { id: 'a2c1', n: 1, title: 'NEW FACES', giver: 'harold', mission: 'courier',
+      teaches: [], off: [], needsHire: true, purse: 60,
+      line: 'Every port\'s bar has hands looking for a berth. Sign one on.',
+      brief: 'You flew the first stretch with the hands you started with. Good — now find more. Every port has a bar, and in '
+           + 'every bar somebody is looking for a berth: a miner laid off from Terra\'s pits, an Aquarius kitchen boy who wants '
+           + 'to see the sky, a Pegasus tech whose station went quiet. Pick one, pay the fee — the first one is on me — and '
+           + 'bring them home in one piece.',
+      hints: [
+        'THE CRATER — every port has a bar. Dock, walk into THE CRATER and look over the hands in its booths.',
+        'THE FEE — a hand signs on for the fee on the card, out of the contract\'s purse (CC, top bar). Harold put 60 CC in it.',
+        'HOUSES — Terra, Aquarius, Pegasus, Phoenix: each house\'s people are better at something. The card says what.',
+        'RANK — a hand\'s rank is the sum of the squares on the skill sheet: every square filled is a step up.',
+        'THE CREW — your people are listed top left. Click a row to pick a hand; right-click it for the hand\'s menu.',
+      ],
+      done: 'A new face aboard, and still breathing. Keep them that way — Marcus wants a word about teaching them.' },
+    /* LEARNING THE TRADE: Marcus's apprentice — a green hand off the ore docks, in the barracks when the chapter is picked
+       and flying it (`apprentice`, basescreen `_storyApprentice`, Base.giftApprentice); closed when anybody aboard fills a
+       new square (`needsSkillUp`, crew.js addXP counts them in the run). The hints: crew.js XP_RATES and the bonuses
+       (weapons 10% a level, piloting 5%), commander.js masteredOf (a skill counts at 3/3). */
+    { id: 'a2c2', n: 2, title: 'LEARNING THE TRADE', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], apprentice: true, needsSkillUp: true,
+      line: 'A kid off the docks who knows nothing. Let the ship do the teaching.',
+      brief: 'Thirty years ago I came off the ore docks knowing two things: how to lift, and how to keep my mouth shut. An old '
+           + 'engineer put me at a drive and let the drive teach me the rest. Here is one like I was — off the docks, knows '
+           + 'nothing. Take the kid along. Put them where the work is and the work will do the teaching. Bring them back '
+           + 'knowing one thing more than they left with.',
+      hints: [
+        'SKILLS — a hand learns the module worked: the helm teaches piloting with every dodge, a gun weapons with every shot, a fire firefighting, a broken module repair.',
+        'THE SQUARES — three squares a skill, one a level. A gunner of 2 charges the gun 20% faster than a green one; a pilot of 3 dodges 15% more.',
+        'WHERE THEY STAND — pick a hand (click them, or their row top left), then click a module: they walk there and work it.',
+        '3/3 — a skill full to its third square is a SPECIALISATION. Only those count if the hand is ever made a captain.',
+        'THE APPRENTICE — the kid waits in the barracks and flies this contract. Any module worked teaches something.',
+      ],
+      done: 'The kid came back knowing something. That is how it starts — that is how it started for me.' },
+  ];
+
+  /* THE ACTS (update311): which chapters are whose, and whether an act is written to its end. Act I is; its last chapter
+     ends it (THE END OF ACT I, its pay). Act II is being written: its last chapter so far is not its end. */
+  const ACTS = [
+    { n: 1, roman: 'I',  chapters: CHAPTERS,      complete: true,  of: CHAPTERS.length },
+    { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: false, of: 9 },
+  ];
+  /** Every chapter written, in the order they are flown. */
+  const ALL = ACTS.flatMap(a => a.chapters);
+  /** The act a chapter belongs to (by the chapter or its id). */
+  function actOf(ch) { const id = typeof ch === 'string' ? ch : ch?.id; return ACTS.find(a => a.chapters.some(c => c.id === id)) ?? null; }
+  /** „ACT II · CHAPTER 1" — the words over a chapter, everywhere it is named. */
+  function kick(ch) { return `ACT ${actOf(ch)?.roman ?? 'I'} · CHAPTER ${ch?.n ?? ''}`; }
+  /** Does closing this chapter end its act? Only the last chapter of an act written to its end. */
+  function endsAct(ch) { const a = actOf(ch); return !!(a && a.complete && a.chapters[a.chapters.length - 1].id === ch.id); }
+  /** Where the story stands when nothing is on the board: the last act begun, how much of it is flown, and of what. */
+  function progress() {
+    const a = [...ACTS].reverse().find(x => x.chapters.some(c => isDone(c.id))) ?? ACTS[0];
+    return { act: a, flown: a.chapters.filter(c => isDone(c.id)).length, written: a.chapters.length, of: a.of, complete: a.complete };
+  }
+  /* WHAT A CHAPTER STILL WANTS before it closes (update311; chapter 4's crate since update299): its giver's words, or null.
+     Read off the run at the contract's end (game.js `_homeAgain`). */
+  function unmet(ch, run) {
+    if (!ch) return null;
+    if (ch.needsJob && !(run?.jobs ?? []).some(j => j.story === ch.id && j.state === 'delivered')) return 'The crate never reached a trade port. Take it again.';
+    if (ch.needsHire && !((run?.hired ?? 0) > 0)) return 'Nobody new aboard. Every bar has somebody — sign one on, and fly it again.';
+    if (ch.needsSkillUp && !((run?.skillUps ?? 0) > 0)) return 'Nobody learned a thing. Put the green ones where the work is, and fly it again.';
+    return null;
+  }
+  /* THE GIFTS A CHAPTER HANDS OVER ONCE (update311, the apprentice): ids in the save, so a second pick gives nothing */
+  function gifted(id) { return !!_state()?.gifts?.includes(id); }
+  function noteGift(id) { const s = _ensure(); s.gifts = [...new Set([...(s.gifts ?? []), id])]; Save.save?.(); }
+
   /* THE FINALE OF ACT I (update301, chapter 9): the event at the last beacon. Both answers bring a page; the first
      brings the stone. `storyFinale` tells game.js to give them and end the contract. */
   function finaleEvent() {
@@ -222,9 +298,9 @@ const Story = (() => {
     };
   }
 
-  const chapterById = (id) => CHAPTERS.find(c => c.id === id) ?? null;
+  const chapterById = (id) => ALL.find(c => c.id === id) ?? null;               // every act's (update311)
   /** The chapter that teaches a mechanic, if one has been written. */
-  const teacher = (mech) => CHAPTERS.find(c => (c.teaches ?? []).includes(mech)) ?? null;
+  const teacher = (mech) => ALL.find(c => (c.teaches ?? []).includes(mech)) ?? null;
 
   /* THE PLAYER'S PLACE IN IT, in the base save: { done: [ids], fresh } — fresh only for a game begun with
      the chapters in it. Missing (an older save, a test's empty base) reads as „seen it all". */
@@ -245,7 +321,7 @@ const Story = (() => {
   function isDone(id) { return !!_state()?.done.includes(id); }
   function doneIds() { return [...(_state()?.done ?? [])]; }
   /** The next chapter on the board: the first not yet flown to the end. null when every written one is done. */
-  function next() { return CHAPTERS.find(c => !isDone(c.id)) ?? null; }
+  function next() { return ALL.find(c => !isDone(c.id)) ?? null; }                // Act I, then Act II (update311)
   /** The chapter this run is flying, or null. */
   function current() {
     try {
@@ -267,8 +343,8 @@ const Story = (() => {
   function announce(id) { if (!chapterById(id)) return; _ensure().news = id; Save.save?.(); }
   function news() { const id = _state()?.news; return id ? chapterById(id) : null; }
   function clearNews() { const s = _state(); if (s && s.news) { delete s.news; Save.save?.(); } }
-  /** Every chapter of the act flown. */
-  function actDone() { return CHAPTERS.every(c => isDone(c.id)); }
+  /** Every chapter of the act flown — Act I unless another is named (update311). */
+  function actDone(n = 1) { const a = ACTS.find(x => x.n === n); return !!a && a.chapters.every(c => isDone(c.id)); }
 
   /* WHAT THE ACT PAYS (update309, jj 7.12: „jak są nagrody za zrobienie aktu, też powinny być info, jakie to nagrody można
      trafić, i na końcu powinny być pokazane"): said on every briefing of the act and on the DISPATCH board, paid ONCE when
@@ -338,6 +414,9 @@ const Story = (() => {
   /* update308 (jj 7.12: „jak jest info hopper, kot, food — wszędzie mają być ikonki, nie tylko tekst"): the creatures and the food
      too, drawn from their own sprites (StoryView.drawHintIcon) */
   Object.assign(HINT_ICON, { 'HOPPERS': 'hopper', 'THE CAT': 'cat', 'FOOD': 'food' });
+  /* Act II's are about people (update311): a face, a skill's squares, a coin (StoryView.drawHintIcon) */
+  Object.assign(HINT_ICON, { 'THE CRATER': 'crew', 'THE FEE': 'cc', 'HOUSES': 'crew', 'RANK': 'squares', 'THE CREW': 'crew',
+                             'SKILLS': 'squares', 'THE SQUARES': 'squares', 'WHERE THEY STAND': 'crew', '3/3': 'squares', 'THE APPRENTICE': 'crew' });
   /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
@@ -358,7 +437,8 @@ const Story = (() => {
   return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
            giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
            ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
-           LATER, CAPTAIN_MECHS, captainHeld, actRewards };           // update310
+           LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310
+           ACT2_CHAPTERS, ACTS, ALL, actOf, kick, endsAct, progress, unmet, gifted, noteGift };   // update311
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

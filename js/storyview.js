@@ -187,11 +187,37 @@ const StoryView = (() => {
 
   /** A HINT'S ICON (update305; 308: not only modules). A module → its system icon; a hopper or a cat → its own sprite, the one
    *  that runs in the ducts; food → a ration from the hold. Returns true when something was drawn. */
-  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1 };
+  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1 };   // + Act II's people (update311)
+  /* THE ACT A CHAPTER IS OF (update311): Story's word for it, Act I where there is no Story */
+  function _actRoman(ch) { return (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.roman ?? 'I') : 'I'; }
+  function _kick(ch) { return (typeof Story !== 'undefined' && Story.kick) ? Story.kick(ch) : `ACT I · CHAPTER ${ch?.n ?? ''}`; }
+
   function drawHintIcon(ctx, key, cx, cy, s = 14, col = '#ffd27a') {
     if (!key) return false;
     ctx.save();
     try {
+      /* ACT II'S ARE ABOUT PEOPLE (update311): a face in a helmet, a skill's three squares, a coin */
+      if (key === 'crew' && typeof CrewArt !== 'undefined' && CrewArt.portrait && CrewArt.faceOf) {
+        const sz = Math.round(s * 1.6), face = { ...CrewArt.faceOf(7, 'terra') };
+        ctx.imageSmoothingEnabled = false;
+        const paint = () => CrewArt.portrait(ctx, Math.round(cx - sz / 2), Math.round(cy - sz / 2), '#4db8ff', face, sz);
+        if (typeof Palette !== 'undefined' && Palette.raw) Palette.raw(paint); else paint();
+        return true;
+      }
+      if (key === 'squares') {
+        const q = Math.max(3, Math.round(s * 0.42)), gap = 2, x0 = Math.round(cx - (3 * q + 2 * gap) / 2), y0 = Math.round(cy - q / 2);
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = i < 2 ? col : 'rgba(255,210,122,0.18)'; ctx.fillRect(x0 + i * (q + gap), y0, q, q);
+          ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x0 + i * (q + gap) + 0.5, y0 + 0.5, q - 1, q - 1);
+        }
+        return true;
+      }
+      if (key === 'cc') {
+        const r = s * 0.45;
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#a07800'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+        return true;
+      }
       if (key === 'hopper' || key === 'cat') {
         const A = (typeof Animation !== 'undefined') ? (key === 'hopper' ? Animation.ratAnim?.('idle') : Animation.catAnim?.('idle')) : null;
         if (A) { A.draw(ctx, cx, cy - 2, s * 2.4, s * 2.4); return true; }
@@ -251,8 +277,9 @@ const StoryView = (() => {
       ctx.globalAlpha = g * 0.85 * bk;
       ctx.font = `64px ${SERIF}`; ctx.textAlign = 'center';
       ctx.shadowColor = 'rgba(255,190,110,0.9)'; ctx.shadowBlur = 18 * bk;
-      ctx.strokeStyle = 'rgba(255,214,150,0.9)'; ctx.lineWidth = 1.2; ctx.strokeText?.('ACT I', W / 2, cy - 92 + 10 * (1 - bk));
-      ctx.fillStyle = 'rgba(255,226,170,0.18)'; ctx.fillText('ACT I', W / 2, cy - 92 + 10 * (1 - bk));
+      const actName = `ACT ${_actRoman(ch)}`;                       // the chapter's own act (update311)
+      ctx.strokeStyle = 'rgba(255,214,150,0.9)'; ctx.lineWidth = 1.2; ctx.strokeText?.(actName, W / 2, cy - 92 + 10 * (1 - bk));
+      ctx.fillStyle = 'rgba(255,226,170,0.18)'; ctx.fillText(actName, W / 2, cy - 92 + 10 * (1 - bk));
       ctx.restore();
     }
     if (g > 0) {
@@ -316,7 +343,7 @@ const StoryView = (() => {
       }
     }
     ctx.restore();
-    return { title: ch.title, kick: `ACT I · CHAPTER ${ch.n}`, g };
+    return { title: ch.title, kick: _kick(ch), g };
   }
   /** How far the briefing card has come up (0 … 1) at `t`, and how far below its place it still is. */
   function cardIn(t) {
@@ -514,7 +541,7 @@ const StoryView = (() => {
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
     ctx.textAlign = 'left';
     ctx.fillStyle = GOLD; ctx.font = `10px ${MONO}`;
-    ctx.fillText(`ACT I · CHAPTER ${ch.n}`, px + P, py + 28);
+    ctx.fillText(_kick(ch), px + P, py + 28);
     ctx.fillStyle = PALE; ctx.font = `22px ${ORB}`;
     ctx.fillText(ch.title, px + P, py + 58);
     /* the one who gave it */
@@ -539,7 +566,12 @@ const StoryView = (() => {
     if (info.next) {
       ctx.globalAlpha = a * ease((t - (D.TYPE + quote.length / D.CPS)) / 0.5);
       ctx.fillStyle = '#c8a860'; ctx.font = `11px ${MONO}`;
-      ctx.fillText(`NEXT ON THE DISPATCH BOARD — CHAPTER ${info.next.n} · ${info.next.title}${info.next.who ? `, from ${info.next.who}` : ''}`, px + P, py + ph - 70);
+      ctx.fillText(`NEXT ON THE DISPATCH BOARD — ${info.next.kick ?? `CHAPTER ${info.next.n}`} · ${info.next.title}${info.next.who ? `, from ${info.next.who}` : ''}`, px + P, py + ph - 70);
+    } else if (info.later) {
+      /* the last chapter written so far, of an act not written to its end (update311) */
+      ctx.globalAlpha = a * ease((t - (D.TYPE + quote.length / D.CPS)) / 0.5);
+      ctx.fillStyle = '#c8a860'; ctx.font = `11px ${MONO}`;
+      ctx.fillText(String(info.later), px + P, py + ph - 70);
     }
     /* the button */
     ctx.globalAlpha = a;
@@ -683,7 +715,7 @@ const StoryView = (() => {
     if (ek > 0) {
       ctx.globalAlpha = ek;
       ctx.fillStyle = '#c8a860'; ctx.font = `11px ${MONO}`;
-      wrap(ctx, 'ACT II — being written. The DISPATCH board stays open: contracts, jobs, the wanted board.', 460)
+      wrap(ctx, info?.after ?? 'ACT II — being written. The DISPATCH board stays open: contracts, jobs, the wanted board.', 460)
         .forEach((l, i) => ctx.fillText(l, lx, y + i * 16));
     }
     /* the button, there from the start: nobody has to watch it all */

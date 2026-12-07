@@ -326,7 +326,9 @@ class Station {
        fewer berths filled than a saint would at the same port. */
     const interest = (typeof Commander !== 'undefined' && Commander.recruitInterest)
       ? Commander.recruitInterest() : 0;
-    const cCount = Utils.clamp(ri(0, 3) + interest, 0, 3);
+    /* NEW FACES (update311, Act II chapter 1 `needsHire`): on its contract every bar has two hands at least */
+    const want = (typeof Story !== 'undefined' && Story.current?.()?.needsHire) ? 2 : 0;
+    const cCount = Math.max(want, Utils.clamp(ri(0, 3) + interest, 0, 3));
     for (let i = 0; i < cCount; i++) {
       /* One pool and one rule for every name (update93a): not one
          already in play, not one already on this board. */
@@ -988,7 +990,8 @@ class Station {
 
     item.sold = true;
     ship.addCrew(item.member);
-    Save.updateRun({ scrap: run.scrap - cost });
+    /* counted in the run (update311): Act II chapter 1 closes on a hand signed on (Story.unmet `needsHire`) */
+    Save.updateRun({ scrap: run.scrap - cost, hired: (run.hired ?? 0) + 1 });
     this._note(`${item.name} signed on`, 1, -cost);
     Audio.sfx.levelUp();
     return { ok: true, cost, message: `${item.name} joined the crew.` };
