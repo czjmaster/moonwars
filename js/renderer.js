@@ -5439,15 +5439,15 @@ const Renderer = (() => {
    */
   const INSIGNIA_TIERS = [
     { from: 0,  to: 16, key: 'silver', col: '#c8d0dc' },
-    { from: 17, to: 24, key: 'gold',   col: '#ffd24a' },
+    { from: 17, to: 25, key: 'gold',   col: '#ffd24a' },        // 25: a captain's alone (update317)
   ];
   function insigniaTier(level) {
-    const l = Math.max(0, Math.min(24, Math.round(level ?? 0)));
+    const l = Math.max(0, Math.min(25, Math.round(level ?? 0)));
     return INSIGNIA_TIERS.find(t => l >= t.from && l <= t.to);
   }
   /** How a rank is built: { marks: 1..4, bars: 0..3, star } — or null for the Recruit. */
   function insigniaParts(level) {
-    const l = Math.max(0, Math.min(24, Math.round(level ?? 0)));
+    const l = Math.max(0, Math.min(25, Math.round(level ?? 0)));       // 25 (update317): two bars under one star
     if (l === 0) return null;
     const star = l >= 17, n = star ? l - 17 : l - 1;
     return { marks: (n % 4) + 1, bars: Math.floor(n / 4), star };
@@ -5463,7 +5463,7 @@ const Renderer = (() => {
       return [['poly', pts, true]];
     };
     const L = [[['rect', 6, 3, 8, 4, false]]];                     // Recruit: a blank tab
-    for (let l = 1; l <= 24; l++) {
+    for (let l = 1; l <= 25; l++) {
       const { marks, bars, star: isStar } = insigniaParts(l);
       const ops = [];
       // the marks in a row along the top (centred in the box when there
@@ -5517,7 +5517,7 @@ const Renderer = (() => {
    * laying out a line can carry on after it.
    */
   function drawRankInsignia(ctx, level, x, y, h = 12) {
-    const l = Math.max(0, Math.min(24, Math.round(level ?? 0)));
+    const l = Math.max(0, Math.min(25, Math.round(level ?? 0)));     // a captain's 25 has its own (update317)
     const ops = RANK_INSIGNIA[l];
     const tier = insigniaTier(l);
     const s = h / 10;

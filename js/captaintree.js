@@ -12,6 +12,10 @@
  * spendPoint); this file draws them and turns a click into one of their doors.
  *
  * Pure drawing plus `click`: game.js owns when it is open (T on the map, on the promotion screen, from his file).
+ * update317 (jj 13:22 „drzewko zrób"): level 25, and a big seal has a PRICE besides its points — the first of a path a
+ * destiny tablet, the second a papyrus or a seal (Commander.TREE_SPEC_COST). `purse` is what is at hand to pay with
+ * (game.js `_treePurse`: the shelf in the base, the hold out there); a seal he could take but cannot pay for is
+ * 'unpaid' — lit in its colour, no pulse, the box says what it wants and where it looked.
  * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
 const CaptainTree = (() => {
   const GOLD = '#ffd27a', PALE = '#fff2d0', DIM = '#9fb4d0', TEXT = '#d8e2f0', GREY = '#3a4356', RING = '#4a5468', INK = '#0b0f18';
@@ -48,8 +52,8 @@ const CaptainTree = (() => {
 
   function _hit(n, x, y) { return Math.hypot(x - n.x, y - n.y) <= n.r + 5; }
 
-  /** What a node is, for its colour and its words. */
-  function stateOf(cap, n) {
+  /** What a node is, for its colour and its words. `purse`: what pays for a seal (update317). */
+  function stateOf(cap, n, purse = null) {
     const C = Commander;
     if (n.kind === 'small') {
       const have = C.attr(cap, n.path.attr);
@@ -58,7 +62,7 @@ const CaptainTree = (() => {
       return 'off';
     }
     if (C.knownSpecs(cap).includes(n.key)) return C.fromCrewSpec(cap, n.key) ? 'crew' : 'on';
-    if (!C.specRefusal(cap, n.key)) return 'open';
+    if (!C.specRefusal(cap, n.key)) return (purse && C.costRefusal?.(cap, n.key, purse)) ? 'unpaid' : 'open';
     const taken = C.pathsTaken(cap);
     if (!taken.includes(n.path.key) && taken.length >= C.TREE_MAX_PATHS) return 'shut';
     return 'off';
@@ -69,8 +73,14 @@ const CaptainTree = (() => {
 
   function _circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 
-  /** The whole window. `t`: seconds open (the pulse). Returns the node under the mouse, or null. */
-  function draw(ctx, cap, t = 0, mouse = null, W = 1280, H = 720) {
+  /** How many of what a seal costs are at hand (update317). */
+  function costCount(cost, purse) {
+    const re = cost?.kind === 'stone' ? /^tablet_/ : cost?.kind === 'record' ? /^record_/ : null;
+    return re ? (purse?.items ?? []).filter(i => re.test(i?.defKey ?? '')).length : 0;
+  }
+
+  /** The whole window. `t`: seconds open (the pulse). Returns the node under the mouse, or null. `purse` (update317). */
+  function draw(ctx, cap, t = 0, mouse = null, W = 1280, H = 720, purse = null) {
     if (!cap || typeof Commander === 'undefined') return null;
     const C = Commander, L = layout();
     const mx = mouse?.x ?? -1, my = mouse?.y ?? -1;
@@ -92,8 +102,8 @@ const CaptainTree = (() => {
     ctx.fillStyle = owed ? GOLD : DIM; ctx.fillText(b, 30 + ctx.measureText(a).width, 64);
     ctx.fillStyle = DIM; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, 30 + ctx.measureText(a + b).width, 64);
     ctx.textAlign = 'right';
-    ctx.fillText('1 point a level · two SPECIALTIES (big seals) on each path', 1252, 34);
-    ctx.fillText('two paths at most — at the top he has walked half of it', 1252, 50);
+    ctx.fillText('1 point a level, 25 at the top · two SPECIALTIES (big seals) on each path', 1252, 34);
+    ctx.fillText('a first seal costs a tablet, a second a papyrus or a seal · two paths at most', 1252, 50);
     /* the close box */
     const cl = L.close, hotC = mx >= cl.x && mx <= cl.x + cl.w && my >= cl.y && my <= cl.y + cl.h;
     ctx.textAlign = 'center';
@@ -103,7 +113,7 @@ const CaptainTree = (() => {
     /* the links first, under the nodes */
     ctx.lineCap = 'round';
     L.nodes.forEach(n => {
-      const on = lit(stateOf(cap, n)) && stateOf(cap, n) !== 'next' || (n.kind === 'small' && filled(cap, n) > 0);
+      const on = lit(stateOf(cap, n, purse)) && stateOf(cap, n, purse) !== 'next' || (n.kind === 'small' && filled(cap, n) > 0);
       ctx.strokeStyle = on ? n.path.col : GREY; ctx.lineWidth = on ? 6 : 3;
       ctx.beginPath(); ctx.moveTo(n.px, n.py); ctx.lineTo(n.x, n.y); ctx.stroke();
     });
@@ -118,13 +128,13 @@ const CaptainTree = (() => {
     /* the nodes */
     let hover = null;
     L.nodes.forEach(n => {
-      const st = stateOf(cap, n), c = n.path.col, big = n.kind === 'spec', hot = _hit(n, mx, my);
+      const st = stateOf(cap, n, purse), c = n.path.col, big = n.kind === 'spec', hot = _hit(n, mx, my);
       if (hot) hover = n;
       const on = big ? (st === 'on' || st === 'crew') : filled(cap, n) > 0;
       const r = n.r + 4 + (hot ? 2 : 0);
       ctx.fillStyle = INK; _circle(ctx, n.x, n.y, r); ctx.fill();
       const ready = st === 'next' || st === 'open';
-      ctx.strokeStyle = on || ready ? c : st === 'shut' ? '#3a2a2e' : RING;
+      ctx.strokeStyle = on || ready || st === 'unpaid' ? c : st === 'shut' ? '#3a2a2e' : RING;
       ctx.lineWidth = (big ? 4 : 3) + (ready ? 2 * pulse : 0);
       _circle(ctx, n.x, n.y, r); ctx.stroke();
       if (big && on) { ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = c; ctx.lineWidth = 2; _circle(ctx, n.x, n.y, n.r + 10); ctx.stroke(); ctx.restore(); }
@@ -139,11 +149,20 @@ const CaptainTree = (() => {
       ctx.fillStyle = have >= max ? c : '#c8d4e8'; ctx.font = `10px ${MONO}`;
       ctx.fillText(`${have}/${max}`, n.x, by + 11);
       if (st === 'crew') { ctx.fillStyle = c; ctx.font = `9px ${MONO}`; ctx.fillText('CREW', n.x, by + 25); }
+      /* its price, at its shoulder, until it is his (update317): a tablet for a first seal, a scroll for a second */
+      if (big && st !== 'on' && st !== 'crew' && typeof StoryView !== 'undefined' && StoryView.drawHintIcon) {
+        const cost = C.specCost?.(n.key);
+        if (cost) {
+          ctx.save(); ctx.globalAlpha = (st === 'open' || st === 'unpaid') ? 1 : 0.55;
+          StoryView.drawHintIcon(ctx, cost.kind === 'stone' ? 'tablet' : 'scroll', n.x + n.r + 5, n.y + n.r - 3, 11, st === 'unpaid' ? '#ff9a4d' : GOLD);
+          ctx.restore();
+        }
+      }
       /* a seal's name beside it */
       if (big) {
         const left = n.x < 640, edge = n.x < 200 || n.x > 1080;     /* at the screen's edge: under its tag, not beside it */
         ctx.textAlign = edge ? 'center' : left ? 'right' : 'left';
-        ctx.fillStyle = on || ready ? c : '#8a95a8'; ctx.font = `12px ${MONO}`;
+        ctx.fillStyle = on || ready || st === 'unpaid' ? c : '#8a95a8'; ctx.font = `12px ${MONO}`;
         if (edge) ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x, by + (st === 'crew' ? 40 : 30));
         else ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x + (left ? -n.r - 12 : n.r + 12), n.y - n.r + 4);
         ctx.textAlign = 'center';
@@ -165,7 +184,7 @@ const CaptainTree = (() => {
 
     /* what the mouse is on — the mockup's box, bottom right (bottom left when the node is under it) */
     if (hover) {
-      const st = stateOf(cap, hover);
+      const st = stateOf(cap, hover, purse);
       let head, body, foot;
       if (hover.kind === 'small') {
         const probe = { ...cap, attrs: { ...cap.attrs, [hover.path.attr]: hover.to } };
@@ -176,13 +195,16 @@ const CaptainTree = (() => {
         const o = C.ORDERS[hover.key];
         head = `${o.label} — big seal, a SPECIALTY (${st === 'on' || st === 'crew' ? 1 : 0}/1)`;
         body = `${o.desc} An order: ${o.cost} knowledge, once a fight.`;
+        const cost = C.specCost?.(hover.key), price = cost ? `costs ${cost.label}${purse ? ` (${costCount(cost, purse)} ${purse.where ?? 'at hand'})` : ''}` : '';
         foot = st === 'crew' ? 'his from the crew — he mastered the trade before the chair'
-             : st === 'on' ? 'his' : st === 'open' ? 'click: take it' : `Needs: ${C.TREE_SPEC_AT[hover.si]} points in ${hover.path.label}${hover.si ? ' · ' + C.ORDERS[hover.path.specs[0]].label : ''} — ${C.specRefusal(cap, hover.key) ?? ''}`;
+             : st === 'on' ? 'his' : st === 'open' ? `click: take it — ${price}`
+             : st === 'unpaid' ? (C.costRefusal(cap, hover.key, purse) ?? price)
+             : `Needs: ${C.TREE_SPEC_AT[hover.si]} points in ${hover.path.label}${hover.si ? ' · ' + C.ORDERS[hover.path.specs[0]].label : ''}${cost ? ' · ' + cost.label : ''} — ${C.specRefusal(cap, hover.key) ?? ''}`;
       }
       ctx.font = `12px ${MONO}`;
       const lines = [];
       const wrapTo = (txt, col) => { let cur = ''; String(txt).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > 366 && cur) { lines.push([cur, col]); cur = wd; } else cur = tr; }); if (cur) lines.push([cur, col]); };
-      wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : DIM);
+      wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : st === 'unpaid' ? '#ff9a4d' : DIM);
       const bh = 30 + lines.length * 16;
       let bx = 850, byy = H - 16 - bh;
       if (hover.x > bx - 40 && hover.y > byy - 40) bx = 40;
@@ -199,8 +221,9 @@ const CaptainTree = (() => {
     return hover;
   }
 
-  /** A click in the window: through the record's own doors. → { spent: attr } | { spec: key } | { close: true } | { refused: text } | null */
-  function click(cap, x, y) {
+  /** A click in the window: through the record's own doors. → { spent: attr } | { spec: key, paid } | { close: true } | { refused: text } | null
+   *  `purse` (update317): what pays for a seal — `paid` is the label of what went. */
+  function click(cap, x, y, purse = null) {
     if (!cap || typeof Commander === 'undefined') return null;
     const C = Commander, L = layout(), cl = L.close;
     if (x >= cl.x && x <= cl.x + cl.w && y >= cl.y && y <= cl.y + cl.h) return { close: true };
@@ -211,12 +234,14 @@ const CaptainTree = (() => {
       if (st !== 'next') return st === 'full' ? null : { refused: C.attr(cap, n.path.attr) < n.from ? 'Fill the node below it first.' : 'No points to spend — the next comes with the next level.' };
       return C.spendPoint(cap, n.path.attr) ? { spent: n.path.attr } : { refused: 'The path is full.' };
     }
-    const why = C.specRefusal(cap, n.key);
+    const why = C.specRefusal(cap, n.key, purse);
     if (why) return C.knownSpecs(cap).includes(n.key) ? null : { refused: why };
-    return C.takeSpec(cap, n.key) ? { spec: n.key } : null;
+    const it = purse ? C.payItem(cap, C.specCost(n.key), purse.items) : null;
+    const paid = it ? ((typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS[it.defKey]?.label) || it.defKey) : null;
+    return C.takeSpec(cap, n.key, purse) ? { spec: n.key, paid } : null;
   }
 
-  return { G, layout, stateOf, filled, draw, click };
+  return { G, layout, stateOf, filled, draw, click, costCount };
 })();
 
 if (typeof window !== 'undefined') window.CaptainTree = CaptainTree;

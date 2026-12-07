@@ -8400,10 +8400,11 @@ section('139. The commander mirrors his crew\'s XP — a copy, never a cut');
      the constant said, which is no assertion at all: 24 levels is one
      CPU cell each plus the one he is promoted at, and it is the SAME
      ladder the crew climb. */
-  ok(Commander.MAX_LEVEL === 24, `the commander ceiling is 24, got ${Commander.MAX_LEVEL}`);
-  ok(Commander.MAX_LEVEL === sb.MAX_RANK, 'and it is the crew rank ladder, not a second one');
+  /* update317 (jj 6.12 „maks. poziom 25", 13:22 „drzewko zrób"): ONE step past the crew's ladder — the 25th CPU cell */
+  ok(Commander.MAX_LEVEL === 25, `the commander ceiling is 25, got ${Commander.MAX_LEVEL}`);
+  ok(Commander.MAX_LEVEL === sb.MAX_RANK + 1 && sb.rankName(25) === 'Lord Commander' && sb.rankName(24) === 'Master Lord', 'one step past the crew rank ladder: Lord Commander, a captain\'s alone');
   Commander.addXP(c2, 1e9);
-  ok(c2.level === 24, `he stops at 24, got ${c2.level}`);
+  ok(c2.level === 25, `he stops at 25, got ${c2.level}`);
   ok(Commander.addXP(c2, 1e9) === 0, 'a maxed commander gains no further levels');
   ok(Commander.xpProgress(c2) === 1, 'and his bar reads full rather than empty');
 
@@ -10848,11 +10849,11 @@ section('164. A level is a decision the player watches happen');
     ok(/PROMOTION/.test(joined), 'it says what happened');
     ok(/Halina/.test(joined), 'and to whom');
     ok(/Recruit → Private/.test(joined), `it names the step being spent: ${joined.slice(0, 200)}`);
-    ok(/LEVEL 1 of 24/.test(joined), 'and which level that is');
+    ok(/LEVEL 1 of 25/.test(joined), 'and which level that is');
     for (let i = 0; i < 40 && Commander.pointsOwed(cap) > 1; i++) Commander.spendPoint(cap, i < 12 ? 'endurance' : 'intelligence');
     const last = captureStyledText(ctx, () => T._drawPromo(ctx)).map(o => o.t).join('|');
     ok(/Sergeant → Senior Sergeant/.test(last), `and the last one is the rank he actually reached: ${last.slice(0, 200)}`);
-    ok(/LEVEL 7 of 24/.test(last), 'which is his level 7');
+    ok(/LEVEL 7 of 25/.test(last), 'which is his level 7');
     ok(!/more to spend/.test(last), 'with nothing queued behind it');
     { const J = joined.replace(/\|/g, ''); ok(/LEADERSHIP/.test(J) && /ENDURANCE/.test(J) && /INTELLIGENCE/.test(J), 'the four paths are on it (the four attributes, update310)'); }
     ok(/6 more to spend/.test(joined), 'and how many more decisions are queued behind this one');
@@ -11233,7 +11234,7 @@ section('168. The commander has a file, and it opens from two doors');
     ok(/Halina/.test(seen), 'his name');
     ok(/SHIP COMMANDER/.test(seen), 'what he is');
     ok(/Warrant Officer/.test(seen), 'his rank in words, not just a number');
-    ok(/LEVEL 9 \/ 24/.test(seen), 'and the number too');
+    ok(/LEVEL 9 \/ 25/.test(seen), 'and the number too');
     ok(/MA'AT/.test(seen) && /20 \/ 100/.test(seen), 'his Ma\'at (update288)');
     ok(/Sumerian/.test(seen) && /columns/.test(seen), 'and what the karma buys — the thing it actually does');   // update291: in RichText, the word and its icon
     ok(/SPECIALISATIONS/.test(seen), 'his specialisations');
@@ -27668,7 +27669,7 @@ section('283. Twenty-five rank insignia instead of one star, and an icon for eve
   };
 
   /* ── 1. ONE MARK PER RANK, ALL DIFFERENT ──────────────────── */
-  ok(Renderer.RANK_INSIGNIA.length === 25 && sb.RANKS.length === 25, 'twenty-five ranks, twenty-five insignia');
+  ok(Renderer.RANK_INSIGNIA.length === 26 && sb.RANKS.length === 25, 'twenty-five ranks, twenty-five insignia — and a 26th for the captain\'s level 25 (update317)');
   const pics = [];
   for (let l = 0; l < 25; l++) {
     const ops = paint(() => Renderer.drawRankInsignia(ctx, l, 0, 0, 20));
@@ -27677,9 +27678,10 @@ section('283. Twenty-five rank insignia instead of one star, and an icon for eve
   }
   ok(new Set(pics).size === 25, `no two ranks look the same (${new Set(pics).size} different pictures)`);
   ok(Renderer.drawRankInsignia(ctx, 6, 0, 0, 12) === 24, 'it is twice as wide as tall, and says how wide');
-  ok(paint(() => Renderer.drawRankInsignia(ctx, 99, 0, 0, 20)).join('|') === pics[24]
+  const top = paint(() => Renderer.drawRankInsignia(ctx, 25, 0, 0, 20)).join('|');
+  ok(paint(() => Renderer.drawRankInsignia(ctx, 99, 0, 0, 20)).join('|') === top && !pics.includes(top)
      && paint(() => Renderer.drawRankInsignia(ctx, -3, 0, 0, 20)).join('|') === pics[0],
-     'past either end it wears the end of the ladder');
+     'past either end it wears the end of the ladder — the captain\'s 25 at the top, like no crew rank');
 
   /* ── 2. SILVER DOTS, GOLD STARS (update125, jj) ───────────── */
   const T = (l) => Renderer.insigniaTier(l).key;
@@ -51837,7 +51839,7 @@ section('495. update306 (jj 6.12 23:16 — „zrób po 2 na każdą gałąź, al
   const all = C.TREE_PATHS.flatMap(p => p.specs);
   ok(C.TREE_PATHS.every(p => p.specs.length === 2) && all.length === 8 && new Set(all).size === 8 && Object.keys(C.ORDERS).every(k => all.includes(k)), 'two specialties on each path: the eight special orders, each once');
   ok(C.TREE_MAX_SPECS === 4 && C.TREE_MAX_PATHS === 2 && C.TREE_SPEC_AT.join() === '6,12', 'a specialty at 6 and at 12 points; two paths, four specialties at most');
-  ok(C.MAX_LEVEL * 2 <= C.TREE_PATHS.length * C.TREE_PATH_MAX, `at the top of his rank: ${C.MAX_LEVEL} points of ${C.TREE_PATHS.length * C.TREE_PATH_MAX} — half the tree at most`);
+  ok(C.MAX_LEVEL <= C.TREE_PATHS.length * C.TREE_PATH_MAX / 2 + 1, `at the top of his rank: ${C.MAX_LEVEL} points of ${C.TREE_PATHS.length * C.TREE_PATH_MAX} — half the tree and one (update317: level 25)`);
   /* the points */
   const mk = (o = {}) => C.migrate({ id: 'x', name: 'Rhea', race: 'terra', level: 24, xp: 0, karma: 50, specialties: [], attrs: {}, chips: [], ...o });
   let cap = mk();
@@ -52632,7 +52634,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
   ok(Object.values(C).every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })), 'every hint carries a picture');
   ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
   ok(/a routine order costs 1, BOARD 5/.test(C.a3c1.hints.join(' ')) && Commander.ROUTINE.save.cost === 1 && Commander.ROUTINE.board.cost === 5
-     && /at 6 and 12 points in a path/.test(C.a3c2.hints.join(' ')) && /Two paths at most, four specialties/.test(C.a3c2.hints.join(' '))
+     && /at 6 and 12 points in a path/.test(C.a3c2.hints.join(' ')) && /Two paths at most, four in all/.test(C.a3c2.hints.join(' '))
      && /\+5% evasion for 5 s at level I/.test(C.a3c4.hints.join(' ')) && sb.TABLET_DEFS.golden_ratio.evasion[0] === 0.05 && sb.TABLET_DEFS.golden_ratio.secs[0] === 5, 'the words are the game\'s rules');
   {
     const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
@@ -53329,7 +53331,165 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
        'his file and his poster: the body\'s price, never alive, the carrier at the end of the lane');
   }
 
-  ok(/const GAME_VERSION = '0\.316';/.test(G), 'version 0.316');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.316), 'version 0.316');
+})();
+
+section('506. update317 (jj 7.12 13:22 — „drzewko zrób"): THE CAPTAIN\'S PATH, the rest — level 25 (Lord Commander, the last CPU cell, the 25th point), and a big seal\'s PRICE: the first of a path a destiny tablet, the second a papyrus or a seal, paid from the shelf in the base or the hold out there —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, CargoGrid, CargoItem, UI, Input, CaptainTree, Chips } = sb;
+  const C = sb.Commander;
+  const T = sb.Game.__test;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const A123 = [...Story.CHAPTERS, ...Story.ACT2_CHAPTERS, ...Story.ACT3_CHAPTERS].map(c => c.id), A12 = [...Story.CHAPTERS, ...Story.ACT2_CHAPTERS].map(c => c.id);
+  /* a new game with these chapters flown and their acts paid: the captain in the mess, his crew trade put away so the
+     tree is the only thing that decides */
+  const fresh = (done = A123) => {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(5000); done.forEach(id => Story.complete(id)); [1, 2, 3].forEach(n => Story.actDone(n) && Story.payAct(n)); });
+    const cap = Base.commanders()[0];
+    cap.specialties = []; cap.tree = []; cap.level = 12; cap.attrs = { knowledge: 0, intelligence: 0, leadership: 6, endurance: 0 }; cap.karma = 80;
+    Base.saveCommander?.(cap);
+    return Base.commanders()[0];
+  };
+  const shelfKeys = () => (Base.warehouseGrid().items ?? []).map(i => i.defKey);
+  const seal = (key) => CaptainTree.layout().nodes.find(z => z.kind === 'spec' && z.key === key);
+
+  /* ── LEVEL 25 ── */
+  {
+    ok(C.MAX_LEVEL === 25 && sb.rankName(25) === 'Lord Commander' && sb.rankName(24) === 'Master Lord' && sb.MAX_RANK === 24, 'the captain\'s ceiling is 25 — Lord Commander, a step past the crew\'s Master Lord');
+    const cap = C.fromCrew({ id: 'x', name: 'Ines', race: 'terra', skills: {} });
+    cap.level = 24; cap.xp = 0;
+    ok(C.xpToNext(cap) === C.LEVEL_XP[23] && C.xpToNext(cap) > 0, `level 24 is not the top: ${C.xpToNext(cap)} XP to 25`);
+    C.addXP(cap, 1e9);
+    ok(cap.level === 25 && cap.xp === 0 && C.xpToNext(cap) === 0 && C.addXP(cap, 1e6) === 0, 'level 25, and no further');
+    ok(C.pointsOwed(cap) === 25, `25 points to spend at the top (${C.pointsOwed(cap)})`);
+    ok(Chips.cellsFor(25) === 25 && Chips.cellOpen(cap, 4, 4) && !Chips.cellOpen({ level: 24 }, 4, 4), 'the 25th cell of his board — the last one — opens at 25');
+    const capB = fresh();
+    capB.level = 24; capB.xp = 0; Base.saveCommander?.(capB);
+    const r = quiet(() => Base.giftLevel(capB.id));
+    ok(r.ok && Base.commanders()[0].level === 25, 'Marcus\'s word lifts a 24 to 25');
+    ok(!quiet(() => Base.giftLevel(capB.id)).ok, '…and not past it');
+  }
+
+  /* ── THE PRICE ── */
+  {
+    ok(C.TREE_SPEC_COST.length === 2 && C.TREE_PATHS.every(p => C.specCost(p.specs[0]).kind === 'stone' && C.specCost(p.specs[1]).kind === 'record'),
+       'on every path: the first seal a stone (a destiny tablet), the second a record (a papyrus or a seal)');
+    const it = (k) => new CargoItem(k);
+    const stones = [it('tablet_golden_ratio_3'), it('record_meltdown'), it('tablet_golden_ratio_1')];
+    ok(C.payItem({ karma: 50 }, C.specCost('combat'), stones)?.defKey === 'tablet_golden_ratio_1', 'a stone: the lowest tablet goes');
+    const recs = [it('record_open_hand'), it('tablet_golden_ratio_1'), it('record_meltdown')];
+    ok(C.payItem({ karma: 80 }, C.specCost('weapons'), recs)?.defKey === 'record_meltdown' && C.payItem({ karma: 20 }, C.specCost('weapons'), recs)?.defKey === 'record_open_hand',
+       'a record: the side his Ma\'at cannot use first — a principled captain\'s papyrus, a ruthless one\'s seal');
+    ok(C.payItem({ karma: 80 }, C.specCost('weapons'), [it('record_open_hand')])?.defKey === 'record_open_hand' && !C.payItem({ karma: 80 }, C.specCost('weapons'), [it('tablet_golden_ratio_1')]),
+       '…then the other side\'s; never a tablet for a record');
+    const cap = fresh();
+    ok(C.specRefusal(cap, 'combat') === null, 'his points are there: the rules alone let him have BATTLE FURY');
+    const empty = { where: 'on the shelf', items: [], pay: () => true };
+    ok(C.specRefusal(cap, 'combat', empty) === `${C.ORDERS.combat.label} — costs a destiny tablet: none on the shelf.`, `with nothing to pay with, not („${C.specRefusal(cap, 'combat', empty)}")`);
+    const bag = [it('tablet_golden_ratio_1')];
+    const purse = { where: 'in the hold', items: bag, pay: (x) => { const i = bag.indexOf(x); if (i < 0) return false; bag.splice(i, 1); return true; } };
+    ok(C.takeSpec(cap, 'combat', purse) && cap.tree.includes('combat') && bag.length === 0, 'paid: the tablet gone, the seal his');
+    ok(!C.takeSpec(cap, 'weapons', purse), 'FULL SALVO: twelve points, and nothing to pay — no');
+    const capFree = fresh();
+    ok(C.takeSpec(capFree, 'combat') && capFree.tree.includes('combat'), 'without a purse (the rules alone) it costs nothing');
+    capFree.specialties = ['piloting'];
+    ok(C.knownSpecs(capFree).includes('piloting') && C.fromCrewSpec(capFree, 'piloting'), 'a crew trade is his without a price, as ever');
+  }
+
+  /* ── NOT BEFORE THE STORY HANDS THEM OUT ── */
+  {
+    const cap = fresh(A12);
+    ok(!Story.on('tablets') && !Story.on('records'), 'test setup: ACT III not flown — no tablets, no records yet');
+    const purse = { where: 'on the shelf', items: [new CargoItem('tablet_golden_ratio_1')], pay: () => true };
+    ok(C.specRefusal(cap, 'combat', purse) === `${C.ORDERS.combat.label} — costs a destiny tablet, and tablets come with ACT III · CHAPTER 4.`,
+       `before DESTINY TABLETS a stone does not pay — its own gift is never spent („${C.specRefusal(cap, 'combat', purse)}")`);
+    cap.attrs.leadership = 12; cap.tree = ['combat'];
+    ok(/costs a papyrus or a seal, and records come with ACT III · CHAPTER 6\.$/.test(C.specRefusal(cap, 'weapons', { where: 'on the shelf', items: [new CargoItem('record_open_hand')], pay: () => true }) ?? ''),
+       'before PAPYRI AND SEALS a record does not pay');
+  }
+
+  /* ── THE WINDOW, IN THE BASE: the shelf pays ── */
+  {
+    const cap = fresh();
+    quiet(() => { T._openPromo(cap, 'base', true); });
+    ok(T._tree?.purse?.where === 'on the shelf', 'his path opened from the base: the shelf pays');
+    const n = seal('combat');
+    ok(CaptainTree.stateOf(cap, n, T._tree.purse) === (shelfKeys().some(k => /^tablet_/.test(k)) ? 'open' : 'unpaid'), 'the seal says whether it can be paid for');
+    /* nothing on the shelf: unpaid — said, not taken */
+    const g0 = Base.warehouseGrid(); (g0.items ?? []).filter(i => /^tablet_/.test(i.defKey)).forEach(i => g0.remove(i)); Base.commitWarehouse(g0);
+    T._tree.purse = T._treePurse();
+    const clickAt = (z) => {
+      Input.mouse.x = z.x; Input.mouse.y = z.y;
+      Input.mouse.leftPressed = false; T._updatePromo(0.016);
+      Input.mouse.leftPressed = true;  T._updatePromo(0.016);
+      Input.mouse.leftPressed = false;
+    };
+    ok(CaptainTree.stateOf(cap, n, T._tree.purse) === 'unpaid', 'no tablet on the shelf: unpaid');
+    const said0 = heard(() => clickAt(n));
+    ok(!cap.tree.includes('combat') && said0.some(m => m === `${C.ORDERS.combat.label} — costs a destiny tablet: none on the shelf.`), `clicked: refused, and why („${said0.join(' | ')}")`);
+    quiet(() => Base.giftItem('tablet_golden_ratio_1'));
+    T._tree.purse = T._treePurse();
+    const ctx = initRenderer(sb);
+    Input.mouse.x = n.x; Input.mouse.y = n.y;
+    const D0 = StoryView.drawHintIcon, drawnIcons = [];
+    StoryView.drawHintIcon = function (c, k) { drawnIcons.push(k); return D0.apply(this, arguments); };
+    let tx;
+    try { tx = captureText(ctx, () => quiet(() => T._drawTree(ctx))).map(o => o.t).join(' '); } finally { StoryView.drawHintIcon = D0; }
+    ok(/click: take it — costs a destiny tablet \(1 on the shelf\)/.test(tx) && /a first seal costs a tablet, a second a papyrus or a seal/.test(tx) && /25 at the top/.test(tx),
+       'hovered: what it costs and how many are on the shelf; the head says the prices');
+    ok(drawnIcons.filter(k => k === 'tablet').length === 4 && drawnIcons.filter(k => k === 'scroll').length === 4, `every seal not his wears its price: four tablets, four scrolls (${drawnIcons.join(',')})`);
+    const said = heard(() => clickAt(n));
+    ok(cap.tree.includes('combat') && !shelfKeys().includes('tablet_golden_ratio_1') && said.some(m => new RegExp(`${C.ORDERS.combat.label} — a new order, once a fight\\. Paid: Golden Ratio I\\.$`).test(m)),
+       'clicked: the seal his, the tablet off the shelf — said');
+    ok(Base.commanders()[0].tree.includes('combat'), 'kept on his record');
+    const keepP = Input.isPressed;
+    Input.isPressed = (k) => k === 'Escape';
+    try { quiet(() => T._updatePromo(0.016)); } finally { Input.isPressed = keepP; }
+    ok(!T._promo && T.STATE === 'base', 'closed: back to the base');
+  }
+
+  /* ── THE WINDOW, OUT THERE: the hold pays ── */
+  {
+    const cap0 = fresh();
+    cap0.attrs.leadership = 12; cap0.tree = ['combat']; cap0.karma = 80; Base.saveCommander?.(cap0);
+    quiet(() => { Base.fillShipTanks(0, 'he2'); Base.fillShipTanks(0, 'air'); });
+    const res = quiet(() => Base.launch({ shipIndex: 0, crewIds: Base.get().barracks.slice(0, 2).map(c => c.id), commanderId: cap0.id, mission: 'courier', hold: new CargoGrid(12, 12) }));
+    quiet(() => T._startContract(res));
+    const cap = T.commander;
+    const hold = T.playerShip.cargo;
+    hold.add('record_open_hand'); hold.add('record_meltdown');
+    T.STATE = 'map';
+    quiet(() => T._openTree(cap));
+    ok(cap && T._tree?.purse?.where === 'in the hold', 'opened on the map: the hold pays');
+    const n = seal('weapons');
+    ok(CaptainTree.stateOf(cap, n, T._tree.purse) === 'open', 'FULL SALVO open: twelve points, BATTLE FURY his, records in the hold');
+    Input.mouse.x = n.x; Input.mouse.y = n.y;
+    Input.mouse.leftPressed = false; T._updateTree(0.016);
+    Input.mouse.leftPressed = true;
+    const said = heard(() => T._updateTree(0.016));
+    Input.mouse.leftPressed = false;
+    const keys = hold.items.map(i => i.defKey);
+    ok(cap.tree.includes('weapons') && !keys.includes('record_meltdown') && keys.includes('record_open_hand') && said.some(m => /Paid: Papyrus: MELTDOWN\.$/.test(m)),
+       'clicked: FULL SALVO his — the papyrus out of the hold (a principled captain keeps his seal)');
+    const keepP = Input.isPressed;
+    Input.isPressed = (k) => k === 'Escape';
+    try { quiet(() => T._updateTree(0.016)); } finally { Input.isPressed = keepP; }
+    ok(!T._tree, 'closed');
+  }
+
+  /* ── WHAT ACT III SAYS ── */
+  {
+    const H = (id) => Story.chapterById(id).hints.join(' ');
+    ok(/The first costs a destiny tablet, the second a papyrus or a seal/.test(H('a3c2')) && /25 at the top/.test(H('a3c2'))
+       && /A STONE FOR A SEAL/.test(H('a3c4')) && /A RECORD FOR A SEAL/.test(H('ch7')) && Story.hintIcon('A STONE FOR A SEAL — x') === 'tablet' && Story.hintIcon('A RECORD FOR A SEAL — x') === 'scroll',
+       'THE CAPTAIN\'S PATH, DESTINY TABLETS and PAPYRI AND SEALS say the prices');
+  }
+
+  ok(/const GAME_VERSION = '0\.317';/.test(G), 'version 0.317');
 })();
 
 section('27. Engine boots and runs a frame');

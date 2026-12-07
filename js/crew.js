@@ -97,8 +97,12 @@ function rankLevelOf(rec) {
   return Math.min(n, MAX_RANK);
 }
 
-/** The name for a rank level. */
+/** ONE STEP PAST THE CREW'S TOP (update317): a captain's level 25 — no crewman reaches it (skill squares stop at 24). */
+const CAPTAIN_TOP_RANK = 'Lord Commander';
+
+/** The name for a rank level (25 a captain's alone, update317). */
 function rankName(level) {
+  if (Math.round(level ?? 0) >= MAX_RANK + 1) return CAPTAIN_TOP_RANK;
   return RANKS[Utils.clamp(Math.round(level ?? 0), 0, MAX_RANK)];
 }
 
@@ -2991,6 +2995,7 @@ if (typeof window !== 'undefined') {
   window.SUIT_AIR = SUIT_AIR;
   window.BEAST_SKILLS = BEAST_SKILLS;
   window.RANKS = RANKS;
+  window.CAPTAIN_TOP_RANK = CAPTAIN_TOP_RANK;      // update317
   window.MAX_RANK = MAX_RANK;
   window.rankLevelOf = rankLevelOf;
   window.rankName = rankName;

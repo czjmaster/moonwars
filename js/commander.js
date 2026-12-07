@@ -28,14 +28,13 @@
 
 'use strict';
 
-/** Rank 24 — Master Lord — is the ceiling, and it is the SAME ladder
- *  the crew climb (RANKS in crew.js). One cell of the CPU board opens
- *  per level, and the board is 5x5, so 24 levels plus the rank he is
- *  promoted at is exactly 25 cells. Do NOT raise this without giving
- *  those levels somewhere to go. */
-const COMMANDER_MAX_LEVEL = (typeof MAX_RANK !== 'undefined') ? MAX_RANK : 24;
+/** LEVEL 25 IS THE CEILING (update317, jj 6.12: „maks. poziom 25"; 13:22 „drzewko zrób"). The crew's ladder stops at
+ *  rank 24 — Master Lord (RANKS in crew.js) — and the captain goes ONE step past it: Lord Commander (`CAPTAIN_TOP_RANK`,
+ *  crew.js `rankName`). Where the level goes: one cell of the CPU board a level (chips.js `cellsFor`), and the board is
+ *  5×5 — level 25 is the twenty-fifth, the last one, open; one point a level on his path, 25 of its 48. */
+const COMMANDER_MAX_LEVEL = 25;
 
-/* XP to go from level N to N+1, for all 24 steps.
+/* XP to go from level N to N+1, for all 24 steps (1→2 … 24→25: the last one is the step past the crew's top, update317).
  *
  * update51 doubled crew XP and update52 stretched the ladder from 8
  * levels to 24, so the old seven-entry table is gone. This is a curve,
@@ -248,6 +247,16 @@ const TREE_PATH_MAX  = 12;
 const TREE_SPEC_AT   = [6, 12];
 const TREE_MAX_PATHS = 2;
 const TREE_MAX_SPECS = 4;
+/* WHAT A SPECIALTY COSTS (update317, jj 6.12: „papirusy, pieczęcie, kamienie w rozwoju"; v3: a big seal wants its
+ * points AND a papyrus / a seal / a stone). The first seal of a path is cut into a STONE — one destiny tablet, any, the
+ * lowest goes; the second is written into a RECORD — a papyrus or a seal, the one his karma cannot use going first
+ * (`payItem`). Paid from what is at hand: the shelf in the base, the hold out there (game.js `_treePurse`). His crew
+ * trades are free — he paid for those in the crew. A stone only once tablets are in the game, a record only once
+ * records are (Story.on 'tablets' / 'records' — ACT III's chapters 4 and 6), so a chapter's own gift is never spent. */
+const TREE_SPEC_COST = [
+  { kind: 'stone',  label: 'a destiny tablet',    word: 'tablet', mech: 'tablets' },
+  { kind: 'record', label: 'a papyrus or a seal', word: 'record', mech: 'records' },
+];
 
 const Commander = (() => {
 
@@ -966,8 +975,9 @@ const Commander = (() => {
   }
   /** Did he learn it in the crew, before the chair? */
   function fromCrewSpec(cap, spec) { return Array.isArray(cap?.specialties) && cap.specialties.includes(spec); }
-  /** WHY HE CANNOT TAKE THIS SPECIALTY, or null when he can. One rule for the tree's window and for the record. */
-  function specRefusal(cap, spec) {
+  /** WHY HE CANNOT TAKE THIS SPECIALTY, or null when he can. One rule for the tree's window and for the record.
+   *  `purse` (update317): what is at hand to pay with — given, the price is a rule too (`costRefusal`). */
+  function specRefusal(cap, spec, purse = null) {
     const p = pathOf(spec);
     if (!cap || !p) return 'No such specialty.';
     const label = COMMANDER_ORDERS[spec].label;
@@ -977,18 +987,56 @@ const Commander = (() => {
     if (attr(cap, p.attr) < TREE_SPEC_AT[i]) return `${label} — ${TREE_SPEC_AT[i]} points in ${p.label} (${attr(cap, p.attr)} now).`;
     if (knownSpecs(cap).length >= TREE_MAX_SPECS) return `${label} — four specialties at most.`;
     if (!pathsTaken(cap).includes(p.key) && pathsTaken(cap).length >= TREE_MAX_PATHS) return `${label} — two paths at most: he has chosen his.`;
+    return costRefusal(cap, spec, purse);
+  }
+  /** What a specialty costs (update317): its place on its path — TREE_SPEC_COST[0] the first seal, [1] the second. */
+  function specCost(spec) {
+    const p = pathOf(spec);
+    return p ? (TREE_SPEC_COST[p.specs.indexOf(spec)] ?? null) : null;
+  }
+  /** The tablet's level out of its key (tablet_<family>_<n>). */
+  const _tabletLevel = (it) => +((String(it?.defKey ?? '').match(/_(\d+)$/) ?? [0, 99])[1]);
+  /** WHICH ITEM PAYS (update317) — one of `items` (a grid's CargoItems), or null. A stone: a tablet, the lowest level.
+   *  A record: the side his karma cannot use first — a principled captain's papyrus, a ruthless one's seal — then the
+   *  other side's. */
+  function payItem(cap, cost, items) {
+    if (!cost || !Array.isArray(items)) return null;
+    if (cost.kind === 'stone') return items.filter(i => /^tablet_/.test(i?.defKey ?? '')).sort((a, b) => _tabletLevel(a) - _tabletLevel(b))[0] ?? null;
+    if (cost.kind === 'record') {
+      const recs = items.filter(i => /^record_/.test(i?.defKey ?? ''));
+      const kindOf = (i) => (typeof RECORD_DEFS !== 'undefined' ? RECORD_DEFS[String(i.defKey).slice(7)]?.kind : null);
+      const first = (cap?.karma ?? 50) >= 50 ? 'fatality' : 'mercy';
+      return recs.find(i => kindOf(i) === first) ?? recs[0] ?? null;
+    }
     return null;
   }
-  /** Take it. Returns true when it was taken. */
-  function takeSpec(cap, spec) {
-    if (specRefusal(cap, spec)) return false;
+  /** WHY THE PRICE CANNOT BE PAID, or null (update317). `purse`: { items, where } — what is at hand and where it is. */
+  function costRefusal(cap, spec, purse) {
+    const cost = specCost(spec);
+    if (!cost || !purse) return null;
+    const label = COMMANDER_ORDERS[spec]?.label ?? spec;
+    if (typeof Story !== 'undefined' && Story.on && !Story.on(cost.mech)) {
+      const t = Story.teacher?.(cost.mech);
+      return `${label} — costs ${cost.label}, and ${cost.mech} come with ${t ? Story.kick(t) : 'the story'}.`;
+    }
+    if (!payItem(cap, cost, purse.items)) return `${label} — costs ${cost.label}: none ${purse.where ?? 'at hand'}.`;
+    return null;
+  }
+  /** Take it. Returns true when it was taken. `purse` (update317): { items, where, pay(item) } — the price comes out of
+   *  it; without one (the rules alone, a test) it is free. */
+  function takeSpec(cap, spec, purse = null) {
+    if (specRefusal(cap, spec, purse)) return false;
+    if (purse) {
+      const it = payItem(cap, specCost(spec), purse.items);
+      if (!it || !purse.pay?.(it)) return false;
+    }
     migrate(cap);
     cap.tree.push(spec);
     return true;
   }
-  /** What he could take right now — for a nudge on the promotion screen. */
-  function specsOpen(cap) {
-    return TREE_PATHS.flatMap(p => p.specs).filter(k => !specRefusal(cap, k));
+  /** What he could take right now — for a nudge on the promotion screen (and, with a purse, what he can pay for). */
+  function specsOpen(cap, purse = null) {
+    return TREE_PATHS.flatMap(p => p.specs).filter(k => !specRefusal(cap, k, purse));
   }
 
   /** Has this order already been spent in the fight we are in? */
@@ -1138,6 +1186,7 @@ const Commander = (() => {
     /* the captain's path (update306) */
     TREE_PATHS, TREE_PATH_MAX, TREE_SPEC_AT, TREE_MAX_PATHS, TREE_MAX_SPECS,
     knownSpecs, pathOf, pathsTaken, fromCrewSpec, specRefusal, takeSpec, specsOpen,
+    TREE_SPEC_COST, specCost, payItem, costRefusal,                    // update317: what a specialty costs
     ordersFor, giveOrder, orderRefusal, orderUsed, orderLeft, orderBonus, orderCost,
     tickOrders, resetOrders,
     MAX_LEVEL: COMMANDER_MAX_LEVEL,

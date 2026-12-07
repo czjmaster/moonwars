@@ -451,10 +451,10 @@ const Story = (() => {
            + 'is a point, and a point is a step on their path — four paths, and none of them is wrong, but a captain who '
            + 'walks all four gets nowhere. Spend it before you leave. Then fly, and let the crew\'s work teach them the next one.',
       hints: [
-        'LEVELS — every XP the crew earns, the captain earns too. Each level is a point to spend.',
+        'LEVELS — every XP the crew earns, the captain earns too. Each level is a point to spend; 25 at the top.',
         'THE PATH — T on the map, or PATH on their card in the MESS: the points go there.',
         'FOUR PATHS — LEADERSHIP the crew, INTELLIGENCE the helm, the drive and the tablets, ENDURANCE a ship that holds, MA\'AT knowledge.',
-        'SPECIALTIES — at 6 and 12 points in a path a big seal opens: a special order. Two paths at most, four specialties in all.',
+        'SPECIALTIES — at 6 and 12 points in a path a big seal opens: a special order. The first costs a destiny tablet, the second a papyrus or a seal. Two paths at most, four in all.',
         'WHO THEY WERE — a skill they had at 3/3 in the crew is lit on their path from the first day.',
       ],
       done: 'A captain who knows where they are going. Most of them never decide — they just get older.' },
@@ -492,6 +492,7 @@ const Story = (() => {
         'THE WALL — the board has a wall that walks with their Ma\'at: Sumerian tablets on one side, Egyptian on the other, neutral on either.',
         'USE — in a fight, click the tablet on their bar. It costs knowledge.',
         'GOLDEN RATIO — +5% evasion for 5 s at level I. Somebody has to be flying her.',
+        'A STONE FOR A SEAL — a tablet on the shelf, or in the hold out there, also pays for the first specialty of a path (T).',
       ],
       done: 'The stone did what the old hands said it would. Do not ask me how. I fix engines.' },
     /* MA'AT: their crew begs for mercy in the chapter's first fight at a third of their hull (`mercy`, combat.js — whatever the
@@ -530,6 +531,7 @@ const Story = (() => {
         'FINISH — when their hull is down to its last points the screen says FINISH HER! Do what the recipe says and the record fires. It costs knowledge.',
         'MA\'AT — a papyrus moves the scale down, a seal moves it up. The wall on the captain\'s board walks with it; a record on its far side goes dark.',
         'THE BOARD — at home, in the MESS: KIT on their card. Drag records and tablets from the shelf onto the board.',
+        'A RECORD FOR A SEAL — a papyrus or a seal also pays for the second specialty of a path: the side their Ma\'at cannot use goes first.',
       ],
       done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
     /* THE SERPENT — the end of Act III: Apophis (MISSIONS.mothership, three sectors), a page of the Chronicle (`page`),
@@ -945,6 +947,8 @@ const Story = (() => {
                              'THE SCALE': 'scale', 'WHO SIGNS ON': 'crew', 'NO QUARTER': 'weapons', 'THEIR SURRENDER': 'cc',
                              'RECORDS': 'scroll', 'THE RECIPE': 'scroll', 'FINISH': 'weapons', 'MA\'AT': 'scale',
                              'THREE SECTORS': 'engines', 'APOPHIS': 'weapons', 'THE CAPTAIN': 'crew' });
+  /* …and the path's price (update317) */
+  Object.assign(HINT_ICON, { 'A STONE FOR A SEAL': 'tablet', 'A RECORD FOR A SEAL': 'scroll' });
   /* …and Act IV's (update316): a poster, a slab, a bag (StoryView.drawHintIcon) */
   Object.assign(HINT_ICON, { 'THE WANTED BOARD': 'poster', 'THE HUNT': 'poster', 'THE CROSSHAIR': 'poster', 'HIS SHIP': 'weapons',
                              'THE TOLL': 'cc', 'CARBONITE': 'carbonite', 'CLEAR HIS DECKS': 'arm_laser_rifle', 'THE CELL DOOR': 'carbonite',

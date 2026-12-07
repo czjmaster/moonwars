@@ -1540,7 +1540,7 @@ step('base MESS — the card is a summary and the FILE holds the detail', () => 
     const f = file.text.map(o => o.t).join('|');
     assert(/Rusz/.test(f), 'the file names him');
     assert(/SHIP COMMANDER/.test(f), 'and says what he is');
-    assert(/Corporal/.test(f) && /LEVEL 4 \/ 24/.test(f), 'his rank and level');
+    assert(/Corporal/.test(f) && /LEVEL 4 \/ 25/.test(f), 'his rank and level');
     assert(/MA'AT/.test(f) && /20 \/ 100/.test(f), 'his Ma\'at, in full');
     assert(/Sumerian/.test(f) && /columns/.test(f), 'and what that karma actually buys him');   // update291: in RichText, the word with its icon
     assert(/SPECIALISATIONS/.test(f) && /Repair/.test(f), 'his specialisations');

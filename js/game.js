@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.316';
+const GAME_VERSION = '0.317';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -6349,7 +6349,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _updateTree(dt);
     const spent = Commander.pointsSpent(cap) > before;
     /* closed — or the last point spent with no specialty to take: the game back */
-    if (!_tree || (spent && Commander.pointsOwed(cap) <= 0 && !(Commander.specsOpen?.(cap) ?? []).length)) {
+    if (!_tree || (spent && Commander.pointsOwed(cap) <= 0 && !(Commander.specsOpen?.(cap, _tree?.purse) ?? []).length)) {
       const ret = _promo.ret;
       _promo = null; _tree = null;
       STATE = ret;
@@ -6363,10 +6363,25 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   let _treeArmed = false;
   /** Where the chapter title waits for its click (update308): just before it starts to fade. */
   function STORY_TITLE_WAIT() { return typeof StoryView !== 'undefined' ? StoryView.OPEN.HOLD - 0.4 : 0; }
+  /* WHAT PAYS FOR A SEAL (update317, Commander.TREE_SPEC_COST): what is at hand where he is — the base's shelf when the
+     path is open in the base (the promotion's way back is the base), the hold of the ship he flies out there. One grid,
+     read when the window opens and again after every price paid; `pay` takes the item out of it and keeps it so. */
+  function _treePurse() {
+    const inBase = (_promo?.ret === 'base') || STATE === 'base';
+    if (inBase) {
+      const g = (typeof Base !== 'undefined' && Base.warehouseGrid) ? Base.warehouseGrid() : null;
+      if (!g) return null;
+      return { where: 'on the shelf', items: g.items ?? [], pay: (it) => { if (!g.remove(it)) return false; Base.commitWarehouse(g); return true; } };
+    }
+    const g = _playerShip?.cargo;
+    if (!g) return null;
+    return { where: 'in the hold', items: g.items ?? [], pay: (it) => !!g.remove(it) };
+  }
   function _openTree(cap) {
     if (!cap || typeof CaptainTree === 'undefined' || typeof Commander === 'undefined') return false;
     Commander.migrate(cap);
     _tree = { cap, t: 0 };
+    _tree.purse = _treePurse();
     _treeArmed = false;
     Audio.sfx.uiClick?.();
     return true;
@@ -6378,18 +6393,23 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!Input.mouse.leftPressed) { _treeArmed = true; return; }
     if (!_treeArmed) return;
     _treeArmed = false;
-    const r = CaptainTree.click(_tree.cap, Input.mouse.x, Input.mouse.y);
+    const r = CaptainTree.click(_tree.cap, Input.mouse.x, Input.mouse.y, _tree.purse);
     if (!r) return;
     if (r.close) { _tree = null; Audio.sfx.uiClick?.(); return; }
     if (r.refused) { UI.notify?.(r.refused, '#ff9a4d'); return; }
     Base.saveCommander?.(_tree.cap);
     if (r.spent === 'endurance' && _playerShip && _tree.cap === _commander) Commander.reseatMaxHp(_playerShip.crew);
-    if (r.spec) { Audio.sfx.levelUp?.(); UI.notify?.(`${_tree.cap.name}: ${Commander.ORDERS[r.spec].label} — a new order, once a fight.`, Commander.pathOf(r.spec)?.col); }
+    if (r.spec) {
+      Audio.sfx.levelUp?.();
+      UI.notify?.(`${_tree.cap.name}: ${Commander.ORDERS[r.spec].label} — a new order, once a fight.${r.paid ? ` Paid: ${r.paid}.` : ''}`, Commander.pathOf(r.spec)?.col);
+      _tree.purse = _treePurse();                                            // the price came out of it (update317)
+      if (_playerShip && _tree.cap === _commander) _saveShip?.();
+    }
     else Audio.sfx.uiClick?.();
   }
   function _drawTree(ctx) {
     if (!_tree) return null;
-    return CaptainTree.draw(ctx, _tree.cap, _tree.t, Input.mouse, Renderer.getWidth?.() ?? 1280, Renderer.getHeight?.() ?? 720);
+    return CaptainTree.draw(ctx, _tree.cap, _tree.t, Input.mouse, Renderer.getWidth?.() ?? 1280, Renderer.getHeight?.() ?? 720, _tree.purse);
   }
 
   /**
