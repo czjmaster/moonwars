@@ -6112,6 +6112,24 @@ class Ship {
       this.breaches.open(roomHit.id, spot.x, spot.y);
     }
 
+    /* ACT II CHAPTER 5 PROMISES A WOUND (update313, `wounds`): the first hit on our hull throws shrapnel — a hand in the
+       module hit (else the first hand aboard) down to a third of their health. Mei wants them mended before home
+       (Story.unmet `needsHeal` reads `storyWounded`). */
+    if (this.isPlayer && typeof Story !== 'undefined' && Story.current()?.wounds) {
+      const wr = Save.getRun?.();
+      if (wr && wr.storyWounded == null) {
+        const pool = (this.crew ?? []).filter(c => c && c.isPlayer && !c.isPet && !c.isRobot && !c.isPassenger && !c.isPrisoner
+                                                && !c.dead && !c.dying && c.alive !== false && c.state !== 'injured' && c.maxHp > 0);
+        const man = pool.find(c => c.roomId === roomHit.id) ?? pool[0];
+        if (man) {
+          man.hp = Math.min(man.hp, Math.max(1, Math.round(man.maxHp / 3)));
+          Save.updateRun({ storyWounded: man.id });
+          if (typeof UI !== 'undefined') UI.notify(`Shrapnel — ${man.name} is hurt. Mend them before you come home: HEAL, or the medbay.`, 'warn');
+          if (typeof ModuleTips !== 'undefined') ModuleTips.moment?.('wounded', { name: man.name });
+        }
+      }
+    }
+
     // Fire chance — per weapon, 25% unless the def says otherwise
     // (the starting laser is deliberately tamer, see WEAPON_DEFS).
     const promiseFire = !!(promised && !promised.storyFire);
@@ -7692,7 +7710,11 @@ class Ship {
 
       const rate = c.hungerPerSec ? c.hungerPerSec() : 0;
       if (!rate) return;
-      c.hunger = Utils.clamp((c.hunger ?? 100) - rate * dt, 0, 100);
+      const h0 = c.hunger ?? 100;
+      c.hunger = Utils.clamp(h0 - rate * dt, 0, 100);
+      /* the first hungry mouth of ours in a new game, a card from Mei (update313, ModuleTips.moment) */
+      if (this.isPlayer && h0 >= H.HUNGRY && c.hunger < H.HUNGRY && c.isPlayer && !c.isPet && !c.isPassenger && typeof ModuleTips !== 'undefined')
+        ModuleTips.moment?.('hungry', { name: c.name });
       if (!c.isPet && c.weightTick) c.weightTick(dt);              // the stomach makes the man (update260)
 
       if (c.hunger <= 0) {

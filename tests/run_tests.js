@@ -51451,7 +51451,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
       flown.push(ch.id);
     }
     ok(!broke && flown.length === 8 && Story.actDone(), `eight chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
-    ok(Base.commanders().length === 1 && Base.commanders()[0].starter && !Story.captainHeld(), `the act flown without a captain — and at its end he waits in the mess (${Base.commanders()[0]?.name})`);
+    ok(Base.commanders().length === 0 && Story.captainHeld(), 'the act flown without a captain — and he is still to come: Act II pays him out (update313)');
     ok(green.join() === 'ch1', `green hands only the first time — then the veterans (${green.join()})`);
     ok(carrier === 'enemy_geb' && robots.length === 1, `chapter 8 on Terra's Geb, with her robot aboard (${carrier}, ${robots.join()})`);
     ok(Story.next()?.id === 'a2c1' && Base.warehouseGrid().items.some(it => it.defKey === 'lunar_crystal'), 'and at the end: Act I done (ACT II\'s first chapter next, update311), the stone on the shelf');
@@ -51774,7 +51774,7 @@ section('493. update304 (jj 6.12 02:12: „na razie użyj grafiki modułów z Te
   /* in the game */
   const g = read('js/game.js');
   ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null\);\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
-     && g.indexOf("if (STATE === 'combat' && typeof ModuleTips !== 'undefined') ModuleTips.draw(") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
+     && g.indexOf("if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined')") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
   ok(/<script src="js\/moduletips\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ModuleTips', src: 'js\/moduletips\.js' \}/.test(g), 'registered');
   ok(ModuleTips.CARD.X > 300, 'top middle, clear of the crew list');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.304), 'version 0.304');
@@ -52063,29 +52063,29 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
   ok(/thrusterPuff\(\) \{/.test(read('js/audio.js')) && /dockSleeve\(\) \{/.test(read('js/audio.js')) && /dockClunk\(\) \{/.test(read('js/audio.js')), 'its sounds: a thruster\'s hiss, the sleeve running out, the collar biting');
   ok(/res === 'bad' \|\| res === 'scraped' \? 'warn' : 'good'/.test(G), 'a scraped dock is said as a warning');
   /* the act's rewards */
-  ok(Story.ACT_REWARDS.length === 4 && Story.ACT_REWARDS[0].kind === 'captain' && Story.actRewardsLine().endsWith('1500 CC · Burst Laser II · Field Meals ×8 (gold)'), `the act pays: ${Story.actRewardsLine()} (update310: a captain first, in a new game)`);
-  ok(/THE WHOLE ACT PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(G) && /ACT I PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(read('js/basescreen.js')), 'said on every briefing of the act, and on the DISPATCH board');
+  ok(Story.ACT_REWARDS.length === 3 && !Story.ACT_REWARDS.some(r => r.kind === 'captain') && Story.actRewardsLine() === '1500 CC · Burst Laser II · Field Meals ×8 (gold)', `the act pays: ${Story.actRewardsLine()} (update313: the captain is Act II's)`);
+  ok(/THE WHOLE ACT PAYS: \$\{Story\.actRewardsLine\(_an\)\}/.test(G) && /ACT \$\{act\.roman\} PAYS: \$\{Story\.actRewardsLine\(act\.n\)\}/.test(read('js/basescreen.js')), 'said on every briefing of the act, and on the DISPATCH board');
   Save.reset?.(); Save.load(); sb.Game.__test._newGame?.();
   ok(Story.payAct() === null, 'nothing paid before the act is done');
   const T9 = sb.Game.__test, cardTexts = () => { const out = [];
     const c2 = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => out.push(String(s)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
       { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     T9._drawStoryCard(c2, { ch: Story.chapterById('ch2'), t: StoryView.OPEN.HOLD + 2, go: true }); return out.join('|'); };
-  ok(cardTexts().includes('THE WHOLE ACT PAYS: A CAPTAIN · 1500 CC · Burst Laser II'), 'the briefing names the act\'s pay');
+  ok(cardTexts().includes('THE WHOLE ACT PAYS: 1500 CC · Burst Laser II'), 'the briefing names the act\'s pay');
   Story.CHAPTERS.forEach(c => Story.complete(c.id));
   const cc0 = Save.getScrapBank?.() ?? null, guns0 = Base.armoury().length;
   const got = Story.payAct();
-  ok(got && got.length === 4 && Story.actPaid() && Story.actPaidList().length === 4, `the last chapter done: paid once (${got?.join(', ')})`);
+  ok(got && got.length === 3 && Story.actPaid() && Story.actPaidList().length === 3, `the last chapter done: paid once (${got?.join(', ')})`);
   ok(Save.getScrapBank() === cc0 + 1500, `1500 CC in the bank (${cc0} → ${Save.getScrapBank()})`);
   ok(Base.armoury().length === guns0 + 1 && Base.armoury().includes('laser_burst'), 'the gun on the ARMOURY rack');
   ok((Base.warehouseGrid().items ?? []).some(it => it.defKey === 'field_meal_l'), 'the meals on the shelf');
   ok(Story.payAct() === null, 'and never twice');
   ok(!cardTexts().includes('THE WHOLE ACT PAYS'), 'once paid, the briefings stop saying it');
-  ok(/const paid = Story\.payAct\?\.\(\);/.test(G), 'paid when the game closes the last chapter');
+  ok(/const paid = Story\.payAct\?\.\(act\.n\);/.test(G), 'paid when the game closes the last chapter (its own act, update313)');
   /* the end of the act, animated, the cards */
   ok(/dawn\(ctx, W, H, OPEN\.HOLD, a, OPEN, t\);/.test(SV) && /spaced\(ctx, 'THE ACT PAYS'/.test(SV) && /RewardView\.draw\(ctx, r\.pic,/.test(SV), 'THE END OF ACT I: the dusk, her ship across it, the cards one after another');
   const info = sb.BaseScreen._actEndInfo(Story.lastChapter(), 'Marcus', null);
-  ok(info.rewards.length === 4 && info.rewards.every(r => r.got), 'the screen knows what came');
+  ok(info.rewards.length === 3 && info.rewards.every(r => r.got), 'the screen knows what came');
   const texts = [];
   const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)),
     createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
@@ -52127,8 +52127,8 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
     const r = quiet(() => Base.promote(b.barracks[0].id));
     sb.Commander.eligible = keep;
     ok(!r.ok && r.message === Base.CHAIR_HELD && Base.commanders().length === 0, `the mess promotes nobody yet („${r.message}")`);
-    ok(/held \? 'NOT YET — THE END OF ACT I'/.test(read('js/basescreen.js')) && /const room = crews\.length < cap, can = !held && room/.test(read('js/basescreen.js')), 'its PROMOTE button says NOT YET, and is dead');
-    ok(/held \? 'NO CAPTAIN YET — he comes with the end of ACT I'/.test(read('js/basescreen.js')), 'LOADOUT\'s empty chair says when he comes');
+    ok(/held \? `NOT YET — THE END OF ACT \$\{_capRoman\(\)\}`/.test(read('js/basescreen.js')) && /const room = crews\.length < cap, can = !held && room/.test(read('js/basescreen.js')), 'its PROMOTE button says NOT YET, and is dead');
+    ok(/held \? `NO CAPTAIN YET — he comes with the end of ACT \$\{_capRoman\(\)\}`/.test(read('js/basescreen.js')) && Story.captainAct().roman === 'II', 'LOADOUT\'s empty chair says when he comes (ACT II since update313)');
   }
 
   /* ── THE CREW'S OWN WORD ── */
@@ -52154,16 +52154,19 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
 
   /* ── THE ACT PAYS HIM OUT ── */
   {
-    ok(Story.actRewards()[0].kind === 'captain' && /^A CAPTAIN · /.test(Story.actRewardsLine()), `the act's pay, first of all: ${Story.actRewardsLine()}`);
+    /* update313: Act II's pay — Act I pays no captain any more */
+    ok(Story.actRewards(2)[0].kind === 'captain' && /^A CAPTAIN · /.test(Story.actRewardsLine(2)) && !Story.actRewards(1).some(r => r.kind === 'captain'), `the act's pay, first of all: ${Story.actRewardsLine(2)}`);
     quiet(() => { T.STATE = 'map'; });
     Story.CHAPTERS.forEach(c => Story.complete(c.id));
-    const got = quiet(() => Story.payAct());
+    ok(!quiet(() => Story.payAct(1)).includes('A CAPTAIN') && Story.captainHeld(), 'Act I done: still nobody in the chair');
+    Story.ACT2_CHAPTERS.forEach(c => Story.complete(c.id));
+    const got = quiet(() => Story.payAct(2));
     const caps = Base.commanders();
     ok(got.includes('A CAPTAIN') && caps.length === 1 && caps[0].starter && !Story.captainHeld() && Base.get().starterCaptain === true, `paid: ${caps[0]?.name} in the mess`);
     ok(shelf().some(k => /^record_/.test(k)), 'and his first papyrus and seal on the shelf with him');
-    const info = BaseScreen._actEndInfo(Story.lastChapter(), 'Marcus', null);
+    const info = BaseScreen._actEndInfo(Story.chapterById('a2c9'), 'Marcus', null);
     const card = info.rewards.find(r => r.kind === 'captain');
-    ok(card && card.got && card.pic.kind === 'crew' && card.pic.rec?.id === caps[0].id, 'THE END OF ACT I shows his face on the first card');
+    ok(card && card.got && card.pic.kind === 'crew' && card.pic.rec?.id === caps[0].id, 'THE END OF ACT II shows his face on the first card');
     const b = Base.get();
     b.barracks = [new sb.CrewMember({ name: 'Vet2' }).serialise()]; b.messLvl = Math.max(2, b.messLvl ?? 1); Base.earn(5000);
     const keep = sb.Commander.eligible; sb.Commander.eligible = () => true;
@@ -52172,14 +52175,14 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
     ok(r.ok, 'from now on the mess promotes as ever');
     T.commander = null;
     ok(!T._chairEmpty() && !sb.Game.ordersOpen(), 'and an empty chair is the old rule again: no commander, no orders');
-    ok(/const capLabel = \(Story\.ACT_REWARDS \?\? \[\]\)\.find\(r => r\.kind === 'captain'\)\?\.label;/.test(G) && /waits in the MESS \\u2014 your first captain/.test(G), 'the game says who he is and where he waits');
+    ok(/const capLabel = Story\.CAPTAIN_LABEL \?\? 'A CAPTAIN';/.test(G) && /waits in the MESS \\u2014 your first captain/.test(G), 'the game says who he is and where he waits');
   }
 
   /* ── THE SAVES FROM BEFORE ── */
   quiet(() => { Save.reset(); Save.load(); });
   ok(!Story.captainHeld() && quiet(() => Base.giveStarterCaptain()) && Base.commanders().length === 1, 'a save without the chapters: the starter captain as before');
   quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); Base.get().starterCaptain = true; });
-  ok(!Story.captainHeld() && !Story.actRewards().some(r => r.kind === 'captain'), 'a new game begun before update310 (its captain given at the start): nothing held, and no second captain owed');
+  ok(!Story.captainHeld() && !Story.actRewards(2).some(r => r.kind === 'captain'), 'a new game begun before update310 (its captain given at the start): nothing held, and no second captain owed');
 
   /* ── THE OLD PROMOTION SCREEN IS GONE ── */
   ok(!/function _promoRects\(/.test(G) && /STATE = 'promo';\n    _openTree\(cap\);/.test(G), 'a level up opens THE CAPTAIN\'S PATH (the four rows of the old screen are gone)');
@@ -52202,7 +52205,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
 
   /* ── THE ACTS ── */
   const [a1, a2] = ['a2c1', 'a2c2'].map(id => Story.chapterById(id));
-  ok(Story.ACTS.length === 2 && Story.ACTS[0].complete && !Story.ACTS[1].complete && Story.ACTS[1].of === 9, 'two acts: Act I written to its end, Act II begun (of nine)');
+  ok(Story.ACTS.length === 2 && Story.ACTS[0].complete && Story.ACTS[1].of === 9, 'two acts: Act I written to its end, Act II of nine (written to its end in update313)');
   ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).slice(0, act1.length + 2).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
   ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 4', 'named with their act: ACT II · CHAPTER 1');
   ok(Story.endsAct(Story.chapterById('ch9')) && !Story.endsAct(a2) && !Story.endsAct(a1), 'Act I\'s last ends it; Act II\'s last so far does not');
@@ -52230,7 +52233,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
       { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     T._drawStoryCard(c2, { ch: a1, t: StoryView.OPEN.HOLD + 2, go: true });
     const J = out.join('|');
-    ok(J.includes('ACT II · CHAPTER 1') && !J.includes('THE WHOLE ACT PAYS'), 'its briefing: ACT II · CHAPTER 1 — and not Act I\'s pay');
+    ok(J.includes('ACT II · CHAPTER 1') && J.includes('THE WHOLE ACT PAYS: A CAPTAIN · 2500 CC') && !J.includes('1500 CC'), 'its briefing: ACT II · CHAPTER 1 — and its own act\'s pay, not Act I\'s (update313)');
   }
 
   /* ── 1. NEW FACES ── */
@@ -52278,7 +52281,9 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
     ok(Save.getRun().skillUps >= 1, `a square learned is counted (${man.name}: piloting ${man.getSkillLevel('piloting')})`);
     const said2 = heard(() => T._homeAgain({ banked: 10 }));
     ok(Story.isDone('a2c2') && said2.some(m => /LEARNING THE TRADE — done\. Marcus:/.test(m)) && Story.next()?.id === Story.ACT2_CHAPTERS[2]?.id, 'then closed — and the next of Act II on the board (update312: FOUR HOUSES)');
-    /* the act not over: its last chapter written so far (update312: counted, not named) */
+    /* the act not over: its last chapter written so far (update312: counted, not named). update313: Act II is written to
+       its end — the rule is kept, and tried on an act marked half written for the length of these lines */
+    Story.ACTS[1].complete = false;
     const a2ids = Story.ACT2_CHAPTERS.map(c => c.id), aLast = a2ids[a2ids.length - 1], aN = a2ids.length;
     quiet(() => { fresh([...act1, ...a2ids]); Story.announce(aLast); BaseScreen.open(); });
     ok(!Story.endsAct(Story.chapterById(aLast)) && new RegExp(`^THE REST OF ACT II IS BEING WRITTEN — ${aN} of 9 chapters flown\\.$`).test(BaseScreen._laterLine()), `the base shows its card, not an act's end: „${BaseScreen._laterLine()}"`);
@@ -52293,6 +52298,10 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
     const ctx = initRenderer(sb);
     const board = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('');
     ok(BaseScreen._destRects().actDone && board.includes(`ACT II · ${aN} OF 9`) && board.includes('The rest of ACT II — being written'), `and the board: ACT II · ${aN} OF 9, the rest being written`);
+    Story.ACTS[1].complete = true;
+    /* …and written to its end (update313): the act is over, the next one being written */
+    const board2 = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('');
+    ok(board2.includes('ACT II · COMPLETE') && board2.includes('ACT III — being written') && Story.endsAct(Story.chapterById(aLast)), 'written to its end: ACT II · COMPLETE, ACT III being written');
   }
 
   /* ── WHAT ACT I'S END SAYS COMES NEXT ── */
@@ -52300,7 +52309,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
   const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
   ok(/^ACT II · CHAPTER 1 — NEW FACES, from Harold, waits on the DISPATCH board\.$/.test(info.after ?? ''), `THE END OF ACT I names what comes: „${info.after}"`);
   ok(/info\?\.after \?\? 'ACT II — being written/.test(read('js/storyview.js')), 'drawn under it');
-  ok(/const payLine = .*\(Story\.actOf\?\.\(ch\)\?\.n \?\? 1\) === 1\)/.test(G), 'Act I\'s pay is said on Act I\'s briefings only');
+  ok(/const payLine = \(typeof Story !== 'undefined' && Story\.actRewardsLine && !Story\.actPaid\?\.\(_an\)/.test(G), 'each act\'s pay is said on its own briefings (update313)');
   ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.311), 'version 0.311');
 })();
 
@@ -52318,7 +52327,7 @@ section('501. update312 (jj 7.12 06:05 — „załadowane, dalej"): ACT II · 3 
 
   /* ── THE TWO CHAPTERS ── */
   const [c3, c4] = ['a2c3', 'a2c4'].map(id => Story.chapterById(id));
-  ok(c3 && c4 && c3.n === 3 && c4.n === 4 && Story.actOf(c3).n === 2 && Story.actOf(c4).n === 2 && Story.ACT2_CHAPTERS.length === 4 && !Story.ACTS[1].complete, 'Act II: four chapters written of nine — not over yet');
+  ok(c3 && c4 && c3.n === 3 && c4.n === 4 && Story.actOf(c3).n === 2 && Story.actOf(c4).n === 2 && Story.ACT2_CHAPTERS.length >= 4, 'Act II: chapters 3 and 4 (all nine since update313)');
   ok(c3.giver === 'mei' && c3.houses === 3 && c4.giver === 'harold' && c4.armed === 2 && c4.boarders && c4.sidearmGift?.key === 'plasma_pistol' && c4.sidearmGift?.rarity === 'jadeite', 'FOUR HOUSES from Mei (three houses); STEEL IN EVERY HAND from Harold (two armed, their storm, a Jadeite pistol)');
   ok(['TERRA', 'PEGASUS', 'AQUARIUS', 'PHOENIX', 'ROBOTS', 'THREE HOUSES'].every(k => c3.hints.some(h => h.startsWith(k + ' —'))) && ['SIDEARMS', 'THE KNIFE', 'THE PISTOL', 'THE RIFLE', 'RARITY', 'COMBAT', 'THEIR STORM'].every(k => c4.hints.some(h => h.startsWith(k + ' —'))), 'what is new in each, by the game\'s own names');
   ok(/Cyborg/i.test(sb.CORP_PERK_TEXT.terra) && /cyborgs: a Terra hand powers the module they stand in, even with no reactor power/.test(c3.hints[0]) && /twice as fast/.test(c3.hints.join(' ')) && sb.CORP_DEFS.phoenix.xpBonus.weapons === 2, 'the words are the game\'s rules (CORP_PERK_TEXT, xpBonus)');
@@ -52382,7 +52391,211 @@ section('501. update312 (jj 7.12 06:05 — „załadowane, dalej"): ACT II · 3 
     ok(/if \(ch\.armed > 0\) \{\n      const n = men\.filter\(c => !c\.isRobot &&/.test(read('js/base.js')), 'a robot carries no sidearm, so it is never counted');
   }
 
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.312), 'version 0.312');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.312), 'version 0.312');
+})();
+
+section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całość od razu"): THE REST OF ACT II — 5 BREAD AND BANDAGES (a wound, mended), 6 THE PASSENGER (a Council surveyor, delivered), 7 OLD HANDS (a Corporal aboard, everybody home), 8 THE WALL (somebody does not come home), 9 A NAME FOR THE CHAIR (the long lane; THE END OF ACT II pays THE CAPTAIN); every act its own pay; the crew\'s firsts on a card —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, BaseScreen, CargoGrid, UI, ModuleTips, Ship, CrewMember } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const act1 = Story.CHAPTERS.map(c => c.id), a2 = Story.ACT2_CHAPTERS.map(c => c.id);
+  const fresh = (done = []) => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); done.forEach(id => Story.complete(id)); };
+  const man = (race, o = {}) => { const c = new CrewMember({ isPlayer: true, race, name: `T${Math.floor(Math.random() * 1e6)}`, ...o }).serialise(); Base.addCrew(c); return c; };
+  const go = (story, ids, mission = 'courier') => quiet(() => Base.launch({ shipIndex: 0, crewIds: ids, mission, story, hold: new CargoGrid(12, 12) }));
+  const upTo = (id) => [...act1, ...a2.slice(0, a2.indexOf(id))];
+
+  /* ── THE WHOLE ACT ── */
+  const C = Object.fromEntries(['a2c5', 'a2c6', 'a2c7', 'a2c8', 'a2c9'].map(id => [id, Story.chapterById(id)]));
+  ok(a2.length === 9 && a2.join() === 'a2c1,a2c2,a2c3,a2c4,a2c5,a2c6,a2c7,a2c8,a2c9' && Story.ACT2_CHAPTERS.every((c, i) => c.n === i + 1) && Story.ACTS[1].complete, 'Act II: all nine chapters, written to its end');
+  ok(C.a2c5.giver === 'mei' && C.a2c5.wounds && C.a2c5.needsHeal && C.a2c5.itemGift?.key === 'medkit'
+     && C.a2c6.giver === 'marshal' && C.a2c6.job?.kind === 'vip' && C.a2c6.job.port === 'science' && C.a2c6.needsJob
+     && C.a2c7.giver === 'harold' && C.a2c7.veteran === 4 && C.a2c7.needsAllHome
+     && C.a2c8.giver === 'mei' && C.a2c8.mortal && C.a2c8.boarders && C.a2c8.needsDeath
+     && C.a2c9.giver === 'marcus' && C.a2c9.mission === 'patrol' && C.a2c9.page, 'who hands each over, and what each asks');
+  ok(Object.values(C).every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })), 'every hint carries a picture');
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
+  ok(/25 health, five seconds/.test(C.a2c5.hints.join(' ')) && Ship.HEAL_HP === 25 && Ship.HEAL_SECONDS === 5 && /Corporal at four, Sergeant at six/.test(C.a2c7.hints.join(' ')) && sb.rankName(4) === 'Corporal' && sb.rankName(6) === 'Sergeant', 'the words are the game\'s rules (Ship.HEAL_HP, RANKS)');
+  ok(Story.endsAct(C.a2c9) && !Story.endsAct(C.a2c8), 'A NAME FOR THE CHAIR ends the act');
+
+  /* ── 5. BREAD AND BANDAGES ── */
+  {
+    quiet(() => { fresh(upTo('a2c5')); BaseScreen.open(); });
+    const meds = () => (Base.warehouseGrid().items ?? []).filter(i => i.defKey === 'medkit').length;
+    const n0 = meds();
+    quiet(() => BaseScreen._act('story', 'a2c5'));
+    quiet(() => BaseScreen._act('story', 'a2c5'));
+    ok(meds() === n0 + 1 && Story.gifted('a2c5'), 'picked: Mei\'s case of medical supplies on the shelf, once');
+    /* the promise: the first hit on the hull wounds a hand */
+    Save.startRun(); Save.updateRun({ story: 'a2c5' });
+    const S = new Ship('frigate', true, 80, 120); S._allocateDefaultPower?.(); S.systems = S.systems.filter(x => x.type !== 'shields');
+    const room = S.rooms.find(r => r.system && r.type !== 'reactor');
+    const hand = new CrewMember({ isPlayer: true, race: 'phoenix', name: 'Hurt' }); hand.roomId = room.id; hand.x = room.cx; hand.y = room.cy; S.addCrew(hand, true);
+    const other = new CrewMember({ isPlayer: true, race: 'terra', name: 'Whole' }); other.roomId = S.rooms.find(r => r !== room)?.id; S.addCrew(other, true);
+    const def = { type: 'laser', damage: 1, shield_damage: 1, hull_damage: 1, fireChance: 0, breachChance: 0 };
+    const said = heard(() => { for (let i = 0; i < 400 && Save.getRun().storyWounded == null; i++) S.receiveHit({ def, x: room.cx, y: room.cy }); });
+    ok(String(Save.getRun().storyWounded) === String(hand.id) && hand.hp <= Math.ceil(hand.maxHp / 3) && other.hp === other.maxHp && said.some(m => /^Shrapnel — Hurt is hurt/.test(m)), `the first hit on the hull: shrapnel, the hand in that module down to a third (${hand.hp}/${hand.maxHp})`);
+    const said2 = heard(() => { for (let i = 0; i < 6; i++) S.receiveHit({ def, x: room.cx, y: room.cy }); });
+    ok(String(Save.getRun().storyWounded) === String(hand.id) && !said2.some(m => /Shrapnel/.test(m)), 'once');
+    Object.assign(hand, { dead: false, dying: false, state: 'ok', hp: Math.round(hand.maxHp / 3) });   // as the shrapnel left them
+    ok(/still hurt/.test(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) ?? ''), 'not mended: the chapter wants it — „still hurt"');
+    hand.hp = Math.ceil(hand.maxHp * Story.HEAL_MENDED);
+    ok(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) === null, 'mended to two thirds: closed');
+    hand.dead = true;
+    ok(/You lost the one who was hurt/.test(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) ?? ''), 'lost: not closed');
+    ok(Story.unmet(C.a2c5, { }, { crew: [] }) === null, 'never hit at all: lucky — closed');
+    ok(/Story\.unmet\(owe, Save\.getRun\?\.\(\), \{ crew: _playerShip\?\.crew \?\? \[\] \}\)/.test(G), 'the game asks it with the crew aboard');
+  }
+
+  /* ── 6. THE PASSENGER ── */
+  {
+    quiet(() => { fresh(upTo('a2c6')); });
+    const a = quiet(() => man('terra'));
+    const r = go('a2c6', [a.id]);
+    const sj = (r.jobs ?? []).find(j => j.story === 'a2c6');
+    ok(r.ok && sj && sj.kind === 'vip' && sj.crates === 0 && sj.client === 'Surveyor Adaeze Kim' && sj.port === 'science' && sj.deposit === 0, 'launched with the chapter\'s own passenger job — no crate, no deposit');
+    quiet(() => T._startContract(r));
+    const pax = T.playerShip.crew.find(c => c.isPassenger && c.jobId === sj.id);
+    ok(!!pax && pax.name === 'Surveyor Adaeze Kim', 'she is aboard, on the bridge');
+    ok(/She never got off at a science port alive/.test(Story.unmet(C.a2c6, Save.getRun()) ?? ''), 'not delivered: not closed — in her own words');
+    const st = quiet(() => new sb.Station(1, 77, { type: 'science' }));
+    const out = quiet(() => Base.deliverJobs(st, T.playerShip, 1));
+    ok(out.some(o => o.ok && o.job.story === 'a2c6') && Story.unmet(C.a2c6, Save.getRun()) === null, 'off at a science port, alive: paid, and closed');
+    ok(Base.jobKarma({ story: 'a2c6', kind: 'vip' }) === 0, 'a chapter\'s job weighs nothing on the scales');
+  }
+
+  /* ── 7. OLD HANDS ── */
+  {
+    quiet(() => { fresh(upTo('a2c7')); });
+    const sk = (n) => Object.fromEntries(['piloting', 'weapons', 'engines', 'repair'].slice(0, Math.ceil(n / 3)).map((k, i, arr) => [k, { level: Math.min(3, n - i * 3), xp: 0 }]));
+    const young = quiet(() => man('terra', { skills: sk(3) })), old = quiet(() => man('pegasus', { skills: sk(4) }));
+    const r0 = go('a2c7', [young.id]);
+    ok(!r0.ok && /OLD HANDS flies with an old hand aboard — a Corporal at least \(the best picked: Specialist\)/.test(r0.message), `no Corporal: refused („${r0.message}")`);
+    ok(go('a2c7', [young.id, old.id]).ok, 'a Corporal aboard — away');
+    ok(/Somebody did not come home/.test(Story.unmet(C.a2c7, { deaths: 1 }) ?? '') && Story.unmet(C.a2c7, { deaths: 0 }) === null, 'everybody home closes it; a death does not');
+    Save.startRun(); Save.updateRun({ story: 'x' });
+    const d = new CrewMember({ isPlayer: true, race: 'terra', name: 'Gone' });
+    quiet(() => d.killOutright('test'));
+    ok(Save.getRun().deaths === 1, 'one of ours dead: counted in the run');
+    const bot = sb.Robots.make('terra', 'operator', { serial: 3 });
+    quiet(() => bot.killOutright('test'));
+    ok(Save.getRun().deaths === 1, 'a robot wrecked is not counted');
+  }
+
+  /* ── 8. THE WALL ── */
+  {
+    quiet(() => { fresh(upTo('a2c8')); const a = man('terra'), b = man('phoenix'), c = man('aquarius'); T._startContract(go('a2c8', [a.id, b.id, c.id])); });
+    ok(Save.getRun().story === 'a2c8', 'THE WALL flies');
+    const hands = () => T.playerShip.crew.filter(c => c.isPlayer && !c.isPet && !c.isPassenger && !c.dead);
+    hands().forEach(c => { c.hp = c.maxHp; });
+    ok(quiet(() => T._storyMortal()) === null && hands().length === 3 && Save.getRun().storyMortalWins === 1, 'a won fight that hurt nobody: nobody dies yet');
+    const hurt = hands()[1]; hurt.hp = Math.round(hurt.maxHp * 0.4);
+    const said = heard(() => { T._storyMortal(); });
+    ok(hurt.dead && hands().length === 2 && Save.getRun().deaths === 1 && said.some(m => new RegExp(`^${hurt.name} took a hit in the last exchange — they did not make it`).test(m)), `the next won fight that hurt somebody: the worst-hurt dies of the wounds (${hurt.name})`);
+    ok(quiet(() => T._storyMortal()) === null && hands().length === 2, 'once');
+    ok(Story.unmet(C.a2c8, Save.getRun()) === null && /Everybody came home/.test(Story.unmet(C.a2c8, { deaths: 0 }) ?? ''), 'a death closes it');
+    quiet(() => { fresh(upTo('a2c8')); const a = man('terra'), b = man('phoenix'); T._startContract(go('a2c8', [a.id, b.id])); });
+    hands().forEach(c => { c.hp = c.maxHp; });
+    quiet(() => { T._storyMortal(); T._storyMortal(); });
+    ok(Save.getRun().deaths === 1, 'nobody hurt at all: the second won fight');
+    quiet(() => { fresh(upTo('a2c8')); const a = man('terra'); T._startContract(go('a2c8', [a.id])); });
+    hands().forEach(c => { c.hp = 5; });
+    quiet(() => { T._storyMortal(); T._storyMortal(); });
+    ok(!(Save.getRun().deaths > 0) && hands().length === 1, 'never the last hand aboard');
+    quiet(() => { fresh(upTo('a2c7')); const a = man('terra'), b = man('phoenix'); T._startContract(go(null, [a.id, b.id])); });
+    hands().forEach(c => { c.hp = 5; });
+    quiet(() => { T._storyMortal(); T._storyMortal(); });
+    ok(!(Save.getRun().deaths > 0), 'only in its own chapter');
+    ok(/function _onWin\(\) \{\n    _storyMortal\(\);/.test(G), 'asked after every won fight');
+  }
+
+  /* ── 9. A NAME FOR THE CHAIR — AND THE END OF ACT II ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(3000); [...act1, ...a2.slice(0, 8)].forEach(id => Story.complete(id)); Story.payAct(1); });
+    ok(Story.captainHeld() && Base.commanders().length === 0 && Story.next()?.id === 'a2c9', 'a new game at the last chapter of Act II: still nobody in the chair');
+    ok(/your first captain comes with the end of ACT II/.test(Base.CHAIR_HELD) && Story.captainAct().roman === 'II', `the mess says when („${Base.CHAIR_HELD}")`);
+    ok(Story.actRewardsLine(2) === 'A CAPTAIN · 2500 CC · Silver Laser Rifle · Medical Supplies', `ACT II PAYS: ${Story.actRewardsLine(2)}`);
+    const a = quiet(() => man('terra'));
+    const lo = go('a2c9', [a.id], 'patrol');
+    ok(lo.ok && lo.story === 'a2c9', 'the long lane flies');
+    quiet(() => T._startContract(lo));
+    const pages0 = Base.chronicleIds().length, cc0 = Save.getScrapBank(), drop = sb.Lore.CHRONICLE_DROP.win;
+    sb.Lore.CHRONICLE_DROP.win = 0;                                  // only the chapter's own page
+    if (!pages0) quiet(() => Base.notePage(sb.Lore.PAGES[0].id, 't'));   // …not the first-contract one either
+    const p0 = Base.chronicleIds().length;
+    const said = heard(() => T._homeAgain({ banked: 0 }));
+    sb.Lore.CHRONICLE_DROP.win = drop;
+    const caps = Base.commanders();
+    ok(Story.isDone('a2c9') && Story.actDone(2) && Story.actPaid(2), 'closed: Act II done, and paid');
+    ok(caps.length === 1 && caps[0].starter && !Story.captainHeld() && said.some(m => /waits in the MESS — your first captain/.test(m)), `THE CAPTAIN: ${caps[0]?.name} in the mess`);
+    ok(Save.getScrapBank() >= cc0 + 2500 && (Base.warehouseGrid().items ?? []).some(i => i.defKey === 'arm_laser_rifle_silver'), '2500 CC in the bank, a Silver Laser Rifle on the shelf');
+    ok(Base.chronicleIds().length === p0 + 1, 'and a page for the Chronicle');
+    ok(said.some(m => /^ACT II · COMPLETE — the act pays: A CAPTAIN, 2500 CC/.test(m)), 'said: ACT II · COMPLETE');
+    const info = BaseScreen._actEndInfo(C.a2c9, 'Marcus', null);
+    ok(info.roman === 'II' && info.stone === false && info.title === 'A NAME FOR THE CHAIR' && info.rows[0].join() === 'CHAPTERS,9 of 9' && info.rows.some(r => r[0] === 'THE HILL') && info.rows.some(r => r[0] === 'THE CREW') && !info.rows.some(r => r[0] === 'THE STONE'), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')})`);
+    ok(/^ACT III — being written/.test(info.after) && info.rewards.length === 4 && info.rewards[0].pic.rec?.id === caps[0].id, 'its cards, his face first; ACT III being written');
+    const texts = [];
+    const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)), drawImage: () => {},
+      createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    quiet(() => StoryView.drawActEnd(ctx, info, 14, 1280, 720));
+    const J = texts.join(''), sq = J.replace(/\s/g, '');                 // the spaced titles come a letter at a time
+    ok(sq.includes('THEENDOFACTII') && J.includes('A NAME FOR THE CHAIR') && sq.includes('MOONWARS·ACTII') && texts.includes('A CAPTAIN'), 'THE END OF ACT II, drawn');
+    ok(quiet(() => Story.payAct(2)) === null, 'paid once');
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
+    const c0 = initRenderer(sb);
+    const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
+    ok(board.includes('ACT II · COMPLETE') && board.includes('ACT III — being written'), 'the board after it: ACT II · COMPLETE, ACT III being written');
+  }
+
+  /* ── EVERY ACT ITS OWN PAY ── */
+  quiet(() => { fresh(); });
+  ok(Story.actRewardsLine(1) === '1500 CC · Burst Laser II · Field Meals ×8 (gold)' && !Story.actRewards(1).some(r => r.kind === 'captain'), 'Act I pays no captain any more');
+  quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); Base.get().story.captain = true; Base.get().starterCaptain = true; });
+  ok(!Story.actRewards(2).some(r => r.kind === 'captain'), 'a game whose captain came with Act I (updates 310–312) is owed no second one');
+
+  /* ── THE CREW'S FIRSTS ── */
+  {
+    quiet(() => { fresh(); ModuleTips._reset(); });
+    ok(Object.keys(ModuleTips.MOMENTS).join() === 'rank,mastered,wounded,hungry,killed', 'five firsts: a rank, a 3/3, a wound, hunger, a death');
+    ok(ModuleTips.moment('wounded', { name: 'Ada' }) === true && ModuleTips.moment('wounded', { name: 'Bo' }) === false, 'each once a game');
+    quiet(() => { Save.reset(); Save.load(); });
+    ok(ModuleTips.moment('hungry', { name: 'Ada' }) === false, 'an old save: none');
+    quiet(() => { fresh(); ModuleTips._reset(); });
+    ModuleTips.moment('killed', { name: 'Ada' });
+    ModuleTips.tick(0.5); ok(!ModuleTips.current(), 'it waits a moment…');
+    ModuleTips.tick(0.6); ok(ModuleTips.current()?.moment === 'killed', '…then comes up, off a fight too');
+    const texts = [];
+    const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 6 }), fillText: (s) => texts.push(String(s)), drawImage: () => {} },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    const r = quiet(() => ModuleTips.draw(ctx, () => null, { y: ModuleTips.CARD.Y_MAP }));
+    ok(r?.moment === 'killed' && r.rect.y === ModuleTips.CARD.Y_MAP && texts.includes('MEI · FALLEN') && texts.includes('Ada is dead') && texts.some(t => /BAG/.test(t)), 'Mei tells it: FALLEN, the name, BAG — lower on the map');
+    ModuleTips.tick(0.5);
+    ModuleTips.tick(0.1, { x: r.rect.x + 5, y: r.rect.y + 5 });
+    ok(!ModuleTips.current(), 'a click puts it away');
+    /* the hooks */
+    quiet(() => { fresh(); ModuleTips._reset(); Save.startRun(); });
+    const c = new CrewMember({ isPlayer: true, race: 'phoenix', name: 'Fin' });
+    quiet(() => { for (let i = 0; i < 30 && !ModuleTips.seenMoment('rank'); i++) c.addXP('piloting', 20); });
+    ok(ModuleTips.seenMoment('rank') && ModuleTips.queued()[0]?.info?.name === 'Fin', 'a new square: the first new rank (Harold)');
+    quiet(() => { for (let i = 0; i < 60 && c.getSkillLevel('piloting') < 3; i++) c.addXP('piloting', 20); });
+    ok(ModuleTips.seenMoment('mastered'), 'piloting at 3/3: the first specialist (Marcus)');
+    quiet(() => c.takeDamage(c.maxHp * 0.6, 'test'));
+    ok(ModuleTips.seenMoment('wounded'), 'under half: the first wound (Mei)');
+    const S = new Ship('frigate', true, 80, 120);
+    const h = new CrewMember({ isPlayer: true, race: 'terra', name: 'Hun' }); h.hunger = 40.01; S.addCrew(h, true);
+    quiet(() => { for (let i = 0; i < 50 && !ModuleTips.seenMoment('hungry'); i++) S.hungerTick(1); });
+    ok(ModuleTips.seenMoment('hungry'), 'a mouth under HUNGRY: the first hunger (Mei)');
+    quiet(() => c.killOutright('test'));
+    ok(ModuleTips.seenMoment('killed'), 'a death: the first fallen (Mei)');
+    ok(/if \(typeof ModuleTips !== 'undefined' && ModuleTips\.tick\) \{\n      const m = Input\.mouse;\n      if \(ModuleTips\.tick\(dt, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null\)\) \{ m\.leftPressed = false; _pressConsumed = true; \}/.test(G), 'the map ticks them, and a click on the card is not a click on the map');
+  }
+
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.313), 'version 0.313');
 })();
 
 section('27. Engine boots and runs a frame');

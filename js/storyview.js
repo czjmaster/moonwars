@@ -654,7 +654,7 @@ const StoryView = (() => {
     /* the words' side darker, so they read over the light */
     const shade = ctx.createLinearGradient?.(0, 0, W * 0.62, 0);
     if (shade) { shade.addColorStop(0, 'rgba(2,3,8,0.86)'); shade.addColorStop(0.75, 'rgba(2,3,8,0.55)'); shade.addColorStop(1, 'rgba(2,3,8,0)'); ctx.fillStyle = shade; ctx.fillRect(0, 0, W * 0.62, H); }
-    _stone(ctx, 'story_crystals', W * 0.9, H * 0.93, H * 0.34, ease((t - 0.6) / 1.6), t);
+    if (info?.stone !== false) _stone(ctx, 'story_crystals', W * 0.9, H * 0.93, H * 0.34, ease((t - 0.6) / 1.6), t);   // Act I's stone only (update313)
     bars(ctx, W, H, ease(t / 0.5), 48);
     /* THE ACT PAYS — the cards, one by one */
     const R = info?.rewards ?? [], C = ACT_END;
@@ -687,7 +687,7 @@ const StoryView = (() => {
       if (lk > 0) {
         ctx.globalAlpha = lk; ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = `10px ${MONO}`;
         const capT = R.some(r => r.kind === 'captain' && r.got !== false) ? ' Your captain waits in the MESS.' : '';   // update310
-        wrap(ctx, 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.' + capT, total).forEach((l, i) => ctx.fillText(l, x0, y0 + cw + 58 + i * 14));
+        wrap(ctx, (info?.inBase ?? 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.') + capT, total).forEach((l, i) => ctx.fillText(l, x0, y0 + cw + 58 + i * 14));
       }
       ctx.restore();
     }
@@ -696,19 +696,20 @@ const StoryView = (() => {
     ctx.textAlign = 'left';
     ctx.globalAlpha = ease((t - 0.3) / 0.4);
     ctx.fillStyle = GOLD; ctx.font = `11px ${MONO}`;
-    spaced(ctx, 'MOON WARS · ACT I', lx, y, 3, 'left');
+    const R0 = info?.roman ?? 'I';                                     // the act it ends (update313)
+    spaced(ctx, `MOON WARS · ACT ${R0}`, lx, y, 3, 'left');
     y += 50;
     const tk = ease((t - 0.5) / 1.1);
     if (tk > 0) {
       ctx.globalAlpha = tk;
       ctx.fillStyle = PALE; ctx.font = `36px ${ORB}`;
-      spaced(ctx, 'THE END OF ACT I', lx, y, 3 + 14 * (1 - tk), 'left');
+      spaced(ctx, `THE END OF ACT ${R0}`, lx, y, 3 + 14 * (1 - tk), 'left');
     }
     y += 30;
     ctx.globalAlpha = ease((t - 1.2) / 0.5);
     ctx.fillStyle = GOLD; ctx.fillRect(lx, y - 8, Math.round(360 * ease((t - 1.1) / 0.7)), 1);
     ctx.font = `13px ${MONO}`;
-    ctx.fillText('PERFECT READINGS', lx, y + 14);
+    ctx.fillText(info?.title ?? 'PERFECT READINGS', lx, y + 14);
     y += 52;
     /* what the player has, one row at a time */
     (info?.rows ?? []).forEach(([label, value], i) => {

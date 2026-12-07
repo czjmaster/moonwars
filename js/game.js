@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.312';
+const GAME_VERSION = '0.313';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -478,7 +478,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* CHAPTER 9'S LAST BEACON (update302), before its window: the whole screen, HUD and all */
     if (STATE === 'event' && _storyScene && typeof StoryView !== 'undefined') StoryView.drawFinaleScene(ctx, _storyScene.t, Renderer.getWidth(), Renderer.getHeight());
     /* MARCUS ON A MODULE (update304), over the fight's HUD */
-    if (STATE === 'combat' && typeof ModuleTips !== 'undefined') ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? StoryView.giverFace('marcus') : null);
+    /* …and the crew's firsts (update313), on the map too — each told by its own person */
+    if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined')
+      ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP } : null);
     _drawFade(ctx);
     if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
     if (_paused) _drawPause(ctx);
@@ -958,7 +960,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist`
                          + ` (${(Commander.ATTRS ?? []).filter(k => Commander.attr(_cap0, k) > 0).map(k => `${k} ${Commander.attr(_cap0, k)}`).join(', ')}).`, 'good');
     else if (typeof Story !== 'undefined' && Story.captainHeld?.())
-      UI.notify?.('Nobody sits in the chair yet — your crew flies her on its own word. The first captain comes with the end of ACT I.', 'info');
+      UI.notify?.(`Nobody sits in the chair yet — your crew flies her on its own word. The first captain comes with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}.`, 'info');
   }
   function _drawMenuConfirm(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), R = _menuConfirmRects();
@@ -1242,6 +1244,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _updateMap(dt) {
+    /* the crew's firsts off a fight (update313): a click on the card puts it away and is not a click on the map */
+    if (typeof ModuleTips !== 'undefined' && ModuleTips.tick) {
+      const m = Input.mouse;
+      if (ModuleTips.tick(dt, m.leftPressed ? { x: m.x, y: m.y } : null)) { m.leftPressed = false; _pressConsumed = true; }
+    }
     if (_sosQuiet > 0) _sosQuiet = Math.max(0, _sosQuiet - dt);      // the channel comes back (update259)
     _watchPassengers();
     _searchErrandTick(dt);
@@ -1643,7 +1650,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 20));
     /* WHAT THE ACT PAYS (update309): a line under the hints, until it has been paid */
     /* Act I's pay, on Act I's briefings only (update311) */
-    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.() && (Story.actOf?.(ch)?.n ?? 1) === 1) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine()}` : null;
+    const _an = (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.n ?? 1) : 1;   // its own act's pay (update313)
+    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.(_an) && Story.actRewardsLine(_an)) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine(_an)}` : null;
     const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44 + (payLine ? 24 : 0);
     const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
     ctx.globalAlpha = rise.k;
@@ -4601,7 +4609,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       /* a chapter with a job of its own closes only when the job was signed for (update299, chapter 4) */
       const owe = (!o.defeat && storyId && typeof Story !== 'undefined') ? Story.chapterById(storyId) : null;
       /* …and since update311 Act II's: a hand signed on (NEW FACES), a square learned (LEARNING THE TRADE) — Story.unmet */
-      const want = owe ? (Story.unmet ? Story.unmet(owe, Save.getRun?.()) : null) : null;
+      const want = owe ? (Story.unmet ? Story.unmet(owe, Save.getRun?.(), { crew: _playerShip?.crew ?? [] }) : null) : null;   // the crew aboard too (update313)
       const unpaid = !!want;
       if (unpaid) {
         UI.notify(`${Story.kick ? Story.kick(owe) : `CHAPTER ${owe.n}`} \u00B7 ${owe.title} \u2014 not yet. ${Story.giverName(owe.giver)}: \u201C${want}\u201D`, 'warn');
@@ -4610,12 +4618,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const ch = Story.complete(storyId);
         if (ch) {
           Story.announce?.(ch.id);                       // the base shows it when it opens (update302, StoryView)
-          /* the last chapter: the act pays (update309) — shown on THE END OF ACT I */
-          const paid = Story.payAct?.();
-          if (paid?.length) UI.notify(`ACT I \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');   // Act I's pay (Act II's: when it is written)
-          /* the captain among it (update310): who he is, and where he waits */
-          const capLabel = (Story.ACT_REWARDS ?? []).find(r => r.kind === 'captain')?.label;
+          /* the last chapter: the act pays (update309) — shown on THE END OF ACT n; every act its own pay (update313) */
+          const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I' };
+          const paid = Story.payAct?.(act.n);
+          if (paid?.length) UI.notify(`ACT ${act.roman} \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');
+          /* the captain among it (update310; Act II's since update313): who he is, and where he waits */
+          const capLabel = Story.CAPTAIN_LABEL ?? 'A CAPTAIN';
           const cap0 = (capLabel && paid?.includes(capLabel)) ? (Base.commanders?.() ?? []).find(c => c.starter) : null;
+          /* a page of the Chronicle with the act's last chapter (update313, `page`) */
+          if (ch.page) { try { _chroniclePage('win'); } catch (e) { /* */ } }
           if (cap0) UI.notify(`${cap0.name} waits in the MESS \u2014 your first captain. LOADOUT puts him in the chair; his path opens with T.`, 'good');
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
@@ -10671,7 +10682,29 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return null;
   }
 
+  /* THE WALL (update313, Act II chapter 8 `mortal`; jj 7.12 02:32: „śmierć zawsze w rozdziale THE WALL, ale naturalnie w
+     misji"): a won fight that left nobody of ours dead — the worst-hurt hand dies of the wounds. After a fight that hurt
+     somebody (under STORY_MORTAL.HURT of their health), or else the second won fight. Never the last hand aboard; never a
+     robot, a cat, a passenger. Once a run. Returns the one who died, or null. */
+  const STORY_MORTAL = { HURT: 0.7 };
+  function _storyMortal() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    const run = Save.getRun?.();
+    if (!ch?.mortal || !run || run.storyMortal || (run.deaths ?? 0) > 0 || !_playerShip) return null;
+    const hands = (_playerShip.crew ?? []).filter(c => c && c.isPlayer && !c.isPet && !c.isRobot && !c.isPassenger && !c.isPrisoner
+                                                     && !c.dead && !c.dying && c.alive !== false && c.maxHp > 0);
+    if (hands.length < 2) return null;
+    const wins = (run.storyMortalWins ?? 0) + 1;
+    const worst = hands.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (worst.hp / worst.maxHp >= STORY_MORTAL.HURT && wins < 2) { Save.updateRun({ storyMortalWins: wins }); return null; }
+    Save.updateRun({ storyMortal: true, storyMortalWins: wins });
+    worst.killOutright?.('wounds');
+    UI.notify(`${worst.name} took a hit in the last exchange — they did not make it. Bag them, and bring them home.`, 'alert');
+    return worst;
+  }
+
   function _onWin() {
+    _storyMortal();                                  // Act II chapter 8, THE WALL (update313)
     /* ── A NAME OFF THE BOARD LEAVES A BODY (update68) ─────────
      *
      * The player blew up a wanted pirate and got nothing: "zniszczyłem

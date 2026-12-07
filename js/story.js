@@ -289,16 +289,107 @@ const Story = (() => {
         'THEIR STORM — this run their people cross to our airlock. Meet them with steel.',
       ],
       done: 'Every hand home, and the licence clean. Phoenix will be sorry — they hoped to sell you a funeral.' },
+    /* THE REST OF ACT II, AT ONCE (update313, jj 7.12 06:31: „zrób większe paczki … całość od razu").
+       BREAD AND BANDAGES: Mei's case of medical supplies on the shelf when the chapter is picked (`itemGift`); the first hit
+       on our hull wounds a hand (`wounds`, ship.js — like Act I chapter 3's promise); the chapter closes when that hand is
+       mended to two thirds before home (`needsHeal`). The hints: ship.js healCrew (HEAL_HP 25, HEAL_SECONDS 5), crew.js
+       `_regenHp` (nobody heals by themselves), HUNGER.EFFORT, the meal a hand starts only at zero (`_startMeal`). */
+    { id: 'a2c5', n: 5, title: 'BREAD AND BANDAGES', giver: 'mei', mission: 'courier',
+      teaches: [], off: [], wounds: true, needsHeal: true, itemGift: { key: 'medkit', label: 'Medical Supplies' },
+      line: 'Somebody will get hurt out there. Mend them before you come home.',
+      brief: 'Out there nobody heals by themselves. Not a scratch, not a burn — nothing closes until somebody closes it. This '
+           + 'run somebody of yours will get hurt; it happens on every run, sooner or later. I put a case of medical supplies '
+           + 'on your shelf. Patch them up out there, or get them into a medbay — and bring them home whole, and fed.',
+      hints: [
+        'THE WOUNDED — nobody heals by themselves: only in a MEDBAY, or with a dose from a medkit.',
+        'HEAL — right-click a hurt hand: HEAL. A dose from a medkit in the hold: 25 health, five seconds.',
+        'THE MEDBAY — a hurt hand standing in a powered medbay heals; the more power, the faster.',
+        'HUNGER — a fed hand repairs, patches and fights fires faster, a hungry one slower. At the bottom they eat by themselves, if the hold has food.',
+        'FEED — right-click a hungry hand: FEED. A meal from the hold, now.',
+      ],
+      done: 'Mended and fed. That is half of what keeps a crew alive — the other half is you.' },
+    /* THE PASSENGER: a Council surveyor rides on the bridge (the chapter's own `job`, kind 'vip' — Base.launch, game.js
+       `_boardPassenger`) to a science port the map is bound to have (map.js reads the run's jobs); closed when she walked
+       off alive (`needsJob`). The hints: base.js deliverJobs/passengerDeaths, the loadout's „eats with the crew". */
+    { id: 'a2c6', n: 6, title: 'THE PASSENGER', giver: 'marshal', mission: 'courier',
+      teaches: [], off: [], needsJob: true,
+      job: { kind: 'vip', client: 'Surveyor Adaeze Kim', race: 'aquarius', port: 'science', pay: 120 },
+      line: 'Somebody who matters, and says very little. Deliver her breathing.',
+      brief: 'The yard has a passenger for you: a surveyor from the Council. That is all I am allowed to say, and all she will '
+           + 'say. She sits on your bridge, eats with your crew, and gets off at a science port alive. She is not crew — you '
+           + 'cannot order her about, and she will not man a gun. If she dies aboard, the job dies with her, and the Council '
+           + 'remembers names.',
+      hints: [
+        'THE PASSENGER — a seat on the bridge. One of yours to every hazard — fire, thin air, boarders — and nobody\'s to order.',
+        'DELIVER — dock at a science port and she walks off, paid on the spot. Dead aboard, the job is lost.',
+        'ONE MORE MOUTH — a passenger eats with the crew: pack food for her too.',
+        'THE BRIDGE — she sits with the helm. Keep fires and boarders out of that room.',
+      ],
+      done: 'She got off without a word and walked straight to the survey office. The Council pays on time, at least.' },
+    /* OLD HANDS: the contract flies with a hand of rank four at least aboard (`veteran`, Base.crewRefusal — crew.js
+       rankLevelOf, RANKS) and closes only if nobody of ours died (`needsAllHome`, crew.js `_noteDeath` counts the run's dead). */
+    { id: 'a2c7', n: 7, title: 'OLD HANDS', giver: 'harold', mission: 'courier',
+      teaches: [], off: [], veteran: 4, needsAllHome: true,
+      line: 'Take an old hand along — and bring every one of them home.',
+      brief: 'On the regolith we had a saying: there are old miners and there are bold miners, and no old bold ones. An old '
+           + 'hand is one who came home often enough to get old. Take one with you this time — a Corporal at least, four '
+           + 'squares on the sheet — and let the young ones watch how it is done. Then bring every one of them back. That is '
+           + 'the whole trick.',
+      hints: [
+        'RANK — the sum of the squares: Recruit at none, Private at one, Corporal at four, Sergeant at six. Twenty-four is the top.',
+        'THE ROSTER — LOADOUT starts with whoever flew last time. Drag hands between STAYING HOME and the deck.',
+        'XP — every dodge, every shot, every fire put out and every repair fills a square a little. Fights make veterans.',
+        'THE CHAIR — rank is what a hand brings to the MESS if ever promoted: the level the captain starts at.',
+        'COME HOME — a hand who dies takes every square with them. This run, nobody dies.',
+      ],
+      done: 'All of them home. That is what an old hand looks like — the young ones were watching.' },
+    /* THE WALL: somebody of ours does not come home (jj 7.12 02:32: „śmierć zawsze w rozdziale THE WALL, ale naturalnie w
+       misji"). Their people board (`boarders`); and if a won fight leaves nobody dead, the worst-hurt hand dies of the
+       wounds (`mortal`, game.js `_storyMortal` — after a fight that hurt somebody, or the second won fight). Closed by a
+       death (`needsDeath`). The hints: crew.js takeDamage (down 35%, Ship.BLEEDOUT_SECONDS), the body menu's BAG and SEARCH,
+       basescreen MEMORIAL (buried on THE HILL, NOT RECOVERED). */
+    { id: 'a2c8', n: 8, title: 'THE WALL', giver: 'mei', mission: 'courier',
+      teaches: [], off: [], boarders: true, mortal: true, needsDeath: true,
+      line: 'Not everybody comes home. Bring them home anyway.',
+      brief: 'There is a wall in the dome with two thousand names scratched into it, from the people who built it. On the hill '
+           + 'outside lie the ones who did not come back from the work. Sooner or later every crew loses somebody — I am sorry, '
+           + 'I think it will be this run. When it happens, do not leave them out there. Bag them, bring them home, and Harold '
+           + 'will see them buried on the hill, with a lantern.',
+      hints: [
+        'DOWN — a hand at no health may go down wounded first: get somebody to them before they bleed out.',
+        'BAG — right-click the fallen: BAG. A body bag rides home in the hold.',
+        'SEARCH — right-click the fallen: SEARCH. What they carried comes back to the hold.',
+        'THE HILL — bodies brought home are buried on THE HILL (MEMORIAL). The ones left out there are NOT RECOVERED.',
+      ],
+      done: 'They are on the hill now, or their name is. Sit with me a while when you can — then go back out. They would tell you to.' },
+    /* A NAME FOR THE CHAIR — the end of Act II: a long lane (MISSIONS.patrol), a page of the Chronicle when it closes
+       (`page`, game.js), and the act's pay — THE CAPTAIN among it (moved here from Act I's, jj 7.12 04:27: „gracz powinien
+       go dostać jako nagrodę w poprzednim akcie" — Act III is his). */
+    { id: 'a2c9', n: 9, title: 'A NAME FOR THE CHAIR', giver: 'marcus', mission: 'patrol',
+      teaches: [], off: [], page: true,
+      line: 'Two sectors and whatever sits at the end — then a name for the chair.',
+      brief: 'Harold and I have been talking about you. A crew needs somebody in the chair — somebody who gives the orders the '
+           + 'crew cannot give themselves, and carries the weight of them afterwards. Fly one more long lane for us: two '
+           + 'sectors, and whatever sits at the end of it. When you come back, there will be a name on that chair.',
+      hints: [
+        'THE CHAIR — a captain gives the orders: special orders, the knowledge that pays for them, a board of tablets and records.',
+        'TWO SECTORS — the exit beacon of the first opens the second. Count the He2 for both.',
+        'THE END OF THE LANE — something big waits at the last beacon. Beat it and come home.',
+      ],
+      done: 'Sit them down in the mess and let them look at the chair a while. Then put them in it. The rest of this story is theirs as much as yours.' },
   ];
 
   /* THE ACTS (update311): which chapters are whose, and whether an act is written to its end. Act I is; its last chapter
      ends it (THE END OF ACT I, its pay). Act II is being written: its last chapter so far is not its end. */
   const ACTS = [
     { n: 1, roman: 'I',  chapters: CHAPTERS,      complete: true,  of: CHAPTERS.length },
-    { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: false, of: 9 },
+    { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: true,  of: 9 },     // written to its end (update313)
   ];
   /** Every chapter written, in the order they are flown. */
   const ALL = ACTS.flatMap(a => a.chapters);
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+  /** The act after the last one begun, by its numeral — what is being written next (update313). */
+  function nextRoman(n) { return ROMAN[n + 1] ?? String(n + 1); }
   /** The act a chapter belongs to (by the chapter or its id). */
   function actOf(ch) { const id = typeof ch === 'string' ? ch : ch?.id; return ACTS.find(a => a.chapters.some(c => c.id === id)) ?? null; }
   /** „ACT II · CHAPTER 1" — the words over a chapter, everywhere it is named. */
@@ -312,13 +403,24 @@ const Story = (() => {
   }
   /* WHAT A CHAPTER STILL WANTS before it closes (update311; chapter 4's crate since update299): its giver's words, or null.
      Read off the run at the contract's end (game.js `_homeAgain`). */
-  function unmet(ch, run) {
+  function unmet(ch, run, o = {}) {
     if (!ch) return null;
-    if (ch.needsJob && !(run?.jobs ?? []).some(j => j.story === ch.id && j.state === 'delivered')) return 'The crate never reached a trade port. Take it again.';
+    if (ch.needsJob && !(run?.jobs ?? []).some(j => j.story === ch.id && j.state === 'delivered'))
+      return ch.job?.kind === 'vip' ? 'She never got off at a science port alive. Fly it again.' : 'The crate never reached a trade port. Take it again.';
+    /* update313: Act II's last five — a wound mended, everybody home, somebody lost */
+    if (ch.needsHeal && run?.storyWounded != null) {
+      const man = (o.crew ?? []).find(c => c && String(c.id) === String(run.storyWounded));
+      if (!man || man.dead || man.alive === false) return 'You lost the one who was hurt. Mend them in time — HEAL, or the medbay — and fly it again.';
+      if (man.maxHp > 0 && man.hp < man.maxHp * HEAL_MENDED) return `${man.name} is still hurt. HEAL them, or get them into a medbay, before you come home.`;
+    }
+    if (ch.needsAllHome && (run?.deaths ?? 0) > 0) return 'Somebody did not come home. Old hands are the ones who do — fly it again.';
+    if (ch.needsDeath && !((run?.deaths ?? 0) > 0)) return 'Everybody came home. Be glad of it — and fly it again when you are ready.';
     if (ch.needsHire && !((run?.hired ?? 0) > 0)) return 'Nobody new aboard. Every bar has somebody — sign one on, and fly it again.';
     if (ch.needsSkillUp && !((run?.skillUps ?? 0) > 0)) return 'Nobody learned a thing. Put the green ones where the work is, and fly it again.';
     return null;
   }
+  /** How far a wound has to be mended for BREAD AND BANDAGES (update313): two thirds of their health. */
+  const HEAL_MENDED = 0.66;
   /* THE GIFTS A CHAPTER HANDS OVER ONCE (update311, the apprentice): ids in the save, so a second pick gives nothing */
   function gifted(id) { return !!_state()?.gifts?.includes(id); }
   function noteGift(id) { const s = _ensure(); s.gifts = [...new Set([...(s.gifts ?? []), id])]; Save.save?.(); }
@@ -391,15 +493,25 @@ const Story = (() => {
      trafić, i na końcu powinny być pokazane"): said on every briefing of the act and on the DISPATCH board, paid ONCE when
      its last chapter closes (`payAct`, from game.js's chapter-closed), shown one card at a time on THE END OF ACT I.
      `pic` is RewardView's picture for it. */
+  const CAPTAIN_LABEL = 'A CAPTAIN';
   const ACT_REWARDS = [
-    /* THE CAPTAIN (update310): a new game has nobody in the chair until the act pays him out — for now at the end of Act I, the
-       last act written; with Act II written he moves to the end of it (its ninth chapter, A NAME FOR THE CHAIR). Only owed
-       in a new game (`actRewards`); his card is his face (basescreen `_actEndInfo`). */
-    { kind: 'captain', label: 'A CAPTAIN',                       pic: { kind: 'crew' } },      // his name on the card, no badge over it
+    /* THE CAPTAIN (update310) was Act I's first card till update313: he is Act II's now (ACT2_REWARDS) */
     { kind: 'cc',   value: 1500, label: '1500 CC',              pic: { kind: 'cc', badge: '+1500 CC' } },
     { kind: 'gun',  key: 'laser_burst', label: 'Burst Laser II', pic: { kind: 'gun', key: 'laser_burst', label: 'Burst Laser II', badge: 'WEAPON' } },
     { kind: 'item', key: 'field_meal_l', label: 'Field Meals ×8 (gold)', pic: { kind: 'item', key: 'field_meal_l', badge: '×8 MEALS' } },
   ];
+  /* WHAT ACT II PAYS (update313): THE CAPTAIN first — a new game has nobody in the chair until the act before his own pays him
+     out (jj 7.12 04:27); only owed in a new game (`actRewards`); his card is his face (basescreen `_actEndInfo`). */
+  const ACT2_REWARDS = [
+    { kind: 'captain', label: CAPTAIN_LABEL,                      pic: { kind: 'crew' } },      // his name on the card, no badge over it
+    { kind: 'cc',   value: 2500, label: '2500 CC',               pic: { kind: 'cc', badge: '+2500 CC' } },
+    { kind: 'item', key: 'arm_laser_rifle_silver', label: 'Silver Laser Rifle', pic: { kind: 'item', key: 'arm_laser_rifle_silver', badge: 'SIDEARM' } },
+    { kind: 'item', key: 'medkit', label: 'Medical Supplies',     pic: { kind: 'item', key: 'medkit', badge: 'MEDKIT' } },
+  ];
+  ACTS[0].rewards = ACT_REWARDS;
+  ACTS[1].rewards = ACT2_REWARDS;
+  /** The act whose pay brings the captain — what the mess and the loadout say he comes with (update313). */
+  function captainAct() { return ACTS.find(a => (a.rewards ?? []).some(r => r.kind === 'captain')) ?? ACTS[0]; }
   /* NOBODY IN THE CHAIR YET (update310): a new game's captain comes with the act's pay. A save from before (it had its
      starter captain at the start, `starterCaptain` true) and every older one: never held. */
   const CAPTAIN_MECHS = ['records'];
@@ -408,22 +520,25 @@ const Story = (() => {
     if (!s || !s.fresh || s.captain) return false;
     try { return Base.get().starterCaptain === false; } catch (e) { return false; }
   }
-  /** What this act pays THIS game: the captain only where he is owed (or was paid). */
-  function actRewards() {
-    const paid = actPaidList();
-    return ACT_REWARDS.filter(r => r.kind !== 'captain' || captainHeld() || paid.includes(r.label));
+  /* EVERY ACT ITS OWN PAY (update313): Act I's in the save's `actPaid` as before, Act II's in `actPaid2` */
+  const _paidKey = (n) => (n === 1 ? 'actPaid' : `actPaid${n}`);
+  /** What this act pays THIS game: the captain only where he is owed (or was paid). Act I unless another is named. */
+  function actRewards(n = 1) {
+    const a = ACTS.find(x => x.n === n), paid = actPaidList(n);
+    return (a?.rewards ?? []).filter(r => r.kind !== 'captain' || captainHeld() || paid.includes(r.label));
   }
   /** The act's rewards in one line, for the briefings and the board. */
-  function actRewardsLine() { return actRewards().map(r => r.label).join(' · '); }
+  function actRewardsLine(n = 1) { return actRewards(n).map(r => r.label).join(' · '); }
   /** Paid already? */
-  function actPaid() { return !!_state()?.actPaid; }
+  function actPaid(n = 1) { return !!_state()?.[_paidKey(n)]; }
   /** What it gave, by label. */
-  function actPaidList() { const p = _state()?.actPaid; return Array.isArray(p) ? p.slice() : []; }
+  function actPaidList(n = 1) { const p = _state()?.[_paidKey(n)]; return Array.isArray(p) ? p.slice() : []; }
   /** Pay the act's rewards — once, when its last chapter is done. Returns what was given ([labels]) or null. */
-  function payAct() {
-    if (!actDone() || actPaid() || typeof Base === 'undefined') return null;
+  function payAct(n = 1) {
+    const a = ACTS.find(x => x.n === n);
+    if (!a || !a.complete || !actDone(n) || actPaid(n) || typeof Base === 'undefined') return null;
     const got = [];
-    actRewards().forEach(r => {
+    actRewards(n).forEach(r => {
       try {
         if (r.kind === 'captain') {
           /* the chair is his from now on: the flag first, so Base.giveStarterCaptain no longer holds him back; his
@@ -440,7 +555,7 @@ const Story = (() => {
         }
       } catch (e) { /* the rest still comes */ }
     });
-    _ensure().actPaid = got;
+    _ensure()[_paidKey(n)] = got;
     Save.save?.();
     return got;
   }
@@ -462,6 +577,12 @@ const Story = (() => {
   Object.assign(HINT_ICON, { 'TERRA': 'house_terra', 'PEGASUS': 'house_pegasus', 'AQUARIUS': 'house_aquarius', 'PHOENIX': 'house_phoenix',
                              'ROBOTS': 'robot', 'THREE HOUSES': 'crew', 'SIDEARMS': 'arm_plasma_pistol', 'THE KNIFE': 'arm_laser_knife',
                              'THE PISTOL': 'arm_plasma_pistol', 'THE RIFLE': 'arm_laser_rifle', 'RARITY': 'squares', 'COMBAT': 'arm_laser_knife' });
+  /* …and the rest of Act II's (update313) */
+  Object.assign(HINT_ICON, { 'THE WOUNDED': 'medbay', 'HEAL': 'medbay', 'THE MEDBAY': 'medbay', 'HUNGER': 'food', 'FEED': 'food',
+                             'THE PASSENGER': 'crew', 'DELIVER': 'cc', 'ONE MORE MOUTH': 'food', 'THE BRIDGE': 'piloting',
+                             'THE ROSTER': 'crew', 'XP': 'squares', 'THE CHAIR': 'crew', 'COME HOME': 'crew',
+                             'DOWN': 'medbay', 'BAG': 'crew', 'SEARCH': 'arm_laser_knife', 'THE HILL': 'crew',
+                             'TWO SECTORS': 'engines', 'THE END OF THE LANE': 'weapons' });
   /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
@@ -483,7 +604,8 @@ const Story = (() => {
            giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
            ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
            LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310
-           ACT2_CHAPTERS, ACTS, ALL, actOf, kick, endsAct, progress, unmet, gifted, noteGift };   // update311
+           ACT2_CHAPTERS, ACTS, ALL, actOf, kick, endsAct, progress, unmet, gifted, noteGift,     // update311
+           ACT2_REWARDS, CAPTAIN_LABEL, captainAct, nextRoman, HEAL_MENDED };                       // update313
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

@@ -995,6 +995,11 @@ class CrewMember {
       /* A NEW SQUARE, COUNTED IN THE RUN (update311): Act II chapter 2 closes on one (Story.unmet `needsSkillUp`) */
       if (this.isPlayer && !this.isPet) {
         try { const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null; if (run) Save.updateRun({ skillUps: (run.skillUps ?? 0) + 1 }); } catch (e) { /* no run */ }
+        /* the first new rank and the first skill at 3/3 of a new game, a card each (update313, ModuleTips.moment) */
+        if (typeof ModuleTips !== 'undefined' && !this.isPassenger) {
+          ModuleTips.moment?.('rank', { name: this.name, rank: rankName(rankLevelOf(this)) });
+          if (sk.level >= MAX_SKILL_LEVEL) ModuleTips.moment?.('mastered', { name: this.name, skill: SKILL_DEFS[skill]?.label ?? skill });
+        }
       }
     }
     return amount;
@@ -2228,6 +2233,12 @@ class CrewMember {
        search reads it if anything took the weapon off a dead man since; taking it in the search clears both. */
     if (this.sidearm) this._armAtDeath = { key: this.sidearm, rar: this.sidearmRarity ?? 'metal' };
     if (typeof RunTally !== 'undefined') RunTally.noteDeath(this);
+    /* ONE OF OURS, COUNTED IN THE RUN (update313): Act II's OLD HANDS closes with none, THE WALL with one (Story.unmet);
+       and the first in a new game, a card from Mei (ModuleTips.moment) */
+    if (this.isPlayer && !this.isPet && !this.isRobot && !this.isPassenger && !this.isPrisoner) {
+      try { const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null; if (run) Save.updateRun({ deaths: (run.deaths ?? 0) + 1 }); } catch (e) { /* no run */ }
+      if (typeof ModuleTips !== 'undefined') ModuleTips.moment?.('killed', { name: this.name });
+    }
     if (typeof CrewTalk !== 'undefined') CrewTalk.noteDeath?.(this, source);
     if (typeof Finish !== 'undefined') Finish.noteDeath?.(this);   // OPEN HAND counts them (update182)
   }
@@ -2267,7 +2278,13 @@ class CrewMember {
       if (this.isPlayer && !this._graved) { Save.addToGraveyard(this); this._graved = true; }
       return;
     }
+    const _hp0 = this.hp;
     this.hp -= amount;
+    /* the first of ours under half their health in a new game, a card from Mei (update313, ModuleTips.moment) */
+    if (this.hp > 0 && this.maxHp > 0 && _hp0 >= this.maxHp * 0.5 && this.hp < this.maxHp * 0.5
+        && this.isPlayer && !this.isPet && !this.isRobot && !this.isPassenger && typeof ModuleTips !== 'undefined') {
+      ModuleTips.moment?.('wounded', { name: this.name });
+    }
     if (this.hp <= 0) {
       // 35%: the crew member goes DOWN wounded instead of dying —
       // another crew member can carry them to the medbay.

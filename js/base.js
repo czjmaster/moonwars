@@ -509,7 +509,8 @@ const Base = (() => {
      one trade picked at random (that skill at 3/3 — rank 3, three points to spend) — and he flies the first contract,
      as the only one in the mess. Once per save (`starterCaptain`); an older save is left as it is. */
   /** Why the mess promotes nobody yet in a new game (update310). */
-  const CHAIR_HELD = 'Not yet — your first captain comes with the end of ACT I.';
+  /* the act he comes with (update313: Act II's, Story.captainAct) */
+  const _chairHeld = () => `Not yet — your first captain comes with the end of ACT ${(typeof Story !== 'undefined' && Story.captainAct?.()?.roman) || 'II'}.`;
   function giveStarterCaptain(rnd = Math.random) {
     const b = get();
     if (b.starterCaptain !== false || typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;
@@ -747,7 +748,7 @@ const Base = (() => {
     if (typeof Commander === 'undefined') return { ok: false, message: 'Commanders unavailable.' };
     if (messLevel() <= 0) return { ok: false, message: 'Build the mess first.' };
     /* THE FIRST CHAIR IS THE ACT'S (update310): in a new game nobody is promoted before the act pays the captain out */
-    if (typeof Story !== 'undefined' && Story.captainHeld?.()) return { ok: false, message: CHAIR_HELD };
+    if (typeof Story !== 'undefined' && Story.captainHeld?.()) return { ok: false, message: _chairHeld() };
     if ((b.commanders ?? []).length >= messCap())
       return { ok: false, message: 'No free berth in the mess.' };
     const rec = (b.barracks ?? []).find(c => c.id === crewId);
@@ -1100,6 +1101,15 @@ const Base = (() => {
      square on his sheet — into the barracks, free. The chapter gives him once (basescreen `_storyApprentice`). */
   /* THE PHOENIX INSPECTOR'S CRATE (update312, Act II chapter 4 STEEL IN EVERY HAND `sidearmGift`): a sidearm of that
      metal onto the warehouse shelf, free. Once a save (basescreen `_storySidearm`, Story.noteGift). */
+  /* A CHAPTER'S CASE ON THE SHELF (update313, Act II chapter 5 BREAD AND BANDAGES `itemGift`): one cargo item, free. */
+  function giftItem(key) {
+    if (typeof CargoItem === 'undefined' || !CARGO_ITEMS[key]) return { ok: false, message: '' };
+    const g = warehouseGrid();
+    if (!g || !g.autoPlace(new CargoItem(key))) return { ok: false, message: `No room on your shelf for ${CARGO_ITEMS[key].label} — clear a space, then pick the chapter again.` };
+    commitWarehouse(g);
+    return { ok: true, key, label: CARGO_ITEMS[key].label, message: `${CARGO_ITEMS[key].label} on the shelf.` };
+  }
+
   function giftSidearm(key = 'plasma_pistol', rarity = 'metal') {
     if (typeof CrewArms === 'undefined' || typeof CargoItem === 'undefined') return { ok: false, message: '' };
     const crate = CrewArms.crateKey(key, rarity);
@@ -1933,6 +1943,12 @@ const Base = (() => {
       if (houses.size < ch.houses)
         return `${ch.title} flies with hands of ${ch.houses} houses aboard — ${houses.size ? `${houses.size} picked (${[...houses].map(h => CORP_DEFS[h].label).join(', ')})` : 'nobody picked'}. Sign on more at a bar, or in the BARRACKS.`;
     }
+    /* an old hand aboard (update313, OLD HANDS): a rank of `veteran` squares at least — crew.js rankLevelOf */
+    if (ch.veteran > 0) {
+      const best = Math.max(0, ...men.filter(c => !c.isRobot).map(c => (typeof rankLevelOf === 'function') ? rankLevelOf(c) : 0));
+      if (best < ch.veteran)
+        return `${ch.title} flies with an old hand aboard — a ${(typeof rankName === 'function') ? rankName(ch.veteran) : `rank ${ch.veteran}`} at least (the best picked: ${(typeof rankName === 'function') ? rankName(best) : best}).`;
+    }
     if (ch.armed > 0) {
       const n = men.filter(c => !c.isRobot && typeof CrewArms !== 'undefined' && CrewArms.def(c.sidearm)).length;
       if (n < ch.armed)
@@ -2012,7 +2028,10 @@ const Base = (() => {
          map is bound to have (update213 reads the run's jobs) — aboard like any job's, or the launch is refused. */
       const chap = (story && typeof Story !== 'undefined') ? Story.chapterById(story) : null;
       if (chap?.job && chap.mission === mission && !Story.isDone(chap.id)) {
-        const sj = { id: `story_${chap.id}`, kind: 'cargo', story: chap.id, client: chap.job.client, crates: chap.job.crates ?? 1,
+        /* a passenger (update313, Act II chapter 6): no crate — she boards at the start (game.js `_boardPassenger`) */
+        const vip = chap.job.kind === 'vip';
+        const sj = { id: `story_${chap.id}`, kind: vip ? 'vip' : 'cargo', story: chap.id, client: chap.job.client, crates: vip ? 0 : (chap.job.crates ?? 1),
+                     ...(vip ? { race: chap.job.race ?? 'aquarius' } : {}),
                      port: chap.job.port ?? 'any', sector: 1, pay: chap.job.pay ?? 0, deposit: 0, fine: 0, depositPaid: 0, taken: true };
         for (let k = 0; k < sj.crates; k++) {
           const it = new CargoItem('sealed_crate', { jobId: sj.id, client: sj.client });
@@ -2279,7 +2298,8 @@ const Base = (() => {
     giveStarterCaptain,                             // update278
     giftApprentice,                                 // update311
     giftSidearm, crewRefusal,                       // update312
-    CHAIR_HELD,                                     // update310
+    giftItem,                                       // update313
+    get CHAIR_HELD() { return _chairHeld(); },      // update310 (a getter since update313: the act is Story's)
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,
     shipTanks, tankPumpQuote, fillShipTanks, tankRefusal, TANK_GATE, begRefusal, BEG,

@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); _storyItem(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -2685,7 +2685,7 @@ const BaseScreen = (() => {
       F(x + w - 52, y + 86, 9, 8, '#e8e8f0');
       if (!c) {
         T('empty chair', x + w / 2, y + 66, '#5f7893', 11, 'center');
-        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? 'the first captain: end of ACT I' : 'promote a veteran →', x + w / 2, y + 172, '#4a6080', 9, 'center');   // update310
+        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? `the first captain: end of ACT ${_capRoman()}` : 'promote a veteran →', x + w / 2, y + 172, '#4a6080', 9, 'center');   // update310
         return;
       }
       // his plate under the desk: name, rank, the XP to his next level
@@ -2784,7 +2784,7 @@ const BaseScreen = (() => {
     /* THE FIRST CHAIR IS THE ACT'S (update310): a new game promotes nobody before the act pays its captain out */
     const held = typeof Story !== 'undefined' && !!Story.captainHeld?.();
     ctx.fillStyle = held ? '#ffb050' : '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
-    _wrap(ctx, held ? 'Not yet. Your first captain comes with the end of ACT I — the act pays him out. Till then your crew flies her on its own word.'
+    _wrap(ctx, held ? `Not yet. Your first captain comes with the end of ACT ${_capRoman()} — the act pays him out. Till then your crew flies her on its own word.`
              : pool.length ? 'He leaves the barracks for good. His RANK is what he brings: the commander starts at that level, with that many Destiny Tablet cells open.'
                            : 'The barracks are empty.', C.x + 16, C.y + 42, C.w - 32, 12, 3);
     const RH = 128, top = C.y + 84;
@@ -2802,7 +2802,7 @@ const BaseScreen = (() => {
       ctx.fillText(_clip(ctx, `commander level ${lvl} · ${lvl}/25 tablet cells · ${lvl} level-up picks`, w), x, y + 88);
       const price = (typeof Commander !== 'undefined' && Commander.priceFor) ? Commander.priceFor(c) : (Base.PRICE?.promotion ?? 80);
       const room = crews.length < cap, can = !held && room && Base.cc() >= price;
-      _btn(ctx, x, y + 94, w, 24, held ? 'NOT YET — THE END OF ACT I' : room ? `PROMOTE — ${price} CC` : 'NO CHAIR — the cook builds one',
+      _btn(ctx, x, y + 94, w, 24, held ? `NOT YET — THE END OF ACT ${_capRoman()}` : room ? `PROMOTE — ${price} CC` : 'NO CHAIR — the cook builds one',
            { act: can ? 'promote' : null, arg: c.id, enabled: can, col: '#ffd700' });
     });
     if (pool.length > PROMO_ROWS) {
@@ -5089,7 +5089,7 @@ const BaseScreen = (() => {
       ctx.fillStyle = '#a08a5a'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
       const any = (Base.commanders?.() ?? []).some(c => !c.away);
       const held = typeof Story !== 'undefined' && !!Story.captainHeld?.();          // update310
-      ctx.fillText(held ? 'NO CAPTAIN YET — he comes with the end of ACT I' : any ? 'NO COMMANDER — click one under STAYING HOME' : 'NO COMMANDER — promote one in MESS',
+      ctx.fillText(held ? `NO CAPTAIN YET — he comes with the end of ACT ${_capRoman()}` : any ? 'NO COMMANDER — click one under STAYING HOME' : 'NO COMMANDER — promote one in MESS',
                    C.x + C.w / 2, C.y + C.h / 2 + 4);
       ctx.textAlign = 'left';
     }
@@ -5326,8 +5326,13 @@ const BaseScreen = (() => {
   /* TERRA'S CARRIER (update301, chapter 8): the chapter flies a carrier — the one in the hangar is picked, or
      Terra sends a Geb into a free berth, free. Returns 'picked' | 'gift' | null. */
   /** What the end of Act I lists (update302): chapters, contracts, CC, the Chronicle's open pages, the stone. */
+  /** The act whose end brings the first captain, by its numeral (update313). */
+  function _capRoman() { return (typeof Story !== 'undefined' && Story.captainAct?.()?.roman) || 'II'; }
   function _actEndInfo(ch, who, face) {
-    const rows = [['CHAPTERS', `${Story.CHAPTERS.filter(c => Story.isDone(c.id)).length} of ${Story.CHAPTERS.length}`]];
+    /* ITS OWN ACT (update313): Act I's rows and stone, Act II's crew and hill */
+    const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I', chapters: Story.CHAPTERS };
+    const chs = act.chapters ?? Story.CHAPTERS;
+    const rows = [['CHAPTERS', `${chs.filter(c => Story.isDone(c.id)).length} of ${chs.length}`]];
     try {
       const st = (typeof Save !== 'undefined' && Save.getRaw) ? (Save.getRaw()?.stats ?? {}) : {};
       if (st.runs) rows.push(['CONTRACTS WON', `${st.victories ?? 0} of ${st.runs}`]);
@@ -5335,19 +5340,29 @@ const BaseScreen = (() => {
       const ids = Base.chronicleIds?.() ?? [];
       const open = (typeof Lore !== 'undefined' && Lore.chronicleStages) ? Lore.chronicleStages(ids).filter(s => s.open) : [];
       if (open.length) rows.push(['THE CHRONICLE', `${open.reduce((n, s) => n + s.have, 0)} of ${open.reduce((n, s) => n + s.of, 0)} pages`]);
-      const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
-      rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
+      if (act.n === 1) {
+        const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
+        rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
+      } else {
+        rows.push(['THE CREW', `${Base.crew?.().length ?? 0} in the barracks`]);
+        const hill = (typeof Save !== 'undefined' && Save.getGraveyard) ? Save.getGraveyard().filter(g => g && g.buried).length : 0;
+        rows.push(['THE HILL', hill ? `${hill} buried, a lantern each` : 'nobody yet']);
+      }
     } catch (e) { /* the rows we have */ }
     /* what the act paid (update309): every reward, and whether it came */
-    const got = Story.actPaidList?.() ?? [];
+    const got = Story.actPaidList?.(act.n) ?? [];
     /* the captain's card is his face (update310): the starter the act paid out */
     const cap0 = (Base.commanders?.() ?? []).find(c => c.starter) ?? null;
-    const rewards = (Story.actRewards?.() ?? Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label),
+    const rewards = (Story.actRewards?.(act.n) ?? Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label),
       pic: r.kind === 'captain' ? { ...r.pic, rec: cap0 } : r.pic }));
-    /* what comes after it (update311): the next act's first chapter, when it is written */
+    /* what comes after it (update311): the next act's first chapter, when it is written — or the act being written */
     const nx = Story.next?.();
-    const after = nx ? `${Story.kick?.(nx) ?? 'NEXT'} — ${nx.title}, from ${Story.giverName(nx.giver)}, waits on the DISPATCH board.` : null;
-    return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards, after };
+    const after = nx ? `${Story.kick?.(nx) ?? 'NEXT'} — ${nx.title}, from ${Story.giverName(nx.giver)}, waits on the DISPATCH board.`
+                     : `ACT ${Story.nextRoman ? Story.nextRoman(act.n) : 'II'} — being written. The DISPATCH board stays open: contracts, jobs, the wanted board.`;
+    /* what is already at the base, said under the cards */
+    const inBase = act.n === 1 ? 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.'
+                               : 'In the base already: the CC in the bank, the rifle and the medical supplies on the shelf.';
+    return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards, after, roman: act.roman, n: act.n, title: ch.title, stone: act.n === 1, inBase };
   }
 
   /* WHERE THE STORY STOPS FOR NOW (update311): an act begun and not yet written to its end */
@@ -5369,6 +5384,17 @@ const BaseScreen = (() => {
     return r.crew;
   }
 
+  /* MEI'S CASE (update313, Act II chapter 5 `itemGift`): onto the shelf the first time the chapter is picked. Once a save. */
+  function _storyItem() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.itemGift || Story.gifted?.(ch.id)) return null;
+    const r = Base.giftItem?.(ch.itemGift.key);
+    if (!r?.ok) { if (r?.message) _say(r.message, false); return null; }
+    Story.noteGift(ch.id);
+    _syncStore?.();
+    _say(`${Story.giverName(ch.giver)}: \u201C${ch.itemGift.label ?? r.label} \u2014 on your shelf. Pack it.\u201D`, true);
+    return r.key;
+  }
   /* THE PHOENIX INSPECTOR'S CRATE (update312, Act II chapter 4 `sidearmGift`): onto the shelf the first time the chapter
      is picked. Once a save (Story.noteGift). */
   function _storySidearm() {
@@ -5609,9 +5635,9 @@ const BaseScreen = (() => {
         ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText('STORY', S.x + S.w - 12, S.y + 38);
         /* the act's pay, under the card (update309) */
-        if (Story.actRewardsLine && !Story.actPaid?.() && act.n === 1) {
+        if (Story.actRewardsLine && !Story.actPaid?.(act.n) && Story.actRewardsLine(act.n)) {          // its own act's (update313)
           ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText(_clip(ctx, `ACT I PAYS: ${Story.actRewardsLine()}`, S.w - 10), S.x + 4, S.y + S.h + 12);
+          ctx.fillText(_clip(ctx, `ACT ${act.roman} PAYS: ${Story.actRewardsLine(act.n)}`, S.w - 10), S.x + 4, S.y + S.h + 12);
         }
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, ch.line, S.w - 80), S.x + 14, S.y + 38);
@@ -5633,7 +5659,7 @@ const BaseScreen = (() => {
         ctx.textAlign = 'right'; ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(`${p.flown} chapters flown`, S.x + S.w - 12, S.y + 19);
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText(p.complete ? 'ACT II \u2014 being written. Until then: contracts, jobs, the wanted board.'
+        ctx.fillText(p.complete ? `ACT ${Story.nextRoman ? Story.nextRoman(p.act.n) : 'II'} \u2014 being written. Until then: contracts, jobs, the wanted board.`
                                 : `The rest of ACT ${p.act.roman} \u2014 being written. Until then: contracts, jobs, the wanted board.`, S.x + 14, S.y + 38);
       }
       Base.missions().forEach((m, i) => {
@@ -6083,7 +6109,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _storyApprentice, _storySidearm, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
+    _storyCarrier, _storyApprentice, _storySidearm, _storyItem, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,
