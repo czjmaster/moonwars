@@ -305,6 +305,8 @@ const CrewTalk = (() => {
   /** One of ours killed one of theirs. `skill` is how: 'combat' (a swing)
    *  or 'weapons' (a shot). */
   function noteKill(killer, victim, skill = 'combat') {
+    /* update308: a shot of ours from an unmanned bay has no killer, and is still a blow in the streak */
+    if (!killer && skill === 'weapons' && victim && !victim.isPlayer) { _blow({ kind: 'kill', who: null, label: victim.name, skill }); return true; }
     if (!killer || !killer.isPlayer || killer.isPet || !victim || victim.isPlayer) return false;
     say(killer, 'gotHim');
     _blow({ kind: 'kill', who: killer, label: victim.name, skill });

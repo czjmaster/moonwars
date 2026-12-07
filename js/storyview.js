@@ -94,7 +94,7 @@ const StoryView = (() => {
    *  night to a warm band at the horizon, the Sun climbing out from behind the limb with a long flare along it, the grey curve of
    *  the ground with its craters lit from the edge, and the whole picture drifting down a little as if the camera rose.
    *  `g`: the title's own fade, so the scene leaves with it. */
-  function dawn(ctx, W, H, t, g, O = OPEN) {
+  function dawn(ctx, W, H, t, g, O = OPEN, amb = null) {
     const k = ease(t / (O.HOLD * 0.9));                  // how far the dawn has come
     const drift = 14 * (1 - ease(t / O.HOLD));           // the camera rising
     const hy = Math.round(H * 0.74 + drift);             // the horizon
@@ -111,7 +111,7 @@ const StoryView = (() => {
     } else ctx.fillStyle = '#05060d';
     ctx.fillRect(0, 0, W, hy + 2);
     /* the stars fade as the light comes */
-    ctx.save(); ctx.globalAlpha *= 1 - 0.75 * k; stars(ctx, W, hy, t, 53, 120, 3); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= 1 - 0.75 * k; stars(ctx, W, hy, amb ?? t, 53, 120, 3); ctx.restore();
     /* the Sun, out from behind the limb, a little right of the middle */
     const sx = W * 0.62, sy = hy + 26 - 64 * k;
     const glow = ctx.createRadialGradient?.(sx, sy, 0, sx, sy, 260);
@@ -130,23 +130,77 @@ const StoryView = (() => {
       fl.addColorStop(0, 'rgba(255,200,140,0)'); fl.addColorStop(sx / W, `rgba(255,214,160,${(0.55 * k).toFixed(3)})`); fl.addColorStop(1, 'rgba(255,200,140,0)');
       ctx.fillStyle = fl; ctx.fillRect(0, hy - 2, W, 3);
     }
-    /* the ground: a great curve of grey, its edge lit, its craters long-shadowed */
-    const R = 2600, gcx = W / 2, gcy = hy + R;
-    ctx.fillStyle = '#05060b'; ctx.fillRect(0, hy, W, H - hy);      /* under the curve's ends: the dark side of the ground */
-    ctx.beginPath?.(); ctx.arc?.(gcx, gcy, R, 0, Math.PI * 2);
-    const gr = ctx.createLinearGradient?.(0, hy, 0, H);
-    if (gr) { gr.addColorStop(0, `rgb(${Math.round(70 + 60 * k)},${Math.round(62 + 40 * k)},${Math.round(62 + 22 * k)})`); gr.addColorStop(0.08, '#2a2a30'); gr.addColorStop(1, '#0b0b10'); ctx.fillStyle = gr; }
-    else ctx.fillStyle = '#1a1a20';
-    ctx.fill?.();
-    const r = _rng(907);
-    for (let i = 0; i < 9; i++) {
-      const cx = r() * W, cy2 = hy + 18 + Math.pow(r(), 1.4) * (H - hy - 20), rw = 18 + r() * 70, rh = rw * (0.14 + 0.1 * (cy2 - hy) / (H - hy));
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath?.(); ctx.ellipse?.(cx, cy2, rw, rh, 0, 0, Math.PI * 2); ctx.fill?.();
-      ctx.strokeStyle = `rgba(255,200,150,${(0.22 * k).toFixed(3)})`; ctx.lineWidth = 1;
-      ctx.beginPath?.(); ctx.ellipse?.(cx, cy2, rw, rh, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke?.();
-    }
+    /* NO GROUND (update308, jj 7.12: „dół — ten księżyc i czarna otoczka wokół niego — słabe strasznie; rysunek powinien
+       nawiązywać do aktu"): under the horizon a warm haze going dark, and across it, backlit by the Sun, HER — the ship
+       of Act I, the act of her modules — drifting slowly right, engines lit. */
+    const haze = ctx.createLinearGradient?.(0, hy, 0, H);
+    if (haze) { haze.addColorStop(0, `rgba(${Math.round(60 + 120 * k)},${Math.round(30 + 60 * k)},${Math.round(36 + 20 * k)},1)`); haze.addColorStop(0.35, '#1a1020'); haze.addColorStop(1, '#06060c'); ctx.fillStyle = haze; }
+    else ctx.fillStyle = '#0a0a12';
+    ctx.fillRect(0, hy, W, H - hy);
+    shipPass(ctx, W, H, hy, k, amb ?? t);
     ctx.restore();
+  }
+
+  /** HER, backlit (update308): the player's own hull (`shipArt`, set by the game; Bastet's when unknown) as a dark silhouette
+   *  with a warm rim on her top edge, engines glowing blue, moving slowly right on her own clock (`amb`). */
+  let shipArt = 'hull_scout_roof';
+  function setShipArt(key) { shipArt = key || 'hull_scout_roof'; }
+  const _sil = new Map();
+  function _silhouette(im) {
+    if (_sil.has(im)) return _sil.get(im);
+    let c = null;
+    try {
+      c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(16,10,18,0.86)'; g.fillRect(0, 0, c.width, c.height);
+      /* the rim: the top few pixels of her outline, warm */
+      const rim = document.createElement('canvas'); rim.width = im.width; rim.height = im.height;
+      const rg = rim.getContext('2d'); rg.drawImage(im, 0, 0); rg.globalCompositeOperation = 'source-in';
+      rg.fillStyle = 'rgba(255,196,130,0.9)'; rg.fillRect(0, 0, rim.width, rim.height);
+      rg.globalCompositeOperation = 'destination-out'; rg.drawImage(im, 0, 4);
+      g.globalCompositeOperation = 'source-over'; g.drawImage(rim, 0, 0);
+    } catch (e) { c = null; }
+    _sil.set(im, c);
+    return c;
+  }
+  function shipPass(ctx, W, H, hy, k, a) {
+    const im = (typeof Assets !== 'undefined') ? (Assets.get?.(shipArt) ?? Assets.get?.('hull_scout_roof')) : null;
+    if (!im || !im.width || typeof document === 'undefined') return false;
+    const sil = _silhouette(im) ?? im;
+    const w = Math.min(380, W * 0.30), h = w * im.height / im.width;
+    const x = W * 0.06 + a * 18, y = hy - h * 0.42 + Math.sin(a * 0.9) * 3;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, 0.3 + k);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sil, x, y, w, h);
+    /* her engines, at the stern (left), two blue flames that breathe */
+    const fl = 0.75 + 0.25 * Math.sin(a * 9);
+    [0.3, 0.62].forEach(f => {
+      const ex = x + w * 0.02, ey = y + h * f;
+      const gr = ctx.createRadialGradient?.(ex, ey, 0, ex, ey, 28 * fl);
+      if (gr) { gr.addColorStop(0, 'rgba(200,230,255,0.95)'); gr.addColorStop(0.3, 'rgba(90,150,255,0.6)'); gr.addColorStop(1, 'rgba(40,80,255,0)'); ctx.fillStyle = gr; ctx.fillRect(ex - 40, ey - 30, 60, 60); }
+    });
+    ctx.restore();
+    return true;
+  }
+
+  /** A HINT'S ICON (update305; 308: not only modules). A module → its system icon; a hopper or a cat → its own sprite, the one
+   *  that runs in the ducts; food → a ration from the hold. Returns true when something was drawn. */
+  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1 };
+  function drawHintIcon(ctx, key, cx, cy, s = 14, col = '#ffd27a') {
+    if (!key) return false;
+    ctx.save();
+    try {
+      if (key === 'hopper' || key === 'cat') {
+        const A = (typeof Animation !== 'undefined') ? (key === 'hopper' ? Animation.ratAnim?.('idle') : Animation.catAnim?.('idle')) : null;
+        if (A) { A.draw(ctx, cx, cy - 2, s * 2.4, s * 2.4); return true; }
+      } else if (key === 'food') {
+        const im = (typeof Assets !== 'undefined') ? Assets.get?.('item_ration_one') : null;
+        if (im && im.width) { const h = s * 1.2, w = h * im.width / im.height; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h); return true; }
+        ctx.fillStyle = col; ctx.font = `${s}px Share Tech Mono, monospace`; ctx.textAlign = 'center'; ctx.fillText('🍞', cx, cy + s / 3); return true;
+      } else if (typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) { Renderer.drawSystemIcon(ctx, key, cx, cy, s, col); return true; }
+    } finally { ctx.restore(); }
+    return false;
   }
 
   /** The face of whoever hands a chapter over (Story.GIVERS → the keeper of that building → a portrait). */
@@ -177,7 +231,7 @@ const StoryView = (() => {
   /* ── 1. THE OPENING ─────────────────────────────────────────────────────────────────────────────────── */
   /** The title of chapter `ch` at `t`. `who`/`role`: who hands it over. Drawn until OPEN.HOLD + OPEN.OUT, the
    *  last part fading out under the briefing card. Returns what was drawn, for tests. */
-  function drawOpening(ctx, ch, t, W, H, who = '', role = '') {
+  function drawOpening(ctx, ch, t, W, H, who = '', role = '', amb = null) {
     if (!ch) return null;
     const O = OPEN, out = clamp01((t - O.HOLD) / O.OUT);
     ctx.save();
@@ -188,7 +242,7 @@ const StoryView = (() => {
     const g = 1 - ease((t - (O.HOLD - 0.35)) / 0.45);
     const cy = Math.round(H / 2 - 10);
     /* THE DAWN (update307, Dune 1): the scene under everything while the title is up */
-    if (g > 0) { dawn(ctx, W, H, t, g, O); bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4))); }
+    if (g > 0) { dawn(ctx, W, H, t, g, O, amb); bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4))); }
     /* THE ACT in a tall serif, above the name, out of the light */
     if (g > 0) {
       const bk = ease((t - O.BIG) / 2.0);
@@ -253,9 +307,12 @@ const StoryView = (() => {
           ctx.fillText(`from ${who}${role ? ' · ' + role : ''}`, W / 2, cy + 74);
         }
       }
-      ctx.globalAlpha = g * (Math.floor(t * 2) % 2 === 0 ? 0.8 : 0.45) * clamp01((t - 1.0) / 0.4);
-      ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.textAlign = 'right';
-      ctx.fillText('click to skip', W - 24, H - 24);
+      /* „click to skip" only while it is still coming up — once it waits, the game says „click to continue" (update308) */
+      if (t < O.HOLD - 0.45) {
+        ctx.globalAlpha = g * (Math.floor(t * 2) % 2 === 0 ? 0.8 : 0.45) * clamp01((t - 1.0) / 0.4);
+        ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.textAlign = 'right';
+        ctx.fillText('click to skip', W - 24, H - 24);
+      }
     }
     ctx.restore();
     return { title: ch.title, kick: `ACT I · CHAPTER ${ch.n}`, g };
@@ -597,7 +654,7 @@ const StoryView = (() => {
     return { ok };
   }
 
-  return { OPEN, SCENE, DONE, SCAN_LINES, ease, spaced, wrap, giverFace, radioIn,
+  return { OPEN, SCENE, DONE, SCAN_LINES, ease, spaced, wrap, giverFace, radioIn, drawHintIcon, CREATURE_ICONS, setShipArt, shipPass,
            drawOpening, cardIn, drawFinaleScene, drawDone, drawActEnd };
 })();
 

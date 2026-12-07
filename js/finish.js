@@ -203,6 +203,13 @@ const Finish = (() => {
      place for the price all the same — the Book and the refusal read it here. */
   function recordCost(def) { return 0; }
 
+  /** Has the man in the chair a record he could fire right now? (update308) — the call waits on it. */
+  function canChoose() {
+    const cap = _cap();
+    if (!cap || typeof Chips === 'undefined') return false;
+    return Chips.records(cap).some(r => !refusal(cap, r.key));
+  }
+
   function _check(ev) {
     if (!_f || _f.used || !finishing()) return null;
     const cap = _cap();
@@ -327,7 +334,9 @@ const Finish = (() => {
          the rest of the window runs as before */
       if (now && !_f.on && !_f.used) {
         _f.on = true;
-        if (_cap()) { _call = { t: 0 }; _say(FINISH.CALL_SAY); }
+        /* …and only when he HAS a record that can fire now (update308, jj 7.12: „choose fate nie powinno się pokazywać,
+           jeżeli nie mamy żadnej pieczęci czy tego, co potrzebne, aby użyć") */
+        if (canChoose()) { _call = { t: 0 }; _say(FINISH.CALL_SAY); }
         if (typeof Audio !== 'undefined') Audio.stinger?.('overkill');
       }
       if (now && !_f.used) _check(null);      // WHITE FLAG waits on the clock
@@ -716,7 +725,7 @@ const Finish = (() => {
   }
 
   return {
-    begin, end, update, draw, recordCost,
+    begin, end, update, draw, recordCost, canChoose,
     noteHit, noteShot, noteDeath,
     finishing, fightRefusal, refusal, pending, peekPending,
     busy, sceneDone, drawScene, hullTransform, sceneBursts, scene: () => _scene, saluting, _drawFireworks, FIREWORKS,

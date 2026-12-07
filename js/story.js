@@ -268,7 +268,10 @@ const Story = (() => {
                       'THE PILOT': 'piloting', 'PRISONERS': 'carbonite', 'BOARD': 'weapons', 'FIRE': 'oxygen',
                       'FUEL': 'engines', 'THEIR FIGHTERS': 'weapons', 'THE DROID': 'autorepair', 'THE ROBOT': 'autorepair',
                       'RECALL': 'hangar', 'THEIR STORM': 'weapons', 'THE VOID': 'oxygen' };
-  /* a hint about no module of ours (a port, the cat, the board) keeps its gold mark */
+  /* update308 (jj 7.12: „jak jest info hopper, kot, food — wszędzie mają być ikonki, nie tylko tekst"): the creatures and the food
+     too, drawn from their own sprites (StoryView.drawHintIcon) */
+  Object.assign(HINT_ICON, { 'HOPPERS': 'hopper', 'THE CAT': 'cat', 'FOOD': 'food' });
+  /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
   function on(mech) {

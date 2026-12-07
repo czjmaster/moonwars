@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.307';
+const GAME_VERSION = '0.308';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1258,10 +1258,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE CHAPTER'S BRIEFING (update297) takes the map until it is clicked away. */
     if (_storyCard) {
       _storyCard.t += dt;
-      /* its title first (update302, StoryView.drawOpening): a click cuts the title to the card, the next puts it away */
+      _storyCard.amb = (_storyCard.amb ?? 0) + dt;
+      /* its title first (update302, StoryView.drawOpening): a click cuts the title to the card, the next puts it away.
+         THE TITLE WAITS (update308, jj 7.12: „akt animacja za szybko znika, powinna zniknąć na kliknięcie"): its clock stops
+         just before the fade until a click; only the ship and the stars go on moving (`amb`). */
       const hold = typeof StoryView !== 'undefined' ? StoryView.OPEN.HOLD : 0;
+      if (!_storyCard.go && _storyCard.t > STORY_TITLE_WAIT()) _storyCard.t = STORY_TITLE_WAIT();
       const press = Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Enter') || Input.isPressed('Escape');
-      if (press && _storyCard.t < hold) { _storyCard.t = hold; Audio.sfx.uiClick?.(); }
+      if (press && _storyCard.t < hold) { _storyCard.go = true; _storyCard.t = hold; Audio.sfx.uiClick?.(); }
       else if (press && _storyCard.t > hold + 0.4) { _storyCard = null; Audio.sfx.uiClick?.(); }
       return;
     }
@@ -1614,7 +1618,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE TITLE BEFORE THE CARD (update302): drawn alone until StoryView.OPEN.HOLD, then the card comes up over it */
     const SV = typeof StoryView !== 'undefined' ? StoryView : null;
     const gname0 = Story.giverName?.(ch.giver) || giver.name || '';
-    if (SV && (sc.t ?? 0) < SV.OPEN.HOLD + SV.OPEN.OUT) SV.drawOpening(ctx, ch, sc.t ?? 0, W, H, gname0, giver.role);
+    if (SV && (sc.t ?? 0) < SV.OPEN.HOLD + SV.OPEN.OUT) {
+      SV.setShipArt?.(_playerShip?.layoutKey ? `hull_${_playerShip.layoutKey}_roof` : null);   // her, across the dawn (update308)
+      SV.drawOpening(ctx, ch, sc.t ?? 0, W, H, gname0, giver.role, sc.amb ?? sc.t ?? 0);
+      /* it waits for a click (update308) — and says so, softly */
+      if ((sc.t ?? 0) >= STORY_TITLE_WAIT() && !sc.go) {
+        ctx.save(); ctx.globalAlpha = 0.45 + 0.35 * Math.sin((sc.amb ?? 0) * 3);
+        ctx.fillStyle = '#ffd27a'; ctx.font = '12px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('click to continue', W / 2, H - 30); ctx.restore();
+      }
+    }
     if (SV && (sc.t ?? 0) < SV.OPEN.HOLD) return { opening: true, x: 0, y: 0, w: W, h: H, brief: [], hints: [] };
     const rise = SV ? SV.cardIn(sc.t ?? 0) : { k: Math.min(1, (sc.t ?? 1) / 0.3), dy: 0 };
     ctx.save();
@@ -1649,7 +1662,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     hints.forEach((lines, hi) => {
       /* the module's icon in front of a hint about it (update305); a gold point before the others */
       const ic = Story.hintIcon?.(ch.hints?.[hi]);
-      if (ic && typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) { ctx.save(); Renderer.drawSystemIcon(ctx, ic, px + P + 6, y - 4, 14, '#ffd27a'); ctx.restore(); }
+      if (ic && StoryView.drawHintIcon?.(ctx, ic, px + P + 6, y - 4, 14, '#ffd27a')) { /* drawn: a module, a creature or the food (update308) */ }
       else { ctx.fillStyle = '#ffd27a'; ctx.fillRect(px + P, y - 8, 4, 4); }
       ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
       lines.forEach((l, i) => ctx.fillText(l, px + P + 20, y + i * 15));
@@ -6327,6 +6340,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * The window is js/captaintree.js; the rules are Commander's. Here: when it is open, and what a click did. */
   let _tree = null;            // { cap, t } while open
   let _treeArmed = false;
+  /** Where the chapter title waits for its click (update308): just before it starts to fade. */
+  function STORY_TITLE_WAIT() { return typeof StoryView !== 'undefined' ? StoryView.OPEN.HOLD - 0.4 : 0; }
   function _openTree(cap) {
     if (!cap || typeof CaptainTree === 'undefined' || typeof Commander === 'undefined') return false;
     Commander.migrate(cap);
@@ -9944,7 +9959,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     // …but GUNS are NOT: charging starts when the battle does
     [_playerShip, _enemyShip].forEach(sh => sh.weapons.forEach(w => {
-      if (w) { w.charge = 0; w.armed = false; }
+      if (w) { w.charge = 0; w.armed = false; w.loaded = false; }   // a new fight: every gun from empty (update308: a held missile too)
     }));
     // Unburied corpses begin to rot once a new fight starts
     _playerShip.markCombatStart();

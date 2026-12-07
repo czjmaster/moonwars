@@ -230,6 +230,13 @@ class Projectile {
     this.launchDelay = cfg.launchDelay ?? 0;
   }
 
+  /** It leaves another barrel of the same gun (update308): moved there and aimed again at the same target. */
+  fromBarrel(x, y) {
+    this.x = x; this.y = y;
+    const dx = this.targetX - x, dy = this.targetY - y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    this.vx = (dx / len) * this.speed; this.vy = (dy / len) * this.speed; this.angle = Math.atan2(dy, dx);
+  }
+
   update(dt) {
     if (this.done) return;
     if (this.launchDelay > 0) {
@@ -486,6 +493,8 @@ class Weapon {
   get label()       { return this.def.label; }
   get powerCost()   { return this.def.powerCost; }
   get powered()     { return this.power >= this.powerCost; }
+  /** Missiles and torpedoes keep a loaded round through a loss of power (update308); every other gun starts again. */
+  get keepsLoad()   { return this.def.type === 'missile' || this.def.type === 'torpedo'; }
 
   /**
    * Effective charge time, accounting for the crew on this gun.
@@ -508,9 +517,17 @@ class Weapon {
     this.crewBonus = crewBonus;
     this.recoil = Math.max(0, (this.recoil ?? 0) - dt * Weapon.RECOIL_RETURN);
     if (!this.powered) {
+      /* A LOADED TUBE STAYS LOADED (update308, jj 7.12: „rakiety lub torpedy, jak już są załadowane i się wyłączą lub zepsują
+         i włączysz moduł ponownie, to dalej są załadowane, gotowe do strzału — w przeciwieństwie do innych broni: restart
+         jakikolwiek to ładowanie od nowa"). `armed` stays the power test (it goes); `loaded` remembers the round in the tube. */
+      if (this.armed && this.keepsLoad) this.loaded = true;
       this.charge = 0;
       this.armed  = false;
       this.unmanned = false;
+      return;
+    }
+    if (this.loaded) {                                     // power back: the missile is still in the tube — ready at once
+      this.loaded = false; this.charge = 1; this.armed = true;
       return;
     }
     // OPERATOR RULE: no crew in the weapon module = charge FREEZES
@@ -657,6 +674,17 @@ class Weapon {
  * Weapon#drawArt draw it. A gun with no picture keeps WeaponArt's. */
 const GUN_ART = {
   laser_basic: { w: 66.61, h: 23.15, base: { cx: 26.07, w: 27.0, bottom: 23.15 }, window: { x: 11.3, y: 7.81, w: 23.91, h: 4.0 }, muzzle: { x: 66.61, y: 9.4 } },
+  /* THE EIGHT FROM GPT (update308, prompts v34, jj 7.12 02:49): one neutral grey steel each, cut by tools/guns/cut_gun.py and
+     repainted per yard by tint_gun.py; `muzzles` — one per barrel (barrelShots). The missile launcher's charge lights over its
+     ready-lamps, the cannon's along its vent (cut with --window). */
+  laser_burst: { w: 71.02, h: 26.93, base: { cx: 23.01, w: 27.0, bottom: 26.93 }, window: { x: 12.3, y: 9.91, w: 18.55, h: 3.99 }, muzzle: { x: 71.02, y: 11.14 }, muzzles: [{ x: 71.02, y: 6.85 }, { x: 71.02, y: 15.43 }] },
+  laser_heavy: { w: 75.51, h: 26.4, base: { cx: 23.03, w: 27.0, bottom: 26.4 }, window: { x: 12.38, y: 10.52, w: 17.34, h: 3.64 }, muzzle: { x: 75.51, y: 10.82 } },
+  missile_basic: { w: 67.36, h: 26.8, base: { cx: 21.48, w: 27.0, bottom: 26.8 }, window: { x: 14.32, y: 7.84, w: 17.05, h: 4.09 }, muzzle: { x: 67.36, y: 9.92 }, muzzles: [{ x: 67.36, y: 5.05 }, { x: 67.36, y: 14.83 }], load: 'missile', mouths: [{ x: 56.4, y: 2.3, w: 8.8, h: 6.4 }, { x: 56.4, y: 11.5, w: 8.8, h: 6.4 }] },
+  torpedo_launcher: { w: 79.37, h: 26.66, base: { cx: 22.18, w: 27.0, bottom: 26.66 }, window: { x: 12.96, y: 10.45, w: 17.91, h: 4.0 }, muzzle: { x: 79.37, y: 11.06 }, load: 'torpedo', mouths: [{ x: 72.0, y: 4.4, w: 5.8, h: 13.0 }] },
+  ion_basic: { w: 79.23, h: 26.8, base: { cx: 22.23, w: 27.0, bottom: 26.8 }, window: { x: 13.3, y: 9.68, w: 16.77, h: 4.16 }, muzzle: { x: 79.23, y: 9.99 } },
+  cannon_basic: { w: 84.32, h: 24.56, base: { cx: 22.45, w: 27.0, bottom: 24.56 }, window: { x: 17.64, y: 3.19, w: 10.52, h: 2.85 }, muzzle: { x: 84.32, y: 9.12 } },
+  flak_basic: { w: 66.3, h: 26.14, base: { cx: 22.01, w: 27.0, bottom: 26.14 }, window: { x: 12.97, y: 9.84, w: 16.49, h: 3.86 }, muzzle: { x: 66.3, y: 10.64 }, muzzles: [{ x: 66.3, y: 5.35 }, { x: 66.3, y: 8.88 }, { x: 66.3, y: 12.4 }, { x: 66.3, y: 15.93 }] },
+  beam_basic: { w: 59.53, h: 28.6, base: { cx: 20.57, w: 27.0, bottom: 28.6 }, window: { x: 12.53, y: 12.73, w: 16.47, h: 3.8 }, muzzle: { x: 59.53, y: 13.97 } },
 };
 /** How deep the base sits in its ring, below the ring's top (units). */
 GUN_ART.SEAT = 9.5;   // update250 (jj 21.11: „nowe działka niżej trochę, aby lepiej pasowały w slotach”): was 5 — the base stood in the upper half of the ring’s hole, the dark of the hole in front of it; now it goes down to the hole’s front lip
@@ -681,6 +709,25 @@ Weapon.prototype.drawArt = function (ctx, m) {
   ctx.imageSmoothingEnabled = true;
   if (dir > 0) ctx.drawImage(img, m.x + kick, m.y, A.w, A.h);
   else { ctx.translate(m.x + A.w + kick, m.y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, A.w, A.h); }
+  /* WHAT IS IN THE TUBES (update308, jj 7.12: „w rakietach jest grafika rakiet w lufie — powinna być tylko, jak jest załadowane,
+     gotowe"): in the art's own units, inside the same flip. Missiles: the noses in the mouths only while loaded — an empty
+     launcher shows dark tubes. Torpedo: a warhead in the mouth when one is loaded. */
+  if (A.mouths) {
+    const full = this.armed || this.loaded;
+    const ox = dir > 0 ? m.x + kick : 0, oy = dir > 0 ? m.y : 0;
+    A.mouths.forEach(q => {
+      if (A.load === 'missile' && !full) {
+        ctx.fillStyle = '#0b0c10'; ctx.fillRect(ox + q.x, oy + q.y, q.w, q.h);
+        ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(ox + q.x, oy + q.y, q.w, 0.6);
+      } else if (A.load === 'torpedo' && full && ctx.ellipse) {
+        const cx = ox + q.x + q.w / 2, cy = oy + q.y + q.h / 2;
+        ctx.fillStyle = '#6d7480'; ctx.beginPath(); ctx.ellipse(cx, cy, q.w * 0.42, q.h * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#aeb6c2'; ctx.beginPath(); ctx.ellipse(cx - q.w * 0.08, cy - q.h * 0.1, q.w * 0.22, q.h * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = this.powered ? '#33f0e0' : '#1b6f69'; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.ellipse(cx, cy, q.w * 0.42, q.h * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+  }
   ctx.restore();
   ctx.imageSmoothingEnabled = sm;
   if (!this.powered) {                                     // no power: the steel goes dull

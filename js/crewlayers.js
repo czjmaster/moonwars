@@ -142,8 +142,47 @@ const CrewLayers = (() => {
   }
   /** His head in the helmet's square (60 x 60 px, the helmet's centre in the middle), for one view. */
   const _heads = new Map();
+  /* THE SAME MAN ON THE DECK AS IN HIS PORTRAIT (update308, jj 7.12: „upewnij się, że twarze, włosy, okulary itd. są te same
+     grafiki w liście załogantów i na statku, bo mam wrażenie, że niektóre się różnią"): the portrait gave two in five of them
+     glasses, the deck sprite none. His glasses are now drawn on the deck too — round his eyes, found from the eyes' own
+     pixels (eyeBox), so they sit right on every head. Goggles and aviators tinted, a monocle on one eye. */
+  const _eyeBoxes = new Map();
+  function eyeBox(meta, i) {
+    if (_eyeBoxes.has(i)) return _eyeBoxes.get(i);
+    let box = null;
+    try {
+      const src = srcOf('crew2_head_fixed'); const c = canvas(meta.cw, meta.ch), g = c.getContext('2d');
+      const tc = srcOf('crew2_head_tint');
+      const [sx, sy] = cellXY(meta, i);
+      if (tc) g.drawImage(tc, sx, sy, meta.cw, meta.ch, 0, 0, meta.cw, meta.ch);
+      if (src) g.drawImage(src, sx, sy, meta.cw, meta.ch, 0, 0, meta.cw, meta.ch);
+      const d = g.getImageData(0, 0, meta.cw, meta.ch).data;
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (let y = 0; y < meta.ch; y++) for (let x = 0; x < meta.cw; x++) if (d[(y * meta.cw + x) * 4 + 3] > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 >= 0) box = { x0, y0, x1, y1 };
+    } catch (e) { box = null; }
+    _eyeBoxes.set(i, box);
+    return box;
+  }
+  function drawGlasses(g, box, acc, view) {
+    if (!box || acc == null || acc < 0 || acc > 5) return;
+    const pad = K * 0.9, w = box.x1 - box.x0 + 1, h = box.y1 - box.y0 + 1;
+    const y = box.y0 - pad * 0.6, hh = Math.max(h + pad * 1.2, K * 2.6);
+    g.save();
+    g.strokeStyle = acc === 3 || acc === 4 ? '#5a4a2a' : '#141418'; g.lineWidth = Math.max(1, K * 0.5);
+    const tint = acc === 3 || acc === 4 ? 'rgba(220,170,60,0.45)' : null;
+    const lens = (x, ww) => { if (tint) { g.fillStyle = tint; g.fillRect(x, y, ww, hh); } g.strokeRect(x + 0.5, y + 0.5, ww - 1, hh - 1); };
+    if (acc === 5) {                                   // a monocle: one ring, on the right eye
+      const r = Math.max(hh, w * 0.3) / 2; g.beginPath(); g.arc(box.x1 - r + pad * 0.3, y + hh / 2, r, 0, Math.PI * 2); g.stroke();
+    } else if (view === 0 && w > K * 4) {               // front: two lenses and a bridge
+      const half = (w + pad * 2) / 2 - K * 0.4;
+      lens(box.x0 - pad, half); lens(box.x1 + pad - half + 1, half);
+      g.beginPath(); g.moveTo(box.x0 - pad + half, y + hh * 0.4); g.lineTo(box.x1 + pad - half + 1, y + hh * 0.4); g.stroke();
+    } else lens(box.x0 - pad, w + pad * 2);             // side: one lens
+    g.restore();
+  }
   function headCanvas(t, view) {
-    const key = `${t.head}|${t.eyes}|${t.hair}|${t.beard}|${t.skin}|${t.hairCol}|${view}`;
+    const key = `${t.head}|${t.eyes}|${t.hair}|${t.beard}|${t.skin}|${t.hairCol}|${view}|${t.acc ?? -1}`;
     let c = _heads.get(key);
     if (c) return c;
     const H = D.heads, meta = H.atlas, ix = H.index;
@@ -155,6 +194,7 @@ const CrewLayers = (() => {
     };
     part('head', `${view}.${t.head}`, t.skin);
     if (view < 2) part('eyes', `${view}.${t.head}.${t.eyes}`, t.hairCol);
+    if (view < 2 && t.acc >= 0 && t.acc <= 5) { const ei = ix.eyes[`${view}.${t.head}.${t.eyes}`]; if (ei != null) drawGlasses(g, eyeBox(meta, ei), t.acc, view); }
     if (view < 2 && t.beard >= 0) part('beard', `${view}.${t.head}.${t.beard}`, t.hairCol);
     if (t.hair >= 0) part('hair', `${view}.${t.head}.${t.hair}`, t.hairCol);
     if (_heads.size > 400) _heads.clear();
@@ -272,7 +312,7 @@ const CrewLayers = (() => {
     const key = `${seed}|${race ?? ''}|${colour}|${st}|${bare ? 1 : 0}`;
     let f = _frames.get(key);
     if (f) return f;
-    const t = traitsOf(seed, race), p = plan(st, bare);
+    const t = { ...traitsOf(seed, race), acc: portraitPlan(seed, race).acc }, p = plan(st, bare);   // his glasses too (update308)
     const list = p.list.map((q, n) => paintFrame(t, colour, q.sheet, q.i, q.open, bare, n));
     _count += list.length;
     if (_count > 1800) { _frames.clear(); _count = list.length; }   // ~90 MB at most, then they repaint as needed
@@ -333,7 +373,9 @@ const CrewLayers = (() => {
      a roll of its own, so a man with the swept short cut on the deck could have spikes or a mohawk on the card. It is
      read from the deck's style now (traitsOf → hair 0-7): 0 swept → 0, 1 long → 2, 2 neat short → 1, 3 bun → 3,
      4 curls → 7 afro, 5 bob → 9, 6 combed up → 8 slicked back, 7 ponytail → 5. */
-  const P_FROM_DECK = [0, 2, 1, 3, 7, 9, 8, 5];
+  /* deck 6 is the BUZZ cut: its portrait is the short crop (1), not the messy mop (8) — the same man had a buzz cut on the deck
+     and a mane in his portrait (update308, jj 7.12: „twarze, włosy … te same w liście i na statku") */
+  const P_FROM_DECK = [0, 2, 1, 3, 7, 9, 1, 5];
   const ACC_FACE_LAST = 9;   // acc 0-5 glasses / goggles / monocle, 6-9 a patch or a scar: on his face, under his hair
   const P_CYBER_M = [16, 18, 19, 20, 21], P_CYBER_F = [17, 18, 21];
   /** The portrait's parts for a man: cells of CREW2P.index. */
@@ -468,9 +510,16 @@ const CrewLayers = (() => {
       blit(g, 'crew2p_fixed', meta, i, dx, 0);
     };
     const build = pl.heavy ? 'heavy' : 'slim';
+    /* UNDER THE HELMET, THE HAIR STAYS IN THE GLASS (update308, jj 7.12: „włosy nieraz w grafikach wychodzą za hełm — w eventach i
+       poddaniach się, tych większych grafikach"): with the helmet on, the hair (back and front) and a cap are drawn clipped to
+       the shield's circle — a ponytail no longer hangs out through the glass. Bare heads are not clipped. */
+    const inGlass = (fn) => {
+      if (bare) { fn(); return; }
+      g.save(); g.beginPath(); g.arc(P.cw / 2, P.ch * 0.45, P.cw * 0.43 * 0.97, 0, Math.PI * 2); g.clip(); fn(); g.restore();
+    };
     part(ix.neck[build], t.skin);
     part(ix.collar[build], colour);
-    if (pl.hair >= 0) part(ix.hairBack[pl.hair], t.hairCol);
+    if (pl.hair >= 0) inGlass(() => part(ix.hairBack[pl.hair], t.hairCol));
     part(ix.head[pl.head], t.skin);
     const lm = cleanSheets()?.lips?.get(ix.head[pl.head]);           // his lips, in his skin's shade (update265)
     if (lm) { const lc = canvas(P.cw, P.ch), lg = lc.getContext('2d'); lg.drawImage(lm, 0, 0); if (mulInPlace(lg, P.cw, P.ch, lipsOf(t.skin))) g.drawImage(lc, 0, 0); }
@@ -480,8 +529,8 @@ const CrewLayers = (() => {
        być pod włosami"); a headband, a cap, a beanie, an earring stay over it */
     const onFace = pl.acc >= 0 && pl.acc <= ACC_FACE_LAST;
     if (onFace) part(ix.acc[pl.acc], null, ACC_DX[pl.acc] ?? 0);
-    if (pl.hair >= 0) part(ix.hair[pl.hair], t.hairCol);
-    if (pl.acc >= 0 && !onFace) part(ix.acc[pl.acc], null);
+    if (pl.hair >= 0) inGlass(() => part(ix.hair[pl.hair], t.hairCol));
+    if (pl.acc >= 0 && !onFace) inGlass(() => part(ix.acc[pl.acc], null));
     /* the shield's thin rim round his head — inside the frame now (update265, jj 26.11: „na górze dalej jest trochę hełm
        przycięty"): centred at 0.43 with a radius of 0.47 its top ran 5 px off the picture */
     if (!bare) drawShield(g, P.cw / 2, P.ch * 0.45, P.cw * 0.43, 0);

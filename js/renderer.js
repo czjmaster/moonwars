@@ -946,7 +946,10 @@ const Renderer = (() => {
    * BOOK; row two — only when he has any — his special orders and his
    * tablets, each group as wide as what is in it. The crew list starts
    * under it. The old layouts keep the long bar at the top. */
-  const CMD_PANEL = { x: 14, y: 14, row1: 36, row2: 29, pad: 6, gap: 10 };
+  /* row2 18, not 29 (update308, jj 7.12: „kapitana tam, gdzie ma specjalności, zwęź tę rubrykę, teraz za dużo miejsca zajmuje,
+     wystarczy, że będą płaskie przyciski, nie kwadratowe"): his orders and tablets are FLAT buttons, CMD_FW × CMD_FH */
+  const CMD_PANEL = { x: 14, y: 14, row1: 36, row2: 18, pad: 6, gap: 10 };
+  const CMD_FW = 30, CMD_FH = 14;
   function _compactCmd() { return _reactorLayout === 'S'; }
   function commanderBarRects() {
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;
@@ -955,7 +958,7 @@ const Renderer = (() => {
     if (_compactCmd()) {
       const P = CMD_PANEL, x = P.x, y = P.y;
       const W1 = 248 + 35 + 4;
-      const step = CMD_SB + CMD_SGAP;
+      const step = CMD_FW + CMD_SGAP;
       const nS = list.length, nT = quick.length;
       const grp = (n) => n ? n * step - CMD_SGAP : 0;
       const row2 = nS + nT > 0;
@@ -974,8 +977,8 @@ const Renderer = (() => {
       if (row2) out.seps.push({ x: x + 4, y: y + P.row1, w: out.bar.w - 8, horiz: true });
       if (nS && nT) out.seps.push({ x: tabletsX - P.gap / 2, y: y + P.row1 + 4, h: P.row2 - 8 });
       const sy = y + P.row1 + 2;
-      list.forEach((def, n) => out.specials.push({ key: def.key, def, x: specialsX + n * step, y: sy, w: CMD_SB, h: CMD_SB }));
-      quick.forEach((t, n) => out.tablets.push({ key: t.key, t, x: tabletsX + n * step, y: sy, w: CMD_SB, h: CMD_SB }));
+      list.forEach((def, n) => out.specials.push({ key: def.key, def, x: specialsX + n * step, y: sy, w: CMD_FW, h: CMD_FH, flat: true }));
+      quick.forEach((t, n) => out.tablets.push({ key: t.key, t, x: tabletsX + n * step, y: sy, w: CMD_FW, h: CMD_FH, flat: true }));
       return out;
     }
     const b = { ...CMD_BAR };
@@ -1086,14 +1089,15 @@ const Renderer = (() => {
       ctx.strokeStyle = running ? '#4dd8c0' : col; ctx.lineWidth = running ? 2 : 1;
       ctx.beginPath(); ctx.roundRect(sp.x, sp.y, sp.w, sp.h, 3); ctx.stroke();
       ctx.fillStyle = col;
-      ctx.font = '12px Share Tech Mono, monospace';
+      ctx.font = (sp.flat ? '10px' : '12px') + ' Share Tech Mono, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(sp.def.glyph, sp.x + sp.w / 2, sp.y + sp.h / 2 + 3);
+      if (sp.flat) ctx.fillText(sp.def.glyph, sp.x + 9, sp.y + sp.h / 2 + 4);         // flat (update308): glyph left, cost right
+      else ctx.fillText(sp.def.glyph, sp.x + sp.w / 2, sp.y + sp.h / 2 + 3);
       // What it costs, in the corner — purple like the pool it comes from.
-      ctx.font = '7px Share Tech Mono, monospace';
+      ctx.font = (sp.flat ? '8px' : '7px') + ' Share Tech Mono, monospace';
       ctx.textAlign = 'right';
       ctx.fillStyle = used ? '#3a4560' : afford ? '#b9a0ff' : '#ff7c20';
-      ctx.fillText(String(cost), sp.x + sp.w - 2, sp.y + sp.h - 2);
+      ctx.fillText(String(cost), sp.x + sp.w - 3, sp.flat ? sp.y + sp.h - 4 : sp.y + sp.h - 2);
       ctx.textAlign = 'left';
       /* A SPENT ORDER IS STRUCK THROUGH. Grey alone reads as "not yet"
          and this one is never coming back until the next fight. */
@@ -1125,18 +1129,20 @@ const Renderer = (() => {
       ctx.strokeStyle = on ? fam.col : col; ctx.lineWidth = on ? 2 : 1;
       ctx.beginPath(); ctx.roundRect(sl.x, sl.y, sl.w, sl.h, 3); ctx.stroke();
       ctx.fillStyle = col;
-      ctx.font = (def.glyph.length > 1 ? '9px' : '12px') + ' Share Tech Mono, monospace';
+      ctx.font = (sl.flat || def.glyph.length > 1 ? '9px' : '12px') + ' Share Tech Mono, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(def.glyph, sl.x + sl.w / 2, sl.y + sl.h / 2 + 3);
+      if (sl.flat) ctx.fillText(def.glyph, sl.x + 8, sl.y + sl.h / 2 + 3);
+      else ctx.fillText(def.glyph, sl.x + sl.w / 2, sl.y + sl.h / 2 + 3);
       if (t.eff > 0) {
-        ctx.font = '7px Share Tech Mono, monospace';
+        ctx.font = (sl.flat ? '8px' : '7px') + ' Share Tech Mono, monospace';
         ctx.textAlign = 'right';
         const cost = Chips.costOf(t.key, t.eff);
         ctx.fillStyle = have >= cost ? '#b9a0ff' : '#ff7c20';
-        ctx.fillText(String(cost), sl.x + sl.w - 2, sl.y + sl.h - 2);
+        ctx.fillText(String(cost), sl.x + sl.w - 3, sl.flat ? sl.y + sl.h - 4 : sl.y + sl.h - 2);
         ctx.textAlign = 'left';
         ctx.fillStyle = col;
-        ctx.fillText(Chips.roman(t.eff), sl.x + 2, sl.y + 8);
+        if (sl.flat) { ctx.font = '7px Share Tech Mono, monospace'; ctx.fillText(Chips.roman(t.eff), sl.x + 14, sl.y + sl.h - 4); }
+        else ctx.fillText(Chips.roman(t.eff), sl.x + 2, sl.y + 8);
       }
       ctx.textAlign = 'left';
       _powerClickZones.push({ ...sl, tablet: t.key });

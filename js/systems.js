@@ -631,6 +631,17 @@ class ShipSystem {
     // Clamp power to working levels — excess auto-returns to reactor pool
     if (this.power > this.workingLevels) this.power = this.workingLevels;
 
+    /* THE DRIVE SPINS UP (update308, jj 7.12: „silnik dodatkowo po wyłączeniu uruchamia się 2-3 sekundy, taki zi, zi zi ziuu
+       dźwięk do tego"): engines that come back from no power (switched off, wrecked, the reactor short) give nothing for
+       ShipSystem.ENGINE_SPIN seconds — `spinUp` counts it down, Ship.evasion reads it, the ship plays the sound. */
+    if (this.type === 'engines') {
+      const on = this.power > 0;
+      if (on && this._wasOn === false) { this.spinUp = ShipSystem.ENGINE_SPIN; this._spinStarted = true; }
+      if (!on) this.spinUp = 0;
+      this._wasOn = on;
+      if (this.spinUp > 0) this.spinUp = Math.max(0, this.spinUp - dt);
+    }
+
     // ION STUN decay. This is a plain countdown in SECONDS now: an ion
     // bolt buys exactly what its weapon def says it buys (1s), instead
     // of a stack of hits each worth a hard-coded five. Five seconds of
@@ -928,6 +939,8 @@ class ShipSystem {
        więc tekst niepotrzebny". The name is in the hover over that badge. */
   }
 }
+/** How long the drive takes to spin up after it had no power (update308), seconds. */
+ShipSystem.ENGINE_SPIN = 2.5;
 
 // ── Reactor ───────────────────────────────────────────────
 // The reactor is now a ROOM MODULE. Module levels 1–4, each level

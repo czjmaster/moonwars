@@ -969,6 +969,7 @@ class Combat {
       const toY   = atF ? atF.cy : aim.cy;
 
       const projs = w.fire(fromX, fromY, toX, toY, false);
+      enemy.barrelShots?.(w, projs);                      // theirs from every barrel too (update308)
       if (atF) projs.forEach(p => { p.atFighter = atF; });
       Particles.muzzleFlash?.(fromX, fromY, -1, '#ff8a6a');
       if (projs.length) enemy.noteGunHeat?.(w);                 // the shot warms her core (update262)
@@ -1386,6 +1387,7 @@ class Combat {
     const gunRoom = this.playerShip.weaponRoomFor(weapon);
     const gunners = gunRoom ? this.playerShip.crewOperating(gunRoom.id) : [];
     const projs  = weapon.fire(fromX, fromY, target.cx, target.cy, true, gunners);
+    this.playerShip.barrelShots?.(weapon, projs);   // two barrels, two muzzles (update308)
     if (target.isFighter) projs.forEach(p => { p.atFighter = target; });   // it follows her (update252)
     if (typeof Finish !== 'undefined') Finish.noteShot();   // WHITE FLAG's held fire (update182)
     Particles.muzzleFlash?.(fromX, fromY, 1, '#ffd780');

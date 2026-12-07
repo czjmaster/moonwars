@@ -30894,7 +30894,11 @@ section('300. The loadout and the destination (113): shelf, ship and hold side b
     ok(seated, 'a click on a commander staying home puts him in the chair');
     wait();
     click(R.cmdSlot.x + 20, R.cmdSlot.y + 20);
-    ok(BaseScreen._state().commanderId === null, 'a click on the chair sends him back to the mess');
+    /* update308: a click opens his FILE; a right-click sends him back to the mess */
+    ok(BaseScreen._state().dossierId === capRes.commander.id && BaseScreen._state().commanderId === capRes.commander.id, 'a click on the chair opens his file (update308)');
+    BaseScreen._act('dossierClose');
+    M.x = R.cmdSlot.x + 20; M.y = R.cmdSlot.y + 20; M.rightPressed = true; BaseScreen.update(0.05); M.rightPressed = false; frame();
+    ok(BaseScreen._state().commanderId === null, 'a right-click on the chair sends him back to the mess');
     BaseScreen._set({ commanderId: capRes.commander.id });
     // animal: the slot cycles
     wait();
@@ -31831,9 +31835,12 @@ section('306. The inside of every module (119): a picture per module, a console 
   const ship = new Ship('frigate', true, 170, 180), room = ship.rooms[0];
   const [ox, oy] = ship.stationSlot(room, 0), [, sy] = ship.stationSlot(room, 1);
   const opX = ox - room.x, opFeet = oy - room.floorTop + HULL_GRID.FEET, sideFeet = sy - room.floorTop + HULL_GRID.FEET;
-  ok(opX === W / 2 && opFeet === DECK_BACK,
-     `the operator stands in the middle (${opX}) with his boots on the back edge of the deck (${opFeet} against ${DECK_BACK})`);
-  ok(sideFeet === H, `the two either side stand on the front of the deck — the lid of the duct (${sideFeet})`);
+  /* update308 (jj 7.12: „chodzenie trochę wyżej — teraz na samym łączeniu wentylacji i podłogi"): everyone five px up,
+     on the deck plate instead of its seam with the duct */
+  const UP = HULL_GRID.WALK_FRAC === 0.8 ? 5 : 0;
+  ok(opX === W / 2 && opFeet === DECK_BACK - UP,
+     `the operator stands in the middle (${opX}) with his boots on the back edge of the deck (${opFeet} against ${DECK_BACK - UP})`);
+  ok(sideFeet === H - UP, `the two either side stand on the deck plate, ${UP} px above the duct's lid (${sideFeet})`);
   ok(H - DECK_BACK <= 10, `and the deck is thin: ${H - DECK_BACK} px of the room, not a band of tiles (jj)`);
   const screenOf = (t, d) => imgs[t] && same(imgs[t].at(d.x + 1, d.y + d.h - 2), hex(TINT[t]).map((v, k) => Math.round([6, 9, 14][k] + (v - [6, 9, 14][k]) * 0.32)));
   const DISPLAYS = { piloting: [{ x: 25, y: 4, w: 50, h: 15 }],
@@ -32107,10 +32114,10 @@ section('307. The inside in the ship\'s colours (120): ducts, lifts and doors in
   } finally { Assets.source = realSource; Assets.get = realGet; }
 
   /* ── A LOWER CREW ON A THIN DECK ───────────────────────── */
-  ok(HULL_GRID.WALK_FRAC === 0.9 && Ship.OPERATOR_LIFT === 5, 'the walk line is lower and the operator stands only a step behind');
+  ok((HULL_GRID.WALK_FRAC === 0.9 || HULL_GRID.WALK_FRAC === 0.8) && Ship.OPERATOR_LIFT === 5, 'the walk line is lower and the operator stands only a step behind');
   const room = terra.rooms[0];
   const [, wy] = terra.stationSlot(room, 1);
-  ok(wy + HULL_GRID.FEET === room.ventY, `a man's boots are on the deck — the lid of the duct (${wy + HULL_GRID.FEET - room.y} vs ${room.ventY - room.y})`);
+  ok(wy + HULL_GRID.FEET === room.ventY - (HULL_GRID.WALK_FRAC === 0.8 ? 5 : 0), `a man's boots are on the deck plate, five px above the duct's lid since update308 (${wy + HULL_GRID.FEET - room.y} vs ${room.ventY - room.y})`);
   const dy = terra.floorDoorY(room.floor);
   ok(dy + sb.ElevatorShaft.DOOR_H / 2 === wy + HULL_GRID.FEET, 'and every doorway and lift landing stands on that deck — its sill at their boots');
 
@@ -42912,7 +42919,7 @@ section('395. After the demo review (208, jj 6.11: "1 a — tylko na starcie raz
   }
 
   /* ── 11. THE CALL IS A COMMANDER'S ── */
-  ok(/if \(_cap\(\)\) \{ _call = \{ t: 0 \}; _say\(FINISH\.CALL_SAY\); \}/.test(read('js/finish.js')), 'CHOOSE HER FATE! only with a commander in the chair');
+  ok(/if \((_cap|canChoose)\(\)\) \{ _call = \{ t: 0 \}; _say\(FINISH\.CALL_SAY\); \}/.test(read('js/finish.js')) && /if \(!cap \|\| typeof Chips === 'undefined'\) return false;/.test(read('js/finish.js')), 'CHOOSE HER FATE! only with a commander in the chair (and since update308 one with a record he can fire)');
 
   /* ── 12. THE BEACON ── */
   const gm = read('js/game.js');
@@ -48185,7 +48192,7 @@ section('454. jj 27.11 (268): no jump to her picture\'s pad when the gear is up;
         CB = read('js/combat.js'), GM = read('js/game.js'), UIs = read('js/ui.js'), SH = read('js/ship.js');
   ok(/if \(p > 0\.002 \|\| bay\) \{\n        if \(bay\) \{/.test(D), 'gear up in her bay: the mount stays, no jump back to her picture\'s pad');
   /* glasses under the hair */
-  const iFace = CL.indexOf('if (onFace) part(ix.acc[pl.acc], null, ACC_DX[pl.acc] ?? 0);'), iHair = CL.indexOf('if (pl.hair >= 0) part(ix.hair[pl.hair], t.hairCol);'), iTop = CL.indexOf('if (pl.acc >= 0 && !onFace) part(ix.acc[pl.acc], null);');
+  const iFace = CL.indexOf('if (onFace) part(ix.acc[pl.acc], null, ACC_DX[pl.acc] ?? 0);'), iHair = CL.indexOf('if (pl.hair >= 0) inGlass(() => part(ix.hair[pl.hair], t.hairCol));'), iTop = CL.indexOf('if (pl.acc >= 0 && !onFace) inGlass(() => part(ix.acc[pl.acc], null));');   /* update308: in the glass */
   ok(iFace > 0 && iFace < iHair && iHair < iTop && /const onFace = pl\.acc >= 0 && pl\.acc <= ACC_FACE_LAST;/.test(CL) && /const ACC_FACE_LAST = 9;/.test(CL),
      'glasses, a monocle, a patch or a scar drawn before his hair; a cap or an earring after it');
   const sb = loadEngine();
@@ -48762,7 +48769,7 @@ section('464. jj 30.11 (278): two guns never on one bay; the yard shows the leve
       n++; if ((t.hair < 0 && p.hair < 0) || CrewLayers.P_FROM_DECK[t.hair] === p.hair) same++;
     }
     ok(same === n, `the card's hairdo is the deck's, every time (${same}/${n})`);
-    ok(new Set(CrewLayers.P_FROM_DECK).size === 8, 'eight deck styles, eight different portrait styles');
+    ok(new Set(CrewLayers.P_FROM_DECK).size === 7 && CrewLayers.P_FROM_DECK[6] === CrewLayers.P_FROM_DECK[2], 'eight deck styles — the buzz cut and the crop share the short crop in the portrait since update308 (the buzz was a mop there)');
     ok(CrewLayers.ACC_DX[5] >= 15 && CrewLayers.ACC_DX[5] <= 25, `the monocle on his right eye, not between them (+${CrewLayers.ACC_DX[5]} px)`);
   }
   /* ── THE CONSOLE COOLS MORE */
@@ -49092,7 +49099,7 @@ section('471. jj 1.12 14:11 (285): a robot wears no rank; the KIT badge clear of
   ok(/rank: rec\?\.isRobot \? 'ROBOT'/.test(read('js/renderer.js')) && /if \(c\?\.isRobot\) return 'ROBOT';/.test(read('js/basescreen.js')), 'his card says ROBOT where a man\'s says his rank');
   /* ── THE KIT BADGE */
   { const B = read('js/basescreen.js');
-    ok(/commander: true, hint: 'click: back to the mess', skillStrip: true, reserve: KIT_ROOM \}/.test(B), 'in the chair: the card keeps room for it, CMDR stays readable');
+    ok(/commander: true, hint: 'click: (back to the mess|his file · right-click: back to the mess)', skillStrip: true, reserve: KIT_ROOM \}/.test(B), 'in the chair: the card keeps room for it, CMDR stays readable');
     ok(/else if \(!inHand\) _kitBadge\(ctx, z\.x \+ z\.w - 30, z\.y \+ 6, z\.id\);/.test(B), 'a commander staying home has his KIT badge too'); }
   /* ── THE FEET */
   { const has = Assets.has, get = Assets.get, foot = { width: 160, height: 56 }, pad = { width: 192, height: 57 };
@@ -51799,9 +51806,9 @@ section('494. update305 (jj 6.12 22:41 — „info o akcie, tekst za szybko znik
   ok(Story.hintIcon('POWER — x') === 'reactor' && Story.hintIcon('SHIELDS — x') === 'shields' && Story.hintIcon('THE HELM — x') === 'piloting' && Story.hintIcon('nothing') === null, 'each hint knows its module');
   const all = Story.CHAPTERS.flatMap(c => c.hints ?? []);
   const iconed = all.filter(h => Story.hintIcon(h));
-  ok(iconed.length >= 18 && iconed.every(h => typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(Story.hintIcon(h)) !== '?'), `${iconed.length} of ${all.length} hints are about a module and carry its icon — each one a real module`);
+  ok(iconed.length >= 18 && iconed.every(h => sb.StoryView.CREATURE_ICONS?.[Story.hintIcon(h)] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(Story.hintIcon(h)) !== '?')), `${iconed.length} of ${all.length} hints carry an icon — a real module, or (update308) a hopper, the cat, the food`);
   const g = read('js/game.js');
-  ok(/const ic = Story\.hintIcon\?\.\(ch\.hints\?\.\[hi\]\);/.test(g) && /Renderer\.drawSystemIcon\(ctx, ic,/.test(g), 'drawn before each hint in the briefing');
+  ok(/const ic = Story\.hintIcon\?\.\(ch\.hints\?\.\[hi\]\);/.test(g) && /(Renderer\.drawSystemIcon|StoryView\.drawHintIcon\?\.)\(ctx, ic,/.test(g), 'drawn before each hint in the briefing');
   /* no shields in chapter 1 — the first ship has none */
   const c1 = Story.chapterById('ch1');
   ok(!/shield/i.test([c1.brief, c1.line, ...(c1.hints ?? [])].join(' ')), 'chapter 1 says nothing of shields');
@@ -51911,14 +51918,127 @@ section('496. update307 (jj 7.12 00:10 — „animacje coś w stylu jak miał Du
   StoryView.drawOpening(ctx, ch, 4.5, 1280, 720);
   const sun2 = calls.find(c => Array.isArray(c) && c[0] === 'rad');
   ok(sun1 && sun2 && sun2[2] < sun1[2], `the Sun climbs (${sun1?.[2]?.toFixed(0)} → ${sun2?.[2]?.toFixed(0)})`);
-  ok(calls.filter(c => c === 'crater').length >= 6 && calls.some(c => Array.isArray(c) && c[0] === 'arc' && c[3] > 2000), 'the ground: a great curve, its craters');
+  ok(/shipPass\(ctx, W, H, hy, k, amb \?\? t\);/.test(read('js/storyview.js')) && !/craters long-shadowed/.test(read('js/storyview.js')), 'no ground (update308, jj: the Moon below was weak): her, backlit, across the dawn');
   ok(calls.filter(c => c === 'lin').length >= 3, 'the sky, the flare and the ground in gradients');
   ok(texts.includes('S:ACT I') && texts.join('').includes('CHAPTER 3') && !texts.includes('ACT I · CHAPTER 3'), 'ACT I above, CHAPTER 3 under it');
   ok(/ctx\.font = `48px \$\{SERIF\}`;/.test(read('js/storyview.js')) && /const SERIF = 'Georgia/.test(read('js/storyview.js')), 'the name in a tall serif');
   calls.length = 0;
   StoryView.drawOpening(ctx, ch, O.HOLD + O.OUT + 0.6, 1280, 720);
   ok(!calls.some(c => Array.isArray(c) && c[0] === 'rad'), 'and the dawn goes with the title');
-  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.307), 'version 0.307');
+  ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.307), 'version 0.307');
+})();
+
+section('497. update308 (jj 7.12 02:32 — „spostrzeżenia z grania", and 02:49 the eight guns from GPT): DOUBLE from an unmanned bay; CHOOSE HER FATE only with a record to fire; the crew walk on the deck plate; flat order buttons; his file from his card; icons for the hopper, the cat, the food; food poured between fridges; hair inside the glass; glasses on the deck too; the title waits for a click over her, backlit; and the guns of v34 on the hulls, every barrel its shot —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const fs = require('fs'), path = require('path');
+  const sb = loadEngine();
+  const { CrewTalk, Story, StoryView, Commander, CrewLayers } = sb;
+  /* DOUBLE */
+  const S = read('js/ship.js');
+  ok(/if \(!this\.isPlayer && \(\(proj\.gunners \?\? \[\]\)\.length \|\| proj\.fromPlayer\) && typeof CrewTalk !== 'undefined'\) CrewTalk\.noteWreck/.test(S), 'a wreck from an unmanned bay of ours counts in the streak');
+  CrewTalk.reset();
+  const victim = { name: 'X', isPlayer: false };
+  ok(CrewTalk.noteKill(null, victim, 'weapons') === true && CrewTalk.noteKill(null, { name: 'Y', isPlayer: false }, 'weapons') === true && CrewTalk.chain().length === 2, 'two kills from guns with nobody at them: a chain of two — DOUBLE');
+  ok(CrewTalk.noteKill(null, victim, 'combat') === false, 'a swing still needs a man');
+  /* CHOOSE HER FATE */
+  const Fn = read('js/finish.js');
+  ok(/if \(canChoose\(\)\) \{ _call = \{ t: 0 \}; _say\(FINISH\.CALL_SAY\); \}/.test(Fn) && /return Chips\.records\(cap\)\.some\(r => !refusal\(cap, r\.key\)\);/.test(Fn), 'the call only when he has a record that can fire now');
+  ok(typeof sb.Finish.canChoose === 'function' && sb.Finish.canChoose() === false, 'no commander, no fight: nothing to choose');
+  /* the walk line */
+  ok(sb.HULL_GRID.WALK_FRAC === 0.8, 'the crew walk five px higher, on the deck plate');
+  /* flat buttons */
+  const R = read('js/renderer.js');
+  ok(/const CMD_PANEL = \{ x: 14, y: 14, row1: 36, row2: 18, pad: 6, gap: 10 \};/.test(R) && /const CMD_FW = 30, CMD_FH = 14;/.test(R) && /w: CMD_FW, h: CMD_FH, flat: true/.test(R), 'his orders and tablets: flat buttons, a row of 18 px (was 29)');
+  /* his file from his card */
+  ok(/if \(_commanderId\) \{ _dossierId = _commanderId;/.test(read('js/basescreen.js')), 'a click on his card in LOADOUT opens his file');
+  /* icons */
+  ok(Story.hintIcon('HOPPERS — x') === 'hopper' && Story.hintIcon('THE CAT — x') === 'cat' && Story.hintIcon('FOOD — x') === 'food', 'the hopper, the cat, the food have icons');
+  ok(StoryView.CREATURE_ICONS.hopper && /Animation\.ratAnim\?\.\('idle'\) : Animation\.catAnim\?\.\('idle'\)/.test(read('js/storyview.js')), 'drawn from their own sprites');
+  /* fridges */
+  const { CargoGrid, CARGO_ITEMS } = sb;
+  const base = Object.keys(CARGO_ITEMS).find(k => CARGO_ITEMS[k].fridge === 's');
+  const small = new sb.CargoItem(base), big = new sb.CargoItem(base + '_l'); small.qty = 1; big.qty = 3;
+  ok(CargoGrid.canMerge(small, big) && CargoGrid.merge(small, big) === 1 && big.qty === 4 && small.qty === 0, `a small fridge with one meal pours into a big one of the same food (${base})`);
+  const other = Object.keys(CARGO_ITEMS).find(k => CARGO_ITEMS[k].fridge === 'l' && CARGO_ITEMS[k].foodBase !== base);
+  { const a = new sb.CargoItem(base), b = new sb.CargoItem(other); a.qty = 1; b.qty = 1; ok(!CargoGrid.canMerge(a, b), 'not into another food'); }
+  /* hair in the glass; glasses on the deck */
+  const CL = read('js/crewlayers.js');
+  ok(/g\.save\(\); g\.beginPath\(\); g\.arc\(P\.cw \/ 2, P\.ch \* 0\.45, P\.cw \* 0\.43 \* 0\.97, 0, Math\.PI \* 2\); g\.clip\(\);/.test(CL) && /inGlass\(\(\) => part\(ix\.hairBack\[pl\.hair\], t\.hairCol\)\)/.test(CL), 'with the helmet on, the hair is clipped to the glass');
+  ok(/drawGlasses\(g, eyeBox\(meta, ei\), t\.acc, view\)/.test(CL) && /acc: portraitPlan\(seed, race\)\.acc/.test(CL), 'his glasses on the deck too, round his eyes');
+  ok(CrewLayers.P_FROM_DECK[6] === 1, 'the buzz cut is a crop in his portrait, not a mop');
+  /* the title */
+  const G = read('js/game.js');
+  ok(/if \(!_storyCard\.go && _storyCard\.t > STORY_TITLE_WAIT\(\)\) _storyCard\.t = STORY_TITLE_WAIT\(\);/.test(G) && /click to continue/.test(G), 'the title waits for a click — and says so');
+  const T = sb.Game.__test;
+  const ch = Story.chapterById('ch3');
+  T._storyCard = { ch, t: 0 };
+  for (let i = 0; i < 20; i++) T._updateMap(0.5);
+  ok(T._storyCard && T._storyCard.t < StoryView.OPEN.HOLD && T._storyCard.amb >= 9.9, `ten seconds on, still the title (t ${T._storyCard?.t.toFixed(1)}), its ship still moving`);
+  T._storyCard = null;
+  ok(/shipPass\(ctx, W, H, hy, k, amb \?\? t\);/.test(read('js/storyview.js')) && typeof StoryView.setShipArt === 'function', 'her own hull across the dawn, backlit');
+  /* the guns */
+  const W = read('js/weapons.js');
+  const eight = ['laser_burst', 'laser_heavy', 'missile_basic', 'torpedo_launcher', 'ion_basic', 'cannon_basic', 'flak_basic', 'beam_basic'];
+  const man = JSON.parse(read('art/manifest.json'));
+  ok(eight.every(k => new RegExp('\\n  ' + k + ': \\{ w: [\\d.]+, h: [\\d.]+, base: \\{ cx: [\\d.]+, w: 27\\.0,').test(W)), 'the eight in GUN_ART, each base 27 units wide like the Mk I');
+  ok(eight.every(k => ['', '_terra', '_aquarius', '_pegasus', '_phoenix'].every(y => man.sprites.includes(`gun_${k}${y}`) && fs.existsSync(path.join(__dirname, '..', `art/gun_${k}${y}.png`)))), '40 pictures: each gun grey and in four yards\' colours, all in the manifest');
+  ok(/laser_burst: .*muzzles: \[\{ x: [\d.]+, y: [\d.]+ \}, \{ x: [\d.]+, y: [\d.]+ \}\]/.test(W) && /flak_basic: .*muzzles: \[(\{ x: [\d.]+, y: [\d.]+ \}(, )?){4}\]/.test(W), 'two barrels on the burst laser, four on the flak');
+  const p = new sb.Projectile({ x: 0, y: 0, targetX: 100, targetY: 0, speed: 10, type: 'laser', def: {} });
+  p.fromBarrel(0, 10);
+  ok(p.y === 10 && p.vy < 0 && Math.abs(Math.hypot(p.vx, p.vy) - 10) < 1e-6, 'a shot moved to another barrel is aimed again at the same point');
+  ok(/this\.playerShip\.barrelShots\?\.\(weapon, projs\);/.test(read('js/combat.js')) && /enemy\.barrelShots\?\.\(w, projs\);/.test(read('js/combat.js')), 'ours and theirs');
+  ok(/const mt = this\.weaponMounts\(\)\.find\(q => q\.weapon === weapon\);/.test(S) && /weapon\._barrel\+\+/.test(S), 'round and round the barrels');
+  /* 03:04 — the beam's dish no longer cut; loaded tubes; the drive's spin-up; module sounds */
+  ok(/\n  beam_basic: \{ w: 59\.53,/.test(W), 'the Dual Beam re-cut from jj\'s whole picture (its dish was cut off)');
+  const mk = (key) => { const w = new sb.Weapon(key, 0); w.power = w.powerCost; return w; };
+  const ms = mk('missile_basic'); ms.charge = 1; ms.armed = true;
+  ms.power = 0; ms.update(0.1, 0, true);
+  ok(ms.armed === false && ms.loaded === true, 'a loaded missile launcher loses power: not armed (no power), still loaded');
+  ms.power = ms.powerCost; ms.update(0.1, 0, true);
+  ok(ms.armed === true && ms.charge === 1 && !ms.loaded, 'power back: ready at once');
+  const tp = mk('torpedo_launcher'); tp.charge = 1; tp.armed = true; tp.power = 0; tp.update(0.1); tp.power = tp.powerCost; tp.update(0.1, 0, true);
+  ok(tp.armed === true, 'a torpedo too');
+  const lz = mk('laser_burst'); lz.charge = 1; lz.armed = true; lz.power = 0; lz.update(0.1); lz.power = lz.powerCost; lz.update(0.1, 0, true);
+  ok(lz.armed === false && lz.charge < 0.2, 'a laser starts again from nothing');
+  const ms2 = mk('missile_basic'); ms2.charge = 0.7; ms2.power = 0; ms2.update(0.1); ms2.power = ms2.powerCost; ms2.update(0.01, 0, true);
+  ok(!ms2.armed && ms2.charge < 0.1, 'a half-loaded tube is not a loaded one');
+  ok(/missile_basic: .*load: 'missile', mouths: \[/.test(W) && /torpedo_launcher: .*load: 'torpedo', mouths: \[/.test(W) && /const full = this\.armed \|\| this\.loaded;/.test(W), 'the missiles in their tubes only when loaded; a torpedo\'s warhead in its mouth when loaded');
+  const ship = new sb.Ship('frigate', true, 100, 100), eng = ship.getSystem('engines');
+  if (eng) {
+    eng.update(0.016);
+    ok(!(eng.spinUp > 0), 'a drive that was on from the start does not spin up');
+    const pw = eng.power; eng.power = 0; eng.update(0.016); eng.power = Math.max(1, pw); eng.update(0.016);
+    ok(eng.spinUp > 2 && eng._spinStarted, `back from no power: it spins up ${sb.ShipSystem.ENGINE_SPIN} s`);
+    for (let i = 0; i < 200; i++) eng.update(0.016);
+    ok(eng.spinUp === 0, 'then it has caught');
+  }
+  ok(/const engPct   = eng && !spinning &&/.test(S) && /const engSkill = engHand && !spinning \?/.test(S), 'while it spins it gives no evasion');
+  {
+    const fr = new sb.Ship('enemy_frigate', false, 850, 120);
+    sb.makeEnemyCrew(5).forEach(c => fr.addCrew(c)); fr.assignStations(); fr._allocateDefaultPower(); fr.update(0.05);
+    const e2 = fr.getSystem('engines'), full = fr.evasion;
+    e2.spinUp = 2; const spun = fr.evasion; e2.spinUp = 0;
+    ok(full > 0 && spun < full, `a drive still spinning up gives no dodge (${spun.toFixed(2)} against ${full.toFixed(2)})`);
+  }
+  {
+    /* the tubes, drawn: empty → two dark mouths over the missiles; loaded → none */
+    const fills = [];
+    const grd = () => ({ addColorStop() {} });
+    const ctx = new Proxy({ fillRect: function () { fills.push(this.fillStyle); }, createLinearGradient: grd, createRadialGradient: grd, measureText: () => ({ width: 10 }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    const A = sb.GUN_ART.missile_basic, w = mk('missile_basic');
+    const m = { x: 0, y: 0, w: A.w, h: A.h, dir: 1, art: { img: {}, A } };
+    w.drawArt(ctx, m);
+    const dark1 = fills.filter(f => f === '#0b0c10').length;
+    fills.length = 0; w.charge = 1; w.armed = true; w.drawArt(ctx, m);
+    const dark2 = fills.filter(f => f === '#0b0c10').length;
+    ok(dark1 === 2 && dark2 === 0, `an empty launcher: its two tubes dark (${dark1}); loaded: the missiles show (${dark2})`);
+  }
+  const A = read('js/audio.js');
+  ok(/    moduleOff\(\) \{/.test(A) && /    moduleOn\(\) \{/.test(A) && /    engineSpinUp\(\) \{/.test(A), 'the sounds: a module off, a module on, the drive spinning up');
+  ok(/if \(before > 0 && sys\.power === 0\) Audio\.sfx\.moduleOff\?\.\(\);/.test(S) && /if \(this\.isPlayer\) Audio\.sfx\.engineSpinUp\?\.\(\);/.test(S), 'played when you switch them, and when our drive spins up');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.308) && man.version === 'update308', 'version 0.308, the art\'s update308');
 })();
 
 section('27. Engine boots and runs a frame');

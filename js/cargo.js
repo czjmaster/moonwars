@@ -797,7 +797,9 @@ class CargoGrid {
     return !!src && !!dst && src !== dst
         && src.isStack && dst.isStack
         && !src.isVessel && !dst.isVessel          // containers are not poured together (update195)
-        && src.defKey === dst.defKey
+        /* update308 (jj 7.12: „nie mogę dodać jedzenia z małej lodówki z jednym jedzeniem do większej — jedzenie to samo, tylko
+           lodówka się różni wielkością; ma działać tak, że można łączyć"): the same FOOD in fridges of any size pours together */
+        && (src.defKey === dst.defKey || (!!src.def.foodBase && src.def.foodBase === dst.def.foodBase))
         && !src.damaged && !dst.damaged
         && dst.room > 0 && src.qty > 0;
   }

@@ -4520,6 +4520,11 @@ const BaseScreen = (() => {
       const it = _hand.item; it.rot = (it.rot + 1) % 4;
     }
     if ((Input.mouse.rightPressed || Input.isPressed('Escape')) && _hand) { _loReturn(); return null; }
+    /* HIS FILE FROM HIS CARD (update308, jj 7.12: „info kapitana powinno zawsze się otwierać, jak klikniemy na niego na liście czy
+       w bazie, nie tylko w messie"): a click opens it; a RIGHT-click sends him back to the mess, as the click used to */
+    if (Input.mouse.rightPressed && _commanderId && Utils.pointInRect(mx, my, R.cmdSlot.x, R.cmdSlot.y, R.cmdSlot.w, R.cmdSlot.h)) {
+      _commanderId = null; Audio.sfx.uiClick?.(); return null;
+    }
     if (Input.isPressed('Escape')) { _screen = null; return null; }
     if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) { if (!_hand) return _act('toDest'); }
 
@@ -4593,7 +4598,7 @@ const BaseScreen = (() => {
     }
     // Commander slot and animal slot are clicks, not carries.
     if (Utils.pointInRect(mx, my, R.cmdSlot.x, R.cmdSlot.y, R.cmdSlot.w, R.cmdSlot.h)) {
-      if (_commanderId) _commanderId = null;
+      if (_commanderId) { _dossierId = _commanderId; Audio.sfx.uiClick?.(); }   // update308: his file (right-click: back to the mess)
       return null;
     }
     if (Utils.pointInRect(mx, my, R.petSlot.x, R.petSlot.y, R.petSlot.w, R.petSlot.h)) {
@@ -5056,7 +5061,7 @@ const BaseScreen = (() => {
     const C = R.cmdSlot;
     if (cap) {
       /* the KIT badge has its own room on the right (update285, jj 1.12: „ikonka tablets zasłania napis CMD") */
-      Renderer.drawCrewCard(ctx, cap, C.x, C.y, 'M', { w: C.w, h: C.h, commander: true, hint: 'click: back to the mess', skillStrip: true, reserve: KIT_ROOM });
+      Renderer.drawCrewCard(ctx, cap, C.x, C.y, 'M', { w: C.w, h: C.h, commander: true, hint: 'click: his file · right-click: back to the mess', skillStrip: true, reserve: KIT_ROOM });
       /* HIS KIT AND SKILLS, FROM HERE (update253, jj 22.11: „w loadout, jak mamy kapitana, powinien mieć gdzieś ikonkę
          prowadzącą do jego info i aby móc dodać tablety"): the tablet board, which shows him too. */
       _kitBadge(ctx, C.x + C.w - 30, C.y + 6, cap.id);       // update254: small, on his card (jj: „ładniejszy, razem z kapitanem")

@@ -1014,8 +1014,9 @@ step('combat HUD — every order is in one panel, and a spent one looks spent', 
        "not yet", and this one is not coming back until the next fight. */
     const glyph = (cap2, key) => {
       const g = Renderer.commanderBarRects().specials.find(s => s.key === key);
-      return cap2.text.find(o => Math.abs(o.x - (g.x + g.w / 2)) < 2
-                              && Math.abs(o.y - (g.y + g.h / 2 + 3)) < 2);
+      /* update308: a flat button has its glyph on the left */
+      const gx = g.flat ? g.x + 9 : g.x + g.w / 2, gy = g.flat ? g.y + g.h / 2 + 4 : g.y + g.h / 2 + 3;
+      return cap2.text.find(o => Math.abs(o.x - gx) < 2 && Math.abs(o.y - gy) < 2);
     };
     assert(glyph(live, 'weapons').fill === '#4dd8c0',
       'an order he can give is drawn live');

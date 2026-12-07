@@ -776,7 +776,9 @@ const HULL_GRID = {
      the room: the floor is a thin deck now, not a band of tiles. */
   /* 0.9 with the duct under the deck (update120): a man's boots
      (FEET below the line) are on the lid of the duct — the deck. */
-  WALK_FRAC: 0.9,        // the crew walk line, as a fraction of the INTERIOR
+  /* 0.8 (update308, jj 7.12: „chodzenie załogantów trochę wyżej, teraz za nisko — na samym łączeniu wentylacji i podłogi"):
+     the boots (FEET below the line) were exactly on the seam; now they are five pixels up, in the middle of the deck plate. */
+  WALK_FRAC: 0.8,        // the crew walk line, as a fraction of the INTERIOR
   FEET:      5,          // a standing man's boots, below that line
 };
 HULL_GRID.DECK_PITCH = HULL_GRID.MODULE_H + HULL_GRID.DECK_GAP;   // 60
@@ -2559,7 +2561,9 @@ class Ship {
 
     const pilotPct = pilot ? pilot.effectivePower() * Ship.EVADE_PILOT  : 0;
     // a dry He2 tank: the drive is dead, it gives nothing (update203)
-    const engPct   = eng && !(typeof Tanks !== 'undefined' && Tanks.dry?.(this)) ? eng.effectivePower() * Ship.EVADE_ENGINE : 0;
+    /* …nor while it is still spinning up after a loss of power (update308: ShipSystem.ENGINE_SPIN) */
+    const spinning = !!(eng && eng.spinUp > 0);
+    const engPct   = eng && !spinning && !(typeof Tanks !== 'undefined' && Tanks.dry?.(this)) ? eng.effectivePower() * Ship.EVADE_ENGINE : 0;
     const cloak    = this.getSystem('cloaking');
     // Cloak now gives a big evasion spike ONLY while actively cloaked.
     const cloakPct = (cloak && cloak.cloakActive) ? 0.60 : 0;
@@ -2577,7 +2581,7 @@ class Ship {
     const skillPct = helm ? helm.pilotBonus() : 0;
     const engRoom  = eng ? this.getRoomById(eng.roomId) : null;
     const engHand  = engRoom ? this.consoleOperator(engRoom.id) : null;
-    const engSkill = engHand ? engHand.engineBonus() : 0;
+    const engSkill = engHand && !spinning ? engHand.engineBonus() : 0;
 
     /* A COMMANDER'S ORDER, while it is running (update53). It goes
        through Commander.orderBonus like every other "what is the boss
@@ -5866,7 +5870,11 @@ class Ship {
     // The last module given power is the first to lose it (update90a).
     if (sys.power > before) sys._powerStamp = (this._powerSeq = (this._powerSeq ?? 0) + 1);
     if (sys.type === 'weapons' || sys.type === 'artillery') this._reallocWeaponPower();
-    Audio.sfx.powerUp();
+    /* ITS OWN SOUND FOR ON AND OFF (update308, jj 7.12: „dodaj dźwięki wyłączania i włączania modułów"): switched off — it winds
+       down; switched on — it wakes (the engines' spin-up has its own, from Ship.update); a level more or less — the old blip */
+    if (before > 0 && sys.power === 0) Audio.sfx.moduleOff?.();
+    else if (before === 0 && sys.power > 0) { if (sys.type !== 'engines') Audio.sfx.moduleOn?.(); }
+    else if (sys.power !== before) Audio.sfx.powerUp();
   }
 
   /**
@@ -6048,7 +6056,9 @@ class Ship {
        was their module and our gun — a blow in the streak. */
     if (wasWorking && roomHit.system.workingLevels <= 0) {
       Particles.floatText(roomHit.cx, roomHit.y + 34, 'WRECKED', '#ff3b4e', 9);
-      if (!this.isPlayer && (proj.gunners ?? []).length && typeof CrewTalk !== 'undefined') CrewTalk.noteWreck(roomHit.system, proj.gunners);
+      /* update308 (jj 7.12: „DOUBLE nie zawsze łapie"): ours counts even from an UNMANNED bay — with two weapon modules the
+         second gun often fires with nobody at it, and its wreck used to fall out of the streak */
+      if (!this.isPlayer && ((proj.gunners ?? []).length || proj.fromPlayer) && typeof CrewTalk !== 'undefined') CrewTalk.noteWreck(roomHit.system, proj.gunners ?? []);
     }
 
     // Crew in the hit room. An explicit [min,max] per weapon, so a flak
@@ -6068,6 +6078,7 @@ class Ship {
           // one shot, one blow in the streak, credited to the best gun hand (update173)
           if (ace && typeof CrewTalk !== 'undefined') CrewTalk.noteKill(ace, c, 'weapons');
           else if (proj.gunners?.[0] && typeof CrewTalk !== 'undefined') CrewTalk.noteKill(proj.gunners[0], c, 'weapons');
+          else if (proj.fromPlayer && !c.isPlayer && typeof CrewTalk !== 'undefined') CrewTalk.noteKill(null, c, 'weapons');   // update308: an unmanned gun of ours
           if (!c.isPlayer && !c.isPet && (proj.gunners ?? []).some(g => g?.isPlayer)) downed++;
         }
       });
@@ -7862,6 +7873,8 @@ class Ship {
       this.systems.forEach(sys => { if (sys.type === 'shields') sys._tabletCharge = boost; });
     }
     this.systems.forEach(sys => sys.update(dt));
+    /* the drive spinning up again (update308): its sound, ours only — „zi, zi zi ziuu" */
+    this.systems.forEach(sys => { if (sys._spinStarted) { sys._spinStarted = false; if (this.isPlayer) Audio.sfx.engineSpinUp?.(); } });
 
     // FTL power flow: each system draws up to its DESIRED power,
     // limited by working (undamaged) levels and reactor budget.
@@ -9268,7 +9281,9 @@ class Ship {
         const bcx = ring ? ring.cx : c0, bot = ring ? ring.top + GUN_ART.SEAT : my + GH + 2;
         const ax = dir > 0 ? bcx - A.base.cx : bcx - (A.w - A.base.cx), ay = bot - A.base.bottom;
         out.push({ weapon: w, x: ax, y: ay, w: A.w, h: A.h, dir, art, ring: ring ?? null,
-                   muzzleX: dir > 0 ? ax + A.muzzle.x : ax + A.w - A.muzzle.x, muzzleY: ay + A.muzzle.y });
+                   muzzleX: dir > 0 ? ax + A.muzzle.x : ax + A.w - A.muzzle.x, muzzleY: ay + A.muzzle.y,
+                   /* EVERY BARREL ITS OWN SHOT (update308, the v34 guns): two lasers, two tubes, four flak barrels */
+                   muzzles: (A.muzzles ?? []).map(q => ({ x: dir > 0 ? ax + q.x : ax + A.w - q.x, y: ay + q.y })) });
         gx += widths[i] + GAP;
         return;
       }
@@ -9286,6 +9301,16 @@ class Ship {
   muzzleFor(weapon) {
     const m = this.weaponMounts().find(q => q.weapon === weapon);
     return m ? { x: m.muzzleX, y: m.muzzleY } : null;
+  }
+  /** A gun with several barrels (update308): each shot of a volley leaves the next barrel, round and round across volleys,
+   *  aimed again from there. A gun with one barrel is left as it was. Returns how many shots it moved. */
+  barrelShots(weapon, projs) {
+    const mt = this.weaponMounts().find(q => q.weapon === weapon);
+    const ms = mt?.muzzles ?? [];
+    if (ms.length < 2 || !projs?.length) return 0;
+    weapon._barrel = weapon._barrel ?? 0;
+    projs.forEach(p => { const q = ms[weapon._barrel % ms.length]; weapon._barrel++; p.fromBarrel?.(q.x, q.y); });
+    return projs.length;
   }
 
   _drawWeaponMounts(ctx) {

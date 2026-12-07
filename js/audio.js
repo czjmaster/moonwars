@@ -460,6 +460,34 @@ const Audio = (() => {
       _tone({ freq: 220, type: 'sine', duration: 0.4, gain: 0.2, attack: 0.01, release: 0.15 });
     },
 
+    /* MODULES ON AND OFF (update308, jj 7.12): off — a falling whine and a dull clunk; on — a relay's click and a rising hum. */
+    moduleOff() {
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      _tone({ freq: 620, freqEnd: 90, type: 'sine', duration: 0.45, gain: 0.14, attack: 0.005, release: 0.3 });
+      _tone({ freq: 310, freqEnd: 45, type: 'triangle', duration: 0.45, gain: 0.08, attack: 0.005, release: 0.3 });
+      _noise({ duration: 0.08, gain: 0.12, filter: 'lowpass', freq: 500, attack: 0.002, release: 0.06, when: t0 + 0.38 });
+    },
+    moduleOn() {
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      _tone({ freq: 2400, type: 'square', duration: 0.02, gain: 0.05, attack: 0.001, release: 0.015 });
+      _tone({ freq: 120, freqEnd: 480, type: 'sine', duration: 0.35, gain: 0.14, attack: 0.03, release: 0.12, when: t0 + 0.03 });
+      _tone({ freq: 240, freqEnd: 960, type: 'triangle', duration: 0.3, gain: 0.05, attack: 0.03, release: 0.1, when: t0 + 0.05 });
+    },
+    /** THE DRIVE SPINNING UP (update308, jj: „taki zi, zi zi ziuu dźwięk"): three tries that catch, quicker each time, then the
+     *  long rising whine as the drive takes — about ShipSystem.ENGINE_SPIN seconds in all. */
+    engineSpinUp() {
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      [[0, 0.32], [0.55, 0.22], [0.9, 0.22]].forEach(([at, d]) => {
+        _tone({ freq: 180, freqEnd: 520, type: 'sawtooth', duration: d, gain: 0.07, attack: 0.01, release: 0.06, when: t0 + at });
+        _noise({ duration: d, gain: 0.03, filter: 'bandpass', freq: 900, freqEnd: 2200, Q: 2, attack: 0.01, release: 0.05, when: t0 + at });
+      });
+      _tone({ freq: 160, freqEnd: 1250, type: 'sawtooth', duration: 1.3, gain: 0.08, attack: 0.08, release: 0.35, when: t0 + 1.2 });
+      _tone({ freq: 80, freqEnd: 300, type: 'sine', duration: 1.4, gain: 0.12, attack: 0.1, release: 0.4, when: t0 + 1.2 });
+    },
+
     powerUp() {
       [300, 450, 600].forEach((f, i) => {
         setTimeout(() => _tone({ freq: f, type: 'sine', duration: 0.15, gain: 0.2, attack: 0.005, release: 0.1 }), i * 80);
