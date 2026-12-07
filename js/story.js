@@ -549,16 +549,143 @@ const Story = (() => {
       done: 'The serpent is scrap, and the lanes are open. Your captain will tell this one for the rest of their life.' },
   ];
 
+  /* ACT IV — WANTED AND PIRATES (update316, jj 7.12 08:21: „Wanted i piraci"; 06:31: „całość od razu"). The marshal's board
+     and the men on it — what update64–update166 built, one thing a chapter: the board and a hunt, a man taken alive, the
+     Penal Block, a crook's bargain, a man who got out once, and the warlord at the end of every Border Patrol. Every
+     chapter flies the Border Patrol: the Courier Run carries no posters (MISSIONS.courier.noWanted).
+     A chapter with a `poster` pins its man on the board when it is picked (basescreen `_storyPoster`, Save.pinStoryPoster;
+     id `posterId(ch)`), and the map seats him in every sector of its contract (map.js
+     `_seatWanted`, `storyPoster`; met or not, till he is taken) — the warlord's (`boss`) is the carrier at the end instead (game.js `_seatWarlord`). */
+  const ACT4_CHAPTERS = [
+    /* THE BOARD: the marshal pins Jory Venn up; the contract flies with his hunt taken (`needsHunt`, Base.crewRefusal) and
+       closes when he was met (`needsMet`, game.js `_seatWantedPirate` counts `wantedMet`). The hints: basescreen
+       `_drawWanted` (four posters, his file, HUNT HIM, two hunts, GIVE UP), map.js (the hunted man first, the crosshair),
+       game.js `_spawnEnemy` (two different guns, a bubble), `_maybeNegotiate` (the toll — never on his node). */
+    { id: 'a4c1', n: 1, title: 'THE BOARD', giver: 'marshal', mission: 'patrol',
+      teaches: [], off: [], poster: { name: 'Jory Venn', race: 'terra', level: 3 }, needsHunt: true, needsMet: true,
+      line: 'A new name on my board. Take the bounty on him — then go and look at him.',
+      brief: 'Every name on my board is somebody the yard wants brought in — four at most, and each one works one contract. '
+           + 'This morning I pinned up a new one: Jory Venn, a small man with a fast ship, out on the Border Patrol. Read his '
+           + 'file. Take the bounty on him — the board calls it a hunt — and your map will put a crosshair over him. Then go '
+           + 'out there and look him in the eye.',
+      hints: [
+        'THE WANTED BOARD — ARCHIVE → WANTED: four posters at most. Click one for his file: his house, his level, his price, his contract.',
+        'THE HUNT — HUNT HIM takes the bounty on him. Two hunts at once at most; GIVE UP THE HUNT lets one go.',
+        'THE CROSSHAIR — on his contract\'s map a man you hunt takes the poster\'s node first, and wears the crosshair.',
+        'HIS SHIP — a wanted man flies two different guns, a laser and a missile launcher, and a bubble if he had none.',
+        'THE TOLL — pirates on the lane may hail you for a toll: pay, hand somebody over, or refuse. A wanted man never asks — his node is a fight.',
+      ],
+      done: 'You looked at him. Most hunters never get that far. Next time, bring one back.' },
+    /* COLD SLABS: Marcus fits a carbonite bay (`moduleGift`, update315's `_storyModule`); the contract flies a hull with one
+       (`needsModule`) and closes when a man off the board went into a slab (`needsTakenAlive`, game.js `_lockUpCommander`
+       counts `wantedCaught`). The hints: systems.js carbonite (a slab a level, a unit a slab), game.js the cleared decks
+       (`_enemyCrewAliveCount`, the door only with a free cell), ship.js `prisonerTick` (ESCAPE_SECONDS 25), save.js
+       `reWanted` (+2 levels, ×1.5), base.js the bounty office and the intake. */
+    { id: 'a4c2', n: 2, title: 'COLD SLABS', giver: 'marcus', mission: 'patrol',
+      teaches: [], off: [], moduleGift: { type: 'carbonite', hull: 'hauler' }, needsModule: 'carbonite',
+      poster: { name: 'Mags Orlo', race: 'phoenix', level: 4 }, needsTakenAlive: true,
+      line: 'A carbonite bay in her free compartment. Bring one back breathing.',
+      brief: 'The marshal pays twice as much for a man who can still talk. So I fitted you a carbonite bay: a slab a level, a '
+           + 'unit of power a slab, and time stops for whoever is inside. Clear his decks — when nobody of his is left standing, '
+           + 'their commander puts his sidearm down and offers himself. Put him in a slab. Then keep the power on, because a '
+           + 'slab that goes warm is a door he starts working.',
+      hints: [
+        'CARBONITE — one slab a level, one unit of power a slab. A man in a slab is in a cell.',
+        'CLEAR HIS DECKS — every one of his people dead or down — boarding, fire, no air — and he strikes and offers himself.',
+        'THE CELL DOOR — "Take him prisoner" comes only with a slab free. No free slab, no offer.',
+        'KEEP IT POWERED — a slab without power thaws: he works the door, and 25 seconds later he runs for the airlock. Shut a door on him.',
+        'OUT OF THE AIRLOCK — he goes back on the board: two levels more, a harder ship, and his price ×1.5.',
+        'THE BOUNTY OFFICE — at home a man brought in alive pays his full price. So does the Penal Block\'s intake, out there.',
+      ],
+      done: 'In a slab, and breathing. The marshal will want to shake your hand. Let him.' },
+    /* THE PENAL BLOCK: the court's convict in a slab at launch (`job` kind 'convict', Base.launch; game.js `_boardConvicts`),
+       signed in at the Penal Block's intake (`needsJob`, Base.handOver). The block stands in the last sector but one
+       (map.js `prisonSector`), the warden's secret in the last (`secretSector`). The hints: prisonview.js (INTAKE,
+       INTERROGATION, THE WARDEN), game.js `_updatePrison`. */
+    { id: 'a4c3', n: 3, title: 'THE PENAL BLOCK', giver: 'harold', mission: 'patrol',
+      teaches: [], off: [], moduleGift: { type: 'carbonite', hull: 'hauler' }, needsModule: 'carbonite', needsJob: true,
+      job: { kind: 'convict', client: 'Luna Penal Authority', convicts: [{ name: 'Dag Morrow', race: 'terra' }], port: 'prison', pay: 140 },
+      line: 'One convict, frozen, for the Penal Block. Sign him in.',
+      brief: 'Eleven years I checked papers at a gate, and I can tell you where the men without the right ones go: the Penal '
+           + 'Block. It sits out on the lane, a hull like any other with a lift in the middle. The court has a man for it — '
+           + 'Dag Morrow, frozen in your slab from the moment you leave. Keep him cold, dock at the block, and sign him in. '
+           + 'While you are there, talk to the warden. He sells what he knows.',
+      hints: [
+        'THE BLOCK — a node of its own: in the first sector of a two-sector contract, the second of three.',
+        'INTAKE — signs in the court\'s convicts (the job pays when the last is in) — and the men you caught, at the full bounty, there and then.',
+        'INTERROGATION — one of your captives, an hour in the back room: every lane of the sector on your map. Once a visit; he is signed in after.',
+        'THE WARDEN — for CC he marks the places on your chart you have not seen — and something hidden off the lanes in the next sector.',
+        'THE CONVICT — he rides frozen. A slab gone warm, he works the door; out of the airlock, and the job has failed.',
+      ],
+      done: 'Signed for. The court does not say thank you. I am saying it for them.' },
+    /* A CROOK'S BARGAIN: Cass Dorrin hails before the fight — in this contract whatever the captain's name (`parley`, game.js
+       `_parleyRefusal`); the contract flies with a captain (`needsCaptain`) and closes when the channel was answered
+       (`needsParley`, `_maybeParley` counts `parleys`). The hints: game.js `_maybeParley` / `_openBlackMarket`
+       (Commander.pirateWillDeal — the port surcharge band; CON_A_CROOK +5). */
+    { id: 'a4c4', n: 4, title: 'A CROOK\'S BARGAIN', giver: 'mei', mission: 'patrol',
+      teaches: [], off: [], poster: { name: 'Cass Dorrin', race: 'aquarius', level: 4 }, parley: true, needsCaptain: true, needsParley: true,
+      line: 'He will open a channel and offer you a deal. Answer him.',
+      brief: 'Not every name on that board wants to shoot you. Some of them would rather sell you something — out of a hold '
+           + 'full of things that used to be somebody else\'s. Usually they only talk to captains whose name is already '
+           + 'dirty. This one will talk to yours. Listen to him. Trade, refuse, or say yes and open fire — I will not tell you '
+           + 'which. The scale will.',
+      hints: [
+        'THE CHANNEL — a wanted man may hail you before the fight: usually only a captain the honest ports already charge extra.',
+        'TRADE — his hold opens like a port\'s. The meeting is spent: he sails off with his price still on him.',
+        'REFUSE — the fight you came for.',
+        'ACCEPT AND STRIKE — say yes, then shoot: his shields are down while he talks. +5 Ma\'at — a crook conned a crook.',
+        'THE CHAIR — only a captain answers a channel. Fly it with one.',
+      ],
+      done: 'You answered him. Whatever you said, he will tell the others.' },
+    /* HE GOT OUT: Hollis Krane, who slipped a brig once (`poster.escapes`: save.js `_harden` — two levels more, ×1.5); his
+       node is a hard fight (game.js `_startCombat`, `_spawnEnemy`: a heavy laser, a missile launcher, two layers). The
+       contract closes when he is taken — alive into a slab or his body into the hold (`needsBroughtIn`: `wantedCaught`,
+       `wantedBagged`). The hints: game.js `_bagCommander` (two places), `_onWin`, KILL_HELPLESS −10. */
+    { id: 'a4c5', n: 5, title: 'HE GOT OUT', giver: 'harold', mission: 'patrol',
+      teaches: [], off: [], poster: { name: 'Hollis Krane', race: 'pegasus', level: 5, escapes: 1 }, needsBroughtIn: true,
+      line: 'He slipped a brig once. Bring him in — alive or in a bag.',
+      brief: 'A hunter caught Hollis Krane last winter and let his slab go warm on the way home. Krane worked the door, ran '
+           + 'for the lock, and was gone. Now he is back on the board — dearer, and harder: a man who got away once spends '
+           + 'the time on a better ship and better people. He knows what a cell is. Bring him in alive if you can. If you '
+           + 'cannot, the yard pays half for the body.',
+      hints: [
+        'ESCAPED — every escape: two levels more and his price ×1.5. His node is a hard fight: a heavy laser, a missile launcher, two shield layers.',
+        'ALIVE — clear his decks, and a slab free: the full price.',
+        'THE BODY — blow his ship apart and his body goes into your hold: two places, half the price. No room, and it stays out there.',
+        'FINISH HIM — when he strikes you may finish him instead: the body, and −10 Ma\'at. A ship still shooting at you costs nothing to blow up.',
+      ],
+      done: 'He will not get out of this one. The board is a name shorter.' },
+    /* THE WARLORD — the end of Act IV: Rakh in the chair of the carrier that ends every Border Patrol (BOSS_VARIANTS.carrier
+       'Rakh’s Carrier'), his poster on the boss and not on a node (`poster.boss`, game.js `_seatWarlord`); a boss never
+       strikes (combat.js: no surrender for the boss's AI, no offer while BossManager runs), so he comes home in a bag
+       (`_bagWantedCommander` on the boss's defeat). A page of the Chronicle (`page`), and the act's pay. */
+    { id: 'a4c6', n: 6, title: 'THE WARLORD', giver: 'marshal', mission: 'patrol',
+      teaches: [], off: [], poster: { name: 'Rakh', race: 'terra', level: 10, bounty: 800, boss: true }, page: true,
+      line: 'Rakh. The end of every Border Patrol. His name is on my board now.',
+      brief: 'You have met his carriers at the end of every Border Patrol you flew — always his carrier, never him. The yard '
+           + 'has had enough: Rakh himself is on my board, at the biggest price it has ever posted. This time he sits in the '
+           + 'chair of that carrier. I have it from three people who would not lie to me twice. Warlords do not strike their '
+           + 'colours. Bring me his body.',
+      hints: [
+        'THE WARLORD — his poster has no node on the map: he is the carrier at the end of the second sector.',
+        'NO SURRENDER — a warlord never strikes. It ends when his carrier does.',
+        'HIS BODY — two places in the hold, or it stays out there. The bounty office pays half his price for it.',
+        'THE LONG LANE — two sectors and a carrier at the end: He2, food, medkits and missiles for all of it.',
+      ],
+      done: 'Rakh is finished, and the lane is quiet — for a while. The end of the fourth part of this story.' },
+  ];
+
   /* THE ACTS (update311): which chapters are whose, and whether an act is written to its end. Act I is; its last chapter
      ends it (THE END OF ACT I, its pay). Act II is being written: its last chapter so far is not its end. */
   const ACTS = [
     { n: 1, roman: 'I',  chapters: CHAPTERS,      complete: true,  of: CHAPTERS.length },
     { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: true,  of: 9 },     // written to its end (update313)
     { n: 3, roman: 'III', chapters: ACT3_CHAPTERS, complete: true, of: 7 },     // the captain's act (update314)
+    { n: 4, roman: 'IV', chapters: ACT4_CHAPTERS, complete: true, of: 6 },      // wanted and pirates (update316)
   ];
   /** Every chapter written, in the order they are flown. */
   const ALL = ACTS.flatMap(a => a.chapters);
-  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
   /** The act after the last one begun, by its numeral — what is being written next (update313). */
   function nextRoman(n) { return ROMAN[n + 1] ?? String(n + 1); }
   /** The act a chapter belongs to (by the chapter or its id). */
@@ -577,7 +704,9 @@ const Story = (() => {
   function unmet(ch, run, o = {}) {
     if (!ch) return null;
     if (ch.needsJob && !(run?.jobs ?? []).some(j => j.story === ch.id && j.state === 'delivered'))
-      return ch.job?.kind === 'vip' ? 'She never got off at a science port alive. Fly it again.' : 'The crate never reached a trade port. Take it again.';
+      return ch.job?.kind === 'vip' ? 'She never got off at a science port alive. Fly it again.'
+           : ch.job?.kind === 'convict' ? 'He was never signed in at the Penal Block. Fly it again.'          // update316
+           : 'The crate never reached a trade port. Take it again.';
     /* update313: Act II's last five — a wound mended, everybody home, somebody lost */
     if (ch.needsHeal && run?.storyWounded != null) {
       const man = (o.crew ?? []).find(c => c && String(c.id) === String(run.storyWounded));
@@ -588,6 +717,11 @@ const Story = (() => {
     if (ch.needsShieldBlock && !((run?.shieldBlocks ?? 0) > 0)) return 'The shields never stopped a thing. Give the bay power — and fly it again.';
     if (ch.needsLauncher && !((run?.launcherShots ?? 0) > 0)) return 'The launcher never fired. Missiles in the hold, power in the bay — fly it again.';
     if (ch.needsCloak && !((run?.cloaks ?? 0) > 0)) return 'You never cloaked. C, or its icon on the power bar — fly it again.';
+    /* update316: Act IV's — him met, a man off the board taken alive, one brought in either way, the channel answered */
+    if (ch.needsMet && !((run?.wantedMet ?? 0) > 0)) return 'You never met him. His node is on your map — fly it again.';
+    if (ch.needsTakenAlive && !((run?.wantedCaught ?? 0) > 0)) return 'Nobody off the board in your slabs. Clear his decks, a slab free — fly it again.';
+    if (ch.needsBroughtIn && !((run?.wantedCaught ?? 0) + (run?.wantedBagged ?? 0) > 0)) return 'He is still out there. Alive or in a bag — fly it again.';
+    if (ch.needsParley && !((run?.parleys ?? 0) > 0)) return 'Nobody opened a channel. Find his node — fly it again.';
     /* update314: Act III's — an order given, a special order, a tablet used, the scale moved */
     if (ch.needsOrder && !((run?.orders ?? 0) > 0)) return 'Nobody gave the word. Out there the chair is for giving orders — fly it again.';
     if (ch.needsSpecialOrder && !((run?.specialOrders ?? 0) > 0)) return 'The special order was never given. Wait for the moment — then give it. Fly it again.';
@@ -694,9 +828,16 @@ const Story = (() => {
     { kind: 'item', key: 'tablet_absolute_zero_2', label: 'Absolute Zero II', pic: { kind: 'item', key: 'tablet_absolute_zero_2', badge: 'TABLET' } },
     { kind: 'item', key: 'arm_plasma_pistol_gold', label: 'Gold Plasma Pistol', pic: { kind: 'item', key: 'arm_plasma_pistol_gold', badge: 'SIDEARM' } },
   ];
+  /* WHAT ACT IV PAYS (update316): a hunter's — a helium rifle, and a seal that makes them strike */
+  const ACT4_REWARDS = [
+    { kind: 'cc',   value: 5000, label: '5000 CC',                pic: { kind: 'cc', badge: '+5000 CC' } },
+    { kind: 'item', key: 'arm_laser_rifle_helium', label: 'Helium Laser Rifle', pic: { kind: 'item', key: 'arm_laser_rifle_helium', badge: 'SIDEARM' } },
+    { kind: 'item', key: 'record_white_flag', label: 'Seal: WHITE FLAG', pic: { kind: 'item', key: 'record_white_flag', badge: 'SEAL' } },
+  ];
   ACTS[0].rewards = ACT_REWARDS;
   ACTS[1].rewards = ACT2_REWARDS;
   ACTS[2].rewards = ACT3_REWARDS;
+  ACTS[3].rewards = ACT4_REWARDS;
   /** The act whose pay brings the captain — what the mess and the loadout say he comes with (update313). */
   function captainAct() { return ACTS.find(a => (a.rewards ?? []).some(r => r.kind === 'captain')) ?? ACTS[0]; }
   /* NOBODY IN THE CHAIR YET (update310): a new game's captain comes with the act's pay. A save from before (it had its
@@ -747,6 +888,26 @@ const Story = (() => {
     return got;
   }
   const lastChapter = () => CHAPTERS[CHAPTERS.length - 1];
+  /* A CHAPTER'S MAN ON THE BOARD (update316, Act IV): one id a chapter, so the board, the map and the launch all find the
+     same poster; `posterOf` is the record Save.pinStoryPoster puts up (the price off his level, ×1.5 an escape — the
+     board's own sums, save.js `wantedBounty` / `_harden` — unless the chapter names one). */
+  const posterId = (ch) => (ch?.poster ? `ws_${ch.id}` : null);
+  function posterOf(ch) {
+    const P = ch?.poster;
+    if (!P) return null;
+    const esc = P.escapes ?? 0;
+    const level = (P.level ?? 4) + 2 * esc;
+    const base = (typeof Save !== 'undefined' && Save.wantedBounty) ? Save.wantedBounty(P.level ?? 4) : 80 + 20 * (P.level ?? 4);
+    const bounty = P.bounty ?? Math.round(base * Math.pow(1.5, esc));
+    return { id: posterId(ch), name: P.name, race: P.race ?? 'terra', level, bounty, escapes: esc, state: 'wanted',
+             mission: ch.mission, story: ch.id, ...(P.boss ? { boss: true } : {}) };
+  }
+  /** The poster of the chapter this run flies, while it is still to be closed (update316) — or null. */
+  function storyPoster() {
+    const ch = current();
+    if (!ch?.poster || isDone(ch.id) || typeof Save === 'undefined' || !Save.wantedById) return null;
+    return Save.wantedById(posterId(ch));
+  }
   /* THE MODULE A HINT IS ABOUT (update305, jj 6.12: „info w tekście też powinny zawierać ikony — shield czy innych"): the
      briefing draws that module's icon in front of the hint. By the word the hint opens with. */
   const HINT_ICON = { 'POWER': 'reactor', 'SHIELDS': 'shields', 'GUNS': 'weapons', 'THE HELM': 'piloting', 'ENGINES': 'engines',
@@ -784,6 +945,14 @@ const Story = (() => {
                              'THE SCALE': 'scale', 'WHO SIGNS ON': 'crew', 'NO QUARTER': 'weapons', 'THEIR SURRENDER': 'cc',
                              'RECORDS': 'scroll', 'THE RECIPE': 'scroll', 'FINISH': 'weapons', 'MA\'AT': 'scale',
                              'THREE SECTORS': 'engines', 'APOPHIS': 'weapons', 'THE CAPTAIN': 'crew' });
+  /* …and Act IV's (update316): a poster, a slab, a bag (StoryView.drawHintIcon) */
+  Object.assign(HINT_ICON, { 'THE WANTED BOARD': 'poster', 'THE HUNT': 'poster', 'THE CROSSHAIR': 'poster', 'HIS SHIP': 'weapons',
+                             'THE TOLL': 'cc', 'CARBONITE': 'carbonite', 'CLEAR HIS DECKS': 'arm_laser_rifle', 'THE CELL DOOR': 'carbonite',
+                             'KEEP IT POWERED': 'carbonite', 'OUT OF THE AIRLOCK': 'poster', 'THE BOUNTY OFFICE': 'cc',
+                             'THE BLOCK': 'carbonite', 'INTAKE': 'cc', 'INTERROGATION': 'crew', 'THE WARDEN': 'crew', 'THE CONVICT': 'carbonite',
+                             'THE CHANNEL': 'poster', 'TRADE': 'cc', 'REFUSE': 'weapons', 'ACCEPT AND STRIKE': 'scale',
+                             'ESCAPED': 'poster', 'ALIVE': 'carbonite', 'THE BODY': 'bag', 'FINISH HIM': 'scale',
+                             'THE WARLORD': 'poster', 'NO SURRENDER': 'weapons', 'HIS BODY': 'bag', 'THE LONG LANE': 'engines' });
   /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
@@ -807,7 +976,8 @@ const Story = (() => {
            LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310
            ACT2_CHAPTERS, ACTS, ALL, actOf, kick, endsAct, progress, unmet, gifted, noteGift,     // update311
            ACT2_REWARDS, CAPTAIN_LABEL, captainAct, nextRoman, HEAL_MENDED,                         // update313
-           ACT3_CHAPTERS, ACT3_REWARDS };                                                           // update314
+           ACT3_CHAPTERS, ACT3_REWARDS,                                                             // update314
+           ACT4_CHAPTERS, ACT4_REWARDS, posterId, posterOf, storyPoster };                          // update316
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

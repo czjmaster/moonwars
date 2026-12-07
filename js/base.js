@@ -1992,6 +1992,14 @@ const Base = (() => {
   /** Why a chapter will not fly with these men (update312) — and this captain (update314): null when it will. */
   function crewRefusal(ch, crewIds = [], commanderId = undefined) {
     if (!ch) return null;
+    /* ACT IV'S BOARD (update316, `needsHunt`): the bounty on the chapter's man taken before you leave */
+    if (ch.needsHunt && typeof Save !== 'undefined' && typeof Story !== 'undefined' && Story.posterId) {
+      const id = Story.posterId(ch), w = Save.wantedById?.(id);
+      if (!Save.isHunted?.(id)) {
+        const full = (Save.hunts?.() ?? []).length >= (Save.HUNT_MAX ?? 2);
+        return `${ch.title} — take the bounty on ${w?.name ?? 'him'} first: ARCHIVE → WANTED, his poster, HUNT HIM.${full ? ` ${Save.HUNT_MAX ?? 2} hunts already: give one up there.` : ''}`;
+      }
+    }
     /* ACT III'S CHAIR (update314): a captain in it; with no point left to spend; who knows a special order; with a tablet on
        the board. `commanderId` undefined = not asked (a caller about the crew only). */
     if (commanderId !== undefined && (ch.needsCaptain || ch.needsNoPoints || ch.needsSpecial || ch.needsBoardTablet)) {
@@ -2100,9 +2108,18 @@ const Base = (() => {
       if (chap?.job && chap.mission === mission && !Story.isDone(chap.id)) {
         /* a passenger (update313, Act II chapter 6): no crate — she boards at the start (game.js `_boardPassenger`) */
         const vip = chap.job.kind === 'vip';
-        const sj = { id: `story_${chap.id}`, kind: vip ? 'vip' : 'cargo', story: chap.id, client: chap.job.client, crates: vip ? 0 : (chap.job.crates ?? 1),
+        /* the court's convict (update316, Act IV's THE PENAL BLOCK): no crate — he goes into a slab at the start (game.js
+           `_boardConvicts`), for the Penal Block of the sector the contract puts it in; a slab for each, or no launch */
+        const con = chap.job.kind === 'convict';
+        if (con) {
+          const mine = (chap.job.convicts ?? []).length, have = slabsOf(entry) - men;      // the DISPATCH jobs' men took theirs first
+          if (mine > have) return { ok: false, message: `${chap.title} carries ${mine} convict${mine > 1 ? 's' : ''} and this hull has ${Math.max(0, have)} carbonite slab${have === 1 ? '' : 's'} free — pick one with a bay in the HANGAR${men ? ', or drop a convict job at DISPATCH' : ''}.` };
+        }
+        const sj = { id: `story_${chap.id}`, kind: vip ? 'vip' : con ? 'convict' : 'cargo', story: chap.id, client: chap.job.client, crates: (vip || con) ? 0 : (chap.job.crates ?? 1),
                      ...(vip ? { race: chap.job.race ?? 'aquarius' } : {}),
-                     port: chap.job.port ?? 'any', sector: 1, pay: chap.job.pay ?? 0, deposit: 0, fine: 0, depositPaid: 0, taken: true };
+                     ...(con ? { convicts: (chap.job.convicts ?? []).map(c => ({ ...c })) } : {}),
+                     port: chap.job.port ?? 'any', sector: con ? (SectorMap.prisonSector?.(MISSIONS[mission]?.sectors ?? 2) ?? 1) : 1,
+                     pay: chap.job.pay ?? 0, deposit: 0, fine: 0, depositPaid: 0, taken: true };
         for (let k = 0; k < sj.crates; k++) {
           const it = new CargoItem('sealed_crate', { jobId: sj.id, client: sj.client });
           if (!hold || !hold.autoPlace(it)) {

@@ -190,7 +190,8 @@ const StoryView = (() => {
   const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1,   // + Act II's people (update311)
                            house_terra: 1, house_pegasus: 1, house_aquarius: 1, house_phoenix: 1, robot: 1,          // update312
                            arm_laser_knife: 1, arm_plasma_pistol: 1, arm_laser_rifle: 1,
-                           tablet: 1, scale: 1, scroll: 1 };                                                   // update314
+                           tablet: 1, scale: 1, scroll: 1,                                                     // update314
+                           poster: 1, bag: 1 };                                                                // update316
   /* THE ACT A CHAPTER IS OF (update311): Story's word for it, Act I where there is no Story */
   function _actRoman(ch) { return (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.roman ?? 'I') : 'I'; }
   function _kick(ch) { return (typeof Story !== 'undefined' && Story.kick) ? Story.kick(ch) : `ACT I · CHAPTER ${ch?.n ?? ''}`; }
@@ -259,6 +260,23 @@ const StoryView = (() => {
         ctx.fillStyle = '#e8d8a8'; ctx.fillRect(x0 + 2, y0, w - 4, h);
         ctx.fillStyle = '#b89a5a'; ctx.fillRect(x0, y0 - 1, 3, h + 2); ctx.fillRect(x0 + w - 3, y0 - 1, 3, h + 2);
         ctx.fillStyle = '#6a5430'; for (let i = 0; i < 3; i++) ctx.fillRect(x0 + 5, y0 + 2 + i * 3, w - 10, 1);
+        return true;
+      }
+      /* ACT IV'S (update316): a WANTED poster — paper, a red header, a face; a body bag with its zip */
+      if (key === 'poster') {
+        const w = Math.round(s * 1.05), h = Math.round(s * 1.3), x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+        ctx.fillStyle = '#e8d8b0'; ctx.fillRect(x0, y0, w, h);
+        ctx.fillStyle = '#a02018'; ctx.fillRect(x0, y0, w, Math.max(2, Math.round(h * 0.2)));
+        ctx.fillStyle = '#5a4030'; ctx.fillRect(x0 + Math.round(w * 0.28), y0 + Math.round(h * 0.32), Math.round(w * 0.44), Math.round(h * 0.36));
+        ctx.fillStyle = '#7a6a50'; ctx.fillRect(x0 + 2, y0 + h - 3, w - 4, 1);
+        ctx.fillStyle = '#c03030'; ctx.fillRect(Math.round(cx) - 1, y0 - 1, 2, 2);
+        return true;
+      }
+      if (key === 'bag') {
+        const w = Math.round(s * 1.5), h = Math.round(s * 0.62), x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+        ctx.fillStyle = '#2a2e36'; ctx.beginPath(); ctx.roundRect?.(x0, y0, w, h, Math.round(h / 2)); ctx.fill();
+        ctx.strokeStyle = '#6a7486'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect?.(x0 + 0.5, y0 + 0.5, w - 1, h - 1, Math.round(h / 2)); ctx.stroke();
+        ctx.fillStyle = col; ctx.fillRect(x0 + 3, Math.round(cy) - 1, w - 6, 1); ctx.fillRect(x0 + w - 5, Math.round(cy) - 2, 2, 3);
         return true;
       }
       if (key === 'cc') {

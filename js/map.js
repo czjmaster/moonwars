@@ -776,8 +776,15 @@ class SectorMap {
     const mission = Save.getRun?.()?.mission ?? null;
     // The first contract has no pirates on its map (update108, jj).
     if (mission && typeof MISSIONS !== 'undefined' && MISSIONS[mission]?.noWanted) return;
-    const open = Save.wantedFor ? Save.wantedFor(mission) : Save.wanted();
+    /* NOT A MAN ALREADY TAKEN, NOR THE WARLORD (update316): one in our slabs or in a bag this run is not out there; the
+       warlord's poster is the carrier at the end (game.js `_seatWarlord`), never a node */
+    const taken = new Set(Save.getRun?.()?.wantedTaken ?? []);
+    const open = (Save.wantedFor ? Save.wantedFor(mission) : Save.wanted()).filter(w => !w.boss && !taken.has(w.id));
     if (!open.length) return;
+    /* THE CHAPTER'S MAN IS ALWAYS OUT THERE (update316, Act IV): in every sector of its contract until he is taken — the
+       roll below is still drawn, so nothing else on the map moves for him */
+    const sp = (typeof Story !== 'undefined' && Story.storyPoster) ? Story.storyPoster() : null;
+    const mine = sp && open.find(w => w.id === sp.id);
     /* THE MAP'S OWN RNG, NOT Math.random (update66).
      *
      * A sector map is REBUILT from `run.seed` every time the game is
@@ -789,7 +796,7 @@ class SectorMap {
      *
      * Seeded, so the sector you scanned is the sector you come back to.
      */
-    if (this._rng() >= SectorMap.WANTED_ON_MAP) return;
+    if (this._rng() >= SectorMap.WANTED_ON_MAP && !mine) return;
     /* Never the boss node and never the first hop: the boss fight is
        its own contract, and a poster on the very first node would let
        the player take him before he has a ship worth the risk. */
@@ -803,7 +810,8 @@ class SectorMap {
        hunted, the seat goes to one of them — the same seeded draw, a smaller hat. */
     const hunted = open.filter(w => Save.isHunted?.(w.id));
     const pool = hunted.length ? hunted : open;
-    node.wantedId = pool[this._rngInt(0, pool.length)].id;
+    const drawn = pool[this._rngInt(0, pool.length)].id;
+    node.wantedId = mine ? mine.id : drawn;
   }
 
   /** The node in this sector carrying a poster, if any. */

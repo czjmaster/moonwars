@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyModule(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyModule(); _storyPoster(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -847,6 +847,7 @@ const BaseScreen = (() => {
         _storyKitten();
         _storyCarrier();
         _storyModule();                                  // update315
+        _storyPoster();                                  // update316
         const res = Base.launch({
           shipIndex: _shipIdx,
           crewIds: [..._picked],
@@ -1366,10 +1367,16 @@ const BaseScreen = (() => {
     T(_clip(ctx, w.name, 200), C.x + 146, C.y + 54, '#f0e2c0', 16, 'left', true);
     T(`${(typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]?.label) || w.race}`, C.x + 146, C.y + 72, '#9a8a70', 11);
     T(`level ${w.level}${w.escapes ? ` · escaped ${w.escapes}×` : ''}`, C.x + 146, C.y + 88, '#9a8a70', 11);
-    T(`${w.bounty} CC alive`, C.x + 146, C.y + 116, '#1aff8c', 16, 'left', true);
-    T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 134, '#7a90a8', 11);
+    /* the warlord (update316): never taken alive — his body is the price */
+    if (w.boss) {
+      T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 116, '#c8b090', 16, 'left', true);
+      T('a warlord never strikes', C.x + 146, C.y + 134, '#7a90a8', 11);
+    } else {
+      T(`${w.bounty} CC alive`, C.x + 146, C.y + 116, '#1aff8c', 16, 'left', true);
+      T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 134, '#7a90a8', 11);
+    }
     T('WHERE', C.x + 16, C.y + 184, '#5f7893', 11);
-    T(_clip(ctx, `on the ${job} contract`, C.w - 32), C.x + 16, C.y + 202, '#4db8ff', 12, 'left', true);
+    T(_clip(ctx, w.boss ? `the carrier at the end of the ${job}` : `on the ${job} contract`, C.w - 32), C.x + 16, C.y + 202, '#4db8ff', 12, 'left', true);
     const reg = Save.REGIONS?.[w.region]?.label;
     T(w.state === 'sighted' ? `last seen: ${reg ?? '?'}${w.sector ? ', sector ' + w.sector : ''}` : 'nobody has met him yet',
       C.x + 16, C.y + 220, w.state === 'sighted' ? '#ffd700' : '#7a90a8', 11);
@@ -1378,8 +1385,9 @@ const BaseScreen = (() => {
     R.how.forEach(h => F(h.x, h.y, h.w, h.h, 'rgba(18,22,36,0.95)'));
     const slab = typeof moduleArt === 'function' ? moduleArt('carbonite') : null;
     if (slab) { ctx.save(); ctx.imageSmoothingEnabled = moduleArtBig(slab); ctx.drawImage(slab, R.how[0].x + 8, R.how[0].y + 10, 150, 75); ctx.restore(); }   // a drawn room smoothly (update219)
-    T('ALIVE · ×1', R.how[0].x + 8, R.how[0].y + 100, '#1aff8c', 11, 'left', true);
-    T('a carbonite bay on the hull', R.how[0].x + 8, R.how[0].y + 114, '#7a90a8', 9);
+    /* the warlord (update316): no slab for him — he never strikes */
+    T(w.boss ? 'ALIVE · never' : 'ALIVE · ×1', R.how[0].x + 8, R.how[0].y + 100, w.boss ? '#7a5a5a' : '#1aff8c', 11, 'left', true);
+    T(w.boss ? 'a warlord never strikes' : 'a carbonite bay on the hull', R.how[0].x + 8, R.how[0].y + 114, '#7a90a8', 9);
     if (typeof LootScreen !== 'undefined' && typeof CargoItem !== 'undefined') {
       const bag = new CargoItem('body_bag'), P = LootScreen.CELL + 4;
       LootScreen.drawCargoItem(ctx, bag, R.how[1].x + Math.round((R.how[1].w - (bag.w * P - 4)) / 2), R.how[1].y + 30, 1, false, false);
@@ -5344,6 +5352,10 @@ const BaseScreen = (() => {
       if (act.n === 1) {
         const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
         rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
+      } else if (act.n === 4) {
+        /* the hunter's act (update316): how many came off the board, and what the yard paid for them */
+        rows.push(['BROUGHT IN', `${st.wantedIn ?? 0} off the WANTED board`]);
+        rows.push(['BOUNTIES', `${st.bountyCC ?? 0} CC`]);
       } else if (act.n === 3) {
         /* the captain's act (update314): who sits in the chair, and where their scale stands */
         const cap = (Base.commanders?.() ?? []).slice().sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0];
@@ -5370,6 +5382,7 @@ const BaseScreen = (() => {
     /* what is already at the base, said under the cards */
     const inBase = act.n === 1 ? 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.'
                  : act.n === 3 ? 'In the base already: the CC in the bank, the tablet and the pistol on the shelf.'
+                 : act.n === 4 ? 'In the base already: the CC in the bank, the rifle and the seal on the shelf.'                 // update316
                                : 'In the base already: the CC in the bank, the rifle and the medical supplies on the shelf.';
     return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards, after, roman: act.roman, n: act.n, title: ch.title, stone: act.n === 1, inBase };
   }
@@ -5433,6 +5446,20 @@ const BaseScreen = (() => {
       else Base.giftItem?.(M.ammo);
     }
     return how;
+  }
+  /* THE MARSHAL PINS HIM UP (update316, Act IV's `poster`): the chapter's man on the WANTED board when it is picked — again
+     if he came down before the chapter closed (Save.pinStoryPoster keeps one of him). Said the first time he goes up. */
+  function _storyPoster() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.poster || Story.isDone(ch.id) || typeof Save === 'undefined' || !Save.pinStoryPoster || !Story.posterOf) return null;
+    const had = !!Save.wantedById?.(Story.posterId(ch));
+    const w = Save.pinStoryPoster(Story.posterOf(ch));
+    if (w && !had) {
+      const who = Story.giverName(ch.giver);
+      _say(w.boss ? `${who}: \u201C${w.name} is on the WANTED board \u2014 ${Math.round(w.bounty / 2)} CC for his body. He is the carrier at the end of the ${MISSIONS[w.mission]?.label ?? 'lane'}.\u201D`
+                  : `${who}: \u201C${w.name} is on the WANTED board \u2014 ${w.bounty} CC alive, on the ${MISSIONS[w.mission]?.label ?? 'contract'}.\u201D`, true);
+    }
+    return w;
   }
   /* MARCUS'S TABLET (update314, Act III chapter 4 `tabletGift`): onto the shelf the first time the chapter is picked. */
   function _storyTablet() {
@@ -6180,7 +6207,8 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _storyModule, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
+    _briefingChecks,                                 // update316 (tests)
+    _storyCarrier, _storyModule, _storyPoster, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

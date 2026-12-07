@@ -2427,8 +2427,9 @@ const Renderer = (() => {
       T('SIGHTED', 148, 121, 'rgba(200,40,30,0.85)', 12, 'center', true);
     }
     F(10, 134, PW - 20, 30, 'rgba(40,90,40,0.18)');
-    T(`${w.bounty} CC ALIVE`, 18, 155, '#1a5a2a', 15, 'left', true);
-    T(`${Math.round(w.bounty / 2)} body`, PW - 18, 155, '#5a4030', 11, 'right');
+    /* the warlord (update316): never taken alive — his body is the price */
+    if (w.boss) T(`${Math.round(w.bounty / 2)} CC · DEAD`, 18, 155, '#7a1a14', 15, 'left', true);
+    else { T(`${w.bounty} CC ALIVE`, 18, 155, '#1a5a2a', 15, 'left', true); T(`${Math.round(w.bounty / 2)} body`, PW - 18, 155, '#5a4030', 11, 'right'); }
     if (hunted && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, x + 56, y + 80, 50, 'rgba(255,124,32,0.9)');
     if (!o.noPin) { F(PW / 2 - 4, 3, 8, 8, '#c03030'); F(PW / 2 - 2, 4, 3, 3, '#ff8080'); }
     ctx.textAlign = 'left';

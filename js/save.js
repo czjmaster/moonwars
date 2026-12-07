@@ -322,6 +322,31 @@ const Save = (() => {
     return true;
   }
 
+  /* ── A CHAPTER'S MAN (update316, Act IV) ───────────────────────────
+   *
+   * The marshal pins him up when his chapter is picked (Story.posterOf: a fixed id `ws_<chapter>`, his contract, `story`,
+   * `boss` for the warlord). Already up: left as he is — the board is the one register. A full board makes room: first a
+   * name whose chapter is closed or who has none and nobody hunts, oldest first; then one hunted (his hunt goes with
+   * him); a chapter still open keeps its man. Returns the poster, or null.
+   */
+  function pinStoryPoster(rec) {
+    if (!_data || !rec?.id) return null;
+    _data.wanted = Array.isArray(_data.wanted) ? _data.wanted : [];
+    const known = _data.wanted.find(w => w.id === rec.id);
+    if (known) return known;
+    const open = (w) => !!(w.story && typeof Story !== 'undefined' && Story.isDone && !Story.isDone(w.story));
+    while (_data.wanted.length >= WANTED_MAX) {
+      const pool = _data.wanted.filter(w => !open(w));
+      const victim = pool.find(w => !isHunted(w.id)) ?? pool[0];
+      if (!victim) break;
+      _data.wanted.splice(_data.wanted.indexOf(victim), 1);
+    }
+    const w = { region: _data?.run?.region ?? DEFAULT_REGION, ...rec };
+    _data.wanted.push(w);
+    save();
+    return w;
+  }
+
   /** Handed in at the dock. He LEAVES the list — a delivered pirate
    *  that stayed on it would be found on the map again, which is the
    *  bug the design asks for a test against. Returns what he paid. */
@@ -330,6 +355,8 @@ const Save = (() => {
     const i = _data.wanted.findIndex(w => w.id === id);
     if (i < 0) return 0;
     _data.wanted.splice(i, 1);          // …and with him his hunt: `hunts()` reads only names still up (update160)
+    /* …and counted (update316): how many the player brought in, and what the yard paid — THE END OF ACT IV says it */
+    if (_data.stats) { _data.stats.wantedIn = (_data.stats.wantedIn ?? 0) + 1; _data.stats.bountyCC = (_data.stats.bountyCC ?? 0) + Math.max(0, Math.round(paid)); }
     save();
     return Math.max(0, Math.round(paid));
   }
@@ -784,7 +811,7 @@ const Save = (() => {
     // The wanted list (update64)
     WANTED_MAX, ESCAPE_BOUNTY_RAISE, ESCAPE_LEVEL_GAIN,
     wanted, wantedFor, wantedById, addWanted, markSighted,
-    deliverWanted, reWanted,
+    deliverWanted, reWanted, pinStoryPoster,                     // update316
     HUNT_MAX, hunts, isHunted, huntWanted, dropHunt,
     wantedBounty, makeWanted,
   };

@@ -52623,7 +52623,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
 
   /* ── THE ACT ── */
   const C = Object.fromEntries(a3.map(id => [id, Story.chapterById(id)]));
-  ok(Story.ACTS.length === 3 && Story.ACTS[2].roman === 'III' && Story.ACTS[2].complete && a3.join() === 'a3c1,a3c2,a3c3,a3c4,a3c5,ch7,a3c7' && Story.ACT3_CHAPTERS.every((c, i) => c.n === i + 1), 'Act III: seven chapters, PAPYRI AND SEALS its sixth (its old id kept)');
+  ok(Story.ACTS.length >= 3 && Story.ACTS[2].roman === 'III' && Story.ACTS[2].complete && a3.join() === 'a3c1,a3c2,a3c3,a3c4,a3c5,ch7,a3c7' && Story.ACT3_CHAPTERS.every((c, i) => c.n === i + 1), 'Act III: seven chapters, PAPYRI AND SEALS its sixth (its old id kept)');
   ok(Story.LATER.length === 0 && Story.kick(C.ch7) === 'ACT III · CHAPTER 6' && Story.teacher('records') === C.ch7 && Story.teacher('tablets') === C.a3c4, 'nothing waits any more: records and tablets each have their chapter');
   ok(C.a3c1.needsCaptain && C.a3c1.needsOrder && C.a3c2.levelGift && C.a3c2.needsNoPoints && C.a3c3.needsSpecial && C.a3c3.needsSpecialOrder
      && C.a3c4.tabletGift?.key === 'tablet_golden_ratio_1' && C.a3c4.needsBoardTablet && C.a3c4.needsTabletUse && C.a3c5.mercy && C.a3c5.needsKarma
@@ -52776,7 +52776,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     ok(Story.isDone('a3c7') && Story.actDone(3) && Story.actPaid(3) && said.some(m => /^ACT III · COMPLETE — the act pays: 4000 CC/.test(m)), 'closed: ACT III · COMPLETE, paid');
     ok(Save.getScrapBank() >= cc0 + 4000 && shelf.includes('tablet_absolute_zero_2') && shelf.includes('arm_plasma_pistol_gold') && Base.chronicleIds().length === p0 + 1, '4000 CC, Absolute Zero II, a Gold Plasma Pistol — and a page');
     const info = BaseScreen._actEndInfo(C.a3c7, 'Harold', null);
-    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,7 of 7' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'MA\'AT') && /^ACT IV — being written/.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV being written`);
+    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,7 of 7' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'MA\'AT') && /^ACT IV · CHAPTER 1 — THE BOARD, from .+, waits on the DISPATCH board\./.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV next (update316: written — „${info.after}")`);
     const texts = [];
     const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)), drawImage: () => {},
       createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
@@ -52786,7 +52786,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
     const c0 = initRenderer(sb);
     const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
-    ok(board.includes('ACT III · COMPLETE') && board.includes('ACT IV — being written'), 'the board after it: ACT III · COMPLETE, ACT IV being written');
+    ok(board.includes('CHAPTER 1 · THE BOARD') && board.includes('ACT IV · from'), 'the board after it: ACT IV, CHAPTER 1 · THE BOARD (update316: Act IV written)');
   }
 
   ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.314), 'version 0.314');
@@ -52982,7 +52982,354 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     ok(j && Base.takeJob(j.id).message === 'The jobs office is shut — Harold opens it after ACT I · CHAPTER 5, THE PORT.', 'and a job taken anyway is told so by number');
   }
 
-  ok(/const GAME_VERSION = '0\.315';/.test(G), 'version 0.315');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.315), 'version 0.315');
+})();
+
+section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działaj dalej"): ACT IV — WANTED AND PIRATES, whole: 1 THE BOARD (a poster, a hunt, him met), 2 COLD SLABS (a carbonite bay, a man taken alive), 3 THE PENAL BLOCK (a convict signed in), 4 A CROOK\'S BARGAIN (his channel, answered), 5 HE GOT OUT (an escapee brought in), 6 THE WARLORD (Rakh in the carrier\'s chair, home in a bag); THE END OF ACT IV —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, BaseScreen, CargoGrid, UI, Ship, Commander, SectorMap } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const before4 = [...Story.CHAPTERS, ...Story.ACT2_CHAPTERS, ...Story.ACT3_CHAPTERS].map(c => c.id), a4 = Story.ACT4_CHAPTERS.map(c => c.id);
+  const upTo = (id) => [...before4, ...a4.slice(0, a4.indexOf(id))];
+  /* a new game with Acts I–III flown and paid: the captain in the mess */
+  const fresh = (done = upTo('a4c1')) => { Save.reset(); Save.load(); T._newGame(); Base.earn(5000); done.forEach(id => Story.complete(id)); Story.payAct(1); Story.payAct(2); Story.payAct(3); Save.getRaw().stats.bestSectors = 3; };
+  const go = (story, shipIndex = 0, cap = undefined) => quiet(() => Base.launch({ shipIndex, crewIds: Base.get().barracks.slice(0, 2).map(c => c.id),
+    commanderId: cap === undefined ? (Base.commanders()[0]?.id ?? null) : cap, mission: 'patrol', story, hold: new CargoGrid(12, 12) }));
+  const C = Object.fromEntries(a4.map(id => [id, Story.chapterById(id)]));
+  const pid = (id) => Story.posterId(C[id]);
+  const story = BaseScreen._state;
+
+  /* ── THE ACT ── */
+  ok(Story.ACTS.length === 4 && Story.ACTS[3].roman === 'IV' && Story.ACTS[3].complete && Story.ACTS[3].of === 6 && a4.join() === 'a4c1,a4c2,a4c3,a4c4,a4c5,a4c6'
+     && Story.ACT4_CHAPTERS.every((c, i) => c.n === i + 1 && c.mission === 'patrol'), 'Act IV: six chapters, every one on the Border Patrol (the Courier Run carries no posters)');
+  ok(a4.map(id => C[id].giver).join() === 'marshal,marcus,harold,mei,harold,marshal', 'the marshal, Marcus, Harold, Mei, Harold, the marshal');
+  ok(C.a4c1.needsHunt && C.a4c1.needsMet && C.a4c2.moduleGift?.type === 'carbonite' && C.a4c2.needsModule === 'carbonite' && C.a4c2.needsTakenAlive
+     && C.a4c3.job?.kind === 'convict' && C.a4c3.job.port === 'prison' && C.a4c3.needsJob && C.a4c3.needsModule === 'carbonite'
+     && C.a4c4.parley && C.a4c4.needsCaptain && C.a4c4.needsParley && C.a4c5.poster?.escapes === 1 && C.a4c5.needsBroughtIn
+     && C.a4c6.poster?.boss && C.a4c6.page && Story.endsAct(C.a4c6) && !Story.endsAct(C.a4c5), 'what each asks — and THE WARLORD ends the act');
+  ok(['a4c1', 'a4c2', 'a4c4', 'a4c5', 'a4c6'].every(id => pid(id) === `ws_${id}`) && !Story.posterId(C.a4c3), 'a poster for each chapter with a man in it: one id each');
+  {
+    const P5 = Story.posterOf(C.a4c5), P6 = Story.posterOf(C.a4c6);
+    ok(P5.level === 5 + Save.ESCAPE_LEVEL_GAIN && P5.bounty === Math.round(Save.wantedBounty(5) * Save.ESCAPE_BOUNTY_RAISE) && P5.escapes === 1 && P5.mission === 'patrol' && P5.story === 'a4c5',
+       `HE GOT OUT's man priced by the board's own sums: level ${P5.level}, ${P5.bounty} CC`);
+    ok(P6.boss === true && P6.bounty === 800 && P6.name === 'Rakh' && Story.posterOf(C.a4c1).bounty === Save.wantedBounty(3), 'the warlord: 800 CC (his body 400); Jory Venn: the board\'s price for level 3');
+  }
+  ok(Object.values(C).every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })), 'every hint carries a picture');
+  {
+    const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    const R0 = sb.Renderer.drawSystemIcon;
+    let sys = 0;
+    sb.Renderer.drawSystemIcon = function () { sys++; return R0.apply(this, arguments); };
+    const fills = [];
+    const rec = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (k === 'fillRect' || k === 'fill') ? () => fills.push(o.fillStyle) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    let drawn;
+    try { drawn = ['poster', 'bag'].map(k => { fills.length = 0; const r = StoryView.drawHintIcon(rec, k, 20, 20, 14); return { r, f: [...fills] }; }); } finally { sb.Renderer.drawSystemIcon = R0; }
+    ok(drawn.every(d => d.r === true) && sys === 0 && drawn[0].f.includes('#a02018') && drawn[0].f.includes('#e8d8b0') && drawn[1].f.includes('#2a2e36'),
+       'the poster (paper, a red header) and the bag drawn as themselves — no module glyph in their place');
+  }
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
+  {
+    const H = (id) => C[id].hints.join(' ');
+    ok(/four posters at most/.test(H('a4c1')) && Save.WANTED_MAX === 4 && /Two hunts at once at most/.test(H('a4c1')) && Save.HUNT_MAX === 2, 'four posters, two hunts — save.js');
+    ok(/25 seconds later/.test(H('a4c2')) && Ship.ESCAPE_SECONDS === 25 && /two levels more/.test(H('a4c2')) && Save.ESCAPE_LEVEL_GAIN === 2 && /×1\.5/.test(H('a4c2')) && Save.ESCAPE_BOUNTY_RAISE === 1.5,
+       'the slab\'s 25 seconds, the escape\'s two levels and ×1.5 — ship.js, save.js');
+    ok(/one slab a level, one unit of power a slab/i.test(H('a4c2')) && /one slab per level, and one unit of power each/.test(sb.SYSTEM_DEFS.carbonite.description), 'a slab a level, a unit a slab — systems.js');
+    ok(/in the first sector of a two-sector contract, the second of three/.test(H('a4c3')) && SectorMap.prisonSector(2) === 1 && SectorMap.prisonSector(3) === 2 && SectorMap.secretSector(2) === 2,
+       'the block where the map puts it, the warden\'s secret in the next sector — map.js');
+    ok(/\+5 Ma'at/.test(H('a4c4')) && Commander.KARMA.CON_A_CROOK === 5 && /−10 Ma'at/.test(H('a4c5')) && Commander.KARMA.KILL_HELPLESS === -10, 'a crook conned +5, the helpless finished −10 — commander.js');
+    ok(/two places/.test(H('a4c5')) && /two places/.test(H('a4c6')) && sb.CARGO_ITEMS.body_bag.w * sb.CARGO_ITEMS.body_bag.h === 2, 'a body takes two places in the hold');
+  }
+  ok(Story.actRewardsLine(4) === '5000 CC · Helium Laser Rifle · Seal: WHITE FLAG', `what Act IV pays: ${Story.actRewardsLine(4)}`);
+
+  /* ── 1. THE BOARD ── */
+  {
+    quiet(() => { fresh(); BaseScreen.open(); });
+    ok(Story.next()?.id === 'a4c1' && !Save.wantedById(pid('a4c1')), 'after THE SERPENT: THE BOARD is next — his poster not up yet');
+    const n0 = Save.wanted().length;
+    const said = heard(() => BaseScreen._act('story', 'a4c1'));
+    const w = Save.wantedById(pid('a4c1')), who = Story.giverName('marshal');
+    ok(w && w.name === 'Jory Venn' && w.mission === 'patrol' && w.story === 'a4c1' && w.bounty === 140 && Save.wanted().length === Math.min(Save.WANTED_MAX, n0 + 1)
+       && said.includes(`${who}: “Jory Venn is on the WANTED board — 140 CC alive, on the Border Patrol.”`), `picked: ${who} pins him up („${said.find(m => /WANTED board/.test(m)) ?? ''}")`);
+    quiet(() => BaseScreen._act('story', 'a4c1'));
+    ok(Save.wanted().filter(x => x.id === pid('a4c1')).length === 1, 'picked again: one of him');
+    const r0 = go('a4c1');
+    ok(!r0.ok && r0.message === 'THE BOARD — take the bounty on Jory Venn first: ARCHIVE → WANTED, his poster, HUNT HIM.', `no hunt: refused („${r0.message}")`);
+    ok(quiet(() => BaseScreen._briefingChecks()).some(c => c.level === 'bad' && /HUNT HIM/.test(c.text)), 'the briefing says so before LAUNCH');
+    /* two hunts already: the refusal says how to make room */
+    const others = Save.wanted().filter(x => x.id !== pid('a4c1')).slice(0, 2);
+    while (others.length < 2) others.push(quiet(() => Save.addWanted(1)));
+    others.forEach(x => Save.huntWanted(x.id));
+    const r1 = go('a4c1');
+    ok(!r1.ok && /2 hunts already: give one up there\.$/.test(r1.message) && !Save.huntWanted(pid('a4c1')), `two hunts running: refused, and why („${r1.message}")`);
+    Save.dropHunt(others[0].id);
+    ok(Save.huntWanted(pid('a4c1')) && Save.isHunted(pid('a4c1')), 'one given up: HUNT HIM');
+    const res = go('a4c1');
+    ok(res.ok, 'his hunt taken: away');
+    quiet(() => T._startContract(res));
+    ok(Story.current()?.id === 'a4c1' && Story.storyPoster()?.id === pid('a4c1'), 'flying it: the chapter\'s man is the story poster');
+    ok(/You never met him/.test(Story.unmet(C.a4c1, Save.getRun()) ?? ''), 'not met: not closed');
+    /* the map seats him in every sector of the contract, on any seed — the hunted man before anyone else */
+    const seeds = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
+    const seated = seeds.filter(s => [1, 2].every(sec => quiet(() => new SectorMap(sec, s, 1, 2)).wantedNode()?.wantedId === pid('a4c1')));
+    ok(seated.length === seeds.length, `both sectors, every seed (${seated.length}/${seeds.length})`);
+    /* …even with another man hunted on the same contract: the chapter's comes first */
+    Save.hunts().filter(x => x.id !== pid('a4c1')).forEach(x => Save.dropHunt(x.id));
+    const rival = Save.pinStoryPoster({ id: 'wx_rival', name: 'Odo Brann', race: 'terra', level: 2, bounty: 120, escapes: 0, state: 'wanted', mission: 'patrol' });
+    Save.huntWanted(rival.id);
+    const seeds30 = Array.from({ length: 30 }, (_, i) => i + 1);
+    const firstAlways = seeds30.every(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode()?.wantedId === pid('a4c1'));
+    Save.updateRun({ story: null });
+    const rivalSome = seeds30.some(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode()?.wantedId === rival.id);
+    Save.updateRun({ story: 'a4c1' });
+    ok(firstAlways && rivalSome, 'another man hunted on the Border Patrol: the chapter\'s man still takes the seat — without the chapter, the rival gets it on some seeds');
+    Save.dropHunt(rival.id); Save.deliverWanted(rival.id, 0);
+    Save.updateRun({ story: null });
+    const loose = seeds.filter(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode());
+    ok(loose.length < seeds.length, `without the chapter: the board's ${SectorMap.WANTED_ON_MAP * 100}% a sector (${loose.length}/${seeds.length})`);
+    Save.updateRun({ story: 'a4c1', wantedTaken: [pid('a4c1')] });
+    ok(seeds.every(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode()?.wantedId !== pid('a4c1')), 'taken this run: seated nowhere');
+    Save.updateRun({ wantedTaken: [] });
+    /* meeting him: the poster's node, the fight's commander */
+    const node = T.sectorMap.nodes.find(n => n.type === 'combat' && !n.isBoss) ?? T.sectorMap.nodes[1];
+    T.sectorMap.currentId = node.id; node.wantedId = pid('a4c1');
+    const cap = quiet(() => T._seatWantedPirate(Commander.rollEnemy(1, {}), 1));
+    ok(cap.wantedId === pid('a4c1') && cap.name === 'Jory Venn' && Save.getRun().wantedMet === 1 && Save.wantedById(pid('a4c1')).state === 'sighted', 'met: his name in the chair, the board marks him sighted, counted');
+    ok(Story.unmet(C.a4c1, Save.getRun()) === null, 'closed');
+  }
+  /* no toll on his node: the same roll that brings a toll collector elsewhere brings him */
+  {
+    /* one jump from the start of a fresh contract, at a combat node — with a poster on it or none, on the same roll */
+    const arrive = (poster) => {
+      quiet(() => { fresh(); Base.fillShipTanks(0, 'he2'); Base.fillShipTanks(0, 'air'); });
+      const res = go(null, 0, null);
+      quiet(() => T._startContract(res));
+      const m = T.sectorMap;
+      if (m.awaitingStartPick && m.startNodes.length) quiet(() => T._travelTo(m.startNodes[0].id));
+      const n = m.nodes.find(x => !x.locked && !x.visited && x.type !== 'store' && !x.isBoss && !x.isExit);
+      const w = poster ? (quiet(() => Save.addWanted(1)) ?? Save.wanted()[0]) : null;
+      if (n) { n.type = 'combat'; n.event = null; n.wantedId = w?.id ?? null; }
+      quiet(() => { T.STATE = 'map'; withRandom(0.3, () => T._travelTo(n.id)); });
+      const out = { state: T.STATE, title: T.event?.title ?? '', foe: Commander.enemy?.()?.wantedId ?? null, w: w?.id ?? null, at: m.currentId === n?.id };
+      quiet(() => { sb.CombatManager.end?.(); T.event = null; T.STATE = 'map'; });
+      return out;
+    };
+    const a = arrive(false), b = arrive(true);
+    ok(a.at && a.state === 'event' && /Hailing/.test(a.title), `an ordinary combat node, the roll under 45%: the toll („${a.title}")`);
+    ok(b.at && b.state === 'combat' && b.foe === b.w, `his node, the same roll: the fight — and him in it (${b.state})`);
+  }
+
+  /* ── 2. COLD SLABS ── */
+  {
+    quiet(() => { fresh(upTo('a4c2')); BaseScreen.open(); });
+    ok(!Base.shipHas(0, 'carbonite') && Base.canFitModule(0, 'carbonite'), 'the scout: no carbonite, a compartment free');
+    const said = heard(() => BaseScreen._act('story', 'a4c2'));
+    ok(Base.shipHas(0, 'carbonite') && Save.wantedById(pid('a4c2'))?.name === 'Mags Orlo' && said.some(m => /^Marcus: “Carbonite fitted — on the house\.”/.test(m)),
+       'picked: Marcus fits a carbonite bay, and Mags Orlo goes up on the board');
+    const h = quiet(() => Base.giftHull('hauler'));
+    const r0 = go('a4c2', h.index);
+    ok(!r0.ok && /^COLD SLABS flies a hull with carbonite — pick her in the HANGAR\.$/.test(r0.message), `a hull without a bay: refused („${r0.message}")`);
+    const res = go('a4c2', 0);
+    ok(res.ok, 'the scout with it: away — no hunt asked');
+    quiet(() => T._startContract(res));
+    const ship = T.playerShip;
+    powerModule(ship, 'carbonite', 1); ship.update(0.05);
+    ok(ship.freeCells() === 1, `one slab, powered: one free cell (${ship.freeCells()})`);
+    /* an ordinary commander in irons is no man off the board */
+    Commander.setEnemy(Commander.rollEnemy(1, {}));
+    quiet(() => T._lockUpCommander());
+    ok(!(Save.getRun().wantedCaught > 0) && /Nobody off the board in your slabs/.test(Story.unmet(C.a4c2, Save.getRun()) ?? ''), 'a nameless captain taken: not counted, not closed');
+    ship.prisoners = [];
+    const cap = Commander.rollEnemy(1, {}); cap.name = 'Mags Orlo'; cap.wantedId = pid('a4c2'); cap.bounty = 160;
+    Commander.setEnemy(cap);
+    const said2 = heard(() => T._lockUpCommander());
+    ok(ship.prisoners.some(p => p.wantedId === pid('a4c2') && p.bounty === 160) && Save.getRun().wantedCaught === 1 && Save.getRun().wantedTaken.includes(pid('a4c2'))
+       && said2.some(m => /Mags Orlo is in a cell/.test(m)), 'Mags Orlo in a slab: counted — and seated nowhere else this run');
+    ok(Story.unmet(C.a4c2, Save.getRun()) === null, 'closed');
+  }
+
+  /* ── 3. THE PENAL BLOCK ── */
+  {
+    quiet(() => { fresh(upTo('a4c3')); BaseScreen.open(); BaseScreen._act('story', 'a4c3'); });
+    ok(Base.shipHas(0, 'carbonite') && Story.gifted('a4c3'), 'picked: a bay fitted if no hull has one');
+    /* a DISPATCH convict on the one slab: no room for the court's man */
+    Base.get().jobs = [{ id: 'jx', kind: 'convict', client: 'Tycho Circuit Court', convicts: [{ name: 'Lio Varga', race: 'terra' }], crates: 0, port: 'prison', sector: 2, pay: 100, deposit: 0, fine: 0, taken: true }];
+    const r0 = go('a4c3');
+    ok(!r0.ok && /^THE PENAL BLOCK carries 1 convict and this hull has 0 carbonite slabs free — pick one with a bay in the HANGAR, or drop a convict job at DISPATCH\.$/.test(r0.message), `the slab taken by a DISPATCH job: refused („${r0.message}")`);
+    Base.get().jobs = [];
+    const res = go('a4c3');
+    const sj = (res.jobs ?? []).find(j => j.story === 'a4c3');
+    ok(res.ok && sj && sj.kind === 'convict' && sj.port === 'prison' && sj.sector === 1 && sj.convicts?.[0]?.name === 'Dag Morrow' && sj.pay === 140 && !sj.crates,
+       'away: the court\'s job aboard — Dag Morrow, for the Penal Block of sector 1');
+    quiet(() => T._startContract(res));
+    const ship = T.playerShip;
+    ok(ship.prisoners.some(p => p.name === 'Dag Morrow' && p.jobId === sj.id), 'he is in the slab from the start');
+    ok(/He was never signed in at the Penal Block/.test(Story.unmet(C.a4c3, Save.getRun()) ?? ''), 'not signed in: not closed');
+    const p = ship.prisoners.find(x => x.name === 'Dag Morrow');
+    const r = quiet(() => Base.handOver(ship, p.id, 1));
+    ok(r.ok && r.pay === 140 && (Save.getRun().jobs ?? []).find(j => j.story === 'a4c3')?.state === 'delivered', `signed in at the intake: ${r.message}`);
+    ok(Story.unmet(C.a4c3, Save.getRun()) === null, 'closed');
+  }
+
+  /* ── 4. A CROOK'S BARGAIN ── */
+  {
+    quiet(() => { fresh(upTo('a4c4')); BaseScreen.open(); BaseScreen._act('story', 'a4c4'); });
+    const w = Save.wantedById(pid('a4c4'));
+    ok(w?.name === 'Cass Dorrin', 'picked: Cass Dorrin on the board');
+    const r0 = go('a4c4', 0, null);
+    ok(!r0.ok && /A CROOK'S BARGAIN flies with a captain in the chair/.test(r0.message), `no captain: refused („${r0.message}")`);
+    const res = go('a4c4');
+    ok(res.ok, 'the captain in the chair: away');
+    quiet(() => T._startContract(res));
+    const node = T.sectorMap.nodes.find(n => n.type === 'combat' && !n.isBoss) ?? T.sectorMap.nodes[1];
+    T.sectorMap.currentId = node.id; node.wantedId = w.id;
+    ok(/Nobody opened a channel/.test(Story.unmet(C.a4c4, Save.getRun()) ?? ''), 'no channel yet: not closed');
+    ok(!Commander.pirateWillDeal() && T._parleyRefusal() === null, 'a captain the ports do not charge extra — and in this contract he talks anyway');
+    ok(quiet(() => T._maybeParley('normal')) === true && T.event?.title === 'Cass Dorrin opens a channel' && T.event.choices.length === 3 && Save.getRun().parleys === 1,
+       'his channel opens: trade, refuse, or accept and strike — counted');
+    ok(Story.unmet(C.a4c4, Save.getRun()) === null, 'closed');
+    Save.updateRun({ story: null });
+    ok(T._parleyRefusal() === 'your name is too clean for him', 'outside the chapter: a clean name gets no channel');
+    T.event = null; T.STATE = 'map';
+  }
+
+  /* ── 5. HE GOT OUT ── */
+  {
+    quiet(() => { fresh(upTo('a4c5')); BaseScreen.open(); BaseScreen._act('story', 'a4c5'); });
+    const w = Save.wantedById(pid('a4c5'));
+    ok(w?.name === 'Hollis Krane' && w.escapes === 1 && w.level === 7 && w.bounty === 270, `picked: Hollis Krane, escaped once — level ${w?.level}, ${w?.bounty} CC`);
+    const res = go('a4c5');
+    quiet(() => T._startContract(res));
+    ok(/He is still out there/.test(Story.unmet(C.a4c5, Save.getRun()) ?? ''), 'not brought in: not closed');
+    const cap = Commander.rollEnemy(1, {}); cap.name = w.name; cap.wantedId = w.id; cap.bounty = w.bounty;
+    Commander.setEnemy(cap);
+    const hold = T.playerShip.cargo;
+    const free = hold.capacity - hold.usedCells();
+    const said = heard(() => T._bagCommander());
+    const bag = hold.items.find(it => it.defKey === 'body_bag' && it.meta?.wantedId === w.id);
+    ok(free >= 2 && bag && bag.meta.bounty === 135 && Save.getRun().wantedBagged === 1 && said.some(m => /Hollis Krane's body is in the hold/.test(m)), 'his body in the hold: half his price, counted');
+    ok(Story.unmet(C.a4c5, Save.getRun()) === null, 'closed — alive or in a bag');
+  }
+
+  /* ── 6. THE WARLORD: picked, flown to the carrier, beaten — and home with him; twice: the carrier down before the
+        fight's frame (the early check) and during it (the late one, with the chip) ── */
+  for (const late of [false, true]) {
+    const how = late ? 'sunk in the fight\'s frame' : 'sunk before it';
+    quiet(() => { fresh(upTo('a4c6')); Base.fillShipTanks(0, 'he2'); Base.fillShipTanks(0, 'air'); BaseScreen.open(); });
+    const said = heard(() => BaseScreen._act('story', 'a4c6'));
+    const w = Save.wantedById(pid('a4c6'));
+    ok(w?.boss && w.name === 'Rakh' && said.some(m => /Rakh is on the WANTED board — 400 CC for his body\. He is the carrier at the end of the Border Patrol\./.test(m)), 'picked: Rakh on the board — his body\'s price, and where he is');
+    const res = go('a4c6');
+    quiet(() => T._startContract(res));
+    ok([1, 2, 3, 5, 8].every(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode()?.wantedId !== w.id), 'never on a node of the map');
+    const m = T.sectorMap;
+    if (m.awaitingStartPick && m.startNodes.length) quiet(() => T._travelTo(m.startNodes[0].id));
+    const n = m.nodes.find(x => !x.locked && !x.visited);
+    n.type = 'boss'; n.event = null; n.wantedId = null;
+    const said2 = heard(() => { T.STATE = 'map'; T._travelTo(n.id); });
+    const lord = Commander.enemy();
+    ok(T.STATE === 'combat' && sb.BossManager.isActive && lord?.name === 'Rakh' && lord.wantedId === w.id && lord.bounty === 800 && lord.level >= 10 && T.enemyShip?.commander === lord
+       && Save.getRun().wantedMet >= 1 && said2.some(m => /^WANTED: Rakh himself is in the chair — the yard pays 400 CC for his body\.$/.test(m)), 'the carrier\'s chair: Rakh himself');
+    const st0 = Save.getRaw().stats.wantedIn ?? 0, cc0 = Save.getScrapBank();
+    const BM = sb.BossManager, real = BM.update;
+    let calls = 0;
+    if (late) BM.update = function (dt) { return ++calls === 1 ? null : real.call(this, dt); };
+    T.enemyShip.hull = 0;
+    let said3;
+    try { said3 = heard(() => T._updateCombat(0.016)); } finally { BM.update = real; }
+    ok(said3.some(m => /^Rakh's body is in the hold/.test(m)) && said3.some(m => /400 CC in bounties · 1 off the wanted list/.test(m)) && !Save.wantedById(w.id)
+       && (Save.getRaw().stats.wantedIn ?? 0) === st0 + 1 && Save.getScrapBank() >= cc0 + 400, `${how}: his body in the hold, and at the dock 400 CC — the poster down`);
+    ok(Story.isDone('a4c6') && Story.actPaid(4), `${how}: THE WARLORD closed — Act IV paid`);
+  }
+  {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+    ok(T._seatWarlord(null, 2) === null, 'no warlord on the board: the boss has nobody in the chair, as ever');
+    const cap1 = Commander.rollEnemy(2, { level: 8 }), n1 = cap1.name;
+    ok(T._seatWarlord(cap1, 2) === cap1 && cap1.name === n1 && !cap1.wantedId, '…and a commander passed in stays who he was');
+    quiet(() => { Save.pinStoryPoster(Story.posterOf(C.a4c6)); Save.startRun(); Save.updateRun({ mission: 'mothership' }); });
+    ok(T._seatWarlord(null, 3) === null, 'Rakh sits at the end of the Border Patrol — not in another contract\'s boss');
+  }
+
+  /* ── THE BOARD KEEPS FOUR — and a chapter's man ── */
+  {
+    quiet(() => fresh(upTo('a4c2')));
+    const B0 = Save.wanted();
+    while (Save.wanted().length < Save.WANTED_MAX) quiet(() => Save.addWanted(1));
+    const ws = Save.wanted();
+    Save.huntWanted(ws[0].id);
+    quiet(() => Save.pinStoryPoster(Story.posterOf(C.a4c2)));
+    const after = Save.wanted();
+    ok(after.length === Save.WANTED_MAX && after.some(x => x.id === pid('a4c2')) && after.some(x => x.id === ws[0].id) && !after.some(x => x.id === ws[1].id),
+       `a full board: the oldest not hunted comes down for him, the hunted one stays (${B0.length} → ${after.length})`);
+    Story.complete('a4c2');
+    quiet(() => Save.pinStoryPoster(Story.posterOf(C.a4c4)));
+    ok(Save.wanted().some(x => x.id === pid('a4c4')) && Save.wanted().length === Save.WANTED_MAX, 'a closed chapter\'s man is any other poster now');
+    /* a chapter still open keeps its man, oldest on the board or not */
+    quiet(() => { fresh(upTo('a4c2')); Save.getRaw().wanted = []; Save.pinStoryPoster(Story.posterOf(C.a4c2)); });
+    while (Save.wanted().length < Save.WANTED_MAX) quiet(() => Save.addWanted(1));
+    const first = Save.wanted()[1];
+    quiet(() => Save.pinStoryPoster(Story.posterOf(C.a4c4)));
+    ok(Save.wanted()[0].id === pid('a4c2') && Save.wanted().some(x => x.id === pid('a4c4')) && !Save.wanted().some(x => x.id === first.id), 'COLD SLABS still open: Mags Orlo stays up — the next oldest comes down');
+  }
+
+  /* ── BROUGHT IN: counted for THE END OF ACT IV ── */
+  {
+    quiet(() => fresh(upTo('a4c6')));
+    const st0 = { n: Save.getRaw().stats.wantedIn ?? 0, cc: Save.getRaw().stats.bountyCC ?? 0 };
+    const w = quiet(() => Save.addWanted(1));
+    Save.deliverWanted(w.id, 120);
+    ok(Save.getRaw().stats.wantedIn === st0.n + 1 && Save.getRaw().stats.bountyCC === st0.cc + 120, 'a man handed in: counted, and his price');
+    ok(Save.deliverWanted(w.id, 120) === 0 && Save.getRaw().stats.wantedIn === st0.n + 1, 'the same man twice: nothing');
+  }
+
+  /* ── THE END OF ACT IV ── */
+  {
+    quiet(() => { fresh(a4.slice(0, 5).concat(before4)); });
+    Save.getRaw().stats.wantedIn = 4; Save.getRaw().stats.bountyCC = 1270;
+    const cc0 = Save.getScrapBank();
+    const r = quiet(() => Base.launch({ shipIndex: 0, crewIds: Base.get().barracks.slice(0, 2).map(c => c.id), commanderId: Base.commanders()[0]?.id ?? null, mission: 'patrol', story: 'a4c6', hold: new CargoGrid(12, 12) }));
+    quiet(() => T._startContract(r));
+    const drop = sb.Lore.CHRONICLE_DROP.win;
+    sb.Lore.CHRONICLE_DROP.win = 0;
+    if (!Base.chronicleIds().length) quiet(() => Base.notePage(sb.Lore.PAGES[0].id, 't'));
+    const p0 = Base.chronicleIds().length;
+    const said = heard(() => T._homeAgain({ banked: 0 }));
+    sb.Lore.CHRONICLE_DROP.win = drop;
+    const shelf = (Base.warehouseGrid().items ?? []).map(i => i.defKey);
+    ok(Story.isDone('a4c6') && Story.actDone(4) && Story.actPaid(4) && said.some(m => /^ACT IV · COMPLETE — the act pays: 5000 CC/.test(m)), 'closed: ACT IV · COMPLETE, paid');
+    ok(Save.getScrapBank() >= cc0 + 5000 && shelf.includes('arm_laser_rifle_helium') && shelf.includes('record_white_flag') && Base.chronicleIds().length === p0 + 1, '5000 CC, a Helium Laser Rifle, Seal: WHITE FLAG — and a page');
+    const info = BaseScreen._actEndInfo(C.a4c6, Story.giverName('marshal'), null);
+    ok(info.roman === 'IV' && info.title === 'THE WARLORD' && info.rows[0].join() === 'CHAPTERS,6 of 6' && info.rows.some(r => r.join() === 'BROUGHT IN,4 off the WANTED board') && info.rows.some(r => r.join() === 'BOUNTIES,1270 CC')
+       && /^ACT V — being written/.test(info.after) && /the rifle and the seal on the shelf/.test(info.inBase), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT V being written`);
+    const texts = [];
+    const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)), drawImage: () => {},
+      createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    quiet(() => StoryView.drawActEnd(ctx, info, 14, 1280, 720));
+    ok(texts.join('').replace(/\s/g, '').includes('THEENDOFACTIV') && texts.includes('THE WARLORD') && texts.includes('Helium Laser Rifle'), 'THE END OF ACT IV, drawn');
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
+    const c0 = initRenderer(sb);
+    const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
+    ok(board.includes('ACT IV · COMPLETE') && board.includes('ACT V — being written'), 'the board after it: ACT IV · COMPLETE, ACT V being written');
+  }
+
+  /* ── THE WARLORD'S FILE AND POSTER ── */
+  {
+    quiet(() => { fresh(upTo('a4c6')); BaseScreen.open(); BaseScreen._act('story', 'a4c6'); });
+    const i = Save.wanted().findIndex(x => x.boss);
+    quiet(() => { BaseScreen._act('tab', 'WANTED'); BaseScreen._act('poster', i); });
+    const c1 = initRenderer(sb);
+    const tx = captureText(c1, () => quiet(() => BaseScreen.draw(c1))).map(o => o.t);
+    ok(tx.includes('400 CC for the body') && tx.includes('a warlord never strikes') && tx.some(t => /^the carrier at the end of the Border Patrol/.test(t)) && tx.includes('400 CC · DEAD') && !tx.includes('800 CC alive') && tx.includes('ALIVE · never') && !tx.includes('ALIVE · ×1'),
+       'his file and his poster: the body\'s price, never alive, the carrier at the end of the lane');
+  }
+
+  ok(/const GAME_VERSION = '0\.316';/.test(G), 'version 0.316');
 })();
 
 section('27. Engine boots and runs a frame');

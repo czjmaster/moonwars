@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.315';
+const GAME_VERSION = '0.316';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1915,6 +1915,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   /* WHAT THE CHAIR DID THIS RUN (update314): Act III's chapters close on it (Story.unmet) */
   function _runCount(key) { try { const r = Save.getRun?.(); if (r) Save.updateRun({ [key]: (r[key] ?? 0) + 1 }); } catch (e) { /* no run */ } }
+  /** A man off the board taken this run — into a slab or a bag (update316): the map seats him no more (map.js `_seatWanted`). */
+  function _runTaken(id) { try { const r = Save.getRun?.(); if (r && id) Save.updateRun({ wantedTaken: [...new Set([...(r.wantedTaken ?? []), id])] }); } catch (e) { /* no run */ } }
   function _payOrder(key) {
     if (!_commander) return true;                             // the crew's own word is free (update310)
     const paid = (typeof Commander !== 'undefined') ? Commander.giveOrder(key, _commander) : true;
@@ -4254,6 +4256,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       id: cap.id, name: cap.name, bounty: _commanderBounty(cap),
       wantedId: cap.wantedId ?? null,
     });
+    /* a man off the board in a slab: counted (update316, Act IV's COLD SLABS — Story.unmet `needsTakenAlive`) */
+    if (ok && cap.wantedId) { _runCount('wantedCaught'); _runTaken(cap.wantedId); }
     UI.notify(ok
       ? `${cap.name} is in a cell. Keep the carbonite bay powered.`
       : `No free cell — ${cap.name} walks.`, ok ? 'good' : 'warn');
@@ -4282,6 +4286,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const ok = !!hold.add('body_bag',
       { name: cap.name, bounty: Math.round(_commanderBounty(cap) / 2),
         wantedId: cap.wantedId ?? null });
+    /* …or his body in the hold (update316, Act IV's HE GOT OUT — `needsBroughtIn`) */
+    if (ok && cap.wantedId) { _runCount('wantedBagged'); _runTaken(cap.wantedId); }
     UI.notify(ok
       ? `${cap.name}'s body is in the hold — two cells, and the yard pays for it.`
       : `No room in the hold for ${cap.name}'s body. It stays out there.`,
@@ -4332,10 +4338,32 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     cap.wantedId = w.id;
     cap.bounty   = w.bounty;
     Save.markSighted(w.id);
+    _runCount('wantedMet');                                // Act IV's THE BOARD (update316)
     UI.notify((w.escapes > 0
       ? `WANTED: ${w.name} — and he has slipped a brig before. `
         + `Better ship, better crew, ${w.bounty} CC.`
       : `WANTED: ${w.name} — the yard pays ${w.bounty} CC for him alive.`), 'alert');
+    return cap;
+  }
+
+  /* THE WARLORD IN THE CHAIR (update316, Act IV's THE WARLORD): a `boss` poster on this contract is the boss's commander —
+     his name, his house, his price — and never a node (map.js `_seatWanted`). Seated as the boss node opens (the boss has
+     no commander of its own); no poster, nobody (null). A boss never strikes: he comes home in a bag, on the boss's
+     defeat (`_bagWantedCommander`). */
+  function _seatWarlord(cap, sector) {
+    if (typeof Save === 'undefined' || !Save.wanted || typeof Commander === 'undefined') return cap;
+    const mission = Save.getRun?.()?.mission ?? null;
+    const w = Save.wanted().find(x => x && x.boss && x.mission === mission);
+    if (!w) return cap;
+    if ((!cap || w.level > (cap.level ?? 1)) && Commander.rollEnemy) cap = Commander.rollEnemy(sector, { level: w.level, race: w.race });
+    if (!cap) return cap;
+    cap.name     = w.name;
+    cap.race     = w.race || cap.race;
+    cap.wantedId = w.id;
+    cap.bounty   = w.bounty;
+    Save.markSighted(w.id);
+    _runCount('wantedMet');
+    UI.notify(`WANTED: ${w.name} himself is in the chair — the yard pays ${Math.round(w.bounty / 2)} CC for his body.`, 'alert');
     return cap;
   }
 
@@ -4749,7 +4777,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          collector must not speak over him. */
       if (_maybeParley(diff)) return;
       // Sometimes the hostiles would rather extort than fight
-      if (t === 'combat' && Math.random() < 0.45) _maybeNegotiate(diff, false);
+      /* …and never a toll on HIS node (update316): a wanted man does not ask, he is the fight */
+      if (t === 'combat' && Math.random() < 0.45 && !_wantedOnThisNode()) _maybeNegotiate(diff, false);
       else _startCombat(diff, false, { canSurprise: true });
     } else if (t === 'nebula') {
       // Nebula: sometimes an ambush (fought at −2 power for BOTH sides),
@@ -4814,6 +4843,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // Resume at the phase already reached — fleeing and coming back
       // does NOT reset Apophis to phase I.
       _enemyShip = BossManager.start(BossManager.phase, 850, 120);
+      /* THE WARLORD IN THE CHAIR (update316, Act IV): a boss off the board sits in this one's — the boss has nobody else */
+      const lord = _seatWarlord(null, Save.getRun()?.sector ?? 1);
+      if (lord && typeof Commander !== 'undefined') {
+        Commander.setEnemy(lord);
+        if (_enemyShip) { _enemyShip.commander = lord; Commander.reseatMaxHp?.(_enemyShip.crew); }
+      }
       _playerShip.resetShieldDebt();   // update97: our bubble as we brought it
       _playerShip.weapons.forEach(w => { if (w) { w.charge = 0; w.armed = false; w.targetRoom = null; w.queuedShot = false; } });
       _playerShip.markCombatStart();
@@ -4878,6 +4913,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         // update93b: whoever is still ON her goes down with her, as on
         // any other hull; those between the hulls come home.
         _recoverBoarders({ aboardLost: 'went down with the enemy ship' });
+        _bagWantedCommander();                  // a warlord off the board, into the hold first (update316)
         _finishContract();
         CombatManager.end();
         _enemyShip = null;
@@ -5295,6 +5331,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         return;
       }
       if (bres === 'defeated') {
+        /* THE WARLORD'S BODY (update316, Act IV): a boss off the board goes into the hold — before the hold is unpacked */
+        _bagWantedCommander();
         /* THE CHIP IS HANDED OVER BEFORE THE CONTRACT IS SETTLED —
            `_finishContract` flies her home and unpacks the hold, and a
            reward dropped after that has no hold to land in. */
@@ -10036,7 +10074,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!w) return 'not a poster';
     if (typeof Commander === 'undefined' || !Commander.pirateWillDeal) return 'no commander code';
     if (!Commander.active?.()) return 'nobody in the chair';
-    if (!Commander.pirateWillDeal()) return 'your name is too clean for him';
+    /* ACT IV'S A CROOK'S BARGAIN (update316, `parley`): in its contract he talks to any captain */
+    const sch = (typeof Story !== 'undefined') ? Story.current?.() : null;
+    const forced = !!(sch?.parley && !Story.isDone(sch.id));
+    if (!forced && !Commander.pirateWillDeal()) return 'your name is too clean for him';
     return null;
   }
 
@@ -10057,6 +10098,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const w = _wantedOnThisNode();
     const cap = Commander.active();
     const conned = Commander.KARMA?.CON_A_CROOK ?? 5;
+    _runCount('parleys');                                  // Act IV's A CROOK'S BARGAIN (update316)
     _event = {
       title: `${w.name} opens a channel`,
       speaker: { rec: w, name: w.name, role: 'WANTED', hostile: true },
