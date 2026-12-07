@@ -871,6 +871,10 @@ const Commander = (() => {
       ? Chips.tablets(c).filter(t => t.eff > 0).length : 0;
     const before = working(cap);
     cap.karma = Utils.clamp(from + delta, 0, 100);
+    /* the captain flying it moved: counted in the run (update314, Act III's MA'AT — Story.unmet `needsKarma`) */
+    if (cap.karma !== from && _active && (cap === _active || cap.id === _active.id)) {
+      try { const r = (typeof Save !== 'undefined') ? Save.getRun?.() : null; if (r) Save.updateRun({ karmaMoved: (r.karmaMoved ?? 0) + 1 }); } catch (e) { /* no run */ }
+    }
     /* THE SCALE COMES UP (update288): his Ma'at moved — the bar under the header shows which way and how far */
     if (typeof UI !== 'undefined' && UI.showMaat) UI.showMaat(from, cap.karma);
     const after = working(cap);

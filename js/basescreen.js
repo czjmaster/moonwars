@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); _storyItem(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -4135,7 +4135,7 @@ const BaseScreen = (() => {
     /* the chapter's crew (update312): three houses, two hands armed — said before LAUNCH refuses it */
     {
       const sch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
-      const why = (sch && !Story.isDone(sch.id)) ? Base.crewRefusal?.(sch, picked.map(c => c.id)) : null;
+      const why = (sch && !Story.isDone(sch.id)) ? Base.crewRefusal?.(sch, picked.map(c => c.id), _commanderId ?? null) : null;   // + the captain (update314)
       if (why) out.push({ level: 'bad', text: why });
     }
     const hurt = picked.filter(c => _crewHp(c).pct <= 0.3).length;
@@ -5343,6 +5343,13 @@ const BaseScreen = (() => {
       if (act.n === 1) {
         const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
         rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
+      } else if (act.n === 3) {
+        /* the captain's act (update314): who sits in the chair, and where their scale stands */
+        const cap = (Base.commanders?.() ?? []).slice().sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0];
+        if (cap) {
+          rows.push(['THE CAPTAIN', `${cap.name}, level ${cap.level}`]);
+          rows.push(['MA\'AT', `${Math.round(cap.karma ?? 50)} of 100`]);
+        }
       } else {
         rows.push(['THE CREW', `${Base.crew?.().length ?? 0} in the barracks`]);
         const hill = (typeof Save !== 'undefined' && Save.getGraveyard) ? Save.getGraveyard().filter(g => g && g.buried).length : 0;
@@ -5361,6 +5368,7 @@ const BaseScreen = (() => {
                      : `ACT ${Story.nextRoman ? Story.nextRoman(act.n) : 'II'} — being written. The DISPATCH board stays open: contracts, jobs, the wanted board.`;
     /* what is already at the base, said under the cards */
     const inBase = act.n === 1 ? 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.'
+                 : act.n === 3 ? 'In the base already: the CC in the bank, the tablet and the pistol on the shelf.'
                                : 'In the base already: the CC in the bank, the rifle and the medical supplies on the shelf.';
     return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards, after, roman: act.roman, n: act.n, title: ch.title, stone: act.n === 1, inBase };
   }
@@ -5384,6 +5392,27 @@ const BaseScreen = (() => {
     return r.crew;
   }
 
+  /* MARCUS'S TABLET (update314, Act III chapter 4 `tabletGift`): onto the shelf the first time the chapter is picked. */
+  function _storyTablet() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.tabletGift || Story.gifted?.(ch.id)) return null;
+    const r = Base.giftItem?.(ch.tabletGift.key);
+    if (!r?.ok) { if (r?.message) _say(r.message, false); return null; }
+    Story.noteGift(ch.id);
+    _syncStore?.();
+    _say(`Marcus: \u201CA ${ch.tabletGift.label ?? r.label} \u2014 on your shelf. KIT in the MESS puts it on the board.\u201D`, true);
+    return r.key;
+  }
+  /* A LEVEL FOR THE CAPTAIN (update314, Act III chapter 2 `levelGift`): the one in the chair, or the first at home. Once. */
+  function _storyLevel() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    if (!ch?.levelGift || Story.gifted?.(ch.id)) return null;
+    const r = Base.giftLevel?.(_commanderId);
+    if (!r?.ok) { if (r?.message) _say(r.message, false); return null; }
+    Story.noteGift(ch.id);
+    _say(`Marcus: \u201C${r.cap.name} is a level up \u2014 spend the point on THE CAPTAIN'S PATH before you leave (PATH on their card in the MESS).\u201D`, true);
+    return r.cap;
+  }
   /* MEI'S CASE (update313, Act II chapter 5 `itemGift`): onto the shelf the first time the chapter is picked. Once a save. */
   function _storyItem() {
     const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
@@ -6109,7 +6138,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _storyApprentice, _storySidearm, _storyItem, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
+    _storyCarrier, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

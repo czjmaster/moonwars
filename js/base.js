@@ -1101,6 +1101,21 @@ const Base = (() => {
      square on his sheet — into the barracks, free. The chapter gives him once (basescreen `_storyApprentice`). */
   /* THE PHOENIX INSPECTOR'S CRATE (update312, Act II chapter 4 STEEL IN EVERY HAND `sidearmGift`): a sidearm of that
      metal onto the warehouse shelf, free. Once a save (basescreen `_storySidearm`, Story.noteGift). */
+  /* MARCUS'S WORD AT THE DOCK (update314, Act III chapter 2 `levelGift`): the captain one level up — the XP to the next
+     level, through Commander.addXP like any. Returns { ok, cap, level } or why not. */
+  function giftLevel(capId) {
+    if (typeof Commander === 'undefined') return { ok: false, message: '' };
+    const cap = (get().commanders ?? []).find(c => c.id === capId) ?? (get().commanders ?? []).find(c => !c.away);
+    if (!cap) return { ok: false, message: 'Marcus: \u201CNobody in the mess to put a word in for.\u201D' };
+    if (cap.level >= Commander.MAX_LEVEL) return { ok: false, message: `${cap.name} is at the top already.` };
+    const need = Math.max(1, Commander.xpToNext(cap) - (cap.xp ?? 0));
+    const before = cap.level;
+    Commander.addXP(cap, need);
+    saveCommander?.(cap);
+    _commit();
+    return { ok: cap.level > before, cap, level: cap.level, message: `${cap.name} — level ${cap.level}.` };
+  }
+
   /* A CHAPTER'S CASE ON THE SHELF (update313, Act II chapter 5 BREAD AND BANDAGES `itemGift`): one cargo item, free. */
   function giftItem(key) {
     if (typeof CargoItem === 'undefined' || !CARGO_ITEMS[key]) return { ok: false, message: '' };
@@ -1934,9 +1949,21 @@ const Base = (() => {
     return null;
   }
 
-  /** Why a chapter will not fly with these men (update312): null when it will. */
-  function crewRefusal(ch, crewIds = []) {
+  /** Why a chapter will not fly with these men (update312) — and this captain (update314): null when it will. */
+  function crewRefusal(ch, crewIds = [], commanderId = undefined) {
     if (!ch) return null;
+    /* ACT III'S CHAIR (update314): a captain in it; with no point left to spend; who knows a special order; with a tablet on
+       the board. `commanderId` undefined = not asked (a caller about the crew only). */
+    if (commanderId !== undefined && (ch.needsCaptain || ch.needsNoPoints || ch.needsSpecial || ch.needsBoardTablet)) {
+      const cap = commanderId ? (get().commanders ?? []).find(c => c.id === commanderId && !c.away) : null;
+      if (!cap) return `${ch.title} flies with a captain in the chair — in LOADOUT, click one under STAYING HOME.`;
+      if (ch.needsNoPoints && typeof Commander !== 'undefined' && Commander.pointsOwed(cap) > 0)
+        return `${ch.title} — ${cap.name} has ${Commander.pointsOwed(cap)} point(s) to spend on THE CAPTAIN'S PATH first (PATH on their card in the MESS).`;
+      if (ch.needsSpecial && typeof Commander !== 'undefined' && !(Commander.ordersFor(cap) ?? []).length)
+        return `${ch.title} — ${cap.name} knows no special order yet: 6 points in a path on THE CAPTAIN'S PATH open one.`;
+      if (ch.needsBoardTablet && typeof Chips !== 'undefined' && !(Chips.tablets(cap) ?? []).length)
+        return `${ch.title} — no tablet on ${cap.name}'s board. In the MESS: KIT on their card, and drag it onto the board.`;
+    }
     const men = (crewIds ?? []).map(id => (get().barracks ?? []).find(x => x.id === id)).filter(c => c && !c.isPet);
     if (ch.houses > 0) {
       const houses = new Set(men.map(c => c.race).filter(r => typeof CORP_DEFS !== 'undefined' && CORP_DEFS[r] && !CORP_DEFS[r].pet));
@@ -1983,7 +2010,7 @@ const Base = (() => {
         return { ok: false, message: `CHAPTER ${ch.n} flies a carrier — pick her in the HANGAR.` };
       /* ACT II'S CHAPTERS WITH A CREW TO PICK (update312): who flies is the lesson — three houses (FOUR HOUSES), two hands
          armed (STEEL IN EVERY HAND). Read off the men picked, before anything has left the base. */
-      const why = (ch && !Story.isDone(ch.id)) ? crewRefusal(ch, crewIds) : null;
+      const why = (ch && !Story.isDone(ch.id)) ? crewRefusal(ch, crewIds, commanderId ?? null) : null;   // the captain too (update314)
       if (why) return { ok: false, message: why };
     }
 
@@ -2299,6 +2326,7 @@ const Base = (() => {
     giftApprentice,                                 // update311
     giftSidearm, crewRefusal,                       // update312
     giftItem,                                       // update313
+    giftLevel,                                      // update314
     get CHAIR_HELD() { return _chairHeld(); },      // update310 (a getter since update313: the act is Story's)
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,

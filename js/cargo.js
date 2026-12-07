@@ -1108,14 +1108,14 @@ function makeWreckGrid(sector = 1, opts = {}) {
      and `opts.tabletSector` says which one the tablet goes by. Salvage
      crates ask for none (`noTablet`) — the wreckage rolls once per hull,
      not once per crate (game.js `_spawnSalvage`). */
-  if (typeof Chips !== 'undefined' && !opts.noTablet
+  if (typeof Chips !== 'undefined' && !opts.noTablet && (typeof Story === 'undefined' || Story.on('tablets'))   // their chapter (update314)
       && Math.random() < Chips.DROP.wreck * (lean ? 0.5 : 1)) {
     g.add(Chips.rollDrop(opts.tabletSector ?? sector));
   }
   /* …AND A RECORD, RARELY (update184): a papyrus or a seal somebody
      never got to use. Same rule as the tablet: the wreck rolls, a
      salvage crate does not (the hull rolls once, game.js). */
-  if (typeof Chips !== 'undefined' && Chips.rollRecord && !opts.noTablet
+  if (typeof Chips !== 'undefined' && Chips.rollRecord && !opts.noTablet && (typeof Story === 'undefined' || Story.on('records'))
       && Math.random() < Chips.RECORD_DROP.wreck * (lean ? 0.5 : 1)) {
     g.add(Chips.rollRecord());
   }

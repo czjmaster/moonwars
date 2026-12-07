@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.313';
+const GAME_VERSION = '0.314';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1912,9 +1912,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (no) { UI.notify(no, 'warn'); return true; }
     return false;
   }
+  /* WHAT THE CHAIR DID THIS RUN (update314): Act III's chapters close on it (Story.unmet) */
+  function _runCount(key) { try { const r = Save.getRun?.(); if (r) Save.updateRun({ [key]: (r[key] ?? 0) + 1 }); } catch (e) { /* no run */ } }
   function _payOrder(key) {
     if (!_commander) return true;                             // the crew's own word is free (update310)
-    return (typeof Commander !== 'undefined') ? Commander.giveOrder(key, _commander) : true;
+    const paid = (typeof Commander !== 'undefined') ? Commander.giveOrder(key, _commander) : true;
+    if (paid) _runCount('orders');                            // THE CHAIR (update314)
+    return paid;
   }
 
   /**
@@ -3269,7 +3273,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     /* A TABLET, SOMETIMES (update99, jj 06.10) — once per hull, not once
        per crate, at the REAL sector's level (1 → I, 2 → I-II, 3 → III). */
-    if (typeof Chips !== 'undefined' && Math.random() < Chips.DROP.salvage) {
+    if (typeof Chips !== 'undefined' && (typeof Story === 'undefined' || Story.on('tablets')) && Math.random() < Chips.DROP.salvage) {   // their chapter (update314)
       const full = crates.filter(c => c.grid);
       const key = Chips.rollDrop(sector);
       const home = full.find(c => c.grid.add(key));
@@ -3281,7 +3285,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     /* A RECORD IN THE WRECKAGE, RARELY (update184) — once per hull, like
        the tablet; into a crate that holds something, or a new one. */
-    if (typeof Chips !== 'undefined' && Chips.rollRecord && Math.random() < Chips.RECORD_DROP.salvage) {
+    if (typeof Chips !== 'undefined' && Chips.rollRecord && (typeof Story === 'undefined' || Story.on('records')) && Math.random() < Chips.RECORD_DROP.salvage) {   // their chapter (update314)
       const key = Chips.rollRecord(Chips.recordsOwned(_commander));
       const home = crates.filter(c => c.grid).find(c => c.grid.add(key));
       if (!home) {
@@ -4627,6 +4631,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           const cap0 = (capLabel && paid?.includes(capLabel)) ? (Base.commanders?.() ?? []).find(c => c.starter) : null;
           /* a page of the Chronicle with the act's last chapter (update313, `page`) */
           if (ch.page) { try { _chroniclePage('win'); } catch (e) { /* */ } }
+          /* the papyrus and the seal of a new game, once records are theirs (update314: Act III's PAPYRI AND SEALS) */
+          try { Base.giveRecordGift?.(); } catch (e) { /* */ }
           if (cap0) UI.notify(`${cap0.name} waits in the MESS \u2014 your first captain. LOADOUT puts him in the chair; his path opens with T.`, 'good');
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
@@ -6513,6 +6519,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        Commander owns "may he", "what does it cost" and "what is it
        worth while it runs"; the ship half is above. */
     if (!Commander.giveOrder(key)) return false;
+    _runCount('specialOrders');                               // SPECIAL ORDERS (update314)
     UI.notify(said, 'good');
     Audio.sfx.uiClick?.();
     return true;
@@ -6762,6 +6769,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       return false;
     }
     Base.saveCommander?.(_commander);
+    _runCount('tabletsUsed');                                 // DESTINY TABLETS (update314)
     UI.notify(said, 'good');
     Audio.sfx.uiClick?.();
     return true;
@@ -10668,7 +10676,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _awardChip(opts, from) {
     if (typeof Chips === 'undefined' || !_playerShip?.cargo) return null;
-    if (typeof Story !== 'undefined' && !Story.on('records')) return null;      // his board's, with the captain (update310)
+    if (typeof Story !== 'undefined' && !Story.on('tablets')) return null;      // his board's, with the captain (update310); their chapter (update314)
     const sector = Save.getRun()?.sector ?? 1;
     const key = Chips.rollDrop(sector, { ...opts, maxLevel: opts.maxLevel ?? 4 });
     const it = _playerShip.cargo.add(key);

@@ -472,7 +472,10 @@ class Combat {
         this._ai !== AI_DEFS.boss && !(typeof Finish !== 'undefined' && Finish.busy()) &&
         this.enemyShip.hull <= this.enemyShip.hullMax * 0.3) {
       this._hullRolled = true;
-      if (this.noQuarter()) {
+      /* ACT III'S MA'AT (update314, `mercy`): in its contract they beg — once, whatever the odds or his name */
+      const storyMercy = typeof Story !== 'undefined' && !!Story.current?.()?.mercy && !(typeof Save !== 'undefined' && Save.getRun?.()?.storyMercy);
+      if (storyMercy) { Save.updateRun({ storyMercy: true }); this._raiseSurrender(); }
+      else if (this.noQuarter()) {
         /* NO QUARTER, AND HE IS TOLD WHY (update62). An offer that
            silently never comes is indistinguishable from a broken
            game, so the reason is said out loud, once, at the moment

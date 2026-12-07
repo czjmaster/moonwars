@@ -27,7 +27,8 @@ const Story = (() => {
     jobs: 'the jobs office in DISPATCH: crates, passengers, convicts',   // update299 — chapter 4
     boarding: 'going across to their hull, and their storm of ours',     // update300 — chapter 5
     long: 'contracts of two sectors and more',                           // update301 — chapter 6
-    records: 'the commander\'s board: tablets, papyri and seals',      // update301 — chapter 7; update310: they come with the captain
+    records: 'papyri and seals on the captain\'s board',               // update301 — chapter 7; update310: with the captain; update314: Act III ch. 6
+    tablets: 'the Destiny Tablets on the captain\'s board',             // update314 — Act III ch. 4
     carrier: 'a carrier of your own: her hangar, her fighter, her robot', // update301 — chapter 8
   };
 
@@ -181,30 +182,9 @@ const Story = (() => {
       done: 'That is not quartz. That is not anything I know. Put it on the shelf — and write it down. The end of the first part of this story.' },
   ];
 
-  /* WAITING FOR THE CAPTAIN'S ACT (update310, jj 7.12: „kapitan powinien być dopiero w akcie, kiedy jest o nim mowa, i gracz
-     powinien go dostać jako nagrodę w poprzednim akcie"). Papyri and seals live on the captain's board, so their chapter
-     went out of Act I with him — kept whole for the captain's act, off the board, counted nowhere, teaching nothing until it
-     is put back. Till then a new game finds no records and no tablets before its captain comes (`captainHeld`, `on`). */
-  const LATER = [
-    /* PAPYRI AND SEALS: Mei hands a seal over — OPEN HAND, on the commander's board when there is a cell for it,
-       else in the hold (game.js `_storyRecord`), its recipe heard. Till then a new game finds no records: no drop,
-       and no record or recipe at her café ('records'). The hints: chips.js RECORD_KINDS and finish.js. */
-    { id: 'ch7', n: 7, title: 'PAPYRI AND SEALS', giver: 'mei', mission: 'courier',
-      teaches: ['records'], off: [], record: 'open_hand',
-      line: 'What the dead wrote down. She kept one for you.',
-      brief: 'Papyri and seals — what the dead wrote down, and they wrote it to be used. A papyrus ends a fight in '
-           + 'fire; a seal ends it with their colours struck. I kept one for you: a seal, OPEN HAND. It is with your '
-           + 'commander now, and how to use it is in your Book. Which way you lean is your business. The scale keeps '
-           + 'count either way.',
-      hints: [
-        'RECORDS — a papyrus is Egypt\'s, an ECLIPSE: their ship goes up. A seal is Sumer\'s, a QUARTER: they strike their colours and hand over what they have.',
-        'THE RECIPE — every record has one, in the Book (B) → RECORDS. Nothing in a fight tells you; you have to remember.',
-        'FINISH — when their hull is down to its last points the screen says FINISH HER! Do what the recipe says and the record fires. It costs knowledge.',
-        'MA\'AT — a papyrus moves the scale down, a seal moves it up. The wall on the commander\'s board walks with it; a record on its far side goes dark.',
-        'THE BOARD — at home, in the MESS: KIT & SKILLS. Drag records and tablets from the shelf onto his board.',
-      ],
-      done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
-  ];
+  /* WAITING FOR THE CAPTAIN'S ACT (update310) — PAPYRI AND SEALS went out of Act I with the captain and waited here; since
+     update314 it is Act III's sixth chapter (ACT3_CHAPTERS). Nothing waits any more. */
+  const LATER = [];
 
   /* ACT II — THE CREW (update311, jj 7.12: „ok działaj" on the plan `claude/plan-akt2-zaloga-2026-12-07.md`). Nine chapters
      planned, written one or two at a time like Act I's; until the ninth exists the act is not over (`ACTS[1].complete`). Their
@@ -379,11 +359,145 @@ const Story = (() => {
       done: 'Sit them down in the mess and let them look at the chair a while. Then put them in it. The rest of this story is theirs as much as yours.' },
   ];
 
+  /* ACT III — THE CAPTAIN (update314, jj 7.12 06:31: „zrób całość od razu"; 6.12: „Akt III = kapitan: drzewko, rozkazy,
+     specjalności"; 7.12 02:32: „trzeba uczyć karmy, tabletów, pieczęci"). The captain comes with Act II's pay; this act
+     teaches what he is for, one thing a chapter: the chair and its knowledge, his path, his special orders, the tablets, Ma'at,
+     papyri and seals (Act I's old chapter 7, back where it belongs), and a long lane to end it. Most chapters fly with a
+     captain in the chair or not at all (`needsCaptain`, Base.crewRefusal). */
+  const ACT3_CHAPTERS = [
+    /* THE CHAIR: a captain in the chair, and an order given — paid in knowledge now (game.js `_payOrder` counts `orders`).
+       The hints: basescreen LOADOUT (STAYING HOME), commander.js ROUTINE costs and refillKnowledge (a port, home), renderer's
+       commander bar, the Book (B). */
+    { id: 'a3c1', n: 1, title: 'THE CHAIR', giver: 'harold', mission: 'courier',
+      teaches: [], off: [], needsCaptain: true, needsOrder: true,
+      line: 'Somebody sits in the chair now. Let them give the word.',
+      brief: 'Your crew flew on their own word long enough. Now somebody sits in the chair, and the crew waits for them: '
+           + 'every order out of that chair is paid for in knowledge, and the pool is only so deep. Put your captain in the '
+           + 'chair before you leave, and give the word out there — save their places, call them back, open the doors, '
+           + 'whatever the fight wants. Then bring them all home.',
+      hints: [
+        'THE CHAIR — in LOADOUT, click your captain under STAYING HOME to put them in the chair.',
+        'KNOWLEDGE — the pool every order is paid from: a routine order costs 1, BOARD 5. It fills again at a port and at home.',
+        'HIS BAR — top left in a fight: their face, the knowledge left, a flat button for every special order and tablet.',
+        'THE WORD — with a captain aboard the crew waits for the word: SAVE POS, RETURN, OPEN ALL, CLOSE ALL, BOARD, RECALL, RETREAT.',
+        'THE BOOK — B opens it: what they know, the tablets, the records and the Chronicle.',
+      ],
+      done: 'The crew listened. That is the whole of the chair — the rest is knowing what to say.' },
+    /* THE CAPTAIN'S PATH: Marcus's word with the dock — a level more for the captain when the chapter is picked (`levelGift`,
+       basescreen `_storyLevel`, Base.giftLevel); the contract flies with no point left unspent (`needsNoPoints`). The hints:
+       commander.js mirror (crew XP → his), TREE_PATHS (their blurbs), TREE_SPEC_AT 6/12, TREE_MAX_PATHS 2, TREE_MAX_SPECS 4,
+       knownSpecs (a crew 3/3 lit from day one). */
+    { id: 'a3c2', n: 2, title: 'THE CAPTAIN\'S PATH', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], needsCaptain: true, needsNoPoints: true, levelGift: true,
+      line: 'A level up for your captain. Spend it before you leave.',
+      brief: 'I put in a word at the dock for your captain, and the dock listened: they come back to you one level up. A level '
+           + 'is a point, and a point is a step on their path — four paths, and none of them is wrong, but a captain who '
+           + 'walks all four gets nowhere. Spend it before you leave. Then fly, and let the crew\'s work teach them the next one.',
+      hints: [
+        'LEVELS — every XP the crew earns, the captain earns too. Each level is a point to spend.',
+        'THE PATH — T on the map, or PATH on their card in the MESS: the points go there.',
+        'FOUR PATHS — LEADERSHIP the crew, INTELLIGENCE the helm, the drive and the tablets, ENDURANCE a ship that holds, MA\'AT knowledge.',
+        'SPECIALTIES — at 6 and 12 points in a path a big seal opens: a special order. Two paths at most, four specialties in all.',
+        'WHO THEY WERE — a skill they had at 3/3 in the crew is lit on their path from the first day.',
+      ],
+      done: 'A captain who knows where they are going. Most of them never decide — they just get older.' },
+    /* SPECIAL ORDERS: a captain who knows one (`needsSpecial`), and one given in a fight (`needsSpecialOrder`, game.js
+       `_giveOrder` counts `specialOrders`). The hints: commander.js COMMANDER_ORDERS (once a fight, its cost, what each does). */
+    { id: 'a3c3', n: 3, title: 'SPECIAL ORDERS', giver: 'harold', mission: 'courier',
+      teaches: [], off: [], needsCaptain: true, needsSpecial: true, needsSpecialOrder: true,
+      line: 'An order only a captain can give. Give it when it counts.',
+      brief: 'Any fool in the chair can say open the doors. A captain worth the chair has an order of their own — the one '
+           + 'thing they learned so well they can make a whole crew do it at once. It costs more than the routine ones, and '
+           + 'it comes once a fight. Wait for the moment it is worth it. Then give it.',
+      hints: [
+        'SPECIAL ORDERS — once a fight each, from the flat buttons on their bar. They cost more knowledge than a routine one.',
+        'EVASIVE PATTERN, FLANK SPEED — the helm and the drive: harder to hit for a while; the jump spools twice as fast.',
+        'FULL SALVO, BATTLE FURY — every gun charged at once; your people hit harder in a brawl.',
+        'DAMAGE CONTROL, HULL SEAL — the hit modules back a level; every breach closed.',
+        'FIRE SUPPRESSION, EMERGENCY BUBBLE — every fire out; the shield layers back up.',
+      ],
+      done: 'You waited for the moment, and it came. Most captains give it too early — once.' },
+    /* DESTINY TABLETS: Marcus's tablet out of the salvage, a Golden Ratio I on the shelf when the chapter is picked
+       (`tabletGift`, Base.giftItem); the contract flies with a tablet on the captain's board (`needsBoardTablet`) and closes
+       when one was used in a fight (`needsTabletUse`, game.js `_useTablet` counts `tabletsUsed`). Till then a new game finds
+       no tablet anywhere ('tablets'). The hints: chips.js (the board, the wall, the families, the quick bar, knowledge). */
+    { id: 'a3c4', n: 4, title: 'DESTINY TABLETS', giver: 'marcus', mission: 'courier',
+      teaches: ['tablets'], off: [], needsCaptain: true, needsBoardTablet: true, needsTabletUse: true,
+      tabletGift: { key: 'tablet_golden_ratio_1', label: 'Golden Ratio I' },
+      line: 'An old stone out of the salvage. Put it on the board and use it.',
+      brief: 'This came in with the salvage: a stone the size of my hand, with a spiral cut into it so fine I cannot see the '
+           + 'end of it. The old hands call them tablets. On a shelf it is a stone. On a captain\'s board it does something — '
+           + 'for a few seconds, for a price. I put it on your shelf. Set it on your captain\'s board, and use it when the '
+           + 'shots start coming.',
+      hints: [
+        'TABLETS — old stones with a power in them. On the captain\'s board they work; on the shelf they are stones.',
+        'THE BOARD — at home, in the MESS: KIT on their card. Drag a tablet off the shelf onto the board.',
+        'THE WALL — the board has a wall that walks with their Ma\'at: Sumerian tablets on one side, Egyptian on the other, neutral on either.',
+        'USE — in a fight, click the tablet on their bar. It costs knowledge.',
+        'GOLDEN RATIO — +5% evasion for 5 s at level I. Somebody has to be flying her.',
+      ],
+      done: 'The stone did what the old hands said it would. Do not ask me how. I fix engines.' },
+    /* MA'AT: their crew begs for mercy in the chapter's first fight at a third of their hull (`mercy`, combat.js — whatever the
+       odds), and the chapter closes when the captain's Ma'at moved (`needsKarma`, Commander.shift counts `karmaMoved`). The
+       hints: commander.js KARMA, chips.js (the wall), Commander.recruitInterest, CombatManager.noQuarter. */
+    { id: 'a3c5', n: 5, title: 'MA\'AT', giver: 'mei', mission: 'courier',
+      teaches: [], off: [], needsCaptain: true, mercy: true, needsKarma: true,
+      line: 'They will beg. What your captain does then is written down.',
+      brief: 'In Egypt they weighed a heart against a feather — Ma\'at, the order of things. Out there nobody weighs anything, '
+           + 'but everybody remembers. This run their crew will strike and beg you for their lives. Take what they offer and '
+           + 'let them go, or finish them. I will not tell you which. I will only tell you that your captain carries it home, '
+           + 'and the next crew you meet will have heard.',
+      hints: [
+        'THE SCALE — their Ma\'at, 0 to 100. Mercy and help move it up; killing the helpless, robbery, leaving people behind, down.',
+        'THE WALL — where the wall stands on their tablet board follows their Ma\'at: a tablet on its far side goes dark.',
+        'WHO SIGNS ON — hands at a bar care what your captain has done: a cruel name finds fewer.',
+        'NO QUARTER — sink far enough and nobody surrenders to you any more.',
+        'THEIR SURRENDER — this run they will beg. Take the tribute and let them go, or finish them.',
+      ],
+      done: 'The scale moved. It always does — the trick is knowing which way you want it to.' },
+    /* PAPYRI AND SEALS (update301 as Act I's chapter 7; out with the captain in update310; Act III's sixth since update314 —
+       the id stays `ch7`, so a save that flew it in Act I keeps it flown): Mei hands a seal over — OPEN HAND, on the
+       commander's board when there is a cell for it, else in the hold (game.js `_storyRecord`), its recipe heard. Till then
+       a new game finds no records: no drop, and no record or recipe at her café ('records'). The hints: chips.js
+       RECORD_KINDS and finish.js. */
+    { id: 'ch7', n: 6, title: 'PAPYRI AND SEALS', giver: 'mei', mission: 'courier',
+      teaches: ['records'], off: [], record: 'open_hand', needsCaptain: true,
+      line: 'What the dead wrote down. She kept one for you.',
+      brief: 'Papyri and seals — what the dead wrote down, and they wrote it to be used. A papyrus ends a fight in '
+           + 'fire; a seal ends it with their colours struck. I kept one for you: a seal, OPEN HAND. It is with your '
+           + 'captain now, and how to use it is in your Book. Which way you lean is your business. The scale keeps '
+           + 'count either way.',
+      hints: [
+        'RECORDS — a papyrus is Egypt\'s, an ECLIPSE: their ship goes up. A seal is Sumer\'s, a QUARTER: they strike their colours and hand over what they have.',
+        'THE RECIPE — every record has one, in the Book (B) → RECORDS. Nothing in a fight tells you; you have to remember.',
+        'FINISH — when their hull is down to its last points the screen says FINISH HER! Do what the recipe says and the record fires. It costs knowledge.',
+        'MA\'AT — a papyrus moves the scale down, a seal moves it up. The wall on the captain\'s board walks with it; a record on its far side goes dark.',
+        'THE BOARD — at home, in the MESS: KIT on their card. Drag records and tablets from the shelf onto the board.',
+      ],
+      done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
+    /* THE SERPENT — the end of Act III: Apophis (MISSIONS.mothership, three sectors), a page of the Chronicle (`page`),
+       and the act's pay. Apophis is Ma'at's old enemy, the serpent of chaos — the name is the game's own. */
+    { id: 'a3c7', n: 7, title: 'THE SERPENT', giver: 'harold', mission: 'mothership',
+      teaches: [], off: [], needsCaptain: true, page: true,
+      line: 'Three sectors, and Apophis at the end of them.',
+      brief: 'In old Egypt, Apophis was the serpent who tried to swallow the sun every night — chaos itself, the thing Ma\'at '
+           + 'holds back. Somebody gave that name to the biggest station a warlord ever bolted together, three sectors out. '
+           + 'The lanes past it have been closed for a year. Take your captain out there, give the orders, use what is on '
+           + 'their board — and bring the crew home.',
+      hints: [
+        'THREE SECTORS — the longest lane. Pack He2, food and medkits for all three.',
+        'APOPHIS — a station, not a ship: her parts fight on their own. Take her guns first.',
+        'THE CAPTAIN — the special order, the tablets, the knowledge: this is what they are for.',
+      ],
+      done: 'The serpent is scrap, and the lanes are open. Your captain will tell this one for the rest of their life.' },
+  ];
+
   /* THE ACTS (update311): which chapters are whose, and whether an act is written to its end. Act I is; its last chapter
      ends it (THE END OF ACT I, its pay). Act II is being written: its last chapter so far is not its end. */
   const ACTS = [
     { n: 1, roman: 'I',  chapters: CHAPTERS,      complete: true,  of: CHAPTERS.length },
     { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: true,  of: 9 },     // written to its end (update313)
+    { n: 3, roman: 'III', chapters: ACT3_CHAPTERS, complete: true, of: 7 },     // the captain's act (update314)
   ];
   /** Every chapter written, in the order they are flown. */
   const ALL = ACTS.flatMap(a => a.chapters);
@@ -413,6 +527,11 @@ const Story = (() => {
       if (!man || man.dead || man.alive === false) return 'You lost the one who was hurt. Mend them in time — HEAL, or the medbay — and fly it again.';
       if (man.maxHp > 0 && man.hp < man.maxHp * HEAL_MENDED) return `${man.name} is still hurt. HEAL them, or get them into a medbay, before you come home.`;
     }
+    /* update314: Act III's — an order given, a special order, a tablet used, the scale moved */
+    if (ch.needsOrder && !((run?.orders ?? 0) > 0)) return 'Nobody gave the word. Out there the chair is for giving orders — fly it again.';
+    if (ch.needsSpecialOrder && !((run?.specialOrders ?? 0) > 0)) return 'The special order was never given. Wait for the moment — then give it. Fly it again.';
+    if (ch.needsTabletUse && !((run?.tabletsUsed ?? 0) > 0)) return 'The tablet stayed a stone. Click it on the captain\'s bar in a fight — fly it again.';
+    if (ch.needsKarma && !((run?.karmaMoved ?? 0) > 0)) return 'The scale never moved. When they beg, answer them — fly it again.';
     if (ch.needsAllHome && (run?.deaths ?? 0) > 0) return 'Somebody did not come home. Old hands are the ones who do — fly it again.';
     if (ch.needsDeath && !((run?.deaths ?? 0) > 0)) return 'Everybody came home. Be glad of it — and fly it again when you are ready.';
     if (ch.needsHire && !((run?.hired ?? 0) > 0)) return 'Nobody new aboard. Every bar has somebody — sign one on, and fly it again.';
@@ -508,13 +627,20 @@ const Story = (() => {
     { kind: 'item', key: 'arm_laser_rifle_silver', label: 'Silver Laser Rifle', pic: { kind: 'item', key: 'arm_laser_rifle_silver', badge: 'SIDEARM' } },
     { kind: 'item', key: 'medkit', label: 'Medical Supplies',     pic: { kind: 'item', key: 'medkit', badge: 'MEDKIT' } },
   ];
+  /* WHAT ACT III PAYS (update314) */
+  const ACT3_REWARDS = [
+    { kind: 'cc',   value: 4000, label: '4000 CC',                pic: { kind: 'cc', badge: '+4000 CC' } },
+    { kind: 'item', key: 'tablet_absolute_zero_2', label: 'Absolute Zero II', pic: { kind: 'item', key: 'tablet_absolute_zero_2', badge: 'TABLET' } },
+    { kind: 'item', key: 'arm_plasma_pistol_gold', label: 'Gold Plasma Pistol', pic: { kind: 'item', key: 'arm_plasma_pistol_gold', badge: 'SIDEARM' } },
+  ];
   ACTS[0].rewards = ACT_REWARDS;
   ACTS[1].rewards = ACT2_REWARDS;
+  ACTS[2].rewards = ACT3_REWARDS;
   /** The act whose pay brings the captain — what the mess and the loadout say he comes with (update313). */
   function captainAct() { return ACTS.find(a => (a.rewards ?? []).some(r => r.kind === 'captain')) ?? ACTS[0]; }
   /* NOBODY IN THE CHAIR YET (update310): a new game's captain comes with the act's pay. A save from before (it had its
      starter captain at the start, `starterCaptain` true) and every older one: never held. */
-  const CAPTAIN_MECHS = ['records'];
+  const CAPTAIN_MECHS = ['records', 'tablets'];                 // + the tablets (update314)
   function captainHeld() {
     const s = _state();
     if (!s || !s.fresh || s.captain) return false;
@@ -583,6 +709,15 @@ const Story = (() => {
                              'THE ROSTER': 'crew', 'XP': 'squares', 'THE CHAIR': 'crew', 'COME HOME': 'crew',
                              'DOWN': 'medbay', 'BAG': 'crew', 'SEARCH': 'arm_laser_knife', 'THE HILL': 'crew',
                              'TWO SECTORS': 'engines', 'THE END OF THE LANE': 'weapons' });
+  /* …and Act III's (update314): a tablet, the scale, a scroll for the records (StoryView.drawHintIcon) */
+  Object.assign(HINT_ICON, { 'THE CHAIR': 'crew', 'KNOWLEDGE': 'squares', 'HIS BAR': 'crew', 'THE WORD': 'crew', 'THE BOOK': 'scroll',
+                             'LEVELS': 'squares', 'THE PATH': 'squares', 'FOUR PATHS': 'squares', 'SPECIALTIES': 'crew', 'WHO THEY WERE': 'crew',
+                             'SPECIAL ORDERS': 'crew', 'EVASIVE PATTERN, FLANK SPEED': 'piloting', 'FULL SALVO, BATTLE FURY': 'weapons',
+                             'DAMAGE CONTROL, HULL SEAL': 'autorepair', 'FIRE SUPPRESSION, EMERGENCY BUBBLE': 'shields',
+                             'TABLETS': 'tablet', 'THE BOARD': 'tablet', 'THE WALL': 'scale', 'USE': 'tablet', 'GOLDEN RATIO': 'tablet',
+                             'THE SCALE': 'scale', 'WHO SIGNS ON': 'crew', 'NO QUARTER': 'weapons', 'THEIR SURRENDER': 'cc',
+                             'RECORDS': 'scroll', 'THE RECIPE': 'scroll', 'FINISH': 'weapons', 'MA\'AT': 'scale',
+                             'THREE SECTORS': 'engines', 'APOPHIS': 'weapons', 'THE CAPTAIN': 'crew' });
   /* a hint about nothing with a picture (a port, the board) keeps its gold mark */
   function hintIcon(text) { const k = String(text ?? '').split(' — ')[0]; return HINT_ICON[k] ?? null; }
   /** Does this happen to the player now? (the three rules at the top) */
@@ -605,7 +740,8 @@ const Story = (() => {
            ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
            LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310
            ACT2_CHAPTERS, ACTS, ALL, actOf, kick, endsAct, progress, unmet, gifted, noteGift,     // update311
-           ACT2_REWARDS, CAPTAIN_LABEL, captainAct, nextRoman, HEAL_MENDED };                       // update313
+           ACT2_REWARDS, CAPTAIN_LABEL, captainAct, nextRoman, HEAL_MENDED,                         // update313
+           ACT3_CHAPTERS, ACT3_REWARDS };                                                           // update314
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

@@ -189,7 +189,8 @@ const StoryView = (() => {
    *  that runs in the ducts; food → a ration from the hold. Returns true when something was drawn. */
   const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1,   // + Act II's people (update311)
                            house_terra: 1, house_pegasus: 1, house_aquarius: 1, house_phoenix: 1, robot: 1,          // update312
-                           arm_laser_knife: 1, arm_plasma_pistol: 1, arm_laser_rifle: 1 };
+                           arm_laser_knife: 1, arm_plasma_pistol: 1, arm_laser_rifle: 1,
+                           tablet: 1, scale: 1, scroll: 1 };                                                   // update314
   /* THE ACT A CHAPTER IS OF (update311): Story's word for it, Act I where there is no Story */
   function _actRoman(ch) { return (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.roman ?? 'I') : 'I'; }
   function _kick(ch) { return (typeof Story !== 'undefined' && Story.kick) ? Story.kick(ch) : `ACT I · CHAPTER ${ch?.n ?? ''}`; }
@@ -233,6 +234,31 @@ const StoryView = (() => {
         const k = key.slice(4), w = s * 2.4, h = s * 1.3;
         ctx.imageSmoothingEnabled = false;
         CrewArms.icon(ctx, k, cx, cy, CrewArms.iconScale ? CrewArms.iconScale(k, w, h) : 2, { w, h }, 'metal');
+        return true;
+      }
+      /* ACT III'S (update314): a tablet with its spiral, the scale of Ma'at, a scroll for the records — drawn, not sprites */
+      if (key === 'tablet') {
+        const w = Math.round(s * 1.0), h = Math.round(s * 1.2), x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+        ctx.fillStyle = '#8a8070'; ctx.beginPath(); ctx.roundRect?.(x0, y0, w, h, 3); ctx.fill();
+        ctx.strokeStyle = '#d8c8a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect?.(x0 + 0.5, y0 + 0.5, w - 1, h - 1, 3); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath();
+        for (let i = 0; i <= 40; i++) { const a = i * 0.32, r = 0.4 + i * 0.11; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+        ctx.stroke();
+        return true;
+      }
+      if (key === 'scale') {
+        const r = s * 0.55;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.moveTo(cx - r, cy - r * 0.55); ctx.lineTo(cx + r, cy - r * 0.55);
+        ctx.moveTo(cx - r * 0.5, cy + r); ctx.lineTo(cx + r * 0.5, cy + r); ctx.stroke();
+        [-1, 1].forEach(sd => { ctx.beginPath(); ctx.arc(cx + sd * r, cy - r * 0.2, r * 0.32, 0, Math.PI); ctx.fill(); });
+        return true;
+      }
+      if (key === 'scroll') {
+        const w = Math.round(s * 1.2), h = Math.round(s * 0.9), x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+        ctx.fillStyle = '#e8d8a8'; ctx.fillRect(x0 + 2, y0, w - 4, h);
+        ctx.fillStyle = '#b89a5a'; ctx.fillRect(x0, y0 - 1, 3, h + 2); ctx.fillRect(x0 + w - 3, y0 - 1, 3, h + 2);
+        ctx.fillStyle = '#6a5430'; for (let i = 0; i < 3; i++) ctx.fillRect(x0 + 5, y0 + 2 + i * 3, w - 10, 1);
         return true;
       }
       if (key === 'cc') {
