@@ -1370,6 +1370,8 @@ class Combat {
         Save.updateRun({ missiles: run.missiles - weapon.def.missileUse });
       }
     }
+    /* a warhead fired from our launcher: counted in the run (update315, Act I's TWO KINDS OF GUN — Story.unmet `needsLauncher`) */
+    if (ammo || weapon.def.missileUse > 0) { try { const r = Save.getRun?.(); if (r) Save.updateRun({ launcherShots: (r.launcherShots ?? 0) + 1 }); } catch (e) { /* no run */ } }
 
     const enemy  = this.enemyShip;
     const target = targetRoom || Utils.pick(enemy.rooms);

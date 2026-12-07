@@ -175,11 +175,11 @@ function sectorsCleared() {
 }
 function missionRefusal(m, karma = null, story = null) {
   /* TWO SECTORS AND MORE WAIT FOR THEIR CHAPTER (update301, js/story.js 'long'): a new game flies one-sector
-     contracts until ACT I · CHAPTER 6 — except the chapter itself, on its own contract (`story`). */
+     contracts until ACT I · CHAPTER 7 (BORDER PATROL) — except the chapter itself, on its own contract (`story`). */
   if (m && (m.sectors ?? 1) > 1 && typeof Story !== 'undefined' && !Story.on('long')) {
     const ch = story ? Story.chapterById(story) : null;
     if (!(ch && ch.mission === m.id && ch.teaches?.includes('long') && !Story.isDone(ch.id)))
-      return 'Locked — two sectors and more come with ACT I · CHAPTER 6.';
+      return `Locked — two sectors and more come with ${Story.kick?.(Story.teacher('long')) ?? 'ACT I · CHAPTER 7'}.`;   // by its number (update315)
   }
   if (m && SECTOR_GATE.on && (m.sectors ?? 1) > sectorsCleared() + 1) {
     const need = (m.sectors ?? 1) - 1;
@@ -1315,6 +1315,46 @@ const Base = (() => {
       : new Ship(entry.key, true, 0, 0);
   }
 
+  /* ── A MODULE FOR A CHAPTER (update315, Act I's SHIELDS, TWO KINDS OF GUN, THE CLOAK) ──
+     Marcus fits it at the dock, free: into a free compartment of a hangar hull (Ship.addModule — the roof's socket too for an
+     artillery bay), with a launcher in it if asked. The hull's saved data is rewritten like a gun fitted. */
+  function shipHas(shipIndex, type) {
+    const entry = get().ships[shipIndex];
+    if (!entry) return false;
+    try { return !!_materialise(entry).getSystem(type); } catch (e) { return false; }
+  }
+  /** Could this hull take one? (a trial on a copy — nothing is saved) */
+  function canFitModule(shipIndex, type) {
+    const entry = get().ships[shipIndex];
+    if (!entry) return false;
+    try { const s = _materialise(entry); return !s.getSystem(type) && s.addModule(type); } catch (e) { return false; }
+  }
+  function fitModule(shipIndex, type, gun = null) {
+    const entry = get().ships[shipIndex];
+    if (!entry) return { ok: false, message: 'No such ship.' };
+    const ship = _materialise(entry);
+    const label = SYSTEM_DEFS[type]?.label ?? type;
+    if (ship.getSystem(type)) return { ok: true, already: true, message: `She has ${label} already.` };
+    if (!ship.addModule(type)) return { ok: false, message: `No free compartment on her for ${label}.` };
+    if (gun) {
+      const slot = ship.freeBayFor(gun);
+      if (slot >= 0) ship.installWeapon(gun, slot);
+    }
+    entry.data = ship.serialise();
+    _commit();
+    const gl = gun ? (getWeaponDef(gun)?.label ?? gun) : '';
+    return { ok: true, message: `${label} fitted${gun ? ` with ${/^[aeiou]/i.test(gl) ? 'an' : 'a'} ${gl}` : ''}.` };
+  }
+  /** A hull out of the scrapyard into a free berth, free (update315: Marcus's rebuilt hauler). Returns its index. */
+  function giftHull(key) {
+    const b = get(), def = SHIP_CATALOG[key];
+    if (!def) return { ok: false, message: 'No such hull.' };
+    if (b.ships.length >= shipSlots()) return { ok: false, message: `No free berth for a ${def.label} — free one in the HANGAR.` };
+    b.ships.push({ key, data: null });
+    _commit();
+    return { ok: true, index: b.ships.length - 1, message: `A ${def.label} in the hangar.` };
+  }
+
   /** Pull a gun off a hangar hull and put it back in the armoury. */
   function uninstallWeapon(shipIndex, slot) {
     const b = get();
@@ -1562,7 +1602,7 @@ const Base = (() => {
   function jobsOpen() { return typeof Story === 'undefined' || Story.on('jobs'); }
   function takeJob(id) {
     const b = get(), j = (b.jobs ?? []).find(x => x.id === id);
-    if (!jobsOpen()) return { ok: false, message: 'The jobs office is shut — Harold opens it after chapter 4, THE PORT.' };
+    if (!jobsOpen()) return { ok: false, message: `The jobs office is shut — Harold opens it after ${typeof Story !== 'undefined' ? (Story.kick?.(Story.teacher('jobs')) ?? 'ACT I · CHAPTER 5') : 'ACT I · CHAPTER 5'}, THE PORT.` };   // by its number (update315)
     if (!j || j.taken) return { ok: false, message: 'No such job on the board.' };
     if (b.jobs.filter(x => x.taken).length >= JOB_MAX) return { ok: false, message: `${JOB_MAX} jobs already — drop one first.` };
     /* a job deeper than the contracts open to you waits (update253, the sector gate) */
@@ -2008,6 +2048,9 @@ const Base = (() => {
       const ch = (story && typeof Story !== 'undefined') ? Story.chapterById(story) : null;
       if (ch?.needsCarrier && !Story.isDone(ch.id) && !(typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[entry.key]?.carrier))
         return { ok: false, message: `CHAPTER ${ch.n} flies a carrier — pick her in the HANGAR.` };
+      /* a hull with the module it teaches (update315, Act I's SHIELDS, TWO KINDS OF GUN, THE CLOAK) */
+      if (ch?.needsModule && !Story.isDone(ch.id) && !shipHas(shipIndex, ch.needsModule))
+        return { ok: false, message: `${ch.title} flies a hull with ${(SYSTEM_DEFS[ch.needsModule]?.label ?? ch.needsModule).toLowerCase()} — pick her in the HANGAR.` };
       /* ACT II'S CHAPTERS WITH A CREW TO PICK (update312): who flies is the lesson — three houses (FOUR HOUSES), two hands
          armed (STEEL IN EVERY HAND). Read off the men picked, before anything has left the base. */
       const why = (ch && !Story.isDone(ch.id)) ? crewRefusal(ch, crewIds, commanderId ?? null) : null;   // the captain too (update314)
@@ -2327,6 +2370,7 @@ const Base = (() => {
     giftSidearm, crewRefusal,                       // update312
     giftItem,                                       // update313
     giftLevel,                                      // update314
+    shipHas, canFitModule, fitModule, giftHull,     // update315
     get CHAIR_HELD() { return _chairHeld(); },      // update310 (a getter since update313: the act is Story's)
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,

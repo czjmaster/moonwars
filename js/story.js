@@ -94,10 +94,28 @@ const Story = (() => {
         'REPAIRS — a hit module loses its bars; a man inside repairs them one by one. Broken is not gone.',
       ],
       done: 'Scorched, holed and still breathing. That is the job.' },
+    /* SHIELDS (update315, jj 7.12 02:32: „brakuje nauki osłon, cloaka, 2 rodzajów modułów broni"; 08:21: this package).
+       Marcus fits a shield bay into a free compartment of the hull picked (`moduleGift`, basescreen `_storyModule`,
+       Base.fitModule) — the starter scout has exactly one; none free anywhere, the yard's rebuilt hauler in a free berth; the contract flies a hull with shields (`needsModule`) and
+       closes when the bubble stopped a shot (`needsShieldBlock`, ship.js receiveHit counts `shieldBlocks`). The hints:
+       systems.js shields (2 power a layer, recharge), Ship.piercesShields (missile, cannon, beam), the crew's shieldBonus. */
+    { id: 'a1sh', n: 4, title: 'SHIELDS', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], moduleGift: { type: 'shields', hull: 'hauler' }, needsModule: 'shields', needsShieldBlock: true,
+      line: 'A shield bay in her free compartment. Let it take a hit for you.',
+      brief: 'After the last run I could not sleep for the sound of that hull. So I fitted her a shield bay — Pegasus make the '
+           + 'generators, and they make them well. It throws a bubble round her: every layer stops one shot, then grows back. '
+           + 'Give it power, or it is a box of wires. And remember what it cannot stop.',
+      hints: [
+        'SHIELDS — each layer stops one shot, then grows back in a few seconds. A layer takes 2 power: click the pips on its bar.',
+        'WHAT GETS THROUGH — missiles, cannon shells and beams go straight through the bubble. Lasers and ion bolts do not.',
+        'A HAND AT THE CONSOLE — a hand at the shield console brings the layers back sooner.',
+        'SHD — the layers up now, beside EVD on her panel.',
+      ],
+      done: 'It took the hit so the hull did not have to. That is all a shield is for.' },
     /* update299 — THE PORT: Harold's sealed crate rides along (`job`, Base.launch) and goes to a trade port of the
        sector — the map always has one (update213); the chapter closes only when it was signed for (`needsJob`).
        Till then a new game's jobs office in DISPATCH is shut ('jobs'). */
-    { id: 'ch4', n: 4, title: 'THE PORT', giver: 'harold', mission: 'courier',
+    { id: 'ch4', n: 5, title: 'THE PORT', giver: 'harold', mission: 'courier',
       teaches: ['jobs'], off: [], needsJob: true,
       job: { client: 'Harold, Central Dome', crates: 1, port: 'general', pay: 60 },
       line: 'A sealed crate for the trade port. Nobody asks what is in it.',
@@ -116,7 +134,7 @@ const Story = (() => {
        (BOARD refused; a wreck can always be walked) and a refused surrender does not storm us. The hints are the
        game's: BOARD is an order (commander, knowledge), the void has no air but for Pegasus, RECALL, the mercy
        prisoners in the carbonite cells. */
-    { id: 'ch5', n: 5, title: 'BOARDING', giver: 'harold', mission: 'courier',
+    { id: 'ch5', n: 6, title: 'BOARDING', giver: 'harold', mission: 'courier',
       teaches: ['boarding'], off: [], boarders: true,
       line: 'Somebody always comes through a pressure door. Meet them.',
       brief: 'I dug regolith before I stood at this gate, and every miner knows one thing about a pressure door: '
@@ -136,7 +154,7 @@ const Story = (() => {
        carrier). Till then a new game flies one-sector contracts only ('long', base.js missionRefusal). The hints:
        the exit beacon, fuel for two, the posters and the bounty, their fighters (fighters.js: a gun and a click on
        one of her little modules). */
-    { id: 'ch6', n: 6, title: 'BORDER PATROL', giver: 'marshal', mission: 'patrol',
+    { id: 'ch6', n: 7, title: 'BORDER PATROL', giver: 'marshal', mission: 'patrol',
       teaches: ['long'], off: [],
       line: 'Two sectors, and a warlord\'s carrier at the end of them.',
       brief: 'Two sectors out, and at the end of the second a warlord called Rakh sits on a carrier and calls the lane '
@@ -152,7 +170,7 @@ const Story = (() => {
     /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
        (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
        Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
-    { id: 'ch8', n: 7, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
+    { id: 'ch8', n: 8, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
       teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
       line: 'Terra sends you a carrier. Fly her and bring her fighter home.',
       brief: 'Terra has a carrier for you — a Geb, out of their yard, with a fighter in her bay and a robot to launch '
@@ -165,11 +183,50 @@ const Story = (() => {
         'THE ROBOT — Terra\'s operator unit came with her. A robot needs no air: he can sit at the console through anything.',
       ],
       done: 'She came back, and so did her pilot. Terra says keep her. I say keep her fuelled.' },
+    /* TWO KINDS OF GUN (update315): the second kind — an artillery bay with a missile launcher, fitted into a hull that has
+       a free compartment and a free roof socket (after FIGHTERS, Terra's Geb has two compartments free — the starter scout
+       spent its one on SHIELDS), or into Marcus's rebuilt hauler in a free berth when none has
+       (`moduleGift` gun/ammo/hull); a rack of missiles packed for her. The contract flies a hull with an artillery bay
+       (`needsModule`) and closes when the launcher fired (`needsLauncher`, combat.js counts `launcherShots`). The hints:
+       systems.js artillery (the launcher bay), weaponAmmo and the racks, Ship.piercesShields, update308's loaded tubes. */
+    { id: 'a1ar', n: 9, title: 'TWO KINDS OF GUN', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], moduleGift: { type: 'artillery', gun: 'missile_basic', ammo: 'missile_rack', hull: 'hauler' },
+      needsModule: 'artillery', needsLauncher: true,
+      line: 'One gun eats power. The other eats warheads. Learn both.',
+      brief: 'There are two kinds of gun on this moon. The kind in your weapons module eats power: give it pips and it charges '
+           + 'for ever. The other kind lives in an artillery bay and eats warheads — every shot is a missile out of your hold, '
+           + 'and when the racks are empty it is a very expensive pipe. I fitted you one and packed a rack of missiles. '
+           + 'Missiles go straight through shields. Save them for the ships that have some.',
+      hints: [
+        'THE WEAPONS MODULE — lasers, ion and beams charge on its power, as long as it has pips. No ammunition.',
+        'ARTILLERY — missile launchers and torpedo tubes live only in an artillery bay. Every shot is a warhead out of the hold.',
+        'THE MAGAZINE — missiles ride in racks in the hold; pack them in LOADOUT. Torpedoes have racks of their own.',
+        'THROUGH THE BUBBLE — a missile goes straight through shields. Save them for a ship with layers up.',
+        'A LOADED TUBE — a launcher keeps its warhead through a power cut; a laser starts its charge again.',
+      ],
+      done: 'A pipe that eats money. Use it well and it pays for itself.' },
+    /* THE CLOAK (update315): the yard's confiscated cloak, fitted into a free compartment of the hull picked or of
+       another in the hangar — after TWO KINDS OF GUN the Geb has one left — or the yard's rebuilt hauler (`moduleGift`); the contract flies a hull with a cloak (`needsModule`) and closes when it was
+       engaged (`needsCloak`, game.js `_activateCloak` counts `cloaks`). The hints: systems.js cloaking (cloakLevels I 6 s /
+       22 s, II 10 s / 30 s), game.js KeyC and the power bar's icon, receiveHit (CLOAKED: every shot misses). */
+    { id: 'a1ck', n: 10, title: 'THE CLOAK', giver: 'marshal', mission: 'courier',
+      teaches: [], off: [], moduleGift: { type: 'cloaking', hull: 'hauler' }, needsModule: 'cloaking', needsCloak: true,
+      line: 'For a few seconds they cannot see you. Pick the seconds.',
+      brief: 'The yard took a cloak off a smuggler last month, and the marshal\'s office has no use for it. Your ship does. For '
+           + 'six seconds nothing they fire can find you — then it needs the better part of half a minute to come back. A '
+           + 'captain who cloaks at the first shot has nothing left for the big one. Wait for their heavy gun to charge. Then '
+           + 'vanish.',
+      hints: [
+        'THE CLOAK — C, or click its icon on the power bar: for 6 seconds every shot misses. Then 22 seconds to come back.',
+        'TIMING — watch their guns charge; cloak as the big one is about to fire.',
+        'ITS POWER — no power, no cloak. At level II it holds 10 seconds and needs 30 to come back.',
+      ],
+      done: 'Nobody hit you while you were not there. The marshal says keep it — and do not use it on the yard.' },
     /* PERFECT READINGS — the end of Act I: the exit beacon of her one sector is a field of dead hulls that all read
        perfect, and between them a clear stone (game.js `_storyFinale`, `finale`). Cut a piece loose — the first
        Unidentified Mineral (cargo.js, jj's art variant A) — or log it; either way a page for the Chronicle, and
        the contract ends. Plan pkt 11: the phenomenon, then the connection; the name stays unsaid. */
-    { id: 'ch9', n: 8, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
+    { id: 'ch9', n: 11, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
       teaches: [], off: [], finale: true,
       line: 'Wrecks that read perfect. Go and look. Bring something back.',
       brief: 'Out past the last beacon there are wrecks that read perfect. Full air, full power, not a scratch — on '
@@ -527,6 +584,10 @@ const Story = (() => {
       if (!man || man.dead || man.alive === false) return 'You lost the one who was hurt. Mend them in time — HEAL, or the medbay — and fly it again.';
       if (man.maxHp > 0 && man.hp < man.maxHp * HEAL_MENDED) return `${man.name} is still hurt. HEAL them, or get them into a medbay, before you come home.`;
     }
+    /* update315: Act I's modules — the bubble stopped a shot, the launcher fired, the cloak engaged */
+    if (ch.needsShieldBlock && !((run?.shieldBlocks ?? 0) > 0)) return 'The shields never stopped a thing. Give the bay power — and fly it again.';
+    if (ch.needsLauncher && !((run?.launcherShots ?? 0) > 0)) return 'The launcher never fired. Missiles in the hold, power in the bay — fly it again.';
+    if (ch.needsCloak && !((run?.cloaks ?? 0) > 0)) return 'You never cloaked. C, or its icon on the power bar — fly it again.';
     /* update314: Act III's — an order given, a special order, a tablet used, the scale moved */
     if (ch.needsOrder && !((run?.orders ?? 0) > 0)) return 'Nobody gave the word. Out there the chair is for giving orders — fly it again.';
     if (ch.needsSpecialOrder && !((run?.specialOrders ?? 0) > 0)) return 'The special order was never given. Wait for the moment — then give it. Fly it again.';
@@ -709,6 +770,11 @@ const Story = (() => {
                              'THE ROSTER': 'crew', 'XP': 'squares', 'THE CHAIR': 'crew', 'COME HOME': 'crew',
                              'DOWN': 'medbay', 'BAG': 'crew', 'SEARCH': 'arm_laser_knife', 'THE HILL': 'crew',
                              'TWO SECTORS': 'engines', 'THE END OF THE LANE': 'weapons' });
+  /* Act I's new three (update315): the modules' own icons */
+  Object.assign(HINT_ICON, { 'WHAT GETS THROUGH': 'shields', 'A HAND AT THE CONSOLE': 'shields', 'SHD': 'shields',
+                             'THE WEAPONS MODULE': 'weapons', 'ARTILLERY': 'artillery', 'THE MAGAZINE': 'artillery',
+                             'THROUGH THE BUBBLE': 'artillery', 'A LOADED TUBE': 'artillery',
+                             'THE CLOAK': 'cloaking', 'TIMING': 'cloaking', 'ITS POWER': 'cloaking' });
   /* …and Act III's (update314): a tablet, the scale, a scroll for the records (StoryView.drawHintIcon) */
   Object.assign(HINT_ICON, { 'THE CHAIR': 'crew', 'KNOWLEDGE': 'squares', 'HIS BAR': 'crew', 'THE WORD': 'crew', 'THE BOOK': 'scroll',
                              'LEVELS': 'squares', 'THE PATH': 'squares', 'FOUR PATHS': 'squares', 'SPECIALTIES': 'crew', 'WHO THEY WERE': 'crew',

@@ -5991,6 +5991,8 @@ class Ship {
       if (strip > 1) Particles.floatText(proj.x, proj.y - 6, `-${strip} SHIELD`, '#4db8ff', 11);
       this._shieldAlpha = 1;
       Camera.shake(4, 0.15);
+      /* ours stopped one: counted in the run (update315, Act I's SHIELDS — Story.unmet `needsShieldBlock`) */
+      if (this.isPlayer) { try { const r = Save.getRun?.(); if (r) Save.updateRun({ shieldBlocks: (r.shieldBlocks ?? 0) + 1 }); } catch (e) { /* no run */ } }
       return { absorbed: true, hullDamage: 0, shieldStripped: strip };
     }
 

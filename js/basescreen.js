@@ -650,7 +650,7 @@ const BaseScreen = (() => {
       case 'mission':  _mission = arg; _story = null; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyModule(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -846,6 +846,7 @@ const BaseScreen = (() => {
         _departEntry = Base.get().ships[_shipIdx] ?? null;
         _storyKitten();
         _storyCarrier();
+        _storyModule();                                  // update315
         const res = Base.launch({
           shipIndex: _shipIdx,
           crewIds: [..._picked],
@@ -3849,7 +3850,7 @@ const BaseScreen = (() => {
       ctx.strokeStyle = '#ffb84a66'; ctx.lineWidth = 1; ctx.strokeRect(A.x + 120.5, A.y + 150.5, A.w - 241, 169);
       T('THE JOBS OFFICE IS SHUT', A.x + A.w / 2, A.y + 200, '#ffb84a', 16, 'center', false, 'Orbitron');
       T('No captain off the street gets a job here. Deliver one for Harold first —', A.x + A.w / 2, A.y + 236, '#c8d8f0', 12, 'center');
-      T('ACT I \u00B7 CHAPTER 4 \u00B7 THE PORT, on the DISPATCH board.', A.x + A.w / 2, A.y + 256, '#c8d8f0', 12, 'center');
+      T(`${Story.kick?.(Story.teacher('jobs')) ?? 'ACT I \u00B7 CHAPTER 5'} \u00B7 THE PORT, on the DISPATCH board.`, A.x + A.w / 2, A.y + 256, '#c8d8f0', 12, 'center');   // by its number (update315)
       T('sealed crates, passengers and convicts for the ports of the moon', A.x + A.w / 2, A.y + 292, '#5f7893', 10, 'center');
       F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)');
       ctx.textAlign = 'left';
@@ -5392,6 +5393,47 @@ const BaseScreen = (() => {
     return r.crew;
   }
 
+  /* MARCUS FITS IT (update315, Act I's SHIELDS, TWO KINDS OF GUN and THE CLOAK, `moduleGift`): the hull picked when she has
+     the module already; else another in the hangar that has it; else — once a save (Story.noteGift) — fitted free into the
+     hull picked if she can take it, or into another that can, or into the yard's rebuilt hauler in a free berth. A launcher goes in with an artillery bay, and a rack of missiles into her hold. The hull with it is picked. */
+  function _storyModule() {
+    const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
+    const M = ch?.moduleGift;
+    if (!M || Story.isDone(ch.id) || !Base.shipHas) return null;
+    const ships = Base.get().ships ?? [];
+    const label = (SYSTEM_DEFS[M.type]?.label ?? M.type).toLowerCase();
+    const who = Story.giverName(ch.giver);
+    if (Base.shipHas(_shipIdx, M.type)) return 'picked';
+    let i = ships.findIndex((e, k) => Base.shipHas(k, M.type)), how = 'picked';
+    if (i < 0) {
+      if (Story.gifted?.(ch.id)) return null;          // given once, and gone since — the yard sells them
+      const at = Base.canFitModule(_shipIdx, M.type) ? _shipIdx : ships.findIndex((e, k) => Base.canFitModule(k, M.type));
+      if (at >= 0) {
+        const r = Base.fitModule(at, M.type, M.gun ?? null);
+        if (!r.ok) { _say(r.message, false); return null; }
+        i = at; how = 'fitted';
+        _say(`${who}: \u201C${r.message.replace(/\.$/, '')} \u2014 on the house.\u201D`, true);
+      } else if (M.hull) {
+        const h = Base.giftHull(M.hull);
+        if (!h.ok) { _say(`${who}: \u201C${h.message}\u201D`, false); return null; }
+        const r = Base.fitModule(h.index, M.type, M.gun ?? null);
+        if (!r.ok) { _say(r.message, false); return null; }
+        i = h.index; how = 'hull';
+        _say(`${who}: \u201CThe yard rebuilt a ${SHIP_CATALOG[M.hull]?.label ?? M.hull} out of the scrapyard \u2014 ${r.message.replace(/\.$/, '').toLowerCase()}. She is yours.\u201D`, true);
+      } else {
+        _say(`${who}: \u201CNot one of your hulls has a free compartment for ${label}. The yard sells bigger ones.\u201D`, false);
+        return null;
+      }
+      Story.noteGift(ch.id);
+    }
+    if (i !== _shipIdx) _act('ship', i);
+    /* the missiles with the launcher, the first time (update315) */
+    if (how !== 'picked' && M.ammo && typeof CargoGrid !== 'undefined') {
+      if (_hold && _hold.add(M.ammo)) _commitPack();
+      else Base.giftItem?.(M.ammo);
+    }
+    return how;
+  }
   /* MARCUS'S TABLET (update314, Act III chapter 4 `tabletGift`): onto the shelf the first time the chapter is picked. */
   function _storyTablet() {
     const ch = (_story && typeof Story !== 'undefined') ? Story.chapterById(_story) : null;
@@ -5911,7 +5953,7 @@ const BaseScreen = (() => {
    *  review: "She is fuelled" over two empty tanks and an empty cradle). */
   function _keeperLine(kp, b) {
     if (kp.tab === 'DISPATCH' && Base.jobsOpen && !Base.jobsOpen())               // the office shut (update299)
-      return 'Not yet. Carry one crate for Harold — chapter 4 — and the board is yours.';
+      return `Not yet. Carry one crate for Harold — ${Story.kick?.(Story.teacher('jobs')) ?? 'ACT I · CHAPTER 5'} — and the board is yours.`;   // by its number (update315)
     if (kp.tab !== 'HANGAR') return kp.line;
     if (!b.ships[_shipIdx]) return 'The cradle is empty. Pick a hull from the yard below.';
     const t = Base.shipTanks?.(_shipIdx);
@@ -5998,7 +6040,7 @@ const BaseScreen = (() => {
       mess:     { status: say(() => `${pl((b.commanders ?? []).length, 'commander')} · ${Base.promotable().length} ready for promotion`),
                   quote: say(() => { const m = Base.meiSaid?.(); return m?.text ? `Mei: \u201C${m.text}\u201D` : ''; }) },   // update294
       supply:   { status: say(() => `${pl(Base.warehouseGrid().items.length, 'stack')} on the shelf`) },
-      works:    { status: say(() => { if (Base.jobsOpen && !Base.jobsOpen()) return 'shut — opens after chapter 4, THE PORT';   // update299
+      works:    { status: say(() => { if (Base.jobsOpen && !Base.jobsOpen()) return `shut — opens after ${Story.kick?.(Story.teacher('jobs')) ?? 'ACT I · CHAPTER 5'}, THE PORT`;   // update299; by its number (update315)
                                       const js = Base.jobs?.() ?? []; return `${pl(js.length, 'offer')} · ${js.filter(j => j.taken).length} taken`; }) },
       wanted:   { status: say(() => `${pl((Save.wanted?.() ?? []).length, 'poster')} on the board`) },
       gate:     { status: say(() => `${gate}/${GATE_PARTS.length} kinds of parts in store · locked in this version`),
@@ -6138,7 +6180,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
-    _storyCarrier, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
+    _storyCarrier, _storyModule, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,
                      fuel: _fuel, missiles: _missiles, mission: _mission, story: _story,

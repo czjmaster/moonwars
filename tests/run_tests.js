@@ -51109,7 +51109,7 @@ section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): T
 
   /* THE CHAPTER */
   const ch4 = Story.chapterById('ch4');
-  ok(ch4 && ch4.n === 4 && ch4.giver === 'harold' && ch4.mission === 'courier' && ch4.needsJob && ch4.teaches.includes('jobs'), 'chapter 4, THE PORT, from Harold');
+  ok(ch4 && ch4.n === 5 && ch4.giver === 'harold' && ch4.mission === 'courier' && ch4.needsJob && ch4.teaches.includes('jobs'), 'chapter 4, THE PORT, from Harold');
   ok(ch4.job.port === 'general' && ch4.job.crates === 1 && ch4.job.pay > 0 && Story.teacher('jobs')?.id === 'ch4', 'his sealed crate for a trade port; the jobs office is his chapter\'s');
   ok(['PORTS', 'THE JOB', 'THE CRATER', 'THE STALLS'].every(k => ch4.hints.some(h => h.startsWith(k + ' —'))) && /SIGN ON/.test(ch4.hints.join(' ')) && /QUARTERMASTER/.test(ch4.hints.join(' ')), 'what is new: the port, the job, the bar, the stalls — by their names in the port');
   ok(/DISPATCH/.test(ch4.done) && !/Lunara|crystal|mineral|evacuat/i.test([ch4.brief, ch4.line, ch4.done, ...ch4.hints].join(' ')), 'its last word opens the jobs office; no spoiler');
@@ -51127,7 +51127,7 @@ section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): T
     Save.reset(); Save.load(); Base.earn(3000);
     ok(Base.jobsOpen() && Base.takeJob(Base.jobs()[0].id).ok, 'an older save: open as always');
   });
-  ok(/works:    \{ status: say\(\(\) => \{ if \(Base\.jobsOpen && !Base\.jobsOpen\(\)\) return 'shut — opens after chapter 4, THE PORT';/.test(read('js/basescreen.js')), 'the town\'s tip on the office says it too');
+  ok(/works:    \{ status: say\(\(\) => \{ if \(Base\.jobsOpen && !Base\.jobsOpen\(\)\) return `shut — opens after \$\{Story\.kick\?\.\(Story\.teacher\('jobs'\)\) \?\? 'ACT I · CHAPTER 5'\}, THE PORT`;/.test(read('js/basescreen.js')), 'the town\'s tip on the office says it too (by its number since update315)');
 
   /* HIS CRATE RIDES ALONG */
   quiet(() => {
@@ -51151,14 +51151,14 @@ section('488. update299 (jj 4.12 22:25 — „załadowane"; Act I, chapter 4): T
     quiet(() => { fresh(['ch1', 'ch2', 'ch3']); T._startContract(launch('ch4')); });
     const port = new Station(1, 777, { type: 'general' });
     let said = heard(() => T._homeAgain({ banked: 0 }));
-    ok(!Story.isDone('ch4') && said.some(m => /CHAPTER 4 · THE PORT — not yet\. Harold: “The crate never reached a trade port/.test(m)), 'won, but the crate never reached a port: not yet — Harold says so');
+    ok(!Story.isDone('ch4') && said.some(m => /CHAPTER 5 · THE PORT — not yet\. Harold: “The crate never reached a trade port/.test(m)), 'won, but the crate never reached a port: not yet — Harold says so');
     quiet(() => { fresh(['ch1', 'ch2', 'ch3']); T._startContract(launch('ch4')); });
     const wrong = Base.deliverJobs(new Station(1, 778, { type: 'military' }), T.playerShip, 1);
     ok(!wrong.length, 'a fleet yard does not sign for it');
     const got = Base.deliverJobs(port, T.playerShip, 1);
     ok(got.length === 1 && got[0].ok && Save.getRun().jobs.find(j => j.story === 'ch4').state === 'delivered', 'a trade port signs for it');
     said = heard(() => T._homeAgain({ banked: 0 }));
-    ok(Story.isDone('ch4') && said.some(m => /^ACT I · CHAPTER 4 · THE PORT — done\. Harold: “Signed for/.test(m)) && Base.jobsOpen(), 'delivered and won: closed — and the jobs office is open');
+    ok(Story.isDone('ch4') && said.some(m => /^ACT I · CHAPTER 5 · THE PORT — done\. Harold: “Signed for/.test(m)) && Base.jobsOpen(), 'delivered and won: closed — and the jobs office is open');
     ok(/r\.job\.story \? `Job failed — \$\{r\.job\.client\}: \$\{r\.job\.why\}\. No fine; the chapter waits\.`/.test(read('js/game.js')), 'a chapter\'s job that fails costs nothing and says so');
   }
 
@@ -51194,7 +51194,7 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
 
   /* THE CHAPTER */
   const ch5 = Story.chapterById('ch5');
-  ok(ch5 && ch5.n === 5 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'chapter 5, BOARDING, from Harold');
+  ok(ch5 && ch5.n === 6 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'chapter 5, BOARDING, from Harold');
   ok(['THEIR STORM', 'BOARD', 'THE VOID', 'RECALL', 'PRISONERS'].every(k => ch5.hints.some(h => h.startsWith(k + ' —'))), 'what is new: their storm, BOARD, the void, RECALL, prisoners');
   ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /own word/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, and the crew going on its own word (update310: no captain in Act I)');
   ok(/regolith/.test(ch5.brief) && !/Lunara|crystal|mineral|evacuat/i.test([ch5.brief, ch5.line, ch5.done, ...ch5.hints].join(' ')), 'Harold the miner; no spoiler');
@@ -51203,7 +51203,7 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
   {
     quiet(() => { fresh(before); T._startContract(launch(null)); });
     let said = heard(() => T._launchBoarders());
-    ok(said.some(m => /Harold teaches it: ACT I · CHAPTER 5, BOARDING/.test(m)) && !T.boardingParty, 'a new game, before chapter 5: BOARD says who teaches it');
+    ok(said.some(m => /Harold teaches it: ACT I · CHAPTER 6, BOARDING/.test(m)) && !T.boardingParty, 'a new game, before chapter 5: BOARD says who teaches it');
     quiet(() => { fresh([...before, 'ch5']); T._startContract(launch(null)); });
     said = heard(() => T._launchBoarders());
     ok(!said.some(m => /Harold teaches it/.test(m)), 'after it: the order is the order');
@@ -51262,7 +51262,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* update310: PAPYRI AND SEALS went out of Act I with the captain — kept whole in Story.LATER, the rest numbered on */
   /* update314: …and Act III's sixth since update314 (its id kept) */
   const [c6, c8, c9] = ['ch6', 'ch8', 'ch9'].map(id => Story.chapterById(id)), c7 = Story.chapterById('ch7');
-  ok(Story.CHAPTERS.length === 8 && Story.CHAPTERS.every((c, i) => c.n === i + 1) && !Story.CHAPTERS.includes(c7) && Story.actOf(c7)?.n === 3 && c7.n === 6, 'Act I: eight chapters (PAPYRI AND SEALS is the captain\'s act\'s, its sixth)');
+  ok(Story.CHAPTERS.length === 11 && Story.CHAPTERS.every((c, i) => c.n === i + 1) && !Story.CHAPTERS.includes(c7) && Story.actOf(c7)?.n === 3 && c7.n === 6, 'Act I: eight chapters (PAPYRI AND SEALS is the captain\'s act\'s, its sixth)');
   ok(c6.giver === 'marshal' && c6.mission === 'patrol' && c6.teaches.includes('long') && Story.teacher('long') === c6, '6 BORDER PATROL: the marshal, two sectors — the long contracts are its');
   ok(quiet(() => { Save.reset(); Save.load(); return Story.giverName('marshal') === TownView.keeper('WANTED').name && Story.giverName('marshal').length > 0; }), `the marshal by his keeper's name (${quiet(() => Story.giverName('marshal'))})`);
   ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === c7, 'PAPYRI AND SEALS: Mei, with a seal (OPEN HAND) — teaching the records again (Act III)');
@@ -51277,7 +51277,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* 6 — TWO SECTORS AND MORE WAIT FOR IT */
   quiet(() => {
     fresh(upTo(5));
-    ok(/two sectors and more come with ACT I · CHAPTER 6/.test(sb.missionRefusal(MISSIONS.patrol) ?? '') && /CHAPTER 6/.test(sb.missionRefusal(MISSIONS.relief) ?? ''), 'a new game: no long contract before chapter 6');
+    ok(/two sectors and more come with ACT I · CHAPTER 7/.test(sb.missionRefusal(MISSIONS.patrol) ?? '') && /CHAPTER 7/.test(sb.missionRefusal(MISSIONS.relief) ?? ''), 'a new game: no long contract before chapter 6');
     ok(sb.missionRefusal(MISSIONS.patrol, null, 'ch6') == null && sb.missionRefusal(MISSIONS.courier) == null, 'but chapter 6 flies its own; one sector as ever');
     ok(launch('ch6', 'patrol').story === 'ch6', 'chapter 6 launched on a patrol');
     fresh(upTo(5));
@@ -51302,14 +51302,14 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
     quiet(() => { fresh(upTo(7)); Base.get().story.captain = true; T._startContract(launch(null)); });
     ok(!!T._awardRecord('a test'), 'after the captain came: records as before');
     /* chapter 7's seal (update301) waits with its chapter for the captain's act (update310) */
-    quiet(() => { fresh(upTo(6), true); });
+    quiet(() => { fresh(upTo(6), true); Story.CHAPTERS.slice(0, Story.CHAPTERS.findIndex(c => c.id === 'ch8')).forEach(c => Story.complete(c.id)); });   // + the module chapters (update315)
     ok(Base.commanders().length === 0 && Story.next()?.id === 'ch8', 'a new game after chapter 6: no captain yet, and FIGHTERS next on the board');
   }
 
   /* 8 — TERRA'S CARRIER */
   quiet(() => {
     fresh(upTo(6));
-    ok(/after ACT I · CHAPTER 7/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
+    ok(/after ACT I · CHAPTER 8/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
     fresh(upTo(7));
     const cc0 = Base.cc(), n0 = Base.get().ships.length, crew0 = Base.crew().length;
     BaseScreen.open(); BaseScreen._act('story', 'ch8');
@@ -51319,7 +51319,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
     ok(BaseScreen._storyCarrier() === 'picked' && Base.get().ships.length === n0 + 1, 'no second one');
     BaseScreen._act('ship', 0);
     const no = Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch8', hold: new CargoGrid(12, 12) });
-    ok(!no.ok && /CHAPTER 7 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
+    ok(!no.ok && /CHAPTER 8 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
     fresh(upTo(7));
     while (Base.get().ships.length < Base.shipSlots()) Base.get().ships.push({ key: Base.get().ships[0].key, data: null });
     ok(!Base.giftCarrier('enemy_geb').ok, 'no free berth: Terra waits');
@@ -51436,6 +51436,10 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
       if (ch.needsCarrier) { carrier = T.playerShip.layoutKey; robots.push(...T.playerShip.crew.filter(c => c.isRobot).map(c => c.name)); }
       const run = Save.getRun();
       if (ch.needsJob) (run.jobs ?? []).filter(j => j.story === ch.id).forEach(j => { j.state = 'delivered'; });
+      /* the module chapters (update315): what their fight would have done */
+      if (ch.needsShieldBlock) Save.updateRun({ shieldBlocks: 1 });
+      if (ch.needsLauncher) Save.updateRun({ launcherShots: 1 });
+      if (ch.needsCloak) Save.updateRun({ cloaks: 1 });
       if (ch.finale) {
         Save.updateRun({ sector: run.finalSector ?? 1 });
         T.STATE = 'map';
@@ -51451,7 +51455,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
       Story.clearNews();
       flown.push(ch.id);
     }
-    ok(!broke && flown.length === 8 && Story.actDone(), `eight chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
+    ok(!broke && flown.length === Story.CHAPTERS.length && Story.actDone(), `all of Act I's chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
     ok(Base.commanders().length === 0 && Story.captainHeld(), 'the act flown without a captain — and he is still to come: Act II pays him out (update313)');
     ok(green.join() === 'ch1', `green hands only the first time — then the veterans (${green.join()})`);
     ok(carrier === 'enemy_geb' && robots.length === 1, `chapter 8 on Terra's Geb, with her robot aboard (${carrier}, ${robots.join()})`);
@@ -51551,7 +51555,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     ok(BaseScreen._news()?.id === 'ch3', 'the base opens on it');
     BaseScreen._set({ news: { id: 'ch3', t: 4 } });
     const tx = joined(() => BaseScreen.draw(ctx));
-    ok(tx.includes('COMPLETE') && tx.includes('FIRE AND AIR') && tx.includes(Story.chapterById('ch3').done.slice(0, 20)) && /NEXT ON THE DISPATCH BOARD — ACT I · CHAPTER 4 · THE PORT, from Harold/.test(tx),
+    ok(tx.includes('COMPLETE') && tx.includes('FIRE AND AIR') && tx.includes(Story.chapterById('ch3').done.slice(0, 20)) && /NEXT ON THE DISPATCH BOARD — ACT I · CHAPTER 4 · SHIELDS, from Marcus/.test(tx),
        'the stamp, Marcus\'s words, the next one');
     ok(BaseScreen._zonesFor('newsClose').length >= 1 && BaseScreen._zonesFor('story').length === 0 && BaseScreen._zonesFor('building').length === 0, 'over everything: only its own button answers');
     BaseScreen._set({ news: { id: 'ch3', t: 0.3 } });
@@ -51574,7 +51578,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     const tx = joined(() => BaseScreen.draw(ctx));
     ok(tx.includes('THE END OF ACT I') && tx.includes('PERFECT READINGS') && tx.includes('THE STONE') && tx.includes('logged, and left on its rock'), 'after the last chapter: THE END OF ACT I — and the stone, left');
     const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
-    ok(info.rows[0].join() === 'CHAPTERS,8 of 8' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
+    ok(info.rows[0].join() === 'CHAPTERS,11 of 11' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
     quiet(() => { const g = Base.warehouseGrid(); g.add('lunar_crystal'); Base.commitWarehouse(g); });
     ok(BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null).rows.some(r => r[0] === 'THE STONE' && r[1] === 'on the shelf'), 'or on the shelf');
     ok(BaseScreen._zonesFor('newsClose').length === 1, 'nothing behind it answers, and a stray click does not end it: only CONTINUE');
@@ -52147,8 +52151,8 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
   }
 
   /* ── PAPYRI AND SEALS WAIT WITH HIM ── */
-  ok(Story.CHAPTERS.length === 8 && !Story.CHAPTERS.some(c => c.id === 'ch7') && Story.ACT3_CHAPTERS?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS out of it (the captain\'s act\'s since update314)');
-  ok(Story.chapterById('ch8').n === 7 && Story.chapterById('ch9').n === 8 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 7, PERFECT READINGS 8');
+  ok(Story.CHAPTERS.length === 11 && !Story.CHAPTERS.some(c => c.id === 'ch7') && Story.ACT3_CHAPTERS?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS out of it (the captain\'s act\'s since update314)');
+  ok(Story.chapterById('ch8').n === 8 && Story.chapterById('ch9').n === 11 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 8, PERFECT READINGS 11 (update315: SHIELDS, TWO KINDS OF GUN, THE CLOAK in among them)');
   ok(/CHAPTER \$\{Story\.teacher\?\.\('carrier'\)\?\.n \?\? 7\}/.test(read('js/base.js')) && /ACT I · CHAPTER \$\{\(typeof Story !== 'undefined' && Story\.lastChapter\?\.\(\)\?\.n\) \|\| 8\}/.test(read('js/storyview.js')), 'the chapter numbers in the words come from the chapters');
   ok(/const CAPTAIN_MECHS = \['records', 'tablets'\];/.test(S) && /if \(CAPTAIN_MECHS\.includes\(mech\) && captainHeld\(\)\) return false;/.test(S), 'rule 4: what lives on his board waits for him');
   ok(!/the commander pays for it in knowledge/.test(Story.chapterById('ch5').hints.join(' ')), 'BOARDING no longer says the commander pays');
@@ -52208,9 +52212,9 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
   const [a1, a2] = ['a2c1', 'a2c2'].map(id => Story.chapterById(id));
   ok(Story.ACTS.length >= 2 && Story.ACTS[0].complete && Story.ACTS[1].of === 9, 'the acts: Act I written to its end, Act II of nine (written to its end in update313; Act III since update314)');
   ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).slice(0, act1.length + 2).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
-  ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 4', 'named with their act: ACT II · CHAPTER 1');
+  ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 5', 'named with their act: ACT II · CHAPTER 1');
   ok(Story.endsAct(Story.chapterById('ch9')) && !Story.endsAct(a2) && !Story.endsAct(a1), 'Act I\'s last ends it; Act II\'s last so far does not');
-  ok(Story.CHAPTERS.length === 8 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s');
+  ok(Story.CHAPTERS.length === 11 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s (eleven since update315)');
   ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test([a1, a2].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
   ok([a1, a2].every(c => c.hints.every(h => Story.hintIcon(h) && StoryView.CREATURE_ICONS[Story.hintIcon(h)])), 'every hint of theirs carries a picture: a face, a skill\'s squares, a coin');
   {
@@ -52706,11 +52710,11 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
       const keepT = Chips.DROP.wreck, keepR = Chips.RECORD_DROP.wreck;
       Chips.DROP.wreck = 1; Chips.RECORD_DROP.wreck = 1;
       quiet(() => fresh(upTo('a3c4')));
-      const g0 = quiet(() => sb.makeWreckGrid(2, {}));
+      const g0 = quiet(() => Array.from({ length: 8 }, () => sb.makeWreckGrid(2, {})));
       quiet(() => fresh([...upTo('a3c4'), 'a3c4', 'a3c5', 'ch7']));
-      const g1 = quiet(() => sb.makeWreckGrid(2, {}));
+      const g1 = quiet(() => Array.from({ length: 8 }, () => sb.makeWreckGrid(2, {})));
       Chips.DROP.wreck = keepT; Chips.RECORD_DROP.wreck = keepR;
-      const has = (g, re) => (g?.items ?? []).some(i => re.test(i.defKey));
+      const has = (gs, re) => gs.some(g => (g?.items ?? []).some(i => re.test(i.defKey)));
       ok(!has(g0, /^tablet_/) && !has(g0, /^record_/) && has(g1, /^tablet_/) && has(g1, /^record_/), 'a wreck holds no tablet and no record before their chapters — and does after');
       /* …nor the wreckage of a hull we beat (game.js _spawnSalvage) */
       const salvage = (done) => {
@@ -52785,7 +52789,200 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     ok(board.includes('ACT III · COMPLETE') && board.includes('ACT IV — being written'), 'the board after it: ACT III · COMPLETE, ACT IV being written');
   }
 
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.314), 'version 0.314');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.314), 'version 0.314');
+})();
+
+section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT I learns SHIELDS (4 — Marcus fits a shield bay; a shot stopped), TWO KINDS OF GUN (9 — the weapons module and the artillery bay: a launcher, a rack of missiles; a warhead fired) and THE CLOAK (10 — the marshal\'s confiscated cloak, engaged); Act I eleven chapters —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, Base, Save, BaseScreen, CargoGrid, UI, Ship, CombatManager, Weapon } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+  const ids = Story.CHAPTERS.map(c => c.id);
+  const upTo = (id) => ids.slice(0, ids.indexOf(id));
+  const fresh = (done = []) => { Save.reset(); Save.load(); T._newGame(); Base.earn(5000); done.forEach(id => Story.complete(id)); Save.getRaw().stats.bestSectors = 3; };
+  const go = (shipIndex, story, mission = 'courier') => quiet(() => {
+    const crew = Base.get().barracks.slice(0, 2).map(c => c.id);
+    return Base.launch({ shipIndex, crewIds: crew, commanderId: null, mission, story, hold: new CargoGrid(12, 12) });
+  });
+  const C = { sh: Story.chapterById('a1sh'), ar: Story.chapterById('a1ar'), ck: Story.chapterById('a1ck') };
+  const story = BaseScreen._state;
+
+  /* ── THE ACT ── */
+  ok(ids.join() === 'ch1,ch2,ch3,a1sh,ch4,ch5,ch6,ch8,a1ar,a1ck,ch9' && Story.CHAPTERS.every((c, i) => c.n === i + 1)
+     && Story.ACTS[0].of === 11 && Story.lastChapter().id === 'ch9',
+     'Act I: eleven chapters — SHIELDS 4th, TWO KINDS OF GUN 9th and THE CLOAK 10th, PERFECT READINGS still the last');
+  ok(Story.CHAPTERS.map(c => c.giver).join() === 'marcus,mei,marcus,marcus,harold,harold,marshal,marcus,marcus,marshal,marcus',
+     'Marcus fits the shields and the launcher; the marshal hands over the cloak');
+  ok(Story.kick(Story.teacher('jobs')) === 'ACT I · CHAPTER 5' && Story.kick(Story.teacher('boarding')) === 'ACT I · CHAPTER 6'
+     && Story.kick(Story.teacher('long')) === 'ACT I · CHAPTER 7' && Story.kick(Story.teacher('carrier')) === 'ACT I · CHAPTER 8',
+     'the chapters that open something renumbered: THE PORT 5, BOARDING 6, BORDER PATROL 7, FIGHTERS 8');
+  ok(C.sh.moduleGift?.type === 'shields' && C.sh.needsModule === 'shields' && C.sh.needsShieldBlock
+     && C.ar.moduleGift?.type === 'artillery' && C.ar.moduleGift.gun === 'missile_basic' && C.ar.moduleGift.ammo === 'missile_rack' && C.ar.needsModule === 'artillery' && C.ar.needsLauncher
+     && C.ck.moduleGift?.type === 'cloaking' && C.ck.needsModule === 'cloaking' && C.ck.needsCloak
+     && [C.sh, C.ar, C.ck].every(c => c.moduleGift.hull === 'hauler' && c.mission === 'courier' && !(c.teaches ?? []).length),
+     'what each fits and asks; a hauler out of the scrapyard when no hull can take it; nothing held back by them');
+  ok([C.sh, C.ar, C.ck].every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })),
+     'every hint carries a picture');
+  ok(C.sh.hints.every(h => Story.hintIcon(h) === 'shields') && Story.hintIcon(C.ar.hints[0]) === 'weapons'
+     && C.ar.hints.slice(1).every(h => Story.hintIcon(h) === 'artillery') && C.ck.hints.every(h => Story.hintIcon(h) === 'cloaking'),
+     'the module\'s own glyph: shields, weapons beside artillery, cloak');
+  ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
+  {
+    const D = sb.SYSTEM_DEFS, P = (type) => Ship.piercesShields({ type });
+    ok(/A layer takes 2 power/.test(C.sh.hints[0]) && D.shields.powerPerLayer === 2, 'a layer takes 2 power — systems.js');
+    ok(/missiles, cannon shells and beams go straight through/.test(C.sh.hints[1]) && P('missile') && P('cannon') && P('beam') && !P('laser') && !P('ion'),
+       'what gets through: missile, cannon, beam — not laser, not ion (Ship.piercesShields)');
+    ok(/for 6 seconds every shot misses\. Then 22 seconds/.test(C.ck.hints[0]) && /holds 10 seconds and needs 30/.test(C.ck.hints[2])
+       && D.cloaking.cloakLevels[0].dur === 6 && D.cloaking.cloakLevels[0].cd === 22 && D.cloaking.cloakLevels[1].dur === 10 && D.cloaking.cloakLevels[1].cd === 30,
+       'the cloak\'s seconds are systems.js\'s: 6 / 22 at I, 10 / 30 at II');
+    ok(sb.weaponAmmo(sb.WEAPON_DEFS.missile_basic)?.kind === 'missiles' && !sb.weaponAmmo(sb.WEAPON_DEFS.laser_basic) && sb.CARGO_ITEMS.missile_rack?.kind === 'missiles',
+       'a launcher eats missiles out of a rack; a laser eats nothing');
+    ok(/six seconds/.test(C.ck.brief) && /every layer stops one shot/.test(C.sh.brief) && /a very expensive pipe/.test(C.ar.brief), 'the briefs say it in the givers\' words');
+  }
+
+  /* ── 4. SHIELDS: Marcus fits a shield bay into the starter scout ── */
+  {
+    quiet(() => { fresh(upTo('a1sh')); BaseScreen.open(); });
+    ok(Story.next()?.id === 'a1sh' && Base.get().ships.length === 1 && !Base.shipHas(0, 'shields') && Base.canFitModule(0, 'shields'),
+       'after FIRE AND AIR: SHIELDS is next; the starter scout has none and one compartment free');
+    const said = heard(() => BaseScreen._act('story', 'a1sh'));
+    ok(Base.shipHas(0, 'shields') && Story.gifted('a1sh') && said.some(m => /^Marcus: “Shields fitted — on the house\.”/.test(m)),
+       `picked: Marcus fits her a shield bay („${said.find(m => /Marcus/.test(m)) ?? ''}")`);
+    ok(!Base.canFitModule(0, 'cloaking') && !Base.canFitModule(0, 'artillery'), 'her one compartment spent');
+    const sys0 = Base.get().ships[0].data?.systems?.length;
+    ok(quiet(() => BaseScreen._storyModule()) === 'picked' && Base.get().ships[0].data?.systems?.length === sys0, 'picked again: she has it — nothing more');
+    const h = quiet(() => Base.giftHull('hauler'));
+    ok(h.ok && h.index === 1 && Base.get().ships[1].key === 'hauler' && !Base.shipHas(1, 'shields'), 'a hull without shields in the second berth');
+    ok(!quiet(() => Base.giftHull('hauler')).ok, 'no third berth: no third hull');
+    const r0 = go(1, 'a1sh');
+    ok(!r0.ok && /^SHIELDS flies a hull with shields — pick her in the HANGAR\.$/.test(r0.message), `the hull without: refused („${r0.message}")`);
+    ok(go(0, 'a1sh').ok, 'the scout with them: away');
+  }
+  /* two hulls that could take it: the one picked */
+  {
+    quiet(() => { fresh(upTo('a1sh')); BaseScreen.open(); Base.giftHull('hauler'); BaseScreen._act('ship', 1); });
+    quiet(() => BaseScreen._act('story', 'a1sh'));
+    ok(Base.shipHas(1, 'shields') && !Base.shipHas(0, 'shields') && Base.canFitModule(0, 'shields') && story().shipIdx === 1, 'the hauler picked: hers, and the scout keeps her compartment');
+  }
+  /* the scout spent already, a berth free: the yard's hauler */
+  {
+    quiet(() => { fresh(upTo('a1sh')); BaseScreen.open(); Base.fitModule(0, 'cloaking'); });
+    const said = heard(() => BaseScreen._act('story', 'a1sh'));
+    ok(Base.get().ships.length === 2 && Base.get().ships[1].key === 'hauler' && Base.shipHas(1, 'shields') && story().shipIdx === 1
+       && said.some(m => /^Marcus: “The yard rebuilt a .+ out of the scrapyard — shields fitted\. She is yours\.”/.test(m)),
+       'no compartment free on the scout: a rebuilt hauler with shields, and she is the one picked');
+  }
+
+  /* ── 5. THE SHOT STOPPED: counted for our ship, not theirs; a missile through the bubble is not ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+    const us = new Ship('frigate', true, 80, 120), them = new Ship('enemy_frigate', false, 850, 120);
+    [us, them].forEach(s => { s._allocateDefaultPower(); s.prechargeShields(); });
+    const rm = us.rooms[0];
+    ok(us.shieldBars > 0 && them.shieldBars > 0, 'test setup: both bubbles up');
+    const hit = quiet(() => withRandom(0.99, () => us.receiveHit({ def: { type: 'laser', damage: 1 }, x: rm.cx, y: rm.cy })));
+    ok(hit.absorbed && Save.getRun().shieldBlocks === 1, 'a laser bolt stopped by ours: shieldBlocks 1');
+    quiet(() => withRandom(0.99, () => them.receiveHit({ def: { type: 'laser', damage: 1 }, x: them.rooms[0].cx, y: them.rooms[0].cy })));
+    ok(Save.getRun().shieldBlocks === 1, 'stopped by theirs: not ours to count');
+    const m = quiet(() => withRandom(0.99, () => us.receiveHit({ def: { type: 'missile', damage: 1 }, x: rm.cx, y: rm.cy })));
+    ok(!m.absorbed && Save.getRun().shieldBlocks === 1, 'a missile goes through: not counted');
+    ok(/The shields never stopped a thing/.test(Story.unmet(C.sh, { shieldBlocks: 0 }) ?? '') && Story.unmet(C.sh, { shieldBlocks: 1 }) === null,
+       'not closed till the bubble stopped one');
+  }
+
+  /* ── 9. TWO KINDS OF GUN: the real road — the scout spent on SHIELDS, Terra's Geb from FIGHTERS; the launcher goes into her ── */
+  {
+    quiet(() => { fresh(upTo('a1sh')); BaseScreen.open(); BaseScreen._act('story', 'a1sh'); });
+    quiet(() => { ['a1sh', 'ch4', 'ch5', 'ch6'].forEach(id => Story.complete(id)); BaseScreen._act('story', 'ch8'); });
+    ok(Base.get().ships.length === 2 && Base.get().ships[1].key === 'enemy_geb' && Base.get().ships.length >= Base.shipSlots(), 'FIGHTERS: the Geb in the second berth — no berth left');
+    quiet(() => Story.complete('ch8'));
+    quiet(() => BaseScreen._act('ship', 0));
+    const keep = Base.get().ships.length;
+    const said = heard(() => BaseScreen._act('story', 'a1ar'));
+    const geb = Base.shipHas(1, 'artillery') ? Ship.deserialise(Base.get().ships[1].data, true, 0, 0) : null;
+    ok(geb && !Base.shipHas(0, 'artillery') && Base.get().ships.length === keep && story().shipIdx === 1,
+       'the scout cannot take it: into the Geb, and she is picked');
+    ok(geb && geb.weapons.some(w => w && w.defKey === 'missile_basic') && said.some(m => /^Marcus: “Artillery fitted with an Artemis Missile — on the house\.”/.test(m)),
+       `a launcher in her bay („${said.find(m => /Marcus/.test(m)) ?? ''}")`);
+    const inHold = (story().hold?.countOf?.('missiles') ?? 0) > 0, inStore = (Base.get().warehouse ?? []).some?.(i => i?.key === 'missile_rack' || i?.defKey === 'missile_rack');
+    ok(inHold || inStore, `a rack of missiles packed for her (${inHold ? 'in the hold' : 'in the warehouse'})`);
+    ok(Story.gifted('a1ar') && quiet(() => BaseScreen._storyModule()) === 'picked', 'once: picked again, she has it');
+    const r0 = go(0, 'a1ar');
+    ok(!r0.ok && /^TWO KINDS OF GUN flies a hull with artillery — pick her in the HANGAR\.$/.test(r0.message), `the scout: refused („${r0.message}")`);
+    /* ── 10. THE CLOAK: the Geb's last compartment ── */
+    quiet(() => { Story.complete('a1ar'); BaseScreen.open(); BaseScreen._act('ship', 0); });
+    const said2 = heard(() => BaseScreen._act('story', 'a1ck'));
+    const pax = Story.giverName('marshal');
+    ok(Base.shipHas(1, 'cloaking') && Base.shipHas(1, 'artillery') && !Base.shipHas(0, 'cloaking') && Base.get().ships.length === 2 && story().shipIdx === 1
+       && said2.some(m => m.startsWith(`${pax}: “${sb.SYSTEM_DEFS.cloaking.label} fitted — on the house.”`)),
+       `THE CLOAK: the marshal's cloak into the Geb beside the launcher („${said2.find(m => /fitted/.test(m)) ?? ''}")`);
+    const r1 = go(0, 'a1ck');
+    ok(!r1.ok && /^THE CLOAK flies a hull with cloak/i.test(r1.message), `the scout: refused („${r1.message}")`);
+    ok(go(1, 'a1ck').ok, 'the Geb: away');
+  }
+  /* no hull can take it and no berth free: said, nothing given, nothing noted */
+  {
+    quiet(() => { fresh(upTo('a1ar')); BaseScreen.open(); Base.fitModule(0, 'shields'); Base.giftHull('scout'); Base.fitModule(1, 'shields'); });
+    ok(Base.get().ships.length === 2 && !Base.canFitModule(0, 'artillery') && !Base.canFitModule(1, 'artillery'), 'test setup: two scouts, both spent');
+    const said = heard(() => BaseScreen._act('story', 'a1ar'));
+    ok(!Base.shipHas(0, 'artillery') && !Base.shipHas(1, 'artillery') && !Story.gifted('a1ar') && said.some(m => /No free berth for a .+ — free one in the HANGAR/.test(m)),
+       `told why („${said.find(m => /berth/.test(m)) ?? ''}") — and given when a berth is freed`);
+  }
+  /* given once, and gone since: the yard sells them */
+  {
+    quiet(() => { fresh(upTo('a1ck')); BaseScreen.open(); Story.noteGift('a1ck'); });
+    ok(quiet(() => BaseScreen._storyModule()) === null && !Base.get().ships.some((e, k) => Base.shipHas(k, 'cloaking')), 'given once already: nothing the second time');
+  }
+
+  /* ── THE WARHEAD FIRED; THE CLOAK ENGAGED ── */
+  {
+    const c = quiet(() => makeCombat(sb));
+    c.player.cargo.clear();
+    c.player.cargo.add('missile_rack', null, 3);
+    const laser = new Weapon('laser_basic'); laser.armed = true;
+    c.player.weapons = [laser];
+    quiet(() => CombatManager.playerFire(laser, c.enemy.rooms[0]));
+    ok(!(Save.getRun().launcherShots > 0), 'a laser fired: no warhead counted');
+    const ml = new Weapon('missile_basic'); ml.armed = true;
+    c.player.weapons = [ml];
+    quiet(() => CombatManager.playerFire(ml, c.enemy.rooms[0]));
+    ok(Save.getRun().launcherShots === 1 && c.player.missileCount() === 2, 'a missile out of the rack: launcherShots 1');
+    c.player.cargo.takeStack('missiles', 99); ml.armed = true;
+    quiet(() => CombatManager.playerFire(ml, c.enemy.rooms[0]));
+    ok(Save.getRun().launcherShots === 1, 'an empty rack fires nothing — nothing counted');
+    ok(/The launcher never fired/.test(Story.unmet(C.ar, { launcherShots: 0 }) ?? '') && Story.unmet(C.ar, { launcherShots: 1 }) === null, 'not closed till it fired');
+
+    const ship = new Ship('frigate', true, 80, 120);
+    ok(ship.addModule('cloaking'), 'test setup: a cloak fitted');
+    ship._allocateDefaultPower();
+    const cl = ship.getSystem('cloaking'), eng = ship.getSystem('engines');
+    ship.setPowerAt(ship.systems.indexOf(eng), 0);
+    ship.setPowerAt(ship.systems.indexOf(cl), cl.maxPower);
+    ship.update(0.05);
+    quiet(() => T._activateCloak(cl));
+    ok(cl.cloakActive && Save.getRun().cloaks === 1, 'engaged: cloaks 1');
+    quiet(() => T._activateCloak(cl));
+    ok(Save.getRun().cloaks === 1, 'already up: not counted twice');
+    ok(/You never cloaked/.test(Story.unmet(C.ck, { cloaks: 0 }) ?? '') && Story.unmet(C.ck, { cloaks: 1 }) === null, 'not closed till it was engaged');
+  }
+
+  /* the jobs office says which chapter opens it — by its number now */
+  {
+    const ctx = initRenderer(sb);
+    quiet(() => { fresh(); BaseScreen.open(); BaseScreen._act('building', 'DISPATCH'); });
+    const tx = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))).map(o => o.t);
+    ok(tx.includes('THE JOBS OFFICE IS SHUT') && tx.includes('ACT I · CHAPTER 5 · THE PORT, on the DISPATCH board.')
+       && BaseScreen.keeperLine({ tab: 'DISPATCH', line: '' }) === 'Not yet. Carry one crate for Harold — ACT I · CHAPTER 5 — and the board is yours.', 'DISPATCH shut: „ACT I · CHAPTER 5 · THE PORT" — the dispatcher says the same');
+    const j = Base.jobs()[0];
+    ok(j && Base.takeJob(j.id).message === 'The jobs office is shut — Harold opens it after ACT I · CHAPTER 5, THE PORT.', 'and a job taken anyway is told so by number');
+  }
+
+  ok(/const GAME_VERSION = '0\.315';/.test(G), 'version 0.315');
 })();
 
 section('27. Engine boots and runs a frame');
