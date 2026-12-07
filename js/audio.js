@@ -460,6 +460,23 @@ const Audio = (() => {
       _tone({ freq: 220, type: 'sine', duration: 0.4, gain: 0.2, attack: 0.01, release: 0.15 });
     },
 
+    /* DOCKING BY HAND (update309): a thruster's short hiss; the sleeve running out (a motor's whir, rising); the collar
+       biting her plate (a deep clunk and the hiss of the seal). */
+    thrusterPuff() {
+      _noise({ duration: 0.18, gain: 0.05, filter: 'bandpass', freq: 2600, freqEnd: 1400, Q: 1.2, attack: 0.01, release: 0.12 });
+    },
+    dockSleeve() {
+      if (!ctx) return;
+      _tone({ freq: 90, freqEnd: 210, type: 'sawtooth', duration: 1.2, gain: 0.07, attack: 0.08, release: 0.2 });
+      _noise({ duration: 1.2, gain: 0.03, filter: 'bandpass', freq: 700, freqEnd: 1500, Q: 1.5, attack: 0.1, release: 0.25 });
+    },
+    dockClunk() {
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      _tone({ freq: 95, freqEnd: 40, type: 'sine', duration: 0.35, gain: 0.35, attack: 0.002, release: 0.3 });
+      _noise({ duration: 0.12, gain: 0.18, filter: 'lowpass', freq: 600, attack: 0.002, release: 0.1 });
+      _noise({ duration: 0.6, gain: 0.05, filter: 'highpass', hpFreq: 3000, attack: 0.02, release: 0.4, when: t0 + 0.2 });
+    },
     /* MODULES ON AND OFF (update308, jj 7.12): off — a falling whine and a dull clunk; on — a relay's click and a rising hum. */
     moduleOff() {
       if (!ctx) return;

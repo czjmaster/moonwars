@@ -2983,51 +2983,63 @@ section('50. Docking: short, skippable, and it matters');
   Renderer.init(sb.document.getElementById('game-canvas'));
   const ctx = Renderer.getCtx();
 
+  /* update309: docking BY HAND — thrusters, ALIGN / RANGE / SPEED, DOCK, the sleeve (the bar is gone) */
   DockingGame.open({ sector: 1 });
   ok(DockingGame.isOpen(), 'the minigame opens');
-
-  // The marker actually moves.
-  const p0 = DockingGame._state().pos;
-  DockingGame.update(0.2);
-  ok(DockingGame._state().pos !== p0, 'the marker slides along the bar');
-
-  // Stopping dead centre is a clean lock.
-  const g = DockingGame._state().green;
-  DockingGame._set({ pos: g.start + g.size / 2 });
-  DockingGame.draw(ctx);
-  const lz = DockingGame._zoneFor('lock');
-  Input.mouse.x = lz.x + lz.w / 2; Input.mouse.y = lz.y + lz.h / 2;
-  Input.mouse.leftPressed = true;
-  DockingGame.update(0.016);
-  Input.mouse.leftPressed = false;
-  ok(DockingGame._state().result === 'perfect',
-     `centre of the green is a clean lock (${DockingGame._state().result})`);
-  const out = DockingGame.update(1.2);
-  ok(out === 'perfect', 'and the result is handed back once');
-  ok(!DockingGame.isOpen(), 'then the screen closes');
-
-  // Missing the band entirely costs hull.
+  const st0 = DockingGame._state();
+  ok(st0.you && !st0.ready && st0.gap > 50, `she starts off to one side, away from the hulk (range ${st0.gap?.toFixed(0)})`);
+  // the thrusters push her, and she keeps what she was given
+  const keepH = Input.isHeld;
+  Input.isHeld = (c) => c === 'KeyD';
+  for (let i = 0; i < 30; i++) DockingGame.update(0.05);
+  Input.isHeld = () => false;
+  const v1 = DockingGame._state().you.vx;
+  for (let i = 0; i < 10; i++) DockingGame.update(0.05);
+  const v2 = DockingGame._state().you.vx;
+  Input.isHeld = keepH;
+  ok(v1 > 30 && v2 > v1 * 0.85, `D pushes her right (${v1.toFixed(1)}), and she keeps going (${v2.toFixed(1)})`);
+  // DOCK out of line: the clamps miss, a scrape off our hull, and she can try again
+  const hull = { hull: 10 };
+  DockingGame.open({ sector: 1, you: hull });
+  let st = DockingGame._state();
+  DockingGame._set({ you: { x: st.you.x + st.gap - 15, y: st.you.y + st.dy + 20, vx: 0, vy: 0 } });
+  DockingGame.dock();
+  st = DockingGame._state();
+  ok(st.scrapes === 1 && hull.hull === 9 && !st.result, `out of line: CLAMPS MISSED, a scrape (hull ${hull.hull}), no dock`);
+  for (let i = 0; i < 20; i++) DockingGame.update(0.05);
+  // in line, slow, close: DOCK — the sleeve runs out, then the result, once
+  st = DockingGame._state();
+  DockingGame._set({ you: { x: st.you.x + st.gap - 15, y: st.you.y + st.dy, vx: 0, vy: 0 } });
+  ok(DockingGame._state().ready, 'in line, in range, slow: ready');
+  DockingGame.dock();
+  ok(DockingGame._state().result === 'scraped', `docked after a scrape: 'scraped' (${DockingGame._state().result})`);
+  let out = null;
+  for (let i = 0; i < 60 && !out; i++) out = DockingGame.update(0.05);
+  ok(out === 'scraped' && !DockingGame.isOpen() && DockingGame._state().ext === 1, 'the sleeve all the way out, then it closes and hands the result back');
+  // clean: perfect
   DockingGame.open({ sector: 1 });
-  const g2 = DockingGame._state().green;
-  DockingGame._set({ pos: g2.start > 0.5 ? 0 : 1 });
-  DockingGame.draw(ctx);
-  const lz2 = DockingGame._zoneFor('lock');
-  Input.mouse.x = lz2.x + lz2.w / 2; Input.mouse.y = lz2.y + lz2.h / 2;
-  Input.mouse.leftPressed = true;
-  DockingGame.update(0.016);
-  Input.mouse.leftPressed = false;
-  ok(DockingGame._state().result === 'bad', 'missing the green is a hard dock');
-  ok(DOCK_OUTCOMES.bad.hullDamage > 0, 'which costs hull');
+  st = DockingGame._state();
+  DockingGame._set({ you: { x: st.you.x + st.gap - 15, y: st.you.y + st.dy, vx: 0, vy: 0 } });
+  DockingGame.dock();
+  ok(DockingGame._state().result === 'perfect', 'clean and first time: a clean lock');
+  for (let i = 0; i < 60 && DockingGame.isOpen(); i++) DockingGame.update(0.05);
+  // into her too fast: a bump, a scrape, she bounces off
+  const h2 = { hull: 10 };
+  DockingGame.open({ sector: 1, you: h2 });
+  st = DockingGame._state();
+  DockingGame._set({ you: { x: st.you.x + st.gap - 2, y: st.you.y + st.dy, vx: 60, vy: 0 } });
+  DockingGame.update(0.1);
+  st = DockingGame._state();
+  ok(st.scrapes >= 1 && h2.hull < 10 && st.you.vx < 0 && st.gap >= -0.5, `into her at speed: bumped, scraped (hull ${h2.hull}), bounced (${st.you.vx.toFixed(1)})`);
+  ok(DOCK_OUTCOMES.scraped.hullDamage === 0 && DOCK_OUTCOMES.scraped.bonusSeconds < 0, 'a scraped dock: the hull is paid on the way in, less time aboard');
   ok(DOCK_OUTCOMES.perfect.bonusSeconds > 0, 'a clean lock buys time aboard');
   ok(DOCK_OUTCOMES.auto.fuel > 0, 'and the skip costs He2 — it is never free, never blocked');
-  DockingGame.update(1.2);
-
-  // Deeper sectors are harder.
-  DockingGame.open({ sector: 1 });
-  const easy = DockingGame._state().green.size;
-  DockingGame.open({ sector: 5 });
-  const hard = DockingGame._state().green.size;
-  ok(hard < easy, `the green band narrows further out (${easy} → ${hard})`);
+  // deeper sectors are harder: a tighter line
+  DockingGame.open({ sector: 1 }); const easy = DockingGame._state().tolY;
+  DockingGame.open({ sector: 5 }); const hard = DockingGame._state().tolY;
+  ok(hard < easy, `the line tightens further out (${easy} → ${hard})`);
+  DockingGame.draw(ctx);
+  ok(!!DockingGame._zoneFor('dock') && !!DockingGame._zoneFor('auto') && !!DockingGame._zoneFor('abort'), 'DOCK, AUTO-DOCK, BREAK OFF');
 })();
 
 // ============================================================
@@ -47076,7 +47088,7 @@ section('440. jj 23.11 (254): a derelict looks wrecked, the patrol on an EVENT 5
     const d = sb.makeDerelict(1);
     ok(d.isDerelict && d.enginesRunning() === false, 'a derelict\'s drives are cold — no flames');
     const W = read('js/wreck.js');
-    ok(/if \(s === wreck\) _drawWreckDamage\(ctx, b, _t\);/.test(W) && /function _drawWreckDamage\(ctx, b, t\)/.test(W) && /if \(s === wreck\) ctx\.rotate\(/.test(W),
+    ok(/if \(wreck\) _drawWreckDamage\(ctx, G\.b, _t\);/.test(W) && /function _drawWreckDamage\(ctx, b, t\)/.test(W) && /if \(wreck\) ctx\.rotate\(/.test(W),   /* update309: the hand docking */
        'docking: the derelict lists, is burnt and holed, and sparks — not the fighting ship of the title screen');
   }
   // ── the build ──
@@ -49382,7 +49394,7 @@ section('473. jj 2.12 13:15 (287): shot down as she jumps, her boarders left beh
   /* ── 4. DOCKING: one picture of each hull, side by side, a collar */
   {
     const W = read('js/wreck.js');
-    ok(/const DOCK_X = \{ you: 455, wreck: 840 \};/.test(W), 'the hulk comes alongside — not half the screen away, where a fight would put her');
+    ok(/GAP: \[6, 30\]/.test(W), 'the hulk comes alongside — a sleeve\'s reach away (update309: you fly her in to RANGE 6–30)');
     ok(/if \(sp\.pic\) ctx\.drawImage\(sp\.pic, sp\.x, sp\.y, sp\.w, sp\.h\);/.test(W) && !/try \{ s\.draw\(ctx\); \}/.test(W), 'each hull is drawn from its picture every frame, never the whole ship again');
     ok(/g2\.filter = 'brightness\(0\.42\) saturate\(0\.35\) sepia\(0\.25\)'; g2\.drawImage\(c, 0, 0\);/.test(W), 'the wreck goes through her filter once');
     const sb = loadEngine(); const { DockingGame, Ship, Save } = sb; Save.load(); Save.startRun();
@@ -52038,7 +52050,59 @@ section('497. update308 (jj 7.12 02:32 — „spostrzeżenia z grania", and 02:4
   const A = read('js/audio.js');
   ok(/    moduleOff\(\) \{/.test(A) && /    moduleOn\(\) \{/.test(A) && /    engineSpinUp\(\) \{/.test(A), 'the sounds: a module off, a module on, the drive spinning up');
   ok(/if \(before > 0 && sys\.power === 0\) Audio\.sfx\.moduleOff\?\.\(\);/.test(S) && /if \(this\.isPlayer\) Audio\.sfx\.engineSpinUp\?\.\(\);/.test(S), 'played when you switch them, and when our drive spins up');
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.308) && man.version === 'update308', 'version 0.308, the art\'s update308');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.308) && +man.version.replace('update', '') >= 308, 'version 0.308, the art\'s update308');
+})();
+
+section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY HAND — thrusters in four directions, the airlocks lined up, DOCK, the base\'s sleeve out to her, a scrape for a bad one and another go; and THE END OF THE ACT animated, its rewards said before and shown after —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { DockingGame, Story, StoryView, Base, Save, Input } = sb;
+  const W = read('js/wreck.js'), G = read('js/game.js'), SV = read('js/storyview.js');
+  /* docking */
+  ok(/const held = \(a, b\) => Input\.isHeld\?\.\(a\) \|\| Input\.isHeld\?\.\(b\);/.test(W) && /held\('KeyW', 'ArrowUp'\)/.test(W) && /held\('KeyS', 'ArrowDown'\)/.test(W), 'WASD and the arrows: four thrusters');
+  DockingGame.open({ sector: 2 });
+  const keep = Input.isHeld;
+  Input.isHeld = (c) => c === 'KeyW';
+  for (let i = 0; i < 20; i++) DockingGame.update(0.05);
+  Input.isHeld = keep;
+  ok(DockingGame._state().you.vy < -10, 'W pushes her up');
+  ok(/const locks = \(s\.doors \?\? \[\]\)\.filter\(d => d && d\.isAirlock\);/.test(W), 'the sleeve goes airlock to airlock — ours on the side facing her, hers on the side facing us');
+  ok(/DockArt\.bridgeArt\(\)/.test(W) && /function _drawSleeve\(ctx, x0, y0, x1, y1, ext, bad\)/.test(W), 'the sleeve is the base berth\'s own (jb_tube, jb_collar)');
+  ok(/thrusterPuff\(\) \{/.test(read('js/audio.js')) && /dockSleeve\(\) \{/.test(read('js/audio.js')) && /dockClunk\(\) \{/.test(read('js/audio.js')), 'its sounds: a thruster\'s hiss, the sleeve running out, the collar biting');
+  ok(/res === 'bad' \|\| res === 'scraped' \? 'warn' : 'good'/.test(G), 'a scraped dock is said as a warning');
+  /* the act's rewards */
+  ok(Story.ACT_REWARDS.length === 3 && Story.actRewardsLine() === '1500 CC · Burst Laser II · Field Meals ×8 (gold)', `the act pays: ${Story.actRewardsLine()}`);
+  ok(/THE WHOLE ACT PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(G) && /ACT I PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(read('js/basescreen.js')), 'said on every briefing of the act, and on the DISPATCH board');
+  Save.reset?.(); Save.load(); sb.Game.__test._newGame?.();
+  ok(Story.payAct() === null, 'nothing paid before the act is done');
+  const T9 = sb.Game.__test, cardTexts = () => { const out = [];
+    const c2 = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => out.push(String(s)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+      { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    T9._drawStoryCard(c2, { ch: Story.chapterById('ch2'), t: StoryView.OPEN.HOLD + 2, go: true }); return out.join('|'); };
+  ok(cardTexts().includes('THE WHOLE ACT PAYS: 1500 CC · Burst Laser II'), 'the briefing names the act\'s pay');
+  Story.CHAPTERS.forEach(c => Story.complete(c.id));
+  const cc0 = Save.getScrapBank?.() ?? null, guns0 = Base.armoury().length;
+  const got = Story.payAct();
+  ok(got && got.length === 3 && Story.actPaid() && Story.actPaidList().length === 3, `the last chapter done: paid once (${got?.join(', ')})`);
+  ok(Save.getScrapBank() === cc0 + 1500, `1500 CC in the bank (${cc0} → ${Save.getScrapBank()})`);
+  ok(Base.armoury().length === guns0 + 1 && Base.armoury().includes('laser_burst'), 'the gun on the ARMOURY rack');
+  ok((Base.warehouseGrid().items ?? []).some(it => it.defKey === 'field_meal_l'), 'the meals on the shelf');
+  ok(Story.payAct() === null, 'and never twice');
+  ok(!cardTexts().includes('THE WHOLE ACT PAYS'), 'once paid, the briefings stop saying it');
+  ok(/const paid = Story\.payAct\?\.\(\);/.test(G), 'paid when the game closes the last chapter');
+  /* the end of the act, animated, the cards */
+  ok(/dawn\(ctx, W, H, OPEN\.HOLD, a, OPEN, t\);/.test(SV) && /spaced\(ctx, 'THE ACT PAYS'/.test(SV) && /RewardView\.draw\(ctx, r\.pic,/.test(SV), 'THE END OF ACT I: the dusk, her ship across it, the cards one after another');
+  const info = sb.BaseScreen._actEndInfo(Story.lastChapter(), 'Marcus', null);
+  ok(info.rewards.length === 3 && info.rewards.every(r => r.got), 'the screen knows what came');
+  const texts = [];
+  const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)),
+    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
+    { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  StoryView.drawActEnd(ctx, info, 6, 1280, 720);
+  ok(texts.includes('1500 CC') && texts.includes('Burst Laser II') && texts.includes('Field Meals ×8 (gold)'), 'each one named under its card');
+  ok(/if \(art\?\.img\?\.width\)/.test(read('js/rewardview.js')), 'a gun card shows its drawn picture');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.309), 'version 0.309');
 })();
 
 section('27. Engine boots and runs a frame');

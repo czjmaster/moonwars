@@ -144,6 +144,7 @@ const StoryView = (() => {
   /** HER, backlit (update308): the player's own hull (`shipArt`, set by the game; Bastet's when unknown) as a dark silhouette
    *  with a warm rim on her top edge, engines glowing blue, moving slowly right on her own clock (`amb`). */
   let shipArt = 'hull_scout_roof';
+  let _shipX0 = null;                       // where she starts across (the act's end puts her right of the words)
   function setShipArt(key) { shipArt = key || 'hull_scout_roof'; }
   const _sil = new Map();
   function _silhouette(im) {
@@ -168,7 +169,7 @@ const StoryView = (() => {
     if (!im || !im.width || typeof document === 'undefined') return false;
     const sil = _silhouette(im) ?? im;
     const w = Math.min(380, W * 0.30), h = w * im.height / im.width;
-    const x = W * 0.06 + a * 18, y = hy - h * 0.42 + Math.sin(a * 0.9) * 3;
+    const x = (_shipX0 ?? W * 0.06) + a * 18, y = hy - h * 0.42 + Math.sin(a * 0.9) * 3;
     ctx.save();
     ctx.globalAlpha *= Math.min(1, 0.3 + k);
     ctx.imageSmoothingEnabled = true;
@@ -583,15 +584,57 @@ const StoryView = (() => {
 
   /* ── 4. THE END OF ACT I ────────────────────────────────────────────────────────────────────────────── */
   /** `info`: { rows: [[label, value]], quote, who, face, mouse }. Returns { ok }. */
+  /* THE END OF THE ACT, ANIMATED (update309, jj 7.12: „po zakończeniu aktu fajnie byłoby mieć grafikę animacji; jak są
+     nagrody za zrobienie aktu, … na końcu powinny być pokazane"): the act's dawn come round — the warm light over the horizon,
+     her ship drifting off to the right over it, the stone of the field rising at the corner — the words on the left, and
+     THE ACT PAYS: its rewards (Story.ACT_REWARDS) one card after another, each with a flash, RewardView's living pictures. */
+  const ACT_END = { CARDS_AT: 2.4, CARD_GAP: 0.6, CARD: 140, CARD_GAPX: 18 };
   function drawActEnd(ctx, info, t, W, H) {
     ctx.save();
     ctx.fillStyle = `rgba(2,3,8,${(0.96 * ease(t / 0.5)).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
-    const a = ease(t / 0.5);
-    ctx.globalAlpha = a;
-    stars(ctx, W, H, t, 41, 120, 3);
-    ctx.globalAlpha = 1;
-    _stone(ctx, 'story_crystals', W * 0.73, H * 0.84, H * 0.6, ease((t - 0.6) / 1.6), t);
+    const a = ease(t / 0.8);
+    _shipX0 = W * 0.38;
+    dawn(ctx, W, H, OPEN.HOLD, a, OPEN, t);
+    _shipX0 = null;
+    /* the words' side darker, so they read over the light */
+    const shade = ctx.createLinearGradient?.(0, 0, W * 0.62, 0);
+    if (shade) { shade.addColorStop(0, 'rgba(2,3,8,0.86)'); shade.addColorStop(0.75, 'rgba(2,3,8,0.55)'); shade.addColorStop(1, 'rgba(2,3,8,0)'); ctx.fillStyle = shade; ctx.fillRect(0, 0, W * 0.62, H); }
+    _stone(ctx, 'story_crystals', W * 0.9, H * 0.93, H * 0.34, ease((t - 0.6) / 1.6), t);
     bars(ctx, W, H, ease(t / 0.5), 48);
+    /* THE ACT PAYS — the cards, one by one */
+    const R = info?.rewards ?? [], C = ACT_END;
+    if (R.length) {
+      const cw = C.CARD, total = R.length * cw + (R.length - 1) * C.CARD_GAPX, x0 = Math.round(W - 60 - total), y0 = Math.round(H * 0.24);
+      const hk = ease((t - (C.CARDS_AT - 0.5)) / 0.5);
+      ctx.save();
+      ctx.globalAlpha = hk; ctx.fillStyle = GOLD; ctx.font = `13px ${ORB}`; ctx.textAlign = 'left';
+      spaced(ctx, 'THE ACT PAYS', x0, y0 - 18, 3, 'left');
+      R.forEach((r, i) => {
+        const at = C.CARDS_AT + i * C.CARD_GAP, k = ease((t - at) / 0.35);
+        if (k <= 0) return;
+        const x = x0 + i * (cw + C.CARD_GAPX), y = y0;
+        ctx.save();
+        ctx.globalAlpha = k;
+        const s = 0.85 + 0.15 * k;
+        ctx.translate(x + cw / 2, y + cw / 2); ctx.scale(s, s); ctx.translate(-(x + cw / 2), -(y + cw / 2));
+        ctx.fillStyle = 'rgba(8,10,18,0.9)'; ctx.fillRect(x - 3, y - 3, cw + 6, cw + 6);
+        if (typeof RewardView !== 'undefined' && RewardView.draw) RewardView.draw(ctx, r.pic, { x, y, w: cw, h: cw }, t - at);
+        ctx.strokeStyle = r.got === false ? '#5a4a30' : GOLD; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, cw + 4, cw + 4);
+        /* its flash as it lands */
+        const fl = 1 - clamp01((t - at) / 0.45);
+        if (fl > 0) { ctx.fillStyle = `rgba(255,240,200,${(0.7 * fl).toFixed(3)})`; ctx.fillRect(x - 2, y - 2, cw + 4, cw + 4); }
+        ctx.restore();
+        ctx.globalAlpha = k; ctx.textAlign = 'center';
+        ctx.fillStyle = PALE; ctx.font = `11px ${MONO}`; ctx.fillText(r.label, x + cw / 2, y + cw + 20);
+        if (r.got === false) { ctx.fillStyle = DIM; ctx.font = `9px ${MONO}`; ctx.fillText('no room on the shelf — not taken', x + cw / 2, y + cw + 34); }
+      });
+      const lk = ease((t - (C.CARDS_AT + R.length * C.CARD_GAP + 0.2)) / 0.5);
+      if (lk > 0) {
+        ctx.globalAlpha = lk; ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = `10px ${MONO}`;
+        wrap(ctx, 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.', total).forEach((l, i) => ctx.fillText(l, x0, y0 + cw + 58 + i * 14));
+      }
+      ctx.restore();
+    }
     const lx = Math.round(W * 0.09);
     let y = Math.round(H * 0.2);
     ctx.textAlign = 'left';

@@ -5321,7 +5321,10 @@ const BaseScreen = (() => {
       const stone = (Base.warehouseGrid?.()?.items ?? []).some(it => it.defKey === 'lunar_crystal');
       rows.push(['THE STONE', stone ? 'on the shelf' : 'logged, and left on its rock']);
     } catch (e) { /* the rows we have */ }
-    return { rows, quote: ch.done, who, face, mouse: Input.mouse };
+    /* what the act paid (update309): every reward, and whether it came */
+    const got = Story.actPaidList?.() ?? [];
+    const rewards = (Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label) }));
+    return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards };
   }
 
   function _storyCarrier() {
@@ -5549,6 +5552,11 @@ const BaseScreen = (() => {
         ctx.fillText(`ACT I \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
         ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText('STORY', S.x + S.w - 12, S.y + 38);
+        /* the act's pay, under the card (update309) */
+        if (Story.actRewardsLine && !Story.actPaid?.()) {
+          ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
+          ctx.fillText(_clip(ctx, `ACT I PAYS: ${Story.actRewardsLine()}`, S.w - 10), S.x + 4, S.y + S.h + 12);
+        }
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, ch.line, S.w - 80), S.x + 14, S.y + 38);
         _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: 'story', arg: ch.id });

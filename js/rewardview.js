@@ -216,7 +216,12 @@ const RewardView = (() => {
       ctx.restore();
       if (Math.floor(t * 2) % 2 === 0) { ctx.fillStyle = '#e8f6ff'; ctx.fillRect(cx + 12, cy - 30, 2, 6); ctx.fillRect(cx + 10, cy - 28, 6, 2); }
     } else if (kind === 'gun' && pic.key && typeof Renderer !== 'undefined' && Renderer.drawWeaponIcon) {
-      Renderer.drawWeaponIcon(ctx, pic.key, cx - 54, cy - 30, 108, 44, {});
+      /* its drawn picture when it has one (update309: the v34 guns), its icon otherwise */
+      const art = (typeof Weapon !== 'undefined' && Weapon.hullArt) ? Weapon.hullArt(pic.key, 'terra') : null;
+      if (art?.img?.width) {
+        const w = Math.min(A.w - 16, 120), h = w * art.A.h / art.A.w, bob = Math.sin(t * 1.6) * 2;
+        ctx.imageSmoothingEnabled = true; ctx.drawImage(art.img, cx - w / 2, cy - h / 2 - 6 + bob, w, h);
+      } else Renderer.drawWeaponIcon(ctx, pic.key, cx - 54, cy - 30, 108, 44, {});
       ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
       ctx.fillText(String(pic.label ?? '').slice(0, 18), cx, cy + 34);
     } else if (kind === 'crewOffer') {

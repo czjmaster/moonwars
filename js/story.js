@@ -260,6 +260,40 @@ const Story = (() => {
   function clearNews() { const s = _state(); if (s && s.news) { delete s.news; Save.save?.(); } }
   /** Every chapter of the act flown. */
   function actDone() { return CHAPTERS.every(c => isDone(c.id)); }
+
+  /* WHAT THE ACT PAYS (update309, jj 7.12: „jak są nagrody za zrobienie aktu, też powinny być info, jakie to nagrody można
+     trafić, i na końcu powinny być pokazane"): said on every briefing of the act and on the DISPATCH board, paid ONCE when
+     its last chapter closes (`payAct`, from game.js's chapter-closed), shown one card at a time on THE END OF ACT I.
+     `pic` is RewardView's picture for it. */
+  const ACT_REWARDS = [
+    { kind: 'cc',   value: 1500, label: '1500 CC',              pic: { kind: 'cc', badge: '+1500 CC' } },
+    { kind: 'gun',  key: 'laser_burst', label: 'Burst Laser II', pic: { kind: 'gun', key: 'laser_burst', label: 'Burst Laser II', badge: 'WEAPON' } },
+    { kind: 'item', key: 'field_meal_l', label: 'Field Meals ×8 (gold)', pic: { kind: 'item', key: 'field_meal_l', badge: '×8 MEALS' } },
+  ];
+  /** The act's rewards in one line, for the briefings and the board. */
+  function actRewardsLine() { return ACT_REWARDS.map(r => r.label).join(' · '); }
+  /** Paid already? */
+  function actPaid() { return !!_state()?.actPaid; }
+  /** What it gave, by label. */
+  function actPaidList() { const p = _state()?.actPaid; return Array.isArray(p) ? p.slice() : []; }
+  /** Pay the act's rewards — once, when its last chapter is done. Returns what was given ([labels]) or null. */
+  function payAct() {
+    if (!actDone() || actPaid() || typeof Base === 'undefined') return null;
+    const got = [];
+    ACT_REWARDS.forEach(r => {
+      try {
+        if (r.kind === 'cc') { Base.earn(r.value); got.push(r.label); }
+        else if (r.kind === 'gun') { if (Base.storeWeapon?.(r.key)) got.push(r.label); }
+        else if (r.kind === 'item') {
+          const g = Base.warehouseGrid?.();
+          if (g && g.add(r.key)) { Base.commitWarehouse?.(g); got.push(r.label); }
+        }
+      } catch (e) { /* the rest still comes */ }
+    });
+    _ensure().actPaid = got;
+    Save.save?.();
+    return got;
+  }
   const lastChapter = () => CHAPTERS[CHAPTERS.length - 1];
   /* THE MODULE A HINT IS ABOUT (update305, jj 6.12: „info w tekście też powinny zawierać ikony — shield czy innych"): the
      briefing draws that module's icon in front of the hint. By the word the hint opens with. */
@@ -286,7 +320,8 @@ const Story = (() => {
   }
 
   return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
-           giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon };
+           giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
+           ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct };
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

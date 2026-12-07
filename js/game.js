@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.308';
+const GAME_VERSION = '0.309';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1635,7 +1635,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const brief = _wrapLines(ctx, ch.brief, pw - tx - P);
     ctx.font = '11px Share Tech Mono, monospace';
     const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, pw - 2 * P - 20));
-    const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44;
+    /* WHAT THE ACT PAYS (update309): a line under the hints, until it has been paid */
+    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.()) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine()}` : null;
+    const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44 + (payLine ? 24 : 0);
     const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
     ctx.globalAlpha = rise.k;
     ctx.fillStyle = 'rgba(4,7,14,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -1668,6 +1670,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       lines.forEach((l, i) => ctx.fillText(l, px + P + 20, y + i * 15));
       y += lines.length * 15 + 6;
     });
+    if (payLine) {
+      ctx.fillStyle = 'rgba(255,210,122,0.10)'; ctx.fillRect(px + P - 4, y + 2, pw - 2 * P + 8, 20);
+      ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(payLine, px + P + 4, y + 16);
+    }
     ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'center';
     ctx.globalAlpha = rise.k * (Math.floor((sc.t ?? 0) * 2) % 2 === 0 ? 1 : 0.55);
     ctx.fillText('click to begin', px + pw / 2, py + ph - 16);
@@ -4585,6 +4592,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const ch = Story.complete(storyId);
         if (ch) {
           Story.announce?.(ch.id);                       // the base shows it when it opens (update302, StoryView)
+          /* the last chapter: the act pays (update309) — shown on THE END OF ACT I */
+          const paid = Story.payAct?.();
+          if (paid?.length) UI.notify(`ACT I \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
           UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
@@ -7969,7 +7979,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     // Auto-dock burns He2 out of the cells like any other burn.
     if (out.fuel) _burnFuel(out.fuel);
-    UI.notify(out.message, res === 'bad' ? 'warn' : 'good');
+    UI.notify(out.message, res === 'bad' || res === 'scraped' ? 'warn' : 'good');
 
     _startWreckBoarding(pend.sector, {
       ...pend,
