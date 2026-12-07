@@ -436,7 +436,13 @@ async function session1(browser) {
 
     for (let i = 0; i < owed + 2; i++) {
       if (await page.evaluate(() => Game.state() !== 'promo')) break;
-      await clickCanvas(page, 640, 428);       // one of the four attribute rows (update98)
+      /* update310: the four attribute rows are gone — the points go on THE CAPTAIN'S PATH, the next node of ENDURANCE */
+      const z = await page.evaluate(() => {
+        const cap = Base.commanders()[0], a = Commander.attr(cap, 'endurance');
+        const n = CaptainTree.layout().nodes.find(n => n.kind === 'small' && n.path.key === 'endurance' && a >= n.from && a < n.to);
+        return n ? { x: n.x, y: n.y } : null;
+      });
+      if (z) await clickCanvas(page, z.x, z.y);
       await page.waitForTimeout(120);
     }
     ok(await page.evaluate(() => Game.state() === 'base'),

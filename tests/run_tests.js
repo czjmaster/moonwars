@@ -10756,28 +10756,42 @@ section('164. A level is a decision the player watches happen');
        'with nothing owed it refuses to open — no empty ceremony');
   }
 
-  /* ── every level is one click, and the screen leaves when they run out ── */
+  /* ── update310: the old screen (four rows) is gone — a level up opens THE CAPTAIN'S PATH, with the promotion over it.
+     Its small nodes are the points: the next node of a path is one click; the screen leaves when they run out. ── */
+  const node = (path, from) => sb.CaptainTree.layout().nodes.find(z => z.kind === 'small' && z.path.key === path && z.from === from);
+  const clickAt = (z) => {
+    Input.mouse.x = z.x; Input.mouse.y = z.y;
+    Input.mouse.leftPressed = false; T._updatePromo(0.016);
+    Input.mouse.leftPressed = true;  T._updatePromo(0.016);
+    Input.mouse.leftPressed = false;
+  };
   {
     const cap = seatCommander(4);
     T._openPromo(cap, 'map');
-    const rects = () => T._promoRects();
-    ok(rects().opts.length === 4, 'four attributes are offered (update98)');
-    ok(rects().opts.map(o => o.key).join(',') === 'knowledge,intelligence,leadership,endurance',
-       'the same four for every corporation');
-
-    for (let i = 4; i > 0; i--) {
-      ok(T.STATE === 'promo', `still on the screen with ${i} owed`);
-      const o = rects().opts[0];
-      Input.mouse.x = o.x + 4; Input.mouse.y = o.y + 4;
-      Input.mouse.leftPressed = false; T._updatePromo(0.016);
-      Input.mouse.leftPressed = true;  T._updatePromo(0.016);
-      Input.mouse.leftPressed = false;
+    ok(T.STATE === 'promo' && T._tree?.cap === cap, 'a level up opens the tree');
+    for (let i = 0; i < 4; i++) {
+      ok(T.STATE === 'promo', `still on the screen with ${4 - i} owed`);
+      clickAt(node('maat', i < 3 ? 0 : 3));
     }
-    ok(T.STATE === 'map', 'the last point hands the game back');
+    ok(T.STATE === 'map', 'the last point (no specialty open) hands the game back');
     ok(Commander.pointsSpent(cap) === 4, 'four levels bought four points');
-    ok(Commander.attr(cap, 'knowledge') === 4, `all four on the row clicked (${Commander.attr(cap, 'knowledge')})`);
+    ok(Commander.attr(cap, 'knowledge') === 4, `all four on MA'AT, knowledge (${Commander.attr(cap, 'knowledge')})`);
     ok(Commander.knowledgeMax(cap) === 30, `and the pool is 10 + 4 x 5 = 30 (${Commander.knowledgeMax(cap)})`);
     ok(Commander.knowledge(cap) === 30, 'with the new room filled, not left empty');
+  }
+  /* ── a point that opens a specialty keeps the tree open, to take it ── */
+  {
+    const cap = seatCommander(6);
+    T._openPromo(cap, 'map');
+    for (let i = 0; i < 6; i++) clickAt(node('leadership', i < 3 ? 0 : 3));
+    ok(Commander.pointsOwed(cap) === 0 && T.STATE === 'promo', 'the sixth point opens BATTLE FURY: the tree stays');
+    const fury = sb.CaptainTree.layout().nodes.find(z => z.key === 'combat');
+    clickAt(fury);
+    ok(cap.tree.includes('combat'), 'taken from the same screen');
+    const keepP = Input.isPressed;
+    Input.isPressed = (c) => c === 'Escape';
+    try { T._updatePromo(0.016); } finally { Input.isPressed = keepP; }
+    ok(T.STATE === 'map', 'ESC closes it — the game back');
   }
 
   /* ── A POINT THAT MOVES MAX HP MOVES IT NOW ──
@@ -10799,14 +10813,7 @@ section('164. A level is a decision the player watches happen');
     const before = kin.maxHp;
 
     T._openPromo(cap, 'map');
-    for (let i = 0; i < 2; i++) {
-      const o = T._promoRects().opts.find(x => x.key === 'endurance');
-      ok(o, 'test setup: endurance is on the screen');
-      Input.mouse.x = o.x + 4; Input.mouse.y = o.y + 4;
-      Input.mouse.leftPressed = false; T._updatePromo(0.016);
-      Input.mouse.leftPressed = true;  T._updatePromo(0.016);
-      Input.mouse.leftPressed = false;
-    }
+    for (let i = 0; i < 2; i++) clickAt(node('endurance', 0));      // update310: on the tree
 
     ok(Commander.attr(cap, 'endurance') === 2, 'test setup: the points landed');
     ok(kin.maxHp === before + 10,
@@ -10821,8 +10828,8 @@ section('164. A level is a decision the player watches happen');
   {
     const cap = seatCommander(5);
     T._openPromo(cap, 'map');
-    const o = T._promoRects().opts[0];
-    Input.mouse.x = o.x + 4; Input.mouse.y = o.y + 4;
+    const o = node('maat', 0);                                 // update310: a node of the tree
+    Input.mouse.x = o.x; Input.mouse.y = o.y;
     Input.mouse.leftPressed = false; T._updatePromo(0.016);   // arm
     Input.mouse.leftPressed = true;
     for (let i = 0; i < 30; i++) T._updatePromo(0.016);   // held down
@@ -10840,28 +10847,15 @@ section('164. A level is a decision the player watches happen');
     const joined = seen.map(o => o.t).join('|');
     ok(/PROMOTION/.test(joined), 'it says what happened');
     ok(/Halina/.test(joined), 'and to whom');
-    /* THE PICKS ARE SPENT FROM THE BOTTOM UP. A rank 7 hand owes
-       seven of them, and the screen walks the ladder he climbed —
-       Recruit to Private first — rather than showing the same top
-       rank seven times over. */
-    ok(/Recruit → Private/.test(joined),
-       `it names the step being spent: ${joined.slice(0, 200)}`);
+    ok(/Recruit → Private/.test(joined), `it names the step being spent: ${joined.slice(0, 200)}`);
     ok(/LEVEL 1 of 24/.test(joined), 'and which level that is');
-    for (let i = 0; i < 40 && Commander.pointsOwed(cap) > 1; i++) Commander.spendPoint(cap, 'endurance');
+    for (let i = 0; i < 40 && Commander.pointsOwed(cap) > 1; i++) Commander.spendPoint(cap, i < 12 ? 'endurance' : 'intelligence');
     const last = captureStyledText(ctx, () => T._drawPromo(ctx)).map(o => o.t).join('|');
-    ok(/Sergeant → Senior Sergeant/.test(last),
-       `and the last one is the rank he actually reached: ${last.slice(0, 200)}`);
+    ok(/Sergeant → Senior Sergeant/.test(last), `and the last one is the rank he actually reached: ${last.slice(0, 200)}`);
     ok(/LEVEL 7 of 24/.test(last), 'which is his level 7');
     ok(!/more to spend/.test(last), 'with nothing queued behind it');
-    ok(/\+1  KNOWLEDGE \(0\)/.test(joined), 'each option is one point, with what he has now');
-    ok(/LEADERSHIP/.test(joined) && /ENDURANCE/.test(joined) && /INTELLIGENCE/.test(joined),
-       'and says which attribute it buys');
-    ok(/→ pool 15/.test(joined), 'and what the point will make of him (knowledge 0 → pool 15)');
-    ok(/→ \+1% move \+1% repair/.test(joined), 'leadership: +1% move and repair');
-    ok(/→ \+5% air  \+5 HP/.test(joined), 'endurance: +5% air and +5 HP');
-    ok(/→ tablets up to Lv1/.test(joined), 'intelligence: the first tablet level');
-    ok(/6 more to spend/.test(joined),
-       'and how many more decisions are queued behind this one');
+    { const J = joined.replace(/\|/g, ''); ok(/LEADERSHIP/.test(J) && /ENDURANCE/.test(J) && /INTELLIGENCE/.test(J), 'the four paths are on it (the four attributes, update310)'); }
+    ok(/6 more to spend/.test(joined), 'and how many more decisions are queued behind this one');
   }
 
   /* ── AFTER A FIGHT, NOT DURING ONE ── */
@@ -10968,9 +10962,9 @@ section('164. A level is a decision the player watches happen');
 
     spendAll(Commander, cap, 'leadership');
     BaseScreen.draw(ctx);
-    ok(BaseScreen._zonesFor('levelUp').length === 0,
-       'and once they are spent the button is gone');
-    ok(BaseScreen._zonesFor('cpu').length === 1, 'and the board is offered instead');
+    /* update310: two doors on his card — KIT (the tablets board) and PATH (the tree), owed or not */
+    ok(BaseScreen._zonesFor('levelUp').length === 1 && BaseScreen._zonesFor('cpu').length === 1,
+       'once they are spent: his PATH still there, his KIT beside it');
   }
 })();
 
@@ -28520,19 +28514,17 @@ section('285. The commander (98, package A): four attributes instead of corporat
     ok(/2 POINTS TO SPEND/.test(seen), 'it says how many points are owed');
     ok(/Knowledge now 4 \/ 10/.test(seen), 'and how full the pool is');
     ok(!/LEVEL-UP PICKS/.test(seen), 'the old picks section is gone');
+    /* update310: no [+] any more — the file's button opens THE CAPTAIN'S PATH, where the points go */
     const r = Renderer.drawCommanderDossier(ctx, cap);
-    ok(r.attrPlus.length === 4, 'a [+] beside each attribute while points are owed');
-
+    ok(r.attrPlus.length === 0 && r.path && /2 POINTS — THE CAPTAIN'S PATH/.test(seen), 'no [+]: one button to his path, saying what is owed');
     // DOOR ONE: the map (game.js).
     T.commander = cap; T.dossier = true; T.STATE = 'map';
-    const z = r.attrPlus.find(q => q.attr === 'endurance');
-    Input.mouse.x = z.x + 3; Input.mouse.y = z.y + 3;
+    Input.mouse.x = r.path.x + 5; Input.mouse.y = r.path.y + 5;
     Input.mouse.leftPressed = false; T._updateDossier();
     Input.mouse.leftPressed = true;  T._updateDossier();
     Input.mouse.leftPressed = false;
-    ok(Commander.attr(cap, 'endurance') === 1, 'a click on [+] in the file spends a point');
-    ok(T.dossier === true, 'and the file stays open');
-
+    ok(T.dossier === false && T._tree?.cap === cap, 'a click on it opens the tree');
+    T._tree = null;
     // DOOR TWO: the mess.
     Save.load();
     const b = Base.get();
@@ -28541,12 +28533,10 @@ section('285. The commander (98, package A): four attributes instead of corporat
     BaseScreen._set({ tab: 'MESS' });
     BaseScreen._act('dossier', cap.id);
     BaseScreen.draw(ctx);
-    const zz = BaseScreen._zonesFor('attrPoint');
-    ok(zz.length === 4, `the mess file carries the same four [+] (${zz.length})`);
-    BaseScreen._act('attrPoint', { id: cap.id, attr: 'intelligence' });
-    ok(Commander.attr(cap, 'intelligence') === 1 && Commander.pointsOwed(cap) === 0, 'and spends through the same door');
-    BaseScreen.draw(ctx);
-    ok(BaseScreen._zonesFor('attrPoint').length === 0, 'nothing owed, no [+]');
+    const zz = BaseScreen._zonesFor('levelUp');
+    ok(zz.length >= 1 && BaseScreen._zonesFor('attrPoint').length === 0, `the mess file carries the same button, no [+] (${zz.length})`);
+    ok(BaseScreen._act('levelUp', cap.id) === 'levelUp' && BaseScreen._state().dossierId === null, 'it asks the game for his path, and the file closes');
+    BaseScreen.consumeLevelUp();
     T.commander = null; T.dossier = false;
   }
 
@@ -46996,7 +46986,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
      'the hangar: no building links and no SELL button (off in the game)');
   {
     /* the captain's sidearm goes back on the shelf */
-    quiet(() => { Save.load(); T._newGame(); });
+    quiet(() => { Save.load(); T._newGame(); Base.get().story.captain = true; Base.giveStarterCaptain(); });   // update310: the act's captain, come
     const b = Base.get();
     b.messLvl = Math.max(2, b.messLvl ?? 1); Save.addScrapBank(99999);   // update278: the starter captain has berth 1
     const rec = new CrewMember({ name: 'Vet' }).serialise?.() ?? { id: 'v1', name: 'Vet' };
@@ -47015,8 +47005,8 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
        `promoted with a knife in his belt, the knife goes back on the shelf (${armed}, ${before}→${after}, ${r?.message})`);
     void r0;
   }
-  ok(/_kitBadge\(ctx, C\.x \+ C\.w - 30, C\.y \+ 6, cap\.id\);/.test(BS) && /_zones\.push\(\{ x, y, w: s, h: s, act: 'cpu', arg: id \}\)/.test(BS) && /'◆ KIT & SKILLS'/.test(BS),
-     'the loadout\'s commander has a KIT button to his tablets and skills; the mess says KIT & SKILLS, not TABLETS');
+  ok(/_kitBadge\(ctx, C\.x \+ C\.w - 30, C\.y \+ 6, cap\.id\);/.test(BS) && /_zones\.push\(\{ x, y, w: s, h: s, act: 'cpu', arg: id \}\)/.test(BS) && /'◆ KIT'/.test(BS),
+     'the loadout\'s commander has a KIT button to his tablets; the mess says KIT (update310: and PATH beside it), not TABLETS');
   ok(Base.unitPrice('air') === 10 && Base.SHOP_UNIT.air === 50, `50 L of air at the base: ${Base.unitPrice('air')} CC`);
   {
     sb.SECTOR_GATE.on = true;
@@ -50780,7 +50770,8 @@ section('485. update296 (jj 3.12 18:23 — „Mei tylko w bazę Central Dome", k
   quiet(() => {
     const T = sb.Game.__test;
     Save.reset(); T._newGame();
-    sb.Story.complete('ch7');          // records are chapter 7's in a new game (update301) — this is about her café
+    /* records are the captain's in a new game (update301: chapter 7's; update310: they come with him) — this is about her café */
+    Base.get().story.captain = true; Base.giveStarterCaptain();
     Base.earn(500);
     const cc0 = Base.cc();
     ok(Base.MEI_PRICE === 60 && Base.meiAskBlock() === null, 'once a visit, 60 CC from the base\'s purse');
@@ -51205,7 +51196,7 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
   const ch5 = Story.chapterById('ch5');
   ok(ch5 && ch5.n === 5 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'chapter 5, BOARDING, from Harold');
   ok(['THEIR STORM', 'BOARD', 'THE VOID', 'RECALL', 'PRISONERS'].every(k => ch5.hints.some(h => h.startsWith(k + ' —'))), 'what is new: their storm, BOARD, the void, RECALL, prisoners');
-  ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /knowledge/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, the order\'s price');
+  ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /own word/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, and the crew going on its own word (update310: no captain in Act I)');
   ok(/regolith/.test(ch5.brief) && !/Lunara|crystal|mineral|evacuat/i.test([ch5.brief, ch5.line, ch5.done, ...ch5.hints].join(' ')), 'Harold the miner; no spoiler');
 
   /* NOT ACROSS BEFORE IT */
@@ -51268,11 +51259,12 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   const launch = (story, mission = 'courier', o = {}) => Base.launch({ shipIndex: o.ship ?? 0, crewIds: Base.crew().map(c => c.id), commanderId: o.cap ?? null, mission, story, hold: new CargoGrid(12, 12) });
 
   /* THE FOUR CHAPTERS */
-  const [c6, c7, c8, c9] = ['ch6', 'ch7', 'ch8', 'ch9'].map(id => Story.chapterById(id));
-  ok(Story.CHAPTERS.length === 9 && Story.CHAPTERS.every((c, i) => c.n === i + 1), 'Act I: all nine chapters');
+  /* update310: PAPYRI AND SEALS went out of Act I with the captain — kept whole in Story.LATER, the rest numbered on */
+  const [c6, c8, c9] = ['ch6', 'ch8', 'ch9'].map(id => Story.chapterById(id)), c7 = (Story.LATER ?? []).find(c => c.id === 'ch7');
+  ok(Story.CHAPTERS.length === 8 && Story.CHAPTERS.every((c, i) => c.n === i + 1) && !Story.chapterById('ch7'), 'Act I: eight chapters (PAPYRI AND SEALS waits for the captain\'s act)');
   ok(c6.giver === 'marshal' && c6.mission === 'patrol' && c6.teaches.includes('long') && Story.teacher('long') === c6, '6 BORDER PATROL: the marshal, two sectors — the long contracts are its');
   ok(quiet(() => { Save.reset(); Save.load(); return Story.giverName('marshal') === TownView.keeper('WANTED').name && Story.giverName('marshal').length > 0; }), `the marshal by his keeper's name (${quiet(() => Story.giverName('marshal'))})`);
-  ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === c7, '7 PAPYRI AND SEALS: Mei, with a seal (OPEN HAND)');
+  ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === null, 'PAPYRI AND SEALS kept for later: Mei, with a seal (OPEN HAND) — teaching nothing yet');
   ok(c8.giver === 'marcus' && c8.teaches.includes('carrier') && c8.needsCarrier && sb.SHIP_LAYOUTS[c8.carrierGift]?.carrier && Story.teacher('carrier') === c8, '8 FIGHTERS: Marcus, a carrier — Terra\'s Geb');
   ok(c9.giver === 'marcus' && c9.finale && /perfect/i.test(c9.brief), '9 PERFECT READINGS: Marcus, the end of Act I');
   ok(['SECTORS', 'FUEL', 'WANTED', 'THEIR FIGHTERS'].every(k => c6.hints.some(h => h.startsWith(k + ' —'))) && ['RECORDS', 'THE RECIPE', 'FINISH', 'MA\'AT', 'THE BOARD'].every(k => c7.hints.some(h => h.startsWith(k + ' —')))
@@ -51299,28 +51291,24 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   {
     quiet(() => { fresh(upTo(6)); T._startContract(launch(null)); });
     const r0 = T._awardRecord('a test');
-    ok(r0 === null && !T.playerShip.cargo.items.some(i => i.def?.record), 'a new game: no record before chapter 7');
+    ok(r0 === null && !T.playerShip.cargo.items.some(i => i.def?.record), 'a new game: no record before the captain (update310; was: chapter 7)');
     quiet(() => { Lore.PAGES.forEach(p => Base.notePage(p.id, 't')); Base.earn(200); });
     const cc0 = Base.cc(), m = quiet(() => Base.askMei(() => 0.99));
     ok(!m.ok && Base.cc() === cc0 && /nothing for you yet/.test(m.message), 'and Mei, with no page left, has nothing — and takes nothing');
     quiet(() => { fresh(upTo(6)); Base.earn(200); });
     const m2 = quiet(() => Base.askMei(() => 0.99));
     ok(m2.ok && m2.kind === 'page', 'with a page, always the page');
-    quiet(() => { fresh(upTo(7)); T._startContract(launch(null)); });
-    ok(!!T._awardRecord('a test'), 'after it: records as before');
+    quiet(() => { fresh(upTo(7)); Base.get().story.captain = true; T._startContract(launch(null)); });
+    ok(!!T._awardRecord('a test'), 'after the captain came: records as before');
+    /* chapter 7's seal (update301) waits with its chapter for the captain's act (update310) */
     quiet(() => { fresh(upTo(6), true); });
-    const cap = Base.commanders()[0];
-    const said = heard(() => T._startContract(launch('ch7', 'courier', { cap: cap.id })));
-    const C = T.commander ?? cap, owned = Chips.recordsOwned(C), inHold = T.playerShip.cargo.items.some(i => i.defKey === 'record_open_hand');
-    ok(Save.getRun().storyRecord && (owned.includes('open_hand') || inHold) && (C.heard ?? []).includes('open_hand'), `chapter 7: Mei's seal — ${owned.includes('open_hand') ? 'on his board' : 'in the hold'} — and its recipe heard`);
-    ok(said.some(m => /^Mei: “A seal — OPEN HAND\./.test(m)), 'Mei says so');
-    ok(quiet(() => T._storyRecord()) === null, 'once');
+    ok(Base.commanders().length === 0 && Story.next()?.id === 'ch8', 'a new game after chapter 6: no captain yet, and FIGHTERS next on the board');
   }
 
   /* 8 — TERRA'S CARRIER */
   quiet(() => {
     fresh(upTo(6));
-    ok(/after ACT I · CHAPTER 8/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before chapter 8');
+    ok(/after ACT I · CHAPTER 7/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
     fresh(upTo(7));
     const cc0 = Base.cc(), n0 = Base.get().ships.length, crew0 = Base.crew().length;
     BaseScreen.open(); BaseScreen._act('story', 'ch8');
@@ -51330,7 +51318,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
     ok(BaseScreen._storyCarrier() === 'picked' && Base.get().ships.length === n0 + 1, 'no second one');
     BaseScreen._act('ship', 0);
     const no = Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch8', hold: new CargoGrid(12, 12) });
-    ok(!no.ok && /CHAPTER 8 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
+    ok(!no.ok && /CHAPTER 7 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
     fresh(upTo(7));
     while (Base.get().ships.length < Base.shipSlots()) Base.get().ships.push({ key: Base.get().ships[0].key, data: null });
     ok(!Base.giftCarrier('enemy_geb').ok, 'no free berth: Terra waits');
@@ -51433,6 +51421,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
   {
     quiet(() => { Save.reset(); Save.load(); T._newGame(); });
     ok(Base.get().story?.fresh && Base.crew().length === 0, 'a new game: nobody in the barracks yet');
+    ok(Base.commanders().length === 0 && Story.captainHeld(), 'and nobody in the mess: the captain is the act\'s pay (update310)');
     const flown = [], green = [], robots = [];
     let carrier = null, broke = null;
     for (const ch of Story.CHAPTERS) {
@@ -51461,7 +51450,8 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
       Story.clearNews();
       flown.push(ch.id);
     }
-    ok(!broke && flown.length === 9 && Story.actDone(), `nine chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
+    ok(!broke && flown.length === 8 && Story.actDone(), `eight chapters flown, one after the other, from the board (${broke ?? flown.join(',')})`);
+    ok(Base.commanders().length === 1 && Base.commanders()[0].starter && !Story.captainHeld(), `the act flown without a captain — and at its end he waits in the mess (${Base.commanders()[0]?.name})`);
     ok(green.join() === 'ch1', `green hands only the first time — then the veterans (${green.join()})`);
     ok(carrier === 'enemy_geb' && robots.length === 1, `chapter 8 on Terra's Geb, with her robot aboard (${carrier}, ${robots.join()})`);
     ok(Story.next() === null && Base.warehouseGrid().items.some(it => it.defKey === 'lunar_crystal'), 'and at the end: no chapter left, the stone on the shelf');
@@ -51583,7 +51573,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     const tx = joined(() => BaseScreen.draw(ctx));
     ok(tx.includes('THE END OF ACT I') && tx.includes('PERFECT READINGS') && tx.includes('THE STONE') && tx.includes('logged, and left on its rock'), 'after the last chapter: THE END OF ACT I — and the stone, left');
     const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
-    ok(info.rows[0].join() === 'CHAPTERS,9 of 9' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
+    ok(info.rows[0].join() === 'CHAPTERS,8 of 8' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
     quiet(() => { const g = Base.warehouseGrid(); g.add('lunar_crystal'); Base.commitWarehouse(g); });
     ok(BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null).rows.some(r => r[0] === 'THE STONE' && r[1] === 'on the shelf'), 'or on the shelf');
     ok(BaseScreen._zonesFor('newsClose').length === 1, 'nothing behind it answers, and a stray click does not end it: only CONTINUE');
@@ -51897,8 +51887,8 @@ section('495. update306 (jj 6.12 23:16 — „zrób po 2 na każdą gałąź, al
   /* in the game */
   const g = read('js/game.js');
   ok(/if \(_tree\) \{ _updateTree\(dt\); return; \}\n    if \(_commander && Input\.isPressed\('KeyT'\)/.test(g), 'T on the map opens it, and it takes the map while open');
-  ok(/if \(Input\.isPressed\('KeyT'\)\) \{ _openTree\(_promo\.cap\); return; \}/.test(g) && /\[T\] THE CAPTAIN'S PATH/.test(g), 'and from the promotion screen, which says so');
-  ok(/\[T\] THE CAPTAIN'S PATH/.test(read('js/renderer.js')), 'and his file names it');
+  ok(/    _openTree\(cap\);\n    if \(Commander\.pointsOwed\(cap\) > 0\) Audio\.sfx\.levelUp/.test(g), 'and a level up IS the tree (update310: the old promotion screen is gone)');
+  ok(/THE CAPTAIN'S PATH \[T\]/.test(read('js/renderer.js')), 'and his file has a button to it');
   const T = sb.Game.__test;
   cap = mk({ level: 4 });
   ok(T._openTree(cap) === true && T._tree?.cap === cap, 'opened');
@@ -52072,7 +52062,7 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
   ok(/thrusterPuff\(\) \{/.test(read('js/audio.js')) && /dockSleeve\(\) \{/.test(read('js/audio.js')) && /dockClunk\(\) \{/.test(read('js/audio.js')), 'its sounds: a thruster\'s hiss, the sleeve running out, the collar biting');
   ok(/res === 'bad' \|\| res === 'scraped' \? 'warn' : 'good'/.test(G), 'a scraped dock is said as a warning');
   /* the act's rewards */
-  ok(Story.ACT_REWARDS.length === 3 && Story.actRewardsLine() === '1500 CC · Burst Laser II · Field Meals ×8 (gold)', `the act pays: ${Story.actRewardsLine()}`);
+  ok(Story.ACT_REWARDS.length === 4 && Story.ACT_REWARDS[0].kind === 'captain' && Story.actRewardsLine().endsWith('1500 CC · Burst Laser II · Field Meals ×8 (gold)'), `the act pays: ${Story.actRewardsLine()} (update310: a captain first, in a new game)`);
   ok(/THE WHOLE ACT PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(G) && /ACT I PAYS: \$\{Story\.actRewardsLine\(\)\}/.test(read('js/basescreen.js')), 'said on every briefing of the act, and on the DISPATCH board');
   Save.reset?.(); Save.load(); sb.Game.__test._newGame?.();
   ok(Story.payAct() === null, 'nothing paid before the act is done');
@@ -52080,11 +52070,11 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
     const c2 = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => out.push(String(s)), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
       { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     T9._drawStoryCard(c2, { ch: Story.chapterById('ch2'), t: StoryView.OPEN.HOLD + 2, go: true }); return out.join('|'); };
-  ok(cardTexts().includes('THE WHOLE ACT PAYS: 1500 CC · Burst Laser II'), 'the briefing names the act\'s pay');
+  ok(cardTexts().includes('THE WHOLE ACT PAYS: A CAPTAIN · 1500 CC · Burst Laser II'), 'the briefing names the act\'s pay');
   Story.CHAPTERS.forEach(c => Story.complete(c.id));
   const cc0 = Save.getScrapBank?.() ?? null, guns0 = Base.armoury().length;
   const got = Story.payAct();
-  ok(got && got.length === 3 && Story.actPaid() && Story.actPaidList().length === 3, `the last chapter done: paid once (${got?.join(', ')})`);
+  ok(got && got.length === 4 && Story.actPaid() && Story.actPaidList().length === 4, `the last chapter done: paid once (${got?.join(', ')})`);
   ok(Save.getScrapBank() === cc0 + 1500, `1500 CC in the bank (${cc0} → ${Save.getScrapBank()})`);
   ok(Base.armoury().length === guns0 + 1 && Base.armoury().includes('laser_burst'), 'the gun on the ARMOURY rack');
   ok((Base.warehouseGrid().items ?? []).some(it => it.defKey === 'field_meal_l'), 'the meals on the shelf');
@@ -52094,7 +52084,7 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
   /* the end of the act, animated, the cards */
   ok(/dawn\(ctx, W, H, OPEN\.HOLD, a, OPEN, t\);/.test(SV) && /spaced\(ctx, 'THE ACT PAYS'/.test(SV) && /RewardView\.draw\(ctx, r\.pic,/.test(SV), 'THE END OF ACT I: the dusk, her ship across it, the cards one after another');
   const info = sb.BaseScreen._actEndInfo(Story.lastChapter(), 'Marcus', null);
-  ok(info.rewards.length === 3 && info.rewards.every(r => r.got), 'the screen knows what came');
+  ok(info.rewards.length === 4 && info.rewards.every(r => r.got), 'the screen knows what came');
   const texts = [];
   const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)),
     createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
@@ -52102,7 +52092,98 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
   StoryView.drawActEnd(ctx, info, 6, 1280, 720);
   ok(texts.includes('1500 CC') && texts.includes('Burst Laser II') && texts.includes('Field Meals ×8 (gold)'), 'each one named under its card');
   ok(/if \(art\?\.img\?\.width\)/.test(read('js/rewardview.js')), 'a gun card shows its drawn picture');
-  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.309), 'version 0.309');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.309), 'version 0.309');
+})();
+
+section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w akcie, kiedy jest o nim mowa, i gracz powinien go dostać jako nagrodę w poprzednim akcie … na pewno trzeba zlikwidować okno umiejętności starego kapitana"): NO CAPTAIN IN A NEW GAME — the act pays him out; till then the crew flies her on its own word, the mess promotes nobody, his board\'s records and tablets wait for him; PAPYRI AND SEALS out of Act I with him; a level up opens THE CAPTAIN\'S PATH —');
+(() => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8');
+  const sb = loadEngine();
+  const { Story, Base, Save, BaseScreen, CargoGrid, UI } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js'), S = read('js/story.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  const launch = (o = {}) => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), commanderId: o.cap ?? null, mission: 'courier', story: null, hold: new CargoGrid(12, 12) });
+
+  /* ── A NEW GAME: NOBODY IN THE CHAIR ── */
+  quiet(() => { Save.reset(); Save.load(); });
+  const said = heard(() => T._newGame());
+  const shelf = () => (Base.warehouseGrid()?.items ?? []).map(i => i.defKey);
+  ok(Base.commanders().length === 0 && Story.captainHeld() && Base.get().starterCaptain === false, 'a new game: nobody in the mess — the captain is still to come');
+  ok(said.some(m => /Nobody sits in the chair yet/.test(m) && /end of ACT I/.test(m)) && !said.some(m => /waits in the MESS/.test(m)), 'and the player is told so, not handed one');
+  ok(!shelf().some(k => /^record_/.test(k)), 'no papyrus and no seal on the shelf yet — they come with him');
+  quiet(() => Base.giveStarterCaptain());
+  quiet(() => Base.giveRecordGift());
+  ok(Base.commanders().length === 0 && !shelf().some(k => /^record_/.test(k)), 'a reload asks again and is told the same (Base.giveStarterCaptain, Base.giveRecordGift hold back)');
+  ok(/try \{ if \(typeof Story !== 'undefined'\) Story\.beginFresh\(\); \} catch \(e\) \{ \/\* \*\/ \}\n    try \{ Base\.giveHeliumGift/.test(G), 'the chapters first, the gifts after — they ask the story');
+  /* the mess */
+  {
+    const b = Base.get(); Base.earn(5000);
+    b.messLvl = Math.max(1, b.messLvl ?? 1);
+    b.barracks = [new sb.CrewMember({ name: 'Vet' }).serialise()];
+    const keep = sb.Commander.eligible; sb.Commander.eligible = () => true;
+    const r = quiet(() => Base.promote(b.barracks[0].id));
+    sb.Commander.eligible = keep;
+    ok(!r.ok && r.message === Base.CHAIR_HELD && Base.commanders().length === 0, `the mess promotes nobody yet („${r.message}")`);
+    ok(/held \? 'NOT YET — THE END OF ACT I'/.test(read('js/basescreen.js')) && /const room = crews\.length < cap, can = !held && room/.test(read('js/basescreen.js')), 'its PROMOTE button says NOT YET, and is dead');
+    ok(/held \? 'NO CAPTAIN YET — he comes with the end of ACT I'/.test(read('js/basescreen.js')), 'LOADOUT\'s empty chair says when he comes');
+  }
+
+  /* ── THE CREW'S OWN WORD ── */
+  {
+    quiet(() => { Base.addCrew(sb.makeStartingCrew()[0].serialise()); T._startContract(launch()); });
+    ok(!T.commander && T._chairEmpty() && sb.Game.ordersOpen() && !sb.Game.hasCommander(), 'out there with nobody in the chair: the orders are open');
+    const n = heard(() => { ok(T._orderRefused('board') === false && T._orderRefused('recall') === false && T._orderRefused('doorsClose') === false, 'BOARD, RECALL, the doors: not refused'); });
+    ok(!n.length && T._payOrder('board') === true, 'and free — nothing said, nothing paid (there is no knowledge to pay them from)');
+    ok(T._needCommander('RETREAT', true) === false && /_needCommander\('RETREAT', true\)/.test(G), 'RETREAT too');
+    const s2 = heard(() => { ok(T._needCommander('EVASIVE PATTERN') === true, 'a special order is his: refused'); });
+    ok(s2.some(m => /No commander in the chair/.test(m)), 'with the old words');
+    ok(/crewWord \? 'ORDERS · THE CREW\\'S OWN WORD'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · CREW'/.test(read('js/console.js')), 'the order panel and the MFD say whose word it is');
+    /* his board's things wait for him */
+    ok(T._awardRecord('a test') === null && T._awardChip({ minLevel: 1, maxLevel: 2 }, 'a test') === null, 'no record and no tablet from a fight before him');
+  }
+
+  /* ── PAPYRI AND SEALS WAIT WITH HIM ── */
+  ok(Story.CHAPTERS.length === 8 && !Story.chapterById('ch7') && Story.LATER?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS kept whole for the captain\'s act');
+  ok(Story.chapterById('ch8').n === 7 && Story.chapterById('ch9').n === 8 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 7, PERFECT READINGS 8');
+  ok(/CHAPTER \$\{Story\.teacher\?\.\('carrier'\)\?\.n \?\? 7\}/.test(read('js/base.js')) && /ACT I · CHAPTER \$\{\(typeof Story !== 'undefined' && Story\.lastChapter\?\.\(\)\?\.n\) \|\| 8\}/.test(read('js/storyview.js')), 'the chapter numbers in the words come from the chapters');
+  ok(/const CAPTAIN_MECHS = \['records'\];/.test(S) && /if \(CAPTAIN_MECHS\.includes\(mech\) && captainHeld\(\)\) return false;/.test(S), 'rule 4: what lives on his board waits for him');
+  ok(!/the commander pays for it in knowledge/.test(Story.chapterById('ch5').hints.join(' ')), 'BOARDING no longer says the commander pays');
+
+  /* ── THE ACT PAYS HIM OUT ── */
+  {
+    ok(Story.actRewards()[0].kind === 'captain' && /^A CAPTAIN · /.test(Story.actRewardsLine()), `the act's pay, first of all: ${Story.actRewardsLine()}`);
+    quiet(() => { T.STATE = 'map'; });
+    Story.CHAPTERS.forEach(c => Story.complete(c.id));
+    const got = quiet(() => Story.payAct());
+    const caps = Base.commanders();
+    ok(got.includes('A CAPTAIN') && caps.length === 1 && caps[0].starter && !Story.captainHeld() && Base.get().starterCaptain === true, `paid: ${caps[0]?.name} in the mess`);
+    ok(shelf().some(k => /^record_/.test(k)), 'and his first papyrus and seal on the shelf with him');
+    const info = BaseScreen._actEndInfo(Story.lastChapter(), 'Marcus', null);
+    const card = info.rewards.find(r => r.kind === 'captain');
+    ok(card && card.got && card.pic.kind === 'crew' && card.pic.rec?.id === caps[0].id, 'THE END OF ACT I shows his face on the first card');
+    const b = Base.get();
+    b.barracks = [new sb.CrewMember({ name: 'Vet2' }).serialise()]; b.messLvl = Math.max(2, b.messLvl ?? 1); Base.earn(5000);
+    const keep = sb.Commander.eligible; sb.Commander.eligible = () => true;
+    const r = quiet(() => Base.promote(b.barracks[0].id));
+    sb.Commander.eligible = keep;
+    ok(r.ok, 'from now on the mess promotes as ever');
+    T.commander = null;
+    ok(!T._chairEmpty() && !sb.Game.ordersOpen(), 'and an empty chair is the old rule again: no commander, no orders');
+    ok(/const capLabel = \(Story\.ACT_REWARDS \?\? \[\]\)\.find\(r => r\.kind === 'captain'\)\?\.label;/.test(G) && /waits in the MESS \\u2014 your first captain/.test(G), 'the game says who he is and where he waits');
+  }
+
+  /* ── THE SAVES FROM BEFORE ── */
+  quiet(() => { Save.reset(); Save.load(); });
+  ok(!Story.captainHeld() && quiet(() => Base.giveStarterCaptain()) && Base.commanders().length === 1, 'a save without the chapters: the starter captain as before');
+  quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); Base.get().starterCaptain = true; });
+  ok(!Story.captainHeld() && !Story.actRewards().some(r => r.kind === 'captain'), 'a new game begun before update310 (its captain given at the start): nothing held, and no second captain owed');
+
+  /* ── THE OLD PROMOTION SCREEN IS GONE ── */
+  ok(!/function _promoRects\(/.test(G) && /STATE = 'promo';\n    _openTree\(cap\);/.test(G), 'a level up opens THE CAPTAIN\'S PATH (the four rows of the old screen are gone)');
+  ok(/PROMOTION — \$\{cap\.name\}/.test(G), 'with the promotion said over it');
+  ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] === 0.310), 'version 0.310');
 })();
 
 section('27. Engine boots and runs a frame');

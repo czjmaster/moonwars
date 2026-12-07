@@ -281,6 +281,7 @@ function hoistNames(src) {
 const GAME_EXPORT = `return {
     init,
     hasCommander: _hasCommander,
+    ordersOpen: _ordersOpen,                                  // update310
     /* WHICH SCREEN IS UP. One word, read-only. The promotion screen
        is the first full-screen panel with no module of its own to
        ask (\`LootScreen.isOpen()\` and friends answer for the rest),
@@ -291,7 +292,7 @@ const GAME_EXPORT = `return {
 // that predates a helper — the baseline run then fails on the specific
 // assertion instead of blowing up at load time.
 const T_REF = (n) => `get ${n}() { return typeof ${n} !== 'undefined' ? ${n} : undefined; }`;
-const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, state: () => STATE, __test: {
+const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen: typeof _ordersOpen !== 'undefined' ? _ordersOpen : undefined, state: () => STATE, __test: {
   ${['_makeParty', '_updateParty', '_drawParty', '_drawCombat', '_updateCombat',
      '_launchBoarders', '_recallBoarders', '_recoverBoarders', '_returnBoarder',
      '_resolveEvent', '_crewClickResolve', '_playerCrewAliveCount',
@@ -313,7 +314,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, state: () 
      '_ratChance', '_rollForRats', '_syncFuel', '_addFuel', '_burnFuel', '_fuelAboard',
      '_canRetreat', '_jumpRefusal', '_startEvac', '_tickEvac', '_completeEvac', '_podSeconds',
      '_podRect', '_drawEvac', '_updateOptions', '_drawOptions', '_optValue', '_optMuted', '_paletteMode', '_applyPalette', '_optBackRect', '_optMuteRect',
-     '_purgeIntruders', '_setAllDoors', '_hasCommander', '_needCommander',
+     '_purgeIntruders', '_setAllDoors', '_hasCommander', '_needCommander', '_orderRefused', '_payOrder', '_chairEmpty',
      '_openPromo', '_drawPromo', '_updatePromo', '_promoRects', '_checkPromo',
      '_drawEvent', '_drawEventResult', '_eventResultRects', '_drawJumpPrompt', '_jumpPromptRect', '_jumpPrompt', '_eventReporter', '_foeSpeaker', '_handleDoorClick', '_updateDossier',
      '_giveOrder', '_boardRect', '_handlePowerBarClick',

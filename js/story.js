@@ -14,7 +14,9 @@
  *   1. inside a chapter, what it keeps out (`off`) is out, and what it teaches is in;
  *   2. a mechanic is held back only in a NEW GAME (Base `story.fresh`, set by game.js `_newGame`) — a save
  *      from before the chapters sees everything it always saw;
- *   3. only a mechanic whose chapter has been WRITTEN is held back — until it exists, nothing is taken away.
+ *   3. only a mechanic whose chapter has been WRITTEN is held back — until it exists, nothing is taken away;
+ *   4. but what lives on the captain's board (`CAPTAIN_MECHS`) waits in a new game until the act pays the captain out
+ *      (update310, `captainHeld`).
  * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
 const Story = (() => {
 
@@ -25,7 +27,7 @@ const Story = (() => {
     jobs: 'the jobs office in DISPATCH: crates, passengers, convicts',   // update299 — chapter 4
     boarding: 'going across to their hull, and their storm of ours',     // update300 — chapter 5
     long: 'contracts of two sectors and more',                           // update301 — chapter 6
-    records: 'papyri and seals: the records on the commander\'s board',  // update301 — chapter 7
+    records: 'the commander\'s board: tablets, papyri and seals',      // update301 — chapter 7; update310: they come with the captain
     carrier: 'a carrier of your own: her hangar, her fighter, her robot', // update301 — chapter 8
   };
 
@@ -122,7 +124,7 @@ const Story = (() => {
            + 'does this for a living. You only have to come back.',
       hints: [
         'THEIR STORM — their assault team crosses to our airlock and breaks in. Put your fighters in the module behind it before they do.',
-        'BOARD — select your people, then BOARD: they walk to our airlock, cross the void and smash into theirs. It is an order: the commander pays for it in knowledge.',
+        'BOARD — select your people, then BOARD: they walk to our airlock, cross the void and smash into theirs. Nobody sits in the chair yet: the crew goes on its own word.',
         'THE VOID — no air between the hulls: Pegasus people and robots cross unhurt; anybody else loses health every second out there.',
         'RECALL — select the ones on their deck and RECALL: they come home the way they went.',
         'PRISONERS — a beaten crew may beg for mercy. Take some of them into your cells, and keep the carbonite bay powered or they thaw.',
@@ -146,6 +148,44 @@ const Story = (() => {
         'THEIR FIGHTERS — a carrier launches one at you. Pick a gun, click one of her little modules; she can dodge.',
       ],
       done: 'Rakh\'s carrier is scrap and the lane is the yard\'s. The long contracts are open to you now.' },
+    /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
+       (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
+       Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
+    { id: 'ch8', n: 7, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
+      teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
+      line: 'Terra sends you a carrier. Fly her and bring her fighter home.',
+      brief: 'Terra has a carrier for you — a Geb, out of their yard, with a fighter in her bay and a robot to launch '
+           + 'it. They want her flown by somebody who comes back. A fighter is a little ship with a man in it: keep '
+           + 'her powered, keep him at the console, and she does the rest.',
+      hints: [
+        'THE HANGAR — a carrier\'s hangar is a module: power it and put somebody at its launch console. In a fight her fighter goes down on the lift and flies at them.',
+        'THE PILOT — the one at the console flies her. Shot down, he ejects and is picked up after the fight, hurt.',
+        'THE DROID — her repair droid runs to a broken module of hers and mends it, in the air too.',
+        'THE ROBOT — Terra\'s operator unit came with her. A robot needs no air: he can sit at the console through anything.',
+      ],
+      done: 'She came back, and so did her pilot. Terra says keep her. I say keep her fuelled.' },
+    /* PERFECT READINGS — the end of Act I: the exit beacon of her one sector is a field of dead hulls that all read
+       perfect, and between them a clear stone (game.js `_storyFinale`, `finale`). Cut a piece loose — the first
+       Unidentified Mineral (cargo.js, jj's art variant A) — or log it; either way a page for the Chronicle, and
+       the contract ends. Plan pkt 11: the phenomenon, then the connection; the name stays unsaid. */
+    { id: 'ch9', n: 8, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
+      teaches: [], off: [], finale: true,
+      line: 'Wrecks that read perfect. Go and look. Bring something back.',
+      brief: 'Out past the last beacon there are wrecks that read perfect. Full air, full power, not a scratch — on '
+           + 'the scanner. I have been an engineer for thirty years and no hull I ever touched read perfect. Go and '
+           + 'look at them. Do not trust the screen. Trust your hands, and bring me something back.',
+      hints: [
+        'THE LAST BEACON — this time the exit of the sector is not empty. Jump to it and see.',
+        'TRUST YOUR HANDS — what the scanner says out there, it says. What you find is what you bring home.',
+      ],
+      done: 'That is not quartz. That is not anything I know. Put it on the shelf — and write it down. The end of the first part of this story.' },
+  ];
+
+  /* WAITING FOR THE CAPTAIN'S ACT (update310, jj 7.12: „kapitan powinien być dopiero w akcie, kiedy jest o nim mowa, i gracz
+     powinien go dostać jako nagrodę w poprzednim akcie"). Papyri and seals live on the captain's board, so their chapter
+     went out of Act I with him — kept whole for the captain's act, off the board, counted nowhere, teaching nothing until it
+     is put back. Till then a new game finds no records and no tablets before its captain comes (`captainHeld`, `on`). */
+  const LATER = [
     /* PAPYRI AND SEALS: Mei hands a seal over — OPEN HAND, on the commander's board when there is a cell for it,
        else in the hold (game.js `_storyRecord`), its recipe heard. Till then a new game finds no records: no drop,
        and no record or recipe at her café ('records'). The hints: chips.js RECORD_KINDS and finish.js. */
@@ -164,37 +204,6 @@ const Story = (() => {
         'THE BOARD — at home, in the MESS: KIT & SKILLS. Drag records and tablets from the shelf onto his board.',
       ],
       done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
-    /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
-       (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
-       Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
-    { id: 'ch8', n: 8, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
-      teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
-      line: 'Terra sends you a carrier. Fly her and bring her fighter home.',
-      brief: 'Terra has a carrier for you — a Geb, out of their yard, with a fighter in her bay and a robot to launch '
-           + 'it. They want her flown by somebody who comes back. A fighter is a little ship with a man in it: keep '
-           + 'her powered, keep him at the console, and she does the rest.',
-      hints: [
-        'THE HANGAR — a carrier\'s hangar is a module: power it and put somebody at its launch console. In a fight her fighter goes down on the lift and flies at them.',
-        'THE PILOT — the one at the console flies her. Shot down, he ejects and is picked up after the fight, hurt.',
-        'THE DROID — her repair droid runs to a broken module of hers and mends it, in the air too.',
-        'THE ROBOT — Terra\'s operator unit came with her. A robot needs no air: he can sit at the console through anything.',
-      ],
-      done: 'She came back, and so did her pilot. Terra says keep her. I say keep her fuelled.' },
-    /* PERFECT READINGS — the end of Act I: the exit beacon of her one sector is a field of dead hulls that all read
-       perfect, and between them a clear stone (game.js `_storyFinale`, `finale`). Cut a piece loose — the first
-       Unidentified Mineral (cargo.js, jj's art variant A) — or log it; either way a page for the Chronicle, and
-       the contract ends. Plan pkt 11: the phenomenon, then the connection; the name stays unsaid. */
-    { id: 'ch9', n: 9, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
-      teaches: [], off: [], finale: true,
-      line: 'Wrecks that read perfect. Go and look. Bring something back.',
-      brief: 'Out past the last beacon there are wrecks that read perfect. Full air, full power, not a scratch — on '
-           + 'the scanner. I have been an engineer for thirty years and no hull I ever touched read perfect. Go and '
-           + 'look at them. Do not trust the screen. Trust your hands, and bring me something back.',
-      hints: [
-        'THE LAST BEACON — this time the exit of the sector is not empty. Jump to it and see.',
-        'TRUST YOUR HANDS — what the scanner says out there, it says. What you find is what you bring home.',
-      ],
-      done: 'That is not quartz. That is not anything I know. Put it on the shelf — and write it down. The end of the first part of this story.' },
   ];
 
   /* THE FINALE OF ACT I (update301, chapter 9): the event at the last beacon. Both answers bring a page; the first
@@ -266,12 +275,29 @@ const Story = (() => {
      its last chapter closes (`payAct`, from game.js's chapter-closed), shown one card at a time on THE END OF ACT I.
      `pic` is RewardView's picture for it. */
   const ACT_REWARDS = [
+    /* THE CAPTAIN (update310): a new game has nobody in the chair until the act pays him out — for now at the end of Act I, the
+       last act written; with Act II written he moves to the end of it (its ninth chapter, A NAME FOR THE CHAIR). Only owed
+       in a new game (`actRewards`); his card is his face (basescreen `_actEndInfo`). */
+    { kind: 'captain', label: 'A CAPTAIN',                       pic: { kind: 'crew' } },      // his name on the card, no badge over it
     { kind: 'cc',   value: 1500, label: '1500 CC',              pic: { kind: 'cc', badge: '+1500 CC' } },
     { kind: 'gun',  key: 'laser_burst', label: 'Burst Laser II', pic: { kind: 'gun', key: 'laser_burst', label: 'Burst Laser II', badge: 'WEAPON' } },
     { kind: 'item', key: 'field_meal_l', label: 'Field Meals ×8 (gold)', pic: { kind: 'item', key: 'field_meal_l', badge: '×8 MEALS' } },
   ];
+  /* NOBODY IN THE CHAIR YET (update310): a new game's captain comes with the act's pay. A save from before (it had its
+     starter captain at the start, `starterCaptain` true) and every older one: never held. */
+  const CAPTAIN_MECHS = ['records'];
+  function captainHeld() {
+    const s = _state();
+    if (!s || !s.fresh || s.captain) return false;
+    try { return Base.get().starterCaptain === false; } catch (e) { return false; }
+  }
+  /** What this act pays THIS game: the captain only where he is owed (or was paid). */
+  function actRewards() {
+    const paid = actPaidList();
+    return ACT_REWARDS.filter(r => r.kind !== 'captain' || captainHeld() || paid.includes(r.label));
+  }
   /** The act's rewards in one line, for the briefings and the board. */
-  function actRewardsLine() { return ACT_REWARDS.map(r => r.label).join(' · '); }
+  function actRewardsLine() { return actRewards().map(r => r.label).join(' · '); }
   /** Paid already? */
   function actPaid() { return !!_state()?.actPaid; }
   /** What it gave, by label. */
@@ -280,9 +306,16 @@ const Story = (() => {
   function payAct() {
     if (!actDone() || actPaid() || typeof Base === 'undefined') return null;
     const got = [];
-    ACT_REWARDS.forEach(r => {
+    actRewards().forEach(r => {
       try {
-        if (r.kind === 'cc') { Base.earn(r.value); got.push(r.label); }
+        if (r.kind === 'captain') {
+          /* the chair is his from now on: the flag first, so Base.giveStarterCaptain no longer holds him back; his
+             board's first records with him (Base.giveRecordGift, held till now) */
+          _ensure().captain = true;
+          if (Base.giveStarterCaptain?.()) got.push(r.label);
+          Base.giveRecordGift?.();
+        }
+        else if (r.kind === 'cc') { Base.earn(r.value); got.push(r.label); }
         else if (r.kind === 'gun') { if (Base.storeWeapon?.(r.key)) got.push(r.label); }
         else if (r.kind === 'item') {
           const g = Base.warehouseGrid?.();
@@ -312,6 +345,9 @@ const Story = (() => {
     const ch = current();
     if (ch?.off?.includes(mech)) return false;
     if (ch?.teaches?.includes(mech)) return true;
+    /* 4. what lives on the captain's board waits for the captain (update310) — its chapter is not written yet, so rule 3
+          alone would let it through */
+    if (CAPTAIN_MECHS.includes(mech) && captainHeld()) return false;
     const t = teacher(mech);
     if (!t) return true;
     const s = _state();
@@ -321,7 +357,8 @@ const Story = (() => {
 
   return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
            giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
-           ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct };
+           ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
+           LATER, CAPTAIN_MECHS, captainHeld, actRewards };           // update310
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

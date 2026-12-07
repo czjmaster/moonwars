@@ -508,9 +508,13 @@ const Base = (() => {
      specjalnością"). A new game's mess is not empty: one commander, of a corporation picked at random, a specialist in
      one trade picked at random (that skill at 3/3 — rank 3, three points to spend) — and he flies the first contract,
      as the only one in the mess. Once per save (`starterCaptain`); an older save is left as it is. */
+  /** Why the mess promotes nobody yet in a new game (update310). */
+  const CHAIR_HELD = 'Not yet — your first captain comes with the end of ACT I.';
   function giveStarterCaptain(rnd = Math.random) {
     const b = get();
     if (b.starterCaptain !== false || typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;
+    /* A NEW GAME WAITS FOR HIM (update310): he is the act's pay now (Story.payAct), not the start's gift */
+    if (typeof Story !== 'undefined' && Story.captainHeld?.()) return null;
     if ((b.commanders ?? []).length || messCap() <= 0) { b.starterCaptain = true; _commit(); return null; }
     const keys = Object.keys(SKILL_DEFS), spec = keys[Math.floor(rnd() * keys.length) % keys.length];
     const races = (typeof CORP_KEYS !== 'undefined' && CORP_KEYS.length) ? CORP_KEYS : ['terra'];
@@ -551,6 +555,7 @@ const Base = (() => {
   function giveRecordGift() {
     const b = get();
     if (!b || b.recordGift === true || typeof CargoGrid === 'undefined' || typeof RECORD_DEFS === 'undefined' || !b.store) return 0;
+    if (typeof Story !== 'undefined' && !Story.on('records')) return 0;   // with the captain, in a new game (update310)
     const g = CargoGrid.deserialise(b.store);
     const given = Array.isArray(b.recordGift) ? b.recordGift : [];
     let n = 0;
@@ -741,6 +746,8 @@ const Base = (() => {
     const b = get();
     if (typeof Commander === 'undefined') return { ok: false, message: 'Commanders unavailable.' };
     if (messLevel() <= 0) return { ok: false, message: 'Build the mess first.' };
+    /* THE FIRST CHAIR IS THE ACT'S (update310): in a new game nobody is promoted before the act pays the captain out */
+    if (typeof Story !== 'undefined' && Story.captainHeld?.()) return { ok: false, message: CHAIR_HELD };
     if ((b.commanders ?? []).length >= messCap())
       return { ok: false, message: 'No free berth in the mess.' };
     const rec = (b.barracks ?? []).find(c => c.id === crewId);
@@ -1137,7 +1144,7 @@ const Base = (() => {
     const def = SHIP_CATALOG[key];
     if (!def) return { ok: false, message: 'Unknown hull.' };
     if (typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier && !carriersOpen())
-      return { ok: false, message: 'Terra sells her carriers after ACT I · CHAPTER 8 — Marcus has one for you then.' };
+      return { ok: false, message: `Terra sells her carriers after ACT I · CHAPTER ${Story.teacher?.('carrier')?.n ?? 7} — Marcus has one for you then.` };   // by its number (update310)
     if (b.ships.length >= shipSlots()) {
       return { ok: false, message: 'No free berth — buy another slot.' };
     }
@@ -2224,6 +2231,7 @@ const Base = (() => {
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
     giveStarterCaptain,                             // update278
+    CHAIR_HELD,                                     // update310
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,
     shipTanks, tankPumpQuote, fillShipTanks, tankRefusal, TANK_GATE, begRefusal, BEG,

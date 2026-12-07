@@ -415,10 +415,10 @@ const Renderer = (() => {
        worth, and a [+] beside each while points are owed: the file is
        a door to spend them as well as the promotion screen. */
     head('ATTRIBUTES');
-    out.attrPlus = [];
+    out.attrPlus = [];      // (update310: none — the points are spent on THE CAPTAIN'S PATH)
     if (typeof Commander !== 'undefined') {
       const owed = Commander.pointsOwed(cap);
-      if (owed > 0) line(`${owed} POINT${owed > 1 ? 'S' : ''} TO SPEND — click +`, '#ffd700');
+      if (owed > 0) line(`${owed} POINT${owed > 1 ? 'S' : ''} TO SPEND — on THE CAPTAIN'S PATH below`, '#ffd700');
       Commander.ATTRS.forEach(k => {
         const n = Commander.attr(cap, k);
         ctx.fillStyle = '#c8d8f0'; ctx.font = '10px Share Tech Mono, monospace';
@@ -431,9 +431,8 @@ const Renderer = (() => {
         ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText(Commander.attrLine(cap, k), LX + 130, ly);
         ctx.font = '10px Share Tech Mono, monospace';
-        if (owed > 0) {
+        if (false) {             // update310: the [+] went to the tree
           const z = { attr: k, x: LX, y: ly - 10, w: 14, h: 13 };
-          out.attrPlus.push(z);
           const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h);
           ctx.fillStyle = hot ? 'rgba(255,215,0,0.25)' : 'rgba(20,30,50,0.9)';
           ctx.fillRect(z.x, z.y, z.w, z.h);
@@ -476,7 +475,16 @@ const Renderer = (() => {
         const p = Commander.pathOf(k), o = Commander.ORDERS[k];
         if (p && o) line(`${o.label} · ${p.label}`, p.col);
       });
-      line(`[T] THE CAPTAIN'S PATH — ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS} specialties`, '#ffd27a');
+      /* the button to it (update310): where his points go now */
+      const owedP = Commander.pointsOwed(cap);
+      const z = { x: LX, y: ly - 11, w: 300, h: 18 };
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h);
+      ctx.fillStyle = hot ? 'rgba(255,215,0,0.22)' : (owedP ? 'rgba(60,48,10,0.9)' : 'rgba(20,30,50,0.9)'); ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.strokeStyle = owedP ? '#ffd700' : '#ffd27a'; ctx.lineWidth = 1; ctx.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
+      ctx.fillStyle = owedP ? '#ffd700' : '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(owedP ? `✦ ${owedP} POINT${owedP > 1 ? 'S' : ''} — THE CAPTAIN'S PATH [T]` : `✦ THE CAPTAIN'S PATH [T] — ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS} specialties`, z.x + 8, z.y + 13);
+      out.path = z;
+      ly += 22;
     }
 
     // ── right column: the CPU board, read-only ──
@@ -1744,7 +1752,9 @@ const Renderer = (() => {
        question asked here is the very one game.js answers when the
        click arrives, not a second guess at it. */
     const has = (typeof Game !== 'undefined' && Game.hasCommander)
-      ? Game.hasCommander() : true;
+      ? (Game.ordersOpen ? Game.ordersOpen() : Game.hasCommander()) : true;
+    /* nobody in the chair yet, in a new game (update310): the crew's own word, live and free */
+    const crewWord = has && typeof Game !== 'undefined' && Game.hasCommander && !Game.hasCommander();
     const DEAD = '#3a4560';
 
     ctx.fillStyle = has ? '#4a6080' : '#ff7c20';
@@ -1752,7 +1762,7 @@ const Renderer = (() => {
     ctx.textAlign = 'left';
     /* EVERY ORDER COSTS KNOWLEDGE (update98), so the heading says how
        much — a button that greys out with no word why is a riddle. */
-    if (!mfd) ctx.fillText(has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);
+    if (!mfd) ctx.fillText(crewWord ? 'ORDERS · THE CREW\'S OWN WORD' : has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);
 
     /* Can he PAY for it? The same question game.js asks on the click. */
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;

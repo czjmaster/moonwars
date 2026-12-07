@@ -485,7 +485,7 @@ const StoryView = (() => {
     if (ck > 0) {
       ctx.globalAlpha = ck;
       ctx.fillStyle = GOLD; ctx.font = `10px ${MONO}`; ctx.textAlign = 'center';
-      ctx.fillText('ACT I · CHAPTER 9', W / 2, H - OPEN.BAR_H + 22);
+      ctx.fillText(`ACT I · CHAPTER ${(typeof Story !== 'undefined' && Story.lastChapter?.()?.n) || 8}`, W / 2, H - OPEN.BAR_H + 22);   // by its number (update310)
       ctx.fillStyle = PALE; ctx.font = `20px ${ORB}`;
       spaced(ctx, 'PERFECT READINGS', W / 2, H - OPEN.BAR_H + 48, 2 + 10 * (1 - ck));
     }
@@ -626,12 +626,13 @@ const StoryView = (() => {
         ctx.restore();
         ctx.globalAlpha = k; ctx.textAlign = 'center';
         ctx.fillStyle = PALE; ctx.font = `11px ${MONO}`; ctx.fillText(r.label, x + cw / 2, y + cw + 20);
-        if (r.got === false) { ctx.fillStyle = DIM; ctx.font = `9px ${MONO}`; ctx.fillText('no room on the shelf — not taken', x + cw / 2, y + cw + 34); }
+        if (r.got === false) { ctx.fillStyle = DIM; ctx.font = `9px ${MONO}`; ctx.fillText(r.kind === 'captain' ? 'no berth in the mess — not taken' : 'no room on the shelf — not taken', x + cw / 2, y + cw + 34); }
       });
       const lk = ease((t - (C.CARDS_AT + R.length * C.CARD_GAP + 0.2)) / 0.5);
       if (lk > 0) {
         ctx.globalAlpha = lk; ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = `10px ${MONO}`;
-        wrap(ctx, 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.', total).forEach((l, i) => ctx.fillText(l, x0, y0 + cw + 58 + i * 14));
+        const capT = R.some(r => r.kind === 'captain' && r.got !== false) ? ' Your captain waits in the MESS.' : '';   // update310
+        wrap(ctx, 'In the base already: the CC in the bank, the gun on the ARMOURY rack, the meals on the shelf.' + capT, total).forEach((l, i) => ctx.fillText(l, x0, y0 + cw + 58 + i * 14));
       }
       ctx.restore();
     }

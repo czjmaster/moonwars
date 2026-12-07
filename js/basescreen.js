@@ -564,7 +564,7 @@ const BaseScreen = (() => {
         if (r.ok) { _levelUpId = r.commander.id; return 'levelUp'; }
         break;
       }
-      case 'levelUp':     _levelUpId = arg; return 'levelUp';
+      case 'levelUp':     _levelUpId = arg; _dossierId = null; return 'levelUp';   // update310: THE CAPTAIN'S PATH
       case 'dossier':     _dossierId = arg; break;
       case 'dossierClose':_dossierId = null; break;
       case 'attrPoint': {
@@ -1094,7 +1094,7 @@ const BaseScreen = (() => {
       // panel zone below, or the panel would eat the press.
       if (r.rename) _zones.push({ ...r.rename, act: 'rename', arg: _dossierId });
       // Attribute points from the file (update98), same door as the screen.
-      (r.attrPlus || []).forEach(z => _zones.push({ ...z, act: 'attrPoint', arg: { id: _dossierId, attr: z.attr } }));
+      if (r.path) _zones.push({ ...r.path, act: 'levelUp', arg: _dossierId });      // update310: his points go on the tree
       /* Anywhere else on the panel swallows the click; anywhere OUTSIDE
          it closes, which is what every player tries first. */
       _zones.push({ ...r.panel, act: 'noop' });
@@ -2683,7 +2683,7 @@ const BaseScreen = (() => {
       F(x + w - 52, y + 86, 9, 8, '#e8e8f0');
       if (!c) {
         T('empty chair', x + w / 2, y + 66, '#5f7893', 11, 'center');
-        T('promote a veteran →', x + w / 2, y + 172, '#4a6080', 9, 'center');
+        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? 'the first captain: end of ACT I' : 'promote a veteran →', x + w / 2, y + 172, '#4a6080', 9, 'center');   // update310
         return;
       }
       // his plate under the desk: name, rank, the XP to his next level
@@ -2700,8 +2700,12 @@ const BaseScreen = (() => {
         _btn(ctx, x + 24, y + 108, w - 48, 22, picked ? '✓ FLYING' : 'FLY HIM', { act: 'pickCommander', arg: c.id, on: picked, col: '#1aff8c' });
         const owed = (typeof Commander !== 'undefined') ? Commander.pointsOwed(c) : 0;
         /* „TABLETS" said nothing to a new player (update253, jj 22.11): his kit and what he knows */
-        _btn(ctx, x + 24, y + 196, w - 48, 18, owed > 0 ? `LEVEL UP (${owed})` : '◆ KIT & SKILLS',
-             { act: owed > 0 ? 'levelUp' : 'cpu', arg: c.id, col: owed > 0 ? '#ffd700' : '#b8c4d4', font: '10px Share Tech Mono, monospace' });
+        /* update310 (jj 7.12: the old skills window gone): his KIT (the tablets board) and his PATH (the tree, where a
+           level's point goes) — two doors, side by side */
+        const hw = Math.floor((w - 52) / 2);
+        _btn(ctx, x + 24, y + 196, hw, 18, '◆ KIT', { act: 'cpu', arg: c.id, col: '#b8c4d4', font: '10px Share Tech Mono, monospace' });
+        _btn(ctx, x + 28 + hw, y + 196, hw, 18, owed > 0 ? `✦ LEVEL UP (${owed})` : '✦ PATH',
+             { act: 'levelUp', arg: c.id, col: owed > 0 ? '#ffd700' : '#ffd27a', font: '10px Share Tech Mono, monospace' });
       }
       _zones.push({ x, y: y - 6, w, h: 200, act: 'dossier', arg: c.id });      // last: the buttons win
     });
@@ -2775,8 +2779,11 @@ const BaseScreen = (() => {
     ctx.font = '12px Orbitron, monospace'; ctx.fillStyle = '#ffb050'; ctx.textAlign = 'left';
     ctx.fillText('READY FOR THE CHAIR', C.x + 16, C.y + 24);
     const pool = Base.promotable?.() ?? [];
-    ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
-    _wrap(ctx, pool.length ? 'He leaves the barracks for good. His RANK is what he brings: the commander starts at that level, with that many Destiny Tablet cells open.'
+    /* THE FIRST CHAIR IS THE ACT'S (update310): a new game promotes nobody before the act pays its captain out */
+    const held = typeof Story !== 'undefined' && !!Story.captainHeld?.();
+    ctx.fillStyle = held ? '#ffb050' : '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
+    _wrap(ctx, held ? 'Not yet. Your first captain comes with the end of ACT I — the act pays him out. Till then your crew flies her on its own word.'
+             : pool.length ? 'He leaves the barracks for good. His RANK is what he brings: the commander starts at that level, with that many Destiny Tablet cells open.'
                            : 'The barracks are empty.', C.x + 16, C.y + 42, C.w - 32, 12, 3);
     const RH = 128, top = C.y + 84;
     _promoScroll = Utils.clamp(_promoScroll, 0, Math.max(0, pool.length - PROMO_ROWS));
@@ -2792,8 +2799,8 @@ const BaseScreen = (() => {
       ctx.fillStyle = '#7a90a8';
       ctx.fillText(_clip(ctx, `commander level ${lvl} · ${lvl}/25 tablet cells · ${lvl} level-up picks`, w), x, y + 88);
       const price = (typeof Commander !== 'undefined' && Commander.priceFor) ? Commander.priceFor(c) : (Base.PRICE?.promotion ?? 80);
-      const room = crews.length < cap, can = room && Base.cc() >= price;
-      _btn(ctx, x, y + 94, w, 24, room ? `PROMOTE — ${price} CC` : 'NO CHAIR — the cook builds one',
+      const room = crews.length < cap, can = !held && room && Base.cc() >= price;
+      _btn(ctx, x, y + 94, w, 24, held ? 'NOT YET — THE END OF ACT I' : room ? `PROMOTE — ${price} CC` : 'NO CHAIR — the cook builds one',
            { act: can ? 'promote' : null, arg: c.id, enabled: can, col: '#ffd700' });
     });
     if (pool.length > PROMO_ROWS) {
@@ -4147,7 +4154,8 @@ const BaseScreen = (() => {
       if (vips.length && !S.food) out.push({ level: 'warn', text: `${vips[0].client} eats with the crew — no rations packed.` });
       if (wait) out.push({ level: 'warn', text: `${wait} job${wait > 1 ? 's wait' : ' waits'} at DISPATCH — ${MISSIONS[_mission]?.label ?? 'this run'} does not reach ${wait > 1 ? 'their' : 'its'} sector.` });
     }
-    if (!S.commander) out.push({ level: 'ok', text: 'No commander — the contract flies without one.' });
+    if (!S.commander) out.push({ level: 'ok', text: (typeof Story !== 'undefined' && Story.captainHeld?.())
+      ? 'No captain yet — the crew flies her on its own word.' : 'No commander — the contract flies without one.' });
     if (S.fuel >= 3) out.push({ level: 'ok', text: `He2 ${S.fuel} packed.` });
     if (!out.length) out.push({ level: 'ok', text: 'Ready. Everything checks out.' });
     const rank = { bad: 0, warn: 1, ok: 2 };
@@ -5072,7 +5080,8 @@ const BaseScreen = (() => {
       ctx.beginPath(); ctx.roundRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1, 5); ctx.stroke(); ctx.restore();
       ctx.fillStyle = '#a08a5a'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
       const any = (Base.commanders?.() ?? []).some(c => !c.away);
-      ctx.fillText(any ? 'NO COMMANDER — click one under STAYING HOME' : 'NO COMMANDER — promote one in MESS',
+      const held = typeof Story !== 'undefined' && !!Story.captainHeld?.();          // update310
+      ctx.fillText(held ? 'NO CAPTAIN YET — he comes with the end of ACT I' : any ? 'NO COMMANDER — click one under STAYING HOME' : 'NO COMMANDER — promote one in MESS',
                    C.x + C.w / 2, C.y + C.h / 2 + 4);
       ctx.textAlign = 'left';
     }
@@ -5310,7 +5319,7 @@ const BaseScreen = (() => {
      Terra sends a Geb into a free berth, free. Returns 'picked' | 'gift' | null. */
   /** What the end of Act I lists (update302): chapters, contracts, CC, the Chronicle's open pages, the stone. */
   function _actEndInfo(ch, who, face) {
-    const rows = [['CHAPTERS', `${Story.doneIds().length} of ${Story.CHAPTERS.length}`]];
+    const rows = [['CHAPTERS', `${Story.CHAPTERS.filter(c => Story.isDone(c.id)).length} of ${Story.CHAPTERS.length}`]];
     try {
       const st = (typeof Save !== 'undefined' && Save.getRaw) ? (Save.getRaw()?.stats ?? {}) : {};
       if (st.runs) rows.push(['CONTRACTS WON', `${st.victories ?? 0} of ${st.runs}`]);
@@ -5323,7 +5332,10 @@ const BaseScreen = (() => {
     } catch (e) { /* the rows we have */ }
     /* what the act paid (update309): every reward, and whether it came */
     const got = Story.actPaidList?.() ?? [];
-    const rewards = (Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label) }));
+    /* the captain's card is his face (update310): the starter the act paid out */
+    const cap0 = (Base.commanders?.() ?? []).find(c => c.starter) ?? null;
+    const rewards = (Story.actRewards?.() ?? Story.ACT_REWARDS ?? []).map(r => ({ ...r, got: got.includes(r.label),
+      pic: r.kind === 'captain' ? { ...r.pic, rec: cap0 } : r.pic }));
     return { rows, quote: ch.done, who, face, mouse: Input.mouse, rewards };
   }
 

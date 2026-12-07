@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.309';
+const GAME_VERSION = '0.310';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -446,7 +446,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (STATE === 'station') _drawStation(ctx);
     if (STATE === 'prison' && typeof PrisonView !== 'undefined') PrisonView.draw(ctx);
     if (STATE === 'outcome') _drawOutcome(ctx);
-    if (STATE === 'promo')   { _drawPromo(ctx); if (_tree) _drawTree(ctx); }
+    if (STATE === 'promo')   _drawPromo(ctx);
     if (STATE === 'dismiss') _drawDismiss(ctx);
     if (STATE === 'loot')    LootScreen.draw(ctx);
     if (STATE === 'docking')  DockingGame.draw(ctx);
@@ -943,16 +943,22 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _playerShip = null; _enemyShip = null;
     /* THE START-OF-GAME GIFTS FOR THE NEW SAVE TOO (update253, jj 22.11: „jak daję restart, to nie pojawiają się
        bronie na początku, dopiero jak dam F5") — they were given at boot only, so a NEW GAME had none until a reload */
+    /* THE CHAPTERS FIRST (update297; first of all since update310): the gifts below ask the story what they may give */
+    try { if (typeof Story !== 'undefined') Story.beginFresh(); } catch (e) { /* */ }
     try { Base.giveHeliumGift?.(); } catch (e) { console.warn('[Game] helium gift:', e); }
+    /* the papyrus and the seal, and the captain himself, wait for the act's pay now (update310, jj 7.12: „kapitan powinien być
+       dopiero w akcie, kiedy jest o nim mowa, i gracz powinien go dostać jako nagrodę w poprzednim akcie") — both calls hold
+       back by themselves in a new game; a game without the chapters still gets them here */
     try { Base.giveRecordGift?.(); } catch (e) { console.warn('[Game] record gift:', e); }
     let _cap0 = null;
     try { _cap0 = Base.giveStarterCaptain?.() ?? null; } catch (e) { console.warn('[Game] starter captain:', e); }
     UI.notify?.('A new game. The base is yours to build.', 'info');
     /* MEI'S FIRST WORD (update294): over the mess the first time the base opens — the Moon Dust Café is there. */
     try { if (typeof Lore !== 'undefined') Base.setMei?.(Lore.meiLine({ first: true })); } catch (e) { /* */ }
-    try { if (typeof Story !== 'undefined') Story.beginFresh(); } catch (e) { /* */ }   // the chapters from the start (update297)
     if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist`
                          + ` (${(Commander.ATTRS ?? []).filter(k => Commander.attr(_cap0, k) > 0).map(k => `${k} ${Commander.attr(_cap0, k)}`).join(', ')}).`, 'good');
+    else if (typeof Story !== 'undefined' && Story.captainHeld?.())
+      UI.notify?.('Nobody sits in the chair yet — your crew flies her on its own word. The first captain comes with the end of ACT I.', 'info');
   }
   function _drawMenuConfirm(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), R = _menuConfirmRects();
@@ -1862,10 +1868,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * question through Game.hasCommander().
    */
   function _hasCommander() { return !!_commander; }
+  /* NOBODY IN THE CHAIR YET (update310): in a new game the captain comes with the act's pay. Till then the crew runs her on
+     its own word — the routine orders (SAVE POS, RETURN, OPEN ALL, CLOSE ALL, BOARD, RECALL) and RETREAT go, and cost
+     nothing: there is no knowledge to pay them from. The special orders and the tablets are his, and wait for him. Once
+     he has come, the old rule again: no commander, no orders. The renderer asks it through Game.ordersOpen(). */
+  function _chairEmpty() { return !_commander && typeof Story !== 'undefined' && !!Story.captainHeld?.(); }
+  function _ordersOpen() { return _hasCommander() || _chairEmpty(); }
 
   /** Refuse an order and say why. Returns TRUE when it refused. */
-  function _needCommander(what) {
+  function _needCommander(what, routine = false) {
     if (_hasCommander()) return false;
+    if (routine && _chairEmpty()) return false;              // the crew's own word (update310)
     UI.notify(`No commander in the chair — no orders: ${what}`, 'warn');
     return true;
   }
@@ -1884,12 +1897,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    */
   function _orderRefused(key) {
     const label = Commander?.ROUTINE?.[key]?.label ?? key;
-    if (_needCommander(label)) return true;
+    if (_needCommander(label, true)) return true;
+    if (!_commander) return false;                            // nobody to ask, nobody to pay (update310)
     const no = (typeof Commander !== 'undefined') ? Commander.orderRefusal(key, _commander) : null;
     if (no) { UI.notify(no, 'warn'); return true; }
     return false;
   }
   function _payOrder(key) {
+    if (!_commander) return true;                             // the crew's own word is free (update310)
     return (typeof Commander !== 'undefined') ? Commander.giveOrder(key, _commander) : true;
   }
 
@@ -1962,7 +1977,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _canRetreat() {
-    if (_needCommander('RETREAT')) return false;
+    if (_needCommander('RETREAT', true)) return false;
     /* her hull is gone (update287): nothing to run from — and a jump now would leave her crates behind */
     if (CombatManager.enemyDown) { UI.notify('Their ship is gone — clear the decks, then JUMP.', 'info'); return false; }
     if (BossManager.isActive) {
@@ -4595,6 +4610,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           /* the last chapter: the act pays (update309) — shown on THE END OF ACT I */
           const paid = Story.payAct?.();
           if (paid?.length) UI.notify(`ACT I \u00B7 COMPLETE \u2014 the act pays: ${paid.join(', ')}.`, 'good');
+          /* the captain among it (update310): who he is, and where he waits */
+          const capLabel = (Story.ACT_REWARDS ?? []).find(r => r.kind === 'captain')?.label;
+          const cap0 = (capLabel && paid?.includes(capLabel)) ? (Base.commanders?.() ?? []).find(c => c.starter) : null;
+          if (cap0) UI.notify(`${cap0.name} waits in the MESS \u2014 your first captain. LOADOUT puts him in the chair; his path opens with T.`, 'good');
           const who = Story.giverName(ch.giver);
           const nx = Story.next();
           UI.notify(`CHAPTER ${ch.n} \u00B7 ${ch.title} \u2014 done. ${who}: \u201C${ch.done}\u201D${nx ? ` Next on the DISPATCH board: ${nx.title}.` : ''}`, 'good');
@@ -6226,124 +6245,57 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * one the mess opens — one layout, two doors. */
   let _dossier = false;
 
-  function _openPromo(cap, ret) {
+  /* THE OLD PROMOTION SCREEN IS GONE (update310, jj 7.12: „trzeba zlikwidować okno umiejętności starego kapitana — teraz
+     tylko mamy skile, i tam dodajemy te rzeczy, co mieliśmy wcześniej"): a level up opens THE CAPTAIN'S PATH itself, with
+     the promotion over it (who, rank to rank, which level, how many more to spend, who LEADERSHIP and ENDURANCE reach).
+     Its small nodes are the four attributes' points; the screen goes back when he has none left and no specialty is open,
+     or when it is closed (T / ESC / ✕) — points left over wait for the next time. `force`: open with nothing owed (his file). */
+  function _openPromo(cap, ret, force = false) {
     if (!cap || typeof Commander === 'undefined') return false;
-    if (Commander.pointsOwed(cap) <= 0) return false;
+    if (Commander.pointsOwed(cap) <= 0 && !force) return false;
     _promo = { cap, ret: ret || 'map', from: Commander.pointsSpent(cap) };
     STATE = 'promo';
-    Audio.sfx.levelUp?.();
+    _openTree(cap);
+    if (Commander.pointsOwed(cap) > 0) Audio.sfx.levelUp?.();
     return true;
   }
 
-  function _promoRects() {
-    const W = Renderer.getWidth(), H = Renderer.getHeight();
-    /* FOUR ATTRIBUTES (update98), so four rows — and wider, because
-       the right-hand side says what the point will make of him. */
-    const PW = 540, PH = 318, px = W / 2 - PW / 2, py = H / 2 - PH / 2;
-    const opts = (typeof Commander !== 'undefined' && _promo) ? Commander.ATTRS : [];
-    return {
-      panel: { x: px, y: py, w: PW, h: PH },
-      opts: opts.map((k, i) => ({
-        key: k, x: px + 24, y: py + 120 + i * 46, w: PW - 48, h: 38,
-      })),
-    };
-  }
-
+  /** The promotion, over the tree: what he was and what he is (the rank names carry it), the level, what is queued. */
   function _drawPromo(ctx) {
     Renderer.drawBackground(0);
     if (!_promo) return;
     const cap = _promo.cap;
-    const { panel, opts } = _promoRects();
-
-    ctx.fillStyle = 'rgba(13,17,32,0.96)';
-    ctx.beginPath(); ctx.roundRect(panel.x, panel.y, panel.w, panel.h, 8); ctx.fill();
-    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(panel.x, panel.y, panel.w, panel.h, 8); ctx.stroke();
-
-    /* WHAT HE WAS AND WHAT HE IS. The rank names carry this: "level 7
-       to 8" means nothing to a player, "Senior Sergeant to Staff
-       Sergeant" is a thing that happened to a man. */
+    if (_tree) _drawTree(ctx);
     const owed = Commander.pointsOwed(cap);
-    const at   = cap.level - owed + 1;       // the level being spent right now
-    ctx.fillStyle = '#ffd700'; ctx.font = '16px Orbitron, monospace';
+    if (owed <= 0) return;
+    const at = cap.level - owed + 1;                 // the level being spent right now
+    const W = Renderer.getWidth?.() ?? 1280, cx = W / 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,24,8,0.92)'; ctx.fillRect(cx - 330, 82, 660, 44);
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(cx - 329.5, 82.5, 659, 43);
     ctx.textAlign = 'center';
-    ctx.fillText('PROMOTION', panel.x + panel.w / 2, panel.y + 34);
-
-    ctx.fillStyle = '#c8d8f0'; ctx.font = '13px Share Tech Mono, monospace';
-    ctx.fillText(`${cap.name} — ${rankName(at - 1)} → ${rankName(at)}`,
-                 panel.x + panel.w / 2, panel.y + 60);
-    ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';
-    ctx.fillText(`LEVEL ${at} of ${Commander.MAX_LEVEL}`
-               + (owed > 1 ? `   ·   ${owed - 1} more to spend after this` : ''),
-                 panel.x + panel.w / 2, panel.y + 80);
-
+    ctx.fillStyle = '#ffd700'; ctx.font = '13px Orbitron, monospace';
+    ctx.fillText(`PROMOTION — ${cap.name}: ${rankName(at - 1)} → ${rankName(at)}`, cx, 100);
     const corp = (CORP_DEFS[cap.race] || {}).label || cap.race;
-    ctx.fillStyle = '#4dd8c0'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText(`one point — LEADERSHIP and ENDURANCE reach ${corp} crew only`,
-                 panel.x + panel.w / 2, panel.y + 104);
-    ctx.textAlign = 'left';
-
-    opts.forEach(o => {
-      const hover = Utils.pointInRect(Input.mouse.x, Input.mouse.y, o.x, o.y, o.w, o.h);
-      ctx.fillStyle = hover ? 'rgba(26,255,140,0.16)' : 'rgba(20,30,50,0.9)';
-      ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 4); ctx.fill();
-      ctx.strokeStyle = hover ? '#1aff8c' : '#1e2d4a'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 4); ctx.stroke();
-
-      ctx.fillStyle = hover ? '#1aff8c' : '#c8d8f0';
-      ctx.font = '13px Share Tech Mono, monospace';
-      const n = Commander.attr(cap, o.key);
-      ctx.fillText(`+1  ${Commander.ATTR_LABEL[o.key]} (${n})`, o.x + 14, o.y + 24);
-
-      /* WHAT IT WILL MAKE OF HIM, not just "+1" — read off the same
-         wording the dossier uses, on a probe one point up. */
-      const probe = { ...cap, attrs: { ...cap.attrs, [o.key]: n + 1 } };
-      ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(`→ ${Commander.attrLine(probe, o.key)}`, o.x + o.w - 14, o.y + 24);
-      ctx.textAlign = 'left';
-    });
-    /* THE CAPTAIN'S PATH (update306): the same points on the tree, and a specialty when one is open */
-    const open = Commander.specsOpen?.(cap) ?? [];
-    ctx.textAlign = 'center'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillStyle = open.length ? '#ffd27a' : '#7a90a8';
-    ctx.fillText(open.length ? `[T] THE CAPTAIN'S PATH — a specialty is open: ${open.map(k => Commander.ORDERS[k].label).join(', ')}`
-                             : "[T] THE CAPTAIN'S PATH — the same points, on the tree", panel.x + panel.w / 2, panel.y + panel.h - 8);
-    ctx.textAlign = 'left';
+    ctx.fillStyle = '#c8d8f0'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillText(`LEVEL ${at} of ${Commander.MAX_LEVEL}` + (owed > 1 ? `   ·   ${owed - 1} more to spend after this` : '')
+               + `   ·   one point = one small node   ·   LEADERSHIP and ENDURANCE reach ${corp} crew only`, cx, 117);
+    ctx.restore();
   }
 
   function _updatePromo(dt) {
     if (!_promo) { STATE = 'map'; return; }
-    /* the tree from here too (update306): a point spent on it is a point spent; when none is left the screen goes */
-    if (_tree) {
-      _updateTree(dt);
-      if (!_tree && Commander.pointsOwed(_promo.cap) <= 0) { const ret = _promo.ret; _promo = null; STATE = ret; }
-      return;
-    }
-    if (Input.isPressed('KeyT')) { _openTree(_promo.cap); return; }
-    const { opts } = _promoRects();
-    if (!Input.mouse.leftPressed) { _promoArmed = true; return; }
-    if (!_promoArmed) return;
-    for (const o of opts) {
-      if (!Utils.pointInRect(Input.mouse.x, Input.mouse.y, o.x, o.y, o.w, o.h)) continue;
-      _promoArmed = false;
-      Audio.sfx.uiClick();
-      Commander.spendPoint(_promo.cap, o.key);
-      Base.saveCommander?.(_promo.cap);
-      /* The crew are wearing his max-HP bonus, so a point that moves it
-         has to be re-seated the same frame — otherwise the HP only
-         appears at the next launch and the player is told a number
-         that is not true yet. */
-      if (o.key === 'endurance' && _playerShip) Commander.reseatMaxHp(_playerShip.crew);
-      if (Commander.pointsOwed(_promo.cap) <= 0) {
-        const ret = _promo.ret;
-        _promo = null;
-        STATE = ret;
-      }
-      return;
+    const cap = _promo.cap, before = Commander.pointsSpent(cap);
+    if (!_tree) _openTree(cap);
+    _updateTree(dt);
+    const spent = Commander.pointsSpent(cap) > before;
+    /* closed — or the last point spent with no specialty to take: the game back */
+    if (!_tree || (spent && Commander.pointsOwed(cap) <= 0 && !(Commander.specsOpen?.(cap) ?? []).length)) {
+      const ret = _promo.ret;
+      _promo = null; _tree = null;
+      STATE = ret;
     }
   }
-  let _promoArmed = true;
 
   /* ══ THE CAPTAIN'S PATH (update306) ═══════════════════════
    * jj 6.12: the tree in a window of its own — four paths in four colours, two specialties on each, two paths at most.
@@ -6408,17 +6360,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                                       r.panel.x, r.panel.y, r.panel.w, r.panel.h);
     const onClose = Utils.pointInRect(Input.mouse.x, Input.mouse.y,
                                       r.close.x, r.close.y, r.close.w, r.close.h);
-    /* THE FILE HANDS OUT POINTS TOO (update98) — the same door as the
-       promotion screen, so a point is a point whichever way it went. */
-    const plus = (r.attrPlus || []).find(z =>
-      Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h));
-    if (plus) {
-      if (Commander.spendPoint(_commander, plus.attr)) {
-        Base.saveCommander?.(_commander);
-        if (plus.attr === 'endurance' && _playerShip) Commander.reseatMaxHp(_playerShip.crew);
-        Audio.sfx.uiClick?.();
-      }
-      return;
+    /* HIS PATH FROM HIS FILE (update310): the file spends no points itself any more — its button opens the tree */
+    if (r.path && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.path.x, r.path.y, r.path.w, r.path.h)) {
+      _dossier = false; _openTree(_commander); return;
     }
     if (onClose || !onPanel) { _dossier = false; Audio.sfx.uiClick?.(); }
   }
@@ -8611,7 +8555,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (action === 'cpu')  _openCpuBoard(BaseScreen.consumeCpu());
     if (action === 'levelUp') {
       const c = Base.commanderById?.(BaseScreen.consumeLevelUp());
-      if (c) _openPromo(c, 'base');
+      if (c) _openPromo(c, 'base', true);          // update310: his path, owed or not
     }
   }
 
@@ -10688,7 +10632,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   let _queuedRecords = [];
   function _awardRecord(from, how = `${from}'s captain kept it`) {
     if (typeof Chips === 'undefined' || !Chips.rollRecord || !_playerShip?.cargo) return null;
-    if (typeof Story !== 'undefined' && !Story.on('records')) return null;      // not before chapter 7 (update301)
+    if (typeof Story !== 'undefined' && !Story.on('records')) return null;      // not before their chapter (update301) — in a new game not before the captain (update310)
     const key = Chips.rollRecord(Chips.recordsOwned(_commander));
     const it = _playerShip.cargo.add(key);
     const def = CARGO_ITEMS[key];
@@ -10700,6 +10644,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _awardChip(opts, from) {
     if (typeof Chips === 'undefined' || !_playerShip?.cargo) return null;
+    if (typeof Story !== 'undefined' && !Story.on('records')) return null;      // his board's, with the captain (update310)
     const sector = Save.getRun()?.sector ?? 1;
     const key = Chips.rollDrop(sector, { ...opts, maxLevel: opts.maxLevel ?? 4 });
     const it = _playerShip.cargo.add(key);
@@ -10934,6 +10879,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   return {
     init,
     hasCommander: _hasCommander,
+    ordersOpen: _ordersOpen,                                  // update310
     /* WHICH SCREEN IS UP. One word, read-only. The promotion screen
        is the first full-screen panel with no module of its own to
        ask (`LootScreen.isOpen()` and friends answer for the rest),
