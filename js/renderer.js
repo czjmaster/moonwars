@@ -3056,7 +3056,9 @@ const Renderer = (() => {
    * timer where its name would be. The top-left panel and the old row
    * are not drawn in this layout — the crew list moves up instead.
    */
-  const SYS_PANEL = { x: 8, h: 180, colW: 30, gap: 7, pipW: 20, pipH: 6, pipGap: 2, maxPips: 8, icon: 20 };
+  /* update318b (jj 8.12: his GPT mock-up, „zmniejsz wielkość, jak się da… czytelne i dobrze wyglądało"): 132 tall (was 180,
+     192 before update318; now 136), the columns narrower (26, gap 5), the pips 18 × 5, the icon 16 with its switch lamp under it */
+  const SYS_PANEL = { x: 8, h: 136, colW: 26, gap: 5, pipW: 18, pipH: 5, pipGap: 2, maxPips: 8, icon: 16 };
   let _sysPanelRect = null;
   function sysPanelRect() { return _sysPanelRect; }
   /** Where the instruments sit on our console, and what they read (update196). */
@@ -3100,7 +3102,7 @@ const Renderer = (() => {
     ctx.fillStyle = col; ctx.fillRect(x - 1, y, 1, 8);                       // the stern block
     ctx.restore();
   }
-  function _sysHullRow(ctx, ship, x0, y, W, lit, dim) {
+  function _sysHullRow(ctx, ship, x0, y, W, lit, dim, bh = 8) {
     const hx = x0 + 10, hy = y;
     /* A HULL, NOT A HEART (update223, jj: "zmień ikonkę HP serca na jakiś hull"): her plating in profile —
        a pointed bow, the riveted belt, the stern block */
@@ -3111,7 +3113,7 @@ const Renderer = (() => {
     const low = ship.hull <= max * 0.3;
     for (let i = 0; i < max; i++) {
       ctx.fillStyle = i < ship.hull ? (low ? '#ff2d44' : lit) : dim;
-      ctx.fillRect(bx + i * (seg + 1), hy, seg, 8);
+      ctx.fillRect(bx + i * (seg + 1), hy + (8 - bh) / 2, seg, bh);
     }
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.textAlign = 'right';
@@ -3173,7 +3175,7 @@ const Renderer = (() => {
     drawSystemIcon(ctx, type, x + 4.5, ry - 3.5, 11, col);
     _statIcons.push({ type, col, x, y: ry - 9, w: 9, h: 9, isPlayer: !!ship.isPlayer });
   }
-  function _sysStatsRow(ctx, ship, x0, ry, W, evdCol) {
+  function _sysStatsRow(ctx, ship, x0, ry, W, evdCol, opts = {}) {
     const o2 = ship.oxygen.averageO2();
     const o2col = o2 < 0.25 ? '#ff2d44' : o2 < 0.6 ? '#ffd700' : '#4db8ff';
     if (ship.isPlayer) _statIcons = _statIcons.filter(i => !i.isPlayer); else _statIcons = _statIcons.filter(i => i.isPlayer);
@@ -3223,6 +3225,7 @@ const Renderer = (() => {
        close in), red when they are (they pull away); theirs on their panel. */
     const ch = (typeof CombatManager !== 'undefined') ? CombatManager.chase : null;
     const inChase = ch && ch.on && (ship === CombatManager.playerShip || ship === CombatManager.enemyShip);
+    if (opts.noGrav) { ctx.textAlign = 'left'; return; }    // ours (update318b): the speed and the gravity are in the instruments
     if (inChase && ship.gravityActive) {
       const mine = ship === CombatManager.playerShip, v = mine ? ch.vPlayer : ch.vEnemy, o = mine ? ch.vEnemy : ch.vPlayer;
       const col = Math.abs(v - o) < 0.5 ? '#c8d8f0' : (v > o) === mine ? '#1aff8c' : '#ff5566';
@@ -3249,11 +3252,25 @@ const Renderer = (() => {
   /** One module's column: icon, framed pips, status marks, short name. */
   function _sysColumn(ctx, ship, sys, cx, cTop, g, clickable, label) {
     const mid = cx + g.colW / 2;
-    const fTop = cTop + g.icon + 4;
+    /* THE SWITCH UNDER THE ICON (update318b, jj's mock-up): ours only — a lamp the width of the bay, lit as the module runs */
+    const sw = clickable && typeof ShipConsole !== 'undefined';
+    const fTop = cTop + g.icon + (sw ? 13 : 4);
     const fH = g.maxPips * (g.pipH + g.pipGap) + 4;
     const fBot = fTop + fH;
     const st = moduleIconState(sys);
     const broken = st === 'broken', running = st === 'running';
+    if (sw) {                                                     // its bay, sunk in the plate
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.roundRect(cx - 2, cTop - 3, g.colW + 4, fBot + 11 - cTop, 3); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.stroke();
+      const lamp = switchLamp(sys), lx = cx + 3, ly = cTop + g.icon + 3, lw = g.colW - 6;
+      ctx.fillStyle = '#05070a'; ctx.fillRect(lx - 1, ly - 1, lw + 2, 8);
+      ctx.save();
+      if (lamp.glow) { ctx.shadowColor = lamp.col; ctx.shadowBlur = 6; }
+      ctx.fillStyle = lamp.col; ctx.fillRect(lx, ly, lw, 6);
+      ctx.restore();
+      if (lamp.glow) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(lx + 1, ly, lw - 2, 1); }
+    }
     ctx.fillStyle = '#0d1120';
     ctx.beginPath(); ctx.roundRect(mid - g.icon / 2, cTop, g.icon, g.icon, 3); ctx.fill();
     ctx.strokeStyle = broken ? '#663333' : running ? (ship.isPlayer ? '#ffb020' : '#aa5522') : '#4a6080';
@@ -3262,7 +3279,7 @@ const Renderer = (() => {
                    broken ? '#884444' : running ? (ship.isPlayer ? '#ffd780' : '#ffb080') : '#7a90a8');
     if (clickable) {
       _powerClickZones.push({
-        x: mid - g.icon / 2, y: cTop, w: g.icon, h: g.icon,
+        x: sw ? cx : mid - g.icon / 2, y: cTop, w: sw ? g.colW : g.icon, h: g.icon + (sw ? 11 : 0),     // the icon and its switch (update318b)
         ...(sys.type === 'cloaking' || (sys.type === 'hangar' && ship.isPlayer && typeof Fighters !== 'undefined')   // the hangar's icon is her order (update263)
           ? { sysActivateIndex: ship.systems.indexOf(sys) }
           : { sysToggleIndex: ship.systems.indexOf(sys) }),
@@ -3317,9 +3334,11 @@ const Renderer = (() => {
     // status marks inside the top of the frame, over the empty pips
     _roomStatus(ship, sys).forEach((m, si) => _statusIcon(ctx, mid, fTop + 9 + si * 13, m));
     ctx.font = label.text.length > 5 ? '7px Share Tech Mono, monospace' : '8px Share Tech Mono, monospace';
+    /* in the narrow bays (update318b) a long word goes smaller rather than over its neighbour */
+    for (let px = label.text.length > 5 ? 7 : 8; px > 5 && (ctx.measureText?.(label.text)?.width ?? 0) > g.colW + 1; px -= 0.5) ctx.font = `${px - 0.5}px Share Tech Mono, monospace`;
     ctx.textAlign = 'center';
     ctx.fillStyle = label.col;
-    ctx.fillText(label.text, mid, fBot + 9);
+    ctx.fillText(label.text, mid, fBot + (sw ? 8 : 9));
     /* THE WORD UNDER THE HANGAR IS A BUTTON TOO (update268, jj 27.11: „przycisk czy napis pod modułem energii hangaru —
        LAUNCH nie odpala windy"): LAUNCH · RECALL · HOLD there does what the icon does; the cloak's READY likewise */
     if (clickable && (sys.type === 'cloaking' || (sys.type === 'hangar' && ship.isPlayer && typeof Fighters !== 'undefined'))) {
@@ -3330,6 +3349,17 @@ const Renderer = (() => {
     return fBot;
   }
 
+  /** A module's switch lamp (update318b): green running full, amber on part of its power, blue ionised, red with a level
+   *  broken (pulsing when it is out altogether), dark when off. */
+  function switchLamp(sys) {
+    const eff = sys.effectivePower?.() ?? 0, work = sys.workingLevels ?? 0;
+    if (work <= 0) return { col: Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) * 0.008) > 0 ? '#ff3a4a' : '#7a1a22', glow: true, state: 'out' };
+    if (sys.ionDamage > 0) return { col: '#4db8ff', glow: true, state: 'ion' };
+    if (eff <= 0) return { col: '#2a303c', glow: false, state: 'off' };
+    if ((sys.damagedLevels ?? 0) > 0) return { col: '#ff5a3a', glow: true, state: 'hurt' };
+    if (eff < work) return { col: '#ffb020', glow: true, state: 'part' };
+    return { col: '#1aff8c', glow: true, state: 'full' };
+  }
   /** A module's short name — or what the cloak has to say instead. */
   function _sysLabel(sys, wsys, ship = null) {
     let text = SYS_SHORT[sys.type] ?? sys.label.slice(0, 4).toUpperCase();
@@ -3378,6 +3408,17 @@ const Renderer = (() => {
     return bar;
   }
 
+  /** OUR GRAVITY, IN THE INSTRUMENTS (update318b): the drive's icon and GRAV ON — or a pulsing ⚠ ZERO-G — where the
+   *  console left room for it (`at`: {x, y} the baseline's left end). */
+  function _sysGravLine(ctx, ship, at) {
+    const zt = ship.gravityActive ? 'GRAV ON' : '⚠ ZERO-G';
+    _statIcon(ctx, ship, 'engines', at.x, at.y);
+    ctx.font = '8px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    if (ship.gravityActive) ctx.fillStyle = '#4a8a6a';
+    else ctx.fillStyle = `rgba(255,124,32,${0.6 + 0.4 * Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) * 0.008)})`;
+    ctx.fillText(zt, at.x + 13, at.y);
+  }
+
   function _drawSystemsPanel(ctx, ship, systems) {
     const P = SYS_PANEL;
     const n = systems.length;
@@ -3387,16 +3428,25 @@ const Renderer = (() => {
        columns — each tank with its gauge, the warning lamps, the yard's
        own animated piece (console.js). */
     const C = typeof ShipConsole !== 'undefined' ? ShipConsole : null;
-    const LW = Math.max(180, colsW + 24);   // no dead plate before the instruments on a small hull (update197; was 250)
-    const W = LW + (C ? C.BLOCK.w + 8 : 0);
+    /* ONE CONSOLE OF TWO HALVES (update318b, jj's GPT mock-up): the module bays on the left from the top of the plate down;
+       on the right the hull and the stats over the instruments; a pipe in her yard's metal along the foot, a flange under
+       every bay and every gauge. As small as it reads. */
+    const LW = Math.max(150, colsW + 24);   // no dead plate before the instruments on a small hull (update197; was 250)
+    const BW = C ? C.BLOCK.w : 240, W = LW + BW + 10;
     const x0 = P.x, y0 = _H - 8 - P.h;
     _sysPanelRect = { x: x0, y: y0, w: W, h: P.h };
     const Y = C ? C.yard(ship) : null;
-    if (Y) C.drawFrame(ctx, x0, y0, W, P.h, Y); else _hudPanel(ctx, x0, y0, W, P.h, '#4db8ff');
-    _sysPanelHull = _sysHullRow(ctx, ship, x0, y0 + 9, W, '#1aff8c', '#0a3018');
-    _sysStatsRow(ctx, ship, x0, y0 + 31, W, '#1aff8c');
+    const bx = x0 + LW + 4;                                                   // the instruments' left edge
+    const colX = (k) => x0 + 10 + k * (P.colW + P.gap);
+    const flanges = [...systems.map((s, k) => colX(k) + P.colW / 2), ...(C ? C.GAUGE.xs.map(gx => bx + gx) : []), bx + BW - 53];
+    const lit = !(ship.reactor?.offline);
+    if (Y) C.drawFrame(ctx, x0, y0, W, P.h, Y, { pipe: true, split: bx - 5, flanges, lit, lamps: [x0 + LW * 0.3, x0 + LW * 0.75, bx + BW * 0.3, bx + BW * 0.8] });
+    else _hudPanel(ctx, x0, y0, W, P.h, '#4db8ff');
+    _sysPanelHull = _sysHullRow(ctx, ship, bx - 10, y0 + 9, BW + 20, '#1aff8c', '#0a3018', 6);
+    _sysStatsRow(ctx, ship, bx - 9, y0 + 27, BW + 18, '#1aff8c', { noGrav: !!C });
     const foe = (typeof CombatManager !== 'undefined' && CombatManager.playerShip === ship) ? CombatManager.enemyShip : null;
-    if (C) _consoleBlock = { x: x0 + LW - 2, y: y0 + 38, w: C.BLOCK.w, h: C.BLOCK.h, R: C.drawInstruments(ctx, ship, foe, x0 + LW - 2, y0 + 38, Y) };
+    if (C) _consoleBlock = { x: bx, y: y0 + 33, w: C.BLOCK.w, h: C.BLOCK.h, R: C.drawInstruments(ctx, ship, foe, bx, y0 + 33, Y) };
+    if (C && _consoleBlock.R?.gravAt) _sysGravLine(ctx, ship, _consoleBlock.R.gravAt);
     /* the tank levers (update242) */
     if (C?.feeds && ship.isPlayer) Object.entries(C.feeds()).forEach(([kind, r]) => r && _powerClickZones.push({ ...r, tankFeed: kind }));
     /* THE MFD (update223): its arrows page it; its ORDERS page carries the commander's buttons */
@@ -3405,14 +3455,14 @@ const Renderer = (() => {
       _powerClickZones.push({ ...M.left, mfdStep: -1 }, { ...M.right, mfdStep: 1 });
       if (M.page === 'orders' && _ordersInMFD()) _drawOrderPanel(ctx, null, _hudInCombat || !!foe);
     }
-    else _sysTankRow(ctx, ship, x0, y0 + 48, W);      // the tanks (update191; gauges update194)
-    const cTop = y0 + (C ? 50 : 64);
+    else _sysTankRow(ctx, ship, bx - 10, y0 + 40, BW + 20);      // the tanks (update191; gauges update194)
+    const cTop = y0 + 10;
     const wsys = systems.filter(s => s.type === 'weapons');
-    let fBot = cTop + P.icon + 4 + P.maxPips * (P.pipH + P.pipGap) + 4;
+    let fBot = cTop + P.icon + 13 + P.maxPips * (P.pipH + P.pipGap) + 4;
     systems.forEach((sys, k) => {
-      fBot = _sysColumn(ctx, ship, sys, x0 + 12 + k * (P.colW + P.gap), cTop, P, true, _sysLabel(sys, wsys, ship));
+      fBot = _sysColumn(ctx, ship, sys, colX(k), cTop, P, true, _sysLabel(sys, wsys, ship));
     });
-    const bar = _sysReactorRow(ctx, ship, x0, fBot + 15, x0 + 12 + colsW, C ? LW : W, true);   // its numbers at the columns' edge (update196)
+    const bar = _sysReactorRow(ctx, ship, x0 - 2, fBot + 14, x0 + 10 + colsW, LW, true);   // its numbers at the columns' edge (update196)
     _reactorBarRect = bar;
     if ((ship._overheatFlashT ?? 0) > 0) {
       const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
@@ -6219,7 +6269,7 @@ const Renderer = (() => {
     drawRetreatBar,
     drawEventPopup,
     drawOutcome,
-    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
+    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, switchLamp, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
     drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, drawMaatBoardBar, maatBoardX, maatWord, maatCol,
     drawLunarClock, lunarClockText,                 // update294

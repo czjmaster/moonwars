@@ -10392,7 +10392,7 @@ const BREAKS = [
     name: "#134 no names under the columns",
     file: F('renderer.js'),
     // Re-aimed in update135: the panel is drawn in shared rows now.
-    from: "    ctx.fillText(label.text, mid, fBot + 9);",
+    from: "    ctx.fillText(label.text, mid, fBot + (sw ? 8 : 9));",   // update318b
     to:   "    void label;",
   },
   {
@@ -15462,14 +15462,14 @@ const BREAKS = [
   {
     name: "#191 the panel has no tank row",
     file: F("renderer.js"),
-    from: "    }\n    else _sysTankRow(ctx, ship, x0, y0 + 48, W);      // the tanks (update191; gauges update194)",
+    from: "    }\n    else _sysTankRow(ctx, ship, bx - 10, y0 + 40, BW + 20);      // the tanks (update191; gauges update194)",
     to: "",
   },
   {
     name: "#191 no LEAK on the panel",
     file: F('console.js'),
-    from: "      drawLamp(ctx, x0, by + 58, 27, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);",   // update318: the slimmer block
-    to: "      drawLamp(ctx, x0, by + 58, 27, 'LEAK', false, '#ff3a4a', Y, t);",
+    from: "      drawLamp(ctx, cx - 25, by + 47, 25, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);",   // update319: under its gauge, with its icon
+    to: "      drawLamp(ctx, cx - 25, by + 47, 25, 'LEAK', false, '#ff3a4a', Y, t);",
   },
   {
     name: "#191 the tanks not saved",
@@ -15893,14 +15893,14 @@ const BREAKS = [
   {
     name: "#196 no instruments on our console",
     file: F("renderer.js"),
-    from: "    if (C) _consoleBlock = { x: x0 + LW - 2,",
-    to:   "    if (false) _consoleBlock = { x: x0 + LW - 2,",
+    from: "    if (C) _consoleBlock = { x: bx, y: y0 + 33,",   // update318b
+    to:   "    if (false) _consoleBlock = { x: bx, y: y0 + 33,",
   },
   {
     name: "#196 our console in no yard's frame",
     file: F("renderer.js"),
-    from: "    if (Y) C.drawFrame(ctx, x0, y0, W, P.h, Y); else _hudPanel(ctx, x0, y0, W, P.h, '#4db8ff');",
-    to:   "    _hudPanel(ctx, x0, y0, W, P.h, '#4db8ff');",
+    from: "    if (Y) C.drawFrame(ctx, x0, y0, W, P.h, Y, { pipe: true,",   // update318b
+    to:   "    if (false) C.drawFrame(ctx, x0, y0, W, P.h, Y, { pipe: true,",
   },
   {
     name: "#196 their panel in no yard's frame",
@@ -15917,20 +15917,20 @@ const BREAKS = [
   {
     name: "#196 the console no wider for its instruments",
     file: F("renderer.js"),
-    from: "    const W = LW + (C ? C.BLOCK.w + 8 : 0);",
-    to:   "    const W = LW;",
+    from: "    const BW = C ? C.BLOCK.w : 240, W = LW + BW + 10;",   // update318b
+    to:   "    const BW = C ? C.BLOCK.w : 240, W = LW;",
   },
   {
     name: "#196 the core's numbers on the instruments",
     file: F("renderer.js"),
-    from: "x0 + 12 + colsW, C ? LW : W, true);",
-    to:   "x0 + 12 + colsW, W, true);",
+    from: "x0 + 10 + colsW, LW, true);",   // update318b
+    to:   "x0 + 10 + colsW, W, true);",
   },
   {
     name: "#196 a leak does not flash",
     file: F("console.js"),
-    from: "      drawLamp(ctx, x0, by + 58, 27, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);",   // update318: the slimmer block
-    to:   "      drawLamp(ctx, x0, by + 58, 27, 'LEAK', false, '#ff3a4a', Y, t);",
+    from: "      drawLamp(ctx, cx - 25, by + 47, 25, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);",   // update319: under its gauge, with its icon
+    to:   "      drawLamp(ctx, cx - 25, by + 47, 25, 'LEAK', false, '#ff3a4a', Y, t);",
   },
   {
     name: "#196 the tank never LOW",
@@ -16090,7 +16090,7 @@ const BREAKS = [
   {
     name: "#197 the dead plate back",
     file: F("renderer.js"),
-    from: "    const LW = Math.max(180, colsW + 24);",
+    from: "    const LW = Math.max(150, colsW + 24);",   // update318b (was 180)
     to:   "    const LW = Math.max(250, colsW + 24);",
   },
   {
@@ -19370,8 +19370,8 @@ const BREAKS = [
   {
     name: "#263 the hangar icon switches the bay off",
     file: F('renderer.js'),
-    from: "        x: mid - g.icon / 2, y: cTop, w: g.icon, h: g.icon,\n        ...(sys.type === 'cloaking' || (sys.type === 'hangar' && ship.isPlayer && typeof Fighters !== 'undefined')   // the hangar's icon is her order (update263)",
-    to:   "        x: mid - g.icon / 2, y: cTop, w: g.icon, h: g.icon,\n        ...(sys.type === 'cloaking'   // the hangar's icon is her order (update263)",
+    from: "h: g.icon + (sw ? 11 : 0),     // the icon and its switch (update318b)\n        ...(sys.type === 'cloaking' || (sys.type === 'hangar' && ship.isPlayer && typeof Fighters !== 'undefined')   // the hangar's icon is her order (update263)",
+    to:   "h: g.icon + (sw ? 11 : 0),     // the icon and its switch (update318b)\n        ...(sys.type === 'cloaking'   // the hangar's icon is her order (update263)",
   },
   {
     name: "#263 no power, no help",
@@ -20759,6 +20759,19 @@ const BREAKS = [
     from: "(typeof Story === 'undefined' || Story.on('tablets')) && Math.random() < Chips.DROP.salvage", to: "Math.random() < Chips.DROP.salvage" },
   { name: "#314 the salvage's record before its chapter", file: F('game.js'),
     from: "Chips.rollRecord && (typeof Story === 'undefined' || Story.on('records')) && Math.random() < Chips.RECORD_DROP.salvage", to: "Chips.rollRecord && Math.random() < Chips.RECORD_DROP.salvage" },
+  /* ── update319: the console of jj's mock-up, small; the lamps' pictograms ── */
+  { name: "#319 a lamp without its pictogram", file: F('console.js'),
+    from: "    if (icon) drawLampIcon(ctx, ic, x + 2.5, y + 2.5, icon, ink);\n", to: "" },
+  { name: "#319 the switch never lit", file: F('renderer.js'),
+    from: "      ctx.fillStyle = lamp.col; ctx.fillRect(lx, ly, lw, 6);", to: "      ctx.fillStyle = '#2a303c'; ctx.fillRect(lx, ly, lw, 6);" },
+  { name: "#319 a module on part of its power reads full", file: F('renderer.js'),
+    from: "    if (eff < work) return { col: '#ffb020', glow: true, state: 'part' };\n", to: "" },
+  { name: "#319 the gravity not in the instruments", file: F('renderer.js'),
+    from: "    if (C && _consoleBlock.R?.gravAt) _sysGravLine(ctx, ship, _consoleBlock.R.gravAt);", to: "" },
+  { name: "#319 a zone for the icon only", file: F('renderer.js'),
+    from: "h: g.icon + (sw ? 11 : 0),", to: "h: g.icon," },
+  { name: "#319 no speed under the core", file: F('console.js'),
+    from: "    lab('SPD', sx + 3, by + 55.5, '#7a8294', 6, 'left');", to: "" },
   /* ── update318: Ma'at under the board, her home after a peace, the sabotage pip, the floors, the hangar, the guns, the rooms alive, the console ── */
   { name: "#318 the fighter left out after a peace", file: F('game.js'),
     from: "    _fightersHome();                                     // update318\n    _clearFight();", to: "    _clearFight();" },
@@ -20811,11 +20824,11 @@ const BREAKS = [
   { name: "#318 a dead hull lit", file: F('ship.js'),
     from: "    if (this.isDerelict || this.destroyed) return false;\n    const r = this.reactor;", to: "    const r = this.reactor;" },
   { name: "#318 the round clocks back", file: F('console.js'),
-    from: "  const BLOCK = { w: 232, h: 112 };", to: "  const BLOCK = { w: 232, h: 150 };" },
+    from: "  const BLOCK = { w: 266, h: 86 };", to: "  const BLOCK = { w: 232, h: 150 };" },   // update318b
   { name: "#318 the panel as tall as before", file: F('renderer.js'),
-    from: "const SYS_PANEL = { x: 8, h: 180,", to: "const SYS_PANEL = { x: 8, h: 192," },
+    from: "const SYS_PANEL = { x: 8, h: 136,", to: "const SYS_PANEL = { x: 8, h: 192," },   // update318b
   { name: "#318 the warnings in a block again", file: F('console.js'),
-    from: "      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 4 + k * (lw + 1), r3, lw, L, on, col, Y, t));", to: "      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 4 + (k % 4) * (lw + 1), r3 - 12 + Math.floor(k / 4) * 12, lw, L, on, col, Y, t));" },
+    from: "      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 1 + k * (lw + 1), r3, lw, L, on, col, Y, t));", to: "      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 1 + (k % 4) * (lw + 1), r3 - 12 + Math.floor(k / 4) * 12, lw, L, on, col, Y, t));" },   // update318b
   { name: "#318 the drydock sells the wall", file: F('portview.js'),
     from: "      if (typeof drawModuleCard !== 'function' || !drawModuleCard(ctx, type, yard, x, y, w, h)) ctx.drawImage(img, x, y, w, h);", to: "      ctx.drawImage(img, x, y, w, h);" },
   { name: "#318 a module card without its machines", file: F('systems.js'),

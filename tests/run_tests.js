@@ -53703,20 +53703,6 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     ok(/drawModuleLights\(ctx, moduleLights\(room\.art \?\? 'empty', artYard\(this\.layoutKey\)\), x, y, w, h, this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
   }
 
-  /* ── 8. THE SLIMMER CONSOLE ── */
-  {
-    const C = read('js/console.js');
-    const body = C.slice(C.indexOf('function drawInstruments('), C.indexOf('/* ── THEIR STRIP'));
-    ok(ShipConsole.BLOCK.h <= 112 && !/drawDial\(/.test(body) && !/CABIN O₂/.test(body), `ours: no round clocks, no cabin box — ${ShipConsole.BLOCK.h} px tall (was 150)`);
-    const P = new Ship('scout', true, 80, 120); P._allocateDefaultPower();
-    quiet(() => Renderer.drawHUD({ playerShip: P }));
-    const S = Renderer.sysPanelRect(), B = Renderer.consoleBlock();
-    ok(S.h === 180 && B.y + B.h <= S.y + S.h, `the panel ${S.h} px (was 192), the instruments inside it`);
-    const L = ShipConsole.lamps().filter(l => l.y >= B.y && l.y <= B.y + B.h);
-    const row = L.filter(l => ['BURN', 'HOT', 'LOW O₂', 'BREACH', 'FIRE', 'BOARD', 'PESTS', 'HULL'].includes(l.label));
-    ok(row.length === 8 && row.every(l => Math.abs(l.y - row[0].y) < 1e-9), 'every warning in one row of small lamps');
-  }
-
   /* ── 9. THE YOKE AND THE THRUSTER ── */
   {
     const icon = (n) => R.readPng(path.join(ROOT, 'art', n + '.png'));
@@ -53742,7 +53728,69 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     ok((PV.match(/card\((?:type|o\.type), img,/g) ?? []).length === 2 && /drawModuleCard\(ctx, type, yard, x, y, w, h\)/.test(PV), 'both pictures of the drydock — the sale and the pick — drawn whole');
   }
 
-  ok(/const GAME_VERSION = '0\.318';/.test(G), 'version 0.318');
+  ok(+((G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1]) >= 0.318, 'version 0.318 (or later)');
+})();
+
+section('508. update319 (jj 8.12 18:52 — his GPT mock-ups: „tam są fajne zegary i połączone jest to fajnie"; 18:57 „zmniejsz wielkość, jak się da… czytelne i dobrze wyglądało"): our console in the mock-up\'s dress and smaller — three round gauges with a neon arc, a switch lamp under every module\'s icon, the bays, a pipe in the yard\'s metal along its foot; 136 px tall —');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Renderer, Ship, ShipConsole } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const rec = () => {
+    const log = [], st = { fillStyle: '', strokeStyle: '', globalCompositeOperation: 'source-over', globalAlpha: 1 };
+    const ctx = new Proxy(st, { get: (t, k) => (k in t) ? t[k] : (...a) => { log.push({ m: k, a, fill: t.fillStyle }); return { addColorStop() {} }; }, set: (t, k, v) => { t[k] = v; return true; } });
+    return { ctx, log };
+  };
+  const ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset(); sb.Save.load(); T._newGame(); sb.Save.startRun(); });
+  /* ── THE CONSOLE OF jj's MOCK-UP, SMALL ── */
+  {
+    const C = read('js/console.js');
+    const body = C.slice(C.indexOf('function drawInstruments('), C.indexOf('/* ── THEIR STRIP'));
+    ok(ShipConsole.BLOCK.h <= 86 && (body.match(/drawArcGauge\(/g) ?? []).length === 2 && !/CABIN O₂/.test(body),
+       `ours: three round gauges with a neon arc (AIR, He2, CORE), no cabin box — the block ${ShipConsole.BLOCK.w}×${ShipConsole.BLOCK.h}`);
+    const Yd = ShipConsole.YARDS.terra, g0 = rec(), a0 = ShipConsole.drawArcGauge(g0.ctx, 0, 0, 20, 0.2, '#fff', Yd), a1 = ShipConsole.drawArcGauge(rec().ctx, 0, 0, 20, 0.8, '#fff', Yd);
+    ok(a1 > a0 && g0.log.some(c => c.m === 'arc'), 'its arc sweeps with what it reads');
+    ok(['terra', 'phoenix', 'aquarius', 'pegasus'].every(y => ShipConsole.YARDS[y].pipe?.length === 3), 'every yard its pipe metal');
+    const P = new Ship('scout', true, 80, 120); P._allocateDefaultPower();
+    const tx = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: P }))).map(o => o);
+    const S = Renderer.sysPanelRect(), B = Renderer.consoleBlock(), inB = (o) => o.x >= B.x && o.x <= B.x + B.w && o.y >= B.y - 2 && o.y <= B.y + B.h + 2;
+    ok(S.h === 136 && B.y + B.h <= S.y + S.h && B.x + B.w <= S.x + S.w, `the panel ${S.h} px tall (was 180, before 192), the instruments inside it`);
+    ok(tx.some(o => o.t === 'GRAV ON' && inB(o)) && tx.some(o => o.t === 'SPD' && inB(o)) && tx.some(o => /^\d+ L$/.test(o.t) && inB(o)) && tx.some(o => /^\d+°C$/.test(o.t) && inB(o)),
+       'in the instruments: the litres and the degrees in their gauges, the speed, the gravity');
+    const L = ShipConsole.lamps().filter(l => l.y >= B.y && l.y <= B.y + B.h);
+    const row = L.filter(l => ['BURN', 'HOT', 'LOW O₂', 'BREACH', 'FIRE', 'BOARD', 'PESTS', 'HULL'].includes(l.label));
+    ok(row.length === 8 && row.every(l => Math.abs(l.y - row[0].y) < 1e-9), 'every warning in one row of small lamps');
+    ok(/C\.drawFrame\(ctx, x0, y0, W, P\.h, Y, \{ pipe: true, split: bx - 5, flanges,/.test(read('js/renderer.js')), 'a pipe along its foot, a flange under every bay and every gauge');
+    /* the switch under every module's icon */
+    const m = P.systems.find(x => x.type === 'engines');
+    const st = () => Renderer.switchLamp(m).state;
+    m.power = m.workingLevels;
+    ok(st() === 'full' || m.effectivePower() < m.workingLevels, `running on all its power: green (${st()})`);
+    m.power = 1; const part = st(); m.power = 0; const off = st();
+    m.power = 2; m.damagedLevels = m.level; const out = st(); m.damagedLevels = 0; m.ionDamage = 1; const ion = st(); m.ionDamage = 0;
+    ok(part === 'part' && off === 'off' && out === 'out' && ion === 'ion', `on part of it amber, off dark, out red, ionised blue (${part} ${off} ${out} ${ion})`);
+    quiet(() => Renderer.drawHUD({ playerShip: P }));
+    const tz = Renderer.getPowerClickZones().filter(z => z.sysToggleIndex !== undefined || z.sysActivateIndex !== undefined);
+    ok(tz.length > 0 && tz.every(z => z.h >= 16 + 11), 'a click on the icon or its switch: one zone for both');
+    const fills = []; const k = ctx.fillRect;
+    const SW = sb.Renderer.modulePip().w + 2;                          // a switch: the bay's width less 6 (26 - 6 = 20), 6 high
+    ctx.fillRect = function (x, y, w, h) { if (h === 6 && Math.abs(w - SW) < 1e-9) fills.push(String(ctx.fillStyle)); return k.apply(this, arguments); };
+    try { quiet(() => Renderer.drawHUD({ playerShip: P })); } finally { ctx.fillRect = k; }
+    ok(fills.some(c => /#1aff8c|#ffb020|26, ?255, ?140|255, ?176, ?32/i.test(c)), `the switches drawn lit (${[...new Set(fills)].slice(0, 6).join(' ')})`);
+    /* update319 (jj 19:07: „te napisy HOT, LEAK itd., aby też ikonkę miały do tego") */
+    const names = ['LEAK', 'LOW', 'BURN', 'HOT', 'LOW O₂', 'BREACH', 'FIRE', 'BOARD', 'PESTS', 'HULL'];
+    ok(names.every(n => ShipConsole.LAMP_ICON[n]), 'every warning lamp has its pictogram');
+    const lampLog = (label, w) => { const r = rec(); ShipConsole.drawLamp(r.ctx, 0, 0, w, label, true, '#ff3a4a', ShipConsole.YARDS.terra, 0); return r.log.map(c => c.m); };
+    ok(lampLog('LEAK', 25).includes('quadraticCurveTo') && lampLog('HOT', 32).includes('arc') && lampLog('BURN', 32).filter(m => m === 'fill').length >= 2,
+       'drawn before the word: a drop for a leak, a thermometer for the heat, their burn\'s two chevrons');
+    ok(!lampLog('LEAK', 18).includes('quadraticCurveTo'), 'a lamp too narrow keeps its word alone');
+  }
+
+  ok(/const GAME_VERSION = '0\.319';/.test(read('js/game.js')), 'version 0.319');
 })();
 
 section('27. Engine boots and runs a frame');

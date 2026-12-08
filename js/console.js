@@ -48,13 +48,13 @@ const ShipConsole = (() => {
 
   /** The yards: the frame, the instruments' colours, the piece. */
   const YARDS = {
-    terra:    { label: 'TERRA', motif: 'turbine', f0: '#3a2a1e', f1: '#1c140e', edge: '#8a5a32', screws: true, well: '#14100c',
+    terra:    { label: 'TERRA', motif: 'turbine', f0: '#3a2a1e', f1: '#1c140e', edge: '#8a5a32', screws: true, well: '#14100c', pipe: ['#5a2e14', '#b8703c', '#f2b07a'],
                 dial: { face: '#20160e', ink: '#ffb060', rim: '#a8703a', needle: '#ff7a2a', unit: '#ffc890' }, lampOff: '#2a1e14', box: '#0e0a06' },
-    pegasus:  { label: 'PEGASUS', motif: 'shield', f0: '#2a3846', f1: '#141a22', edge: '#7a9ab4', screws: true, radius: 10, well: '#0a1018',
+    pegasus:  { label: 'PEGASUS', motif: 'shield', f0: '#2a3846', f1: '#141a22', edge: '#7a9ab4', screws: true, radius: 10, well: '#0a1018', pipe: ['#2a3a4c', '#7f9cb8', '#d4e6f4'],
                 dial: { face: '#08141e', ink: '#8fdcff', rim: '#7a9ab4', needle: '#e8f4ff', unit: '#bfe8ff' }, lampOff: '#16202a', box: '#060c12' },
-    aquarius: { label: 'AQUARIUS', motif: 'vitals', f0: '#24426e', f1: '#10203a', edge: '#5c8ccc', radius: 12, stripe: '#1fb8c8', well: '#0a1628',
+    aquarius: { label: 'AQUARIUS', motif: 'vitals', f0: '#24426e', f1: '#10203a', edge: '#5c8ccc', radius: 12, stripe: '#1fb8c8', well: '#0a1628', pipe: ['#16304e', '#4a84b4', '#a6d8f6'],
                 dial: { face: '#0a1a2c', ink: '#5fe8d8', rim: '#5c8ccc', needle: '#f2f6fa', unit: '#a8f4ea' }, lampOff: '#142236', box: '#06101c', manCol: '#1fe0d0' },
-    phoenix:  { label: 'PHOENIX', motif: 'radar', f0: '#2e1c1a', f1: '#120c0b', edge: '#8a3a2a', chamfer: true, rivets: '#5a3a34', hazard: true, labelCol: '#ff6a50', well: '#120c0a',
+    phoenix:  { label: 'PHOENIX', motif: 'radar', f0: '#2e1c1a', f1: '#120c0b', edge: '#8a3a2a', chamfer: true, rivets: '#5a3a34', hazard: true, labelCol: '#ff6a50', well: '#120c0a', pipe: ['#4a1812', '#a24632', '#e8906c'],
                 dial: { face: '#160c0a', ink: '#ffcf8a', rim: '#7a3424', needle: '#ff5a2a', unit: '#ffcf8a' }, lampOff: '#2a1614', box: '#0c0606', manCol: '#ffb020' },
   };
 
@@ -96,8 +96,20 @@ const ShipConsole = (() => {
       ctx.fillStyle = Y.rivets;
       [[x + 22, y + 4], [x + w - 22, y + 4], [x + 4, y + h / 2], [x + w - 4, y + h / 2]].forEach(([rx, ry]) => { ctx.beginPath(); ctx.arc(rx, ry, 2, 0, TAU); ctx.fill(); });
     }
-    if (Y.stripe) { ctx.fillStyle = Y.stripe; ctx.fillRect(x + 16, y + h - 6, w - 32, 2); }
-    if (Y.hazard) {
+    if (opts.pipe) {                     // ours (update318b): the pipe along the foot, its flanges, the seam, lamps on the top edge
+      if (opts.split) {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(opts.split, y + 7, 2, h - 17);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(opts.split + 2, y + 7, 1, h - 17);
+      }
+      drawPipe(ctx, x + 6, y + h - 8, w - 12, Y, opts.flanges ?? [], opts.lit !== false);
+      (opts.lamps ?? []).forEach(lx => {
+        ctx.fillStyle = '#05070a'; ctx.fillRect(lx - 5, y - 1, 10, 4);
+        ctx.fillStyle = opts.lit !== false ? '#ffb020' : '#3a2a14'; ctx.fillRect(lx - 4, y, 8, 2);
+        if (opts.lit !== false) { ctx.fillStyle = 'rgba(255,176,32,0.18)'; ctx.fillRect(lx - 7, y + 2, 14, 3); }
+      });
+    }
+    if (Y.stripe && !opts.pipe) { ctx.fillStyle = Y.stripe; ctx.fillRect(x + 16, y + h - 6, w - 32, 2); }
+    if (Y.hazard && !opts.pipe) {
       ctx.save(); ctx.beginPath(); ctx.rect(x + 14, y + h - 7, w - 28, 4); ctx.clip();
       ctx.fillStyle = '#f0b400';
       for (let hx = x; hx < x + w; hx += 12) { ctx.beginPath(); ctx.moveTo(hx, y + h - 3); ctx.lineTo(hx + 4, y + h - 7); ctx.lineTo(hx + 10, y + h - 7); ctx.lineTo(hx + 6, y + h - 3); ctx.fill(); }
@@ -112,6 +124,56 @@ const ShipConsole = (() => {
       ctx.textAlign = 'left';
     }
     ctx.restore();
+  }
+
+  /** A PIPE IN THE YARD'S METAL (update318b, jj's mock-up: „połączone jest to fajnie"): a tube lit along its top, a flange
+   *  at each x of `flanges` with its two bolts and a small lamp (amber while the ship has power). */
+  function drawPipe(ctx, x, y, w, Y, flanges = [], lit = true, th = 5) {
+    const [dk, md, lt] = Y.pipe ?? ['#2a2f38', '#6a7488', '#c8d0dc'];
+    ctx.save();
+    const g = ctx.createLinearGradient(0, y, 0, y + th);
+    g.addColorStop(0, md); g.addColorStop(0.3, lt); g.addColorStop(0.65, md); g.addColorStop(1, dk);
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, th);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y + th, w, 1);
+    flanges.forEach(fx => {
+      ctx.fillStyle = dk; ctx.fillRect(fx - 3, y - 2, 6, th + 4);
+      ctx.fillStyle = md; ctx.fillRect(fx - 2, y - 2, 4, 1); ctx.fillRect(fx - 2, y + th + 1, 4, 1);
+      ctx.fillStyle = lit ? '#ffb020' : '#3a2a14'; ctx.fillRect(fx - 1, y + 1, 2, th - 2);
+    });
+    ctx.restore();
+  }
+  /** A ROUND GAUGE AS IN jj's MOCK-UP (update318b): a metal bezel, a dark face, a thick neon arc for what it reads (it
+   *  glows), its red zone dim on the track, the reading in big digits in the middle, its name in the gap at the foot.
+   *  Returns the angle the arc ends at. */
+  function drawArcGauge(ctx, cx, cy, r, f, col, Y, o = {}) {
+    const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25, ff = Math.max(0, Math.min(1, f || 0)), [dk, md, lt] = Y.pipe ?? ['#2a2f38', '#6a7488', '#c8d0dc'];
+    ctx.save();
+    const b = ctx.createLinearGradient(0, cy - r - 2, 0, cy + r + 2);
+    b.addColorStop(0, lt); b.addColorStop(0.5, md); b.addColorStop(1, dk);
+    ctx.fillStyle = b; ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, TAU); ctx.fill();
+    ctx.fillStyle = Y.dial.face; ctx.beginPath(); ctx.arc(cx, cy, r - 0.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.arc(cx, cy - r * 0.35, r * 0.62, Math.PI, TAU); ctx.fill();   // the glass
+    const rr = r - 4.5, lw = o.lw ?? Math.max(2.5, r * 0.17);
+    ctx.lineWidth = lw; ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(cx, cy, rr, A0, A1); ctx.stroke();
+    if (o.red) {
+      ctx.strokeStyle = 'rgba(224,48,62,0.3)'; ctx.beginPath();
+      if (o.redHi) ctx.arc(cx, cy, rr, A1 - (A1 - A0) * o.red, A1); else ctx.arc(cx, cy, rr, A0, A0 + (A1 - A0) * o.red);
+      ctx.stroke();
+    }
+    const a = A0 + (A1 - A0) * ff;
+    if (ff > 0.002) {
+      ctx.shadowColor = col; ctx.shadowBlur = 6; ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, A0, a); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, lw * 0.38, 0, TAU); ctx.fill();   // its tip
+    }
+    ctx.textAlign = 'center';
+    if (o.value != null) { ctx.font = `bold ${o.px ?? 8.5}px Share Tech Mono, monospace`; ctx.fillStyle = o.ink ?? '#eef4fa'; ctx.fillText(o.value, cx, cy + 3); }
+    if (o.label) { ctx.font = 'bold 6px Share Tech Mono, monospace'; ctx.fillStyle = col; ctx.fillText(o.label, cx, cy + r - 1.5); }
+    ctx.textAlign = 'left';
+    ctx.restore();
+    return a;
   }
 
   /* ── THE INSTRUMENTS ───────────────────────────────────── */
@@ -150,6 +212,32 @@ const ShipConsole = (() => {
     ctx.fillStyle = col ?? Y.dial.unit; ctx.fillText(txt, cx, y + 8);
     ctx.textAlign = 'left';
   }
+  /* EVERY LAMP ITS PICTURE (update319, jj 8.12 19:07: „te napisy HOT, LEAK itd., aby też ikonkę miały do tego"): a small
+     pictogram before the word — the game's own icons where it has one (fire, a breach, a fight, the hull, air, plague),
+     drawn here where it has not (a drop, a falling gauge, a thermometer, their burn's chevrons). */
+  const LAMP_ICON = { LEAK: 'drop', LOW: 'low', HOT: 'hot', BURN: 'burn', 'LOW O₂': 'air', BREACH: 'breach', BRCH: 'breach',
+                      FIRE: 'fire', BOARD: 'fight', PESTS: 'plague', HULL: 'hull' };
+  function drawLampIcon(ctx, kind, x, y, s, col) {
+    ctx.save();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    const cx = x + s / 2;
+    if (kind === 'drop') {                                   // a drop
+      ctx.beginPath(); ctx.moveTo(cx, y); ctx.quadraticCurveTo(x + s, y + s * 0.62, cx, y + s); ctx.quadraticCurveTo(x, y + s * 0.62, cx, y); ctx.fill();
+    } else if (kind === 'low') {                             // the level falling to its floor
+      ctx.fillRect(cx - 0.6, y, 1.2, s * 0.55);
+      ctx.beginPath(); ctx.moveTo(x + 1, y + s * 0.45); ctx.lineTo(x + s - 1, y + s * 0.45); ctx.lineTo(cx, y + s * 0.8); ctx.closePath(); ctx.fill();
+      ctx.fillRect(x, y + s - 1, s, 1);
+    } else if (kind === 'hot') {                             // a thermometer
+      ctx.fillRect(cx - 0.8, y, 1.6, s * 0.7);
+      ctx.beginPath(); ctx.arc(cx, y + s * 0.78, s * 0.24, 0, TAU); ctx.fill();
+      ctx.fillRect(cx + 1.3, y + 1, 1.2, 0.8); ctx.fillRect(cx + 1.3, y + 3, 1.2, 0.8);
+    } else if (kind === 'burn') {                            // their drive at full: two chevrons
+      [0, s * 0.42].forEach(dx => { ctx.beginPath(); ctx.moveTo(x + dx, y + 0.5); ctx.lineTo(x + dx + s * 0.45, y + s / 2); ctx.lineTo(x + dx, y + s - 0.5); ctx.lineTo(x + dx + s * 0.22, y + s / 2); ctx.closePath(); ctx.fill(); });
+    } else if (typeof Renderer !== 'undefined' && Renderer.drawStatIcon) {
+      Renderer.drawStatIcon(ctx, kind, x - 0.5, y - 0.5, s + 1, col);
+    }
+    ctx.restore();
+  }
   /** A warning lamp: off, glowing (`true`) or flashing (`'flash'`). Returns whether it is lit now. */
   function drawLamp(ctx, x, y, w, label, on, col, Y, t = now()) {
     const lit = on === 'flash' ? flash(t) : !!on;
@@ -159,8 +247,10 @@ const ShipConsole = (() => {
       ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 7; ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, w - 2, 9); ctx.restore();
       ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 2, y + 2, w - 4, 1);
     }
+    const ink = lit ? '#14080a' : '#4f5768', ic = LAMP_ICON[label], icon = ic && w >= 22 ? 6 : 0;
+    if (icon) drawLampIcon(ctx, ic, x + 2.5, y + 2.5, icon, ink);
     ctx.font = 'bold 6px Share Tech Mono, monospace'; ctx.textAlign = 'center';
-    ctx.fillStyle = lit ? '#14080a' : '#4f5768'; ctx.fillText(label, x + w / 2, y + 8.5);     // a dark lamp says little (update318)
+    ctx.fillStyle = ink; ctx.fillText(label, x + (icon ? icon + 2.5 : 0) + (w - (icon ? icon + 2.5 : 0)) / 2, y + 8.5);     // a dark lamp says little (update318)
     ctx.textAlign = 'left';
     _lamps.push({ label, on: !!on, flashing: on === 'flash', x, y, w, h: 11 });
     return lit;
@@ -507,12 +597,14 @@ const ShipConsole = (() => {
   }
 
   /* ── THE INSTRUMENT BLOCK — ours, beside the module columns ── */
-  /* SLIMMER (update318, jj 8.12: „trzeba odchudzić kokpity, szczególnie nasz, tam gdzie całe zarządzanie — teraz za dużo
-     jest narąbane info i duże, takie mało cool i sexy"): no more four round clocks and a cabin box. Each tank its thin
-     bottle, its share in big digits over a strip of segments, its litres, its lever; the MFD as it was; speed and the
-     core's heat one slim line of digits; every warning one row of small lamps that keep dark till something happens. The
-     cabin's air is on the stats row above, it is not said twice. 150 px tall → 112. */
-  const BLOCK = { w: 232, h: 112 };
+  /* jj's MOCK-UP, SMALL (update318b, jj 8.12 18:52: „porobiłem parę z GPT… tam są fajne zegary i połączone jest to fajnie"
+     and 18:57: „zmniejsz wielkość, jak się da, aby zajmowało jak najmniej, jednak aby było czytelne i dobrze wyglądało"):
+     three round gauges with a neon arc — AIR and He2 in litres, each with its TANK lever beside it and its LEAK / LOW lamps
+     under it, the CORE in degrees, the speed under it; the gravity on the line below (written by the renderer, at
+     `R.gravAt`, with the drive's icon); the MFD on the right as before; every warning one row of small lamps at the foot.
+     266 × 86. */
+  const BLOCK = { w: 266, h: 86 };
+  const GAUGE = { r: 20, cy: 23, xs: [25, 78, 131] };
   let _lamps = [];
   /** The lamps drawn since the last `beginFrame` (for the tests to ask the picture). */
   function lamps() { return _lamps.slice(); }
@@ -521,51 +613,38 @@ const ShipConsole = (() => {
   let _mfd = null;
   /** Where the MFD was drawn last, and its page (renderer.js lays the orders into `body`). */
   function mfd() { return _mfd; }
-  /** A share as segments, lit from the left — the tank's strip and the like. */
-  function drawSegs(ctx, x, y, w, h, f, col, off, n = 8) {
-    const g = 1, sw = (w - (n - 1) * g) / n, on = Math.round(Math.max(0, Math.min(1, f)) * n);
-    for (let i = 0; i < n; i++) { ctx.fillStyle = i < on ? col : off; ctx.fillRect(x + i * (sw + g), y, sw, h); }
-  }
   function drawInstruments(ctx, ship, foe, bx, by, Y, t = now()) {
     const R = readings(ship, foe), D = Y.dial;
     ctx.fillStyle = Y.well; ctx.fillRect(bx, by, BLOCK.w, BLOCK.h);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(bx, by, BLOCK.w, 1);
     const lab = (txt, x, y, col, px = 7, al = 'center') => { ctx.font = `bold ${px}px Share Tech Mono, monospace`; ctx.textAlign = al; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; };
-    // row 1: each tank thin, its share in digits over its segments, the litres under, its lamps under that, its lever
-    const tank = (kind, x0) => {
-      const k = R[kind], gx = x0 + 29, col = kind === 'air' ? '#8fd4ff' : '#ff8a95';
-      lab(kind === 'air' ? 'AIR' : 'He2', gx, by + 9, col);
-      if (kind === 'air') drawBottle(ctx, x0 + 3, by + 15, 8, 42, k.f, t, k.leak);
-      else drawGlass(ctx, x0 + 3, by + 15, 8, 42, k.f, t, k.leak);
-      const pct = k.cap > 0 ? Math.round(k.f * 100) : 0, warn = k.leak || k.low;
-      lab(k.cap > 0 ? `${pct}%` : '—', gx, by + 30, warn ? (k.leak ? '#ff3a4a' : '#ffb020') : D.ink, 12);
-      drawSegs(ctx, x0 + 15, by + 34, 29, 3, k.cap > 0 ? k.f : 0, warn ? '#ffb020' : col, Y.lampOff);
-      drawReadout(ctx, gx, by + 41, k.cap > 0 ? `${k.litres} L` : '—', Y, kind === 'he2' ? '#ffb020' : null, 30);
-      drawLamp(ctx, x0, by + 58, 27, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);
-      drawLamp(ctx, x0 + 29, by + 58, 25, 'LOW', k.low, '#ffb020', Y, t);
-      _feeds[kind] = drawFeedLever(ctx, x0 + 50, by + 13, !!ship.tankFeed?.[kind], kind, t);
-    };
+    const cy = by + GAUGE.cy, r = GAUGE.r;
     _feeds = {};
-    tank('air', bx + 4);
-    tank('he2', bx + 62);
-    _mfd = drawMFD(ctx, ship, bx + 122, by + 3, 106, 72, t, R, Y);     // the yard's screen is an MFD now (update223)
+    ['air', 'he2'].forEach((kind, i) => {
+      const k = R[kind], cx = bx + GAUGE.xs[i];
+      const col = k.leak ? (flash(t) ? '#ff3a4a' : '#8a2a32') : k.low ? '#ffb020' : kind === 'air' ? '#5fd8ff' : '#ff6a7a';
+      drawArcGauge(ctx, cx, cy, r, k.cap > 0 ? k.f + (k.leak ? Math.sin(t * 40) * 0.006 : 0) : 0, col, Y,
+                   { value: k.cap > 0 ? `${k.litres} L` : '—', label: kind === 'air' ? 'AIR' : 'He2', red: 0.25 });
+      drawLamp(ctx, cx - 25, by + 47, 25, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);     // wide enough for its icon (update319)
+      drawLamp(ctx, cx + 1, by + 47, 24, 'LOW', k.low, '#ffb020', Y, t);
+      _feeds[kind] = drawFeedLever(ctx, cx + 23, by + 6, !!ship.tankFeed?.[kind], kind, t);
+    });
+    const hc = R.hot === 'flash' ? (flash(t) ? '#ff4a2a' : '#8a3010') : R.hot ? '#ff7a20' : '#ffb020';
+    drawArcGauge(ctx, bx + GAUGE.xs[2], cy, r, R.heat / 100, hc, Y, { value: `${R.celsius}°C`, label: 'CORE', red: 0.3, redHi: true });
+    // the speed under the core: ours, and theirs beside it in a chase (green when we are the faster)
+    const vCol = R.inChase ? (R.v >= R.vFoe ? '#1aff8c' : '#ff5566') : D.unit, sx = bx + GAUGE.xs[2] - 22;
+    ctx.fillStyle = Y.box; ctx.fillRect(sx, by + 47, 44, 11);
+    lab('SPD', sx + 3, by + 55.5, '#7a8294', 6, 'left');
+    lab(`${Math.round(R.v)}`, sx + 18, by + 56, vCol, 8.5, 'left');
+    if (R.inChase) lab(`${R.v >= R.vFoe ? '▲' : '▼'}${Math.round(R.vFoe)}`, sx + 42, by + 55.5, '#8a96ac', 6, 'right');
+    R.gravAt = { x: bx + 3, y: by + 70, w: 150 };        // the renderer writes the gravity there, with the drive's icon
+    _mfd = drawMFD(ctx, ship, bx + 158, by, 106, 72, t, R, Y);     // the yard's screen is an MFD now (update223)
     R.mfd = _mfd;
-    // row 2: one slim line of digits — the speed (theirs beside it in a chase) and the core's heat
-    const r2 = by + 80;
-    ctx.fillStyle = Y.box; ctx.fillRect(bx + 4, r2, BLOCK.w - 8, 12);
-    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(bx + 4, r2, BLOCK.w - 8, 1);
-    lab('SPD', bx + 9, r2 + 9, '#7a8294', 6.5, 'left');
-    const vCol = R.inChase ? (R.v >= R.vFoe ? '#1aff8c' : '#ff5566') : D.unit;
-    lab(`${Math.round(R.v)}`, bx + 26, r2 + 9.5, vCol, 9, 'left');
-    if (R.inChase) lab(`${R.v >= R.vFoe ? '▲' : '▼'} ${Math.round(R.vFoe)}`, bx + 44, r2 + 9.5, '#8a96ac', 7, 'left');
-    drawSegs(ctx, bx + 74, r2 + 4, 40, 4, R.v / 50, vCol, Y.lampOff, 10);
-    lab('CORE', bx + 124, r2 + 9, '#7a8294', 6.5, 'left');
-    lab(`${R.celsius}°C`, bx + 146, r2 + 9.5, R.hot ? '#ff7a20' : D.unit, 9, 'left');
-    drawSegs(ctx, bx + 186, r2 + 4, 38, 4, R.heat / 100, R.hot ? '#ff7a20' : '#ffb020', Y.lampOff, 10);
-    // row 3: every warning, one row of small lamps — dark till it happens
-    const r3 = by + 97, lw = 27;
+    // every warning, one row of small lamps — dark till it happens
+    const r3 = by + 75, lw = 32;
     [['BURN', R.burn, '#ff3a4a'], ['HOT', R.hot, '#ff7a20'], ['LOW O₂', R.warn.lowO2, '#ff3a4a'], ['BREACH', R.warn.breach, '#ff3a4a'],
      ['FIRE', R.warn.fire, '#ff3a2a'], ['BOARD', R.warn.board, '#ff3a4a'], ['PESTS', R.warn.pests, '#ffd700'], ['HULL', R.warn.hull, '#ff3a4a']]
-      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 4 + k * (lw + 1), r3, lw, L, on, col, Y, t));
+      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 1 + k * (lw + 1), r3, lw, L, on, col, Y, t));
     return R;
   }
 
@@ -652,7 +731,7 @@ const ShipConsole = (() => {
     return { bpm: rate, col };
   }
 
-  return { YARDS, MOD_COL, modColor, yardOf, yard, readings, drawFrame, drawDial, drawReadout, drawLamp, drawBottle, drawGlass, feeds, drawFeedLever, LEVER,
+  return { YARDS, MOD_COL, modColor, yardOf, yard, readings, drawFrame, drawDial, drawArcGauge, drawPipe, GAUGE, drawReadout, drawLamp, drawLampIcon, LAMP_ICON, drawBottle, drawGlass, feeds, drawFeedLever, LEVER,
            drawMotif, drawHeart, drawInstruments, drawMFD, mfd, mfdPages, mfdPage, mfdStep, mfdSet, MFD_HEAD, drawFoeStrip, drawCrewHeart, bpm, hullRate, lamps, beginFrame, BLOCK, STRIP_H, FOE_BLOCK, drawFoeBlock };
 })();
 
