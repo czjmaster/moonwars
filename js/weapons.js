@@ -687,7 +687,11 @@ const GUN_ART = {
   beam_basic: { w: 59.53, h: 28.6, base: { cx: 20.57, w: 27.0, bottom: 28.6 }, window: { x: 12.53, y: 12.73, w: 16.47, h: 3.8 }, muzzle: { x: 59.53, y: 13.97 } },
 };
 /** How deep the base sits in its ring, below the ring's top (units). */
-GUN_ART.SEAT = 9.5;   // update250 (jj 21.11: „nowe działka niżej trochę, aby lepiej pasowały w slotach”): was 5 — the base stood in the upper half of the ring’s hole, the dark of the hole in front of it; now it goes down to the hole’s front lip
+GUN_ART.SEAT = 12;    // update318 (jj 8.12: „działka trochę niżej w soketach"): 2.5 u deeper — its foot goes down into the hole,
+                      // behind the ring's front lip (GUN_ART.LIP), so the gun stands IN the socket, not on it.
+                      // update250 (jj 21.11: „nowe działka niżej trochę, aby lepiej pasowały w slotach”): 9.5, was 5 — the base stood in the upper half of the ring’s hole, the dark of the hole in front of it; now it goes down to the hole’s front lip
+/** The ring's front lip, below the ring's top (units): what of a seated gun is under it is down in the hole, not drawn. */
+GUN_ART.LIP = 9.5;
 /* IN THE COLOURS OF HER HULL (update303, jj 5.12: one colour did not suit every corporation's hull — bronze only
    Terra's, silver neither Phoenix's red nor Terra's): `tools/guns/tint_gun.py` repaints a gun in each shipyard's roof
    palette, `art/gun_<key>_<yard>.png`. The ship asks for her yard's; a gun without one keeps its own picture. */
@@ -707,6 +711,11 @@ Weapon.prototype.drawArt = function (ctx, m) {
   const sm = ctx.imageSmoothingEnabled;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
+  /* DOWN IN ITS SOCKET (update318): the foot under the ring's front lip is in the hole — not drawn */
+  if (m.ring && isFinite(m.ring.top)) {
+    const lip = m.ring.top + GUN_ART.LIP;
+    ctx.beginPath(); ctx.rect(m.x - A.w, m.y - A.h, A.w * 3, lip - (m.y - A.h)); ctx.clip();
+  }
   if (dir > 0) ctx.drawImage(img, m.x + kick, m.y, A.w, A.h);
   else { ctx.translate(m.x + A.w + kick, m.y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, A.w, A.h); }
   /* WHAT IS IN THE TUBES (update308, jj 7.12: „w rakietach jest grafika rakiet w lufie — powinna być tylko, jak jest załadowane,
@@ -732,7 +741,8 @@ Weapon.prototype.drawArt = function (ctx, m) {
   ctx.imageSmoothingEnabled = sm;
   if (!this.powered) {                                     // no power: the steel goes dull
     ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#05070b';
-    ctx.fillRect(m.x + 1, m.y + 1, A.w - 2, A.h - 2); ctx.restore();
+    const lipH = m.ring && isFinite(m.ring.top) ? m.ring.top + GUN_ART.LIP - m.y - 1 : A.h - 2;     // not over the ring (update318)
+    ctx.fillRect(m.x + 1, m.y + 1, A.w - 2, Math.min(A.h - 2, lipH)); ctx.restore();
   }
   const col = (Renderer.weaponStyleColor?.(this.defKey, this.def.type)) || Renderer.weaponColor?.(this.def.type) || '#ff2d44';
   const W = A.window, wx = (dir > 0 ? m.x + W.x : m.x + A.w - W.x - W.w) + kick, wy = m.y + W.y;

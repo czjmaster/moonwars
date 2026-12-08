@@ -261,7 +261,12 @@ function moduleArtFits(img) {
    the simplest one for now (jj: „myśliwce na razie zwykła najprostsza grafika"). No mechanics yet. */
 const HANGAR_ROOM = {
   terra: { lamps: { xs: [73.2, 79.1, 85.1, 91.0], y: 11.25, r: 1.6 } },
-  PLATFORM: { x0: 32, x1: 198, floor: 38 },       // u in the 200 x 50 room: where the fighter stands
+  PLATFORM: { x0: 32, x1: 198, floor: 38,        // u in the 200 x 50 room: where the fighter stands
+              /* update318 (jj 8.12: „pistony są za wysoko, wychodzą na kadłub między modułami, a powinny sięgać tylko do
+                 sufitu hangaru; myśliwiec też wychodzi poza sufit — obniżymy trochę windę z nim w dół delikatnie"):
+                 the lift rests `sink` u down in its pit, so her canopy stays under the ceiling beam, and its posts hang
+                 from the beam's underside (`ceil`), not from the top of the picture */
+              sink: 5, ceil: 7 },
 };
 /** A big picture (update219): the drawn room, not the 100 x 50 one painted by tools/room_painter.js. */
 function moduleArtBig(img) { return !!img && typeof HULL_GRID !== 'undefined' && img.width > HULL_GRID.MODULE_W; }
@@ -275,7 +280,7 @@ function drawModuleArt(ctx, img, x, y, w, h) {
 }
 /* THE MACHINES MOVE (update242) — over a module's equipment picture, before its plate and its dark:
    - `fan` (O2): the blades turn, as fast as the module is powered; still when it is down.
-   - `turbine` (engines): three lights run round the dark ring of slots, He2-blue, faster with more power.
+   - `turbine` (engines): three lights run round the dark ring of slots, green since update318 (was He2-blue), faster with more power.
    - `cells` + `port` (weapons): the capacitors fill bottom-up with the charge of the most charged gun, the porthole
      glows with it; ready to fire — they pulse. Fed by the ship each frame (`sys._gunCharge`, Ship._feedModuleMotion).
    - `yokes` (helm): on a dodge (`sys._dodge`, set where a shot is dodged) the grips of both yokes lean to one side
@@ -314,7 +319,7 @@ function drawModuleMotion(ctx, sys, eq, x, y, w, h, powered) {
     for (let k = 0; k < 3; k++) {
       for (let j = 0; j < 6; j++) {              // a head and its fading tail
         const a = sys._turbA + k * Math.PI * 2 / 3 - j * 0.16, al = (1 - j / 6) * 0.75;
-        ctx.fillStyle = `rgba(120,190,255,${al.toFixed(3)})`;
+        ctx.fillStyle = `rgba(110,255,150,${al.toFixed(3)})`;      // update318 (jj 8.12: „zmień animację silnika z niebieskiego na zielony")
         ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, (j ? 0.75 : 1.05) * kx, 0, Math.PI * 2); ctx.fill();
       }
     }
@@ -360,6 +365,289 @@ function drawModuleMotion(ctx, sys, eq, x, y, w, h, powered) {
   }
   ctx.imageSmoothingEnabled = sm;
   return drew;
+}
+/* ══ THE ROOMS LIVE (update318) ═════════════════════════════════════════════════════════════════════════════════
+ * jj 8.12: „dodaj też małą animację do innych modułów — reaktor, osłony, cloaking itd. … zrób też animacje dla modułów
+ * pegasus i aquarius" and „w większości modułów mamy grafikę światełek przy suficie — dobrze by było, jak statek działa
+ * i moduł, to te światła się palą, jak nie, to nie palą się … aby działały jak prawdziwe światła, trochę rozjaśniały,
+ * ale nie dużo".
+ *
+ * MODULE_LIGHTS — the ceiling lamps GPT drew, per picture (measured on tools/lights_v318/find_lamps.py's finds and
+ *   by hand), in the room's units ([x, y, w, h], a 5th `1` a thin tube). Lit with the module: a soft pool of their
+ *   light on the wall under each, breathing a hair; dark glass when the module has no power or is broken; a short
+ *   stutter when it comes back, as a real tube does.
+ * MODULE_FX — a small motion per module and yard, only while it has power and as strong as its share of it:
+ *   pulse (a glow that breathes), coil (bands of light running through a coil or a core), run (lights round a ring),
+ *   scan (a medbay's beam going down and up), spin (a disc of the picture turning: a flywheel, a wheel, a fan), rise
+ *   (bubbles in a tube), blink (LEDs), twinkle (a grid of LEDs), spark (a welder's flash), beat (a heart monitor),
+ *   chase (a light along a conveyor). Units of the room (100 x 50, a hangar 200 x 50); `src` of a spin: the
+ *   equipment layer (`eq`, Terra and Phoenix) or the room's own picture (`art`, Aquarius and Pegasus). Phoenix borrows
+ *   Terra's places, as it borrows its machines. */
+const MODULE_LIGHTS = {
+  terra:    { col: [255, 172, 72],  off: 'rgba(30,22,14,0.82)',
+              lamps: [[3.8, 4.4, 53.2, 1.9, 1], [61, 4.4, 35, 1.9, 1], [30, 8.2, 8.2, 2.4], [66.2, 8.2, 8.2, 2.4],
+                      [24.3, 13.9, 2.4, 5.7], [0, 14.4, 1.2, 8.6], [98.4, 14.4, 1.6, 8.6]] },
+  phoenix:  { col: [236, 240, 255], off: 'rgba(22,18,20,0.85)', lamps: [[20.5, 2.6, 8.4, 2.3], [71.2, 2.6, 8.8, 2.3]] },
+  aquarius: { col: [96, 232, 255],  off: 'rgba(8,26,32,0.82)',  lamps: [[41.5, 3, 17, 2.8]] },
+  hangar:   { col: [255, 172, 72],  off: 'rgba(30,22,14,0.82)', uw: 200,
+              lamps: [[85, 0.3, 17, 2], [4, 4.6, 54.5, 1.5, 1], [64, 4.6, 76, 1.5, 1], [146, 4.6, 50, 1.5, 1],
+                      [33.7, 8.3, 9.4, 2.2], [111, 8.3, 9.6, 2.2], [158.7, 8.3, 9.4, 2.2], [0, 14.4, 1, 8.6], [198.8, 14.4, 1.2, 8.6]] },
+  BREATH: 0.08,          // ± of the glow, slowly
+  POOL: 0.13,            // the glow's alpha at its brightest
+  STUTTER: 0.55,         // s of a tube catching
+};
+const FX_C = { shield: [96, 196, 255], cloak: [204, 124, 255], heal: [96, 255, 156], core: [255, 176, 64], cyan: [96, 232, 255],
+               amber: [255, 166, 64], tractor: [124, 255, 196], red: [255, 84, 84], weld: [176, 226, 255] };
+const MODULE_FX = {
+  reactor_terra:    [{ k: 'spin', x: 11.9, y: 36, r: 4.6, sp: 2.4, src: 'eq' }, { k: 'spin', x: 87.5, y: 36, r: 4.6, sp: -2.4, src: 'eq' },
+                     { k: 'pulse', x: 44.5, y: 13.5, w: 11.6, h: 21, c: FX_C.core, a: 0.22, f: 0.8 }],
+  shields_terra:    [{ k: 'coil', x: 13.5, y: 24, w: 11.5, h: 11.5, c: FX_C.shield, dir: 'up', sp: 6 },
+                     { k: 'coil', x: 78.5, y: 14.5, w: 11, h: 21.5, c: FX_C.shield, dir: 'up', sp: 6 }],
+  cloaking_terra:   [{ k: 'pulse', x: 7.9, y: 24.5, w: 8, h: 8, c: FX_C.cloak, a: 0.55, f: 0.6 },
+                     { k: 'pulse', x: 82.4, y: 16.75, w: 9, h: 9, c: FX_C.cloak, a: 0.55, f: 0.6, ph: 1.5 },
+                     { k: 'pulse', x: 56.25, y: 28.1, w: 5, h: 5, c: FX_C.cloak, a: 0.4, f: 1.1 },
+                     { k: 'spin', x: 50.6, y: 33.1, r: 3.1, sp: 0.7, src: 'eq' }],
+  medbay_terra:     [{ k: 'scan', x: 44, y: 12, w: 15, h: 26, c: FX_C.heal, sp: 0.5 },
+                     { k: 'beat', x: 68.6, y: 20.6, w: 7.2, h: 4.6, c: FX_C.heal }],
+  autorepair_terra: [{ k: 'spark', x: 81.25, y: 23.75, c: FX_C.weld }, { k: 'blink', pts: [[77.5, 17.25]], c: FX_C.amber, r: 0.9 }],
+  tractor_terra:    [{ k: 'spin', x: 74.5, y: 18.6, r: 6.4, sp: 1.3, src: 'eq' },
+                     { k: 'coil', x: 15, y: 24, w: 19, h: 10.5, c: FX_C.tractor, dir: 'right', sp: 7 },
+                     { k: 'coil', x: 69, y: 29, w: 10.4, h: 6.7, c: FX_C.tractor, dir: 'right', sp: 7 }],
+  artillery_terra:  [{ k: 'chase', x0: 34, x1: 80, y: 29.6, c: FX_C.amber },
+                     { k: 'coil', x: 85.5, y: 13, w: 7, h: 16, c: FX_C.amber, dir: 'down', sp: 5 }],
+  piloting_terra:   [{ k: 'blink', pts: [[16.25, 30.4], [17.75, 30.4], [19, 30.4], [40.9, 35.6], [58.5, 35.6], [81.25, 30.4], [82.75, 30.4], [84.1, 30.4]],
+                       c: FX_C.amber, r: 0.6 }],
+  engines_aquarius: [{ k: 'pulse', x: 12.5, y: 25.6, w: 14.4, h: 7.5, c: FX_C.cyan, a: 0.45, f: 1.0 },
+                     { k: 'pulse', x: 74.4, y: 25.6, w: 14.4, h: 7.5, c: FX_C.cyan, a: 0.45, f: 1.0, ph: 1.2 },
+                     { k: 'coil', x: 12.5, y: 25.6, w: 14.4, h: 7.5, c: FX_C.cyan, dir: 'right', sp: 8 },
+                     { k: 'coil', x: 74.4, y: 25.6, w: 14.4, h: 7.5, c: FX_C.cyan, dir: 'right', sp: 8 }],
+  shields_aquarius: [{ k: 'run', x: 21.5, y: 28.25, r: 5, c: FX_C.cyan, sp: 2.5 }, { k: 'run', x: 78.1, y: 28.25, r: 5, c: FX_C.cyan, sp: -2.5 },
+                     { k: 'pulse', x: 19, y: 25.75, w: 5, h: 5, c: FX_C.cyan, a: 0.5, f: 1.4 },
+                     { k: 'pulse', x: 75.6, y: 25.75, w: 5, h: 5, c: FX_C.cyan, a: 0.5, f: 1.4, ph: 0.8 }],
+  oxygen_aquarius:  [{ k: 'spin', x: 76, y: 19.1, r: 5.4, sp: 9, src: 'art', fan: true },
+                     { k: 'rise', x: 8.6, y: 29.5, w: 7, h: 7.6, c: FX_C.cyan }, { k: 'rise', x: 21, y: 29.5, w: 7.6, h: 7.6, c: FX_C.cyan },
+                     { k: 'pulse', x: 87.5, y: 27.25, w: 5.5, h: 6.25, c: FX_C.cyan, a: 0.35, f: 0.7 }],
+  reactor_aquarius: [{ k: 'coil', x: 43.5, y: 15, w: 13, h: 18, c: FX_C.core, dir: 'up', sp: 5 },
+                     { k: 'pulse', x: 42, y: 13, w: 16, h: 22, c: FX_C.core, a: 0.25, f: 0.7 },
+                     { k: 'pulse', x: 8, y: 25, w: 7, h: 8, c: FX_C.cyan, a: 0.35, f: 0.9 },
+                     { k: 'pulse', x: 85.5, y: 25, w: 7, h: 8, c: FX_C.cyan, a: 0.35, f: 0.9, ph: 1.1 }],
+  cloaking_aquarius: [{ k: 'pulse', x: 13, y: 22.25, w: 12, h: 12, c: FX_C.cloak, a: 0.5, f: 0.7 },
+                      { k: 'pulse', x: 73, y: 22.25, w: 12, h: 12, c: FX_C.cloak, a: 0.5, f: 0.7, ph: 1.6 },
+                      { k: 'run', x: 19, y: 28.25, r: 7.5, c: FX_C.cloak, sp: 1.8 }, { k: 'run', x: 79, y: 28.25, r: 7.5, c: FX_C.cloak, sp: -1.8 }],
+  medbay_aquarius:  [{ k: 'scan', x: 42, y: 14, w: 16, h: 23, c: FX_C.cyan, sp: 0.45 }],
+  weapons_aquarius: [{ k: 'pulse', x: 6.5, y: 17, w: 10, h: 19, c: FX_C.cyan, a: 0.35, f: 1.2 },
+                     { k: 'pulse', x: 20.5, y: 17, w: 10, h: 19, c: FX_C.cyan, a: 0.35, f: 1.2, ph: 0.9 }],
+  autorepair_aquarius: [{ k: 'twinkle', x: 7, y: 12, w: 20, h: 30, step: 5, c: FX_C.cyan }, { k: 'twinkle', x: 72, y: 12, w: 20, h: 30, step: 5, c: FX_C.cyan }],
+  piloting_aquarius: [{ k: 'chase', x0: 41, x1: 59, y: 29.5, c: FX_C.cyan }],
+  artillery_aquarius: [{ k: 'chase', x0: 41, x1: 59, y: 29.5, c: FX_C.cyan }],
+  engines_pegasus:  [{ k: 'pulse', x: 7, y: 31, w: 16, h: 5.5, c: FX_C.heal, a: 0.55, f: 1.1 },
+                     { k: 'pulse', x: 76.25, y: 31, w: 16.25, h: 5.5, c: FX_C.heal, a: 0.55, f: 1.1, ph: 1.3 }],
+  shields_pegasus:  [{ k: 'pulse', x: 11.25, y: 29.25, w: 5, h: 5, c: FX_C.shield, a: 0.6, f: 1.3 },
+                     { k: 'pulse', x: 83.75, y: 29.25, w: 5, h: 5, c: FX_C.shield, a: 0.6, f: 1.3, ph: 0.9 },
+                     { k: 'run', x: 13.75, y: 31.75, r: 6, c: FX_C.shield, sp: 2.6 }, { k: 'run', x: 86.25, y: 31.75, r: 6, c: FX_C.shield, sp: -2.6 }],
+  oxygen_pegasus:   [{ k: 'spin', x: 86.25, y: 35, r: 8.6, sp: 9, src: 'art', fan: true }],
+  medbay_pegasus:   [{ k: 'rise', x: 40.75, y: 12, w: 11.25, h: 27, c: FX_C.heal, n: 7 },
+                     { k: 'pulse', x: 37, y: 9, w: 19, h: 33, c: FX_C.heal, a: 0.18, f: 0.9 }],
+  reactor_pegasus:  [{ k: 'coil', x: 43.5, y: 8, w: 12.5, h: 34, c: FX_C.core, dir: 'up', sp: 6 },
+                     { k: 'pulse', x: 37, y: 6, w: 25, h: 38, c: FX_C.core, a: 0.2, f: 0.8 }],
+  cloaking_pegasus: [{ k: 'twinkle', x: 4, y: 26.5, w: 19.5, h: 15, step: 4, c: FX_C.cloak },
+                     { k: 'twinkle', x: 75.5, y: 26.5, w: 19.5, h: 15, step: 4, c: FX_C.cloak }],
+  artillery_pegasus: [{ k: 'run', x: 85, y: 34, r: 9.5, c: FX_C.amber, sp: 2 }],
+  autorepair_pegasus: [{ k: 'spark', x: 18.75, y: 36, c: [255, 232, 128] }, { k: 'spark', x: 81.25, y: 36, c: [255, 232, 128], ph: 2.7 }],
+  weapons_pegasus:  [{ k: 'blink', pts: [[80, 39.5]], c: FX_C.red, r: 1.2 }],
+};
+Object.keys(MODULE_FX).filter(k => k.endsWith('_terra')).forEach(k => {
+  const p = k.replace(/_terra$/, '_phoenix');
+  if (!MODULE_FX[p]) MODULE_FX[p] = MODULE_FX[k];
+});
+/** A steady pseudo-random 0..1 for (a, b) — LEDs and sparks that do not all blink together. */
+function _fxHash(a, b = 0) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+/** The ceiling lamps of the picture a module of this type is drawn with in this yard, or null. */
+function moduleLights(type, yard = null) {
+  if (typeof Assets === 'undefined' || !Assets.source || !yard) return null;
+  const t = type === 'empty' ? 'default' : (SYSTEM_ALIASES[type] ?? type);
+  if (t === 'hangar' || type === 'hangar') return moduleArt('hangar', yard) ? MODULE_LIGHTS.hangar : null;
+  if (moduleWall(yard, type)) return MODULE_LIGHTS[yard] ?? null;
+  if (yard === 'aquarius' && typeof MODULE_V16 !== 'undefined' && MODULE_V16.types.includes(t) && moduleArt(type, yard)) {
+    const L = MODULE_LIGHTS.aquarius, k = MODULE_V16.tall[t] ?? 1;
+    return k === 1 ? L : { ...L, lamps: L.lamps.map(([x, y, w, h, tube]) => [x, y * k, w, h * k, tube]) };
+  }
+  return null;
+}
+/** Draw a room's ceiling lamps lit (`on`) or dark. `holder` keeps the moment they came on (their stutter). */
+function drawModuleLights(ctx, L, x, y, w, h, on, holder = null, now = _motionNow()) {
+  if (!L) return false;
+  const kx = w / (L.uw ?? 100), ky = h / 50;
+  if (holder) {
+    if (on && !holder._litOn) holder._litT = now;
+    holder._litOn = !!on;
+  }
+  /* a tube catching: on and off a few times in its first half-second */
+  const since = holder && holder._litT != null ? now - holder._litT : 99;
+  const lit = on && (since >= MODULE_LIGHTS.STUTTER || _fxHash(Math.floor(since * 14), 7) > 0.45);
+  ctx.save();
+  if (!lit) {
+    ctx.fillStyle = L.off;
+    L.lamps.forEach(([lx, ly, lw, lh]) => ctx.fillRect(x + lx * kx, y + ly * ky, lw * kx, lh * ky));
+    ctx.restore();
+    return true;
+  }
+  const [r, g, b] = L.col;
+  ctx.globalCompositeOperation = 'lighter';
+  L.lamps.forEach(([lx, ly, lw, lh, tube], i) => {
+    const breath = 1 - MODULE_LIGHTS.BREATH * (0.5 + 0.5 * Math.sin(now * 1.3 + i * 1.7));
+    const a = MODULE_LIGHTS.POOL * (tube ? 0.45 : 1) * breath;
+    const cx = x + (lx + lw / 2) * kx, cy = y + (ly + lh * 0.6) * ky;
+    const rx = Math.max(lw * 0.8, 5) * kx, ry = (tube ? 4 : 9) * ky;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(1, ry / rx);
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    gr.addColorStop(0, `rgba(${r},${g},${b},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = `rgba(${r},${g},${b},${(0.16 * breath).toFixed(3)})`;         // the glass itself a little brighter
+    ctx.fillRect(x + lx * kx, y + ly * ky, lw * kx, lh * ky);
+  });
+  ctx.restore();
+  return true;
+}
+/** A MODULE AS IT STANDS IN A SHIP (update318, jj 8.12: „brakuje w stoczniach grafiki modułów — są tylko ściany, jak chcemy
+ *  kupić jakiś moduł nowy"): the yard's wall, its machines over it, its lamps lit, its plate — for a card or a sale.
+ *  Returns its picture, or null when the yard has none for it. */
+function drawModuleCard(ctx, type, yard, x, y, w, h) {
+  const art = moduleArt(type, yard);
+  if (!art) return null;
+  drawModuleArt(ctx, art, x, y, w, h);
+  const eq = moduleEquip(type, yard);
+  if (eq) drawModuleArt(ctx, eq, x, y, w, h);
+  drawModuleLights(ctx, moduleLights(type, yard), x, y, w, h, true, null);
+  if (typeof drawModulePlate === 'function') drawModulePlate(ctx, type, yard, x, y, w, h, true);
+  return art;
+}
+/** The module's little motions (MODULE_FX), over its picture, under its plate and its dark. Returns how many drew. */
+function drawModuleFx(ctx, sys, art, eq, x, y, w, h, powered, now = _motionNow()) {
+  const t = SYSTEM_ALIASES[sys.type] ?? sys.type, list = MODULE_FX[`${t}_${sys.yard}`];
+  if (!list || !powered) return 0;
+  const share = Utils.clamp((sys.effectivePower?.() ?? 1) / Math.max(1, sys.level ?? 1), 0, 1);
+  if (share <= 0) return 0;
+  const kx = w / HULL_GRID.MODULE_W, ky = h / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H);
+  const dt = Utils.clamp(now - (sys._fxT ?? now), 0, 0.1);
+  sys._fxT = now;
+  const X = u => x + u * kx, Y = v => y + v * ky;
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Utils.clamp(a, 0, 1).toFixed(3)})`;
+  const k = 0.45 + 0.55 * share;                    // stronger with more power
+  let n = 0;
+  sys._fxA = sys._fxA ?? [];
+  list.forEach((F, i) => {
+    const ph = F.ph ?? 0;
+    ctx.save();
+    if (F.k === 'spin') {
+      const img = F.src === 'art' ? art : eq;
+      if (!img || !img.width) { ctx.restore(); return; }
+      const wide = Math.max(1, Math.round(img.width / (img.height * 2)));
+      const px = img.width / (100 * wide);
+      sys._fxA[i] = ((sys._fxA[i] ?? 0) + dt * F.sp * (F.fan ? share : 1)) % (Math.PI * 2);
+      const cx = X(F.x), cy = Y(F.y), r = F.r * kx;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(cx, cy); ctx.rotate(sys._fxA[i]);
+      ctx.drawImage(img, (F.x - F.r) * px, (F.y - F.r) * px, F.r * 2 * px, F.r * 2 * px, -r, -r, r * 2, r * 2);
+      ctx.restore(); n++; return;
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    if (F.k === 'pulse') {
+      const a = F.a * k * (0.6 + 0.4 * Math.sin(now * (F.f ?? 1) * Math.PI * 2 + ph));
+      const cx = X(F.x + F.w / 2), cy = Y(F.y + F.h / 2), rx = F.w / 2 * kx, ry = F.h / 2 * ky;
+      ctx.translate(cx, cy); ctx.scale(1, ry / Math.max(0.01, rx));
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, rgba(F.c, a)); g.addColorStop(1, rgba(F.c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    } else if (F.k === 'coil') {
+      ctx.beginPath(); ctx.rect(X(F.x), Y(F.y), F.w * kx, F.h * ky); ctx.clip();
+      const across = F.dir === 'right' || F.dir === 'left', len = across ? F.w : F.h, gap = len / 3;
+      const off = ((now * F.sp * (0.5 + 0.5 * share)) % gap + gap) % gap;
+      for (let s = -1; s < 4; s++) {
+        let p = s * gap + off;
+        if (F.dir === 'up' || F.dir === 'left') p = len - p;
+        const band = 1.6;
+        if (across) {
+          const bx = X(F.x + p), g = ctx.createLinearGradient(bx - band * kx, 0, bx + band * kx, 0);
+          g.addColorStop(0, rgba(F.c, 0)); g.addColorStop(0.5, rgba(F.c, 0.42 * k)); g.addColorStop(1, rgba(F.c, 0));
+          ctx.fillStyle = g; ctx.fillRect(bx - band * kx, Y(F.y), band * 2 * kx, F.h * ky);
+        } else {
+          const by = Y(F.y + p), g = ctx.createLinearGradient(0, by - band * ky, 0, by + band * ky);
+          g.addColorStop(0, rgba(F.c, 0)); g.addColorStop(0.5, rgba(F.c, 0.42 * k)); g.addColorStop(1, rgba(F.c, 0));
+          ctx.fillStyle = g; ctx.fillRect(X(F.x), by - band * ky, F.w * kx, band * 2 * ky);
+        }
+      }
+    } else if (F.k === 'run') {
+      const a0 = now * F.sp * (0.5 + 0.5 * share), cx = X(F.x), cy = Y(F.y), rr = F.r * kx;
+      for (let q = 0; q < 3; q++) for (let j = 0; j < 5; j++) {
+        const an = a0 + q * Math.PI * 2 / 3 - Math.sign(F.sp) * j * 0.17;
+        ctx.fillStyle = rgba(F.c, (1 - j / 5) * 0.7 * k);
+        ctx.beginPath(); ctx.arc(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr, (j ? 0.6 : 0.9) * kx, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (F.k === 'scan') {
+      const s = (now * (F.sp ?? 0.5) + ph) % 2, p = s < 1 ? s : 2 - s, ly = Y(F.y + p * F.h);
+      ctx.beginPath(); ctx.rect(X(F.x), Y(F.y), F.w * kx, F.h * ky); ctx.clip();
+      ctx.fillStyle = rgba(F.c, 0.07 * k); ctx.fillRect(X(F.x), Y(F.y), F.w * kx, F.h * ky);
+      const g = ctx.createLinearGradient(0, ly - 2.5 * ky, 0, ly + 0.6 * ky);
+      g.addColorStop(0, rgba(F.c, 0)); g.addColorStop(1, rgba(F.c, 0.5 * k));
+      ctx.fillStyle = g; ctx.fillRect(X(F.x), ly - 2.5 * ky, F.w * kx, 3.1 * ky);
+    } else if (F.k === 'rise') {
+      ctx.beginPath(); ctx.rect(X(F.x), Y(F.y), F.w * kx, F.h * ky); ctx.clip();
+      for (let q = 0; q < (F.n ?? 5); q++) {
+        const sp = 0.25 + 0.2 * _fxHash(q, i), p = ((now * sp + _fxHash(i, q)) % 1);
+        const bx = X(F.x + F.w * (0.15 + 0.7 * _fxHash(q * 3.1, i))), by = Y(F.y + F.h * (1 - p));
+        ctx.fillStyle = rgba(F.c, 0.55 * k * Math.sin(p * Math.PI));
+        ctx.beginPath(); ctx.arc(bx, by, (0.45 + 0.35 * _fxHash(q, 5)) * kx, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (F.k === 'blink' || F.k === 'twinkle') {
+      const pts = F.k === 'blink' ? F.pts : [];
+      if (F.k === 'twinkle') for (let gx = F.x + F.step / 2; gx < F.x + F.w; gx += F.step) for (let gy = F.y + F.step / 2; gy < F.y + F.h; gy += F.step) pts.push([gx, gy]);
+      pts.forEach(([px, py], q) => {
+        const tick = Math.floor(now * (1.2 + _fxHash(q, i) * 1.6) + _fxHash(i, q) * 10);
+        if (_fxHash(tick, q + i * 13) < 0.35) return;
+        const r = (F.r ?? 0.7) * kx, g = ctx.createRadialGradient(X(px), Y(py), 0, X(px), Y(py), r * 2.4);
+        g.addColorStop(0, rgba(F.c, 0.9 * k)); g.addColorStop(1, rgba(F.c, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X(px), Y(py), r * 2.4, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (F.k === 'spark') {
+      const cyc = (now * 0.8 + ph) % 3;                   // a burst of welding every few seconds
+      if (cyc < 0.9) {
+        const fl = _fxHash(Math.floor(now * 24), i) > 0.3 ? 1 : 0.25, cx = X(F.x), cy = Y(F.y);
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 4 * kx);
+        g.addColorStop(0, rgba([255, 255, 255], 0.85 * fl * k)); g.addColorStop(0.3, rgba(F.c, 0.5 * fl * k)); g.addColorStop(1, rgba(F.c, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 4 * kx, 0, Math.PI * 2); ctx.fill();
+        for (let q = 0; q < 3; q++) {
+          const an = _fxHash(Math.floor(now * 12), q) * Math.PI, d = (1 + 2.5 * ((now * 3 + q * 0.3) % 1)) * kx;
+          ctx.fillStyle = rgba([255, 220, 140], 0.8 * k);
+          ctx.fillRect(cx + Math.cos(an) * d, cy + Math.sin(an) * d, 0.5 * kx, 0.5 * kx);
+        }
+      }
+    } else if (F.k === 'beat') {
+      ctx.beginPath(); ctx.rect(X(F.x), Y(F.y), F.w * kx, F.h * ky); ctx.clip();
+      const p = (now * 0.6) % 1, mid = F.y + F.h * 0.6;
+      const at = u => { const d = Math.abs(u - 0.5); return d < 0.06 ? (0.06 - d) / 0.06 : 0; };
+      ctx.strokeStyle = rgba(F.c, 0.75 * k); ctx.lineWidth = Math.max(0.5, 0.35 * kx);
+      ctx.beginPath();
+      for (let s = 0; s <= 24; s++) {
+        const u = s / 24, q = (u + 1 - p) % 1;
+        const yy = Y(mid - at(q) * F.h * 0.5), xx = X(F.x + u * F.w);
+        if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.globalAlpha = 0.85; ctx.stroke();
+    } else if (F.k === 'chase') {
+      const p = (now * 0.35 + ph) % 1, len = F.x1 - F.x0;
+      for (let j = 0; j < 6; j++) {
+        const u = F.x0 + ((p * len - j * 0.9) % len + len) % len;
+        ctx.fillStyle = rgba(F.c, (1 - j / 6) * 0.7 * k);
+        ctx.beginPath(); ctx.arc(X(u), Y(F.y), (j ? 0.45 : 0.7) * kx, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore(); n++;
+  });
+  return n;
 }
 /* WHERE THINGS ARE IN THE DRAWN ROOMS (update219), measured on each picture in its 100 x 50: the screen(s) the
    game writes on, the sight glass of the room's tank (air, He2), the cryo windows. Only for the yard's own big
@@ -871,6 +1159,8 @@ class ShipSystem {
       const eq = moduleEquip(this.type, this.yard ?? null);        // update237: its machines over the shared wall
       if (eq) drawModuleArt(ctx, eq, x, y, w, h);
       if (eq) drawModuleMotion(ctx, this, eq, x, y, w, h, powered);     // update242: the fan turns, the lights run
+      drawModuleFx(ctx, this, art, eq, x, y, w, h, powered);            // update318: every module a little motion
+      drawModuleLights(ctx, moduleLights(this.type, this.yard ?? null), x, y, w, h, powered, this);   // …and its lamps lit with it
       drawModulePlate(ctx, this.type, this.yard ?? null, x, y, w, h, powered);
       if (!powered) {
         ctx.fillStyle = MODULE_DARK;

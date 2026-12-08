@@ -173,6 +173,25 @@ const Renderer = (() => {
     ctx.fillStyle = '#1aff8c';
     ctx.fillRect(x, y, w * p, h);
   }
+  /* A LEVEL GOING UNDER A BOARDER'S FISTS (update318, jj 8.12: „nie ma postępu rozwalanych modułów na paskach, jak
+     przeciwnika załogant rozwala moduły w statku"). How far the man smashing this module's console is towards the next
+     level (crew.js: `_smashing`, `_sabT` of SABOTAGE_SECONDS) — the furthest of them, 0 with nobody at it. Drawn on the
+     unit that goes next — the top one still working — as a red fill eating it from the right, the way repair fills a
+     broken one green from the left. */
+  function sabotageOf(ship, sys) {
+    if (!ship || !sys || typeof CrewMember === 'undefined') return 0;
+    const need = CrewMember.SABOTAGE_SECONDS || 9;
+    let best = 0;
+    (ship.crew ?? []).forEach(c => { if (c && c._smashing && !c.dead && c.isPlayer !== ship.isPlayer && c.roomId === sys.roomId) best = Math.max(best, (c._sabT ?? 0) / need); });
+    return Utils.clamp(best, 0, 1);
+  }
+  function sabotageFill(ctx, x, y, w, h, progress) {
+    const p = Utils.clamp(progress ?? 0, 0, 1);
+    if (p <= 0) return;
+    const blink = 0.75 + 0.25 * Math.sin(performance.now() / 90);
+    ctx.fillStyle = `rgba(255,60,40,${blink.toFixed(3)})`;
+    ctx.fillRect(x + w * (1 - p), y, w * p, h);
+  }
 
   const _powerClickZones = [];
   let _reactorBarRect = null;     // where the lying-down reactor bar went (update130)
@@ -390,14 +409,15 @@ const Renderer = (() => {
 
     head("MA'AT");
     const karma = Math.round(cap.karma ?? 50);
-    /* THE WEIGHING, AS A BAR (update288): from Egypt to Sumer, his feather where he stands */
-    drawMaatBar(ctx, LX + 14, ly - 6, 190, karma, { h: 7, ends: true });
-    ly += 16;
-    if (typeof Chips !== 'undefined') {
-      const wall = Chips.wallColumn(karma);
-      line(`${karma} / 100 · ${maatWord(karma)}`, karma >= 66 ? '#4dd8c0' : karma <= 34 ? '#ff9a4d' : '#c8d8f0');
-      _richLine(ctx, `{sumer:${wall - 1} Sumerian} columns · {egypt:${Chips.COLS - wall} Egyptian}`, LX, ly, 10, '#7a90a8'); ly += 14;   // their icons (update291)
-    } else { line(`${karma} / 100`); }
+    /* THE WEIGHING MOVED UNDER HIS BOARD (update318, jj 8.12: „info Ma'ata… pod DESTINY, na równo z kwadratami, Sumer po
+       lewej, Egipt po prawej — żeby było wiadomo, że to wspólna mechanika"): the bar, his number and his columns are drawn
+       under the tablet board, column for column (`drawMaatBoardBar`); here, what the world makes of it. Without the board
+       (no Chips), the bar stays here. */
+    if (typeof Chips === 'undefined') {
+      drawMaatBar(ctx, LX + 14, ly - 6, 190, karma, { h: 7, ends: true });
+      ly += 16;
+      line(`${karma} / 100`);
+    }
 
     /* WHAT THE WORLD DOES ABOUT IT (update61). The chip wall used to
        be the only consequence on this card, which made karma read as a
@@ -542,10 +562,17 @@ const Renderer = (() => {
         ctx.textAlign = 'left';
       });
 
+      /* HIS MA'AT, UNDER THE SQUARES IT RULES (update318): Sumer under the left columns, Egypt under the right, his
+         feather under the wall */
+      const mb = by + Chips.ROWS * (CELL + GAP);
+      drawMaatBoardBar(ctx, bx, mb + 16, CELL, GAP, karma, { labels: true });
+      const wall = Chips.wallColumn(karma), BW = Chips.COLS * CELL + (Chips.COLS - 1) * GAP;
+      _richLine(ctx, `{sumer:${wall - 1} Sumerian} columns · {egypt:${Chips.COLS - wall} Egyptian}`, bx + BW, mb + 55, 9, '#7a90a8', 'right');   // their icons (update291)
+      /* read-only: said at the foot of his file, left of the buttons */
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#5f7893';
       ctx.font = '9px Share Tech Mono, monospace';
-      ctx.fillText('read-only — tablets are moved at base',
-                   bx, by + Chips.ROWS * (CELL + GAP) + 12);
+      ctx.fillText('read-only — tablets are moved at base', LX, out.close.y + 17);
     }
 
     // ── close ──
@@ -2847,6 +2874,7 @@ const Renderer = (() => {
         if (damaged && p === (reactorCol ? ownR + penR : sys.maxPower - sys.damagedLevels)) {
           repairFill(ctx, ix - pw/2, py, pw, ph, sys.repairProgress);
         }
+        if (!reactorCol && !damaged && p === sys.maxPower - sys.damagedLevels - 1) sabotageFill(ctx, ix - pw/2, py, pw, ph, sabotageOf(ship, sys));   // ours at theirs (update318)
         ctx.strokeStyle = damaged ? '#ff5566' : nebula ? '#cc44ff' : '#07080f';
         ctx.lineWidth = 0.5;
         ctx.strokeRect(ix - pw/2, py, pw, ph);
@@ -3028,7 +3056,7 @@ const Renderer = (() => {
    * timer where its name would be. The top-left panel and the old row
    * are not drawn in this layout — the crew list moves up instead.
    */
-  const SYS_PANEL = { x: 8, h: 192, colW: 30, gap: 7, pipW: 20, pipH: 6, pipGap: 2, maxPips: 8, icon: 20 };
+  const SYS_PANEL = { x: 8, h: 180, colW: 30, gap: 7, pipW: 20, pipH: 6, pipGap: 2, maxPips: 8, icon: 20 };
   let _sysPanelRect = null;
   function sysPanelRect() { return _sysPanelRect; }
   /** Where the instruments sit on our console, and what they read (update196). */
@@ -3267,6 +3295,7 @@ const Renderer = (() => {
       if (ion) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(px + 2, py + 1, 2, Math.max(1, g.pipH - 2)); ctx.fillRect(px + g.pipW - 4, py + 1, 2, Math.max(1, g.pipH - 2)); }
       if (lit && !ion && !cyb) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(px, py, g.pipW, 1); }
       if (damaged && p === sys.maxPower - sys.damagedLevels) repairFill(ctx, px, py, g.pipW, g.pipH, sys.repairProgress);
+      if (!damaged && p === sys.maxPower - sys.damagedLevels - 1) sabotageFill(ctx, px, py, g.pipW, g.pipH, sabotageOf(ship, sys));   // update318
       if (clickable && !damaged) _powerClickZones.push({ x: px - 3, y: py - 1, w: g.pipW + 6, h: g.pipH + 2, sysIndex: ship.systems.indexOf(sys), pip: p });
     }
     /* THE MAN LAMP AND THE FADER (update196): a lamp left of the icon lit
@@ -3791,6 +3820,7 @@ const Renderer = (() => {
                       : 'rgba(40,44,60,0.9)';
         ctx.fillRect(ix - pipW/2, py, pipW, pipH);
         if (damaged && p === sys.maxPower - sys.damagedLevels) repairFill(ctx, ix - pipW/2, py, pipW, pipH, sys.repairProgress);
+        if (!damaged && p === sys.maxPower - sys.damagedLevels - 1) sabotageFill(ctx, ix - pipW/2, py, pipW, pipH, sabotageOf(ship, sys));   // update318
         ctx.strokeStyle = damaged ? '#ff5566' : cyb ? '#0affc8' : '#07080f';
         ctx.lineWidth = 1;
         ctx.strokeRect(ix - pipW/2, py, pipW, pipH);
@@ -5321,16 +5351,17 @@ const Renderer = (() => {
   }
   /** A small Ma'at scale (update291): the eye at the left end, the star at the right, the run from the middle to him and
    *  a white tick where he stands — `w` the bar between the two icons, the icons 7 px, `y` the top of the icons. */
+  /* SUMER ON THE LEFT, EGYPT ON THE RIGHT (update318, jj 8.12) — as the tablet board has them: the scale is the line
+     between the two, and Sumer's share is his Ma'at — the left of his tick in Sumer's colour, the right in Egypt's. */
   function drawMaatMini(ctx, x, y, w, karma) {
     const k = Utils.clamp(karma ?? 50, 0, 100), bx = x + 9, by = y + 2.5, h = 3, X = (v) => bx + w * v / 100;
     ctx.save();
-    drawStatIcon(ctx, 'egypt', x, y, 7, MAAT_EGYPT);
-    drawStatIcon(ctx, 'sumer', bx + w + 2, y, 7, MAAT_SUMER);
+    drawStatIcon(ctx, 'sumer', x, y, 7, MAAT_SUMER);
+    drawStatIcon(ctx, 'egypt', bx + w + 2, y, 7, MAAT_EGYPT);
     ctx.fillStyle = 'rgba(7,9,18,0.92)'; ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
-    ctx.globalAlpha = 0.3; ctx.fillStyle = MAAT_EGYPT; ctx.fillRect(bx, by, w / 2, h);
-    ctx.fillStyle = MAAT_SUMER; ctx.fillRect(bx + w / 2, by, w / 2, h); ctx.globalAlpha = 1;
-    const mid = X(50), px = X(k);
-    ctx.fillStyle = maatCol(k); ctx.fillRect(Math.min(mid, px), by, Math.abs(px - mid), h);
+    const px = X(k);
+    ctx.globalAlpha = 0.8; ctx.fillStyle = MAAT_SUMER; ctx.fillRect(bx, by, px - bx, h);
+    ctx.fillStyle = MAAT_EGYPT; ctx.fillRect(px, by, bx + w - px, h); ctx.globalAlpha = 1;
     ctx.fillStyle = '#fff0c8'; ctx.fillRect(px - 0.5, by - 2, 1.5, h + 4);
     ctx.restore();
   }
@@ -5339,16 +5370,13 @@ const Renderer = (() => {
     ctx.save();
     ctx.fillStyle = 'rgba(7,9,18,0.92)';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    MAAT_SEGS.forEach(([a, b, col]) => {                                   // the five columns, dim
-      ctx.globalAlpha = 0.28; ctx.fillStyle = col;
-      ctx.fillRect(X(a) + 1, y, X(b) - X(a) - 2, h);
-    });
-    ctx.globalAlpha = 1;
     const mid = X(50), px = X(k);
-    ctx.fillStyle = maatCol(k);                                           // the lit part: the middle to him
-    ctx.fillRect(Math.min(mid, px), y + 1, Math.abs(px - mid), h - 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(Math.min(mid, px), y + 1, Math.abs(px - mid), 1);
+    /* Sumer's share on the left, Egypt's on the right (update318): the line between them is his Ma'at — as on his board */
+    ctx.globalAlpha = 0.78; ctx.fillStyle = MAAT_SUMER; ctx.fillRect(x, y + 1, px - x, h - 2);
+    ctx.fillStyle = MAAT_EGYPT; ctx.fillRect(px, y + 1, x + w - px, h - 2); ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y + 1, w, 1);
+    ctx.fillStyle = 'rgba(7,9,18,0.9)';
+    MAAT_SEGS.slice(1).forEach(([a]) => ctx.fillRect(X(a) - 0.5, y, 1, h));    // where the wall steps a column
     ctx.fillStyle = '#c8d8f0'; ctx.fillRect(mid - 0.5, y - 3, 1, h + 6);    // the balance point
     if (opts.from != null && Math.abs(opts.from - k) > 0.5) {             // where he stood
       const gx = X(Utils.clamp(opts.from, 0, 100));
@@ -5360,16 +5388,64 @@ const Renderer = (() => {
     ctx.beginPath(); ctx.moveTo(px, y + h); ctx.lineTo(px - 3, y - 2); ctx.lineTo(px + 3, y - 2); ctx.closePath(); ctx.fill();
     drawStatIcon(ctx, 'maat', px - fs / 2, y - fs - 1, fs, '#fff0c8');
     if (opts.ends) {
-      drawStatIcon(ctx, 'egypt', x - 15, y + h / 2 - 6, 12, MAAT_EGYPT);
-      drawStatIcon(ctx, 'sumer', x + w + 4, y + h / 2 - 6, 12, MAAT_SUMER);
+      drawStatIcon(ctx, 'sumer', x - 15, y + h / 2 - 6, 12, MAAT_SUMER);      // update318: Sumer left, Egypt right
+      drawStatIcon(ctx, 'egypt', x + w + 4, y + h / 2 - 6, 12, MAAT_EGYPT);
       if (opts.labels) {
         ctx.font = '8px Share Tech Mono, monospace';
-        ctx.fillStyle = MAAT_EGYPT; ctx.textAlign = 'left'; ctx.fillText('EGYPT', x, y + h + 10);
-        ctx.fillStyle = MAAT_SUMER; ctx.textAlign = 'right'; ctx.fillText('SUMER', x + w, y + h + 10);
+        ctx.fillStyle = MAAT_SUMER; ctx.textAlign = 'left'; ctx.fillText('SUMER', x, y + h + 10);
+        ctx.fillStyle = MAAT_EGYPT; ctx.textAlign = 'right'; ctx.fillText('EGYPT', x + w, y + h + 10);
         ctx.textAlign = 'left';
       }
     }
     ctx.restore();
+  }
+
+  /* MA'AT LAID ALONG THE TABLET BOARD (update318, jj 8.12: „Sumer po lewej, Egipt po prawej, dobrze nakładać się na
+     miejsce, gdzie są tablety — żeby było wiadomo, że to wspólna mechanika Ma'at"). Five pieces under the board's five
+     columns, each one stretch of the weighing (MAAT_SEGS = Chips.wallColumn's 14 · 34 · 65 · 85), so his feather stands
+     under the very column the wall is in: left of it Sumer's colour — where Sumerian tablets work — right of it Egypt's,
+     the wall's own piece dark. `bx` the board's left edge, `y` the bar's top, `cell`/`gap` the board's. */
+  function maatBoardX(bx, cell, gap, karma) {
+    const k = Utils.clamp(karma ?? 50, 0, 100);
+    const i = Math.max(0, MAAT_SEGS.findIndex(([a, b]) => k <= b));
+    const [a, b] = MAAT_SEGS[i];
+    const lo = i === 0 ? 0 : a + 0.5, t = b > lo ? (k - lo) / (b - lo) : 0.5;
+    return { i, x: bx + i * (cell + gap) + cell * Utils.clamp(t, 0, 1) };
+  }
+  function drawMaatBoardBar(ctx, bx, y, cell, gap, karma, opts = {}) {
+    const h = opts.h ?? 7, n = MAAT_SEGS.length, W = n * cell + (n - 1) * gap, k = Math.round(Utils.clamp(karma ?? 50, 0, 100));
+    const F = maatBoardX(bx, cell, gap, k);
+    ctx.save();
+    ctx.fillStyle = 'rgba(7,9,18,0.92)'; ctx.fillRect(bx - 2, y - 2, W + 4, h + 4);
+    for (let i = 0; i < n; i++) {
+      const x = bx + i * (cell + gap);
+      ctx.fillStyle = i < F.i ? MAAT_SUMER : i > F.i ? MAAT_EGYPT : '#4a3324';
+      ctx.globalAlpha = i === F.i ? 1 : 0.75;
+      ctx.fillRect(x, y, cell, h);
+      if (i === F.i) {                                                    // the wall's piece: hatched, as on the board
+        ctx.globalAlpha = 0.5; ctx.strokeStyle = 'rgba(255,150,90,0.6)'; ctx.lineWidth = 1;
+        for (let q = -h; q < cell; q += 5) { ctx.beginPath(); ctx.moveTo(x + Math.max(0, q), y + h - Math.max(0, -q)); ctx.lineTo(x + Math.min(cell, q + h), y + Math.max(0, h - (Math.min(cell, q + h) - q))); ctx.stroke(); }
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(bx, y, W, 1);
+    /* his feather, a pointer down to his place */
+    const fs = Math.max(10, h + 6);
+    ctx.fillStyle = '#fff0c8';
+    ctx.beginPath(); ctx.moveTo(F.x, y + h); ctx.lineTo(F.x - 3, y - 2); ctx.lineTo(F.x + 3, y - 2); ctx.closePath(); ctx.fill();
+    drawStatIcon(ctx, 'maat', F.x - fs / 2, y - fs - 1, fs, '#fff0c8');
+    drawStatIcon(ctx, 'sumer', bx - 15, y + h / 2 - 6, 12, MAAT_SUMER);
+    drawStatIcon(ctx, 'egypt', bx + W + 4, y + h / 2 - 6, 12, MAAT_EGYPT);
+    if (opts.labels) {
+      ctx.font = '8px Share Tech Mono, monospace';
+      ctx.fillStyle = MAAT_SUMER; ctx.textAlign = 'left'; ctx.fillText('SUMER', bx, y + h + 10);
+      ctx.fillStyle = MAAT_EGYPT; ctx.textAlign = 'right'; ctx.fillText('EGYPT', bx + W, y + h + 10);
+      ctx.fillStyle = '#fff0c8'; ctx.textAlign = 'center'; ctx.font = '9px Share Tech Mono, monospace';
+      ctx.fillText(`${k} / 100 · ${maatWord(k)}`, bx + W / 2, y + h + 22);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+    return F;
   }
 
   /** The SAME icon as inline SVG markup, for the DOM station shop. */
@@ -6143,9 +6219,9 @@ const Renderer = (() => {
     drawRetreatBar,
     drawEventPopup,
     drawOutcome,
-    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
+    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
-    drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, maatWord, maatCol,
+    drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, drawMaatBoardBar, maatBoardX, maatWord, maatCol,
     drawLunarClock, lunarClockText,                 // update294
     RANK_INSIGNIA, INSIGNIA_TIERS, insigniaTier, insigniaParts, drawRankInsignia,
     SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys,

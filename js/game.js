@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.317';
+const GAME_VERSION = '0.318';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -109,7 +109,22 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _clearFight() {
     try { if (Save.getRun?.()?.fightAt) Save.updateRun({ fightAt: null }); } catch (e) { /* */ }
   }
+  /* SHE COMES HOME WHEN IT IS OVER (update318, jj 8.12: „po walce w ramach pokoju przyjąłem nagrodę i pozwoliłem im
+     odlecieć, ale mój myśliwiec z załogantem zniknął"). A fight that ends — they strike and go, they run, they die — sends
+     every fighter of ours still in the air home on her own: RECALL, without being asked. She used to loiter under the
+     keel until somebody remembered her, and the jump after it left her and her pilot behind. */
+  function _fightersHome() {
+    if (typeof Fighters === 'undefined' || !_playerShip || !Fighters.away) return 0;
+    let n = 0;
+    Fighters.away(_playerShip).forEach(sys => {
+      const f = Fighters.of(sys);
+      if (f.order === 'recall' || f.state === 'lost') return;
+      if (Fighters.order(_playerShip, sys, 'recall', false, null)?.ok !== false) n++;
+    });
+    return n;
+  }
   function _leaveFight(view = 'ship') {
+    _fightersHome();                                     // update318
     _clearFight();
     STATE = 'map';
     _mapView = view;
@@ -2091,10 +2106,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (typeof Fighters === 'undefined' || !_playerShip) return true;
     const away = Fighters.away(_playerShip);
     if (!away.length) return true;
+    /* SHE CAN LAND: THE JUMP WAITS FOR HER (update318). A lift that works and a hand at its console bring her in — so the
+       order goes out by itself and the jump is refused, every press, until she is on her platform. Only a fighter that
+       cannot land (no power, nobody at the console) is left behind, on the old two presses. */
+    if (away.some(sys => !Fighters.liftWhy(_playerShip, sys))) {
+      _fightersHome();
+      UI.notify('Our fighter is coming home — the jump waits until she is on her platform.', 'warn');
+      return false;
+    }
     const now = performance.now();
     if (now - _fighterWarnAt > 6000) {
       _fighterWarnAt = now;
-      UI.notify('Our fighter is still outside — RECALL her first. Jump again to leave her and her pilot behind.', 'alert');
+      UI.notify(`Our fighter cannot land — ${Fighters.liftWhy(_playerShip, away[0]) ?? 'the lift is dead'}. Jump again to leave her and her pilot behind.`, 'alert');
       return false;
     }
     _fighterWarnAt = -1e9;
@@ -10776,6 +10799,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _onWin() {
     _storyMortal();                                  // Act II chapter 8, THE WALL (update313)
+    _fightersHome();                                 // she comes home while the loot is counted (update318)
     /* ── A NAME OFF THE BOARD LEAVES A BODY (update68) ─────────
      *
      * The player blew up a wanted pirate and got nothing: "zniszczyłem

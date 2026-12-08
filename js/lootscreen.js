@@ -950,17 +950,26 @@ const LootScreen = (() => {
        stripe and the player has to work out from failed placements
        which half takes which family. */
     if (cap && typeof Chips !== 'undefined' && g === _hold) {
-      const wall = Chips.wallColumn(cap.karma ?? 50);
-      ctx.font = '9px Share Tech Mono, monospace';
-      ctx.textAlign = 'center';
-      if (wall - 1 > 0) {
-        ctx.fillStyle = Chips.FAMILIES.sumer.col;
-        ctx.fillText('SUMERIAN ◄', r.x + (wall - 1) * (CELL + GAP) / 2, r.y + r.h + 14);
-      }
-      if (Chips.COLS - wall > 0) {
-        ctx.fillStyle = Chips.FAMILIES.egypt.col;
-        const x0 = r.x + wall * (CELL + GAP);
-        ctx.fillText('► EGYPTIAN', (x0 + r.x + r.w) / 2, r.y + r.h + 14);
+      /* HIS MA'AT UNDER THE SQUARES IT RULES (update318, jj 8.12: „pod DESTINY, na równo z kwadratami, Sumer po lewej,
+         Egipt po prawej"): the scale laid column for column under the board (Renderer.drawMaatBoardBar) — Sumer's colour
+         under the Sumerian columns, Egypt's under the Egyptian, his feather under the wall. It names the two sides now. */
+      let below = 14;
+      if (typeof Renderer !== 'undefined' && Renderer.drawMaatBoardBar && r.vc === Chips.COLS) {
+        Renderer.drawMaatBoardBar(ctx, r.x, r.y + r.h + 20, CELL, GAP, cap.karma ?? 50, { labels: true });
+        below = 38;
+      } else {
+        const wall = Chips.wallColumn(cap.karma ?? 50);
+        ctx.font = '9px Share Tech Mono, monospace';
+        ctx.textAlign = 'center';
+        if (wall - 1 > 0) {
+          ctx.fillStyle = Chips.FAMILIES.sumer.col;
+          ctx.fillText('SUMERIAN ◄', r.x + (wall - 1) * (CELL + GAP) / 2, r.y + r.h + 14);
+        }
+        if (Chips.COLS - wall > 0) {
+          ctx.fillStyle = Chips.FAMILIES.egypt.col;
+          const x0 = r.x + wall * (CELL + GAP);
+          ctx.fillText('► EGYPTIAN', (x0 + r.x + r.w) / 2, r.y + r.h + 14);
+        }
       }
       ctx.textAlign = 'left';
 
@@ -977,7 +986,7 @@ const LootScreen = (() => {
         ctx.fillStyle = '#ff5566';
         ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(`DARK: ${dead.length} — ${dead[0].label}: `
-                   + Chips.darkReason(cap, dead[0]), r.x, r.y + r.h + 30);
+                   + Chips.darkReason(cap, dead[0]), r.x, r.y + r.h + below + 16);
       }
 
       /* WHAT IS STILL SHUT, AND WHY (update52). One cell per level,
@@ -988,7 +997,7 @@ const LootScreen = (() => {
       ctx.fillText(open >= all
         ? `all ${all} cells open — this commander has nothing left to unlock`
         : `${open}/${all} cells open — one more at commander level ${open + 1}`,
-        r.x, r.y + r.h + (dead.length ? 44 : 30));
+        r.x, r.y + r.h + below + (dead.length ? 30 : 16));
     }
 
     if (ghost) {

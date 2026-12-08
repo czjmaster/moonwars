@@ -41565,8 +41565,12 @@ section('380. Fixes from play (194, jj 4.11): the chase slower and no vanishing 
     const hud = faces(() => quiet(() => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })));
     /* update196: the console's gauges wear their YARD's face now, not white. */
     const fp = sb.ShipConsole.yard(player).dial.face, fe = sb.ShipConsole.yard(enemy).dial.face;
-    ok(hud.includes(fp) && hud.includes(fe) && !hud.includes('#e8edf4'), `both consoles carry the dial, in their yard's face (${fp} · ${fe})`);
+    /* update318 (jj 8.12: „odchudzić kokpity, szczególnie nasz"): OUR console reads its tanks in digits over a strip of segments —
+       no round clock; THEIR strip keeps its small dials */
+    void fp;
+    ok(hud.includes(fe) && !hud.includes('#e8edf4'), `their console carries the dial, in their yard's face (${fe})`);
     const t = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: player, enemyShip: enemy }))).map(d => d.t);
+    ok(t.some(x => /^\d+%$/.test(x)) && t.includes('SPD') && t.includes('CORE'), 'ours: the tanks\' share in digits, speed and the core in one slim line');
     ok(t.filter(x => x === 'AIR').length >= 2 && t.filter(x => x === 'He2').length >= 2 && t.some(x => /^\d+L$/.test(x)), 'and their names and litres');
     quiet(() => CombatManager.end());
   }
@@ -44195,7 +44199,9 @@ section('412. GPT v15 (226, jj 10.11: "dodaję plik drzwi i wind"): drawn doors 
     const tops = calls.filter(c => c[0].name === 'shaft_top_terra'), bots = calls.filter(c => c[0].name === 'shaft_bottom_terra');
     const decks = calls.filter(c => /^shaft_(top|trunk|bottom)_terra$/.test(c[0].name));
     const dys = sh.floorYs.map(f => sh.drawY(f)).sort((a, b) => a - b);
-    ok(tops.length === 1 && bots.length === 1 && near(tops[0][2], dys[0] - 17 - 16, 0.01) && near(bots[0][2], dys[dys.length - 1] - 17 - 16, 0.01),
+    /* update318: a deck's picture hangs from the deck's top — the modules' inside top beside it (the door DECK_DOOR under it; was 16) */
+    const DD = sb.ElevatorShaft.DECK_DOOR;
+    ok(tops.length === 1 && bots.length === 1 && near(tops[0][2], dys[0] - 17 - DD, 0.01) && near(bots[0][2], dys[dys.length - 1] - 17 - DD, 0.01),
        'the top deck with the hoist, the bottom one with the buffers — each where its deck starts');
     ok(decks.length >= sh.floorYs.length && decks.every(c => near(c[4], S.trunkH, 0.01) && near(c[3], HULL_GRID.SHAFT_W, 0.01)), `a picture a deck, the trunk's whole width (update238) x 70 (${decks.length})`);
     const bot = sh.drawY(sh._cabinY) + 17 - 4 + C.drop;
@@ -44288,7 +44294,7 @@ section('413. GPT v16 (227, jj 10.11): the Aquarius set — 12 modules, the two-
     const sh = frig.elevators.shafts[0];
     ok(sh._drawArt(g, 'aquarius') === true, 'the drawn Aquarius lift');
     const decks = calls.filter(a => a[0].name === 'shaft_trunk_aquarius').map(a => a[2]);
-    const tops = sh.floorYs.map(f => sh.drawY(f) - 17 - 16);
+    const tops = sh.floorYs.map(f => sh.drawY(f) - 17 - sb.ElevatorShaft.DECK_DOOR);         // update318: DECK_DOOR (was 16)
     ok(tops.every(y => decks.some(d => Math.abs(d - y) < 0.01)), `a deck's picture starts at every deck's top (${tops.length})`);
     const cab = calls.filter(a => a[0].name === 'lift_cabin_aquarius');
     const cy = sh.drawY(sh._cabinY);
@@ -45724,29 +45730,36 @@ section('429. jj 18.11 (243): Terra\'s module floor drawn pixel for pixel — up
   const w = R.readPng(path.join(ROOT, 'art/room_wall_terra.png'));
   ok(w && w.w === 400 && w.h === 200, `room_wall_terra 400×200 (${w?.w}×${w?.h})`);
   if (!w) return;
-  const lum = (x, y) => { const [r, g, b] = w.at(x, y); return r + g + b; };
-  const G = 38 * 4 + 20;                                   // a row through the grating
-  let periodic = true, upright = true;
-  for (let x = 0; x < 400; x++) {
-    if (lum(x, G) !== lum((x + 16) % 400, G)) periodic = false;
-    for (let y = 38 * 4 + 13; y < 38 * 4 + 31; y++) if (lum(x, y) !== lum(x, G)) upright = false;
+  /* update318 (jj 8.12: „potrzebujemy podłogę dobrą w stylu metalowym — może zastosuj tę samą podłogę w Terra z Phoenixa, tylko
+     zmień trochę odcienie… w Terze oprócz podłogi też wstaw podłogę równo do szybów wind"): the hand-drawn slots of 243 gave way
+     to Phoenix's grate in Terra's colours (tools/floor_v318/floors.py) — the same plates, warmed, its red underglow amber; the
+     lifts of both yards take their own module floor in the same rows. */
+  const p = R.readPng(path.join(ROOT, 'art/room_wall_phoenix.png'));
+  const lum = (im, x, y) => { const [r, g, b] = im.at(x, y); return r + g + b; };
+  let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, warm = 0, red = 0;
+  for (let y = 152; y < 200; y += 2) for (let x = 0; x < 400; x += 2) {
+    const a = lum(p, x, y), b = lum(w, x, y), [r, g, bl] = w.at(x, y);
+    n++; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b;
+    if (r >= bl) warm++;
+    if (r > 150 && g < r * 0.45) red++;
   }
-  ok(periodic, 'the grating repeats every 16 px (4 u) — and 400 / 16 tiles, so two modules meet without a seam');
-  ok(upright, 'its slots stand upright: every column the same down the grating (no slanted slats, no ramp)');
-  const slot = lum(2, G), bar = lum(10, G);
-  ok(bar - slot > 120, `a slot dark, a bar lit: readable at 1.5 px a unit (${slot} vs ${bar})`);
-  ok(lum(200, 38 * 4) < 60 && lum(200, 38 * 4 + 1) > 300, 'the deck\'s lip: a shadow under the wall, then a lit edge');
-  ok(lum(210, 34 * 4) < lum(210, 30 * 4) && lum(210, 34 * 4 + 1) > lum(210, 34 * 4), 'a kick plate at the wall\'s foot (34..38 u): its dark joint, its lit top');
+  const corr = (sxy - sx * sy / n) / Math.sqrt((sxx - sx * sx / n) * (syy - sy * sy / n));
+  ok(corr > 0.97, `Terra's floor is Phoenix's grate, plate for plate (its light and shade r = ${corr.toFixed(3)})`);
+  ok(warm / n > 0.9 && red === 0, `in Terra's warm metal, its underglow amber — no Phoenix red (${Math.round(100 * warm / n)}% warm, ${red} red)`);
   for (let x = 0; x < 400; x++) if (w.at(x, 199)[3] !== 255 || w.at(x, 152)[3] !== 255) { ok(false, `the floor solid at x ${x}`); break; }
-  for (const n of ['shaft_top_terra', 'shaft_trunk_terra', 'shaft_bottom_terra']) {
-    const t = R.readPng(path.join(ROOT, 'art', n + '.png'));
+  for (const [yard, wall] of [['terra', w], ['phoenix', p]]) for (const part of ['top', 'trunk', 'bottom']) {
+    const n2 = `shaft_${part}_${yard}`, t = R.readPng(path.join(ROOT, 'art', n2 + '.png'));
     let same = !!t;
     for (let x = 0; t && x < 120; x++) for (let y = 152; y < 200; y++) {
-      const a = t.at(x, y), b = w.at(x, y); if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) { same = false; break; }
+      const a = t.at(x, y), b = wall.at(x + 140, y); if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) { same = false; break; }
     }
-    ok(same, `${n}: the lift's landing is the module's floor, pixel for pixel — one deck through the shaft`);
+    ok(same, `${n2}: the lift's landing is the module's floor, pixel for pixel, in the same rows — level through the shaft`);
   }
-  ok(fs.existsSync(path.join(ROOT, 'tools/terra_v20/redraw_floor.py')), 'tools/terra_v20/redraw_floor.py paints it (and paints it again the same)');
+  const hg = R.readPng(path.join(ROOT, 'art/room_hangar_terra.png'));
+  let hs = !!hg;
+  for (let x = 0; hg && x < 128; x++) for (let y = 152; y < 200; y++) { const a = hg.at(x, y), b = w.at(x, y); if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) { hs = false; break; } }
+  ok(hs, 'the hangar\'s floor left of its lift the same floor');
+  ok(fs.existsSync(path.join(ROOT, 'tools/floor_v318/floors.py')), 'tools/floor_v318/floors.py lays it (and lays it again the same)');
 })();
 
 // ============================================================
@@ -46078,6 +46091,10 @@ section('434. jj 21.11 (249): Pegasus and Phoenix from GPT v17 on the standard �
       let fills = 0, imgs = [];
       const ctx = new Proxy({}, { get: (t, k) => k === 'fill' ? () => { fills++; } : k === 'drawImage' ? (i) => imgs.push(i) : (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
       sh._drawEmptyRoom(ctx, room);
+      /* update318: the fighter goes on over the room's air lamps — the room is marked, the ship's room loop paints her after them */
+      ok(room._fighterArt === true && /ro\.draw\(ctx, room\.x[\s\S]{0,600}else if \(!room\.system && room\._fighterArt\) this\._drawFighter\(ctx, room, room\.x, room\.floorTop, room\.w, room\.floorH\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'ship.js'), 'utf8')),
+         'the empty hangar marked for her; the room loop paints her over its air lamps');
+      sh._drawFighter(ctx, room, room.x, room.floorTop, room.w, room.floorH);
       ok(imgs.includes(img) && fills >= 7, `the hangar drawn from its picture, a plain fighter on its lift (${fills} shapes)`);
       const plain = sh.rooms.find(r => !r.art && !r.system) ?? null;
       fills = 0; if (plain) sh._drawEmptyRoom(ctx, plain);
@@ -46473,7 +46490,8 @@ section('436. jj 21.11 (250): the fighters — the HANGAR is a module with a man
     ok(A.r.clips.length === 0, 'the lift up: nothing under the keel');
     A = rec(); f.lift = 1; Fighters.drawBelow(A.ctx, sh);
     const G = Fighters.geom(sh, room);
-    ok(A.r.clips.length === 1 && A.r.clips[0].y === G.keel, 'the lift down: drawn only from the keel down');
+    /* update318: a second rect cuts her canopy out of the posts' clip — it too under the keel */
+    ok(A.r.clips.length >= 1 && A.r.clips[0].y === G.keel && A.r.clips.every(c => c.y >= G.keel), 'the lift down: drawn only from the keel down');
     A = rec(); Fighters.drawInRoom(A.ctx, sh, room);
     ok(A.r.clips[0].y === room.floorTop && A.r.clips[0].h === room.floorH, '…and in the room only inside it — between the floor and the keel it is behind the duct and the hull');
     ok(/Fighters\.drawBelow\(ctx, this\)/.test(fs.readFileSync(path.join(ROOT, 'js', 'ship.js'), 'utf8')) && /Fighters\.drawAir\(ctx, \[_playerShip/.test(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8')), 'the ship draws it under her keel; the fight draws the fighters in the air');
@@ -46960,7 +46978,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
   ok(/function _drawFrost\(ctx, k, t\)/.test(G) && /_drawFrost\(ctx, k, t\);/.test(G), 'a body out there has frost on it');
 
   // ── 9. F5 IN A FIGHT ──
-  ok(/_markFight\(difficulty, nebula, opts\);/.test(G) && /function _leaveFight\(view = 'ship'\) \{\s*_clearFight\(\);/.test(G),
+  ok(/_markFight\(difficulty, nebula, opts\);/.test(G) && /function _leaveFight\(view = 'ship'\) \{\s*_fightersHome\(\);[^\n]*\n\s*_clearFight\(\);/.test(G),
      'a fight is written into the run when it starts, and struck off when he leaves it');
   ok(/\['victory', 'defeat', 'fled', 'enemy_fled'\]\.includes\(CombatManager\.state\)\) _clearFight\(\)/.test(G), '…and when it is won, lost or run from');
   ok(/const fa = run\.fightAt;\s*if \(fa && fa\.sector === \(run\.sector \?\? 1\) && fa\.node === _sectorMap\.currentId\)[\s\S]{0,200}_startCombat\(fa\.d/.test(G),
@@ -50023,7 +50041,8 @@ section('477. update291 (jj 3.12 9:20, part 1): robots — no bites, no air or f
     ok(/drawMaatMini\(ctx, k\.x, k\.y \+ k\.h \+ 1, k\.w - 18, cap\.karma \?\? 50\);/.test(RN), 'the commander\'s strip: a small Ma\'at scale under his knowledge');
     let drew = true;
     try { Renderer.drawMaatMini(ctx, 10, 10, 30, 80); } catch (e) { drew = false; }
-    ok(drew && /drawStatIcon\(ctx, 'egypt', x, y, 7, MAAT_EGYPT\);\s*drawStatIcon\(ctx, 'sumer', bx \+ w \+ 2, y, 7, MAAT_SUMER\);/.test(RN), 'the small scale: the eye at one end, the star at the other');
+    /* update318 (jj 8.12: „Sumer po lewej, Egipt po prawej"): the star at the left end now, the eye at the right */
+    ok(drew && /drawStatIcon\(ctx, 'sumer', x, y, 7, MAAT_SUMER\);\s*drawStatIcon\(ctx, 'egypt', bx \+ w \+ 2, y, 7, MAAT_EGYPT\);/.test(RN), 'the small scale: the star at one end, the eye at the other');
     ok(/drawStatIcon\(ctx, k, LX \+ 18, ly - 9, 10, tc\);/.test(RN) && /\{sumer:\$\{wall - 1\} Sumerian\} columns · \{egypt:/.test(RN), 'his file: each attribute with its icon; the columns with theirs');
   }
 
@@ -53489,7 +53508,241 @@ section('506. update317 (jj 7.12 13:22 — „drzewko zrób"): THE CAPTAIN\'S PA
        'THE CAPTAIN\'S PATH, DESTINY TABLETS and PAPYRI AND SEALS say the prices');
   }
 
-  ok(/const GAME_VERSION = '0\.317';/.test(G), 'version 0.317');
+  ok(+((G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1]) >= 0.317, 'version 0.317 (or later)');
+})();
+
+section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw, napraw, update go"): MA\'AT under the board (Sumer left, Egypt right, column for column); the fighter comes home after a peace and a jump waits for her; a boarder\'s sabotage fills the pip he is smashing; one metal floor, level through the lifts; the hangar\'s layers (her over the air lamps, the posts from the beam and behind her glass, the lift down in its pit); the guns down in their sockets; the turbine green; every module a little motion and its lamps lit with it; the slimmer console; the yoke and the thruster; the drydock\'s modules whole —');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const R = require('./pngread');
+  const sb = loadEngine();
+  const { Renderer, Ship, Fighters, UI, CrewMember, ShipConsole, Chips, Assets, GUN_ART } = sb;
+  const T = sb.Game.__test;
+  const G = read('js/game.js'), SY = read('js/systems.js'), SH = read('js/ship.js');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  /* a context that remembers every call with the fill style and the composite it was made under */
+  const rec = () => {
+    const log = [], st = { fillStyle: '', strokeStyle: '', globalCompositeOperation: 'source-over', globalAlpha: 1 };
+    const ctx = new Proxy(st, {
+      get: (t, k) => (k in t) ? t[k] : (...a) => { log.push({ m: k, a, fill: t.fillStyle, op: t.globalCompositeOperation }); return { addColorStop() {} }; },
+      set: (t, k, v) => { t[k] = v; return true; },
+    });
+    return { ctx, log };
+  };
+  const realSource = Assets.source, realGet = Assets.get;
+  const fake = (map) => { Assets.source = n => map.has(n) ? 'file' : realSource(n); Assets.get = n => map.has(n) ? map.get(n) : realGet(n); };
+  const unfake = () => { Assets.source = realSource; Assets.get = realGet; };
+  const ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset(); sb.Save.load(); T._newGame(); sb.Save.startRun(); });      // a run: the HUD draws for one
+
+  /* ── 1. MA'AT UNDER THE BOARD ── */
+  {
+    const cell = 34, gap = 6, bx = 100;
+    let col = true, mono = true, prev = -1;
+    for (let k = 0; k <= 100; k++) {
+      const F = Renderer.maatBoardX(bx, cell, gap, k);
+      if (F.i !== Chips.wallColumn(k) - 1) col = false;
+      if (F.x < prev) mono = false;
+      prev = F.x;
+      if (F.x < bx + F.i * (cell + gap) - 1e-9 || F.x > bx + F.i * (cell + gap) + cell + 1e-9) col = false;
+    }
+    ok(col, 'his feather stands under the very column the wall is in, for every Ma\'at 0…100');
+    ok(mono && Renderer.maatBoardX(bx, cell, gap, 0).x < Renderer.maatBoardX(bx, cell, gap, 100).x, 'from Sumer at the left to Egypt at the right, never back');
+    const r1 = rec(), log = r1.log;
+    const tx = captureText(r1.ctx, () => Renderer.drawMaatBoardBar(r1.ctx, bx, 50, cell, gap, 50, { labels: true }));
+    const s = tx.find(o => o.t === 'SUMER'), e = tx.find(o => o.t === 'EGYPT');
+    ok(s && e && s.x < bx + cell && e.x > bx + 4 * (cell + gap), 'SUMER under the left column, EGYPT under the right');
+    ok(tx.some(o => /^50 \/ 100 · /.test(o.t)), 'and his number, in words, under the middle');
+    const piece = (i) => log.filter(c => c.m === 'fillRect' && Math.abs(c.a[0] - (bx + i * (cell + gap))) < 1e-9 && Math.abs(c.a[2] - cell) < 1e-9).map(c => c.fill);
+    ok(piece(0).includes('#5fd8c4') && piece(1).includes('#5fd8c4') && piece(3).includes('#e8a04a') && piece(4).includes('#e8a04a') && piece(2).includes('#4a3324'),
+       'at 50: Sumer\'s colour under the two left columns, the wall\'s hatched piece under the third, Egypt\'s under the right two');
+    ok(/drawMaatBoardBar\(ctx, bx, mb \+ 16, CELL, GAP, karma, \{ labels: true \}\);/.test(read('js/renderer.js')) && /Renderer\.drawMaatBoardBar\(ctx, r\.x, r\.y \+ r\.h \+ 20, CELL, GAP, cap\.karma \?\? 50, \{ labels: true \}\);/.test(read('js/lootscreen.js')),
+       'drawn under his board in his file and under the board of the kit — one mechanic, seen once');
+    const cap = sb.Commander.fromCrew({ id: 'm', name: 'Ines', race: 'terra', skills: {} }); cap.karma = 80;
+    const seen = captureText(ctx, () => Renderer.drawCommanderDossier(ctx, cap)).map(o => o.t).join('|');
+    ok(/SUMER/.test(seen) && /EGYPT/.test(seen) && /80 \/ 100/.test(seen) && /tablets are moved at base/.test(seen), 'his file: the scale under the board, its ends named, read-only said at the foot');
+  }
+
+  /* ── 2. HER, AFTER A PEACE ── */
+  {
+    const sh = new Ship('enemy_geb', true, 80, 120);
+    T.playerShip = sh;
+    const hs = Fighters.hangars(sh)[0], f = Fighters.of(hs);
+    f.state = 'outside'; f.order = 'hold';
+    ok(T._fightersHome() === 1 && f.order === 'recall', 'a fight left (a tribute taken, a win): our fighter out there is called home at once');
+    f.state = 'docked'; f.order = 'hold';
+    ok(T._fightersHome() === 0 && f.order === 'hold', 'one on her platform is left alone');
+    const lw = Fighters.liftWhy;
+    f.state = 'outside'; f.order = 'hold';
+    Fighters.liftWhy = () => null;
+    let said;
+    try { said = heard(() => ok(T._fighterJumpOk() === false && T._fighterJumpOk() === false, 'she can land: the jump waits — every press')); } finally { Fighters.liftWhy = lw; }
+    ok(f.order === 'recall' && f.state === 'outside' && said.some(m => /coming home — the jump waits/.test(m)), 'she is ordered home, and we are told the jump waits for her');
+    Fighters.liftWhy = () => 'nobody at the launch console';
+    try {
+      said = heard(() => ok(T._fighterJumpOk() === false, 'she cannot land: the first press warns'));
+      ok(said.some(m => /cannot land — nobody at the launch console\. Jump again to leave her/.test(m)), '…and says why');
+      heard(() => ok(T._fighterJumpOk() === true && f.state === 'lost', 'the second leaves her behind, as before'));
+    } finally { Fighters.liftWhy = lw; }
+    ok(/function _leaveFight\(view = 'ship'\) \{\s*_fightersHome\(\);/.test(G) && /_storyMortal\(\);[\s\S]{0,200}_fightersHome\(\);/.test(G), 'a fight left or won calls her home first');
+  }
+
+  /* ── 3. THEIR MAN SMASHING A MODULE: THE PIP SAYS HOW FAR ── */
+  {
+    const P = new Ship('scout', true, 80, 120); P._allocateDefaultPower();
+    const sys = P.systems.find(s => s.type === 'oxygen') ?? P.systems.find(s => s.maxPower > 0 && s.type !== 'reactor');
+    const foe = sb.makeEnemyCrew(1)[0]; foe.isPlayer = false; foe.roomId = sys.roomId; foe._smashing = true; foe._sabT = CrewMember.SABOTAGE_SECONDS / 2;
+    P.crew.push(foe);
+    ok(Math.abs(Renderer.sabotageOf(P, sys) - 0.5) < 1e-9, 'half his time in: the sabotage at a half');
+    const r3 = rec();
+    Renderer.sabotageFill(r3.ctx, 10, 20, 20, 6, 0.25);
+    const fr = r3.log.find(c => c.m === 'fillRect');
+    ok(fr && Math.abs(fr.a[0] - 25) < 1e-9 && Math.abs(fr.a[2] - 5) < 1e-9 && /^rgba\(255,60,40,/.test(fr.fill), 'it fills the pip from the right, red, as far as he got');
+    const hud = () => { const fills = []; const k = ctx.fillRect; ctx.fillRect = function () { fills.push(String(ctx.fillStyle)); return k.apply(this, arguments); }; try { quiet(() => Renderer.drawHUD({ playerShip: P })); } finally { ctx.fillRect = k; } return fills; };
+    const on = hud();
+    ok(on.some(c => /^rgba\(255, ?60, ?40,/.test(c)), 'on our power panel: the module\'s top pip blinks red, filling');
+    foe._smashing = false;
+    const off = hud();
+    ok(!off.some(c => /^rgba\(255, ?60, ?40,/.test(c)) && Renderer.sabotageOf(P, sys) === 0, 'he stops: nothing');
+    foe._smashing = true; foe.isPlayer = true;
+    ok(Renderer.sabotageOf(P, sys) === 0, 'a man of ours is never counted');
+  }
+
+  /* ── 4. ONE FLOOR, LEVEL THROUGH THE LIFTS ── */
+  {
+    const DD = sb.ElevatorShaft.DECK_DOOR;
+    let level = true, n = 0;
+    ['scout', 'enemy_geb', 'enemy_sopdet', 'osiris'].forEach(k => {
+      const s = new Ship(k, true, 0, 0);
+      s.elevators.shafts.forEach(sh => sh.floorYs.forEach(fy => {
+        const top = sh.drawY(fy) - 17 - DD, fl = s.floorAtY(fy), tops = s.rooms.filter(r => r.floor === fl).map(r => r.floorTop);
+        n++; if (!tops.some(t => Math.abs(t - top) < 1e-6)) level = false;
+      }));
+    });
+    ok(DD === 11 && level && n >= 8, `every deck's picture in a shaft starts at the modules' inside top beside it — its floor level with theirs (${n} decks)`);
+  }
+
+  /* ── 5. THE HANGAR ── */
+  {
+    const P0 = sb.HANGAR_ROOM.PLATFORM, FG = sb.FIGHTER;
+    const sh = new Ship('enemy_geb', true, 80, 120), hs = Fighters.hangars(sh)[0], room = sh.getRoomById(hs.roomId), f = Fighters.of(hs);
+    const g = Fighters.geom(sh, room);
+    ok(P0.sink > 0 && Math.abs(g.rest - (room.floorTop + (P0.floor + P0.sink) * g.ky)) < 1e-9, `the lift rests ${P0.sink} u down in its pit`);
+    ok(g.rest - FG.H * g.ky >= room.floorTop + P0.ceil * g.ky - 1e-9, 'so her canopy stays under the ceiling beam');
+    f.state = 'docked'; f.lift = 0;
+    const { ctx, log } = rec();
+    Fighters.drawInRoom(ctx, sh, room);
+    const posts = log.filter(c => c.m === 'fillRect' && ['#5d564c', '#6d655a', '#7e7466'].includes(c.fill));
+    ok(posts.length >= 6 && posts.every(c => c.a[1] >= room.floorTop + P0.ceil * g.ky - 1e-9), `the posts hang from the beam's underside, not from the top of the picture (${posts.length} sections)`);
+    ok(log.some(c => c.m === 'clip' && c.a[0] === 'evenodd'), 'and where her glass is they are not drawn at all — behind her, not in front');
+    const loop = SH.slice(SH.indexOf('this._feedModuleMotion();'), SH.indexOf('// The ceiling ducts'));
+    ok(loop.indexOf('ro.draw(ctx, room.x') >= 0 && loop.indexOf('Fighters.drawInRoom(ctx, this, room)') > loop.indexOf('ro.draw(ctx, room.x'), 'the room\'s air lamps first, then her — the dots behind her, not on her');
+  }
+
+  /* ── 6. THE GUNS DOWN IN THEIR SOCKETS ── */
+  {
+    ok(GUN_ART.SEAT >= 11.5 && GUN_ART.LIP < GUN_ART.SEAT, `the base ${GUN_ART.SEAT} u under the ring's top, below its front lip (${GUN_ART.LIP})`);
+    const w = new sb.Weapon('laser_basic', 0); w.power = w.powerCost;
+    const A = GUN_ART.laser_basic, m = { x: 100, y: 80, dir: 1, art: { img: { width: 10, height: 10 }, A }, ring: { top: 80 + A.base.bottom - GUN_ART.SEAT, cx: 120 } };
+    const { ctx, log } = rec();
+    try { w.drawArt(ctx, m); } catch (e) { /* the charge window wants more of a context — the clip is what is asked */ }
+    const r = log.find(c => c.m === 'rect');
+    ok(r && Math.abs(r.a[1] + r.a[3] - (m.ring.top + GUN_ART.LIP)) < 1e-9, 'what of its foot is under the lip is down in the hole — clipped there');
+  }
+
+  /* ── 7. THE TURBINE GREEN, EVERY MODULE A LITTLE MOTION, ITS LAMPS LIT WITH IT ── */
+  {
+    const eq = { width: 400, height: 200 }, art = { width: 400, height: 200 };
+    const { ctx, log } = rec();
+    sb.drawModuleMotion(ctx, { type: 'engines', yard: 'terra', level: 2, effectivePower: () => 2 }, eq, 0, 0, 100, 50, true);
+    ok(log.some(c => c.m === 'arc' && /^rgba\(110,255,150,/.test(c.fill)) && !log.some(c => /^rgba\(120,190,255,/.test(c.fill)), 'the engine\'s running lights green, not blue');
+    const FX = sb.MODULE_FX;
+    const want = ['reactor', 'shields', 'cloaking', 'medbay'].flatMap(t => ['terra', 'phoenix', 'aquarius', 'pegasus'].map(y => `${t}_${y}`))
+      .concat(['engines_aquarius', 'engines_pegasus', 'oxygen_aquarius', 'oxygen_pegasus', 'tractor_terra', 'autorepair_terra', 'artillery_terra']);
+    const miss = want.filter(k => !FX[k]?.length);
+    ok(!miss.length, `a motion for the reactor, the shields, the cloak and the medbay of every yard, Pegasus and Aquarius too (${miss.join(', ') || 'all'})`);
+    let all = true, still = true;
+    Object.entries(FX).forEach(([key, list]) => {
+      const [t, y] = key.split('_'), sys = { type: t, yard: y, level: 2, effectivePower: () => 2 };
+      if (sb.drawModuleFx(rec().ctx, sys, art, eq, 0, 0, 100, 50, true, 10) !== list.length) all = false;
+      if (sb.drawModuleFx(rec().ctx, sys, art, eq, 0, 0, 100, 50, false, 10) !== 0) still = false;
+      if (sb.drawModuleFx(rec().ctx, { ...sys, effectivePower: () => 0 }, art, eq, 0, 0, 100, 50, true, 10) !== 0) still = false;
+    });
+    ok(all, 'each of them draws, powered');
+    ok(still, 'no power — dark, or broken: nothing moves');
+    const spin = { type: 'reactor', yard: 'terra', level: 2, effectivePower: () => 2 };
+    sb.drawModuleFx(rec().ctx, spin, art, eq, 0, 0, 100, 50, true, 20);
+    const a0 = spin._fxA?.[0] ?? 0;
+    sb.drawModuleFx(rec().ctx, spin, art, eq, 0, 0, 100, 50, true, 20.05);
+    ok(spin._fxA[0] !== a0, 'the reactor\'s flywheels turn');
+    ok(/drawModuleFx\(ctx, this, art, eq, x, y, w, h, powered\);\s*[^\n]*\n\s*drawModuleLights\(ctx, moduleLights\(this\.type, this\.yard \?\? null\), x, y, w, h, powered, this\);/.test(SY), 'a module draws its motion and its lamps, before its plate and its dark');
+    /* the lamps */
+    fake(new Map([['room_wall_terra', { width: 400, height: 200 }], ['room_eq_reactor_terra', { width: 400, height: 200 }]]));
+    try {
+      const L = sb.moduleLights('reactor', 'terra');
+      ok(L === sb.MODULE_LIGHTS.terra && L.lamps.length >= 4, 'Terra\'s wall: its tube, its two lamps, its pillar lamps');
+      let r = rec(); sb.drawModuleLights(r.ctx, L, 0, 0, 100, 50, false, null, 5);
+      ok(r.log.filter(c => c.m === 'fillRect' && c.fill === L.off).length === L.lamps.length && !r.log.some(c => c.op === 'lighter'), 'no power: every lamp dark glass, no light');
+      const holder = {};
+      r = rec(); sb.drawModuleLights(r.ctx, L, 0, 0, 100, 50, true, holder, 5);
+      ok(holder._litT === 5 && holder._litOn === true, 'switched on: the moment noted');
+      let dark = 0;
+      for (let k = 0; k < 8; k++) { const q = rec(); sb.drawModuleLights(q.ctx, L, 0, 0, 100, 50, true, holder, 5 + k * 0.06); if (!q.log.some(c => c.op === 'lighter')) dark++; }
+      ok(dark > 0 && dark < 8, `and the tubes catch, stuttering (${dark} of 8 frames dark in the first half-second)`);
+      r = rec(); sb.drawModuleLights(r.ctx, L, 0, 0, 100, 50, true, holder, 5 + sb.MODULE_LIGHTS.STUTTER + 0.01);
+      ok(r.log.some(c => c.op === 'lighter' && c.m === 'arc'), 'then they burn: a soft pool of light under each');
+    } finally { unfake(); }
+    const s = new Ship('scout', true, 0, 0);
+    ok(s.lightsOn() === true, 'her empty rooms lit while she has power…');
+    s.reactor.offline = true;
+    ok(s.lightsOn() === false, '…dark when the reactor is scrammed');
+    s.reactor.offline = false; s.isDerelict = true;
+    ok(s.lightsOn() === false, '…and in a dead hull');
+    ok(/drawModuleLights\(ctx, moduleLights\(room\.art \?\? 'empty', artYard\(this\.layoutKey\)\), x, y, w, h, this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
+  }
+
+  /* ── 8. THE SLIMMER CONSOLE ── */
+  {
+    const C = read('js/console.js');
+    const body = C.slice(C.indexOf('function drawInstruments('), C.indexOf('/* ── THEIR STRIP'));
+    ok(ShipConsole.BLOCK.h <= 112 && !/drawDial\(/.test(body) && !/CABIN O₂/.test(body), `ours: no round clocks, no cabin box — ${ShipConsole.BLOCK.h} px tall (was 150)`);
+    const P = new Ship('scout', true, 80, 120); P._allocateDefaultPower();
+    quiet(() => Renderer.drawHUD({ playerShip: P }));
+    const S = Renderer.sysPanelRect(), B = Renderer.consoleBlock();
+    ok(S.h === 180 && B.y + B.h <= S.y + S.h, `the panel ${S.h} px (was 192), the instruments inside it`);
+    const L = ShipConsole.lamps().filter(l => l.y >= B.y && l.y <= B.y + B.h);
+    const row = L.filter(l => ['BURN', 'HOT', 'LOW O₂', 'BREACH', 'FIRE', 'BOARD', 'PESTS', 'HULL'].includes(l.label));
+    ok(row.length === 8 && row.every(l => Math.abs(l.y - row[0].y) < 1e-9), 'every warning in one row of small lamps');
+  }
+
+  /* ── 9. THE YOKE AND THE THRUSTER ── */
+  {
+    const icon = (n) => R.readPng(path.join(ROOT, 'art', n + '.png'));
+    const yk = icon('icon_piloting'), en = icon('icon_engines');
+    const op = (im, x0, x1, y0, y1) => { let c = 0; for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) if (im.at(x, y)[3] > 128) c++; return c; };
+    ok(yk && yk.w === 64 && op(yk, 13, 22, 15, 28) > 30 && op(yk, 42, 51, 15, 28) > 30 && op(yk, 26, 38, 22, 24) < 40,
+       'the cockpit\'s icon a yoke: two grips up at both ends, nothing in the middle over the hub');
+    ok(en && en.w === 64 && op(en, 6, 21, 22, 42) > 80 && op(en, 30, 52, 25, 39) > 150, 'the engine\'s a thruster on her side: the nacelle, and its flame out to the left');
+    ok(fs.existsSync(path.join(ROOT, 'tools/icons_v318/icons.py')), 'tools/icons_v318/icons.py draws them');
+  }
+
+  /* ── 10. THE DRYDOCK SELLS THE MODULE, NOT ITS WALL ── */
+  {
+    const wall = { width: 400, height: 200, n: 'wall' }, eq = { width: 400, height: 200, n: 'eq' };
+    fake(new Map([['room_wall_terra', wall], ['room_eq_cloaking_terra', eq]]));
+    try {
+      const { ctx, log } = rec();
+      const got = sb.drawModuleCard(ctx, 'cloaking', 'terra', 0, 0, 200, 100);
+      const imgs = log.filter(c => c.m === 'drawImage').map(c => c.a[0]?.n);
+      ok(got === wall && imgs.indexOf('wall') >= 0 && imgs.indexOf('eq') > imgs.indexOf('wall'), 'a module for sale: the wall, then its machines on it');
+    } finally { unfake(); }
+    const PV = read('js/portview.js');
+    ok((PV.match(/card\((?:type|o\.type), img,/g) ?? []).length === 2 && /drawModuleCard\(ctx, type, yard, x, y, w, h\)/.test(PV), 'both pictures of the drydock — the sale and the pick — drawn whole');
+  }
+
+  ok(/const GAME_VERSION = '0\.318';/.test(G), 'version 0.318');
 })();
 
 section('27. Engine boots and runs a frame');

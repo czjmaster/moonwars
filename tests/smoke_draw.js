@@ -1448,7 +1448,8 @@ step('CPU board — the wall, the two sides and a dead chip all render', () => {
       `the subtitle names the wall column: ${labels.slice(0, 200)}`);
     assert(/8\/25 cells \(level 8\)/.test(labels),
       `and how many CELLS his level has opened, not a row count: ${labels.slice(0, 200)}`);
-    assert(/SUMERIAN/.test(labels) && /EGYPTIAN/.test(labels),
+    /* update318: the Ma'at scale laid under the board names its ends — SUMER on the left, EGYPT on the right */
+    assert(/SUMER/.test(labels) && /EGYPT/.test(labels) && labels.indexOf('SUMER') < labels.indexOf('EGYPT'),
       `both sides are named on the board: ${labels.slice(0, 300)}`);
     /* DARK BY KARMA, NOT ONLY BY THE WALL (update99): at 62 the Was on
        the evil side is legal ground and still works at nothing. */

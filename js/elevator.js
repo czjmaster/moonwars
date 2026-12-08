@@ -137,6 +137,8 @@ class ElevatorShaft {
    *  ship.js — the cabin has to be the same size as the doors it stops
    *  at, or it reads as a crate riding past them. */
   static get DOOR_H() { return 34; }
+  /** How far under a deck's top (its modules' inside top) the doors' top stands — the deck's picture hangs from it. */
+  static get DECK_DOOR() { return 11; }
 
   /**
    * Walk-line Y → drawn Y. Between decks it interpolates, so the cabin
@@ -430,11 +432,13 @@ class ElevatorShaft {
     const L = x - tw / 2;
     ctx.save();
     ctx.beginPath(); ctx.rect(L, colTop, tw, colH); ctx.clip();
-    /* a deck's picture starts at the deck's top: the door stands 16 under it (Door.H 34 of the room's 50) */
-    const deckTop = first - DH / 2 - 16;
+    /* a deck's picture starts at the deck's top — the modules' inside top beside it: the door stands DECK_DOOR under it
+       (update318: it was 16, which hung every deck's picture 5 px over the modules' and its floor over theirs — jj: „szyby
+       mają złą i nierówną podłogę… na równi z inną podłogą modułów") */
+    const deckTop = first - DH / 2 - ElevatorShaft.DECK_DOOR;
     const y0 = A.deck ? deckTop - Math.ceil((deckTop - colTop) / A.trunkH) * A.trunkH : colTop;
     const topArt = A.ends ? partArt('shaft_top', yard) : null, botArt = A.ends ? partArt('shaft_bottom', yard) : null;
-    const lastTop = last - DH / 2 - 16;
+    const lastTop = last - DH / 2 - ElevatorShaft.DECK_DOOR;
     for (let y = y0; y < colBot; y += A.trunkH) {
       const img = (topArt && Math.abs(y - deckTop) < 1) ? topArt : (botArt && Math.abs(y - lastTop) < 1 && lastTop > deckTop + 1) ? botArt : trunk;
       drawPart(ctx, img, L, y, tw, A.trunkH);

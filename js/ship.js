@@ -8994,8 +8994,6 @@ class Ship {
       if (room.system) {
         room.system.draw(ctx);
         if (room.type === 'artillery') this._drawMagazine(ctx, room);
-        /* the hangar's lift and the fighter on it, inside the room (update250, js/fighters.js) */
-        if (room.type === 'hangar' && typeof Fighters !== 'undefined') Fighters.drawInRoom(ctx, this, room);
       } else {
         // Empty module — floor tile + visible frame (crew quarters,
         // or an enemy hull slot with no system installed)
@@ -9006,6 +9004,10 @@ class Ship {
       const ro = this.oxygen.getRoom(room.id);
       if (ro) ro.draw(ctx, room.x, room.y, room.w, room.h,
         typeof moduleLamps === 'function' ? moduleLamps(room.system?.type ?? room.art ?? 'empty', artYard(this.layoutKey)) : null);
+      /* the hangar's lift and the fighter on it, inside the room (update250, js/fighters.js) — over the room's air lamps
+         (update318, jj 8.12: „kropki powietrza są przed statkiem… powinny być za, licząc warstwowo") */
+      if (room.system && room.type === 'hangar' && typeof Fighters !== 'undefined') Fighters.drawInRoom(ctx, this, room);
+      else if (!room.system && room._fighterArt) this._drawFighter(ctx, room, room.x, room.floorTop, room.w, room.floorH);
 
       // HIT FLASH — a shell landing here lights the compartment for a
       // moment. Without it a hit on a far room is easy to miss entirely.
@@ -9171,6 +9173,15 @@ class Ship {
     }
   }
 
+  /** Are her rooms lit (update318)? While she has a working reactor that is not scrammed — a wreck, a dead hull is dark. */
+  lightsOn() {
+    if (this.isDerelict || this.destroyed) return false;
+    const r = this.reactor;
+    if (!r) return true;
+    if (r.offline) return false;
+    return !r.sys || r.sys.workingLevels > 0;
+  }
+
   /** How see-through a cloaked hull is drawn — steady (update90a). */
   static get CLOAK_ALPHA() { return 0.45; }
 
@@ -9182,7 +9193,7 @@ class Ship {
     /* update250: one painter for her, on the platform and in the air (Fighters.drawFighter) */
     const P = HANGAR_ROOM.PLATFORM, kx = w / 200, ky = h / 50;
     const face = (this.facesRight ?? this.isPlayer) ? 1 : -1;
-    Fighters.drawFighter(ctx, x + (P.x0 + P.x1) / 2 * kx, y + P.floor * ky, kx, ky, face, this.trim(), 1, { enemy: !this.isPlayer });
+    Fighters.drawFighter(ctx, x + (P.x0 + P.x1) / 2 * kx, y + (P.floor + (P.sink ?? 0)) * ky, kx, ky, face, this.trim(), 1, { enemy: !this.isPlayer });
   }
 
   /** Empty room: tiled floor, subtle grid line, clear frame */
@@ -9198,7 +9209,9 @@ class Ship {
     const tile = !art && Assets.has('room_default') ? Assets.get('room_default') : null;
     if (art) {
       drawModuleArt(ctx, art, x, y, w, h);
-      if (room.art === 'hangar') this._drawFighter(ctx, room, x, y, w, h);
+      room._fighterArt = room.art === 'hangar';           // her fighter is drawn over the air lamps (update318)
+      /* its ceiling lamps lit while the ship has power (update318) */
+      if (typeof drawModuleLights === 'function') drawModuleLights(ctx, moduleLights(room.art ?? 'empty', artYard(this.layoutKey)), x, y, w, h, this.lightsOn(), room);
     } else if (tile) {
       ctx.save();
       ctx.globalAlpha = 0.8;

@@ -160,7 +160,7 @@ const ShipConsole = (() => {
       ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 2, y + 2, w - 4, 1);
     }
     ctx.font = 'bold 6px Share Tech Mono, monospace'; ctx.textAlign = 'center';
-    ctx.fillStyle = lit ? '#14080a' : '#7a8294'; ctx.fillText(label, x + w / 2, y + 8.5);
+    ctx.fillStyle = lit ? '#14080a' : '#4f5768'; ctx.fillText(label, x + w / 2, y + 8.5);     // a dark lamp says little (update318)
     ctx.textAlign = 'left';
     _lamps.push({ label, on: !!on, flashing: on === 'flash', x, y, w, h: 11 });
     return lit;
@@ -507,7 +507,12 @@ const ShipConsole = (() => {
   }
 
   /* ── THE INSTRUMENT BLOCK — ours, beside the module columns ── */
-  const BLOCK = { w: 232, h: 150 };
+  /* SLIMMER (update318, jj 8.12: „trzeba odchudzić kokpity, szczególnie nasz, tam gdzie całe zarządzanie — teraz za dużo
+     jest narąbane info i duże, takie mało cool i sexy"): no more four round clocks and a cabin box. Each tank its thin
+     bottle, its share in big digits over a strip of segments, its litres, its lever; the MFD as it was; speed and the
+     core's heat one slim line of digits; every warning one row of small lamps that keep dark till something happens. The
+     cabin's air is on the stats row above, it is not said twice. 150 px tall → 112. */
+  const BLOCK = { w: 232, h: 112 };
   let _lamps = [];
   /** The lamps drawn since the last `beginFrame` (for the tests to ask the picture). */
   function lamps() { return _lamps.slice(); }
@@ -516,21 +521,27 @@ const ShipConsole = (() => {
   let _mfd = null;
   /** Where the MFD was drawn last, and its page (renderer.js lays the orders into `body`). */
   function mfd() { return _mfd; }
+  /** A share as segments, lit from the left — the tank's strip and the like. */
+  function drawSegs(ctx, x, y, w, h, f, col, off, n = 8) {
+    const g = 1, sw = (w - (n - 1) * g) / n, on = Math.round(Math.max(0, Math.min(1, f)) * n);
+    for (let i = 0; i < n; i++) { ctx.fillStyle = i < on ? col : off; ctx.fillRect(x + i * (sw + g), y, sw, h); }
+  }
   function drawInstruments(ctx, ship, foe, bx, by, Y, t = now()) {
     const R = readings(ship, foe), D = Y.dial;
     ctx.fillStyle = Y.well; ctx.fillRect(bx, by, BLOCK.w, BLOCK.h);
-    const lab = (txt, x, y, col) => { ctx.font = 'bold 7px Share Tech Mono, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; };
-    // row 1: each tank thin, its gauge right beside it, the litres under, its lamps under that
+    const lab = (txt, x, y, col, px = 7, al = 'center') => { ctx.font = `bold ${px}px Share Tech Mono, monospace`; ctx.textAlign = al; ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.textAlign = 'left'; };
+    // row 1: each tank thin, its share in digits over its segments, the litres under, its lamps under that, its lever
     const tank = (kind, x0) => {
-      const k = R[kind], gx = x0 + 32;
-      lab(kind === 'air' ? 'AIR' : 'He2', gx, by + 9, kind === 'air' ? '#8fd4ff' : '#ff8a95');
-      if (kind === 'air') drawBottle(ctx, x0 + 3, by + 15, 8, 48, k.f, t, k.leak);
-      else drawGlass(ctx, x0 + 3, by + 15, 8, 48, k.f, t, k.leak);
-      drawDial(ctx, gx, by + 31, 16, k.cap > 0 ? k.f + (k.leak ? Math.sin(t * 40) * 0.006 : 0) : 0, D,
-               { red: 0.25, label: kind === 'air' ? 'AIR' : 'He2', marks: kind === 'air' ? [['0', 0], ['1', 1]] : [['E', 0], ['F', 1]] });
-      drawReadout(ctx, gx, by + 50, k.cap > 0 ? `${k.litres} L` : '—', Y, kind === 'he2' ? '#ffb020' : null);
-      drawLamp(ctx, x0, by + 64, 27, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);
-      drawLamp(ctx, x0 + 29, by + 64, 25, 'LOW', k.low, '#ffb020', Y, t);
+      const k = R[kind], gx = x0 + 29, col = kind === 'air' ? '#8fd4ff' : '#ff8a95';
+      lab(kind === 'air' ? 'AIR' : 'He2', gx, by + 9, col);
+      if (kind === 'air') drawBottle(ctx, x0 + 3, by + 15, 8, 42, k.f, t, k.leak);
+      else drawGlass(ctx, x0 + 3, by + 15, 8, 42, k.f, t, k.leak);
+      const pct = k.cap > 0 ? Math.round(k.f * 100) : 0, warn = k.leak || k.low;
+      lab(k.cap > 0 ? `${pct}%` : '—', gx, by + 30, warn ? (k.leak ? '#ff3a4a' : '#ffb020') : D.ink, 12);
+      drawSegs(ctx, x0 + 15, by + 34, 29, 3, k.cap > 0 ? k.f : 0, warn ? '#ffb020' : col, Y.lampOff);
+      drawReadout(ctx, gx, by + 41, k.cap > 0 ? `${k.litres} L` : '—', Y, kind === 'he2' ? '#ffb020' : null, 30);
+      drawLamp(ctx, x0, by + 58, 27, 'LEAK', k.leak ? 'flash' : false, '#ff3a4a', Y, t);
+      drawLamp(ctx, x0 + 29, by + 58, 25, 'LOW', k.low, '#ffb020', Y, t);
       _feeds[kind] = drawFeedLever(ctx, x0 + 50, by + 13, !!ship.tankFeed?.[kind], kind, t);
     };
     _feeds = {};
@@ -538,30 +549,23 @@ const ShipConsole = (() => {
     tank('he2', bx + 62);
     _mfd = drawMFD(ctx, ship, bx + 122, by + 3, 106, 72, t, R, Y);     // the yard's screen is an MFD now (update223)
     R.mfd = _mfd;
-    // row 2: speed and heat with their lamps, the cabin, the master warnings
+    // row 2: one slim line of digits — the speed (theirs beside it in a chase) and the core's heat
     const r2 = by + 80;
-    drawDial(ctx, bx + 22, r2 + 17, 15, R.v / 50, D, { label: 'SPD', marks: [['0', 0], ['50', 1]] });
-    drawReadout(ctx, bx + 22, r2 + 35, R.inChase ? `${Math.round(R.v)}▼${Math.round(R.vFoe)}` : `${Math.round(R.v)}`, Y,
-                R.inChase ? (R.v >= R.vFoe ? '#1aff8c' : '#ff5566') : null);
-    drawLamp(ctx, bx + 6, r2 + 49, 32, 'BURN', R.burn, '#ff3a4a', Y, t);
-    drawDial(ctx, bx + 64, r2 + 17, 15, R.heat / 100, D, { red: 0.3, redHi: true, label: '°C' });
-    drawReadout(ctx, bx + 64, r2 + 35, `${R.celsius}°C`, Y, R.hot ? '#ff7a20' : null);
-    drawLamp(ctx, bx + 50, r2 + 49, 28, 'HOT', R.hot, '#ff7a20', Y, t);
-    const sx = bx + 86, sw = 70;
-    ctx.fillStyle = '#06120c'; ctx.fillRect(sx, r2 + 2, sw, 44);
-    ctx.strokeStyle = '#0f2a1c'; ctx.lineWidth = 1; ctx.strokeRect(sx + 0.5, r2 + 2.5, sw - 1, 43);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    for (let yy = r2 + 3; yy < r2 + 46; yy += 2) ctx.fillRect(sx + 1, yy, sw - 2, 1);
-    ctx.font = 'bold 7px Share Tech Mono, monospace'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#5fd88a'; ctx.fillText('CABIN O₂', sx + 5, r2 + 13);
-    const o2c = R.o2 < 0.25 ? '#ff2d44' : R.o2 < 0.6 ? '#ffd700' : '#1aff8c';
-    ctx.font = 'bold 16px Share Tech Mono, monospace'; ctx.fillStyle = o2c; ctx.fillText(`${Math.round(R.o2 * 100)}%`, sx + 5, r2 + 36);
-    drawLamp(ctx, sx, r2 + 49, 33, 'LOW O₂', R.warn.lowO2, '#ff3a4a', Y, t);
-    drawLamp(ctx, sx + 35, r2 + 49, 35, 'BREACH', R.warn.breach, '#ff3a4a', Y, t);
-    const ax = bx + 162;
-    lab('WARN', ax + 31, r2 + 9, '#8a96ac');
-    [['FIRE', R.warn.fire, '#ff3a2a'], ['BOARD', R.warn.board, '#ff3a4a'], ['PESTS', R.warn.pests, '#ffd700'], ['HULL', R.warn.hull, '#ff3a4a']]
-      .forEach(([L, on, col], k) => drawLamp(ctx, ax + (k % 2) * 32, r2 + 14 + Math.floor(k / 2) * 14, 30, L, on, col, Y, t));
+    ctx.fillStyle = Y.box; ctx.fillRect(bx + 4, r2, BLOCK.w - 8, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(bx + 4, r2, BLOCK.w - 8, 1);
+    lab('SPD', bx + 9, r2 + 9, '#7a8294', 6.5, 'left');
+    const vCol = R.inChase ? (R.v >= R.vFoe ? '#1aff8c' : '#ff5566') : D.unit;
+    lab(`${Math.round(R.v)}`, bx + 26, r2 + 9.5, vCol, 9, 'left');
+    if (R.inChase) lab(`${R.v >= R.vFoe ? '▲' : '▼'} ${Math.round(R.vFoe)}`, bx + 44, r2 + 9.5, '#8a96ac', 7, 'left');
+    drawSegs(ctx, bx + 74, r2 + 4, 40, 4, R.v / 50, vCol, Y.lampOff, 10);
+    lab('CORE', bx + 124, r2 + 9, '#7a8294', 6.5, 'left');
+    lab(`${R.celsius}°C`, bx + 146, r2 + 9.5, R.hot ? '#ff7a20' : D.unit, 9, 'left');
+    drawSegs(ctx, bx + 186, r2 + 4, 38, 4, R.heat / 100, R.hot ? '#ff7a20' : '#ffb020', Y.lampOff, 10);
+    // row 3: every warning, one row of small lamps — dark till it happens
+    const r3 = by + 97, lw = 27;
+    [['BURN', R.burn, '#ff3a4a'], ['HOT', R.hot, '#ff7a20'], ['LOW O₂', R.warn.lowO2, '#ff3a4a'], ['BREACH', R.warn.breach, '#ff3a4a'],
+     ['FIRE', R.warn.fire, '#ff3a2a'], ['BOARD', R.warn.board, '#ff3a4a'], ['PESTS', R.warn.pests, '#ffd700'], ['HULL', R.warn.hull, '#ff3a4a']]
+      .forEach(([L, on, col], k) => drawLamp(ctx, bx + 4 + k * (lw + 1), r3, lw, L, on, col, Y, t));
     return R;
   }
 

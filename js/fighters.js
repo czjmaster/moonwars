@@ -104,7 +104,7 @@ const FIGHTER = {
 };
 
 const Fighters = (() => {
-  const HR = () => (typeof HANGAR_ROOM !== 'undefined' ? HANGAR_ROOM : { PLATFORM: { x0: 32, x1: 198, floor: 38 } });
+  const HR = () => (typeof HANGAR_ROOM !== 'undefined' ? HANGAR_ROOM : { PLATFORM: { x0: 32, x1: 198, floor: 38, sink: 5, ceil: 7 } });
   const rnd = () => Math.random();
 
   // ── her parts, in u ─────────────────────────────────────────
@@ -369,7 +369,7 @@ const Fighters = (() => {
   function geom(ship, room) {
     const P = HR().PLATFORM, x = room.x, y = room.floorTop, w = room.w, h = room.floorH;
     const kx = w / 200, ky = h / 50;
-    const px0 = x + P.x0 * kx, px1 = x + P.x1 * kx, rest = y + P.floor * ky;
+    const px0 = x + P.x0 * kx, px1 = x + P.x1 * kx, rest = y + (P.floor + (P.sink ?? 0)) * ky;   // update318: down in its pit
     let keel = null;
     try { const g = ship.hullArtGeometry?.(); if (g?.shaped && g.keelAt) keel = g.keelAt(px0, px1); } catch (e) { keel = null; }
     if (keel == null) keel = room.y + room.h + (typeof HULL_GRID !== 'undefined' ? HULL_GRID.MARGIN : 10);
@@ -1097,18 +1097,31 @@ const Fighters = (() => {
     const P = HR().PLATFORM;
     ctx.save();
     ctx.beginPath(); ctx.rect(clip.x, clip.y, clip.w, clip.h); ctx.clip();
-    /* the posts, behind the fighter: three sections each 38 u, out of each other as the lift goes down */
-    const L = top - G.y, seg = 38 * G.ky;
+    /* the posts, behind the fighter: three sections each 38 u, out of each other as the lift goes down — from the ceiling
+       beam's underside (update318) */
+    const c0 = G.y + (P.ceil ?? 0) * G.ky, L = top - c0, seg = 38 * G.ky;
+    /* …and BEHIND HER GLASS too (update318, jj: „jeden piston przed statkiem — powinien być za"): her canopy is see-through,
+       so where it stands the posts are not drawn at all */
+    const s0 = f.state === 'docked' ? onPlatform(ship, G, f.lift) : null;
+    ctx.save();
+    if (s0) {
+      const [ha, hb] = SPANS.mods[3], B = FIGHTER.BODY, tail = s0.x - s0.face * FIGHTER.LEN * G.kx / 2;
+      const ua = tail + s0.face * (ha - 2) * G.kx, ub = tail + s0.face * (hb + 7) * G.kx;
+      ctx.beginPath(); ctx.rect(clip.x, clip.y, clip.w, clip.h);
+      ctx.rect(Math.min(ua, ub), s0.floor - (B.TOP + 1) * G.ky, Math.abs(ub - ua), (B.TOP + 1 - B.CEIL + 7) * G.ky);
+      ctx.clip('evenodd');
+    }
     const posts = [P.x0 + FIGHTER.POSTS[0], P.x1 - FIGHTER.POSTS[1] - 6].map(u => G.x + u * G.kx);
     const sec = [['lift_terra_post3', 3.2], ['lift_terra_post2', 4.7], ['lift_terra_post1', 6]];
     posts.forEach(px => {
       const spans = L <= seg ? [[0, L], [0, L], [0, L]] : [[L - seg, L], [(L - seg) / 2, (L - seg) / 2 + seg], [0, seg]];
       sec.forEach(([n, wu], i) => {
         const [a, b] = spans[i], w = wu * G.kx, x = px + (6 * G.kx - w) / 2, im = img(n);
-        if (im) ctx.drawImage(im, x, G.y + a, w, b - a);
-        else { ctx.fillStyle = ['#5d564c', '#6d655a', '#7e7466'][i]; ctx.fillRect(x, G.y + a, w, b - a); }
+        if (im) ctx.drawImage(im, x, c0 + a, w, b - a);
+        else { ctx.fillStyle = ['#5d564c', '#6d655a', '#7e7466'][i]; ctx.fillRect(x, c0 + a, w, b - a); }
       });
     });
+    ctx.restore();
     /* the fighter on the platform */
     if (f.state === 'docked') {
       const s = onPlatform(ship, G, f.lift), m = _mouse();
