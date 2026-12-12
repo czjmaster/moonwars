@@ -53866,11 +53866,12 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
 
   /* ── 6. THE ROAD PAYS THE SHIP (jj: „dodatkowa energia, mniejsze grzanie się reaktora, mniejsze zużycie tlenu i H2") ── */
   {
-    const cap = Commander.migrate({ id: 't509b', name: 'Rhea', race: 'terra', level: 25, xp: 0, karma: 50, specialties: [], attrs: { leadership: 10, intelligence: 3, endurance: 10, knowledge: 3 }, tree: [], chips: [] });
+    const cap = Commander.migrate({ id: 't509b', name: 'Rhea', race: 'terra', level: 25, xp: 0, karma: 50, specialties: [], attrs: { leadership: 10, intelligence: 3, endurance: 10, knowledge: 10 }, tree: [], chips: [] });
     const b = Commander.shipBonus(cap);
-    ok(b.air === 0.2 && b.he2 === 0.1 && b.heat === 0.3 && b.power === 1, `steps at 3 and 10: −20% air, −10% He2, −30% heat, +1 power (${JSON.stringify(b)})`);
-    ok(Commander.SHIP_STEPS.knowledge[1].power === 2 && Commander.shipBonus({ attrs: {} }).power === 0, 'KNOWLEDGE 10 is +2, nothing without points');
-    ok(/SHIP −10% He2 burnt · next −20% He2 burnt at 10/.test(Commander.shipLine(cap, 'intelligence')), `in words, with the next step (${Commander.shipLine(cap, 'intelligence')})`);
+    ok(b.air === 0.1 && b.he2 === 0.05 && b.heat === 0.15 && b.power === 1, `smaller since update321 (jj: „mniejsze bym dał"): −10% air, −5% He2, −15% heat, +1 power (${JSON.stringify(b)})`);
+    ok(Commander.SHIP_STEPS.knowledge.length === 1 && Commander.shipBonus({ attrs: { knowledge: 9 } }).power === 0 && Commander.shipBonus({ attrs: {} }).power === 0, 'the reactor\'s unit only at KNOWLEDGE 10, nothing before');
+    ok(Object.values(Commander.SHIP_STEPS).flat().every(st => (st.air ?? 0) <= 0.1 && (st.he2 ?? 0) <= 0.1 && (st.heat ?? 0) <= 0.15 && (st.power ?? 0) <= 1), 'no step past 10% air or He2, 15% heat, one unit of power');
+    ok(/SHIP −5% He2 burnt · next −10% He2 burnt at 10/.test(Commander.shipLine(cap, 'intelligence')), `in words, with the next step (${Commander.shipLine(cap, 'intelligence')})`);
     const P = new Ship('scout', true, 80, 120); quiet(() => P._allocateDefaultPower());
     const E = new Ship('scout', false, 900, 120);
     P.crew = [{}, {}, {}];
@@ -53879,9 +53880,9 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
     Object.defineProperty(P, 'reactorLoad', { value: 1, configurable: true });
     const heat0 = P._loadHeatRate();
     Commander.setActive(cap);
-    ok(Math.abs(Tanks.jumpAir(P) - air0 * 0.8) < 1e-9 && air0 > 0, `a jump costs 20% less air (${air0} → ${Tanks.jumpAir(P)})`);
-    ok(burn0 > 0 && Math.abs(Tanks.burnRate(P) - burn0 * 0.9) < 1e-9, 'the drive burns 10% less He2');
-    ok(heat0 > 0 && Math.abs(P._loadHeatRate() - heat0 * 0.7) < 1e-9, `the core heats 30% slower under load (${heat0.toFixed(3)} → ${P._loadHeatRate().toFixed(3)})`);
+    ok(Math.abs(Tanks.jumpAir(P) - air0 * 0.9) < 1e-9 && air0 > 0, `a jump costs 10% less air (${air0} → ${Tanks.jumpAir(P)})`);
+    ok(burn0 > 0 && Math.abs(Tanks.burnRate(P) - burn0 * 0.95) < 1e-9, 'the drive burns 5% less He2');
+    ok(heat0 > 0 && Math.abs(P._loadHeatRate() - heat0 * 0.85) < 1e-9, `the core heats 15% slower under load (${heat0.toFixed(3)} → ${P._loadHeatRate().toFixed(3)})`);
     ok(P.reactor.totalPower === pow0 + 1 && P.reactor.ratedPower >= 1, `one more unit of power (${pow0} → ${P.reactor.totalPower})`);
     ok(Commander.shipBonusFor(E).power === 0 && E.reactor.captainPower === 0, 'their ship gets nothing from our captain');
     const sys = P.reactor.sys, keep = sys.damagedLevels;
@@ -53890,7 +53891,7 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
     sys.damagedLevels = keep;
     ok(/Tanks\.take\(_playerShip, 'he2', n \* Tanks\.capMult\(_playerShip, 'he2'\)\)/.test(read('js/game.js')), 'and a jump\'s He2 is cut the same way');
     const tx = captureText(ctx, () => quiet(() => sb.CaptainTree.draw(ctx, cap, 0, null))).map(o => o.t);
-    ok(tx.some(t => /^SHIP −20% air used/.test(t)) && tx.some(t => /^SHIP −30% reactor heat/.test(t)), 'the tree window says what each path gives the ship');
+    ok(tx.some(t => /^SHIP −10% air used/.test(t)) && tx.some(t => /^SHIP −15% reactor heat/.test(t)), 'the tree window says what each path gives the ship');
     Commander.setActive(null);
   }
 

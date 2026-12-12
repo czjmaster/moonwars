@@ -135,11 +135,14 @@ const ENDURANCE_HP_PER_POINT  = 5;      // +5 max HP, flat
      INTELLIGENCE — a cleaner course: the drive burns less He2 running and a jump less
      ENDURANCE    — a core run with care: the reactor heats slower under load (cooling untouched)
      KNOWLEDGE    — he knows the core: +1 / +2 reactor power, like the Djed pillar but for good */
+/* SMALLER (update321, jj 12.12 21:58: „mniejsze bym dał, ogólnie wszystkie % powinny być mniejsze, bo jak je skumulujemy,
+   może się okazać, że kapitan i jego statek, załoga jest zbyt silna"): about half of update320's — air and He2 5% / 10%,
+   heat 8% / 15%, and the reactor's unit only at 10 points (it was +1 at 3, +2 at 10). */
 const SHIP_STEPS = {
-  leadership:   [{ at: 3, air: 0.10 },  { at: 10, air: 0.20 }],
-  intelligence: [{ at: 3, he2: 0.10 },  { at: 10, he2: 0.20 }],
-  endurance:    [{ at: 3, heat: 0.15 }, { at: 10, heat: 0.30 }],
-  knowledge:    [{ at: 3, power: 1 },   { at: 10, power: 2 }],
+  leadership:   [{ at: 3, air: 0.05 },  { at: 10, air: 0.10 }],
+  intelligence: [{ at: 3, he2: 0.05 },  { at: 10, he2: 0.10 }],
+  endurance:    [{ at: 3, heat: 0.08 }, { at: 10, heat: 0.15 }],
+  knowledge:    [{ at: 10, power: 1 }],
 };
 
 /* ── WHAT AN ORDER COSTS (update98) ──────────────────────────
