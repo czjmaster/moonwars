@@ -237,7 +237,7 @@ const Finish = (() => {
     _say(`${word}... ${def.label.toLowerCase()}`);
     if (typeof Audio !== 'undefined') Audio.stinger?.('massacre');
     if (typeof Camera !== 'undefined') Camera.shake?.(kind === 'fatality' ? 22 : 8, kind === 'fatality' ? 0.9 : 0.4);
-    if (typeof UI !== 'undefined') (UI.logLine ?? UI.notify)(`${word}: ${def.label} — ${cap.name}, Ma'at ${k ? `${k.from} → ${k.to}` : 'unchanged'}`, kind === 'fatality' ? 'alert' : 'good');
+    if (typeof UI !== 'undefined') (UI.logLine ?? UI.notify)(`${word}: ${def.label} — ${cap.name}, karma ${k ? `${k.from} → ${k.to}` : 'unchanged'}`, kind === 'fatality' ? 'alert' : 'good');
     if (typeof RunTally !== 'undefined') RunTally.noteCombo?.(`${word}: ${def.label}`);
     const e = _ship();
     const b = e?.roomBounds?.() ?? { x: 900, y: 200, w: 300, h: 200 };
@@ -709,7 +709,7 @@ const Finish = (() => {
       ctx.strokeText(word, 0, 0);
       const tg = ctx.createLinearGradient(0, -40, 0, 4);
       if (fat) { tg.addColorStop(0, '#ffd0c0'); tg.addColorStop(1, '#ff1a2a'); }
-      else     { tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#5fd8c4'); }
+      else     { tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#4ab0ff'); }
       ctx.fillStyle = tg; ctx.fillText(word, 0, 0);
       ctx.globalAlpha = a * _ease((b.t - 0.7) / 0.5);          // the record's name after the word
       ctx.font = F(20, true); ctx.lineWidth = 4;
@@ -718,7 +718,7 @@ const Finish = (() => {
       ctx.fillText(b.title, 0, 30);
       if (b.karma) {
         ctx.font = F(9, true); ctx.fillStyle = '#c8d8f0';
-        ctx.fillText(`MA'AT ${b.karma}`, 0, 46);
+        ctx.fillText(`KARMA ${b.karma}`, 0, 46);
       }
       ctx.restore();
     }

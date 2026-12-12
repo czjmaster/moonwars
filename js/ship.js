@@ -2206,6 +2206,7 @@ class Ship {
     // Link the reactor budget object to its room system —
     // from now on damage to the reactor ROOM = lost power.
     this.reactor.sys = this.getSystem('reactor');
+    this.reactor.owner = this;      // whose core — his KNOWLEDGE adds power to ours (update320)
 
     // Default power allocation
     this._allocateDefaultPower();
@@ -3709,7 +3710,7 @@ class Ship {
           typeof Commander !== 'undefined' && Commander.active && Commander.active()) {
         Commander.shift(Commander.active(), Ship.EJECT_KARMA);
         if (typeof UI !== 'undefined') {
-          UI.notify(`No burial for ${c.name}. (${Ship.EJECT_KARMA} Ma'at)`, 'warn');
+          UI.notify(`No burial for ${c.name}. (${Ship.EJECT_KARMA} karma)`, 'warn');
         }
       }
       Particles.emit?.({ x: c.x, y: c.y, vx: this.isPlayer ? -60 : 60, vy: -10,
@@ -5546,7 +5547,9 @@ class Ship {
     const up = H.heatBands.find(b => load >= b.load - eps);
     if (up) {
       const mult = (H.thermal.find(t => r.capacity <= t.upTo) ?? H.thermal[H.thermal.length - 1]).mult;
-      return up.perSec * mult;
+      /* his ENDURANCE: the core heats slower under load (update320, Commander.SHIP_STEPS) */
+      const cap = (typeof Commander !== 'undefined' && Commander.shipBonusFor) ? 1 - Commander.shipBonusFor(this).heat : 1;
+      return up.perSec * mult * cap;
     }
     const down = H.coolBands.find(b => free >= b.free - eps);
     return down ? -down.perSec : 0;

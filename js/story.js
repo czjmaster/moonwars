@@ -453,7 +453,7 @@ const Story = (() => {
       hints: [
         'LEVELS — every XP the crew earns, the captain earns too. Each level is a point to spend; 25 at the top.',
         'THE PATH — T on the map, or PATH on their card in the MESS: the points go there.',
-        'FOUR PATHS — LEADERSHIP the crew, INTELLIGENCE the helm, the drive and the tablets, ENDURANCE a ship that holds, MA\'AT knowledge.',
+        'FOUR PATHS — LEADERSHIP the crew, INTELLIGENCE the helm, the drive and the tablets, ENDURANCE a ship that holds, KNOWLEDGE the pool every order is paid from.',
         'SPECIALTIES — at 6 and 12 points in a path a big seal opens: a special order. The first costs a destiny tablet, the second a papyrus or a seal. Two paths at most, four in all.',
         'WHO THEY WERE — a skill they had at 3/3 in the crew is lit on their path from the first day.',
       ],
@@ -489,7 +489,7 @@ const Story = (() => {
       hints: [
         'TABLETS — old stones with a power in them. On the captain\'s board they work; on the shelf they are stones.',
         'THE BOARD — at home, in the MESS: KIT on their card. Drag a tablet off the shelf onto the board.',
-        'THE WALL — the board has a wall that walks with their Ma\'at: Sumerian tablets on one side, Egyptian on the other, neutral on either.',
+        'THE WALL — the board has a wall that walks with their karma: Sumerian tablets on one side, Egyptian on the other, neutral on either.',
         'USE — in a fight, click the tablet on their bar. It costs knowledge.',
         'GOLDEN RATIO — +5% evasion for 5 s at level I. Somebody has to be flying her.',
         'A STONE FOR A SEAL — a tablet on the shelf, or in the hold out there, also pays for the first specialty of a path (T).',
@@ -498,16 +498,16 @@ const Story = (() => {
     /* MA'AT: their crew begs for mercy in the chapter's first fight at a third of their hull (`mercy`, combat.js — whatever the
        odds), and the chapter closes when the captain's Ma'at moved (`needsKarma`, Commander.shift counts `karmaMoved`). The
        hints: commander.js KARMA, chips.js (the wall), Commander.recruitInterest, CombatManager.noQuarter. */
-    { id: 'a3c5', n: 5, title: 'MA\'AT', giver: 'mei', mission: 'courier',
+    { id: 'a3c5', n: 5, title: 'KARMA', giver: 'mei', mission: 'courier',
       teaches: [], off: [], needsCaptain: true, mercy: true, needsKarma: true,
       line: 'They will beg. What your captain does then is written down.',
-      brief: 'In Egypt they weighed a heart against a feather — Ma\'at, the order of things. Out there nobody weighs anything, '
+      brief: 'In Egypt they weighed a heart against a feather — Ma\'at, the order of things — karma, we say. Out there nobody weighs anything, '
            + 'but everybody remembers. This run their crew will strike and beg you for their lives. Take what they offer and '
            + 'let them go, or finish them. I will not tell you which. I will only tell you that your captain carries it home, '
            + 'and the next crew you meet will have heard.',
       hints: [
-        'THE SCALE — their Ma\'at, 0 to 100. Mercy and help move it up; killing the helpless, robbery, leaving people behind, down.',
-        'THE WALL — where the wall stands on their tablet board follows their Ma\'at: a tablet on its far side goes dark.',
+        'THE SCALE — their karma, 0 to 100. Mercy and help move it up; killing the helpless, robbery, leaving people behind, down.',
+        'THE WALL — where the wall stands on their tablet board follows their karma: a tablet on its far side goes dark.',
         'WHO SIGNS ON — hands at a bar care what your captain has done: a cruel name finds fewer.',
         'NO QUARTER — sink far enough and nobody surrenders to you any more.',
         'THEIR SURRENDER — this run they will beg. Take the tribute and let them go, or finish them.',
@@ -529,9 +529,9 @@ const Story = (() => {
         'RECORDS — a papyrus is Egypt\'s, an ECLIPSE: their ship goes up. A seal is Sumer\'s, a QUARTER: they strike their colours and hand over what they have.',
         'THE RECIPE — every record has one, in the Book (B) → RECORDS. Nothing in a fight tells you; you have to remember.',
         'FINISH — when their hull is down to its last points the screen says FINISH HER! Do what the recipe says and the record fires. It costs knowledge.',
-        'MA\'AT — a papyrus moves the scale down, a seal moves it up. The wall on the captain\'s board walks with it; a record on its far side goes dark.',
+        'KARMA — a papyrus moves the scale down, a seal moves it up. The wall on the captain\'s board walks with it; a record on its far side goes dark.',
         'THE BOARD — at home, in the MESS: KIT on their card. Drag records and tablets from the shelf onto the board.',
-        'A RECORD FOR A SEAL — a papyrus or a seal also pays for the second specialty of a path: the side their Ma\'at cannot use goes first.',
+        'A RECORD FOR A SEAL — a papyrus or a seal also pays for the second specialty of a path: the side their karma cannot use goes first.',
       ],
       done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
     /* THE SERPENT — the end of Act III: Apophis (MISSIONS.mothership, three sectors), a page of the Chronicle (`page`),
@@ -635,7 +635,7 @@ const Story = (() => {
         'THE CHANNEL — a wanted man may hail you before the fight: usually only a captain the honest ports already charge extra.',
         'TRADE — his hold opens like a port\'s. The meeting is spent: he sails off with his price still on him.',
         'REFUSE — the fight you came for.',
-        'ACCEPT AND STRIKE — say yes, then shoot: his shields are down while he talks. +5 Ma\'at — a crook conned a crook.',
+        'ACCEPT AND STRIKE — say yes, then shoot: his shields are down while he talks. +5 karma — a crook conned a crook.',
         'THE CHAIR — only a captain answers a channel. Fly it with one.',
       ],
       done: 'You answered him. Whatever you said, he will tell the others.' },
@@ -654,7 +654,7 @@ const Story = (() => {
         'ESCAPED — every escape: two levels more and his price ×1.5. His node is a hard fight: a heavy laser, a missile launcher, two shield layers.',
         'ALIVE — clear his decks, and a slab free: the full price.',
         'THE BODY — blow his ship apart and his body goes into your hold: two places, half the price. No room, and it stays out there.',
-        'FINISH HIM — when he strikes you may finish him instead: the body, and −10 Ma\'at. A ship still shooting at you costs nothing to blow up.',
+        'FINISH HIM — when he strikes you may finish him instead: the body, and −10 karma. A ship still shooting at you costs nothing to blow up.',
       ],
       done: 'He will not get out of this one. The board is a name shorter.' },
     /* THE WARLORD — the end of Act IV: Rakh in the chair of the carrier that ends every Border Patrol (BOSS_VARIANTS.carrier
@@ -945,7 +945,7 @@ const Story = (() => {
                              'DAMAGE CONTROL, HULL SEAL': 'autorepair', 'FIRE SUPPRESSION, EMERGENCY BUBBLE': 'shields',
                              'TABLETS': 'tablet', 'THE BOARD': 'tablet', 'THE WALL': 'scale', 'USE': 'tablet', 'GOLDEN RATIO': 'tablet',
                              'THE SCALE': 'scale', 'WHO SIGNS ON': 'crew', 'NO QUARTER': 'weapons', 'THEIR SURRENDER': 'cc',
-                             'RECORDS': 'scroll', 'THE RECIPE': 'scroll', 'FINISH': 'weapons', 'MA\'AT': 'scale',
+                             'RECORDS': 'scroll', 'THE RECIPE': 'scroll', 'FINISH': 'weapons', 'MA\'AT': 'scale', 'KARMA': 'scale',
                              'THREE SECTORS': 'engines', 'APOPHIS': 'weapons', 'THE CAPTAIN': 'crew' });
   /* …and the path's price (update317) */
   Object.assign(HINT_ICON, { 'A STONE FOR A SEAL': 'tablet', 'A RECORD FOR A SEAL': 'scroll' });

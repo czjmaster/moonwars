@@ -178,7 +178,10 @@ const CaptainTree = (() => {
       let x = sh.name[0] - (w - 2) / 2; ctx.textAlign = 'left';
       for (const ch of p.label) { ctx.fillText(ch, x, sh.name[1]); x += ctx.measureText(ch).width + 2; }
       ctx.textAlign = 'center'; ctx.font = `12px ${MONO}`;
-      ctx.fillText(`${have} point${have === 1 ? '' : 's'}${p.key === 'maat' ? ' · knowledge' : ''}`, sh.name[0], sh.name[1] + 18);
+      ctx.fillText(`${have} point${have === 1 ? '' : 's'}`, sh.name[0], sh.name[1] + 18);
+      /* THE SHIP'S SHARE, under the points (update320): what she has from this path, or what the next step brings */
+      const sl = C.shipLine?.(cap, p.attr);
+      if (sl) { ctx.fillStyle = '#9fd8c0'; ctx.font = `10px ${MONO}`; ctx.fillText(sl.length > 46 ? sl.split(' · ')[0] : sl, sh.name[0], sh.name[1] + (shut ? 46 : 33)); }
       if (shut) { ctx.fillStyle = '#a06a6a'; ctx.font = `10px ${MONO}`; ctx.fillText('not his path', sh.name[0], sh.name[1] + 33); }
     });
 
@@ -189,7 +192,8 @@ const CaptainTree = (() => {
       if (hover.kind === 'small') {
         const probe = { ...cap, attrs: { ...cap.attrs, [hover.path.attr]: hover.to } };
         head = `${hover.path.label} — small node (${filled(cap, hover)}/${hover.to - hover.from})`;
-        body = `${C.attrLine(probe, hover.path.attr)}. ${hover.path.blurb}`;
+        const ship = C.shipLine?.(probe, hover.path.attr);       // what the ship gets from it (update320)
+        body = `${C.attrLine(probe, hover.path.attr)}${ship ? ' · ' + ship : ''}. ${hover.path.blurb}`;
         foot = st === 'full' ? 'his' : st === 'next' ? 'click: spend a point here' : C.attr(cap, hover.path.attr) < hover.from ? 'needs the node below it first' : 'no points to spend — the next comes with a level';
       } else {
         const o = C.ORDERS[hover.key];

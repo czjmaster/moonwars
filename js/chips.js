@@ -77,8 +77,8 @@
  * board rule reads them. Since update99 they describe a tablet.
  */
 const TABLET_FAMILIES = {
-  sumer:   { label: 'Sumerian', col: '#5fd8c4', side: 'good', karma: [55, 62, 70, 80] },
-  egypt:   { label: 'Egyptian', col: '#e8b04a', side: 'evil', karma: [45, 38, 30, 20] },
+  sumer:   { label: 'Sumerian', col: '#4ab0ff',   /* blue = good, update320 (jj 12.12: „Egipt na czerwono, Sumer na niebiesko") */ side: 'good', karma: [55, 62, 70, 80] },
+  egypt:   { label: 'Egyptian', col: '#ff5a4a',   /* red = evil (update320) */ side: 'evil', karma: [45, 38, 30, 20] },
   neutral: { label: 'Neutral',  col: '#b9a6e8', side: 'any',  karma: null },
 };
 
@@ -228,8 +228,8 @@ const RECORD_KINDS = {
   /* OUR OWN WORDS (update190, jj: „nasze nazwy, aby pasowały do klimatu” — the old
      three were Mortal Kombat's): a ship put out like the Sun behind the Moon is an
      ECLIPSE; QUARTER is the mercy a beaten crew asks for, and a phase of the Moon. */
-  fatality: { label: 'Papyrus', word: 'ECLIPSE', family: 'egypt', col: '#e8b04a', glyph: '\u2261' },
-  mercy:    { label: 'Seal',    word: 'QUARTER',  family: 'sumer', col: '#5fd8c4', glyph: '\u229a' },
+  fatality: { label: 'Papyrus', word: 'ECLIPSE', family: 'egypt', col: '#ff5a4a', glyph: '\u2261' },
+  mercy:    { label: 'Seal',    word: 'QUARTER',  family: 'sumer', col: '#4ab0ff', glyph: '\u229a' },
 };
 const RECORD_DEFS = {
   // ── FATALITY (papyri): to the target blind, as the sight aims blind ──
@@ -453,7 +453,7 @@ const Chips = (() => {
           return `cell opens at commander level ${cellOpensAt(x, y)}`;
         }
         const side = sideOfColumn(x, cap?.karma);
-        if (side === 'wall') return "sitting on the Ma'at wall";
+        if (side === 'wall') return "sitting on the karma wall";
         if (!familyFits(it.def.chipFamily, side)) {
           /* A record says what it is (update182): a papyrus, a seal. */
           if (it.def.record) {
@@ -571,17 +571,63 @@ const Chips = (() => {
     if (intCap(cap) <= 0) return 'his INTELLIGENCE reads no tablets yet (needs 1)';
     const f = TABLET_FAMILIES[it.def.chipFamily];
     if (f?.karma && karmaCap(it.def.chipFamily, cap?.karma) <= 0) {
-      return f.side === 'good' ? `Ma'at too low (needs ${f.karma[0]}+)`
-                               : `Ma'at too high (needs ${f.karma[0]} or less)`;
+      return f.side === 'good' ? `Karma too low (needs ${f.karma[0]}+)`
+                               : `Karma too high (needs ${f.karma[0]} or less)`;
     }
     return '';
+  }
+
+  /* THE RULES ON THE TABLET (update320, jj 12.12: „dlaczego tablet zgasł, powinny być info na nim, jakie zasady spełnia do
+     działania i dlaczego nie będzie działał"): the three rules a tablet answers to, each ticked or crossed, in one list
+     the tip, the Book and the board read alike — 1. the side of the wall (Sumer on the light side, Egypt on the dark one,
+     neutral anywhere; on the board, where it stands now), 2. his INTELLIGENCE against the tablet's level (INT 0-2 reads
+     I, 3+ II, 6+ III, 9+ IV), 3. his karma against the family's step for that level. `ok` true/false, `part` when the
+     tablet works but below its own level. A record has only the first rule (the wall is its whole karma rule). */
+  const INT_FOR_LEVEL = [0, 0, 3, 6, 9];
+  function rulesFor(cap, def, it = null) {
+    const fam = def?.chipFamily ?? def?.family;
+    const f = TABLET_FAMILIES[fam];
+    if (!f) return [];
+    const out = [];
+    const sideWord = f.side === 'good' ? 'the light (Sumer) side of the wall' : f.side === 'evil' ? 'the dark (Egypt) side of the wall' : 'either side of the wall';
+    if (it && it.mask && cap) {
+      const dead = isInert(cap, it);
+      out.push({ key: 'wall', ok: !dead, text: dead ? `stands wrong: ${inertReason(cap, it)}` : `stands on ${sideWord}` });
+    } else {
+      out.push({ key: 'wall', ok: true, text: `goes on ${sideWord}` });
+    }
+    if (def?.record) return out;
+    const lvl = def?.chipLevel ?? 1;
+    const ic = cap ? intCap(cap) : 4;
+    const intNow = cap && typeof Commander !== 'undefined' ? Commander.attr(cap, 'intelligence') : null;
+    const need = INT_FOR_LEVEL[lvl] ?? 0;
+    out.push({ key: 'int', ok: ic >= 1, part: ic < lvl,
+               text: ic >= lvl ? `INTELLIGENCE ${intNow ?? need}: reads Lv ${roman(lvl)}`
+                               : `INTELLIGENCE ${intNow}: reads only Lv ${roman(ic)} (Lv ${roman(lvl)} needs INT ${need})` });
+    if (f.karma) {
+      const k = Math.round(cap?.karma ?? 50);
+      const kc = karmaCap(fam, k);
+      const step = f.karma[lvl - 1];
+      const cmp = f.side === 'good' ? `${step}+` : `${step} or less`;
+      out.push({ key: 'karma', ok: kc >= 1, part: kc >= 1 && kc < lvl,
+                 text: kc >= lvl ? `karma ${k}: Lv ${roman(lvl)} needs ${cmp}`
+                      : kc >= 1 ? `karma ${k}: works at Lv ${roman(kc)} (Lv ${roman(lvl)} needs ${cmp})`
+                      : `karma ${k}: dark — needs ${f.karma[0]}${f.side === 'good' ? '+' : ' or less'}` });
+    } else {
+      out.push({ key: 'karma', ok: true, text: 'no karma rule (neutral)' });
+    }
+    return out;
+  }
+  /** The list as RichText rows: ✓ green, ~ amber, ✗ red. */
+  function rulesRich(cap, def, it = null) {
+    return rulesFor(cap, def, it).map(r => (r.ok ? (r.part ? '[!]~ ' : '[+]✓ ') : '[-]✗ ') + r.text + '[/]');
   }
 
   /** What the level it works at is capped by, for the Book ("Lv III → II (INT 4)"). */
   function capNote(cap, t) {
     if (!t || t.eff >= t.level || t.eff <= 0) return '';
     if (intCap(cap) === t.eff) return `INT ${Commander?.attr?.(cap, 'intelligence') ?? 0}`;
-    return `Ma'at ${Math.round(cap?.karma ?? 50)}`;
+    return `Karma ${Math.round(cap?.karma ?? 50)}`;
   }
 
   /** Knowledge one use costs at the level it works at. */
@@ -790,7 +836,7 @@ const Chips = (() => {
     cellsFor, cellIndex, cellOpen, cellOpensAt, openRows,
     ruleFor, board, commit,
     isInert, inertReason, live, podSeconds,
-    karmaCap, intCap, itemLevel, tablets, records, glyphOf, darkReason, capNote, costOf, rescueRefusal, rescueLevel, passiveNote,
+    karmaCap, intCap, itemLevel, tablets, records, glyphOf, darkReason, rulesFor, rulesRich, capNote, costOf, rescueRefusal, rescueLevel, passiveNote,
     useRefusal, markUsed, running, runningLevel, runningLeft, runningValue, tick, resetRunning,
     quick, toggleQuick, QUICK_MAX,
     /* The Book's state (update99): open, and which tab. Here rather than

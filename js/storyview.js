@@ -42,6 +42,28 @@ const StoryView = (() => {
     try { return (typeof Assets !== 'undefined' && Assets.get) ? Assets.get(name) : null; } catch (e) { return null; }
   };
   const _drawable = (im) => !!(im && im.width > 0 && im.height > 0);
+  /* THE CHAPTER'S PICTURE (update320, jj 12.12 — the accepted Chronicle v35 paintings): `art/chron_<chapter id>.webp`
+     where one was painted (Act I: ch1 ch2 ch3 a1sh ch4 ch5 ch6 ch8 a1ar a1ck). It stands behind the chapter's title
+     card, slowly closing in, and behind the panel when the chapter is done. No picture, the old dawn. */
+  const CHAPTER_ART = ['ch1', 'ch2', 'ch3', 'a1sh', 'ch4', 'ch5', 'ch6', 'ch8', 'a1ar', 'a1ck'];
+  function chapterArt(ch) {
+    if (!ch || !CHAPTER_ART.includes(ch.id)) return null;
+    const im = _img(`chron_${ch.id}`);
+    return _drawable(im) ? im : null;
+  }
+  /** The picture over the whole screen, cropped to fill it, `zoom` ≥ 1 into its middle. */
+  function cover(ctx, im, W, H, zoom = 1, alpha = 1) {
+    const s = Math.max(W / im.width, H / im.height) * zoom;
+    const w = im.width * s, h = im.height * s;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(im, Math.round((W - w) / 2), Math.round((H - h) / 2), Math.round(w), Math.round(h));
+    /* the edges into the dark, so the words read */
+    const v = ctx.createRadialGradient?.(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    if (v) { v.addColorStop(0, 'rgba(2,4,9,0)'); v.addColorStop(1, 'rgba(2,4,9,0.85)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
 
   /** Letters drawn one by one `sp` apart, centred on `cx` (or from it, `align` 'left'). Returns the width. */
   function spaced(ctx, text, cx, y, sp, align = 'center') {
@@ -336,7 +358,12 @@ const StoryView = (() => {
     const g = 1 - ease((t - (O.HOLD - 0.35)) / 0.45);
     const cy = Math.round(H / 2 - 10);
     /* THE DAWN (update307, Dune 1): the scene under everything while the title is up */
-    if (g > 0) { dawn(ctx, W, H, t, g, O, amb); bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4))); }
+    const art = chapterArt(ch);
+    if (g > 0 && art) {                                             // the chapter's painting, closing in (update320)
+      cover(ctx, art, W, H, 1.04 + 0.05 * ease(t / O.HOLD), g * ease(t / O.VEIL));
+      ctx.save(); ctx.globalAlpha = g * 0.45; ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4)));
+    } else if (g > 0) { dawn(ctx, W, H, t, g, O, amb); bars(ctx, W, H, ease(t / O.BARS) * (1 - ease(out * 1.4))); }
     /* THE ACT in a tall serif, above the name, out of the light */
     if (g > 0) {
       const bk = ease((t - O.BIG) / 2.0);
@@ -599,10 +626,15 @@ const StoryView = (() => {
     if (!ch) return null;
     const D = DONE, P = 24, pw = D.W, ph = D.H;
     const shake = (t > D.STAMP + D.FALL && t < D.STAMP + D.FALL + 0.2) ? Math.sin(t * 90) * 3 * (1 - (t - D.STAMP - D.FALL) / 0.2) : 0;
-    const px = Math.round(W / 2 - pw / 2 + shake), py = Math.round(H / 2 - ph / 2);
+    /* the chapter's painting behind the panel (update320): what was done, as the Chronicle will remember it — the panel
+       goes down to the foot so the picture shows */
+    const art = chapterArt(ch);
+    const px = Math.round(W / 2 - pw / 2 + shake), py = art ? Math.round(H - ph - 28) : Math.round(H / 2 - ph / 2);
     const a = ease(t / 0.25);
     ctx.save();
-    ctx.fillStyle = `rgba(3,5,10,${(0.72 * a).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+    if (art) { cover(ctx, art, W, H, 1.02 + 0.03 * ease(t / 6), a); ctx.fillStyle = `rgba(3,5,10,${(0.38 * a).toFixed(3)})`; }
+    else ctx.fillStyle = `rgba(3,5,10,${(0.72 * a).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(12,16,28,0.97)'; ctx.fillRect(px, py, pw, ph);
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
@@ -798,7 +830,7 @@ const StoryView = (() => {
     return { ok };
   }
 
-  return { OPEN, SCENE, DONE, SCAN_LINES, ease, spaced, wrap, giverFace, radioIn, drawHintIcon, CREATURE_ICONS, setShipArt, shipPass,
+  return { OPEN, SCENE, DONE, SCAN_LINES, CHAPTER_ART, chapterArt, cover, ease, spaced, wrap, giverFace, radioIn, drawHintIcon, CREATURE_ICONS, setShipArt, shipPass,
            drawOpening, cardIn, drawFinaleScene, drawDone, drawActEnd };
 })();
 

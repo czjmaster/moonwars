@@ -128,7 +128,7 @@ const Renderer = (() => {
     return true;
   }
 
-  function drawBackground(scrollX = 0) {
+  function drawBackground(scrollX = 0, opts = {}) {
     const stars = Assets.get('bg_stars');
     const moon  = Assets.get('bg_moon');
 
@@ -150,12 +150,65 @@ const Renderer = (() => {
       _ctx.fillRect(0, 0, _W, _H);
     }
 
-    // Moon in background
-    if (moon) {
+    // Moon in background (not on the title: the Sun is there, update320)
+    if (moon && !opts.noMoon) {
       _ctx.globalAlpha = 0.18;
       _ctx.drawImage(moon, _W - 260, 30, 200, 200);
       _ctx.globalAlpha = 1;
     }
+  }
+
+  /* THE TITLE'S SKY (update320, jj 12.12: „fajny background … zamiast księżyca ma być słońce"; „2. słońce zrób").
+     The stars drifting as before, two slow nebula clouds, and the SUN up on the right — a white core, a gold disc darker
+     at its rim, a corona that breathes, long faint rays turning very slowly, and its warm light washed over the screen
+     from that corner. All gradients, no picture to load; on a context without gradients the disc alone. */
+  const SUN = { fx: 0.84, fy: 0.2, r: 54 };
+  function drawSun(ctx, x, y, r, t = 0) {
+    const rg = (x0, y0, r0, x1, y1, r1, stops) => {
+      const g = ctx.createRadialGradient?.(x0, y0, r0, x1, y1, r1);
+      if (!g) return null;
+      stops.forEach(([o, c]) => g.addColorStop(o, c));
+      return g;
+    };
+    ctx.save();
+    /* the light over the whole sky */
+    const wash = rg(x, y, 0, x, y, Math.max(_W, _H) * 0.9, [[0, 'rgba(255,170,70,0.20)'], [0.35, 'rgba(255,120,40,0.07)'], [1, 'rgba(0,0,0,0)']]);
+    if (wash) { ctx.fillStyle = wash; ctx.fillRect(0, 0, _W, _H); }
+    /* the rays, turning */
+    ctx.translate(x, y);
+    ctx.rotate(t * 0.02);
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2, len = r * (2.6 + 1.0 * Math.sin(i * 2.3 + t * 0.4)), wd = r * (i % 2 ? 0.08 : 0.14);
+      ctx.save(); ctx.rotate(a);
+      const g = ctx.createLinearGradient?.(0, 0, len, 0);
+      if (g) { g.addColorStop(0, 'rgba(255,220,150,0.11)'); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; }
+      else ctx.fillStyle = 'rgba(255,220,150,0.05)';
+      ctx.beginPath(); ctx.moveTo(r * 0.6, -wd); ctx.lineTo(len, 0); ctx.lineTo(r * 0.6, wd); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.rotate(-t * 0.02);
+    /* the corona, breathing */
+    const br = 1 + 0.04 * Math.sin(t * 1.3);
+    const cor = rg(0, 0, r * 0.8, 0, 0, r * 2.6 * br, [[0, 'rgba(255,236,180,0.75)'], [0.3, 'rgba(255,190,90,0.30)'], [1, 'rgba(255,140,40,0)']]);
+    if (cor) { ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(0, 0, r * 2.6 * br, 0, Math.PI * 2); ctx.fill(); }
+    /* the disc: white-hot in the middle, gold, darker at the rim */
+    const disc = rg(-r * 0.15, -r * 0.15, 0, 0, 0, r, [[0, '#ffffff'], [0.45, '#fff4c8'], [0.8, '#ffd070'], [1, '#f09030']]);
+    ctx.fillStyle = disc ?? '#ffe39a';
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawMenuSky(t = 0) {
+    drawBackground(t * 8, { noMoon: true });
+    const cloud = (cx, cy, rr, col) => {
+      const g = _ctx.createRadialGradient?.(cx, cy, 0, cx, cy, rr);
+      if (!g) return;
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      _ctx.fillStyle = g; _ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+    };
+    cloud(_W * 0.18 + Math.sin(t * 0.03) * 30, _H * 0.72, _W * 0.42, 'rgba(70,40,120,0.20)');
+    cloud(_W * 0.55 + Math.cos(t * 0.025) * 40, _H * 0.38, _W * 0.36, 'rgba(30,80,130,0.14)');
+    cloud(_W * 0.92, _H * 0.62, _W * 0.25, 'rgba(140,60,40,0.12)');
+    drawSun(_ctx, _W * SUN.fx, _H * SUN.fy, SUN.r, t);
   }
 
   // ── HUD ─────────────────────────────────────────────────
@@ -407,7 +460,7 @@ const Renderer = (() => {
       ctx.fillText(t, LX, ly); ly += 14;
     };
 
-    head("MA'AT");
+    head('KARMA');
     const karma = Math.round(cap.karma ?? 50);
     /* THE WEIGHING MOVED UNDER HIS BOARD (update318, jj 8.12: „info Ma'ata… pod DESTINY, na równo z kwadratami, Sumer po
        lewej, Egipt po prawej — żeby było wiadomo, że to wspólna mechanika"): the bar, his number and his columns are drawn
@@ -495,6 +548,16 @@ const Renderer = (() => {
         const p = Commander.pathOf(k), o = Commander.ORDERS[k];
         if (p && o) line(`${o.label} · ${p.label}`, p.col);
       });
+      /* WHAT HIS ROAD GIVES THE SHIP (update320): one line, only what he has */
+      const sb = Commander.shipBonus?.(cap);
+      if (sb) {
+        const bits = [];
+        if (sb.power) bits.push(`+${sb.power} power`);
+        if (sb.heat)  bits.push(`−${Math.round(sb.heat * 100)}% heat`);
+        if (sb.air)   bits.push(`−${Math.round(sb.air * 100)}% air`);
+        if (sb.he2)   bits.push(`−${Math.round(sb.he2 * 100)}% He2`);
+        if (bits.length) line(`SHIP ${bits.join(' · ')}`, '#9fd8c0');
+      }
       /* the button to it (update310): where his points go now */
       const owedP = Commander.pointsOwed(cap);
       const z = { x: LX, y: ly - 11, w: 300, h: 18 };
@@ -1449,7 +1512,7 @@ const Renderer = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap);
     ctx.fillText(`${cap.name} · INT ${Commander.attr(cap, 'intelligence')} reads up to `
-               + `Lv ${Chips.roman(Commander.tabletCap(cap))} · Ma'at ${Math.round(cap.karma ?? 50)}`,
+               + `Lv ${Chips.roman(Commander.tabletCap(cap))} · karma ${Math.round(cap.karma ?? 50)}`,
                  px + 150, py + 28);
     _richLine(ctx, `{knowledge:KNOWLEDGE ${Math.floor(have)}/${max}}`, px + PW - 20, py + 28, 12, '#d8c4ff', 'right');
     if (st.inCombat) {
@@ -1525,7 +1588,7 @@ const Renderer = (() => {
         ctx.fillText(_clipTo(ctx, rec.def.label, r.w - 40), r.x + 34, r.y + 16);
         ctx.fillStyle = '#5f7893';
         ctx.font = '8px Share Tech Mono, monospace';
-        ctx.fillText(_clipTo(ctx, `${K.label} · ${K.word} · Ma'at ${rec.kind === 'fatality' ? '−' : '+'}${Chips.RECORD_KARMA}`, r.w - 44), r.x + 34, r.y + 27);
+        ctx.fillText(_clipTo(ctx, `${K.label} · ${K.word} · karma ${rec.kind === 'fatality' ? '−' : '+'}${Chips.RECORD_KARMA}`, r.w - 44), r.x + 34, r.y + 27);
         ctx.fillStyle = '#c8d8f0';
         ctx.font = '9px Share Tech Mono, monospace';
         { const kn = (typeof Finish !== 'undefined' && Finish.recordCost) ? Finish.recordCost(rec.def) : Chips.RECORD_COST;   // a fatality is free (update254)
@@ -4454,9 +4517,9 @@ const Renderer = (() => {
         ? Commander.active() : null;
       if (km && cap) {
         const pv = Commander.preview ? Commander.preview(cap, km) : null;
-        const bits = [`MA'AT ${km > 0 ? '+' : ''}${km}`];
+        const bits = [`KARMA ${km > 0 ? '+' : ''}${km}`];
         if (pv?.killed) bits.push(`${pv.killed} tablet(s) go dark`);
-        else if (pv?.wallMoved) bits.push('blokada tabliczek przeznaczenia się przesunie');
+        else if (pv?.wallMoved) bits.push('the tablet wall moves');   // update320: it was in Polish on an English screen
         ctx.textAlign = 'right';
         ctx.fillStyle = km > 0 ? '#1aff8c' : '#ff5566';
         ctx.font = '10px Share Tech Mono, monospace';
@@ -5392,8 +5455,8 @@ const Renderer = (() => {
      five columns are (Chips.wallColumn: 14 · 34 · 65 · 85); the part from the middle to where he stands is lit in that
      side's colour; her feather marks the place. `opts.from` — where it stood a moment ago: a ghost there and the lit
      part running from it (the HUD's slide when it moves). */
-  const MAAT_SEGS = [[0, 14, '#a8262e'], [14, 34, '#c8622a'], [34, 65, '#6a7488'], [65, 85, '#2aa89a'], [85, 100, '#46e8d2']];
-  const MAAT_EGYPT = '#e8a04a', MAAT_SUMER = '#5fd8c4';
+  const MAAT_SEGS = [[0, 14, '#a8262e'], [14, 34, '#d84a3a'], [34, 65, '#6a7488'], [65, 85, '#2a78c8'], [85, 100, '#4ab0ff']];   // update320: red evil, blue good
+  const MAAT_EGYPT = '#ff5a4a', MAAT_SUMER = '#4ab0ff';   // update320 (jj 12.12): Egypt red, Sumer blue
   function maatCol(k) { const s = MAAT_SEGS.find(([a, b]) => k <= b) ?? MAAT_SEGS[4]; return s[2]; }
   /** What the weighing says of him, in a word (update288). */
   function maatWord(k) {
@@ -6263,7 +6326,7 @@ const Renderer = (() => {
     getPowerClickZones,
     crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar,
     rosterBox, scrollRoster,
-    drawMainMenu,
+    drawMainMenu, drawMenuSky, drawSun, SUN,
     drawMapScreen,
     drawCombatLayout,
     drawRetreatBar,

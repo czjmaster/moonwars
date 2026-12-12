@@ -414,7 +414,7 @@ class OxygenManager {
        nothing. Off the clock (the map, a port) nothing is drawn. */
     const live = !!ship._tankLive && typeof Tanks !== 'undefined';
     let production = OXYGEN.PER_POWER * o2Power;
-    if (live && dt > 0) production = Math.min(production, Tanks.amount(ship, 'air') / TANKS.L_PER_O2 / dt);
+    if (live && dt > 0) production = Math.min(production, Tanks.amount(ship, 'air') / (TANKS.L_PER_O2 * (Tanks.capMult?.(ship, 'air') ?? 1)) / dt);
     if (production <= 0) consumption *= OXYGEN.STALE_BREATH;     // stale air (update186)
     const net = production - consumption;
 
@@ -444,7 +444,7 @@ class OxygenManager {
     // what the module really put out this step comes out of the tank
     if (live && production > 0) {
       const used = net > 0 && !hungry.length ? Math.min(production, consumption) : production;
-      Tanks.take(ship, 'air', used * TANKS.L_PER_O2 * dt);
+      Tanks.take(ship, 'air', used * TANKS.L_PER_O2 * (Tanks.capMult?.(ship, 'air') ?? 1) * dt);   // his LEADERSHIP saves some (update320)
     }
 
     /* THE NETWORK FIRST (update90), the holes after it: what the ducts

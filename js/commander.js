@@ -128,6 +128,20 @@ const LEADERSHIP_STEPS = [
 const ENDURANCE_AIR_PER_POINT = 0.05;   // +5% of the suit tank
 const ENDURANCE_HP_PER_POINT  = 5;      // +5 max HP, flat
 
+/* THE SHIP FROM HIS ROAD (update320, jj 12.12: „w skillach brakuje dodatków dla statku — dodatkowa energia, mniejsze
+   grzanie się reaktora, mniejsze zużycie tlenu i H2"): each path pays the SHIP too, in two steps — at 3 points (its first
+   small node full) and at 10 (its fourth). Our ship only; the highest step he has reached counts, they do not add up.
+     LEADERSHIP   — calmer hands breathe less: the O₂ module draws less of the tank, a jump costs less air
+     INTELLIGENCE — a cleaner course: the drive burns less He2 running and a jump less
+     ENDURANCE    — a core run with care: the reactor heats slower under load (cooling untouched)
+     KNOWLEDGE    — he knows the core: +1 / +2 reactor power, like the Djed pillar but for good */
+const SHIP_STEPS = {
+  leadership:   [{ at: 3, air: 0.10 },  { at: 10, air: 0.20 }],
+  intelligence: [{ at: 3, he2: 0.10 },  { at: 10, he2: 0.20 }],
+  endurance:    [{ at: 3, heat: 0.15 }, { at: 10, heat: 0.30 }],
+  knowledge:    [{ at: 3, power: 1 },   { at: 10, power: 2 }],
+};
+
 /* ── WHAT AN ORDER COSTS (update98) ──────────────────────────
  *
  * EVERY order is paid in knowledge now — jj: "Knowledge schodzi przy
@@ -240,7 +254,7 @@ const TREE_PATHS = [
     blurb: 'The helm and the drive; the tablets he can read.' },
   { key: 'endurance',    attr: 'endurance',    label: 'ENDURANCE',    col: '#ff5a4a', specs: ['repair', 'crafting'],
     blurb: 'A ship that holds together; men who last longer.' },
-  { key: 'maat',         attr: 'knowledge',    label: "MA'AT",        col: '#4adc8a', specs: ['firefight', 'shields'],
+  { key: 'maat',         attr: 'knowledge',    label: 'KNOWLEDGE',    col: '#4adc8a', specs: ['firefight', 'shields'],
     blurb: 'Knowledge — the pool every order is paid from. Order against chaos.' },
 ];
 const TREE_PATH_MAX  = 12;
@@ -453,15 +467,15 @@ const Commander = (() => {
 
   /**
    * THE HIGHEST TABLET HE CAN READ (update98; used from update B).
-   * INT 1-2 → I, 3-5 → II, 6-8 → III, 9+ → IV; nothing at 0.
+   * INT 0-2 → I, 3-5 → II, 6-8 → III, 9+ → IV. update320 (jj 12.12, decision B: „tablet poziomu I czyta każdy
+   * kapitan"): it was nothing at 0 — a captain with no point in INTELLIGENCE had his board full of dark tablets.
    */
   function tabletCap(cap) {
     const i = attr(cap, 'intelligence');
     if (i >= 9) return 4;
     if (i >= 6) return 3;
     if (i >= 3) return 2;
-    if (i >= 1) return 1;
-    return 0;
+    return 1;
   }
 
   /** What his LEADERSHIP pays, per effect, as fractions. */
@@ -927,6 +941,34 @@ const Commander = (() => {
    * wording of the same numbers. `cap` may be a probe with one more
    * point (the promotion screen shows "now → then").
    */
+  /** What his road gives the SHIP (update320): { air, he2, heat, power } — fractions saved, power units added. */
+  function shipBonus(cap = _active) {
+    const out = { air: 0, he2: 0, heat: 0, power: 0 };
+    if (!cap) return out;
+    Object.entries(SHIP_STEPS).forEach(([k, steps]) => {
+      const n = attr(cap, k);
+      steps.forEach(st => { if (n >= st.at) Object.keys(out).forEach(f => { if (st[f] != null) out[f] = st[f]; }); });
+    });
+    return out;
+  }
+  /** The ship's share of one path, in words: what he has and what the next step is. */
+  function shipLine(cap, k) {
+    const steps = SHIP_STEPS[k];
+    if (!steps) return '';
+    const word = (st) => st.air ? `−${Math.round(st.air * 100)}% air used` : st.he2 ? `−${Math.round(st.he2 * 100)}% He2 burnt`
+                       : st.heat ? `−${Math.round(st.heat * 100)}% reactor heat` : `+${st.power} reactor power`;
+    const n = attr(cap, k);
+    const have = steps.filter(st => n >= st.at).pop(), next = steps.find(st => n < st.at);
+    const bits = [];
+    if (have) bits.push(`SHIP ${word(have)}`);
+    if (next) bits.push(`${have ? 'next' : 'SHIP'} ${word(next)} at ${next.at}`);
+    return bits.join(' · ');
+  }
+  /** His ship bonus for a SHIP: our own ship only, while he commands it. */
+  function shipBonusFor(ship) {
+    return (ship && ship.isPlayer && !ship.isPreview && _active) ? shipBonus(_active) : { air: 0, he2: 0, heat: 0, power: 0 };
+  }
+
   function attrLine(cap, k) {
     const n = attr(cap, k);
     const pc = (v) => `${Math.round(v * 100)}%`;
@@ -1194,7 +1236,7 @@ const Commander = (() => {
     ATTRS: COMMANDER_ATTRS,
     ATTR_LABEL: COMMANDER_ATTR_LABEL,
     KNOWLEDGE_BASE, KNOWLEDGE_PER_POINT, KNOWLEDGE_PER_JUMP, KNOWLEDGE_PORT, KNOWLEDGE_COMBO,
-    LEADERSHIP_STEPS, ENDURANCE_AIR_PER_POINT, ENDURANCE_HP_PER_POINT,
+    LEADERSHIP_STEPS, ENDURANCE_AIR_PER_POINT, ENDURANCE_HP_PER_POINT, SHIP_STEPS, shipBonus, shipLine, shipBonusFor,
   };
 
 })();

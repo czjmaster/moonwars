@@ -125,7 +125,13 @@ const Tanks = (() => {
   /** Air a jump costs: every mouth aboard. */
   function jumpAir(ship) {
     const mouths = (ship?.crew ?? []).filter(c => c && !c.dead && !c.dying && !c.frozen && !c.isPet).length;
-    return mouths * TANKS.AIR_PER_JUMP;
+    return mouths * TANKS.AIR_PER_JUMP * capMult(ship, 'air');
+  }
+  /** His road's saving on what she uses (update320): 1 − LEADERSHIP's air share, 1 − INTELLIGENCE's He2 share. */
+  function capMult(ship, kind) {
+    if (typeof Commander === 'undefined' || !Commander.shipBonusFor) return 1;
+    const b = Commander.shipBonusFor(ship);
+    return 1 - (kind === 'air' ? b.air : kind === 'he2' ? b.he2 : 0);
   }
 
   /** He2 the running drive burns a second (update203): every powered level of
@@ -135,7 +141,7 @@ const Tanks = (() => {
     const eng = host(ship, 'he2');
     if (!eng || eng.isDisabled?.()) return 0;
     const p = Math.max(0, eng.effectivePower?.() ?? eng.power ?? 0);
-    return p * TANKS.BURN_HE2 * (ship.fullBurn ? TANKS.BURN_FULL : 1) * (TANKS.BURN_YARD[_yard(ship)] ?? 1);
+    return p * TANKS.BURN_HE2 * (ship.fullBurn ? TANKS.BURN_FULL : 1) * (TANKS.BURN_YARD[_yard(ship)] ?? 1) * capMult(ship, 'he2');
   }
   /** Is her drive dry (update203)? A tank she has, and nothing in it: the engines die. */
   function dry(ship) { return capacity(ship, 'he2') > 0 && amount(ship, 'he2') <= 1e-9; }
@@ -407,7 +413,7 @@ const Tanks = (() => {
   function serialise(ship) { const t = ship?.tanks; return t ? { air: Math.round(t.air * 10) / 10, he2: Math.round(t.he2 * 100) / 100 } : null; }
   function restore(ship, data) { if (ship && data) { ship.tanks = { air: Number(data.air) || 0, he2: Number(data.he2) || 0 }; ensure(ship); } }
 
-  return { capacity, ensure, amount, frac, pips, litres, capLitres, take, add, space, jumpAir, leakRate, burnRate, dry, update, airAlarm, airAlarmTick,
+  return { capacity, ensure, amount, frac, pips, litres, capLitres, take, add, space, jumpAir, capMult, leakRate, burnRate, dry, update, airAlarm, airAlarmTick,
            pourHold, inHold, feedRefusal, setFeed, feedTick, FEED_RATE, drawOnModule, drawSight, drawDial, drawGlass, serialise, restore, HOST };
 })();
 

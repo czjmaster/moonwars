@@ -1674,7 +1674,7 @@ const UI = (() => {
     ctx.beginPath(); ctx.roundRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1, 4); ctx.stroke();
     Renderer.drawStatIcon?.(ctx, 'maat', B.x + 8, B.y + 6, 12, '#fff0c8');
     ctx.font = '10px Orbitron, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#e8c46a';
-    ctx.fillText("MA'AT", B.x + 24, B.y + 16);
+    ctx.fillText('KARMA', B.x + 24, B.y + 16);
     ctx.font = 'bold 12px Share Tech Mono, monospace'; ctx.textAlign = 'right';
     ctx.fillStyle = d > 0 ? '#3ddc84' : '#ff5566';
     const pulse = m.t < MAAT_SLIDE ? 1 + 0.25 * Math.sin(m.t * 18) : 1;

@@ -734,8 +734,14 @@ const LootScreen = (() => {
        in the title and a row that says it — the colours and icons of the Ma'at bar. */
     const fam = (d.kind === 'record' || d.kind === 'tablet') ? (d.chipFamily ?? null) : null;
     if (fam === 'egypt' || fam === 'sumer') {
-      stats.push(['side', fam === 'egypt' ? "{egypt:Egypt} — the dark side of the wall, a heavy Ma'at"
-                                          : "{sumer:Sumer} — the light side of the wall, a light Ma'at"]);
+      stats.push(['side', fam === 'egypt' ? "{egypt:Egypt} — the dark side of the wall, a low karma"
+                                          : "{sumer:Sumer} — the light side of the wall, a high karma"]);
+    }
+    /* THE RULES, TICKED (update320): a tablet or a record says which of its rules this captain meets and which not */
+    if ((d.kind === 'tablet' || d.kind === 'record') && typeof Chips !== 'undefined' && Chips.rulesRich) {
+      const cap = typeof Commander !== 'undefined' ? Commander.active?.() : null;
+      const onBoard = cap && Chips.board?.(cap)?.items?.includes?.(it) ? it : null;
+      Chips.rulesRich(cap, d, onBoard).forEach((ln, i) => stats.push([i === 0 ? 'rules' : '', ln]));
     }
     const body = gun ? `${gun.role || ''} ${d.desc || ''}`.trim() : (d.desc || '');
     return { title, col, icon: fam === 'egypt' || fam === 'sumer' ? fam : (KIND_ICON[d.kind] ?? null), sub: sub.join('  ·  '), body: RichText.auto(body), stats };

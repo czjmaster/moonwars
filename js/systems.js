@@ -1274,6 +1274,13 @@ class Reactor {
     return (s && s.hasCyborg && s.workingLevels > 0) ? 1 : 0;
   }
 
+  /** HIS KNOWLEDGE (update320, Commander.SHIP_STEPS): +1 / +2 power on our own core while he commands her. */
+  get captainPower() {
+    const s = this.owner;
+    if (!this.sys || !(this.sys.workingLevels > 0)) return 0;          // a wrecked core is not rescued by what he knows
+    return (s && typeof Commander !== 'undefined' && Commander.shipBonusFor) ? Commander.shipBonusFor(s).power : 0;
+  }
+
   get totalPower() {
     // SCRAMMED: the reactor can be shut down from the power bar like any
     // other module. Nothing draws while it is offline.
@@ -1282,14 +1289,14 @@ class Reactor {
     // `drain` — the Was sceptre's −N for 10 s (update99), like a nebula.
     // `boost` — the Djed pillar's +N for 12 s (update101), on our own core.
     return Math.max(0, this.capacity - dmg - this.penalty - (this.drain || 0))
-         + this.cyborgBonus + (this.boost || 0);
+         + this.cyborgBonus + (this.boost || 0) + this.captainPower;
   }
 
   /** Live output ignoring the scram, for the readout. */
   get ratedPower() {
     const dmg = this.sys ? this.sys.damagedLevels : 0;
     // `drain` — the Was sceptre's −N for 10 s (update99), like a nebula.
-    return Math.max(0, this.capacity - dmg - this.penalty - (this.drain || 0)) + this.cyborgBonus;
+    return Math.max(0, this.capacity - dmg - this.penalty - (this.drain || 0)) + this.cyborgBonus + this.captainPower;
   }
 
   // Legacy direct-damage API (events etc.) — routed to the system

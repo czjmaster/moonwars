@@ -64,12 +64,12 @@ const RichText = (() => {
     /* the three icons the v29 set added (update283) */
     knowledge: { col: '#b98cff', icon: 'knowledge', words: ['knowledge'] },
     /* MA'AT (update288): what karma is called now — her feather */
-    maat:    { col: '#e8c46a', icon: 'maat',    words: ["Ma'at", 'karma'] },
+    maat:    { col: '#e8c46a', icon: 'maat',    words: ["Ma'at", 'karma', 'Karma', 'KARMA'] },
     xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
     /* THE TWO ENDS OF THE SCALE, THE COMMANDER'S ATTRIBUTES (update291, jj 3.12: „papirusy i pieczątki — info, że to Sumer
        lub Egipt"; „atrybuty kapitana też z ikonkami, wszędzie") — the bar's colours, the bar's icons */
-    egypt:   { col: '#e8a04a', icon: 'egypt',   words: ['Egypt', 'Egyptian', 'Egyptians'] },
-    sumer:   { col: '#5fd8c4', icon: 'sumer',   words: ['Sumer', 'Sumerian', 'Sumerians'] },
+    egypt:   { col: '#ff5a4a', icon: 'egypt',   words: ['Egypt', 'Egyptian', 'Egyptians'] },
+    sumer:   { col: '#4ab0ff', icon: 'sumer',   words: ['Sumer', 'Sumerian', 'Sumerians'] },
     intelligence: { col: '#8fc8ff', icon: 'intelligence', words: ['intelligence'] },
     leadership:   { col: '#ffd060', icon: 'leadership',   words: ['leadership'] },
     endurance:    { col: '#ff9a6a', icon: 'endurance',    words: ['endurance'] },

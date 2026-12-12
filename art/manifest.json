@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update318",
+  "version": "update320",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -611,7 +611,17 @@
     "shaft_bottom_phoenix",
     "shaft_landing_phoenix",
     "shaft_top_phoenix",
-    "shaft_trunk_phoenix"
+    "shaft_trunk_phoenix",
+    "chron_ch1",
+    "chron_ch2",
+    "chron_ch3",
+    "chron_a1sh",
+    "chron_ch4",
+    "chron_ch5",
+    "chron_ch6",
+    "chron_ch8",
+    "chron_a1ar",
+    "chron_a1ck"
   ],
   "webp": [
     "bg_combat_far",
@@ -629,6 +639,16 @@
     "port_hangar_phoenix_closed",
     "port_hangar_phoenix_open",
     "port_hangar_terra_closed",
-    "port_hangar_terra_open"
+    "port_hangar_terra_open",
+    "chron_ch1",
+    "chron_ch2",
+    "chron_ch3",
+    "chron_a1sh",
+    "chron_ch4",
+    "chron_ch5",
+    "chron_ch6",
+    "chron_ch8",
+    "chron_a1ar",
+    "chron_a1ck"
   ]
 }

@@ -33,20 +33,24 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.319';
+const GAME_VERSION = '0.320';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
    ENTER BASE saying what is waiting in there, and NEW GAME — behind a
    question, because it wipes the save. */
-const MENU_LAYOUT = { top: -20, gap: 70, w: 200, h: 40, flyT: 48, flyY: 0.87, flyScale: 0.6 };
+/* THE TITLE SCREEN, RE-LAID (update320, jj 12.12: „butony w innym miejscu, aby bardziej centralne były statki, które się
+   strzelają — teraz za bardzo na dole są; i zamiast księżyca ma być słońce"): the three buttons in one ROW along the foot
+   (`bottom` px from the bottom edge, `gap` between them), the chase through the MIDDLE of the screen (flyY 0.56), the
+   Sun up on the right (Renderer.drawMenuSky). */
+const MENU_LAYOUT = { row: true, bottom: 112, gap: 28, w: 200, h: 40, flyT: 48, flyY: 0.56, flyScale: 0.72 };
 /* THE CHASE (update125, jj: "powinien ścigać jakiś jeden duży mniejszego
    i powinni strzelać do siebie" — and then: "ten statek powinien być tej
    samej wielkości … wziąć najlepszy statek jaki mamy w hangarze, aby
    ścigał tego zwykłego"). The best hull the shipyard sells chases the
    one you fly, both at the same size, trading fire as they cross the
    screen under the buttons. */
-const MENU_CHASE = { foeScale: 0.6, gap: 150 };
+const MENU_CHASE = { foeScale: 0.72, gap: 150 };   // 0.6 → 0.72 with the chase in the middle (update320)
 /* A REAL FIGHT IN THE CHASE (update131, jj: "menu: prawdziwa walka w
    pościgu — nowe bronie i osłony; po najechaniu widać wnętrze"). Every
    gun on both hulls charges and fires its own shot — the same bodies,
@@ -537,7 +541,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Where menu button i is (the click box and the drawing). */
   function _menuRect(i) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), L = MENU_LAYOUT;
-    return { x: W / 2 - L.w / 2, y: H / 2 + L.top + i * L.gap, w: L.w, h: L.h };
+    const n = MENU_ITEMS.length, total = n * L.w + (n - 1) * L.gap;
+    return { x: W / 2 - total / 2 + i * (L.w + L.gap), y: H - L.bottom, w: L.w, h: L.h };
   }
 
   /* ── THE HULL THAT FLIES PAST ────────────────────────────
@@ -870,30 +875,32 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _drawMenu(ctx) {
-    Renderer.drawBackground(Date.now() * 0.008);
+    /* the sky of the title (update320): the stars, a slow nebula, and the Sun where the Moon was */
+    if (Renderer.drawMenuSky) Renderer.drawMenuSky(Date.now() / 1000);
+    else Renderer.drawBackground(Date.now() * 0.008);
     const W = Renderer.getWidth(), H = Renderer.getHeight();
     const cx = W / 2;
 
-    // your hull, going past the Moon — under everything else
+    // your hull and its chaser through the middle — under everything else
     _drawMenuShip(ctx, Date.now() / 1000);
 
-    // Logo
+    // Logo, up top (update320: the middle is the chase's)
     ctx.save();
     ctx.shadowBlur = 30; ctx.shadowColor = '#1a8cff';
     ctx.fillStyle = '#4db8ff';
     ctx.font = '64px Orbitron, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('MOON WARS', cx, H/2 - 130);
+    ctx.fillText('MOON WARS', cx, 138);
     /* THE FULL TITLE (update216; jj and Tomek 4.11): "MMHe3: Moon Wars" — the prefix above the name */
     ctx.shadowColor = '#ff9a20'; ctx.shadowBlur = 16;
     ctx.fillStyle = '#ffb020'; ctx.font = '24px Orbitron, monospace';
-    ctx.fillText('MMHe3:', cx, H/2 - 196);
+    ctx.fillText('MMHe3:', cx, 72);
     ctx.restore();
 
-    ctx.fillStyle = '#2a4060';
+    ctx.fillStyle = '#5a7898';
     ctx.font = '12px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('TACTICAL SPACE SURVIVAL', cx, H/2 - 96);
+    ctx.fillText('TACTICAL SPACE SURVIVAL', cx, 166);
 
     MENU_ITEMS.forEach((lbl, i) => {
       const { x: bx, y: by, w: bw, h: bh } = _menuRect(i);
@@ -907,12 +914,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = wipe ? (hover ? '#ff9a50' : '#a07060') : (hover ? '#4db8ff' : '#c8d8f0');
       ctx.font = '15px Orbitron, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(lbl, cx, by + 26);
+      ctx.fillText(lbl, bx + bw / 2, by + 26);
       if (i === 0) {
+        /* the line under the row (update320): what the base holds, or the contract in the air */
         const st = _menuStatus();
         ctx.fillStyle = st.col;
         ctx.font = '11px Share Tech Mono, monospace';
-        ctx.fillText(st.text, cx, by + bh + 16);
+        ctx.fillText(st.text, cx, by + bh + 22);
       }
     });
 
@@ -1862,7 +1870,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(cap, Commander.KARMA.EVACUATE);
       Base.saveCommander?.(cap);
       if (r) {
-        UI.notify(`${cap.name} left a living crew behind: Ma'at ${r.from} → ${r.to}`
+        UI.notify(`${cap.name} left a living crew behind: karma ${r.from} → ${r.to}`
                 + (r.killed ? ` — ${r.killed} tablet(s) went dark` : ''), 'warn');
       }
     }
@@ -3441,7 +3449,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     body.killOutright?.();
     const d = (typeof Commander !== 'undefined') ? (Commander.KARMA?.FINISH_DOWNED ?? -2) : 0;
     if (_commander && d && Commander.shift) Commander.shift(_commander, d);
-    return { ok: true, message: `${body.name} is finished.${d ? ` Ma'at ${d}.` : ''} His body can be searched.` };
+    return { ok: true, message: `${body.name} is finished.${d ? ` Karma ${d}.` : ''} His body can be searched.` };
   }
 
   function _orderSearch(body, doer) {
@@ -5139,14 +5147,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          oferuje nieraz H2 i O2 również") */
       if (Math.random() < 0.5) offers[0].fuel = Utils.randInt(2, 3 + Math.min(2, run?.sector ?? 1));
       if (Math.random() < 0.5) offers[0].air = 10 * Utils.randInt(6, 15);
-      const gas = [offers[0].fuel ? `${_he2L(offers[0].fuel)} L of He2` : null, offers[0].air ? `${offers[0].air} L of air` : null].filter(Boolean);
-      const extras = (offers[0].weaponReward ? `, their ${gun.label}`
-                   : offers[0].crew         ? ', and a crew member defects to you'
-                   : '') + (gas.length ? `, ${gas.join(' and ')}` : '');
+      /* WHAT THEY SAY IS WHAT IS ON THE CARDS (update320, jj 12.12: „w poddaniu się mówi, że daje załoganta, a w nagrodzie
+         jest He2 albo złoto — sprzeczne"): the two cards are chosen here, a defector or their gun always among them, and
+         the words name those two and no more */
+      const keys = _offerCards(offers[0]);
       _event = {
         title: 'They Surrender!',
         speaker: _foeSpeaker('ENEMY VESSEL'),
-        text: `"Cease fire! Take it — just let us live." They offer ${scrap} CC${extras}.`,
+        text: `"Cease fire! Take it — just let us live." They offer ${_offerWords(offers[0], keys, gun?.label)}.`,
         choices: [
           /* THE FORK THE PLAYER MEETS MOST OFTEN (update50). Taking
              the money and letting them live is mercy with a price on
@@ -5591,7 +5599,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         : state === 'live'
         ? ['ESCAPE POD — click to launch', `${_podSeconds()}s countdown, the fight goes on.`,
            'The commander comes home with his levels', 'and tablets. Ship, hold and crew are lost.',
-           `Ma'at ${k}.`]
+           `Karma ${k}.`]
         : state === 'dark'
         ? ['ESCAPE POD — Re-Atum is DARK', 'Re-Atum is mounted, but it works at', 'nothing (the wall, or INT 0).']
         : ['ESCAPE POD — none', 'No Re-Atum tablet on the commander\'s', 'board. Mount one at the base.'];
@@ -6047,16 +6055,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const cells = _playerShip?.freeCells?.() ?? 0;
     const taken = Math.max(0, Math.min(hands, cells));
     if (taken > 0) result.mercyPrisoners = taken;
-    const bits = [`${scrap} CC`, result.weaponReward ? `their ${gun.label}` : null,
-                  result.crew ? 'one of their hands asks to sign on with you' : null,
-                  result.fuel ? `${_he2L(result.fuel)} L of He2` : null, result.air ? `${result.air} L of air` : null,
-                  result.he3 ? `${result.he3} He-3 ore` : null,
-                  taken > 0 ? `${taken} go to your cells (${MERCY_PRISONER_BOUNTY(run?.sector)} CC each at the yard)`
-                            : (hands > 0 ? 'the rest you let go — no free cell' : null)].filter(Boolean);
+    /* the cards and the words agree (update320): what you may take — one of two — then where the rest of them go */
+    const keys = _offerCards(result);
+    const after = taken > 0 ? ` ${taken} of them go to your cells (${MERCY_PRISONER_BOUNTY(run?.sector)} CC each at the yard).`
+                : hands > 0 ? ' The rest you let go — no free cell.' : '';
     _event = {
       title: `${(typeof RECORD_KINDS !== 'undefined' ? RECORD_KINDS.mercy?.word : null) ?? 'QUARTER'} — ${def?.label ?? 'THE SEAL'}`,
       speaker: _foeSpeaker('ENEMY VESSEL'),
-      text: `They strike their colours. "We are done. Whatever you want — take it." Their hold is yours: ${bits.join(', ')}.`,
+      text: `They strike their colours. "We are done. Take what you want." ${keys.length > 1 ? 'You may take one' : 'You take'}: ${_offerWords(result, keys, gun?.label)}.${after}`,
       choices: [{ label: 'Take it — and let them go', result }],
     };
     STATE = 'event';
@@ -6997,6 +7003,34 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       default: return `Take the ${k}`;
     }
   }
+  /** THE CARDS OF AN OFFER, CHOSEN WHEN IT IS MADE (update320): at most PICK_MAX of its rewards — a defector or their gun
+   *  first, the rest at random — and the others taken off the offer, so what they say and what is on the cards agree. */
+  function _offerCards(result) {
+    const keys = _eventRewards(result);
+    if (keys.length <= PICK_MAX) return keys;
+    const head = keys.filter(k => k === 'crew' || k === 'weaponReward');
+    const rest = keys.filter(k => !head.includes(k));
+    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    const keep = [...head, ...rest].slice(0, PICK_MAX);
+    keys.filter(k => !keep.includes(k)).forEach(k => delete result[k]);
+    return keep;
+  }
+  /** Those cards in words — „120 CC or their Burst Laser II" (update320). */
+  function _offerWords(result, keys, gunLabel = null) {
+    const w = (k) => {
+      const v = result[k];
+      switch (k) {
+        case 'scrap': return `${v} CC`;
+        case 'crew': return 'one of their crew, who would sign on with you';
+        case 'weaponReward': return `their ${gunLabel ?? ((typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[v]?.label) || 'gun')}`;
+        case 'fuel': return `${_he2L(v)} L of He2`;
+        case 'air': return `${v} L of air`;
+        case 'he3': return `${v} He-3 ore`;
+        default: return _rewardLabel(k, v).replace(/^Take /, '');
+      }
+    };
+    return keys.map(w).join(' or ');
+  }
   function _pickOneEvent(ev, choice, keys) {
     if (keys.length > PICK_MAX) {                       // two of them, which two varies (update254)
       keys = keys.slice();
@@ -7166,7 +7200,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(_commander, result.karma);
       if (r) {
         const dir = result.karma > 0 ? 'good' : 'warn';
-        let msg = `${_commander.name}: Ma'at ${r.from} → ${r.to}`;
+        let msg = `${_commander.name}: karma ${r.from} → ${r.to}`;
         if (r.killed) msg += ` — ${r.killed} tablet(s) stopped working`;
         else if (r.wallMoved) msg += ' — the Destiny Tablets wall moved';
         UI.notify(msg, dir);
@@ -7814,7 +7848,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    */
   function _burnFuel(n = 1) {
     if (_playerShip && typeof Tanks !== 'undefined') {     // update191: out of the tank
-      const took = Math.round(Tanks.take(_playerShip, 'he2', n));
+      const took = Math.round(Tanks.take(_playerShip, 'he2', n * Tanks.capMult(_playerShip, 'he2')));   // his INTELLIGENCE saves some (update320)
       _syncFuel();
       return took;
     }
@@ -8701,7 +8735,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _lootReturn = 'base';
     LootScreen.openLoot(shelf, board, {
       title: `DESTINY TABLETS — ${cap.name}`,
-      subtitle: `Ma'at ${Math.round(cap.karma ?? 50)} · wall in column ${wall}`
+      subtitle: `Karma ${Math.round(cap.karma ?? 50)} · wall in column ${wall}`
               + ` · ${wall - 1} good / ${Chips.COLS - wall} evil`
               + ` · ${Chips.cellsFor(cap.level)}/25 cells (level ${cap.level})`,
       leftLabel: 'BASE WAREHOUSE',
@@ -9323,7 +9357,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const r = Commander.shift(_commander, each * rep.rescued);
       if (r) {
         UI.notify(`${rep.rescued} rescued off their hull — `
-                + `${_commander.name}: Ma'at ${r.from} → ${r.to}`, 'good');
+                + `${_commander.name}: karma ${r.from} → ${r.to}`, 'good');
       }
     }
     if (_commander) {
@@ -9346,7 +9380,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (rep.wanted)       bits.push(`${rep.wanted} off the wanted list`);
     if (rep.buried)       bits.push(`${rep.buried} laid to rest`);
     if (rep.buriedUnknown) bits.push(`${rep.buriedUnknown} buried without a name`);
-    if (rep.burialKarma)  bits.push(`+${rep.burialKarma} Ma'at`);
+    if (rep.burialKarma)  bits.push(`+${rep.burialKarma} karma`);
     if (stashedCount)     bits.push(`${stashedCount} crate${stashedCount > 1 ? 's' : ''} back on the shelf`);
     UI.notify(bits.length ? bits.join(' · ') : 'Docked.', 'good');
 
@@ -10154,7 +10188,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           result: { blackMarket: w.id } },
         { label: 'Refuse — you came for him',
           result: { combat: difficulty } },
-        { label: `Accept, then open fire (+${conned} Ma'at)`,
+        { label: `Accept, then open fire (+${conned} karma)`,
           result: { combat: difficulty, ambush: true, karma: conned } },
       ],
     };
@@ -10343,7 +10377,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _settleJobs() {
     const rep = Base.settleJobs?.(_playerShip, _commander) ?? [];
     rep.forEach(r => UI.notify(r.job.story ? `Job failed — ${r.job.client}: ${r.job.why}. No fine; the chapter waits.`      // a chapter's job (update299)
-      : `Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, Ma'at ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
+      : `Job failed — ${r.job.client}: ${r.job.why}. ${r.job.depositPaid != null ? `Deposit ${r.lost} CC lost` : `Fine ${r.fine} CC`}${_commander ? `, karma ${Base.jobKarma ? Base.jobKarma(r.job) : r.job.kind === 'vip' ? Base.VIP_KARMA : Base.JOB_KARMA}` : ''}.`, 'alert'));
     if (rep.length && _commander) Base.saveCommander?.(_commander);
     return rep;
   }
@@ -10633,7 +10667,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const delta = Commander.KARMA?.[mission.karmaPay] ?? 0;
       const r = delta ? Commander.shift(_commander, delta) : null;
       if (r) {
-        UI.notify(`${_commander.name}: Ma'at ${r.from} → ${r.to} — ${mission.label}`,
+        UI.notify(`${_commander.name}: karma ${r.from} → ${r.to} — ${mission.label}`,
                   delta > 0 ? 'good' : 'warn');
         Base.saveCommander?.(_commander);
       }

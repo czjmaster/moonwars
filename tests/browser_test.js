@@ -356,8 +356,8 @@ async function session1(browser) {
     ok(rooms.got === rooms.n, `every module's picture is loaded at boot and fits a room, plain and in every yard's colours (${rooms.got}/${rooms.n})`);
     ok(rooms.hangar, 'the hangar: Terra\'s room in every yard, and the lift\'s platform and three post sections loaded from files (update250)');
 
-    // ENTER BASE — first item of MENU_ITEMS, canvas coordinates from _drawMenu
-    await clickCanvas(page, 640, 360);
+    // ENTER BASE — first item of MENU_ITEMS, canvas coordinates from _drawMenu (the row along the foot since update320)
+    await clickCanvas(page, 412, 628);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._state() && !!BaseScreen._zonesFor('building').length,
       null, { timeout: 5000 }).then(() => true).catch(() => false);
@@ -592,7 +592,7 @@ async function session2(browser) {
        'every missing script is the one that got injected');
 
     // And the repaired page must actually WORK, not merely define things.
-    await clickCanvas(page, 640, 360);
+    await clickCanvas(page, 412, 628);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._zonesFor('building').length, null, { timeout: 5000 })
       .then(() => true).catch(() => false);
@@ -637,7 +637,7 @@ async function session3(browser) {
     });
     ok(stocked > 0, `the shelf has something on it to move (${stocked} stacks)`);
 
-    await clickCanvas(page, 640, 360);                 // ENTER BASE
+    await clickCanvas(page, 412, 628);                 // ENTER BASE
     await page.waitForFunction(() => !!BaseScreen._zonesFor('building').length,
                                null, { timeout: 5000 });
     await clickBaseTab(page, 'SUPPLY');

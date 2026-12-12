@@ -8463,7 +8463,7 @@ section('140. Commander attributes reach his own people and nobody else');
   /* THE FILE READS THE ATTRIBUTES, not a table of its own. */
   ok(/\+4% move/.test(Commander.attrLine(cap, 'leadership')), 'the leadership line says +4% move');
   ok(/\+20 HP/.test(Commander.attrLine(cap, 'endurance')), 'the endurance line says +20 HP');
-  ok(/reads no tablets/.test(Commander.attrLine(cap, 'intelligence')), 'an unread mind reads no tablets');
+  ok(/tablets up to Lv1/.test(Commander.attrLine(cap, 'intelligence')), 'an unread mind still reads level I (update320, jj decision B)');
 
   // The stored max-HP number: re-seated, never healed.
   const crew = [kin, outside];
@@ -9830,8 +9830,8 @@ section('155. A tablet is an item, and the level it works at is the lowest of th
     const mid = capWith([['me', 1, 0, 0], ['was', 1, 4, 0], ['golden_ratio', 1, 1, 0]], { karma: 50 });
     ok(eff(mid, 'me') === 0 && eff(mid, 'was') === 0, 'at karma 50 a Sumerian and an Egyptian tablet are both dark');
     ok(eff(mid, 'golden_ratio') === 1, 'while a neutral one works');
-    ok(/Ma'at too low \(needs 55\+\)/.test(Chips.tablets(mid).find(t => t.key === 'me').why),
-       'and the Book can say why (update288: karma is called Ma\'at)');
+    ok(/Karma too low \(needs 55\+\)/.test(Chips.tablets(mid).find(t => t.key === 'me').why),
+       'and the Book can say why (update320: Ma\'at is called karma again)');
   }
 
   // ── the LOWEST OF THREE: the tablet, INT, karma ──
@@ -9844,8 +9844,8 @@ section('155. A tablet is an item, and the level it works at is the lowest of th
     ok(eff(int4, 'me') === 2, `…and at INT 4 too (${eff(int4, 'me')})`);
     ok(/INT 4/.test(Chips.capNote(int4, Chips.tablets(int4)[0])), 'the note names what caps it');
     const int0 = capWith([['golden_ratio', 1, 0, 0]], { int: 0 });
-    ok(eff(int0, 'golden_ratio') === 0, 'with INT 0 he reads nothing at all');
-    ok(/INTELLIGENCE/.test(Chips.tablets(int0)[0].why), 'and is told so');
+    ok(eff(int0, 'golden_ratio') === 1, 'with INT 0 he still reads level I (update320, jj: „tablet poziomu I czyta każdy kapitan")');
+    ok(!Chips.tablets(int0)[0].why, 'and nothing to explain');
     const low = capWith([['me', 1, 0, 0]], { karma: 100 });
     ok(eff(low, 'me') === 1, 'a level I is a level I, however clever and good he is');
   }
@@ -11010,8 +11010,8 @@ section('165. A karma choice announces which way it goes');
   /* AND IT SAYS THE NUMBER. Colour alone is not enough — it does not
      survive a colourblind player, and it does not say HOW MUCH. */
   const joined = seen.map(o => o.t).join('|');
-  ok(/\+5 MA'AT/.test(joined), 'the good one prints its price (update288: MA\'AT)');
-  ok(/-5 MA'AT/.test(joined), 'and so does the bad one');
+  ok(/\+5 KARMA/.test(joined), 'the good one prints its price (update320: KARMA)');
+  ok(/-5 KARMA/.test(joined), 'and so does the bad one');
   ok(!/0 KARMA/.test(joined), 'while the neutral one prints nothing');
 
   /* THE REAL TABLE GOES THROUGH THE SAME DOOR. */
@@ -11235,7 +11235,7 @@ section('168. The commander has a file, and it opens from two doors');
     ok(/SHIP COMMANDER/.test(seen), 'what he is');
     ok(/Warrant Officer/.test(seen), 'his rank in words, not just a number');
     ok(/LEVEL 9 \/ 25/.test(seen), 'and the number too');
-    ok(/MA'AT/.test(seen) && /20 \/ 100/.test(seen), 'his Ma\'at (update288)');
+    ok(/KARMA/.test(seen) && /20 \/ 100/.test(seen), 'his karma (update320)');
     ok(/Sumerian/.test(seen) && /columns/.test(seen), 'and what the karma buys — the thing it actually does');   // update291: in RichText, the word and its icon
     ok(/SPECIALISATIONS/.test(seen), 'his specialisations');
     ok(/Repair/.test(seen) && /Weapons/.test(seen), 'both of the ones he mastered');
@@ -18026,7 +18026,7 @@ section('242. The black market: three doors, and only one of them is free');
     ok(!!strike, 'and accept-then-shoot');
     ok(strike.result.karma === Commander.KARMA.CON_A_CROOK && strike.result.karma > 0,
        `which EARNS karma since update135 — a crook conned a crook (${strike.result.karma})`);
-    ok(/Ma'at/.test(strike.label), 'and says so on the button itself (update288: Ma\'at)');
+    ok(/karma/i.test(strike.label), 'and says so on the button itself (update320: karma)');
 
     /* A CLEAN COMMANDER IS NEVER OFFERED IT. The reward for a good
        name is not being able to do this. */
@@ -28189,8 +28189,8 @@ section('285. The commander (98, package A): four attributes instead of corporat
     ok(Commander.pointsOwed(c) === 5, 'and costs nothing');
     ok(!('picks' in c), 'a new commander has no picks at all');
 
-    // TABLETS BY INTELLIGENCE: 1-2 → I, 3-5 → II, 6-8 → III, 9+ → IV.
-    const want = [0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
+    // TABLETS BY INTELLIGENCE: 0-2 → I (update320, jj decision B), 3-5 → II, 6-8 → III, 9+ → IV.
+    const want = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4];
     want.forEach((lv, i) => {
       const x = { attrs: { intelligence: i } };
       ok(Commander.tabletCap(x) === lv, `INT ${i} reads tablets up to ${lv} (${Commander.tabletCap(x)})`);
@@ -28635,7 +28635,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
                          ['cone', 1, 1, 1]], { karma: 50 });
     const no = (k, w) => Chips.useRefusal(cap, k, w) || '';
     ok(/not among his Destiny Tablets/.test(no('was', 'combat')), 'a tablet he has not mounted');
-    ok(/dark: Ma'at too low/.test(no('me', 'combat')), 'a dark one says why');
+    ok(/dark: Karma too low/.test(no('me', 'combat')), 'a dark one says why');
     ok(/works by itself/.test(no('re_atum', 'combat')), 'Re-Atum is not used by hand');
     cap.karma = 60;
     /* Since update102 every tablet is wired; the rule for one that is
@@ -28822,7 +28822,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
       ).map(o => o.t).join('|');
     ok(/THE BOOK/.test(seen) && /THE FIGHT IS PAUSED/.test(seen), 'it says what it is, and that the fight waits');
     ok(/KNOWLEDGE \d+\/\d+/.test(seen) && /INT 2 reads up to Lv I/.test(seen), 'with his knowledge and what his INT reads');
-    ok(/Ma'at\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at Ma\'at 60');
+    ok(/Karma\W+too\W+high/.test(seen), 'and a dark Egyptian tablet says why, at karma 60');
     // A tab.
     const tabEgypt = r.tabs.find(t => t.key === 'egypt');
     Input.mouse.x = tabEgypt.x + 3; Input.mouse.y = tabEgypt.y + 3; Input.mouse.leftPressed = true;
@@ -28896,7 +28896,7 @@ section('286. The tablets (99, package B): chips gone, eleven tablets on the boa
     ok(!!dk, 'test setup: the dark Was is on the bar too');
     Input.mouse.x = dk.x + 3; Input.mouse.y = dk.y + 3;
     const tip2 = captureText(ctx, () => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })).map(o => o.t).join('|');
-    ok(/Ma'at too high/.test(tip2) && !/READY/.test(tip2), `a dark one's tip says why, never READY (${tip2.slice(-80)})`);
+    ok(/Karma too high/.test(tip2) && !/READY/.test(tip2), `a dark one's tip says why, never READY (${tip2.slice(-80)})`);
     Input.mouse.x = -50; Input.mouse.y = -50;
     T.enemyShip = null; T.STATE = 'map'; quietly(() => CombatManager.end());
     Commander.setActive(null); T.commander = null;
@@ -32403,12 +32403,13 @@ section('310. The title screen (123): your hull drifting past the Moon, a line u
 
   /* ── THE BUTTONS ──────────────────────────────────────── */
   const r = [0, 1, 2].map(i => T._menuRect(i));
-  ok(r[0].x <= 640 && r[0].x + r[0].w >= 640 && r[0].y <= 360 && r[0].y + r[0].h >= 360, 'ENTER BASE is where it always was (the browser test clicks 640,360)');
-  ok(r[1].y - (r[0].y + r[0].h) >= 24, 'room under ENTER BASE for its line');
-  ok(r[2].y + r[2].h < H * 0.75, 'the three buttons end well above the flyby');
+  /* update320 (jj 12.12: „butony w innym miejscu, aby bardziej centralne były statki"): one row along the foot */
+  ok(r[0].x <= 412 && r[0].x + r[0].w >= 412 && r[0].y <= 628 && r[0].y + r[0].h >= 628, 'ENTER BASE is where the browser test clicks it (412,628 — update320)');
+  ok(r[0].y === r[1].y && r[1].y === r[2].y && r[1].x >= r[0].x + r[0].w + 20 && r[2].x >= r[1].x + r[1].w + 20, 'the three buttons in one row, apart');
+  ok(r[2].y + r[2].h + 24 <= H && r[0].y > H * 0.75, 'along the foot, with room under them for the line');
   const words = captureText(ctx, () => T._drawMenu(ctx));
   const st = words.find(w => /CC .* hull.* in the hangar .* in the barracks/.test(w.t));
-  ok(!!st && st.y > r[0].y + r[0].h && st.y < r[1].y, `under ENTER BASE: what the base holds (${st && st.t})`);
+  ok(!!st && st.y > r[0].y + r[0].h && st.y < H, `under the row: what the base holds (${st && st.t})`);
   ok(words.some(w => w.t === 'NEW GAME'), 'NEW GAME is on the title screen');
 
   /* ── THE LINE UNDER ENTER BASE ────────────────────────── */
@@ -32431,8 +32432,8 @@ section('310. The title screen (123): your hull drifting past the Moon, a line u
   ok(f0.x + f0.b.w * f0.s < 0, 'it comes in from off the left edge');
   ok(f1.x > f0.x, 'and moves right');
   ok(f0.s < 1, `smaller than in a fight (${f0.s})`);
-  const top = f1.y - f1.b.h * f1.s / 2;
-  ok(top > r[2].y + r[2].h, `it flies under the buttons, never across them (${Math.round(top)} vs ${r[2].y + r[2].h})`);
+  const bot = f1.y + f1.b.h * f1.s / 2;
+  ok(bot < r[2].y, `it flies above the buttons, through the middle, never across them (${Math.round(bot)} vs ${r[2].y}) — update320`);
   let drew = 0;
   const realDraw = Ship.prototype.draw;
   Ship.prototype.draw = function () { drew++; };
@@ -32650,7 +32651,7 @@ section('312. The chase on the title screen and the new rank marks (125): the be
   const yw = f.b.w * f.s, fw = f.foe.b.w * f.foe.s, fh = f.foe.b.h * f.foe.s, yh = f.b.h * f.s;
   ok(f.foe.x + fw < f.x && f.x - (f.foe.x + fw) === T._menuChaseCfg().gap, 'on your tail, a set gap behind');
   const r2 = T._menuRect(2);
-  ok(f.foe.y - fh / 2 > r2.y + r2.h && f.y - yh / 2 > r2.y + r2.h, 'both under the buttons');
+  ok(f.foe.y + fh / 2 < r2.y && f.y + yh / 2 < r2.y && f.foe.y - fh / 2 > 170 && f.y - yh / 2 > 170, 'both between the title and the buttons (update320)');
   const f2 = T._menuFlyby(31, you, foe);
   ok(f2.x > f.x && f2.foe.x - f.foe.x === f2.x - f.x, 'and they move together');
   const fStart = T._menuFlyby(0, you, foe);
@@ -43487,7 +43488,7 @@ section('403. The demo review\'s leftovers (216): the full title; texts inside t
   const sb = loadEngine();
   const { DockArt } = sb;
   const g = read('js/game.js'), r = read('js/renderer.js'), bs = read('js/basescreen.js'), ui = read('js/ui.js'), da = read('js/dockart.js');
-  ok(/fillText\('MMHe3:', cx, H\/2 - 196\)/.test(g) && /fillText\('MMHe3:', cx, cy - 212\)/.test(r) && /<title>MMHe3: Moon Wars<\/title>/.test(read('index.html')) && /'MMHe3: MOON WARS'/.test(read('js/gate.js')),
+  ok(/fillText\('MMHe3:', cx, 72\)/.test(g) && /fillText\('MMHe3:', cx, cy - 212\)/.test(r) && /<title>MMHe3: Moon Wars<\/title>/.test(read('index.html')) && /'MMHe3: MOON WARS'/.test(read('js/gate.js')),
      'the full title — "MMHe3: Moon Wars" — on the menu, the title card, the gate and the tab');
   /* HER */
   const P = sb.crewPron;
@@ -44087,8 +44088,8 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 25e6, `the art is light: ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_)/.test(n)), `the manifest names its WebP files: the backdrops and the ports (${man.webp?.length})`);
+  ok(total < 28e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -49643,9 +49644,9 @@ section('474. jj 2.12 13:15 (288): men float in zero-G — drift, bounce off dec
     ok(UI.maatShown() === null, 'then it goes');
   }
   ok(RichText.TERMS.maat?.icon === 'maat' && RichText.spans("Ma'at 40").some(p => p.key === 'maat'), "the word Ma'at has her feather in any text");
-  ok(/MA'AT/.test(read('js/eventview.js')) && !/\$\{km\} KARMA/.test(read('js/eventview.js')), 'a choice says „+5 MA\'AT"');
-  ok(/badge: `\+\$\{d\.karma\} MA'AT`/.test(read('js/rewardview.js')), 'and so does the reward');
-  ok(/head\("MA'AT"\);/.test(read('js/renderer.js')) && /drawMaatBar\(ctx, LX \+ 14, ly - 6, 190, karma/.test(read('js/renderer.js')), 'the commander\'s file: MA\'AT, and the bar');
+  ok(/\$\{km\} KARMA/.test(read('js/eventview.js')), 'a choice says „+5 KARMA" (update320: the word Ma\'at went)');
+  ok(/badge: `\+\$\{d\.karma\} KARMA`/.test(read('js/rewardview.js')), 'and so does the reward');
+  ok(/head\('KARMA'\);/.test(read('js/renderer.js')) && /drawMaatBar\(ctx, LX \+ 14, ly - 6, 190, karma/.test(read('js/renderer.js')), 'the commander\'s file: KARMA, and the bar');
   ok(/MW_BREAK_CHECK: '1'/.test(read('tests/break_check.js')) && /if \(process\.env\.MW_BREAK_CHECK\) return;/.test(read('tests/run_tests.js')),
      'break_check no longer counts a revert „caught" by its own missing anchor (section 430 skipped under it)');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.288), 'version 0.288 or later');
@@ -51289,7 +51290,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === c7, 'PAPYRI AND SEALS: Mei, with a seal (OPEN HAND) — teaching the records again (Act III)');
   ok(c8.giver === 'marcus' && c8.teaches.includes('carrier') && c8.needsCarrier && sb.SHIP_LAYOUTS[c8.carrierGift]?.carrier && Story.teacher('carrier') === c8, '8 FIGHTERS: Marcus, a carrier — Terra\'s Geb');
   ok(c9.giver === 'marcus' && c9.finale && /perfect/i.test(c9.brief), '9 PERFECT READINGS: Marcus, the end of Act I');
-  ok(['SECTORS', 'FUEL', 'WANTED', 'THEIR FIGHTERS'].every(k => c6.hints.some(h => h.startsWith(k + ' —'))) && ['RECORDS', 'THE RECIPE', 'FINISH', 'MA\'AT', 'THE BOARD'].every(k => c7.hints.some(h => h.startsWith(k + ' —')))
+  ok(['SECTORS', 'FUEL', 'WANTED', 'THEIR FIGHTERS'].every(k => c6.hints.some(h => h.startsWith(k + ' —'))) && ['RECORDS', 'THE RECIPE', 'FINISH', 'KARMA', 'THE BOARD'].every(k => c7.hints.some(h => h.startsWith(k + ' —')))
      && ['THE HANGAR', 'THE PILOT', 'THE DROID', 'THE ROBOT'].every(k => c8.hints.some(h => h.startsWith(k + ' —'))), 'what is new in each, by the game\'s own names');
   ok(/FINISH HER!/.test(c7.hints.join(' ')) && /KIT on their card/.test(c7.hints.join(' ')) && /launch console/.test(c8.hints.join(' ')) && /needs no air/.test(c8.hints.join(' ')), 'the words the screens use (FINISH HER!, KIT & SKILLS, the launch console)');
   const words = [c6, c7, c8, c9].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' | ') + Story.finaleEvent().text;
@@ -52797,7 +52798,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     ok(Story.isDone('a3c7') && Story.actDone(3) && Story.actPaid(3) && said.some(m => /^ACT III · COMPLETE — the act pays: 4000 CC/.test(m)), 'closed: ACT III · COMPLETE, paid');
     ok(Save.getScrapBank() >= cc0 + 4000 && shelf.includes('tablet_absolute_zero_2') && shelf.includes('arm_plasma_pistol_gold') && Base.chronicleIds().length === p0 + 1, '4000 CC, Absolute Zero II, a Gold Plasma Pistol — and a page');
     const info = BaseScreen._actEndInfo(C.a3c7, 'Harold', null);
-    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,7 of 7' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'MA\'AT') && /^ACT IV · CHAPTER 1 — THE BOARD, from .+, waits on the DISPATCH board\./.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV next (update316: written — „${info.after}")`);
+    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,7 of 7' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'KARMA') && /^ACT IV · CHAPTER 1 — THE BOARD, from .+, waits on the DISPATCH board\./.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV next (update316: written — „${info.after}")`);
     const texts = [];
     const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)), drawImage: () => {},
       createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
@@ -53063,7 +53064,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     ok(/one slab a level, one unit of power a slab/i.test(H('a4c2')) && /one slab per level, and one unit of power each/.test(sb.SYSTEM_DEFS.carbonite.description), 'a slab a level, a unit a slab — systems.js');
     ok(/in the first sector of a two-sector contract, the second of three/.test(H('a4c3')) && SectorMap.prisonSector(2) === 1 && SectorMap.prisonSector(3) === 2 && SectorMap.secretSector(2) === 2,
        'the block where the map puts it, the warden\'s secret in the next sector — map.js');
-    ok(/\+5 Ma'at/.test(H('a4c4')) && Commander.KARMA.CON_A_CROOK === 5 && /−10 Ma'at/.test(H('a4c5')) && Commander.KARMA.KILL_HELPLESS === -10, 'a crook conned +5, the helpless finished −10 — commander.js');
+    ok(/\+5 karma/.test(H('a4c4')) && Commander.KARMA.CON_A_CROOK === 5 && /−10 karma/.test(H('a4c5')) && Commander.KARMA.KILL_HELPLESS === -10, 'a crook conned +5, the helpless finished −10 — commander.js');
     ok(/two places/.test(H('a4c5')) && /two places/.test(H('a4c6')) && sb.CARGO_ITEMS.body_bag.w * sb.CARGO_ITEMS.body_bag.h === 2, 'a body takes two places in the hold');
   }
   ok(Story.actRewardsLine(4) === '5000 CC · Helium Laser Rifle · Seal: WHITE FLAG', `what Act IV pays: ${Story.actRewardsLine(4)}`);
@@ -53556,8 +53557,8 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     ok(s && e && s.x < bx + cell && e.x > bx + 4 * (cell + gap), 'SUMER under the left column, EGYPT under the right');
     ok(tx.some(o => /^50 \/ 100 · /.test(o.t)), 'and his number, in words, under the middle');
     const piece = (i) => log.filter(c => c.m === 'fillRect' && Math.abs(c.a[0] - (bx + i * (cell + gap))) < 1e-9 && Math.abs(c.a[2] - cell) < 1e-9).map(c => c.fill);
-    ok(piece(0).includes('#5fd8c4') && piece(1).includes('#5fd8c4') && piece(3).includes('#e8a04a') && piece(4).includes('#e8a04a') && piece(2).includes('#4a3324'),
-       'at 50: Sumer\'s colour under the two left columns, the wall\'s hatched piece under the third, Egypt\'s under the right two');
+    ok(piece(0).includes('#4ab0ff') && piece(1).includes('#4ab0ff') && piece(3).includes('#ff5a4a') && piece(4).includes('#ff5a4a') && piece(2).includes('#4a3324'),
+       'at 50: Sumer\'s blue under the two left columns (update320: Sumer blue, Egypt red), the wall\'s hatched piece under the third, Egypt\'s under the right two');
     ok(/drawMaatBoardBar\(ctx, bx, mb \+ 16, CELL, GAP, karma, \{ labels: true \}\);/.test(read('js/renderer.js')) && /Renderer\.drawMaatBoardBar\(ctx, r\.x, r\.y \+ r\.h \+ 20, CELL, GAP, cap\.karma \?\? 50, \{ labels: true \}\);/.test(read('js/lootscreen.js')),
        'drawn under his board in his file and under the board of the kit — one mechanic, seen once');
     const cap = sb.Commander.fromCrew({ id: 'm', name: 'Ines', race: 'terra', skills: {} }); cap.karma = 80;
@@ -53790,7 +53791,146 @@ section('508. update319 (jj 8.12 18:52 — his GPT mock-ups: „tam są fajne ze
     ok(!lampLog('LEAK', 18).includes('quadraticCurveTo'), 'a lamp too narrow keeps its word alone');
   }
 
-  ok(/const GAME_VERSION = '0\.319';/.test(read('js/game.js')), 'version 0.319');
+  ok(/const GAME_VERSION = '0\.3(19|[2-9]\d)';/.test(read('js/game.js')), 'version 0.319 or later');
+})();
+
+section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób według swoich wskazań"): the surrender says what the cards give; every captain reads a level-I tablet; Ma\'at is KARMA (the scale) and KNOWLEDGE (the path); Egypt red, Sumer blue; a tablet lists its rules ✓/✗; the captain\'s road pays the ship (air, He2, heat, power); the title: the Sun, the chase in the middle, the buttons in a row; the Chronicle paintings behind Act I\'s chapters');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Renderer, Ship, Commander, Chips, Tanks, StoryView, LootScreen, RichText } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const rec = () => {
+    const log = [], st = { fillStyle: '', strokeStyle: '', globalCompositeOperation: 'source-over', globalAlpha: 1 };
+    const ctx = new Proxy(st, { get: (t, k) => (k in t) ? t[k] : (...a) => { log.push({ m: k, a, fill: t.fillStyle }); return k === 'measureText' ? { width: String(a[0] ?? '').length * 6 } : { addColorStop() {} }; }, set: (t, k, v) => { t[k] = v; return true; } });
+    return { ctx, log };
+  };
+  const ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset(); sb.Save.load(); T._newGame(); sb.Save.startRun(); });
+
+  /* ── 1. THE SURRENDER SAYS WHAT THE CARDS GIVE (jj: „open hand mówi, że daje załoganta, a w nagrodzie jest H2 albo złoto") ── */
+  {
+    const res = { scrap: 120, fuel: 2, air: 50, crew: 1 };
+    const keys = T._offerCards(res);
+    ok(keys.length === 2 && keys[0] === 'crew', `two cards at most, the man first (${keys.join()})`);
+    ok(Object.keys(res).filter(k => res[k] != null).every(k => keys.includes(k)), 'and what is not offered is gone from the result');
+    const words = T._offerWords(res, keys, null);
+    ok(/one of their crew/.test(words) && keys.every(k => k === 'crew' || (k === 'scrap' ? /120 CC/ : k === 'fuel' ? /L of He2/ : /L of air/).test(words)),
+       `the words name exactly those cards („${words}")`);
+    const g = read('js/game.js');
+    ok(/They offer \$\{_offerWords\(offers\[0\], keys, gun\?\.label\)\}/.test(g) && /\$\{_offerWords\(result, keys, gun\?\.label\)\}/.test(g),
+       'the plea and the struck colours both say the cards, chosen when the offer is made');
+  }
+
+  /* ── 2. EVERY CAPTAIN READS A LEVEL-I TABLET (jj decision B) ── */
+  ok(Commander.tabletCap({ attrs: { intelligence: 0 } }) === 1 && Commander.tabletCap({ attrs: { intelligence: 3 } }) === 2, 'INT 0 reads level I, INT 3 level II');
+
+  /* ── 3. KARMA AND KNOWLEDGE (jj: „słowo Maat słabe, nie kojarzy się") ── */
+  {
+    ok(Commander.TREE_PATHS.find(p => p.key === 'maat').label === 'KNOWLEDGE', 'the fourth path is KNOWLEDGE (its key stays maat — the saves keep it)');
+    ok(/ctx\.fillText\('KARMA', B\.x \+ 24, B\.y \+ 16\);/.test(read('js/ui.js')), 'the scale that comes up when it moves says KARMA');
+    ok(RichText.spans('Karma 40').some(p => p.key === 'maat') && RichText.spans('KARMA').some(p => p.key === 'maat'), 'and the word karma has the scale\'s colour and feather in any text');
+    const bad = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).filter(f => /fillText\([^)\n]*MA'AT|fillText\([^)\n]*Ma'at|label: "MA'AT"|`[^`\n]*Ma'at \$\{/.test(read('js/' + f)));
+    ok(bad.length === 0, `no screen word Ma'at left (${bad.join(', ')})`);
+    ok(!/przesunie/.test(read('js/renderer.js')), 'and the wall\'s warning on a moral button in English (it was in Polish)');
+  }
+
+  /* ── 4. EGYPT RED, SUMER BLUE (jj: „tak będzie bardziej wiadomo: zło i dobro") ── */
+  ok(sb.TABLET_FAMILIES.egypt.col === '#ff5a4a' && sb.TABLET_FAMILIES.sumer.col === '#4ab0ff'
+     && sb.RECORD_KINDS.fatality.col === '#ff5a4a' && sb.RECORD_KINDS.mercy.col === '#4ab0ff', 'tablets and records: Egypt red, Sumer blue');
+  ok(/\[0,14,'#a8262e'\],\[14,34,'#d84a3a'\]/.test(read('js/renderer.js').replace(/\s/g, '')) && /\[65,85,'#2a78c8'\],\[85,100,'#4ab0ff'\]/.test(read('js/renderer.js').replace(/\s/g, '')),
+     'and the karma bar: red at the Egypt end, blue at the Sumer end');
+
+  /* ── 5. THE TABLET SAYS ITS RULES (jj: „powinny być info na nim, jakie zasady spełnia i dlaczego nie będzie działał") ── */
+  {
+    const me2 = { chipKey: 'me', chipLevel: 2, chipFamily: 'sumer' };
+    const dull = { attrs: { intelligence: 0 }, karma: 50, level: 1 };
+    const r0 = Chips.rulesFor(dull, me2);
+    ok(r0.map(r => r.key).join() === 'wall,int,karma', 'three rules: the side of the wall, INTELLIGENCE, karma');
+    ok(r0[0].ok && /light \(Sumer\) side/.test(r0[0].text), `the side it goes on (${r0[0].text})`);
+    ok(r0[1].ok && r0[1].part && /reads only Lv I \(Lv II needs INT 3\)/.test(r0[1].text), `INT 0 reads it only at I, and says what II wants (${r0[1].text})`);
+    ok(!r0[2].ok && /karma 50: dark — needs 55\+/.test(r0[2].text), `karma 50: dark, and the number it needs (${r0[2].text})`);
+    const good = { attrs: { intelligence: 3 }, karma: 75, level: 5 };
+    ok(Chips.rulesFor(good, me2).every(r => r.ok && !r.part), 'INT 3 and karma 75: every rule met');
+    const neu = Chips.rulesFor(dull, { chipKey: 'golden_ratio', chipLevel: 1, chipFamily: 'neutral' });
+    ok(neu[2].ok && /neutral/.test(neu[2].text) && /either side/.test(neu[0].text), 'a neutral tablet: anywhere, no karma rule');
+    const rich = Chips.rulesRich(dull, me2);
+    ok(rich[0].startsWith('[+]✓') && rich[1].startsWith('[!]~') && rich[2].startsWith('[-]✗'), 'ticked green, half amber, crossed red');
+    Commander.setActive(Commander.migrate({ id: 't509', name: 'Tess', race: 'terra', level: 1, xp: 0, karma: 50, specialties: [], attrs: { leadership: 0, intelligence: 0, endurance: 0, knowledge: 0 }, tree: [], chips: [] }));
+    const spec = LootScreen.tipSpec({ def: { kind: 'tablet', chipKey: 'me', chipLevel: 2, chipFamily: 'sumer', desc: '' }, label: 'Me', w: 2, h: 1 });
+    ok(spec.stats.some(s => s[0] === 'rules') && spec.stats.filter(s => /^\[[-+!]\]/.test(s[1])).length === 3, 'the item\'s tip carries the three rules, for the captain in the chair');
+    Commander.setActive(null);
+  }
+
+  /* ── 6. THE ROAD PAYS THE SHIP (jj: „dodatkowa energia, mniejsze grzanie się reaktora, mniejsze zużycie tlenu i H2") ── */
+  {
+    const cap = Commander.migrate({ id: 't509b', name: 'Rhea', race: 'terra', level: 25, xp: 0, karma: 50, specialties: [], attrs: { leadership: 10, intelligence: 3, endurance: 10, knowledge: 3 }, tree: [], chips: [] });
+    const b = Commander.shipBonus(cap);
+    ok(b.air === 0.2 && b.he2 === 0.1 && b.heat === 0.3 && b.power === 1, `steps at 3 and 10: −20% air, −10% He2, −30% heat, +1 power (${JSON.stringify(b)})`);
+    ok(Commander.SHIP_STEPS.knowledge[1].power === 2 && Commander.shipBonus({ attrs: {} }).power === 0, 'KNOWLEDGE 10 is +2, nothing without points');
+    ok(/SHIP −10% He2 burnt · next −20% He2 burnt at 10/.test(Commander.shipLine(cap, 'intelligence')), `in words, with the next step (${Commander.shipLine(cap, 'intelligence')})`);
+    const P = new Ship('scout', true, 80, 120); quiet(() => P._allocateDefaultPower());
+    const E = new Ship('scout', false, 900, 120);
+    P.crew = [{}, {}, {}];
+    Commander.setActive(null);
+    const air0 = Tanks.jumpAir(P), burn0 = Tanks.burnRate(P), pow0 = P.reactor.totalPower;
+    Object.defineProperty(P, 'reactorLoad', { value: 1, configurable: true });
+    const heat0 = P._loadHeatRate();
+    Commander.setActive(cap);
+    ok(Math.abs(Tanks.jumpAir(P) - air0 * 0.8) < 1e-9 && air0 > 0, `a jump costs 20% less air (${air0} → ${Tanks.jumpAir(P)})`);
+    ok(burn0 > 0 && Math.abs(Tanks.burnRate(P) - burn0 * 0.9) < 1e-9, 'the drive burns 10% less He2');
+    ok(heat0 > 0 && Math.abs(P._loadHeatRate() - heat0 * 0.7) < 1e-9, `the core heats 30% slower under load (${heat0.toFixed(3)} → ${P._loadHeatRate().toFixed(3)})`);
+    ok(P.reactor.totalPower === pow0 + 1 && P.reactor.ratedPower >= 1, `one more unit of power (${pow0} → ${P.reactor.totalPower})`);
+    ok(Commander.shipBonusFor(E).power === 0 && E.reactor.captainPower === 0, 'their ship gets nothing from our captain');
+    const sys = P.reactor.sys, keep = sys.damagedLevels;
+    sys.damagedLevels = sys.level;
+    ok(P.reactor.captainPower === 0, 'a wrecked core is not rescued by what he knows');
+    sys.damagedLevels = keep;
+    ok(/Tanks\.take\(_playerShip, 'he2', n \* Tanks\.capMult\(_playerShip, 'he2'\)\)/.test(read('js/game.js')), 'and a jump\'s He2 is cut the same way');
+    const tx = captureText(ctx, () => quiet(() => sb.CaptainTree.draw(ctx, cap, 0, null))).map(o => o.t);
+    ok(tx.some(t => /^SHIP −20% air used/.test(t)) && tx.some(t => /^SHIP −30% reactor heat/.test(t)), 'the tree window says what each path gives the ship');
+    Commander.setActive(null);
+  }
+
+  /* ── 7. THE TITLE: THE SUN, THE CHASE IN THE MIDDLE, THE BUTTONS IN A ROW ── */
+  {
+    const g = read('js/game.js'), R = read('js/renderer.js');
+    ok(/if \(Renderer\.drawMenuSky\) Renderer\.drawMenuSky\(Date\.now\(\) \/ 1000\);/.test(g) && /drawBackground\(t \* 8, \{ noMoon: true \}\)/.test(R) && /if \(moon && !opts\.noMoon\)/.test(R),
+       'the title draws its own sky, without the Moon');
+    const s = rec(); Renderer.drawSun(s.ctx, 100, 100, 50, 3);
+    ok(s.log.filter(c => c.m === 'arc').length >= 2 && s.log.filter(c => c.m === 'lineTo').length >= 14 * 2, 'the Sun: a corona, a disc, fourteen rays');
+    const H = Renderer.getHeight(), W = Renderer.getWidth();
+    ok(Renderer.SUN.fx > 0.7 && Renderer.SUN.fy < 0.3, 'up on the right, where the Moon was');
+    const r = [0, 1, 2].map(i => T._menuRect(i)), you = T._menuShipFor(), f = T._menuFlyby(30, you, T._menuFoeShip());
+    ok(Math.abs(f.y - H * 0.56) < 6 && f.s === 0.72, `the chase through the middle (y ${Math.round(f.y)} of ${H}), a little bigger`);
+    ok(r[0].x + r[2].x + r[2].w === W, 'the row centred');
+  }
+
+  /* ── 8. THE CHRONICLE PAINTINGS (jj 12.12 — Chronicle v35, accepted) ── */
+  {
+    const man = JSON.parse(read('art/manifest.json'));
+    const ids = StoryView.CHAPTER_ART;
+    ok(ids.length === 10 && ids.every(id => man.sprites.includes(`chron_${id}`) && man.webp.includes(`chron_${id}`) && fs.existsSync(path.join(ROOT, 'art', `chron_${id}.webp`))),
+       'ten paintings for Act I, in the manifest and on disk, as WebP');
+    ok(ids.every(id => new RegExp(`id: '${id}'`).test(read('js/story.js'))), 'each a chapter that exists');
+    ok(man.version === 'update320', 'the manifest\'s version moved on, so the pictures are fetched afresh');
+    const orig = sb.Assets.get;
+    const fake = { width: 1280, height: 720 };
+    sb.Assets.get = (n) => (/^chron_/.test(n) ? fake : orig(n));
+    try {
+      ok(StoryView.chapterArt({ id: 'ch3' }) === fake && StoryView.chapterArt({ id: 'a2c1' }) === null, 'a painted chapter has its picture, an unpainted one none');
+      const ch = { id: 'ch3', n: 3, title: 'FIRE AND AIR', done: 'Good.' };
+      const d = rec(), out = StoryView.drawDone(d.ctx, { ch, who: 'Marcus' }, 2, 1280, 720);
+      ok(d.log.some(c => c.m === 'drawImage' && c.a[0] === fake) && out.panel.y === 720 - out.panel.h - 28, 'done: the painting behind, the panel down at the foot');
+      const o = rec(); StoryView.drawOpening(o.ctx, ch, 1.5, 1280, 720, 'Marcus', 'engineer');
+      ok(o.log.some(c => c.m === 'drawImage' && c.a[0] === fake), 'and behind the chapter\'s title card');
+      const n = rec(), out2 = StoryView.drawDone(n.ctx, { ch: { ...ch, id: 'a2c1' }, who: 'Harold' }, 2, 1280, 720);
+      ok(!n.log.some(c => c.m === 'drawImage' && c.a[0] === fake) && out2.panel.y === Math.round(360 - out2.panel.h / 2), 'without one, the panel in the middle as before');
+    } finally { sb.Assets.get = orig; }
+  }
+  ok(/const GAME_VERSION = '0\.3(2\d|[3-9]\d)';/.test(read('js/game.js')), 'version 0.320 or later');
 })();
 
 section('27. Engine boots and runs a frame');
