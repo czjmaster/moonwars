@@ -466,7 +466,7 @@ const Story = (() => {
       return { ...(rec ? { rec } : {}), name: giverName(who.giver), role: g?.role ?? '' };
     }
     if (who.crew) return null;                       // our own people say it: the report, no face across
-    const seed = (typeof CrewArt !== 'undefined' && CrewArt.strHash) ? CrewArt.strHash(`story|${who.name}|${who.role}`) : 7;
+    const seed = (typeof CrewArt !== 'undefined' && CrewArt.strHash) ? CrewArt.strHash(`story|${who.name}`) : 7;   // by name only: the same face when they come back (update323)
     return { name: who.name, role: who.role, race: who.race ?? null, seed, ...(who.hostile ? { hostile: true } : {}) };
   }
   /** One answer as an event choice: its key, its price, what it pays. */
@@ -475,28 +475,41 @@ const Story = (() => {
     if (c.fuel) result.fuel = c.fuel;
     if (c.scrap) result.scrap = c.scrap;
     if (c.combat) result.combat = c.combat;
+    if (c.crew) result.crew = 1;                     // somebody comes aboard (update323)
     const pay = { ...(c.pay ?? {}) };
-    if (extra) Object.entries(extra).forEach(([k, v]) => { pay[k] = k === 'cargo' ? [...(pay.cargo ?? []), ...v] : (pay[k] ?? 0) + v; });
+    if (extra) Object.entries(extra).forEach(([k, v]) => { pay[k] = k === 'cargo' ? [...(pay.cargo ?? []), ...v] : typeof v === 'number' ? (pay[k] ?? 0) + v : v; });
     if (Object.keys(pay).length) result.storyPay = pay;
     if (c.said) result.storySaid = c.said;
     return { label: c.label, result };
+  }
+  /* WHAT THEY REMEMBER (update323): an `after` key `ch1.beat=okon` is an answer of another chapter; a bare key, this
+     chapter's own call on the way. Every one that holds: its line said, its pay added to every answer. */
+  function _remembered(after, ownBeat = null) {
+    const lines = [], pay = {};
+    Object.entries(after ?? {}).forEach(([k, v]) => {
+      const m = /^(\w+)\.(beat|goal)=(\w+)$/.exec(k);
+      if (!(m ? picks(m[1])[m[2]] === m[3] : (ownBeat != null && k === ownBeat))) return;
+      if (v.line) lines.push(v.line);
+      Object.entries(v.pay ?? {}).forEach(([pk, pv]) => { pay[pk] = pk === 'cargo' ? [...(pay.cargo ?? []), ...pv] : (pay[pk] ?? 0) + pv; });
+    });
+    return { lines, pay: Object.keys(pay).length ? pay : null };
   }
   /** The call on the way. */
   function beatEvent(ch) {
     const b = ch?.beat;
     if (!b) return null;
-    return { id: `story_beat_${ch.id}`, title: b.title, story: true, speaker: speakerOf(b.who), text: b.text,
-             choices: b.choices.map(c => _choice(c, 'beat')) };
+    const r = _remembered(b.after);
+    return { id: `story_beat_${ch.id}`, title: b.title, story: true, speaker: speakerOf(b.who), text: [b.text, ...r.lines].join(' '),
+             choices: b.choices.map(c => _choice(c, 'beat', r.pay)) };
   }
   /** The arrival: the keeper of the place, what he remembers of the way, the answer. */
   function arrivalEvent(ch) {
     const g = ch?.goal;
     if (!g) return null;
-    const was = picks(ch.id).beat;
-    const after = was ? g.after?.[was] : null;
+    const r = _remembered(g.after, picks(ch.id).beat ?? null);
     return { id: `story_goal_${ch.id}`, title: g.title ?? g.place.split(' ').map(w => w[0] + w.slice(1).toLowerCase()).join(' '), story: true,
-             speaker: speakerOf(g.who), text: after?.line ? `${g.text} ${after.line}` : g.text,
-             choices: g.choices.map(c => _choice(c, 'goal', after?.pay ?? null)) };
+             speaker: speakerOf(g.who), text: [g.text, ...r.lines].join(' '),
+             choices: g.choices.map(c => _choice(c, 'goal', r.pay)) };
   }
   /** The chapter's closing words, with what came of the answers. */
   function doneText(ch) {
@@ -986,6 +999,365 @@ const Story = (() => {
   ];
   /** Every chapter written, in the order they are flown. */
   const ALL = ACTS.flatMap(a => a.chapters);
+
+  /* ══ ACTS II–IV AS MISSIONS TOO, AND THE PEOPLE COME BACK (update323, jj 12.12 23:26: „na razie róbmy następne") ══
+   * The same three things as Act I's (STAGES above). The moon's people met in Act I turn up again where their house
+   * has business, and remember what you did: an `after` key `ch1.beat=okon` reads Act I's answers (`picks`), a bare
+   * key the chapter's own call on the way. A long contract's place is in its first sector (`sector: 1`) — the boss
+   * sits at the end of the last; THE SERPENT's in the second. */
+  const STAGES_LATER = {
+    /* ── ACT II — THE CREW ── */
+    a2c1: {
+      beat: { title: 'A Stowaway', who: { name: 'Tobi Sarn', role: 'kitchen hand · Aquarius · stowaway', race: 'aquarius' },
+        text: 'Your loader finds him behind the ration crates: a kitchen boy off an Aquarius barge, sixteen at most, who '
+            + 'climbed in at the dock because he wanted to see the sky once. He says he can cook. He says he can learn anything else.',
+        choices: [
+          { key: 'kept', label: 'Let him stay — sign him on', crew: true },
+          { key: 'sent', label: 'Put him off at the next port' },
+        ] },
+      goal: { place: 'MINERS\' HALL HADLEY', who: { name: 'Nell Kirov', role: 'hiring boss · Hadley · Terra', race: 'terra' },
+        text: 'Hadley hall. Harold said you are building a crew. Every hand worth signing came through a hall like this once. '
+            + 'Buy my people a round and they will tell every bar on the lane your ship is a good berth. Or take my list — '
+            + 'names, houses, who drinks.',
+        after: { kept: { line: 'And you signed on a stowaway kitchen boy? Ha. That one will be talked about in every hall by morning.', pay: { scrap: 20 } } },
+        choices: [
+          { key: 'round', label: 'Buy the hall a round (20 CC)', pay: { scrap: -20 }, said: 'The hall drinks to your ship. Somebody writes her name on the board by the door.' },
+          { key: 'list', label: 'Take her list of good hands', pay: { cargo: [['data_core', 1]] } },
+        ] },
+      doneBy: { round: 'Hadley drank to your ship. The bars will know her name.', list: 'Nell Kirov\'s list is in your hold — read it before the next bar.',
+                kept: 'And a kitchen boy who stowed away is crew now. Feed him.', sent: 'And the stowaway went back to his barge.' },
+    },
+    a2c2: {
+      goal: { place: 'OKON\'S CLAIM', who: { name: 'Pell Okon', role: 'prospector · Terra', race: 'terra' },
+        text: 'Okon\'s claim. Marcus sent you a kid who knows nothing? Good — that is the only kind worth teaching. Leave the '
+            + 'kid with me for an hour at the drill and they will come back knowing which end bites. Or take a sack of my ore and go.',
+        after: { 'ch1.beat=okon': { line: 'And I have not forgotten who gave me a cell when the sun was coming over the ridge. Take this too.', pay: { tankFuel: 2 } } },
+        choices: [
+          { key: 'drill', label: 'Let the kid work the drill for an hour', pay: { hull: 3 }, said: 'The kid comes back grey with dust and grinning. Okon\'s crew patched your plating while they waited.' },
+          { key: 'ore', label: 'Take a sack of his ore', pay: { cargo: [['he3_ore', 3]] } },
+        ] },
+      doneBy: { drill: 'Pell Okon taught the kid which end bites. So did the drill.', ore: 'Okon\'s ore is good ore. He says hello.' },
+    },
+    a2c3: {
+      beat: { title: 'Four Houses Arguing', who: { name: 'Dess Halloran', role: 'trader · no house', race: 'pegasus' },
+        text: 'A trader on the open band, laughing: a Terra hauler and an Aquarius tanker are shouting at each other over who '
+            + 'has the right of way, and a Phoenix cutter is on her way to settle it the Phoenix way. Want to see four houses '
+            + 'in one lane? Tune in. Or pay me ten CC and I will tell you which lane is quiet.',
+        choices: [
+          { key: 'listened', label: 'Listen in on the quarrel', said: 'Terra wants the lane, Aquarius has the water, Pegasus owns the relay, and Phoenix fines everybody. Your crew argues about it all the way out.' },
+          { key: 'quiet', label: 'Pay 10 CC for the quiet lane', scrap: -10, pay: { tankFuel: 1 }, said: 'The quiet lane is shorter, too.' },
+        ] },
+      goal: { place: 'TRADE CROSS MERIDIAN', who: { name: 'Odile Vance', role: 'cross warden · Meridian · Pegasus', race: 'pegasus' },
+        text: 'Meridian, where four lanes cross and four houses pretend to get along. Three houses on one ship? I want to see '
+            + 'that. Let your people work my docks an hour — each one to what their house does best — and I pay by the hour. '
+            + 'Or take the warden\'s fee and fly.',
+        choices: [
+          { key: 'docks', label: 'Let your three houses work the docks', pay: { scrap: 60 }, said: 'The Terra hand lifts, the Aquarius one cooks for the dockers, the Pegasus one fixes the relay. Odile pays for all three.' },
+          { key: 'fee', label: 'Take the fee and fly', pay: { scrap: 35 } },
+        ] },
+      doneBy: { docks: 'At Meridian your three houses worked as one. Odile Vance said she had never seen it.', fee: 'Meridian paid its fee.',
+                listened: 'And your crew is still arguing about who had the right of way.' },
+    },
+    a2c4: {
+      goal: { place: 'WATCH POST ARGUS', who: { name: 'Ilka Brandt', role: 'commander · Argus · Phoenix', race: 'phoenix' },
+        text: 'Argus again. You carry Phoenix steel now — I signed that licence myself. Show me your people can hold it: '
+            + 'an hour on my range, and I give you what they shoot well with. Or take the range fee back and go.',
+        after: { 'ch5.beat=defied': { line: 'The courier who told the Syndicate no on an open channel. My people still talk about it.', pay: { scrap: 30 } },
+                 'ch5.beat=paid': { line: 'And no Syndicate money this time, I hope.' } },
+        choices: [
+          { key: 'range', label: 'An hour on the Phoenix range', pay: { cargo: [['medkit', 1]] }, said: 'Brandt: “They shoot straight. Take a medkit — for the ones who do not.”' },
+          { key: 'refund', label: 'Take the range fee back', pay: { scrap: 40 } },
+        ] },
+      doneBy: { range: 'Brandt saw your people on her range. Phoenix approves — for now.', refund: 'Argus paid you back the range fee. Brandt did not say goodbye.' },
+    },
+    a2c5: {
+      beat: { title: 'Hungry Miners', who: { name: 'Gil Toma', role: 'crawler crew · Terra', race: 'terra' },
+        text: 'Crawler Nine, Terra. We have been out here eleven days on a six-day job and the last ration went yesterday. '
+            + 'Anything you can spare, courier. We will pay in what we dug — it is all we have.',
+        choices: [
+          { key: 'fed', label: 'Pass them a crate of food', pay: { cargo: [['he3_ore', 2]] }, said: 'They send back two sacks of ore and a cheer you can hear through the hull.' },
+          { key: 'passed', label: 'Nothing to spare — fly on' },
+        ] },
+      goal: { place: 'SEED BARGE LOTUS', who: { name: 'Ruth Abara', role: 'captain · Lotus · Aquarius', race: 'aquarius' },
+        text: 'Lotus again. Mei says somebody of yours is hurt. My medic owes Mei a favour: she will restock your kit and look '
+            + 'over whatever dressings your people put on. Or take a crate of bread for the road.',
+        after: { 'ch2.goal=lent': { line: 'And your little cat cleaned my vault three. The kitchen has not forgotten.', pay: { cargo: [['field_meal', 2]] } },
+                 fed: { line: 'And you fed Crawler Nine on the way? Gil Toma is my cousin\'s boy. Aquarius looks after its own — and those who do.', pay: { scrap: 30 } } },
+        choices: [
+          { key: 'broth', label: 'Let her medic restock your kit', pay: { hull: 2, cargo: [['medkit', 1]] }, said: 'Ruth\'s medic restocks your kit and checks the dressings your people put on. “Good work,” she says. “Whoever did that.”' },
+          { key: 'bread', label: 'Take the bread for the road', pay: { cargo: [['ration_pack', 4]] } },
+        ] },
+      doneBy: { broth: 'Ruth Abara\'s medic restocked your kit and said your people did good work.', bread: 'The Lotus gave you bread for the road.',
+                fed: 'And Crawler Nine ate because you stopped.', passed: 'And Crawler Nine went hungry. Somebody else fed them, I hope.' },
+    },
+    a2c6: {
+      beat: { title: 'Kestrel Calling', who: { name: 'Ines Varga', role: 'relay keeper · Kestrel · Pegasus', race: 'pegasus' },
+        text: 'Kestrel Relay. Somebody is asking the far relays about your passenger — where she sits, which port. No name. '
+            + 'I can scramble your transponder for the rest of the run. It costs me a favour, and you a little air for the '
+            + 'extra cooling.',
+        after: { 'ch1.goal=dish': { line: 'You helped me hang that dish. I owe you more than a scramble.' } },
+        choices: [
+          { key: 'scrambled', label: 'Scramble the transponder', said: 'Your ship goes quiet on every relay this side of the ridge.' },
+          { key: 'open', label: 'Keep it open — nothing to hide' },
+        ] },
+      goal: { place: 'SURVEY POST ALBEDO', who: { name: 'Dr. Ansel Pike', role: 'post director · Albedo · Council', race: 'pegasus' },
+        text: 'Albedo, Council survey post. Our surveyor is aboard? Alive? Thank you. She says you did not ask her a single '
+            + 'question. The Council notices that. Name a price for your silence — or take the Council\'s thanks.',
+        after: { scrambled: { line: 'And somebody scrambled your transponder halfway here. Whoever did it — the Council thanks them too.', pay: { scrap: 30 } } },
+        choices: [
+          { key: 'thanks', label: 'Take the Council\'s thanks', pay: { cargo: [['survey_probe', 1]] } },
+          { key: 'price', label: 'Name a price', pay: { scrap: 70 }, said: 'Pike pays without blinking. He writes something down after.' },
+        ] },
+      doneBy: { thanks: 'The Council thanked you. That is worth more than it sounds.', price: 'The Council paid your price. It also wrote your name down.',
+                scrambled: 'And Ines Varga hid you from whoever was asking.' },
+    },
+    a2c7: {
+      beat: { title: 'The Bellows Again', who: { name: 'Juno Reyes', role: 'air tug Bellows · Pegasus', race: 'pegasus' },
+        text: 'Bellows. Courier — you are flying with an old hand this time? Then you know what I am going to say: top the tank '
+            + 'up before you need it. Twenty CC, two hundred litres.',
+        after: { 'ch3.beat=bought': { line: 'You listened last time. There is a little extra in your tank already, whatever you decide.', pay: { tankAir: 50 } } },
+        choices: [
+          { key: 'bought', label: 'Pay 20 CC — fill the tank', scrap: -20, pay: { tankAir: 200 } },
+          { key: 'declined', label: 'Your old hand says we are fine' },
+        ] },
+      goal: { place: 'VETERANS\' DOCK RIDGEBACK', who: { name: 'Sergeant Oda Fenn', role: 'harbour master · Ridgeback · retired Phoenix', race: 'phoenix' },
+        text: 'Ridgeback, where old hands drink. You brought a Corporal? Let them tell my people how you fly — and let your '
+            + 'young ones listen to mine. Or take a crate of what old hands carry and go.',
+        choices: [
+          { key: 'stories', label: 'An evening of old hands\' stories', pay: { scrap: 30 }, said: 'Your young ones listen till the lights go down. Fenn\'s people pay the tab.' },
+          { key: 'crate', label: 'Take the old hands\' crate', pay: { cargo: [['medkit', 1], ['plating', 1]] } },
+        ] },
+      doneBy: { stories: 'Ridgeback\'s old hands talked till morning. Your young ones listened.', crate: 'Fenn\'s crate: a medkit and a sheet of plating. Old hands carry both.' },
+    },
+    a2c8: {
+      goal: { place: 'THE LANTERN BUOY', who: { name: 'Brother Ilan', role: 'keeper of the buoy · no house', race: 'aquarius' },
+        text: 'The Lantern Buoy. Haulers stop here to light one for the ones they lost. If somebody of yours did not come '
+            + 'home, light one — it costs nothing but the stopping. Or leave a gift for the buoy\'s keeping and fly on.',
+        choices: [
+          { key: 'lantern', label: 'Light a lantern', said: 'A small light goes up on the buoy, among hundreds. Nobody aboard says anything for a while.' },
+          { key: 'gift', label: 'Leave 20 CC for the buoy', pay: { scrap: -20 }, said: 'Brother Ilan writes your ship\'s name in the book of the buoy.' },
+        ] },
+      doneBy: { lantern: 'You lit a lantern at the buoy. Harold will light another on the hill.', gift: 'Your ship\'s name is in the book of the Lantern Buoy.' },
+    },
+    a2c9: {
+      beat: { title: 'Rakh\'s Toll', who: { name: 'a toll cutter', role: 'Rakh\'s colours', race: 'terra', hostile: true },
+        text: 'This lane is Rakh\'s again, courier. Thirty CC toll, or we take it off your hull.',
+        choices: [
+          { key: 'paid', label: 'Pay the 30 CC', scrap: -30 },
+          { key: 'fought', label: 'Take it off their hull instead', combat: 'normal' },
+        ] },
+      goal: { place: 'OUTPOST LAST LIGHT', sector: 1, who: { name: 'Kade Moreno', role: 'deputy · Last Light · the yard', race: 'terra' },
+        text: 'Last Light. You again — the yard said you would be back. Rakh\'s people are on the lane again, the way they '
+            + 'always come back. Fill your cells here, or take my new charts.',
+        after: { 'ch6.beat=escort': { line: 'Mara Quill sends her love. Her convoy runs every week now.', pay: { scrap: 30 } },
+                 fought: { line: 'And you took a toll cutter apart on the way in. The outpost cheered.', pay: { tankFuel: 1 } } },
+        choices: [
+          { key: 'fuel', label: 'Fill the cells', pay: { tankFuel: 3 } },
+          { key: 'charts', label: 'Take the new charts', pay: { cargo: [['survey_probe', 1]] } },
+        ] },
+      doneBy: { fuel: 'Last Light filled your cells again.', charts: 'You flew the second sector on Moreno\'s charts.', fought: 'And Rakh\'s toll cutter will not ask anybody for a toll again.', paid: 'And Rakh\'s men took your thirty CC.' },
+    },
+    /* ── ACT III — THE CAPTAIN ── */
+    a3c1: {
+      goal: { place: 'AIR STATION ZEPHYR', who: { name: 'Teodor Lind', role: 'station chief · Zephyr · Pegasus', race: 'pegasus' },
+        text: 'Zephyr. So there is somebody in your chair now. A Pegasus station chief learns to tell a captain by the first '
+            + 'order out of their mouth. Let your captain dock her by hand, and I will know. Or take the station\'s welcome and go.',
+        after: { 'ch3.goal=patched': { line: 'You let my people patch you once. The rule still stands.', pay: { hull: 3 } } },
+        choices: [
+          { key: 'hand', label: 'Let the captain dock her by hand', pay: { tankAir: 200 }, said: 'Lind: “Smooth. That one will do.” He tops up your tank himself.' },
+          { key: 'welcome', label: 'Take the welcome and go', pay: { scrap: 30 } },
+        ] },
+      doneBy: { hand: 'Teodor Lind watched your captain dock by hand. He says that one will do.', welcome: 'Zephyr welcomed your captain.' },
+    },
+    a3c2: {
+      goal: { place: 'DEEPCUT MINE HEAD', who: { name: 'Bram Kessler', role: 'foreman · Deepcut · Terra', race: 'terra' },
+        text: 'Deepcut. A captain with a new point spent? Terra likes a captain who knows where they are going. Come down the '
+            + 'shaft and see how a pit is run — or take the shift\'s pay for the lift.',
+        after: { 'ch8.goal=report': { line: 'Your carrier report is still pinned up in the canteen.', pay: { scrap: 20 } } },
+        choices: [
+          { key: 'shaft', label: 'Go down the shaft', pay: { cargo: [['he3_ore', 3]] }, said: 'Kessler gives your captain a hard hat and three sacks to carry up.' },
+          { key: 'pay', label: 'Take the shift\'s pay', pay: { scrap: 40 } },
+        ] },
+      doneBy: { shaft: 'Your captain went down the Deepcut shaft and came up with ore.', pay: 'Deepcut paid the lift.' },
+    },
+    a3c3: {
+      beat: { title: 'An Order Too Many', who: { name: 'Lt. Corwin Ash', role: 'Phoenix cutter Brand', race: 'phoenix' },
+        text: 'Phoenix cutter Brand. Your captain is the one with the special order everybody talks about? Prove it: a '
+            + 'practice run against my cutter, live fire, low charge. Or decline, and I log you as a rumour.',
+        choices: [
+          { key: 'sparred', label: 'Spar with the cutter', combat: 'normal' },
+          { key: 'declined', label: 'Decline — save it for the real thing' },
+        ] },
+      goal: { place: 'SLAGPIT ARSENAL', who: { name: 'Ada Penn', role: 'quartermaster · Slagpit · Terra', race: 'terra' },
+        text: 'Slagpit. A captain with an order of their own needs a crew that keeps up with it. I can refit a rack for you, '
+            + 'or pay for the brass you bring back.',
+        after: { 'a1ar.beat=raider': { line: 'You are the one who put a missile through a raider\'s bubble. The pit still talks about it.' },
+                 sparred: { line: 'And you sparred with a Phoenix cutter on the way. Corwin Ash called ahead. He was impressed.', pay: { scrap: 30 } } },
+        choices: [
+          { key: 'rack', label: 'Refit a rack of missiles', pay: { cargo: [['missile_rack', 1]] } },
+          { key: 'brass', label: 'Sell her the brass', pay: { scrap: 45 } },
+        ] },
+      doneBy: { rack: 'Ada Penn refitted your rack.', brass: 'Terra bought your brass back.', sparred: 'And a Phoenix lieutenant knows your captain\'s name now.' },
+    },
+    a3c4: {
+      goal: { place: 'HALO YARD', who: { name: 'Sana Morrow', role: 'generator tech · Halo · Pegasus', race: 'pegasus' },
+        text: 'Halo. Marcus says your captain carries an old stone on their board now. I have seen two in my life. Let me look '
+            + 'at the spiral — I will not touch it — and I will tune your bubble for the trouble. Or take a sheet of plating.',
+        after: { 'a1sh.goal=tuned': { line: 'Your generator still holds my tuning. Good.' } },
+        choices: [
+          { key: 'look', label: 'Let her look at the stone', pay: { hull: 4 }, said: 'Sana looks for a long time and says only: “Somebody cut that with a hand steadier than any machine.”' },
+          { key: 'plating', label: 'Take a sheet of plating', pay: { cargo: [['plating', 1]] } },
+        ] },
+      doneBy: { look: 'Sana Morrow looked at the stone and said nothing more about it. Neither will I.', plating: 'Halo plating in your hold.' },
+    },
+    a3c5: {
+      beat: { title: 'Mara Quill Again', who: { name: 'Mara Quill', role: 'water convoy · Aquarius', race: 'aquarius' },
+        text: 'Courier — captain, now? Mara Quill. The convoy is fine. The ones who robbed us last year are not: they are '
+            + 'sitting dead in the water two lanes over, out of He2, begging on every band. I want to know what your captain does.',
+        after: { 'ch6.beat=escort': { line: 'You pulled Rakh\'s raider off my tail once. I trust your captain to do the right thing — whatever that is.' } },
+        choices: [
+          { key: 'told', label: '“We help whoever asks.”', said: 'Mara is quiet for a moment. “Then you are better than me.”' },
+          { key: 'silent', label: 'Say nothing' },
+        ] },
+      goal: { place: 'THE LANTERN BUOY', who: { name: 'Brother Ilan', role: 'keeper of the buoy · no house', race: 'aquarius' },
+        text: 'The Lantern Buoy. A captain whose scale moved on the way here — I can hear it in how your crew talks. Nobody '
+            + 'judges here. Light a lantern for whoever you met, or leave something for the buoy.',
+        choices: [
+          { key: 'lantern', label: 'Light a lantern for them', said: 'One more small light on the buoy.' },
+          { key: 'gift', label: 'Leave 20 CC for the buoy', pay: { scrap: -20 } },
+        ] },
+      doneBy: { lantern: 'Your captain lit a lantern at the buoy.', gift: 'Your captain left something for the buoy.' },
+    },
+    ch7: {
+      goal: { place: 'ARCHIVE VAULT CALLISTRA', who: { name: 'Archivist Wen', role: 'keeper of records · no house', race: 'aquarius' },
+        text: 'Callistra archive. You carry a seal? Then you carry somebody\'s last words. I will not ask whose. I can copy the '
+            + 'recipe into the archive, so it outlives your captain. Or sell you a blank page for your own words.',
+        choices: [
+          { key: 'copied', label: 'Let her copy the recipe', pay: { scrap: 30 }, said: 'Wen copies it by hand. The archive pays for every page it keeps.' },
+          { key: 'page', label: 'Buy a blank data page', pay: { scrap: -10, cargo: [['data_core', 1]] } },
+        ] },
+      doneBy: { copied: 'The Callistra archive keeps your seal\'s recipe now.', page: 'A blank page in your hold. Write it carefully.' },
+    },
+    a3c7: {
+      beat: { title: 'The Last Free Lane', who: { name: 'Juno Reyes', role: 'air tug Bellows · Pegasus', race: 'pegasus' },
+        text: 'Bellows. You are flying at Apophis? Then you will want every litre. No charge this time. Pegasus wants that '
+            + 'lane open more than anybody.',
+        choices: [
+          { key: 'took', label: 'Take the air — and thank her', pay: { tankAir: 300 } },
+          { key: 'paid', label: 'Pay her anyway (20 CC)', scrap: -20, pay: { tankAir: 300 }, said: 'Juno: “Stubborn. Fine. Come back alive and I will owe you.”' },
+        ] },
+      goal: { place: 'PHOENIX FORWARD BASE KITE', sector: 2, who: { name: 'Ilka Brandt', role: 'commander · forward base Kite · Phoenix', race: 'phoenix' },
+        text: 'Kite, the last Phoenix base before Apophis. I asked for this posting. If your captain is going in, Phoenix '
+            + 'goes in behind you — or at least, Phoenix fills your racks. Or your cells. Pick.',
+        after: { 'ch5.beat=defied': { line: 'The courier who told the Syndicate no. Of course it is you.', pay: { scrap: 40 } } },
+        choices: [
+          { key: 'racks', label: 'Fill the racks', pay: { cargo: [['missile_rack', 1]] } },
+          { key: 'cells', label: 'Fill the cells', pay: { tankFuel: 3 } },
+        ] },
+      doneBy: { racks: 'Phoenix filled your racks at Kite.', cells: 'Phoenix filled your cells at Kite.' },
+    },
+    /* ── ACT IV — WANTED (long contracts: the place in the first sector) ── */
+    a4c1: {
+      goal: { place: 'OUTPOST LAST LIGHT', sector: 1, who: { name: 'Kade Moreno', role: 'deputy · Last Light · the yard', race: 'terra' },
+        text: 'Last Light. Hunting Jory Venn? He refuelled here two days ago and paid in bad CC. I can tell you which lane he '
+            + 'took, or fill your cells for the chase.',
+        choices: [
+          { key: 'lane', label: 'Ask which lane he took', pay: { cargo: [['survey_probe', 1]] }, said: 'Moreno: “Lower lanes. Fast ship, small man, loud mouth.”' },
+          { key: 'cells', label: 'Fill the cells', pay: { tankFuel: 3 } },
+        ] },
+      doneBy: { lane: 'Moreno told you where Venn went.', cells: 'You went after Venn with full cells.' },
+    },
+    a4c2: {
+      beat: { title: 'Orlo\'s Crew', who: { name: 'a deserter', role: 'off Mags Orlo\'s ship', race: 'phoenix' },
+        text: 'You are after Mags Orlo? I flew for her. Forty CC and I tell you what she does when her decks are clear: she '
+            + 'never surrenders to a ship with its guns still charged.',
+        choices: [
+          { key: 'bought', label: 'Pay 40 CC for the tip', scrap: -40, said: '“Let your guns go cold before she runs out of crew. Then she talks.”' },
+          { key: 'refused', label: 'No deal' },
+        ] },
+      goal: { place: 'COLD STORE FROSTLINE', sector: 1, who: { name: 'Tamsin Vey', role: 'cold store · Frostline · Terra', race: 'terra' },
+        text: 'Frostline. A carbonite bay, new? Let my techs check the seals before you put anybody in it — a slab that leaks '
+            + 'is a coffin. Or take a spare power coupling and trust Marcus.',
+        choices: [
+          { key: 'checked', label: 'Let her techs check the seals', pay: { hull: 4 } },
+          { key: 'coupling', label: 'Take the spare coupling', pay: { cargo: [['plating', 1]] } },
+        ] },
+      doneBy: { checked: 'Frostline\'s techs checked your slabs.', coupling: 'You trusted Marcus\'s seals.', bought: 'And Orlo\'s old hand sold you her habits.' },
+    },
+    a4c3: {
+      beat: { title: 'Customs Again', who: { name: 'Inspector Hale', role: 'cutter Aegis · Phoenix', race: 'phoenix' },
+        text: 'Phoenix customs, cutter Aegis. A frozen man in your slab, bound for the Penal Block? Papers. Or I take a look '
+            + 'myself — thirty CC for the trouble of thawing my curiosity.',
+        after: { 'ch4.beat=opened': { line: 'You opened Harold\'s crate for me once. I remember the honest ones. Papers are fine — go.' } },
+        choices: [
+          { key: 'papers', label: 'Show him the court\'s papers' },
+          { key: 'paid', label: 'Pay 30 CC', scrap: -30 },
+        ] },
+      goal: { place: 'THE WARDEN\'S OFFICE', sector: 1, who: { name: 'Warden Corlis', role: 'Penal Block · the court', race: 'terra' },
+        text: 'Warden\'s office. You brought Dag Morrow in cold? Good. I sell what I know, as Harold told you. Today it is '
+            + 'cheap: a chart of where the board\'s men like to hide. Or the court\'s delivery fee.',
+        choices: [
+          { key: 'chart', label: 'Buy the warden\'s chart (20 CC)', pay: { scrap: -20, cargo: [['survey_probe', 2]] } },
+          { key: 'fee', label: 'Take the court\'s fee', pay: { scrap: 50 } },
+        ] },
+      doneBy: { chart: 'The warden\'s chart is in your hold.', fee: 'The court paid for Dag Morrow.' },
+    },
+    a4c4: {
+      beat: { title: 'An Old Voice', who: { name: 'Silas Dunmore', role: 'smuggler · no fixed hull', race: 'pegasus' },
+        text: 'Courier. Captain, I should say. Cass Dorrin is going to offer you a deal — I know, because I sold him half his '
+            + 'stock. Fifty CC and I tell you what his hold is really worth.',
+        after: { 'a1ck.beat=told': { line: 'You told me where the yard took my ship. I have not forgotten — there is something in your account for that, whatever you decide.', pay: { scrap: 30 } } },
+        choices: [
+          { key: 'bought', label: 'Pay 50 CC for the truth', scrap: -50, said: '“Half of it is junk. The other half is very good junk.”' },
+          { key: 'cut', label: 'Cut the channel' },
+        ] },
+      goal: { place: 'FREEPORT GRAVEL', sector: 1, who: { name: 'Mother Ysolde', role: 'freeport broker · no house', race: 'aquarius' },
+        text: 'Gravel, a freeport — no house, no customs, no questions. A captain who deals with crooks needs somewhere to '
+            + 'sell what crooks sell. I take a cut. Or I sell you the quiet way out.',
+        choices: [
+          { key: 'cut', label: 'Let her take her cut', pay: { scrap: 45 } },
+          { key: 'quiet', label: 'Buy the quiet way out', pay: { tankFuel: 2 } },
+        ] },
+      doneBy: { cut: 'Mother Ysolde took her cut at Gravel.', quiet: 'You left Gravel the quiet way.', bought: 'And Silas Dunmore told you what Dorrin\'s hold was worth.' },
+    },
+    a4c5: {
+      beat: { title: 'A Brig Guard', who: { name: 'Hob Tarrant', role: 'former brig guard · Phoenix', race: 'phoenix' },
+        text: 'I was on the brig the night he got out. They fired me. Take me along — I know how he thinks, and I want to see '
+            + 'him in a bag or a slab. I will work for food.',
+        choices: [
+          { key: 'took', label: 'Take him aboard', crew: true },
+          { key: 'left', label: 'Leave him at the dock' },
+        ] },
+      goal: { place: 'OUTPOST LAST LIGHT', sector: 1, who: { name: 'Kade Moreno', role: 'deputy · Last Light · the yard', race: 'terra' },
+        text: 'Last Light. He came through here last night, the one who got out. He stole a cell and left a deputy with a '
+            + 'broken arm. Bring him in. Take the cells — or take my sidearm\'s worth in CC.',
+        choices: [
+          { key: 'cells', label: 'Take the cells', pay: { tankFuel: 3 } },
+          { key: 'cc', label: 'Take the CC', pay: { scrap: 50 } },
+        ] },
+      doneBy: { cells: 'Moreno filled your cells for the hunt.', cc: 'Moreno paid for the hunt.', took: 'And Hob Tarrant got to see him brought in.' },
+    },
+    a4c6: {
+      beat: { title: 'Everyone Rakh Robbed', who: { name: 'Mara Quill', role: 'water convoy · Aquarius', race: 'aquarius' },
+        text: 'You are going for Rakh himself? Every convoy he ever robbed is on this band tonight. Say the word and we pool '
+            + 'what we have for your cells.',
+        after: { 'ch6.beat=escort': { line: 'You pulled his raider off my tail when nobody else would. This is the least we can do.', pay: { tankFuel: 1 } } },
+        choices: [
+          { key: 'pooled', label: 'Say the word', pay: { tankFuel: 2 } },
+          { key: 'alone', label: '“Keep it. We go as we are.”' },
+        ] },
+      goal: { place: 'OUTPOST LAST LIGHT', sector: 1, who: { name: 'Kade Moreno', role: 'deputy · Last Light · the yard', race: 'terra' },
+        text: 'Last Light, for the last time on this, I hope. Rakh sits at the end of the next sector. The whole outpost '
+            + 'is on the wall to watch you go. Take what you need.',
+        after: { 'ch6.goal=charts': { line: 'You took my charts the first time. Take the new ones — he moved his carrier.', pay: { cargo: [['survey_probe', 1]] } } },
+        choices: [
+          { key: 'racks', label: 'Missiles', pay: { cargo: [['missile_rack', 1]] } },
+          { key: 'repair', label: 'Patch her up', pay: { hull: 8 } },
+        ] },
+      doneBy: { racks: 'Last Light gave you missiles for Rakh.', repair: 'Last Light patched you for Rakh.', pooled: 'And every convoy Rakh robbed filled your cells.' },
+    },
+  };
+  Object.entries(STAGES_LATER).forEach(([id, st]) => { const c = ALL.find(x => x.id === id); if (c) Object.assign(c, st); });
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
   /** The act after the last one begun, by its numeral — what is being written next (update313). */
   function nextRoman(n) { return ROMAN[n + 1] ?? String(n + 1); }
@@ -1004,7 +1376,6 @@ const Story = (() => {
      Read off the run at the contract's end (game.js `_homeAgain`). */
   function unmet(ch, run, o = {}) {
     if (!ch) return null;
-    if (ch.goal && !run?.storyGoal) return `You never reached ${ch.goal.place}. It waits at the end of the lane — fly it again.`;   // update322
     if (ch.needsJob && !(run?.jobs ?? []).some(j => j.story === ch.id && j.state === 'delivered'))
       return ch.job?.kind === 'vip' ? 'She never got off at a science port alive. Fly it again.'
            : ch.job?.kind === 'convict' ? 'He was never signed in at the Penal Block. Fly it again.'          // update316
@@ -1033,6 +1404,8 @@ const Story = (() => {
     if (ch.needsDeath && !((run?.deaths ?? 0) > 0)) return 'Everybody came home. Be glad of it — and fly it again when you are ready.';
     if (ch.needsHire && !((run?.hired ?? 0) > 0)) return 'Nobody new aboard. Every bar has somebody — sign one on, and fly it again.';
     if (ch.needsSkillUp && !((run?.skillUps ?? 0) > 0)) return 'Nobody learned a thing. Put the green ones where the work is, and fly it again.';
+    /* the place last (update323): what the chapter teaches is said first */
+    if (ch.goal && !run?.storyGoal) return `You never reached ${ch.goal.place}. It waits at the end of the lane — fly it again.`;   // update322
     return null;
   }
   /** How far a wound has to be mended for BREAD AND BANDAGES (update313): two thirds of their health. */
@@ -1282,7 +1655,7 @@ const Story = (() => {
            ACT2_REWARDS, CAPTAIN_LABEL, captainAct, nextRoman, HEAL_MENDED,                         // update313
            ACT3_CHAPTERS, ACT3_REWARDS,                                                             // update314
            ACT4_CHAPTERS, ACT4_REWARDS, posterId, posterOf, storyPoster,                            // update316
-           STAGES, goalSector, picks, notePick, speakerOf, beatEvent, arrivalEvent, doneText, tasks };  // update322
+           STAGES, STAGES_LATER, goalSector, picks, notePick, speakerOf, beatEvent, arrivalEvent, doneText, tasks };  // update322
 })();
 
 /* a late module is found on window (game.js `_moduleLoaded`) — a top-level const is not, by itself */

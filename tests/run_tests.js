@@ -52276,14 +52276,14 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
     ok(s0.some(m => /^ACT II · CHAPTER 1 · NEW FACES — 1 sector/.test(m)), 'the start line names it with its act');
     const hands = quiet(() => Array.from({ length: 24 }, (_, k) => new sb.Station(1, 1000 + k * 77).stock.crew.filter(c => !c.robot).length));
     ok(hands.every(n => n >= 2), `every bar of the contract has two hands at least (${hands.join(',')})`);
-    const said = heard(() => T._homeAgain({ banked: 10 }));
+    const said = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 10 }));
     ok(!Story.isDone('a2c1') && said.some(m => /^ACT II · CHAPTER 1 · NEW FACES — not yet\. Harold: “Nobody new aboard/.test(m)), 'won with nobody signed on: not closed, Harold says why');
     quiet(() => { fresh(act1); T._startContract(launch('a2c1')); });
     const st2 = quiet(() => new sb.Station(1, 99));
     const i = st2.stock.crew.findIndex(c => !c.robot);
     const r = quiet(() => st2.buyCrew(i, T.playerShip, Save.getRun()));
     ok(r.ok && Save.getRun().hired === 1, `a hand signed on at the bar is counted (${r.message})`);
-    const said2 = heard(() => T._homeAgain({ banked: 10 }));
+    const said2 = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 10 }));
     ok(Story.isDone('a2c1') && said2.some(m => /^ACT II · CHAPTER 1 · NEW FACES — done\. Harold:/.test(m)) && Story.next()?.id === 'a2c2', 'then closed, and LEARNING THE TRADE next');
     quiet(() => { Save.reset(); Save.load(); Base.earn(500); });
     const st3 = quiet(() => new sb.Station(1, 4242));
@@ -52303,13 +52303,13 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
     ok(Base.crew().length === n0 + 1 && Story.gifted('a2c2'), 'one, not two');
     quiet(() => { T._startContract(launch('a2c2')); });
     ok(T.playerShip.crew.some(c => String(c.id) === String(boy?.id)), 'and he is aboard');
-    const said = heard(() => T._homeAgain({ banked: 10 }));
+    const said = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 10 }));
     ok(!Story.isDone('a2c2') && said.some(m => /LEARNING THE TRADE — not yet\. Marcus: “Nobody learned a thing/.test(m)), 'won with nobody learning: not closed');
     quiet(() => { fresh([...act1, 'a2c1']); T._startContract(launch('a2c2')); });
     const man = T.playerShip.crew.find(c => c.isPlayer && !c.isRobot && c.getSkillLevel('piloting') < 3);
     quiet(() => { for (let k = 0; k < 40 && !(Save.getRun().skillUps > 0); k++) man.addXP('piloting', 16); });
     ok(Save.getRun().skillUps >= 1, `a square learned is counted (${man.name}: piloting ${man.getSkillLevel('piloting')})`);
-    const said2 = heard(() => T._homeAgain({ banked: 10 }));
+    const said2 = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 10 }));
     ok(Story.isDone('a2c2') && said2.some(m => /LEARNING THE TRADE — done\. Marcus:/.test(m)) && Story.next()?.id === Story.ACT2_CHAPTERS[2]?.id, 'then closed — and the next of Act II on the board (update312: FOUR HOUSES)');
     /* the act not over: its last chapter written so far (update312: counted, not named). update313: Act II is written to
        its end — the rule is kept, and tried on an act marked half written for the length of these lines */
@@ -52474,12 +52474,12 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     const said2 = heard(() => { for (let i = 0; i < 6; i++) S.receiveHit({ def, x: room.cx, y: room.cy }); });
     ok(String(Save.getRun().storyWounded) === String(hand.id) && !said2.some(m => /Shrapnel/.test(m)), 'once');
     Object.assign(hand, { dead: false, dying: false, state: 'ok', hp: Math.round(hand.maxHp / 3) });   // as the shrapnel left them
-    ok(/still hurt/.test(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) ?? ''), 'not mended: the chapter wants it — „still hurt"');
+    ok(/still hurt/.test(Story.unmet(C.a2c5, { ...Save.getRun(), storyGoal: 'reached' }, { crew: S.crew }) ?? ''), 'not mended: the chapter wants it — „still hurt"');
     hand.hp = Math.ceil(hand.maxHp * Story.HEAL_MENDED);
-    ok(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) === null, 'mended to two thirds: closed');
+    ok(Story.unmet(C.a2c5, { ...Save.getRun(), storyGoal: 'reached' }, { crew: S.crew }) === null, 'mended to two thirds: closed');
     hand.dead = true;
-    ok(/You lost the one who was hurt/.test(Story.unmet(C.a2c5, Save.getRun(), { crew: S.crew }) ?? ''), 'lost: not closed');
-    ok(Story.unmet(C.a2c5, { }, { crew: [] }) === null, 'never hit at all: lucky — closed');
+    ok(/You lost the one who was hurt/.test(Story.unmet(C.a2c5, { ...Save.getRun(), storyGoal: 'reached' }, { crew: S.crew }) ?? ''), 'lost: not closed');
+    ok(Story.unmet(C.a2c5, { storyGoal: 'reached', }, { crew: [] }) === null, 'never hit at all: lucky — closed');
     ok(/Story\.unmet\(owe, Save\.getRun\?\.\(\), \{ crew: _playerShip\?\.crew \?\? \[\] \}\)/.test(G), 'the game asks it with the crew aboard');
   }
 
@@ -52493,10 +52493,10 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     quiet(() => T._startContract(r));
     const pax = T.playerShip.crew.find(c => c.isPassenger && c.jobId === sj.id);
     ok(!!pax && pax.name === 'Surveyor Adaeze Kim', 'she is aboard, on the bridge');
-    ok(/She never got off at a science port alive/.test(Story.unmet(C.a2c6, Save.getRun()) ?? ''), 'not delivered: not closed — in her own words');
+    ok(/She never got off at a science port alive/.test(Story.unmet(C.a2c6, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'not delivered: not closed — in her own words');
     const st = quiet(() => new sb.Station(1, 77, { type: 'science' }));
     const out = quiet(() => Base.deliverJobs(st, T.playerShip, 1));
-    ok(out.some(o => o.ok && o.job.story === 'a2c6') && Story.unmet(C.a2c6, Save.getRun()) === null, 'off at a science port, alive: paid, and closed');
+    ok(out.some(o => o.ok && o.job.story === 'a2c6') && Story.unmet(C.a2c6, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'off at a science port, alive: paid, and closed');
     ok(Base.jobKarma({ story: 'a2c6', kind: 'vip' }) === 0, 'a chapter\'s job weighs nothing on the scales');
   }
 
@@ -52508,7 +52508,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     const r0 = go('a2c7', [young.id]);
     ok(!r0.ok && /OLD HANDS flies with an old hand aboard — a Corporal at least \(the best picked: Specialist\)/.test(r0.message), `no Corporal: refused („${r0.message}")`);
     ok(go('a2c7', [young.id, old.id]).ok, 'a Corporal aboard — away');
-    ok(/Somebody did not come home/.test(Story.unmet(C.a2c7, { deaths: 1 }) ?? '') && Story.unmet(C.a2c7, { deaths: 0 }) === null, 'everybody home closes it; a death does not');
+    ok(/Somebody did not come home/.test(Story.unmet(C.a2c7, { storyGoal: 'reached', deaths: 1 }) ?? '') && Story.unmet(C.a2c7, { storyGoal: 'reached', deaths: 0 }) === null, 'everybody home closes it; a death does not');
     Save.startRun(); Save.updateRun({ story: 'x' });
     const d = new CrewMember({ isPlayer: true, race: 'terra', name: 'Gone' });
     quiet(() => d.killOutright('test'));
@@ -52529,7 +52529,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     const said = heard(() => { T._storyMortal(); });
     ok(hurt.dead && hands().length === 2 && Save.getRun().deaths === 1 && said.some(m => new RegExp(`^${hurt.name} took a hit in the last exchange — they did not make it`).test(m)), `the next won fight that hurt somebody: the worst-hurt dies of the wounds (${hurt.name})`);
     ok(quiet(() => T._storyMortal()) === null && hands().length === 2, 'once');
-    ok(Story.unmet(C.a2c8, Save.getRun()) === null && /Everybody came home/.test(Story.unmet(C.a2c8, { deaths: 0 }) ?? ''), 'a death closes it');
+    ok(Story.unmet(C.a2c8, { ...Save.getRun(), storyGoal: 'reached' }) === null && /Everybody came home/.test(Story.unmet(C.a2c8, { storyGoal: 'reached', deaths: 0 }) ?? ''), 'a death closes it');
     quiet(() => { fresh(upTo('a2c8')); const a = man('terra'), b = man('phoenix'); T._startContract(go('a2c8', [a.id, b.id])); });
     hands().forEach(c => { c.hp = c.maxHp; });
     quiet(() => { T._storyMortal(); T._storyMortal(); });
@@ -52559,7 +52559,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     sb.Lore.CHRONICLE_DROP.win = 0;                                  // only the chapter's own page
     if (!pages0) quiet(() => Base.notePage(sb.Lore.PAGES[0].id, 't'));   // …not the first-contract one either
     const p0 = Base.chronicleIds().length;
-    const said = heard(() => T._homeAgain({ banked: 0 }));
+    const said = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 0 }));
     sb.Lore.CHRONICLE_DROP.win = drop;
     const caps = Base.commanders();
     ok(Story.isDone('a2c9') && Story.actDone(2) && Story.actPaid(2), 'closed: Act II done, and paid');
@@ -52675,8 +52675,8 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     const r1 = go('a3c1', [a.id], cap.id);
     ok(r1.ok, 'a captain in the chair: away');
     quiet(() => T._startContract(r1));
-    ok(/Nobody gave the word/.test(Story.unmet(C.a3c1, Save.getRun()) ?? ''), 'no order given: not closed');
-    ok(quiet(() => T._payOrder('save')) === true && Save.getRun().orders === 1 && Story.unmet(C.a3c1, Save.getRun()) === null, 'an order paid for: counted, closed');
+    ok(/Nobody gave the word/.test(Story.unmet(C.a3c1, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'no order given: not closed');
+    ok(quiet(() => T._payOrder('save')) === true && Save.getRun().orders === 1 && Story.unmet(C.a3c1, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'an order paid for: counted, closed');
   }
 
   /* ── 2. THE CAPTAIN'S PATH ── */
@@ -52705,7 +52705,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     cap.specialties = keep; cap.tree = keepTree;
     ok(!r0.ok && /knows no special order yet/.test(r0.message), 'a captain who knows none: refused');
     ok(go('a3c3', [a.id], cap.id).ok, 'one who does: away');
-    ok(/Story\.unmet/.test(G) && /The special order was never given/.test(Story.unmet(C.a3c3, {}) ?? '') && Story.unmet(C.a3c3, { specialOrders: 1 }) === null, 'closed by a special order given');
+    ok(/Story\.unmet/.test(G) && /The special order was never given/.test(Story.unmet(C.a3c3, {}) ?? '') && Story.unmet(C.a3c3, { storyGoal: 'reached', specialOrders: 1 }) === null, 'closed by a special order given');
     ok(/if \(!Commander\.giveOrder\(key\)\) return false;\n    _runCount\('specialOrders'\);/.test(G), 'counted where the order is really given');
   }
 
@@ -52726,7 +52726,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
       Chips.commit(cap, g); Base.saveCommander(cap);
     });
     ok(Chips.tablets(cap).length >= 1 && go('a3c4', [a.id], cap.id).ok, 'set on the board: away');
-    ok(/The tablet stayed a stone/.test(Story.unmet(C.a3c4, {}) ?? '') && Story.unmet(C.a3c4, { tabletsUsed: 1 }) === null, 'closed by a tablet used');
+    ok(/The tablet stayed a stone/.test(Story.unmet(C.a3c4, {}) ?? '') && Story.unmet(C.a3c4, { storyGoal: 'reached', tabletsUsed: 1 }) === null, 'closed by a tablet used');
     ok(/Base\.saveCommander\?\.\(_commander\);\n    _runCount\('tabletsUsed'\);/.test(G), 'counted where the tablet is really used');
     quiet(() => { fresh([...upTo('a3c4'), 'a3c4']); T._startContract(go(null, [man('terra').id], Base.commanders()[0].id)); });
     ok(Story.on('tablets') && !!quiet(() => T._awardChip({ minLevel: 1, maxLevel: 1 }, 't')), 'after it: tablets as before');
@@ -52761,10 +52761,10 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     quiet(() => fresh(upTo('a3c5')));
     const cap = Base.commanders()[0], a = quiet(() => man('terra'));
     quiet(() => T._startContract(go('a3c5', [a.id], cap.id)));
-    ok(/The scale never moved/.test(Story.unmet(C.a3c5, Save.getRun()) ?? ''), 'the scale still: not closed');
+    ok(/The scale never moved/.test(Story.unmet(C.a3c5, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'the scale still: not closed');
     const k0 = T.commander.karma ?? 50;
     quiet(() => Commander.shift(T.commander, 5));
-    ok(Save.getRun().karmaMoved === 1 && (T.commander.karma ?? 50) === Math.min(100, k0 + 5) && Story.unmet(C.a3c5, Save.getRun()) === null, 'the captain flying it moved on the scale: counted, closed');
+    ok(Save.getRun().karmaMoved === 1 && (T.commander.karma ?? 50) === Math.min(100, k0 + 5) && Story.unmet(C.a3c5, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'the captain flying it moved on the scale: counted, closed');
     quiet(() => Commander.shift({ id: 'other', karma: 50 }, 5));
     ok(Save.getRun().karmaMoved === 1, 'somebody else\'s scale is not counted');
     const CB = read('js/combat.js');
@@ -52779,7 +52779,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     const cap = Base.commanders()[0], a = quiet(() => man('terra'));
     const said = heard(() => T._startContract(go('ch7', [a.id], cap.id)));
     ok(said.some(m => /^Mei: “A seal — OPEN HAND\./.test(m)) && Save.getRun().storyRecord, 'Mei\'s seal comes with the contract, as it did in Act I');
-    heard(() => T._homeAgain({ banked: 0 }));
+    heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 0 }));
     ok(Story.isDone('ch7') && Story.on('records') && shelf().some(k => /^record_/.test(k)), 'closed: records open — and the papyrus and the seal of a new game on the shelf');
   }
 
@@ -52795,7 +52795,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     sb.Lore.CHRONICLE_DROP.win = 0;
     if (!Base.chronicleIds().length) quiet(() => Base.notePage(sb.Lore.PAGES[0].id, 't'));
     const p0 = Base.chronicleIds().length;
-    const said = heard(() => T._homeAgain({ banked: 0 }));
+    const said = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 0 }));
     sb.Lore.CHRONICLE_DROP.win = drop;
     const shelf = (Base.warehouseGrid().items ?? []).map(i => i.defKey);
     ok(Story.isDone('a3c7') && Story.actDone(3) && Story.actPaid(3) && said.some(m => /^ACT III · COMPLETE — the act pays: 4000 CC/.test(m)), 'closed: ACT III · COMPLETE, paid');
@@ -52916,7 +52916,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     ok(Save.getRun().shieldBlocks === 1, 'stopped by theirs: not ours to count');
     const m = quiet(() => withRandom(0.99, () => us.receiveHit({ def: { type: 'missile', damage: 1 }, x: rm.cx, y: rm.cy })));
     ok(!m.absorbed && Save.getRun().shieldBlocks === 1, 'a missile goes through: not counted');
-    ok(/The shields never stopped a thing/.test(Story.unmet(C.sh, { shieldBlocks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.sh, { shieldBlocks: 1, storyGoal: 'x' }) === null,   // its place reached too (update322)
+    ok(/The shields never stopped a thing/.test(Story.unmet(C.sh, { storyGoal: 'reached', shieldBlocks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.sh, { storyGoal: 'reached', shieldBlocks: 1, storyGoal: 'x' }) === null,   // its place reached too (update322)
        'not closed till the bubble stopped one');
   }
 
@@ -52980,7 +52980,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     c.player.cargo.takeStack('missiles', 99); ml.armed = true;
     quiet(() => CombatManager.playerFire(ml, c.enemy.rooms[0]));
     ok(Save.getRun().launcherShots === 1, 'an empty rack fires nothing — nothing counted');
-    ok(/The launcher never fired/.test(Story.unmet(C.ar, { launcherShots: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ar, { launcherShots: 1, storyGoal: 'x' }) === null, 'not closed till it fired');
+    ok(/The launcher never fired/.test(Story.unmet(C.ar, { storyGoal: 'reached', launcherShots: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ar, { storyGoal: 'reached', launcherShots: 1, storyGoal: 'x' }) === null, 'not closed till it fired');
 
     const ship = new Ship('frigate', true, 80, 120);
     ok(ship.addModule('cloaking'), 'test setup: a cloak fitted');
@@ -52993,7 +52993,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     ok(cl.cloakActive && Save.getRun().cloaks === 1, 'engaged: cloaks 1');
     quiet(() => T._activateCloak(cl));
     ok(Save.getRun().cloaks === 1, 'already up: not counted twice');
-    ok(/You never cloaked/.test(Story.unmet(C.ck, { cloaks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ck, { cloaks: 1, storyGoal: 'x' }) === null, 'not closed till it was engaged');
+    ok(/You never cloaked/.test(Story.unmet(C.ck, { storyGoal: 'reached', cloaks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ck, { storyGoal: 'reached', cloaks: 1, storyGoal: 'x' }) === null, 'not closed till it was engaged');
   }
 
   /* the jobs office says which chapter opens it — by its number now */
@@ -53098,7 +53098,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     ok(res.ok, 'his hunt taken: away');
     quiet(() => T._startContract(res));
     ok(Story.current()?.id === 'a4c1' && Story.storyPoster()?.id === pid('a4c1'), 'flying it: the chapter\'s man is the story poster');
-    ok(/You never met him/.test(Story.unmet(C.a4c1, Save.getRun()) ?? ''), 'not met: not closed');
+    ok(/You never met him/.test(Story.unmet(C.a4c1, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'not met: not closed');
     /* the map seats him in every sector of the contract, on any seed — the hunted man before anyone else */
     const seeds = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
     const seated = seeds.filter(s => [1, 2].every(sec => quiet(() => new SectorMap(sec, s, 1, 2)).wantedNode()?.wantedId === pid('a4c1')));
@@ -53125,7 +53125,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     T.sectorMap.currentId = node.id; node.wantedId = pid('a4c1');
     const cap = quiet(() => T._seatWantedPirate(Commander.rollEnemy(1, {}), 1));
     ok(cap.wantedId === pid('a4c1') && cap.name === 'Jory Venn' && Save.getRun().wantedMet === 1 && Save.wantedById(pid('a4c1')).state === 'sighted', 'met: his name in the chair, the board marks him sighted, counted');
-    ok(Story.unmet(C.a4c1, Save.getRun()) === null, 'closed');
+    ok(Story.unmet(C.a4c1, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'closed');
   }
   /* no toll on his node: the same roll that brings a toll collector elsewhere brings him */
   {
@@ -53168,14 +53168,14 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     /* an ordinary commander in irons is no man off the board */
     Commander.setEnemy(Commander.rollEnemy(1, {}));
     quiet(() => T._lockUpCommander());
-    ok(!(Save.getRun().wantedCaught > 0) && /Nobody off the board in your slabs/.test(Story.unmet(C.a4c2, Save.getRun()) ?? ''), 'a nameless captain taken: not counted, not closed');
+    ok(!(Save.getRun().wantedCaught > 0) && /Nobody off the board in your slabs/.test(Story.unmet(C.a4c2, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'a nameless captain taken: not counted, not closed');
     ship.prisoners = [];
     const cap = Commander.rollEnemy(1, {}); cap.name = 'Mags Orlo'; cap.wantedId = pid('a4c2'); cap.bounty = 160;
     Commander.setEnemy(cap);
     const said2 = heard(() => T._lockUpCommander());
     ok(ship.prisoners.some(p => p.wantedId === pid('a4c2') && p.bounty === 160) && Save.getRun().wantedCaught === 1 && Save.getRun().wantedTaken.includes(pid('a4c2'))
        && said2.some(m => /Mags Orlo is in a cell/.test(m)), 'Mags Orlo in a slab: counted — and seated nowhere else this run');
-    ok(Story.unmet(C.a4c2, Save.getRun()) === null, 'closed');
+    ok(Story.unmet(C.a4c2, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'closed');
   }
 
   /* ── 3. THE PENAL BLOCK ── */
@@ -53194,11 +53194,11 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     quiet(() => T._startContract(res));
     const ship = T.playerShip;
     ok(ship.prisoners.some(p => p.name === 'Dag Morrow' && p.jobId === sj.id), 'he is in the slab from the start');
-    ok(/He was never signed in at the Penal Block/.test(Story.unmet(C.a4c3, Save.getRun()) ?? ''), 'not signed in: not closed');
+    ok(/He was never signed in at the Penal Block/.test(Story.unmet(C.a4c3, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'not signed in: not closed');
     const p = ship.prisoners.find(x => x.name === 'Dag Morrow');
     const r = quiet(() => Base.handOver(ship, p.id, 1));
     ok(r.ok && r.pay === 140 && (Save.getRun().jobs ?? []).find(j => j.story === 'a4c3')?.state === 'delivered', `signed in at the intake: ${r.message}`);
-    ok(Story.unmet(C.a4c3, Save.getRun()) === null, 'closed');
+    ok(Story.unmet(C.a4c3, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'closed');
   }
 
   /* ── 4. A CROOK'S BARGAIN ── */
@@ -53213,11 +53213,11 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     quiet(() => T._startContract(res));
     const node = T.sectorMap.nodes.find(n => n.type === 'combat' && !n.isBoss) ?? T.sectorMap.nodes[1];
     T.sectorMap.currentId = node.id; node.wantedId = w.id;
-    ok(/Nobody opened a channel/.test(Story.unmet(C.a4c4, Save.getRun()) ?? ''), 'no channel yet: not closed');
+    ok(/Nobody opened a channel/.test(Story.unmet(C.a4c4, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'no channel yet: not closed');
     ok(!Commander.pirateWillDeal() && T._parleyRefusal() === null, 'a captain the ports do not charge extra — and in this contract he talks anyway');
     ok(quiet(() => T._maybeParley('normal')) === true && T.event?.title === 'Cass Dorrin opens a channel' && T.event.choices.length === 3 && Save.getRun().parleys === 1,
        'his channel opens: trade, refuse, or accept and strike — counted');
-    ok(Story.unmet(C.a4c4, Save.getRun()) === null, 'closed');
+    ok(Story.unmet(C.a4c4, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'closed');
     Save.updateRun({ story: null });
     ok(T._parleyRefusal() === 'your name is too clean for him', 'outside the chapter: a clean name gets no channel');
     T.event = null; T.STATE = 'map';
@@ -53230,7 +53230,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     ok(w?.name === 'Hollis Krane' && w.escapes === 1 && w.level === 7 && w.bounty === 270, `picked: Hollis Krane, escaped once — level ${w?.level}, ${w?.bounty} CC`);
     const res = go('a4c5');
     quiet(() => T._startContract(res));
-    ok(/He is still out there/.test(Story.unmet(C.a4c5, Save.getRun()) ?? ''), 'not brought in: not closed');
+    ok(/He is still out there/.test(Story.unmet(C.a4c5, { ...Save.getRun(), storyGoal: 'reached' }) ?? ''), 'not brought in: not closed');
     const cap = Commander.rollEnemy(1, {}); cap.name = w.name; cap.wantedId = w.id; cap.bounty = w.bounty;
     Commander.setEnemy(cap);
     const hold = T.playerShip.cargo;
@@ -53238,7 +53238,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     const said = heard(() => T._bagCommander());
     const bag = hold.items.find(it => it.defKey === 'body_bag' && it.meta?.wantedId === w.id);
     ok(free >= 2 && bag && bag.meta.bounty === 135 && Save.getRun().wantedBagged === 1 && said.some(m => /Hollis Krane's body is in the hold/.test(m)), 'his body in the hold: half his price, counted');
-    ok(Story.unmet(C.a4c5, Save.getRun()) === null, 'closed — alive or in a bag');
+    ok(Story.unmet(C.a4c5, { ...Save.getRun(), storyGoal: 'reached' }) === null, 'closed — alive or in a bag');
   }
 
   /* ── 6. THE WARLORD: picked, flown to the carrier, beaten — and home with him; twice: the carrier down before the
@@ -53251,6 +53251,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     ok(w?.boss && w.name === 'Rakh' && said.some(m => /Rakh is on the WANTED board — 400 CC for his body\. He is the carrier at the end of the Border Patrol\./.test(m)), 'picked: Rakh on the board — his body\'s price, and where he is');
     const res = go('a4c6');
     quiet(() => T._startContract(res));
+    Save.updateRun({ storyGoal: 'racks' });                         // Last Light reached in sector 1 (update323)
     ok([1, 2, 3, 5, 8].every(s => quiet(() => new SectorMap(1, s, 1, 2)).wantedNode()?.wantedId !== w.id), 'never on a node of the map');
     const m = T.sectorMap;
     if (m.awaitingStartPick && m.startNodes.length) quiet(() => T._travelTo(m.startNodes[0].id));
@@ -53323,7 +53324,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
     sb.Lore.CHRONICLE_DROP.win = 0;
     if (!Base.chronicleIds().length) quiet(() => Base.notePage(sb.Lore.PAGES[0].id, 't'));
     const p0 = Base.chronicleIds().length;
-    const said = heard(() => T._homeAgain({ banked: 0 }));
+    const said = heard(() => (Save.getRun?.() && !Save.getRun().storyGoal && Save.updateRun({ storyGoal: 'reached' }), T._homeAgain)({ banked: 0 }));
     sb.Lore.CHRONICLE_DROP.win = drop;
     const shelf = (Base.warehouseGrid().items ?? []).map(i => i.defKey);
     ok(Story.isDone('a4c6') && Story.actDone(4) && Story.actPaid(4) && said.some(m => /^ACT IV · COMPLETE — the act pays: 5000 CC/.test(m)), 'closed: ACT IV · COMPLETE, paid');
@@ -54048,6 +54049,53 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
     ok(/Zephyr paid you, burns and all\./.test(rec), 'the done card speaks the closing words with what came of it');
   }
   ok(/const GAME_VERSION = '0\.3(2[2-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.322 or later');
+})();
+
+section('511. update323 (jj 12.12 23:26 — „na razie róbmy następne"): Acts II–IV are missions too — a place and somebody there in every chapter, calls on the way; the people of Act I come back and remember what you did (`after` keys of other chapters); a long contract\'s place in its first sector');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Story, SectorMap, Save, MISSIONS } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+  const later = Story.ALL.filter(c => !Story.CHAPTERS.includes(c));
+  ok(later.length === 22 && later.every(c => c.goal), `every chapter of Acts II–IV has a place and somebody there (${later.filter(c => !c.goal).map(c => c.id).join(',') || 'all'})`);
+  ok(later.every(c => c.goal.choices.length === 2 && c.goal.choices.every(x => x.key && x.label && c.doneBy?.[x.key])), 'two answers each, each with its closing words');
+  ok(later.filter(c => c.beat).length >= 13, `calls on the way in most of them (${later.filter(c => c.beat).length})`);
+  /* the long ones: the place before the end */
+  const long = later.filter(c => (MISSIONS[c.mission]?.sectors ?? 1) > 1);
+  ok(long.length >= 8 && long.every(c => c.goal.sector && c.goal.sector < MISSIONS[c.mission].sectors), `a long contract\'s place before its last sector — the boss sits there (${long.map(c => `${c.id}:${c.goal.sector}`).join(' ')})`);
+  /* what they remember is a real answer of a real chapter */
+  const bad = [];
+  Story.ALL.forEach(c => [c.goal?.after, c.beat?.after].forEach(af => Object.keys(af ?? {}).forEach(k => {
+    const m = /^(\w+)\.(beat|goal)=(\w+)$/.exec(k);
+    if (m) { const o = Story.chapterById(m[1]); if (!o?.[m[2]]?.choices?.some(x => x.key === m[3])) bad.push(`${c.id}←${k}`); }
+    else if (!c.beat?.choices?.some(x => x.key === k)) bad.push(`${c.id}←${k}`);
+  })));
+  ok(bad.length === 0, `every memory points at an answer that exists (${bad.join(' ')})`);
+  ok(Story.ALL.filter(c => [c.goal?.after, c.beat?.after].some(af => Object.keys(af ?? {}).some(k => k.includes('.')))).length >= 10, 'at least ten chapters remember an earlier one');
+  ok(!/Lunara|Fomalhaut|Atlant|evacuat|survivor|catastroph/i.test(JSON.stringify(Story.STAGES_LATER)), 'MASTER_BIBLE §4');
+  /* Okon remembers the cell */
+  const c22 = Story.chapterById('a2c2');
+  const plain = Story.arrivalEvent(c22);
+  ok(plain.speaker?.name === 'Pell Okon' && !/I have not forgotten/.test(plain.text), 'Okon at his claim — a stranger to a ship that never helped him');
+  ok(plain.speaker.seed === Story.beatEvent(Story.chapterById('ch1')).speaker.seed, 'the same face he had on the band in Act I');
+  Story.notePick('ch1', 'beat', 'okon');
+  const warm = Story.arrivalEvent(c22);
+  ok(/I have not forgotten who gave me a cell/.test(warm.text) && warm.choices.every(x => x.result.storyPay?.tankFuel === 2), 'a ship that gave him a cell: he says so, and fills two of yours whatever you answer');
+  /* a call on the way remembers too */
+  Story.notePick('a1ck', 'beat', 'told');
+  const dun = Story.beatEvent(Story.chapterById('a4c4'));
+  ok(/I have not forgotten/.test(dun.text) && dun.choices.every(x => x.result.storyPay?.scrap === 30) && dun.choices[0].result.scrap === -50, 'Silas Dunmore remembers who told him where his ship went — the price stands, the thanks are extra');
+  ok(Story.beatEvent(Story.chapterById('a2c1')).choices[0].result.crew === 1, 'a stowaway can be signed on');
+  /* the order: what the chapter teaches is said first, the place last */
+  ok(/Nobody new aboard/.test(Story.unmet(Story.chapterById('a2c1'), {}) ?? '') && /You never reached MINERS' HALL HADLEY/.test(Story.unmet(Story.chapterById('a2c1'), { hired: 1 }) ?? ''), 'what it teaches first, then the place');
+  /* a long contract: the star in sector 1, none in sector 2 */
+  quiet(() => { Save.startRun(); Save.updateRun({ story: 'a4c1', mission: 'patrol', finalSector: 2, sector: 1 }); });
+  ok(new SectorMap(1, 911, null, 2, true).storyGoalNode()?.storyGoal.place === 'OUTPOST LAST LIGHT' && !new SectorMap(2, 911, 2, 2, true).storyGoalNode(), 'THE BOARD: Last Light in sector 1');
+  ok(/const GAME_VERSION = '0\.3(2[3-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.323 or later');
 })();
 
 section('27. Engine boots and runs a frame');
