@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.321';
+const GAME_VERSION = '0.322';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1636,10 +1636,26 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       Renderer.drawMapScreen(_sectorMap, _mapHover, _playerShip?.cargo ?? null);
     }
     Renderer.drawHUD({ playerShip: _playerShip });
+    _drawObjectives(ctx);
     _drawMapToggle(ctx);
     _drawProbeBtn(ctx);
     if (_jumpPrompt && _mapView === 'map') _drawJumpPrompt(ctx);
     if (_mapView === 'map' && _atPort()) _drawDockBtn(ctx);
+  }
+
+  /* THE CHAPTER'S OBJECTIVES ON THE MAP (update322): a card up on the right over the ship, one line in the chart's top
+     band over the map. Returns the box (tests). */
+  function _drawObjectives(ctx) {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (!ch || typeof StoryView === 'undefined' || !StoryView.drawObjectives || _storyCard) return null;
+    const list = Story.tasks(ch, Save.getRun?.());
+    if (!list.length) return null;
+    const W = Renderer.getWidth(), H = Renderer.getHeight();
+    if (_mapView === 'map') {
+      const P = SectorMap.panelOf(SectorMap.origin(W, H));
+      return StoryView.drawObjectives(ctx, ch, list, P.x + P.w / 2, P.y + 30, { compact: true, w: 560 });
+    }
+    return StoryView.drawObjectives(ctx, ch, list, W - StoryView.OBJ.W - 16, 96);
   }
 
   /* THE BRIEFING (update297): who hands the chapter over (the keeper's face from the base), what it is about,
@@ -1676,7 +1692,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* Act I's pay, on Act I's briefings only (update311) */
     const _an = (typeof Story !== 'undefined' && Story.actOf) ? (Story.actOf(ch)?.n ?? 1) : 1;   // its own act's pay (update313)
     const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.(_an) && Story.actRewardsLine(_an)) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine(_an)}` : null;
-    const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44 + (payLine ? 24 : 0);
+    /* WHERE IT GOES (update322): the chapter's place, the star on the chart */
+    const goalLine = ch.goal ? `★ WHERE: ${ch.goal.place} — the star at the end of the lane${ch.goal.sector ? ` of sector ${ch.goal.sector}` : ''}` : null;
+    const ph = 86 + Math.max(110, brief.length * 17) + 26 + hints.reduce((s, h) => s + h.length * 15 + 6, 0) + 44 + (payLine ? 24 : 0) + (goalLine ? 24 : 0);
     const px = Math.round(W / 2 - pw / 2), py = Math.round(Math.max(20, H / 2 - ph / 2)) + rise.dy;
     ctx.globalAlpha = rise.k;
     ctx.fillStyle = 'rgba(4,7,14,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -1698,6 +1716,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
     brief.forEach((l, i) => ctx.fillText(l, px + tx, py + 104 + i * 17));
     let y = py + 86 + Math.max(110, brief.length * 17) + 14;
+    if (goalLine) {
+      ctx.fillStyle = 'rgba(255,210,122,0.10)'; ctx.fillRect(px + P - 4, y - 13, pw - 2 * P + 8, 19);
+      ctx.fillStyle = '#ffd27a'; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText(goalLine, px + P + 4, y); y += 24;
+    }
     ctx.fillStyle = '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText('NEW IN THIS CHAPTER', px + P, y); y += 20;
     hints.forEach((lines, hi) => {
@@ -2843,6 +2865,65 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _storyScene = typeof StoryView !== 'undefined' ? { t: 0 } : null;     // the field of them first (update302)
     return true;
   }
+  /* A CHAPTER IS A MISSION (update322, js/story.js STAGES): SOMETHING ON THE WAY — after the third jump of its sector, the
+     first quiet node (nothing booked on it: no port, prison, secret, poster, beacon) is somebody calling instead of what
+     was there. Once a run. */
+  const STORY_BEAT = { COL: 3, KINDS: ['empty', 'event', 'nebula', 'asteroids', 'combat'] };
+  function _storyBeat(node) {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (!ch?.beat || !node) return false;
+    const run = Save.getRun?.();
+    if (!run || run.storyBeatDone || (run.sector ?? 1) !== (ch.beat.sector ?? 1)) return false;
+    if ((node.col ?? 0) < STORY_BEAT.COL || !STORY_BEAT.KINDS.includes(node.type) || node.wantedId || node.secret) return false;
+    Save.updateRun({ storyBeatDone: true });
+    _event = Story.beatEvent(ch);
+    STATE = 'event'; _beginFade();
+    return true;
+  }
+  /* …AND A PLACE TO GET TO: the beacon at the end of the goal's sector is somebody's (map.js `_storyGoalHere` named it);
+     jumping to it is the arrival — the keeper, the answer, and then the way on (`_storyFinishPending`). Once. */
+  function _storyGoal() {
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (!ch?.goal) return false;
+    const run = Save.getRun?.();
+    if (!run || run.storyGoal || (run.sector ?? 1) !== Story.goalSector(ch, run)) return false;
+    _event = Story.arrivalEvent(ch);
+    STATE = 'event'; _beginFade();
+    return true;
+  }
+  /* WHAT A STORY ANSWER PAYS (update322): never as cards — what the person gives is what it is. */
+  function _storyPay(pay) {
+    if (!pay) return;
+    const run = Save.getRun?.();
+    if (pay.scrap && run) {
+      Save.updateRun({ scrap: Math.max(0, (run.scrap ?? 0) + pay.scrap) });
+      UI.notify(`${pay.scrap > 0 ? '+' : '−'}${Math.abs(pay.scrap)} CC`, pay.scrap > 0 ? 'good' : 'warn');
+    }
+    if (pay.tankFuel) {
+      const r = _tankFuel(pay.tankFuel);
+      UI.notify(`+${_he2L(r.loaded)} L of He2 into the tank` + (r.spilled ? ` — ${_he2L(r.spilled)} L would not fit` : ''), 'good');
+    }
+    if (pay.tankAir && _playerShip && typeof Tanks !== 'undefined') {
+      const got = Math.round(Tanks.add(_playerShip, 'air', pay.tankAir));
+      UI.notify(got > 0 ? `+${got} L of air into the tank` : 'The air tank is full already.', got > 0 ? 'good' : 'info');
+    }
+    if (pay.hull && _playerShip) {
+      const before = _playerShip.hull;
+      _playerShip.hull = Math.min(_playerShip.hullMax, _playerShip.hull + pay.hull);
+      const got = Math.round(_playerShip.hull - before);
+      UI.notify(got > 0 ? `Hull +${got}` : 'The hull is whole already.', got > 0 ? 'good' : 'info');
+    }
+    (pay.cargo ?? []).forEach(([key, n = 1]) => {
+      const def = CARGO_ITEMS[key];
+      if (!def || !_playerShip?.cargo) return;
+      let got = 0;
+      if (def.stackMax > 1 && _playerShip.cargo.addStack) got = n - _playerShip.cargo.addStack(key, n);
+      else for (let i = 0; i < n; i++) if (_playerShip.cargo.add(key)) got++;
+      UI.notify(got > 0 ? `${def.label}${got > 1 ? ` ×${got}` : ''} — into the hold` : `${def.label} — no room in the hold`, got > 0 ? 'good' : 'warn');
+    });
+    _saveShip();
+  }
+
   /* THE LAST BEACON, PLAYED (update302): the scene runs its length, or a click cuts it short; then the window. */
   function _updateStoryScene(dt) {
     if (!_storyScene) return;
@@ -4793,6 +4874,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _nebulaCombat = false;
 
     const t = node.type;
+    if (_storyBeat(node)) return;                // a chapter's call on the way (update322)
     /* THE LUNAR PATROL (update231): sometimes, near the end of a sector, she
        is waiting instead of whatever was here. */
     if (typeof Patrol !== 'undefined' && !BossManager.isActive
@@ -4869,6 +4951,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // sector, middle → middle, bottom → bottom.
       Save.updateRun({ lane: node.row });
       if (_storyFinale()) return;                  // the end of Act I waits at this beacon (update301)
+      if (_storyGoal()) return;                    // a chapter's place, somebody waiting there (update322)
       _nextSector();
     } else if (t === 'boss') {
       // Resume at the phase already reached — fleeing and coming back
@@ -7177,6 +7260,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       _chroniclePage('finale', 'logged at the last beacon');
       _storyFinishPending = true;
+    }
+    /* A CHAPTER'S ANSWER (update322): kept, said, paid; at the goal the way on follows once the window is closed */
+    if (result.storyBeat || result.storyGoal) {
+      const sch = typeof Story !== 'undefined' ? Story.current() : null;
+      if (result.storyBeat) Story.notePick?.(sch?.id, 'beat', result.storyBeat);
+      if (result.storyGoal) {
+        Story.notePick?.(sch?.id, 'goal', result.storyGoal);
+        Save.updateRun({ storyGoal: result.storyGoal });
+        _storyFinishPending = true;
+      }
+      if (result.storySaid) UI.notify(result.storySaid, 'info');
+      _storyPay(result.storyPay);
     }
     /* AN ANSWER TO THE PATROL (update231): back to the fight, she hears it. */
     if (result.patrol) {

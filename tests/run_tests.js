@@ -50965,6 +50965,7 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     quiet(() => T._updateMap(0.05));
     Input.mouse.leftPressed = false;
     ok(T._storyCard === null, 'a click and it is put away');
+    Save.updateRun({ storyGoal: 'dish' });                              // Kestrel reached (update322)
     said = heard(() => T._homeAgain({ banked: 10 }));
     ok(Story.isDone('ch1') && said.some(m => /^ACT I · CHAPTER 1 · FIRST RUN — done\. Marcus: “.+” Next on the DISPATCH board: A CAT FOR THE DUCTS\./.test(m)), 'won: closed, Marcus says so, the next one is named');
     ok(T._runStory === null, 'and the run lets it go');
@@ -51462,6 +51463,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
       if (ch.needsShieldBlock) Save.updateRun({ shieldBlocks: 1 });
       if (ch.needsLauncher) Save.updateRun({ launcherShots: 1 });
       if (ch.needsCloak) Save.updateRun({ cloaks: 1 });
+      if (ch.goal) Save.updateRun({ storyGoal: ch.goal.choices[0].key });   // its place reached (update322)
       if (ch.finale) {
         Save.updateRun({ sector: run.finalSector ?? 1 });
         T.STATE = 'map';
@@ -51568,6 +51570,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
   {
     quiet(() => { Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh(); Story.complete('ch1'); Story.complete('ch2'); });
     quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch3', hold: new sb.CargoGrid(12, 12) })));
+    Save.updateRun({ storyGoal: 'patched' });                           // Zephyr reached (update322)
     heard(() => T._homeAgain({ banked: 10 }));
     ok(Story.isDone('ch3') && Story.news()?.id === 'ch3', 'won: closed, and kept to be shown');
     ok(!Story.actDone(), 'three of nine: the act goes on');
@@ -52913,7 +52916,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     ok(Save.getRun().shieldBlocks === 1, 'stopped by theirs: not ours to count');
     const m = quiet(() => withRandom(0.99, () => us.receiveHit({ def: { type: 'missile', damage: 1 }, x: rm.cx, y: rm.cy })));
     ok(!m.absorbed && Save.getRun().shieldBlocks === 1, 'a missile goes through: not counted');
-    ok(/The shields never stopped a thing/.test(Story.unmet(C.sh, { shieldBlocks: 0 }) ?? '') && Story.unmet(C.sh, { shieldBlocks: 1 }) === null,
+    ok(/The shields never stopped a thing/.test(Story.unmet(C.sh, { shieldBlocks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.sh, { shieldBlocks: 1, storyGoal: 'x' }) === null,   // its place reached too (update322)
        'not closed till the bubble stopped one');
   }
 
@@ -52977,7 +52980,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     c.player.cargo.takeStack('missiles', 99); ml.armed = true;
     quiet(() => CombatManager.playerFire(ml, c.enemy.rooms[0]));
     ok(Save.getRun().launcherShots === 1, 'an empty rack fires nothing — nothing counted');
-    ok(/The launcher never fired/.test(Story.unmet(C.ar, { launcherShots: 0 }) ?? '') && Story.unmet(C.ar, { launcherShots: 1 }) === null, 'not closed till it fired');
+    ok(/The launcher never fired/.test(Story.unmet(C.ar, { launcherShots: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ar, { launcherShots: 1, storyGoal: 'x' }) === null, 'not closed till it fired');
 
     const ship = new Ship('frigate', true, 80, 120);
     ok(ship.addModule('cloaking'), 'test setup: a cloak fitted');
@@ -52990,7 +52993,7 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
     ok(cl.cloakActive && Save.getRun().cloaks === 1, 'engaged: cloaks 1');
     quiet(() => T._activateCloak(cl));
     ok(Save.getRun().cloaks === 1, 'already up: not counted twice');
-    ok(/You never cloaked/.test(Story.unmet(C.ck, { cloaks: 0 }) ?? '') && Story.unmet(C.ck, { cloaks: 1 }) === null, 'not closed till it was engaged');
+    ok(/You never cloaked/.test(Story.unmet(C.ck, { cloaks: 0, storyGoal: 'x' }) ?? '') && Story.unmet(C.ck, { cloaks: 1, storyGoal: 'x' }) === null, 'not closed till it was engaged');
   }
 
   /* the jobs office says which chapter opens it — by its number now */
@@ -53932,6 +53935,119 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
     } finally { sb.Assets.get = orig; }
   }
   ok(/const GAME_VERSION = '0\.3(2\d|[3-9]\d)';/.test(read('js/game.js')), 'version 0.320 or later');
+})();
+
+section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię faktycznie jakąś misję"; 22:15 „Story jako misje", całość od razu): Act I\'s chapters are missions — a place at the end of the lane with somebody waiting (a star on the chart, one beacon), a call on the way, the answers kept and remembered, objectives on the map, the closing words say what came of it');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Story, StoryView, SectorMap, Save, Base, CargoGrid } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+
+  /* ── 1. THE TABLE ── */
+  {
+    const act1 = Story.CHAPTERS.filter(c => !c.finale);
+    ok(act1.length === 10 && act1.every(c => c.goal || c.beat), 'every chapter of Act I but the finale has a place to reach or a call on the way');
+    const goals = act1.filter(c => c.goal);
+    ok(goals.length === 9 && !Story.chapterById('ch4').goal, 'nine places — THE PORT\'s place is the port itself (its crate)');
+    ok(goals.every(c => c.goal.place && c.goal.who && c.goal.text && c.goal.choices.length === 2 && c.goal.choices.every(x => x.key && x.label)), 'each: a place, somebody there, words, two answers');
+    ok(goals.every(c => c.goal.choices.every(x => c.doneBy?.[x.key])), 'every answer at a place has its closing words');
+    ok(act1.filter(c => c.beat).every(c => c.beat.choices.every(x => x.key) && Object.keys(c.goal?.after ?? {}).every(k => c.beat.choices.some(x => x.key === k))),
+       'what a keeper remembers is an answer given on the way');
+    ok(new Set(goals.map(c => c.goal.place)).size === goals.length, 'nine different places');
+    ok(Story.goalSector(Story.chapterById('ch6')) === 1 && Story.goalSector(Story.chapterById('ch1')) === 1, 'BORDER PATROL\'s Last Light is in its first sector; a one-sector run\'s place is its end');
+    const words = JSON.stringify(Story.STAGES);
+    ok(!/Lunara|Fomalhaut|Atlant|evacuat|survivor|catastroph/i.test(words), 'MASTER_BIBLE §4: nothing the moon keeps for later');
+  }
+
+  /* ── 2. THE CHART: ONE BEACON, HIS ── */
+  {
+    quiet(() => { Save.startRun(); Save.updateRun({ story: 'ch1', mission: 'courier', finalSector: 1, sector: 1 }); });
+    const m = new SectorMap(1, 4242, null, 1, false);
+    const ex = m.nodes.filter(n => n.type === 'exit');
+    ok(ex.length === 1 && ex[0].storyGoal?.place === 'KESTREL RELAY' && m.storyGoalNode() === ex[0], 'the way out is one beacon, Kestrel Relay\'s');
+    ok(ex[0].label === 'KESTREL RELAY' && ex[0].icon === '★' && m.visibilityOf(ex[0]) === 'known', 'named, a gold star, on the chart from the start');
+    ok(m.nodes.filter(n => n.col === SectorMap.GRID.cols - 2).every(n => n.next.includes(ex[0].id)), 'every lane leads to it');
+    const tx = captureText(ctx, () => ex[0].draw(ctx, m.currentId, 'known')).map(o => o.t);
+    ok(tx.includes('KESTREL RELAY') && tx.includes('OBJECTIVE'), 'and it says so');
+    Save.updateRun({ story: null });
+    const plain = new SectorMap(1, 4242, null, 1, false);
+    ok(!plain.storyGoalNode() && plain.nodes.filter(n => n.type === 'exit').every(n => !n.storyGoal), 'an ordinary contract: no star');
+    Save.updateRun({ story: 'ch6', mission: 'patrol', finalSector: 2, sector: 2 });
+    ok(!new SectorMap(2, 77, 2, 2, true).storyGoalNode() && !!new SectorMap(1, 77, null, 2, true).storyGoalNode(), 'BORDER PATROL: Last Light in sector 1, none in sector 2');
+  }
+
+  /* ── 3. FLOWN: THE CALL ON THE WAY, THE PLACE, THE WORDS ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(500); Base.fillShipTanks?.(0, 'he2'); Base.fillShipTanks?.(0, 'air'); });
+    quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch1', hold: new CargoGrid(12, 12) })));
+    T._storyCard = null;
+    ok(Story.current()?.id === 'ch1' && !!T.sectorMap.storyGoalNode(), 'test setup: chapter 1 in the air, its star on the chart');
+    const early = { col: 2, type: 'combat' }, quietNode = { col: 3, type: 'combat' }, port = { col: 4, type: 'store' };
+    ok(!T._storyBeat(early) && !T._storyBeat(port), 'not before the third jump, never on a port');
+    T.STATE = 'map';
+    ok(T._storyBeat(quietNode) && T.STATE === 'event' && T.event?.id === 'story_beat_ch1' && T.event.speaker?.name === 'Pell Okon', 'after the third jump: somebody calls — Pell Okon, by name and face');
+    ok(!T._storyBeat({ col: 5, type: 'empty' }), 'once a run');
+    ok(/    const t = node\.type;\n    if \(_storyBeat\(node\)\) return;/.test(read('js/game.js')), 'asked on every jump, before the node\'s own business');
+    const he0 = T._fuelAboard(), cc0 = Save.getRun().scrap;
+    quiet(() => T._resolveEvent(0));
+    T.eventResult = null; T.STATE = 'map';
+    ok(Story.picks('ch1').beat === 'okon' && T._fuelAboard() === he0 - 1, 'a cell passed to him — and remembered');
+    ok(T._storyGoal() && T.event?.id === 'story_goal_ch1' && T.event.speaker?.name === 'Ines Varga' && /He is my sister's husband/.test(T.event.text), 'at the star: Ines Varga — and she knows what you did for Okon');
+    quiet(() => T._resolveEvent(1));
+    T.eventResult = null;
+    ok(Save.getRun()?.storyGoal === 'docket', 'the answer kept in the run');
+    ok(Story.picks('ch1').goal === 'docket' && T._storyFinishPending === true, 'and the way on follows the window');
+    ok((Save.getRun()?.scrap ?? cc0 + 90) - cc0 === 90, `paid: the docket\'s 50 and Okon\'s 40 (${(Save.getRun()?.scrap ?? 0) - cc0})`);
+    ok(/Paid and signed\. Clean work\. And a Terra prospector is telling every bar/.test(Story.doneText(Story.chapterById('ch1'))), `the closing words say what came of it (${Story.doneText(Story.chapterById('ch1'))})`);
+    ok(/You never reached KESTREL RELAY/.test(Story.unmet(Story.chapterById('ch1'), {}) ?? '') && Story.unmet(Story.chapterById('ch1'), { storyGoal: 'dish' }) === null, 'not closed till the place was reached');
+  }
+
+  /* ── 4. THE OBJECTIVES ── */
+  {
+    const sh = Story.chapterById('a1sh');
+    const t0 = Story.tasks(sh, {}), t1 = Story.tasks(sh, { storyGoal: 'tuned', shieldBlocks: 1 });
+    ok(t0.map(t => t.key).join() === 'goal,shield' && t0.every(t => !t.done) && t1.every(t => t.done), 'SHIELDS: reach Halo, let the shields stop a shot — ticked as they happen');
+    ok(Story.tasks(Story.chapterById('ch4'), {}).map(t => t.key).join() === 'job' && /sealed crate/.test(Story.tasks(Story.chapterById('ch4'), {})[0].text), 'THE PORT: the crate');
+    ok(/\(sector 1\)/.test(Story.tasks(Story.chapterById('ch6'), { finalSector: 2 })[0].text), 'a long run says which sector');
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(500); Base.fillShipTanks?.(0, 'he2'); Base.fillShipTanks?.(0, 'air'); });
+    quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch1', hold: new CargoGrid(12, 12) })));
+    T._storyCard = null;
+    let box = null;
+    const tx = captureText(ctx, () => { box = T._drawObjectives(ctx); }).map(o => o.t);
+    const P0 = SectorMap.panelOf(SectorMap.origin(1280, 720));
+    ok(T._mapView === 'map' && box && box.h === 20 && box.y === P0.y + 30 && tx.length === 1 && /^★ FIRST RUN — Reach KESTREL RELAY/.test(tx[0]), `over the chart: one line in its top band (${tx[0]})`);
+    let card = null;
+    const ct = captureText(ctx, () => { card = StoryView.drawObjectives(ctx, Story.chapterById('ch1'), Story.tasks(Story.chapterById('ch1'), Save.getRun()), 1280 - StoryView.OBJ.W - 16, 96); }).map(o => o.t);
+    ok(card && ct.some(t => /^OBJECTIVES · ACT I · CHAPTER 1/.test(t)) && ct.some(t => /Reach KESTREL RELAY/.test(t)) && ct.includes('○'), 'over the ship: the card, the place, not yet ticked');
+    ok(/return StoryView\.drawObjectives\(ctx, ch, list, W - StoryView\.OBJ\.W - 16, 96\);/.test(read('js/game.js')), 'up on the right, under the top bar');
+    ok(/Renderer\.drawHUD\(\{ playerShip: _playerShip \}\);\n    _drawObjectives\(ctx\);/.test(read('js/game.js')), 'drawn on the map screen, over the HUD');
+    const done = captureText(ctx, () => StoryView.drawObjectives(ctx, Story.chapterById('ch1'), [{ text: 'x', done: true }], 0, 0)).map(o => o.t);
+    ok(done.includes('✓'), 'a done one ticked');
+    T._storyCard = { ch: Story.chapterById('ch1'), t: 99 };
+    ok(T._drawObjectives(ctx) === null, 'not while the briefing is up');
+    const bt = captureText(ctx, () => T._drawStoryCard(ctx, { ch: Story.chapterById('ch1'), t: 99 })).map(o => o.t);
+    ok(bt.some(t => /^★ WHERE: KESTREL RELAY — the star at the end of the lane/.test(t)), 'the briefing says where it goes');
+    T._storyCard = null;
+  }
+
+  /* ── 5. WHAT A STORY ANSWER PAYS — never as cards ── */
+  {
+    const P = T.playerShip;
+    P.hull = Math.max(1, P.hullMax - 5);
+    const h0 = P.hull;
+    quiet(() => T._storyPay({ hull: 3, cargo: [['medkit', 1]] }));
+    ok(P.hull === h0 + 3 && P.cargo.items.some(it => it.defKey === 'medkit'), 'hull and a crate into the hold');
+    const g = read('js/game.js');
+    ok(/function _eventRewards/.test(g) && Story.goalEvent === undefined, 'no card table reads storyPay (and no Story.goalEvent: the old side objectives stay gone)');
+    const d = StoryView.drawDone, rec = captureText(ctx, () => d(ctx, { ch: Story.chapterById('ch3'), who: 'Marcus', doneText: 'Zephyr paid you, burns and all.' }, 99, 1280, 720)).map(o => o.t).join(' ');
+    ok(/Zephyr paid you, burns and all\./.test(rec), 'the done card speaks the closing words with what came of it');
+  }
+  ok(/const GAME_VERSION = '0\.3(2[2-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.322 or later');
 })();
 
 section('27. Engine boots and runs a frame');

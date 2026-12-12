@@ -655,7 +655,7 @@ const StoryView = (() => {
     if (info.role) { ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`; ctx.fillText(info.role, tx + ctx.measureText(`${info.who ?? ''}  `).width + 30, fy + 12); }
     /* what he says, typed */
     ctx.font = `13px ${MONO}`;
-    const quote = `“${ch.done ?? ''}”`;
+    const quote = `“${info.doneText || ch.done || ''}”`;              // what came of the answers too (update322)
     const lines = wrap(ctx, quote, tw);
     let n = Math.max(0, Math.floor((t - D.TYPE) * D.CPS));
     ctx.fillStyle = TEXT;
@@ -685,6 +685,48 @@ const StoryView = (() => {
     if (sk > 0) _stamp(ctx, px + pw - 120, py + 50, ease(sk), t - D.STAMP - D.FALL);
     ctx.restore();
     return { panel: { x: px, y: py, w: pw, h: ph }, ok, quote: lines, typed };
+  }
+
+  /* THE OBJECTIVES (update322, jj: „brakuje odczucia, że coś robię faktycznie jakąś misję"): what the chapter asks,
+     ticked as it is done (Story.tasks). `compact`: one line, for the chart's top band. Returns the box. */
+  const OBJ = { W: 290, PAD: 10, LINE: 15 };
+  function drawObjectives(ctx, ch, list, x, y, o = {}) {
+    if (!ch || !list?.length) return null;
+    const w = o.w ?? OBJ.W, P = OBJ.PAD;
+    ctx.save();
+    if (o.compact) {
+      const left = list.filter(t => !t.done), first = left[0] ?? list[list.length - 1];
+      const txt = `★ ${ch.title} — ${first.done ? 'every objective done' : first.text}${list.length > 1 ? `  (${list.length - left.length}/${list.length})` : ''}`;
+      ctx.font = `11px ${MONO}`;
+      let s = txt; while (s.length > 8 && ctx.measureText(s).width > w - 16) s = s.slice(0, -2);
+      if (s !== txt) s = s.slice(0, -1) + '…';
+      const tw = ctx.measureText(s).width + 16;
+      ctx.fillStyle = 'rgba(12,16,28,0.88)'; ctx.fillRect(x - tw / 2, y, tw, 20);
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x - tw / 2 + 0.5, y + 0.5, tw - 1, 19);
+      ctx.fillStyle = first.done ? '#8fe0a0' : PALE; ctx.textAlign = 'center';
+      ctx.fillText(s, x, y + 14);
+      ctx.restore();
+      return { x: x - tw / 2, y, w: tw, h: 20, text: s };
+    }
+    ctx.font = `11px ${MONO}`;
+    const rows = list.map(t => ({ t, lines: wrap(ctx, t.text, w - P * 2 - 18) }));
+    const h = 44 + rows.reduce((s, r) => s + r.lines.length * OBJ.LINE + 4, 0);
+    ctx.fillStyle = 'rgba(12,16,28,0.9)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.fillStyle = 'rgba(255,210,122,0.12)'; ctx.fillRect(x + 1, y + 1, w - 2, 34);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = GOLD; ctx.font = `9px ${MONO}`; ctx.fillText(`OBJECTIVES · ${_kick(ch)}`, x + P, y + 14);
+    ctx.fillStyle = PALE; ctx.font = `13px ${ORB}`; ctx.fillText(ch.title, x + P, y + 29);
+    let yy = y + 50;
+    rows.forEach(({ t, lines }) => {
+      ctx.fillStyle = t.done ? '#3fd08a' : GOLD; ctx.font = `12px ${MONO}`;
+      ctx.fillText(t.done ? '✓' : '○', x + P, yy);
+      ctx.fillStyle = t.done ? '#8a9ab0' : TEXT; ctx.font = `11px ${MONO}`;
+      lines.forEach((l, i) => ctx.fillText(l, x + P + 18, yy + i * OBJ.LINE));
+      yy += lines.length * OBJ.LINE + 4;
+    });
+    ctx.restore();
+    return { x, y, w, h };
   }
 
   /** COMPLETE, in gold, falling from twice its size onto the panel; dust when it lands. */
@@ -830,7 +872,7 @@ const StoryView = (() => {
     return { ok };
   }
 
-  return { OPEN, SCENE, DONE, SCAN_LINES, CHAPTER_ART, chapterArt, cover, ease, spaced, wrap, giverFace, radioIn, drawHintIcon, CREATURE_ICONS, setShipArt, shipPass,
+  return { OPEN, SCENE, DONE, SCAN_LINES, CHAPTER_ART, chapterArt, cover, OBJ, drawObjectives, ease, spaced, wrap, giverFace, radioIn, drawHintIcon, CREATURE_ICONS, setShipArt, shipPass,
            drawOpening, cardIn, drawFinaleScene, drawDone, drawActEnd };
 })();
 

@@ -330,9 +330,10 @@ class MapNode {
     });
     ctx.restore();
   }
-  get color() { return this.wanted ? '#ff9a4d' : this.def.color; }
-  get icon()  { return this.wanted ? '☠' : this.def.icon; }
+  get color() { return this.storyGoal ? '#ffd27a' : this.wanted ? '#ff9a4d' : this.def.color; }
+  get icon()  { return this.storyGoal ? '★' : this.wanted ? '☠' : this.def.icon; }
   get label() {
+    if (this.storyGoal) return this.storyGoal.place;            // a chapter's place (update322)
     if (this.type === 'secret') return SECRET_LABEL[this.secretKind] ?? this.def.label;
     return this.wanted ? this.wanted.name : (this.type === 'store' && this.portType ? PORT_KIND_LABEL[this.portType] : this.def.label);
   }
@@ -416,6 +417,19 @@ class MapNode {
       ctx.fillStyle = 'rgba(8,12,22,0.8)'; ctx.fillRect(this.x - w / 2, below, w, 12);
       ctx.fillStyle = hunted ? '#ff9a4d' : '#ffd700';
       ctx.fillText(tag, this.x, below + 9);
+    }
+
+    /* A CHAPTER'S PLACE WEARS A GOLD RING AND SAYS SO (update322) */
+    if (this.storyGoal) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1.5; ctx.setLineDash?.([3, 3]);
+      ctx.beginPath(); ctx.arc(this.x, this.y, R + 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash?.([]);
+      ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+      const tag = 'OBJECTIVE', w = ctx.measureText(tag).width + 8;
+      ctx.fillStyle = 'rgba(8,12,22,0.8)'; ctx.fillRect(this.x - w / 2, below, w, 12);
+      ctx.fillStyle = '#ffd27a'; ctx.fillText(tag, this.x, below + 9);
+      ctx.restore();
     }
 
     // been there
@@ -536,6 +550,8 @@ class SectorMap {
     const rowH       = (MAP_H - MARGIN * 2) / (ROWS - 1);
 
     let id = 0;
+    /* A CHAPTER'S PLACE (update322): in its goal sector the way out is ONE beacon — somebody's — in the middle lane */
+    const goal = this._storyGoalHere();
 
     // Place nodes in grid with jitter
     const grid = [];   // grid[col][row] = node | null
@@ -568,6 +584,7 @@ class SectorMap {
           } else {
             // No boss on this contract — the last column is the exit,
             // and taking it ends the run (see game.js _nextSector).
+            if (goal && row !== MID_ROW) { grid[col][row] = null; continue; }    // one beacon, his (update322)
             type = 'exit';
           }
         } else {
@@ -586,6 +603,7 @@ class SectorMap {
           event: type === 'event' ? this._rngPick(EVENTS) : null,
         });
 
+        if (goal && type === 'exit') node.storyGoal = { place: goal.place, chapter: goal.chapter };
         grid[col][row] = node;
         this.nodes.push(node);
       }
@@ -904,6 +922,17 @@ class SectorMap {
     }
     return made;
   }
+  /** The chapter's place, when this is its sector (update322): { place, chapter } — read off the run, no RNG drawn. */
+  _storyGoalHere() {
+    if (typeof Story === 'undefined' || !Story.current || !Story.goalSector) return null;
+    const ch = Story.current();
+    if (!ch?.goal) return null;
+    const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null;
+    return Story.goalSector(ch, run) === this.sector ? { place: ch.goal.place, chapter: ch.id } : null;
+  }
+  /** The beacon somebody waits at, or null (update322). */
+  storyGoalNode() { return this.nodes.find(n => n.storyGoal) || null; }
+
   /** The warden's secret on this map, or null. */
   secretNode() { return this.nodes.find(n => n.secret) || null; }
   /** The warden tells: the secret is on the chart. False if there was none or it was known. */
@@ -1021,6 +1050,7 @@ class SectorMap {
     if (!node) return 'dark';
     /* The warden's secret: dark to everything but his word (update166). */
     if (node.secret) return this.secretKnown ? 'known' : 'dark';
+    if (node.storyGoal) return 'known';          // a chapter's place is on the chart from the start (update322)
     if (this.revealed) return 'known';
     if (this.seen?.has(node.id)) return 'known';
     if (node.visited) return 'known';

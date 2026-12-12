@@ -1131,6 +1131,7 @@ const BaseScreen = (() => {
         const r = last
           ? StoryView.drawActEnd(ctx, _actEndInfo(ch, who, face), _news.t, W, H)
           : StoryView.drawDone(ctx, { ch, who, role: Story.GIVERS?.[ch.giver]?.role ?? '', face, mouse: Input.mouse,
+                                      doneText: Story.doneText?.(ch) ?? null,           // with what came of the answers (update322)
                                       next: nx ? { n: nx.n, title: nx.title, who: Story.giverName(nx.giver), kick: Story.kick?.(nx) } : null,
                                       later: nx ? null : _laterLine() }, _news.t, W, H);
         _zones.push({ ...r.ok, act: 'newsClose' });
