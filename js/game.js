@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.324';
+const GAME_VERSION = '0.325';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -929,15 +929,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.strokeStyle = edge;
       ctx.lineWidth = hover ? 2 : 1; ctx.stroke();
       }
-      ctx.fillStyle = wipe ? (hover ? '#ff9a50' : '#a07060') : (hover ? '#4db8ff' : '#c8d8f0');
+      ctx.fillStyle = wipe ? (hover ? '#ffb070' : (_bt ? '#e8946a' : '#a07060')) : (hover ? (_bt ? '#9fe0ff' : '#4db8ff') : (_bt ? '#e8f0ff' : '#c8d8f0'));   // brighter on the painted plate (update325)
       ctx.font = '15px Orbitron, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(lbl, bx + bw / 2, by + 26);
       if (i === 0) {
         /* the line under the row (update320): what the base holds, or the contract in the air */
         const st = _menuStatus();
-        ctx.fillStyle = st.col;
         ctx.font = '11px Share Tech Mono, monospace';
+        /* on the painted regolith it needs a plate under it to be read (update325) */
+        if (_bt) {
+          const tw = ctx.measureText(st.text).width + 24;
+          ctx.fillStyle = 'rgba(6,9,16,0.78)'; ctx.beginPath(); ctx.roundRect(cx - tw / 2, by + bh + 9, tw, 18, 4); ctx.fill();
+        }
+        ctx.fillStyle = _bt && st.col === '#5f7893' ? '#a8bcd4' : st.col;
         ctx.fillText(st.text, cx, by + bh + 22);
       }
     });

@@ -20759,6 +20759,11 @@ const BREAKS = [
     from: "(typeof Story === 'undefined' || Story.on('tablets')) && Math.random() < Chips.DROP.salvage", to: "Math.random() < Chips.DROP.salvage" },
   { name: "#314 the salvage's record before its chapter", file: F('game.js'),
     from: "Chips.rollRecord && (typeof Story === 'undefined' || Story.on('records')) && Math.random() < Chips.RECORD_DROP.salvage", to: "Chips.rollRecord && Math.random() < Chips.RECORD_DROP.salvage" },
+  /* ── update325: the painted title ── */
+  { name: "#325 the words dim on the painted plates", file: F('game.js'),
+    from: "(_bt ? '#e8f0ff' : '#c8d8f0')", to: "('#c8d8f0')" },
+  { name: "#325 the line under the buttons on bare rock", file: F('game.js'),
+    from: "        if (_bt) {\n          const tw = ctx.measureText(st.text).width + 24;", to: "        if (false) {\n          const tw = ctx.measureText(st.text).width + 24;" },
   /* ── update324: the hulk boarded on the sleeve it was docked with; the title's painted art when it comes ── */
   { name: "#324 no sleeve on a hulk", file: F('game.js'),
     from: "    wreck._sleeve = { ours: best.X, hers: best.E };", to: "    void best;" },

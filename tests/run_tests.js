@@ -44089,7 +44089,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 28e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -53920,7 +53920,7 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
     ok(ids.length === 10 && ids.every(id => man.sprites.includes(`chron_${id}`) && man.webp.includes(`chron_${id}`) && fs.existsSync(path.join(ROOT, 'art', `chron_${id}.webp`))),
        'ten paintings for Act I, in the manifest and on disk, as WebP');
     ok(ids.every(id => new RegExp(`id: '${id}'`).test(read('js/story.js'))), 'each a chapter that exists');
-    ok(man.version === 'update320', 'the manifest\'s version moved on, so the pictures are fetched afresh');
+    ok(/^update3(2\d|[3-9]\d)$/.test(man.version) && man.version >= 'update320', 'the manifest\'s version moved on, so the pictures are fetched afresh');
     const orig = sb.Assets.get;
     const fake = { width: 1280, height: 720 };
     sb.Assets.get = (n) => (/^chron_/.test(n) ? fake : orig(n));
@@ -54172,6 +54172,23 @@ section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno by
     } finally { sb.Assets.get = orig; sb.Assets.has = origHas; }
   }
   ok(/const GAME_VERSION = '0\.3(2[4-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.324 or later');
+})();
+
+section('513. update325 (jj 13.12 00:21 — „logo użyj te niebieskie… dodałem nowe oddzielne przyciski, użyj je"): the title screen in its painted dress — five parallax layers, jj\'s second button sheet (cut from his magenta, four states), the blue logo; the words on the plates brighter, the line under them on a plate');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const man = JSON.parse(read('art/manifest.json'));
+  const files = { menu_bg_far: 'webp', menu_bg_stars: 'png', menu_bg_dust: 'png', menu_bg_moon: 'webp', menu_bg_debris: 'png', menu_logo: 'webp', menu_buttons: 'png' };
+  ok(Object.entries(files).every(([n, ext]) => man.sprites.includes(n) && (ext === 'webp') === man.webp.includes(n) && fs.existsSync(path.join(ROOT, 'art', `${n}.${ext}`))),
+     'seven pictures in the manifest and on disk — the big ones as WebP, the sheet and the black layers as PNG');
+  ok(man.version === 'update325', 'fetched afresh');
+  const png = (f) => { const b = fs.readFileSync(path.join(ROOT, 'art', f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colour: b[25] }; };
+  const bt = png('menu_buttons.png');
+  ok(bt.w === 1024 && bt.h === 512 && bt.colour === 6, `the button sheet: 1024×512 with alpha (the magenta keyed out) — the slots the game reads (${bt.w}×${bt.h}, type ${bt.colour})`);
+  const g = read('js/game.js');
+  ok(/\(_bt \? '#e8f0ff' : '#c8d8f0'\)/.test(g) && /if \(_bt\) \{\n          const tw = ctx\.measureText\(st\.text\)\.width \+ 24;/.test(g), 'brighter words on the plates, and the line under them on a plate of its own');
+  ok(/const GAME_VERSION = '0\.3(2[5-9]|[3-9]\d)';/.test(g), 'version 0.325 or later');
 })();
 
 section('27. Engine boots and runs a frame');
