@@ -511,6 +511,23 @@ const Base = (() => {
   /** Why the mess promotes nobody yet in a new game (update310). */
   /* the act he comes with (update313: Act II's, Story.captainAct) */
   const _chairHeld = () => `Not yet — your first captain comes with the end of ACT ${(typeof Story !== 'undefined' && Story.captainAct?.()?.roman) || 'II'}.`;
+  /* YOUR HOUSE (update327, jj 12.12 23:26: „zróbmy wybór korporacji — wtedy możesz wziąć tylko kapitana z danej korporacji…
+     statki z kapitanem tej samej korporacji: nie będzie walk, jak będzie takie spotkanie, będzie można pohandlować").
+     One of CORP_KEYS, in the base save; picked before the base first opens (game.js `_openCorpPick`). Null in a save
+     from before: nothing is held back until it is picked. */
+  function corp() { const k = get()?.corp; return (typeof CORP_KEYS !== 'undefined' && CORP_KEYS.includes(k)) ? k : null; }
+  function setCorp(key) {
+    if (typeof CORP_KEYS === 'undefined' || !CORP_KEYS.includes(key)) return false;
+    get().corp = key; _commit(); return true;
+  }
+  /** Why this one cannot take (or keep flying in) your chair, or null. */
+  function chairRefusal(rec) {
+    const k = corp();
+    if (!k || !rec || rec.race === k) return null;
+    const name = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[k]?.label) || k;
+    const his = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[rec.race]?.label) || rec.race;
+    return `Only a ${name} hand can sit in your chair — ${rec.name ?? 'this one'} is ${his}.`;
+  }
   function giveStarterCaptain(rnd = Math.random) {
     const b = get();
     if (b.starterCaptain !== false || typeof Commander === 'undefined' || typeof CrewMember === 'undefined') return null;
@@ -519,7 +536,7 @@ const Base = (() => {
     if ((b.commanders ?? []).length || messCap() <= 0) { b.starterCaptain = true; _commit(); return null; }
     const keys = Object.keys(SKILL_DEFS), spec = keys[Math.floor(rnd() * keys.length) % keys.length];
     const races = (typeof CORP_KEYS !== 'undefined' && CORP_KEYS.length) ? CORP_KEYS : ['terra'];
-    const race = races[Math.floor(rnd() * races.length) % races.length];
+    const race = corp() ?? races[Math.floor(rnd() * races.length) % races.length];      // of your house (update327)
     const man = new CrewMember({ isPlayer: true, race, name: pickUniqueName(CREW_NAMES, [...takenNames(), ...CrewMember.namesInPlay()]),
                                  skills: { [spec]: { level: MAX_SKILL_LEVEL, xp: 0 } } });
     const cap = Commander.fromCrew(man.serialise());
@@ -755,6 +772,7 @@ const Base = (() => {
     if (!rec) return { ok: false, message: 'Nobody by that name in the barracks.' };
     if (!Commander.eligible(rec))
       return { ok: false, message: 'This one cannot take the chair.' };
+    { const why = chairRefusal(rec); if (why) return { ok: false, message: why }; }        // your house only (update327)
 
     /* HIS RANK SETS BOTH THE PRICE AND THE LEVEL HE ARRIVES AT.
        One number — rankLevelOf(rec) — decides both, and
@@ -785,7 +803,7 @@ const Base = (() => {
   /** Everyone in the barracks who could take the chair today. */
   function promotable() {
     if (typeof Commander === 'undefined') return [];
-    return (get().barracks ?? []).filter(c => Commander.eligible(c));
+    return (get().barracks ?? []).filter(c => Commander.eligible(c) && !chairRefusal(c));   // your house only (update327)
   }
 
   /** Write a flying commander's progress back into the mess. */
@@ -2158,7 +2176,8 @@ const Base = (() => {
        without one. An id that does not name a commander who is HOME is
        simply dropped: better to launch captainless than to sail with a
        ghost, or with somebody already out on another hull. */
-    const flying = commanderId ? (get().commanders ?? []).find(c => c.id === commanderId && !c.away) : null;
+    let flying = commanderId ? (get().commanders ?? []).find(c => c.id === commanderId && !c.away) : null;
+    if (flying && chairRefusal(flying)) flying = null;          // another house's captain stays in the mess (update327)
 
     /* ONE ANIMAL PER HULL (update45), whatever the pens hold. A second
        cat would just halve the work of the first, and the decision the
@@ -2383,6 +2402,7 @@ const Base = (() => {
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
     giveStarterCaptain,                             // update278
+    corp, setCorp, chairRefusal,                    // update327
     giftApprentice,                                 // update311
     giftSidearm, crewRefusal,                       // update312
     giftItem,                                       // update313

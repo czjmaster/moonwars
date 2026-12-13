@@ -123,6 +123,14 @@ async function canvasPoint(page, gx, gy) {
     return { x: r.left + x * (r.width / Renderer.getWidth()), y: r.top + y * (r.height / Renderer.getHeight()) };
   }, [gx, gy]);
 }
+/* YOUR HOUSE FIRST (update327): a save with no corporation opens the picker on ENTER BASE — the first card, and on */
+async function pickHouse(page) {
+  await page.waitForTimeout(150);
+  const st = await page.evaluate(() => (typeof Game !== 'undefined' && Game.state) ? Game.state() : null);
+  if (st !== 'corp') return false;
+  await clickCanvas(page, 776, 365);          // TERRA — the house the tests' veterans are of
+  return true;
+}
 async function clickCanvas(page, gx, gy) {
   const p = await canvasPoint(page, gx, gy);
   await page.mouse.move(p.x, p.y);
@@ -357,7 +365,7 @@ async function session1(browser) {
     ok(rooms.hangar, 'the hangar: Terra\'s room in every yard, and the lift\'s platform and three post sections loaded from files (update250)');
 
     // ENTER BASE — first item of MENU_ITEMS, canvas coordinates from _drawMenu (the row along the foot since update320)
-    await clickCanvas(page, 412, 628);
+    await clickCanvas(page, 412, 628); await pickHouse(page);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._state() && !!BaseScreen._zonesFor('building').length,
       null, { timeout: 5000 }).then(() => true).catch(() => false);
@@ -592,7 +600,7 @@ async function session2(browser) {
        'every missing script is the one that got injected');
 
     // And the repaired page must actually WORK, not merely define things.
-    await clickCanvas(page, 412, 628);
+    await clickCanvas(page, 412, 628); await pickHouse(page);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._zonesFor('building').length, null, { timeout: 5000 })
       .then(() => true).catch(() => false);
@@ -637,7 +645,7 @@ async function session3(browser) {
     });
     ok(stocked > 0, `the shelf has something on it to move (${stocked} stacks)`);
 
-    await clickCanvas(page, 412, 628);                 // ENTER BASE
+    await clickCanvas(page, 412, 628); await pickHouse(page);                 // ENTER BASE
     await page.waitForFunction(() => !!BaseScreen._zonesFor('building').length,
                                null, { timeout: 5000 });
     await clickBaseTab(page, 'SUPPLY');

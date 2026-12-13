@@ -2707,7 +2707,9 @@ const BaseScreen = (() => {
         const frac = lvl >= maxL ? 1 : Utils.clamp((c.xp || 0) / need, 0, 1);
         F(x + 20, y + 190, w - 40, 3, '#1a1405'); F(x + 20, y + 190, (w - 40) * frac, 3, '#ffd060');
       }
-      if (!c.away) {
+      const _other = !c.away && Base.chairRefusal?.(c);                      // another house: he stays (update327)
+      if (_other) T('NOT OF YOUR HOUSE', x + w / 2, y + 122, '#ff7c60', 10, 'center', true);
+      if (!c.away && !_other) {
         const picked = _commanderId === c.id;
         _btn(ctx, x + 24, y + 108, w - 48, 22, picked ? '✓ FLYING' : 'FLY HIM', { act: 'pickCommander', arg: c.id, on: picked, col: '#1aff8c' });
         const owed = (typeof Commander !== 'undefined') ? Commander.pointsOwed(c) : 0;

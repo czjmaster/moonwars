@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.326';
+const GAME_VERSION = '0.327';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -421,6 +421,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        roar and the hiss are a deck's; on a screen with no deck of ours they are silent, whatever ended the fight. */
     if (AMBIENCE_SILENT_STATES.has(STATE)) Audio.setAmbience?.({ fire: 0, breach: 0 });
     if (now('menu'))    _updateMenu(dt);
+    if (now('corp'))    _updateCorpPick(dt);
     if (now('options')) _updateOptions(dt);
     if (now('base'))    _updateBase(dt);
     if (now('map'))     _updateMap(dt);
@@ -459,6 +460,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
 
     if (STATE === 'menu')    _drawMenu(ctx);
+    if (STATE === 'corp')    _drawCorpPick(ctx);
     if (STATE === 'options') _drawOptions(ctx);
     if (STATE === 'base')    { BaseScreen.draw(ctx); BaseScreen.drawTips?.(ctx); }
     if (STATE === 'map')     { _drawMap(ctx); if (_dossier && _commander) Renderer.drawCommanderDossier(ctx, _commander); if (_tree) _drawTree(ctx); }
@@ -529,7 +531,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // A thrown error here used to look like "the click did nothing"
       // (the sound had already played). Surface it instead.
       try {
-        if (_menuHover === 0) _openBase();
+        if (_menuHover === 0) { if (_corpPickDue()) _openCorpPick(); else _openBase(); }   // your house first (update327)
         if (_menuHover === 1) { STATE = 'options'; _beginFade(); }
         if (_menuHover === 2) { _menuConfirm = true; _menuConfirmHover = null; }
       } catch (e) {
@@ -954,6 +956,113 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillText(`MOON WARS v${GAME_VERSION}`, W-10, H-10);   // the build (update254)
 
     if (_menuConfirm) _drawMenuConfirm(ctx);
+  }
+
+  /* ══ YOUR HOUSE (update327, jj 12.12 23:26: „zróbmy wybór korporacji — wtedy możesz wziąć tylko kapitana z danej
+     korporacji … statki z kapitanem tej samej korporacji: nie będzie walk, jak będzie takie spotkanie, będzie można
+     pohandlować") ══ Before the base first opens — a new game, or a save from before the houses — four cards; a click
+     is the answer (Base.setCorp), ESC goes back to the title. */
+  const CORP_PICK = { W: 250, H: 330, GAP: 22, Y: 200 };
+  let _corpPick = null;                      // { t, hover }
+  function _corpPickDue() { return typeof Base !== 'undefined' && Base.corp && !Base.corp() && typeof CORP_KEYS !== 'undefined'; }
+  function _openCorpPick() { _corpPick = { t: 0, hover: null }; STATE = 'corp'; _beginFade(); }
+  function _corpCardRect(i) {
+    const W = Renderer.getWidth(), n = CORP_KEYS.length, C = CORP_PICK;
+    const total = n * C.W + (n - 1) * C.GAP;
+    return { x: W / 2 - total / 2 + i * (C.W + C.GAP), y: C.Y, w: C.W, h: C.H };
+  }
+  function _updateCorpPick(dt) {
+    if (!_corpPick) _corpPick = { t: 0, hover: null };
+    _corpPick.t += dt;
+    const mx = Input.mouse.x, my = Input.mouse.y;
+    _corpPick.hover = null;
+    CORP_KEYS.forEach((k, i) => { const r = _corpCardRect(i); if (Utils.pointInRect(mx, my, r.x, r.y, r.w, r.h)) _corpPick.hover = i; });
+    if (Input.isPressed('Escape')) { _corpPick = null; STATE = 'menu'; _beginFade(); return; }
+    if (Input.mouse.leftPressed && _corpPick.hover !== null) {
+      const k = CORP_KEYS[_corpPick.hover];
+      Audio.sfx?.uiClick?.();
+      Base.setCorp(k);
+      _corpPick = null;
+      UI.notify?.(`Your house: ${CORP_DEFS[k].fullName ?? CORP_DEFS[k].label}. Your captains are ${CORP_DEFS[k].label}; ${CORP_DEFS[k].label} ships trade with you instead of shooting.`, 'good');
+      _openBase();
+    }
+  }
+  function _drawCorpPick(ctx) {
+    if (typeof Renderer.drawMenuSky === 'function') Renderer.drawMenuSky(Date.now() / 1000); else Renderer.drawBackground(0);   // the title's sky
+    const W = Renderer.getWidth(), H = Renderer.getHeight(), cx = W / 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd27a'; ctx.font = '26px Orbitron, monospace';
+    ctx.fillText('CHOOSE YOUR HOUSE', cx, 110);
+    ctx.fillStyle = '#c8d8f0'; ctx.font = '12px Share Tech Mono, monospace';
+    ctx.fillText('Four corporations run the Moon. Your captains come only from your house,', cx, 140);
+    ctx.fillText('and a ship of your house will not fire on you — you trade with it instead.', cx, 158);
+    const caps = (Base.commanders?.() ?? []);
+    CORP_KEYS.forEach((k, i) => {
+      const r = _corpCardRect(i), D = CORP_DEFS[k], hot = _corpPick?.hover === i, col = D.color;
+      ctx.fillStyle = hot ? 'rgba(20,28,46,0.97)' : 'rgba(10,14,24,0.94)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = col; ctx.lineWidth = hot ? 3 : 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      if (hot) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.restore(); }
+      /* a face of the house */
+      if (typeof CrewArt !== 'undefined' && CrewArt.faceOf && CrewArt.portrait) {
+        const seed = CrewArt.strHash ? CrewArt.strHash(`house|${k}`) : i + 1;
+        const face = { ...CrewArt.faceOf(seed, k) };
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        const paint = () => CrewArt.portrait(ctx, r.x + r.w / 2 - 48, r.y + 18, col, face, 96);
+        if (typeof Palette !== 'undefined' && Palette.raw) Palette.raw(paint); else paint();
+        ctx.restore();
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = col; ctx.font = '18px Orbitron, monospace';
+      ctx.fillText(D.label.toUpperCase(), r.x + r.w / 2, r.y + 142);
+      ctx.fillStyle = '#9fb4d0'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText(D.fullName ?? D.label, r.x + r.w / 2, r.y + 158);
+      ctx.fillStyle = '#d8e2f0'; ctx.font = '11px Share Tech Mono, monospace';
+      const lines = _wrapLines(ctx, D.trade ?? '', r.w - 28);
+      lines.forEach((l, j) => ctx.fillText(l, r.x + r.w / 2, r.y + 182 + j * 15));
+      const perk = (typeof CORP_PERK_TEXT !== 'undefined' && CORP_PERK_TEXT[k]) || '';
+      ctx.font = '10px Share Tech Mono, monospace';
+      const pl = _wrapLines(ctx, perk, r.w - 28);
+      ctx.fillStyle = col;
+      pl.forEach((l, j) => ctx.fillText(l, r.x + r.w / 2, r.y + 236 + j * 14));
+      const mine = caps.filter(c => c.race === k).length;
+      if (caps.length) {
+        ctx.fillStyle = mine ? '#8fe0a0' : '#7a6a6a'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(mine ? `${mine} of your captains ${mine > 1 ? 'are' : 'is'} ${D.label}` : 'none of your captains', r.x + r.w / 2, r.y + r.h - 16);
+      }
+    });
+    ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    const hint = 'click a house · ESC — back', hw = ctx.measureText(hint).width + 24;
+    ctx.fillStyle = 'rgba(6,9,16,0.8)'; ctx.fillRect(cx - hw / 2, CORP_PICK.Y + CORP_PICK.H + 14, hw, 20);
+    ctx.fillStyle = '#a8bcd4'; ctx.fillText(hint, cx, CORP_PICK.Y + CORP_PICK.H + 28);
+    ctx.restore();
+  }
+
+  /* ══ A SHIP OF YOUR HOUSE (update327): her captain is of your corporation — no fight. She comes alongside and you trade:
+     cells, air, a patch, her charts. Not a poster, not the patrol, not a boss; not in a chapter whose lesson is a fight. ══ */
+  const HOUSE_TRADE = { FUEL: 3, FUEL_CC: 36, AIR: 200, AIR_CC: 15, HULL: 5, HULL_CC: 25 };
+  const STORY_FIGHT_NEEDS = ['needsShieldBlock', 'needsLauncher', 'needsCloak', 'boarders', 'mercy', 'needsKarma', 'needsMet', 'needsTakenAlive',
+                             'needsBroughtIn', 'needsParley', 'needsOrder', 'needsSpecialOrder', 'needsTabletUse', 'needsDeath', 'wounds', 'promise', 'needsCarrier'];
+  function _houseMeets(cap, opts = {}) {
+    const k = Base.corp?.();
+    if (!k || !cap || cap.race !== k || cap.wantedId || opts.patrol || BossManager.isActive) return false;
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (ch && STORY_FIGHT_NEEDS.some(f => ch[f])) return false;
+    return true;
+  }
+  function _houseEvent(cap) {
+    const run = Save.getRun?.(), cc = run?.scrap ?? 0, T = HOUSE_TRADE, D = CORP_DEFS[cap.race] ?? {};
+    const choices = [];
+    if (cc >= T.FUEL_CC) choices.push({ label: `Buy ${T.FUEL} cells of He2 (${T.FUEL_CC} CC)`, result: { scrap: -T.FUEL_CC, bundle: true, housePay: { tankFuel: T.FUEL } } });
+    if (cc >= T.AIR_CC)  choices.push({ label: `Buy ${T.AIR} L of air (${T.AIR_CC} CC)`, result: { scrap: -T.AIR_CC, bundle: true, housePay: { tankAir: T.AIR } } });
+    if (cc >= T.HULL_CC && _playerShip && _playerShip.hull < _playerShip.hullMax) choices.push({ label: `Let her crew patch your hull (${T.HULL_CC} CC)`, result: { scrap: -T.HULL_CC, bundle: true, housePay: { hull: T.HULL } } });
+    if (_sectorMap && !_sectorMap.revealed) choices.push({ label: 'Swap charts — she has flown this sector', result: { houseCharts: true } });
+    choices.push({ label: 'Wish her a quiet lane and fly on', result: {} });
+    return { id: 'house_meeting', title: `${D.label ?? 'Friendly'} Ship`, house: true,
+             speaker: { rec: cap, name: cap.name, role: `${D.label ?? ''} captain · your house` },
+             text: `A ${D.label ?? ''} hull drops out of her jump and her guns stay cold. "Easy — we are ${D.label ?? 'yours'} too. `
+                 + 'Nobody shoots family out here. Need anything? We trade at house prices."', choices };
   }
 
   /* ── NEW GAME, ASKED FIRST ───────────────────────────────
@@ -7309,6 +7418,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (result.storySaid) UI.notify(result.storySaid, 'info');
       _storyPay(result.storyPay);
     }
+    /* A SHIP OF YOUR HOUSE (update327): what you bought, and her charts */
+    if (result.housePay) _storyPay(result.housePay);
+    if (result.houseCharts && _sectorMap) {
+      _sectorMap.revealAll?.();
+      UI.notify('Her charts: the whole sector resolves on your map.', 'good');
+    }
     /* AN ANSWER TO THE PATROL (update231): back to the fight, she hears it. */
     if (result.patrol) {
       _event = null;
@@ -10265,6 +10380,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        * Never the boss: the contract boss is his own fight.
        */
       if (boss && !BossManager.isActive && !opts.patrol) boss = _seatWantedPirate(boss, sec);
+      /* A SHIP OF YOUR HOUSE DOES NOT FIGHT YOU (update327): she trades instead */
+      if (_houseMeets(boss, opts)) {
+        Commander.setEnemy(null);
+        _enemyShip = null; _clearFight();
+        _event = _houseEvent(boss);
+        STATE = 'event'; _beginFade();
+        return;
+      }
       Commander.setEnemy(boss);
       if (boss && _enemyShip) {
         _enemyShip.commander = boss;

@@ -54212,6 +54212,61 @@ section('514. update326 (jj 13.12 00:51 — „gwiazdy na tle słońca lecą za 
   ok(/const GAME_VERSION = '0\.3(2[6-9]|[3-9]\d)';/.test(g), 'version 0.326 or later');
 })();
 
+section('515. update327 (jj 12.12 23:26 — „zróbmy wybór korporacji, wtedy możesz wziąć tylko kapitana z danej korporacji; statki z kapitanem tej samej korporacji — nie będzie walk, będzie można pohandlować"; 13.12 01:30 „działaj dalej"): your HOUSE — picked before the base first opens; your captains only of it; a ship of your house trades instead of fighting');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Save, Base, CargoGrid, Commander, Input } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+  /* ── 1. THE PICK ── */
+  ok(Base.corp() === null && T._corpPickDue(), 'a new game has no house yet: the picker is due');
+  ok(/if \(_menuHover === 0\) \{ if \(_corpPickDue\(\)\) _openCorpPick\(\); else _openBase\(\); \}/.test(read('js/game.js')), 'ENTER BASE asks for it first');
+  quiet(() => T._openCorpPick());
+  ok(T.STATE === 'corp', 'the picker is up');
+  const tx = captureText(ctx, () => T._drawCorpPick(ctx)).map(o => o.t);
+  ok(tx.includes('CHOOSE YOUR HOUSE') && ['AQUARIUS', 'PEGASUS', 'TERRA', 'PHOENIX'].every(n => tx.includes(n)), 'four houses, by name');
+  const r = T._corpCardRect(2);
+  Input.mouse.x = r.x + r.w / 2; Input.mouse.y = r.y + r.h / 2; Input.mouse.leftPressed = true;
+  quiet(() => T._updateCorpPick(0.1));
+  Input.mouse.leftPressed = false;
+  ok(Base.corp() === sb.CORP_KEYS[2] && T.STATE === 'base', `a click: that house, and the base opens (${Base.corp()})`);
+  ok(!T._corpPickDue(), 'asked once');
+  Save.save(); Save.load();
+  ok(Base.corp() === sb.CORP_KEYS[2], 'kept in the save');
+  ok(Base.setCorp('nonsense') === false && Base.corp() === sb.CORP_KEYS[2], 'only a real house');
+  /* ── 2. YOUR CAPTAINS ONLY OF IT ── */
+  const k = Base.corp(), other = sb.CORP_KEYS.find(x => x !== k);
+  ok(Base.chairRefusal({ name: 'Ann', race: other }) && /Only a .+ hand can sit in your chair/.test(Base.chairRefusal({ name: 'Ann', race: other })) && Base.chairRefusal({ race: k }) === null, 'another house cannot sit in your chair');
+  ok(/const race = corp\(\) \?\? races\[/.test(read('js/base.js')), 'the captain the act pays out is of your house');
+  ok(/\{ const why = chairRefusal\(rec\); if \(why\) return \{ ok: false, message: why \}; \}/.test(read('js/base.js')) && /return \(get\(\)\.barracks \?\? \[\]\)\.filter\(c => Commander\.eligible\(c\) && !chairRefusal\(c\)\);/.test(read('js/base.js')),
+     'the mess promotes only your house');
+  const foreign = Commander.migrate({ id: 'fx', name: 'Vex', race: other, level: 3, xp: 0, karma: 50, specialties: [], attrs: {}, tree: [], chips: [] });
+  quiet(() => { Base.get().commanders = [...(Base.get().commanders ?? []), foreign]; Base.earn(500); Base.fillShipTanks?.(0, 'he2'); Base.fillShipTanks?.(0, 'air'); });
+  const lo = quiet(() => Base.launch({ shipIndex: 0, crewIds: [], commanderId: 'fx', mission: 'courier', hold: new CargoGrid(12, 12) }));
+  ok(lo.ok && !lo.commanderId && !lo.commander, 'one of another house stays in the mess when you launch');
+  /* ── 3. A SHIP OF YOUR HOUSE ── */
+  quiet(() => T._startContract(lo)); T._storyCard = null;
+  const kin = Commander.rollEnemy(1, { race: k }), stranger = Commander.rollEnemy(1, { race: other });
+  ok(T._houseMeets(kin, {}) && !T._houseMeets(stranger, {}) && !T._houseMeets({ ...kin, wantedId: 'w1' }, {}) && !T._houseMeets(kin, { patrol: true }), 'your house meets you; nobody else, no poster, not the patrol');
+  Save.updateRun({ scrap: 200 });
+  const ev = T._houseEvent(kin);
+  ok(ev.house && ev.speaker.name === kin.name && ev.choices.some(c => c.result.housePay?.tankFuel === 3) && ev.choices.some(c => c.result.housePay?.tankAir === 200) && ev.choices.some(c => c.result.houseCharts) && ev.choices.length >= 4, 'she offers cells, air, her charts — or a quiet lane');
+  ok(ev.choices.filter(c => c.result.scrap < 0).every(c => c.result.bundle), 'what is bought comes whole (no picking one card)');
+  Save.updateRun({ scrap: 5 });
+  ok(T._houseEvent(kin).choices.every(c => !(c.result.scrap < 0)), 'nothing she cannot sell you for what you have');
+  Save.updateRun({ scrap: 200 });
+  T.event = T._houseEvent(kin); T.STATE = 'event';
+  const fuel0 = T._fuelAboard();
+  quiet(() => T._resolveEvent(T.event.choices.findIndex(c => c.result.housePay?.tankFuel)));
+  ok(Save.getRun().scrap === 200 - 36 && T._fuelAboard() >= fuel0, `paid 36 CC, the cells in the tank (${Save.getRun().scrap})`);
+  ok(/if \(_houseMeets\(boss, opts\)\) \{\n        Commander\.setEnemy\(null\);\n        _enemyShip = null; _clearFight\(\);/.test(read('js/game.js')), 'in the fight\'s doorway: no fight, her offer instead');
+  ok(/const GAME_VERSION = '0\.3(2[7-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.327 or later');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {
