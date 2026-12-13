@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.325';
+const GAME_VERSION = '0.326';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -922,7 +922,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const slot = MENU_BTN_SLOTS[wipe ? 3 : (hover && Input.mouse.leftDown ? 2 : hover ? 1 : 0)];
         const kx = _bt.width / 1024, ky = _bt.height / 512;
         ctx.drawImage(_bt, slot[0] * kx, slot[1] * ky, 400 * kx, 80 * ky, bx, by, bw, bh);
-        if (wipe && hover) { ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.stroke(); }
+        /* NEW GAME under the pointer: its own plate, a little brighter — no second outline over its thin edge (update326) */
+        if (wipe && hover) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3; ctx.drawImage(_bt, slot[0] * kx, slot[1] * ky, 400 * kx, 80 * ky, bx, by, bw, bh); ctx.restore(); }
       } else {
       ctx.fillStyle = hover ? (wipe ? 'rgba(255,124,32,0.18)' : 'rgba(26,140,255,0.3)') : 'rgba(13,17,32,0.9)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill();

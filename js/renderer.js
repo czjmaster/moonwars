@@ -200,9 +200,12 @@ const Renderer = (() => {
   /* THE PAINTED TITLE SKY, WHEN IT COMES (update324 — GPT prompts v37): `menu_bg_far` (the Sun painted in it) still; over
      it, sliding left at their own speeds, `menu_bg_stars` and `menu_bg_dust` (added light, on black), `menu_bg_moon` (the
      horizon) and `menu_bg_debris`. Any layer missing is skipped; no far layer at all → the code's sky below. */
+  /* update326 (jj 13.12 00:51): the Sun is its own picture, drawn AFTER the stars and the dust — they pass behind it, not
+     over it; the far sky has no Sun of its own any more. `sun`: a still layer at SUN's place, `d` its size over the screen's height. */
   const MENU_LAYERS = [
     { n: 'menu_bg_stars',  sp: 4,  add: true },
     { n: 'menu_bg_dust',   sp: 9,  add: true },
+    { n: 'menu_sun',       sun: true, d: 0.42 },
     { n: 'menu_bg_moon',   sp: 16 },
     { n: 'menu_bg_debris', sp: 34 },
   ];
@@ -215,10 +218,19 @@ const Renderer = (() => {
     MENU_LAYERS.forEach(L => {
       const im = _menuArt(L.n);
       if (!im) return;
-      const k = _H / im.height, w = im.width * k, off = ((t * L.sp) % w + w) % w;
       _ctx.save();
+      /* SMOOTH, NOT STEPPED (update326, jj: „animacja gwiazd paralaksy skacze, słabo płynna"): filtered, and at the
+         fraction of a pixel it has reached — a whole-pixel step every quarter second was the jump */
+      _ctx.imageSmoothingEnabled = true;
+      if (L.sun) {
+        const s = _H * L.d * (1 + 0.015 * Math.sin(t * 0.9));
+        _ctx.drawImage(im, _W * SUN.fx - s / 2, _H * SUN.fy - s / 2, s, s);
+        _ctx.restore();
+        return;
+      }
+      const k = _H / im.height, w = im.width * k, off = ((t * L.sp) % w + w) % w;
       if (L.add) _ctx.globalCompositeOperation = 'lighter';
-      for (let x = -off; x < _W; x += w) _ctx.drawImage(im, Math.round(x), 0, Math.ceil(w) + 1, _H);
+      for (let x = -off; x < _W; x += w) _ctx.drawImage(im, x, 0, w + 0.5, _H);
       _ctx.restore();
     });
     return true;

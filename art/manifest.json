@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update325",
+  "version": "update326",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -628,7 +628,8 @@
     "menu_bg_moon",
     "menu_bg_debris",
     "menu_logo",
-    "menu_buttons"
+    "menu_buttons",
+    "menu_sun"
   ],
   "webp": [
     "bg_combat_far",
@@ -659,6 +660,7 @@
     "chron_a1ck",
     "menu_bg_far",
     "menu_bg_moon",
-    "menu_logo"
+    "menu_logo",
+    "menu_sun"
   ]
 }

@@ -54182,13 +54182,34 @@ section('513. update325 (jj 13.12 00:21 — „logo użyj te niebieskie… doda�
   const files = { menu_bg_far: 'webp', menu_bg_stars: 'png', menu_bg_dust: 'png', menu_bg_moon: 'webp', menu_bg_debris: 'png', menu_logo: 'webp', menu_buttons: 'png' };
   ok(Object.entries(files).every(([n, ext]) => man.sprites.includes(n) && (ext === 'webp') === man.webp.includes(n) && fs.existsSync(path.join(ROOT, 'art', `${n}.${ext}`))),
      'seven pictures in the manifest and on disk — the big ones as WebP, the sheet and the black layers as PNG');
-  ok(man.version === 'update325', 'fetched afresh');
+  ok(/^update3(2[5-9]|[3-9]\d)$/.test(man.version), 'fetched afresh');
   const png = (f) => { const b = fs.readFileSync(path.join(ROOT, 'art', f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colour: b[25] }; };
   const bt = png('menu_buttons.png');
   ok(bt.w === 1024 && bt.h === 512 && bt.colour === 6, `the button sheet: 1024×512 with alpha (the magenta keyed out) — the slots the game reads (${bt.w}×${bt.h}, type ${bt.colour})`);
   const g = read('js/game.js');
   ok(/\(_bt \? '#e8f0ff' : '#c8d8f0'\)/.test(g) && /if \(_bt\) \{\n          const tw = ctx\.measureText\(st\.text\)\.width \+ 24;/.test(g), 'brighter words on the plates, and the line under them on a plate of its own');
   ok(/const GAME_VERSION = '0\.3(2[5-9]|[3-9]\d)';/.test(g), 'version 0.325 or later');
+})();
+
+section('514. update326 (jj 13.12 00:51 — „gwiazdy na tle słońca lecą za nim, nie przed słońcem"; „animacja gwiazd skacze"; „asteroidy źle powycinane — czarne otoczki"; „księżyc w logo przezroczysty"; „otoczka NEW GAME zła"; „na początku, jak gra się ładuje, też powinno być to logo"; nowy księżyc z dwóch obrazków, tło bez słońca, słońce osobno): the title, mended');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Renderer } = sb;
+  const man = JSON.parse(read('art/manifest.json'));
+  ok(man.sprites.includes('menu_sun') && man.webp.includes('menu_sun') && fs.existsSync(path.join(ROOT, 'art', 'menu_sun.webp')), 'the Sun is a picture of its own');
+  const L = Renderer.MENU_LAYERS.map(l => l.n);
+  ok(L.indexOf('menu_sun') > L.indexOf('menu_bg_stars') && L.indexOf('menu_sun') > L.indexOf('menu_bg_dust') && L.indexOf('menu_sun') < L.indexOf('menu_bg_moon'), `drawn after the stars and the dust — they pass behind it (${L.join(' → ')})`);
+  const R = read('js/renderer.js');
+  ok(/_ctx\.imageSmoothingEnabled = true;/.test(R) && /for \(let x = -off; x < _W; x \+= w\) _ctx\.drawImage\(im, x, 0, w \+ 0\.5, _H\);/.test(R), 'the layers slide smoothly — filtered, at the fraction of a pixel');
+  /* the debris: no dark rim — every pixel kept is opaque, none half-there */
+  const g = read('js/game.js');
+  ok(!/if \(wipe && hover\) \{ ctx\.strokeStyle = edge;/.test(g) && /if \(wipe && hover\) \{ ctx\.save\(\); ctx\.globalCompositeOperation = 'lighter';/.test(g), 'NEW GAME under the pointer: its own plate brighter, no second outline');
+  const html = read('index.html'), css = read('css/ui.css');
+  ok(/<img class="loading-logo-img" src="art\/menu_logo\.webp" alt="MMHe3: MOON WARS"/.test(html) && /\.loading-logo-img \{/.test(css) && /url\('\.\.\/art\/menu_bg_far\.webp'\)/.test(css), 'the loading screen: the logo over the title\'s sky');
+  ok(/logo\.src = 'art\/menu_logo\.webp';/.test(read('js/gate.js')) && /'MMHe3: MOON WARS'/.test(read('js/gate.js')), 'the access gate too — the words kept under it');
+  ok(/const GAME_VERSION = '0\.3(2[6-9]|[3-9]\d)';/.test(g), 'version 0.326 or later');
 })();
 
 section('27. Engine boots and runs a frame');

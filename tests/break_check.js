@@ -20759,6 +20759,13 @@ const BREAKS = [
     from: "(typeof Story === 'undefined' || Story.on('tablets')) && Math.random() < Chips.DROP.salvage", to: "Math.random() < Chips.DROP.salvage" },
   { name: "#314 the salvage's record before its chapter", file: F('game.js'),
     from: "Chips.rollRecord && (typeof Story === 'undefined' || Story.on('records')) && Math.random() < Chips.RECORD_DROP.salvage", to: "Chips.rollRecord && Math.random() < Chips.RECORD_DROP.salvage" },
+  /* ── update326: the title, mended ── */
+  { name: "#326 the Sun under the stars", file: F('renderer.js'),
+    from: "    { n: 'menu_sun',       sun: true, d: 0.42 },\n", to: "" },
+  { name: "#326 the layers step a pixel at a time", file: F('renderer.js'),
+    from: "for (let x = -off; x < _W; x += w) _ctx.drawImage(im, x, 0, w + 0.5, _H);", to: "for (let x = -off; x < _W; x += w) _ctx.drawImage(im, Math.round(x), 0, Math.ceil(w) + 1, _H);" },
+  { name: "#326 the second outline on NEW GAME", file: F('game.js'),
+    from: "if (wipe && hover) { ctx.save(); ctx.globalCompositeOperation = 'lighter';", to: "if (wipe && hover) { ctx.strokeStyle = edge; ctx.save(); ctx.globalCompositeOperation = 'lighter';" },
   /* ── update325: the painted title ── */
   { name: "#325 the words dim on the painted plates", file: F('game.js'),
     from: "(_bt ? '#e8f0ff' : '#c8d8f0')", to: "('#c8d8f0')" },

@@ -95,6 +95,12 @@ const MoonGate = (() => {
     title.textContent = 'MMHe3: MOON WARS';   // the full title (update216)
     title.style.cssText = 'font-size:26px;letter-spacing:.3em;text-align:center;color:#ffd27a;';
 
+    /* the painted logo over the words (update326) — the words stay, for a browser that cannot load it */
+    const logo = doc.createElement('img');
+    logo.src = 'art/menu_logo.webp'; logo.alt = '';
+    logo.style.cssText = 'width:100%;height:auto;margin:-8px 0 2px;';
+    logo.onerror = () => { logo.style.display = 'none'; };
+
     const sub = doc.createElement('div');
     sub.textContent = 'Closed preview — enter the access code';
     sub.style.cssText = 'font-size:12px;text-align:center;color:#7f97b0;';
@@ -118,7 +124,7 @@ const MoonGate = (() => {
     err.textContent = '';
     err.style.cssText = 'min-height:16px;font-size:12px;text-align:center;color:#ff7a7a;';
 
-    box.appendChild(title); box.appendChild(sub); box.appendChild(input);
+    box.appendChild(logo); box.appendChild(title); box.appendChild(sub); box.appendChild(input);
     box.appendChild(btn); box.appendChild(err);
     ov.appendChild(box);
 
