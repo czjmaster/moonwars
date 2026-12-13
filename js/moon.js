@@ -190,6 +190,29 @@ const Moon = (() => {
                taken: s.territories.filter(t => captured({ ...t, sector: s })).length, of: s.territories.length })) };
   }
 
+  // ── the takings not yet shown (update330) ───────────────
+  /* THE GLOBE SHOWS WHAT YOU TOOK (jj 13.12 21:36/22:28: „animacja przejęcia terenu — tak”): the one thing this file
+     keeps — which taken grounds the globe has already played. A save that never had the list starts with everything it
+     holds today counted as shown (no flood of old victories). */
+  function _war(t) { return t.sector.role === 'enemyA' || t.sector.role === 'enemyB'; }
+  function _shown(key = 'luna') {
+    try {
+      const b = Base.get();
+      if (!Array.isArray(b.moonShown)) { b.moonShown = territories(key).filter(t => _war(t) && captured(t)).map(t => t.id); Save.save?.(); }
+      return b.moonShown;
+    } catch (e) { return null; }
+  }
+  /** Taken, and not yet played on the globe — in the order they were taken. */
+  function pendingCaptures(key = 'luna') {
+    const seen = _shown(key);
+    if (!seen) return [];
+    return territories(key).filter(t => _war(t) && captured(t) && !seen.includes(t.id));
+  }
+  function markShown(id, key = 'luna') {
+    const seen = _shown(key);
+    if (seen && !seen.includes(id)) { seen.push(id); try { Save.save?.(); } catch (e) { /* */ } }
+  }
+
   // ── He3 ──────────────────────────────────────────────────
   /** He3 a contract home brings in from your harvest fields. */
   function he3PerCycle(key = 'luna') {
@@ -232,7 +255,7 @@ const Moon = (() => {
   return { MOONS, TERRAIN, HAZARD_LEVELS, HAZARD_KINDS, NEUTRAL_OF, shipUnlockAct,
            get, keys, sectors, territories, territoryById, sectorOfAct,
            houses, houseOfRole, houseLabel, houseColor,
-           captured, owner, active, visible, progress, he3PerCycle, harvest,
+           captured, owner, active, visible, progress, he3PerCycle, harvest, pendingCaptures, markShown,
            hazards, hazardLevel, shipLock };
 })();
 

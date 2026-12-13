@@ -39,6 +39,10 @@ const MoonView = (() => {
   let _drag = null;                // { x, y, yaw, pitch, moved }
   let _t = 0;
   let _texAsked = false;
+  /* THE TAKING, PLAYED (update330): { queue: [territory], i, t } — the globe turns to each new ground, washes it into
+     your colour with a ring, says so, then shows the next place. A click skips to the end of the one playing. */
+  const CAPTURE = { turn: 0.9, wash: 1.3, hold: 0.8 };
+  let _anim = null;
 
   // ── the surface, painted once ────────────────────────────
   /* MARIA — the dark seas, where they really are (lat, lon, half-height, half-width in degrees) */
@@ -222,13 +226,49 @@ const MoonView = (() => {
   function anglesFor(lat, lon) { return { yaw: -lon * D2R, pitch: Math.max(-1.25, Math.min(1.25, lat * D2R)) }; }
   function open(key = 'luna') {
     _key = typeof Moon !== 'undefined' && Moon.get(key) ? key : 'luna';
-    _drag = null; _goal = null; _r = VIEW.r;
+    _drag = null; _goal = null; _r = VIEW.r; _anim = null;
+    const pend = typeof Moon !== 'undefined' && Moon.pendingCaptures ? Moon.pendingCaptures(_key) : [];
+    if (pend.length) {
+      _anim = { queue: pend, i: 0, t: 0 };
+      const t0 = pend[0];
+      _sel = t0.id;
+      const a0 = anglesFor(t0.lat * 0.6, t0.lon + 25);               // start a little off, so it visibly turns to it
+      _yaw = a0.yaw; _pitch = a0.pitch;
+      _goal = anglesFor(t0.lat * 0.6, t0.lon);
+      return;
+    }
     const a = typeof Moon !== 'undefined' ? Moon.active(_key) : null;
     const home = typeof Moon !== 'undefined' ? Moon.territories(_key).find(t => t.sector.role === 'home') : null;
     const at = a ?? home ?? { lat: 0, lon: 0 };
     _sel = at.id ?? null;
     ({ yaw: _yaw, pitch: _pitch } = anglesFor(at.lat * 0.6, at.lon));   // a little towards the equator: the pole is not the view
   }
+  /** The taking being played: { t: territory, phase: 'turn'|'wash'|'hold', k: 0..1 in the phase, wash: 0..1 } or null. */
+  function capturing() {
+    if (!_anim) return null;
+    const t = _anim.queue[_anim.i], C = CAPTURE, a = _anim.t;
+    const phase = a < C.turn ? 'turn' : a < C.turn + C.wash ? 'wash' : 'hold';
+    const wash = Math.max(0, Math.min(1, (a - C.turn) / C.wash));
+    return { t, phase, wash, all: _anim.queue.length, n: _anim.i + 1 };
+  }
+  function _animStep(dt) {
+    if (!_anim) return;
+    _anim.t += dt;
+    const C = CAPTURE;
+    if (_anim.t < C.turn + C.wash + C.hold) return;
+    Moon.markShown?.(_anim.queue[_anim.i].id, _key);
+    _anim.i++; _anim.t = 0;
+    if (_anim.i >= _anim.queue.length) { _anim = null; const a = Moon.active(_key); if (a) select(a.id); return; }
+    const t = _anim.queue[_anim.i]; _sel = t.id; _goal = anglesFor(t.lat * 0.6, t.lon);
+  }
+  /** Skip what is playing: every taking marked shown at once. */
+  function skipCapture() {
+    if (!_anim) return;
+    _anim.queue.forEach(t => Moon.markShown?.(t.id, _key));
+    _anim = null;
+    const a = Moon.active(_key); if (a) select(a.id);
+  }
+
   function select(id) {
     const t = typeof Moon !== 'undefined' ? Moon.territoryById(id, _key) : null;
     if (!t) return;
@@ -242,6 +282,7 @@ const MoonView = (() => {
   /** Turn under a drag, zoom under the wheel. Returns { x, y } when a press came back up where it went down (a click). */
   function update(dt) {
     _t += dt;
+    _animStep(dt);
     const m = Input.mouse;
     if (m.scrollDelta) _r = Math.max(VIEW.rMin, Math.min(VIEW.rMax, Math.round((_r - Math.sign(m.scrollDelta) * 16) / 2) * 2));
     let click = null;
@@ -258,6 +299,7 @@ const MoonView = (() => {
     if (_drag && (m.leftReleased || (!m.leftDown && !m.leftPressed))) {
       if (_drag.moved <= DRAG_CLICK) click = { x: _drag.x, y: _drag.y };
       _drag = null;
+      if (click && _anim && _drag === null && Math.hypot(click.x - VIEW.cx, click.y - VIEW.cy) <= _r) { skipCapture(); click = null; }   // a click on the globe skips the taking
     }
     if (_goal) {
       let dy = _goal.yaw - _yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -377,17 +419,38 @@ const MoonView = (() => {
   }
 
   let _placed = [];                // label rectangles down this frame
+  function _lerpCol(c1, c2, k) {
+    const h = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const A = h(c1), B = h(c2);
+    if (A.some(isNaN) || B.some(isNaN)) return k < 0.5 ? c1 : c2;
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+  }
   function _drawMarks(ctx, zones, list) {
-    const a = Moon.active(_key);
+    const cap = capturing();
+    const a = cap ? null : Moon.active(_key);                 // the next place shows when the taking is played
+    if (cap) list = list.filter(t => { const act = Moon.active(_key); return !(act && act.id === t.id); });
     _placed = PANELS.map(r => ({ ...r })).concat(list.map(t => markAt(t)).filter(Boolean).map(p => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })));
     /* the mission's label first, so it gets the best spot */
     list = list.slice().sort((x, y) => (a && y.id === a.id ? 1 : 0) - (a && x.id === a.id ? 1 : 0));
     list.forEach(t => {
       const p = markAt(t); if (!p) return;
       const isA = a && a.id === t.id, mine = Moon.captured(t), house = Moon.owner(t);
-      const col = isA ? '#ffd27a' : Moon.houseColor(house);
+      let col = isA ? '#ffd27a' : Moon.houseColor(house);
+      const playing = cap && cap.t.id === t.id;
+      if (playing) col = _lerpCol(Moon.houseColor(Moon.houseOfRole(t.sector.role)), Moon.houseColor(Moon.houses().mine), cap.wash);
       const fade = Math.min(1, (p.z - 0.04) * 5);
       ctx.save(); ctx.globalAlpha = fade;
+      if (playing && cap.phase !== 'turn') {
+        /* the taking: two rings out of the ground in your colour, and a wash over it */
+        for (let j = 0; j < 2; j++) {
+          const q = ((cap.wash + j * 0.5) % 1);
+          ctx.strokeStyle = col; ctx.globalAlpha = fade * (1 - q); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 8 + q * 46, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = fade * 0.25 * (1 - Math.abs(cap.wash - 0.5) * 2);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = fade;
+      }
       if (isA) {
         const pulse = 0.5 + 0.5 * Math.sin(_t * 4);
         ctx.strokeStyle = `rgba(255,210,122,${0.35 + 0.4 * pulse})`; ctx.lineWidth = 1.5;
@@ -511,13 +574,25 @@ const MoonView = (() => {
     _drawSectorNames(ctx);
     _drawInfo(ctx);
     _drawCard(ctx);
+    const cap = capturing();
+    if (cap && cap.phase !== 'turn') {
+      /* the banner over the globe: what was taken, for whom */
+      const al = Math.min(1, (cap.wash) * 3);
+      ctx.save(); ctx.globalAlpha = al;
+      const by = 54;                                    // under the toasts at the top (update330)
+      _box(ctx, VIEW.cx - 190, by, 380, 54, 'rgba(6,10,20,0.9)', Moon.houseColor(Moon.houses().mine));
+      _text(ctx, 'TERRITORY TAKEN', VIEW.cx, by + 20, Moon.houseColor(Moon.houses().mine), FONT_T(10), 'center');
+      _text(ctx, `${cap.t.name}  ·  ${Moon.houseLabel(Moon.houses().mine).toUpperCase()}`, VIEW.cx, by + 42, '#ffffff', FONT_T(14), 'center');
+      if (cap.all > 1) _text(ctx, `${cap.n} / ${cap.all}`, VIEW.cx + 180, by + 20, '#9fb4d0', FONT_M(9), 'right');
+      ctx.restore();
+    }
     _text(ctx, 'drag to turn  ·  wheel to zoom  ·  click a mark  ·  ESC back', VIEW.cx, 712, '#5f7893', FONT_M(9), 'center');
-    const a = Moon.active(_key);
+    const a = cap ? null : Moon.active(_key);            // the next place waits for the taking to be played
     if (a) _button(ctx, zones, CENTRE, `▸  ${a.name}`, null, 'moonPick', a.id, '#ffd27a');
     ctx.restore();
   }
 
-  return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, open, select, selected, angles, setAngles, update, draw,
+  return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, CAPTURE, capturing, skipCapture, open, select, selected, angles, setAngles, update, draw,
            texture, toView, toMoon, anglesFor, markAt, lightAt, subline,
            _disc: () => _disc };
 })();

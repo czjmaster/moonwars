@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.329';
+const GAME_VERSION = '0.330';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1130,6 +1130,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        dopiero w akcie, kiedy jest o nim mowa, i gracz powinien go dostać jako nagrodę w poprzednim akcie") — both calls hold
        back by themselves in a new game; a game without the chapters still gets them here */
     try { Base.giveRecordGift?.(); } catch (e) { console.warn('[Game] record gift:', e); }
+    /* a new game has shown no takings yet (update330): every ground taken from here on plays on the globe */
+    try { Base.get().moonShown = []; Save.save(); } catch (e) { /* */ }
     let _cap0 = null;
     try { _cap0 = Base.giveStarterCaptain?.() ?? null; } catch (e) { console.warn('[Game] starter captain:', e); }
     UI.notify?.('A new game. The base is yours to build.', 'info');
@@ -3639,9 +3641,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const box = { x: Math.max(S.side, b.x - b.w * S.padX), y: Math.max(S.top, b.y - b.h * S.padY) };
     box.w = Math.min(W - S.side, b.x + b.w * (1 + S.padX)) - box.x; box.h = Math.min(S.bottom, b.y + b.h * (1 + S.padY)) - box.y;
     const hatch = _salvageHatch();
+    /* HER OWN YARD'S WRECK AND CRATES (update330): the pieces and the containers are the house that built her */
+    const house = (typeof hullBuilder === 'function' ? hullBuilder(e.layoutKey) : null) ?? 'terra';
+    crates.forEach(k => { if (k.kind !== 'body') k.house = house; });
     const debris = Eva.makeDebris(Utils.clamp(EVA.DEBRIS[0] + big, EVA.DEBRIS[0], EVA.DEBRIS[1]), box,
-                                  [...crates, ...(hatch ? [{ x: hatch.x + 14, y: hatch.y }] : [])]);
-    _setSalvage({ crates, men: [], debris });
+                                  [...crates, ...(hatch ? [{ x: hatch.x + 14, y: hatch.y }] : [])], undefined, house);
+    _setSalvage({ crates, men: [], debris, house });
     const nc = crates.filter(k => k.kind !== 'body').length;
     UI.notify(`Wreckage: ${nc} crate${nc > 1 ? 's' : ''} drifting${nb ? ` and ${nb === 1 ? 'a body' : nb + ' bodies'}` : ''} — select a crewman and click one; `
             + 'W/A/S/D or the arrows fly him by hand.', 'good');
@@ -4179,6 +4184,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         w.x = ox; w.y = oy; w._noHpBar = nb; void od;
         _drawFrost(ctx, k, t);
         if (hot) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke(); }
+      } else if (_drawPaintedCrate(ctx, k, t, hot)) {
+        /* the house's own container (update330): shut, being cut, open — its lights blinking while it is shut */
       } else {
         // a big cargo crate (update187: was 22×16): ribs, a stencil, hazard stripes
         ctx.fillStyle = k.state === 'open' ? '#2a3a2e' : '#3a3f4c';
@@ -4222,6 +4229,56 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         ctx.fillRect(m.c.x - 12, m.c.y - 30, 24 * f, 4);
       }
     });
+  }
+
+  /* THE HOUSE'S CONTAINER (update330, jj 13.12 22:28: „kontener do lootu mamy otwarty i zamknięty, aby było widać, jak
+     otworzymy i zlutujemy; w kontenerach zrób migające światełka”): `crate_<house>_{sealed,cut,open}` cut from jj's sheet.
+     Being cut (a man on it, the bar filling): the cut picture, and the torch's sparks thrown off the latch. Shut: two
+     marker lights on its corners blinking in turn, and the beacon over the lid. Open: dark. */
+  const CRATE_LIGHTS = { period: 1.1, beacon: 0.55 };
+  function _crateArtState(k) {
+    if (k.state === 'open') return 'open';
+    return (k.cutT > 0 || k.by) ? 'cut' : 'sealed';
+  }
+  function _crateLights(k, t) {
+    if (_crateArtState(k) === 'open') return [];
+    const W = EVA.CRATE_W, H = EVA.CRATE_H, on = Math.floor((t + k.phase) / (CRATE_LIGHTS.period / 2)) % 2;
+    const col = { terra: '#ffb030', aquarius: '#3ef0e0', phoenix: '#ff3a2a', pegasus: '#8fd0ff' }[k.house] ?? '#ffb030';
+    return [
+      { x: -W / 2 + 5, y: -H / 2 + 6, col, lit: on === 0 },
+      { x:  W / 2 - 5, y: -H / 2 + 6, col, lit: on === 1 },
+      { x: 0, y: -H / 2 - 1, col: '#ff3030', lit: ((t + k.phase) % CRATE_LIGHTS.period) < CRATE_LIGHTS.beacon * 0.3, beacon: true },
+    ];
+  }
+  function _drawPaintedCrate(ctx, k, t, hot) {
+    if (!k.house || !Assets.get || Assets.source?.(`crate_${k.house}_sealed`) !== 'file') return false;
+    const st = _crateArtState(k), img = Assets.get(`crate_${k.house}_${st}`);
+    if (!img || !(img.width > 0)) return false;
+    const W = EVA.CRATE_W, h = W * img.height / img.width;
+    ctx.drawImage(img, -W / 2, -h / 2, W, h);
+    if (hot) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1.5; ctx.strokeRect(-W / 2 - 2, -h / 2 - 2, W + 4, h + 4); }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const L of _crateLights(k, t)) {
+      if (!L.lit) continue;
+      const r = L.beacon ? 5 : 3.5;
+      const g = ctx.createRadialGradient ? ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, r * 2) : null;
+      if (g) { g.addColorStop(0, L.col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, r * 2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(L.x - 0.8, L.y - 0.8, 1.6, 1.6);
+    }
+    /* the torch at the latch: sparks thrown off it while somebody cuts */
+    if (st === 'cut' && k.by) {
+      for (let i = 0; i < 7; i++) {
+        const a = ((t * 9 + i * 1.7) % 1), ang = -0.6 + i * 0.35 + Math.sin(t * 13 + i) * 0.3;
+        const sx = W * 0.22 + Math.cos(ang) * a * 16, sy = -2 + Math.sin(ang) * a * 12 + 10 * a * a;
+        ctx.fillStyle = `rgba(255,${190 + Math.round(60 * (1 - a))},90,${1 - a})`;
+        ctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
+      ctx.fillStyle = `rgba(255,240,200,${0.6 + 0.4 * Math.sin(t * 40)})`;
+      ctx.beginPath(); ctx.arc(W * 0.22, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return true;
   }
 
   /** Draw crew in transit + the breach progress arc */

@@ -169,6 +169,8 @@ const BaseScreen = (() => {
   let _posts       = {};          // crewId → roomId: where the player posted him
   let _loClock     = 0, _lastPick = -9;
   let _destMoon    = 'luna';
+  /* the globe opened by itself over the town (update330): BACK goes home, and its LAUNCH is the loadout — the ship, the crew and the gates first */
+  let _moonFromTown = false;
   let _orreryDate  = null;        // null = now; a test pins a date
   const RACK_VIS   = 3;              // taller rows, so fewer fit
   /* Promotion candidates visible at once. The panel is 386px tall and
@@ -180,6 +182,7 @@ const BaseScreen = (() => {
   function open() {
     const b = Base.get();
     _tab = 'HANGAR'; _groupLast = {}; _yardPick = null;
+    _moonFromTown = false;      // update330
     _chron = null;              // update296
     /* A CHAPTER CLOSED ON THE WAY HOME (update302): the one who gave it meets you at the door — once */
     _news = null;
@@ -603,10 +606,17 @@ const BaseScreen = (() => {
         break;
       }
       /* THE MOON UP CLOSE (update328): MoonView draws it, ESC or BACK to the orrery */
-      case 'destZoom':    if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)
+      case 'destZoom':    _moonFromTown = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)
                               && (typeof Save === 'undefined' || !Save.regionUnlocked || Save.regionUnlocked(arg))) { _screen = 'moon'; MoonView.open(arg); } break;
-      case 'moonBack':    _screen = 'dest'; break;
-      case 'moonPick':    if (typeof MoonView !== 'undefined') MoonView.select(arg); break;
+      case 'moonBack':    _screen = _moonFromTown ? null : 'dest'; _moonFromTown = false; break;
+      case 'moonLoadout': _moonFromTown = false; return _act('loadout');
+      case 'moonPick': {
+        if (typeof MoonView !== 'undefined') MoonView.select(arg);
+        /* THE MISSION'S MARK PICKS ITS CHAPTER (update330, jj 13.12: „klik w znacznik misji = wybór jej rozdziału”) */
+        const a = typeof Moon !== 'undefined' ? Moon.active(_destMoon) : null, ch = typeof Story !== 'undefined' ? Story.next?.() : null;
+        if (a && a.id === arg && ch && a.chapters.includes(ch.id)) return _act('story', ch.id);
+        break;
+      }
       case 'destGate':    _screen = null; _tab = 'GATE'; _town = false; break;
       case 'loFilter':    _filter = arg; break;
       case 'scrollShelf': _shelfView.x += arg.dx; _shelfView.y += arg.dy; _shelfWin(); break;
@@ -629,7 +639,11 @@ const BaseScreen = (() => {
       case 'chronBack':      if (_chron) _chron.page = null; break;
       case 'chronStage':     if (_chron) { _chron.stage = arg; _chron.page = null; } break;     // update301
       case 'chronClose':     _chron = null; break;
-      case 'newsClose':      if (typeof Story !== 'undefined') Story.clearNews?.(); _news = null; break;     // update302
+      case 'newsClose':      if (typeof Story !== 'undefined') Story.clearNews?.(); _news = null;     // update302
+        /* GROUND TAKEN: THE GLOBE OPENS BY ITSELF (update330, jj 13.12: „po ostatnim rozdziale terenu kula sama się otwiera,
+           teren zmienia kolor na twój i pojawia się następne miejsce misji”) */
+        if (typeof Moon !== 'undefined' && typeof MoonView !== 'undefined' && Moon.pendingCaptures?.(_destMoon).length) { _screen = 'moon'; _moonFromTown = true; MoonView.open(_destMoon); }
+        break;
       case 'adoptCat': {
         const r = Base.adoptCat();
         _say(r.message, r.ok);
@@ -5898,6 +5912,13 @@ const BaseScreen = (() => {
     }
     const mission = Base.missions().find(m => m.id === _mission);
     const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed;
+    if (mode === 'moon' && _moonFromTown) {
+      _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
+           { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the base' });
+      _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LOADOUT  ▶',
+           { act: 'moonLoadout', col: '#ffd27a', font: '18px Orbitron, monospace', sub: 'the ship and the crew first  [ENTER]' });
+      return;
+    }
     if (mode === 'moon') _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
          { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the system' });
     else _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
@@ -5911,8 +5932,8 @@ const BaseScreen = (() => {
 
   /* THE MOON UP CLOSE (update328): the globe turns under a drag (MoonView.update); a click that did not drag is a click */
   function _moonUpdate(dt) {
-    if (Input.isPressed('Escape')) { _screen = 'dest'; return null; }
-    if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) return _act('launch');   // the contract, from the moon (update329)
+    if (Input.isPressed('Escape')) return _act('moonBack');
+    if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) return _act(_moonFromTown ? 'moonLoadout' : 'launch');   // the contract, from the moon (update329)
     const click = typeof MoonView !== 'undefined' ? MoonView.update(dt) : null;
     if (!click) return null;
     for (const z of _zones) {

@@ -519,7 +519,7 @@ class Door {
      modułów, jak kratka — z otwartymi drzwiami to wygląda jak jeden długi moduł; na zarysach drzwi odznaczenie, może
      być małe"): the leaves' rails down the wall from the head to the threshold, a shade of recess between them. */
   _drawSlot(ctx, G, top) {
-    const x = this.x, w = G.LEAF_W, y0 = top, y1 = this.y + Door.H / 2 - G.SILL;
+    const x = this.x, w = G.LEAF_W, y0 = top, y1 = this.y + Door.H / 2;          // to the doorway's foot: the threshold is below it (update330)
     /* on a ship with no drawn wall (update242) the recess is deep: the old post or bulkhead at the seam behind it */
     ctx.fillStyle = this._onDrawnWall ? 'rgba(0,0,0,0.22)' : 'rgba(17,16,14,0.9)';
     ctx.fillRect(x - w / 2, y0, w, y1 - y0);                                                // the recess
@@ -532,9 +532,15 @@ class Door {
   /* THE LOWER LEAF AND THE THRESHOLD (update240, jj: „na dole też powinna wystawać część drzwi, te pasy żółto-czarne,
      a załogant przechodzi za dolnym progiem, nie przed"): the lower leaf's striped end stays out OVER the threshold, and
      both are drawn again after the crew (Ship.draw → drawLowerOver), so a man in the doorway walks behind them. */
+  /* DOWN TO THE FLOOR (update330, jj 13.12 22:28: „drzwi trzeba niżej do samej podłogi dać — część niższą przesunąć; ona
+     teraz jest krótsza, ta niższa część drzwi, więc jak dasz trochę w dół, powinno być ok — na wszystkich statkach”): the
+     threshold used to sit INSIDE the doorway and eat the lower leaf's last SILL units, so the lower leaf showed shorter
+     than the upper one and stopped above the deck. The threshold is the floor's now — it lies just under the doorway
+     (`bot` + SILL), the lower leaf runs on down into it: shut, the two leaves meet in the middle and are the same length. */
   _drawLowerArt(ctx, A, o) {
-    const G = A.G, half = Door.H / 2, bot = this.y + half, x = this.x;
-    const lo = Math.max(G.SILL + G.STUB, half * (1 - o)), b = A.bot, k = lo / half;
+    const G = A.G, half = Door.H / 2, bot = this.y + half + G.SILL, x = this.x;
+    const full = half + G.SILL;
+    const lo = Math.max(G.SILL + G.STUB, half * (1 - o) + G.SILL), b = A.bot, k = lo / full;
     ctx.drawImage(b, 0, 0, b.width, b.height * k, x - G.LEAF_W / 2, bot - lo, G.LEAF_W, lo);
     ctx.drawImage(A.sill, x - G.W / 2, bot - G.SILL, G.W, G.SILL);
   }

@@ -40776,7 +40776,7 @@ section('374. Out in the wreckage (187, jj 31.10): the jetpack on W/A/S/D and th
     const pistol = bodies.find(k => k.who === armed);
     ok(!pistol || pistol.grid.items.some(it => it.defKey === CrewArms.crateKey('plasma_pistol', 'gold')), 'a man who carried a gun carries it still — gold pistol in his pockets');
     ok(said.some(m => /W\/A\/S\/D/.test(m)), 'and the player is told the keys');
-    ok(EVA.CRATE_W === 36 && EVA.CRATE_H === 26 && T._salvageCrateAt(boxes[0].x + 17, boxes[0].y + 12) === boxes[0], 'the crates are bigger: 36×26 to the eye and to the click (a click 17 px off still lands)');
+    ok(EVA.CRATE_W === 56 && EVA.CRATE_H === 32 && T._salvageCrateAt(boxes[0].x + 27, boxes[0].y + 15) === boxes[0], 'the crates are bigger: 56×32 to the eye and to the click since the painted ones (update330; 36×26 from update187) — a click 27 px off still lands');
     const drawn = captureText(ctx, () => T._drawSalvage(ctx)).map(x => x.t);
     ok(drawn.includes('BODY') && drawn.includes('SEALED'), 'drawn: a crate and a body, each with its label');
     CombatManager.salvage = null;
@@ -44104,7 +44104,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 28e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(total < 29e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
   ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
@@ -45444,8 +45444,11 @@ section('425. The drawn Terra door and the bridge v3 (239, jj 17.11): the door t
     const by = n => calls.find(c => c.n === n);
     ok(by('head') && Math.abs(by('head').r[1] - (top - Door.ART.HEAD)) < 1e-6 && Math.abs(by('head').r[1] + by('head').r[3] - top) < 1e-6,
        'shut: the head from the ceiling down to the door');
-    ok(by('leaf_top') && by('leaf_bot') && Math.abs(by('leaf_top').r[7] + by('leaf_bot').r[7] - Door.H) < 1e-6 && Math.abs(by('leaf_top').r[5] - top) < 1e-6, 'the two leaves meet in the middle, the whole doorway');
-    ok(by('sill') && Math.abs(by('sill').r[1] + by('sill').r[3] - bot) < 1e-6, 'the threshold on the floor');
+    /* update330 (jj 13.12: „drzwi niżej, do samej podłogi — niższa część jest krótsza”): the lower leaf runs on into the
+       threshold, which lies under the doorway on the deck — shut, both leaves show the same length and meet in the middle */
+    ok(by('leaf_top') && by('leaf_bot') && Math.abs(by('leaf_top').r[7] - Door.H / 2) < 1e-6 && Math.abs(by('leaf_bot').r[5] - d.y) < 1e-6
+       && Math.abs(by('leaf_bot').r[7] - (Door.H / 2 + Door.ART.SILL)) < 1e-6 && Math.abs(by('leaf_top').r[5] - top) < 1e-6, 'the two leaves meet in the middle, the whole doorway, the lower one on down into the threshold');
+    ok(by('sill') && Math.abs(by('sill').r[1] - bot) < 1e-6 && Math.abs(by('sill').r[1] + by('sill').r[3] - (bot + Door.ART.SILL)) < 1e-6, 'the threshold on the floor, under the doorway');
     calls.length = 0; d.openness = 1; d.draw(ctx, h.trim(), 'terra');
     ok(Math.abs(by('leaf_top').r[7] - Door.ART.STUB) < 1e-6 && Math.abs(by('leaf_bot').r[7] - (Door.ART.SILL + Door.ART.STUB)) < 1e-6 && by('head') && by('sill'),
        'open: the leaves up into the head and down into the threshold, their striped ends still out (jj)');
@@ -45542,7 +45545,7 @@ section('427. jj on the duct and the seams (241, 17.11): the duct from GPT\'s sh
     const ctx = new Proxy({}, { get: (t, k) => k === 'drawImage' ? (im) => log.push(['img', im.n]) : k === 'fillRect' ? (...a) => log.push(['rect', ...a]) : (k in t ? t[k] : () => {}),
                                set: (t, k, v) => { t[k] = v; return true; } });
     d.openness = 1; d.draw(ctx, h.trim(), 'terra');
-    const G = Door.ART, top = d.y - Door.H / 2, bot = d.y + Door.H / 2 - G.SILL;
+    const G = Door.ART, top = d.y - Door.H / 2, bot = d.y + Door.H / 2;              // to the doorway's foot (update330)
     const rails = log.filter(e => e[0] === 'rect' && Math.abs(e[3] - 0.9) < 1e-6 && Math.abs(e[2] - top) < 1e-6 && Math.abs(e[2] + e[4] - bot) < 1e-6);
     ok(rails.length === 2 && rails.some(e => e[1] + 0.45 < d.x - G.LEAF_W / 2 + 0.5) && rails.some(e => e[1] > d.x + G.LEAF_W / 2 - 0.5),
        'open, the door\'s two rails run down the wall on either side of the leaves, from the head to the threshold');
@@ -54373,6 +54376,7 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   const zz = sb.BaseScreen._zonesFor('destZoom');
   ok(zz.length === 1 && zz[0].arg === 'luna' && seen.some(t => /LAUNCH/.test(t)), 'the orrery offers Luna up close (its LAUNCH, since update329)');
   quiet(() => sb.BaseScreen._act('destZoom', zz[0].arg));
+  sb.MoonView.skipCapture?.();                   // Act I's takings (update330: played on the globe) — this is about the card
   ok(sb.BaseScreen._state().screen === 'moon', 'pressed: the moon');
   seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
   const a = Moon.active();
@@ -54490,6 +54494,111 @@ section('517. update329 (jj 13.12 19:41 — „ENTER BASE tylko do kontynuacji, 
   const P = sb.MoonView.PANELS, V = sb.MoonView.VIEW;
   ok(V.cx - V.r > P[0].x + P[0].w && V.cx + V.r < P[1].x, 'the globe sits between the moon\'s card and the contracts');
   ok(/HOUSE_YARDS/.test(read('js/base.js')) && /stripModule\(type\)/.test(read('js/ship.js')), 'plumbing');
+})();
+
+section('518. update330 (jj 13.12 22:28 — „dodaję wraki i kontenery do lootu; do zniszczonych modułów dryfowanie delikatne i efekty iskier; kontener otwarty i zamknięty, aby było widać, jak otworzymy i zlutujemy; w kontenerach migające światełka; drzwi niżej do samej podłogi”; 21:36 „klik w znacznik misji — tak; animacja przejęcia terenu — tak”): the wreck and the crates of her own yard, the doors down to the floor, the globe\'s mission mark and the taking played');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const R = require('./pngread');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
+  const HOUSES = ['terra', 'aquarius', 'phoenix', 'pegasus'];
+  /* ── 1. THE ART ── */
+  for (const h of HOUSES) {
+    const names = man.sprites.filter(n => new RegExp(`^wreck_${h}_\\d+$`).test(n));
+    const ok1 = names.length >= 10 && names.every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png')));
+    const q = ok1 ? R.readPng(R.artFile(ROOT, names[0])) : null;
+    ok(ok1 && q && q.px[3] === 0 && Math.max(q.w, q.h) <= 200, `${h}: ${names.length} pieces of her wreck, on disk and listed, cut out of the magenta (a clear corner), no bigger than they need be`);
+    ok(['sealed', 'cut', 'open'].every(st => man.sprites.includes(`crate_${h}_${st}`) && fs.existsSync(path.join(ROOT, 'art', `crate_${h}_${st}.png`))), `${h}: her container shut, being cut, open`);
+  }
+  ok(/def islands/.test(fs.readFileSync(path.join(ROOT, 'tools/wreck/cut_wreck.py'), 'utf8')), 'the tool that cut them: tools/wreck/cut_wreck.py');
+  const sb = loadEngine();
+  const { Eva, EVA, Assets, Ship, Save, Base, Story, Moon, MoonView, BaseScreen, CombatManager } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  const realS = Assets.source, realG = Assets.get;
+  const fakes = new Map();
+  HOUSES.forEach(h => { for (let i = 1; i <= 13; i++) fakes.set(`wreck_${h}_${i}`, { width: 190, height: 140, n: `wreck_${h}_${i}` });
+                        ['sealed', 'cut', 'open'].forEach(st => fakes.set(`crate_${h}_${st}`, { width: 150, height: 86, n: `crate_${h}_${st}` })); });
+  Assets.source = n => fakes.has(n) ? 'file' : realS(n);
+  Assets.get = n => fakes.has(n) ? fakes.get(n) : realG(n);
+  try {
+    /* ── 2. HER WRECK, DRIFTING AND SPARKING ── */
+    ok(Eva.wreckArt('phoenix').length === 13 && Eva.wreckArt(null).length === 0, 'the pieces of a yard, the ones loaded');
+    const deb = Eva.makeDebris(7, { x: 200, y: 150, w: 600, h: 300 }, [], 42, 'phoenix');
+    ok(deb.length >= 5 && deb.every(d => /^wreck_phoenix_\d+$/.test(d.art)) && new Set(deb.map(d => d.art)).size === deb.length, `every plate a piece of her yard's wreck, none twice (${deb.length})`);
+    ok(Eva.makeDebris(5, { x: 200, y: 150, w: 600, h: 300 }, [], 42).every(d => !d.art), 'no yard, no pictures: the code\'s plates as before');
+    const d0 = deb[0];
+    const ps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(t => Eva.driftAt(d0, t));
+    ok(ps.every(p => Math.abs(p.x - d0.x) <= Eva.DRIFT.sway + 1e-9 && Math.abs(p.y - d0.y) <= Eva.DRIFT.bob + 1e-9) && new Set(ps.map(p => p.x.toFixed(2))).size > 3, 'it drifts — a few px, gently, never off its place');
+    ok(Math.abs(Eva.driftAt(d0, 100).rot - Eva.driftAt(d0, 0).rot) < 3, 'and turns no more than a hair');
+    const sparkT = []; for (let t = 0; t < 8; t += 0.05) if (Eva.sparksAt(d0, t).length) sparkT.push(t);
+    ok(sparkT.length > 0 && sparkT.length < 160 * 0.5, `sparks now and then, in bursts (${sparkT.length} of 160 frames)`);
+    ok(Eva.sparksAt(d0, sparkT[0]).every(p => p.a > 0 && p.a <= 1), 'each spark fading');
+    const calls = [];
+    const pctx = new Proxy({}, { get: (t, k) => k === 'drawImage' ? (im, ...r) => calls.push({ n: im.n, r }) : (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
+    Eva.drawDebris(pctx, d0, 1);
+    ok(calls.length === 1 && calls[0].n === d0.art && Math.abs(Math.max(calls[0].r[2], calls[0].r[3]) - Eva.wreckSize(d0)) < 1e-6, 'drawn: the piece, at its size');
+    /* ── 3. THE SALVAGE: HER YARD ── */
+    quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+    T.playerShip = new Ship('scout', true, 80, 120);
+    T.enemyShip = new Ship('enemy_raider', false, 700, 120);
+    const S = quiet(() => T._spawnSalvage());
+    ok(S && S.house === 'phoenix' && S.crates.filter(k => k.kind !== 'body').every(k => k.house === 'phoenix') && S.debris.every(d => /^wreck_phoenix_/.test(d.art)), 'a Phoenix raider blown apart: Phoenix wreck, Phoenix containers');
+    /* ── 4. THE CONTAINER ── */
+    const k = S.crates.find(c => c.kind !== 'body');
+    ok(T._crateArtState(k) === 'sealed', 'shut');
+    k.cutT = 0.5; ok(T._crateArtState(k) === 'cut', 'a torch on it: being cut');
+    k.state = 'open'; ok(T._crateArtState(k) === 'open' && T._crateLights(k, 1).length === 0, 'open: dark, no lights');
+    k.state = 'sealed'; k.cutT = 0; k.phase = 0;              // its own phase is random: pinned, so the blink is read at known times
+    const on = t => T._crateLights(k, t).filter(L => !L.beacon).map(L => L.lit).join();
+    ok(on(0) !== on(0.6) && T._crateLights(k, 0).some(L => L.beacon), 'shut: its two marker lights blink in turn, a beacon over the lid');
+    calls.length = 0; T._drawPaintedCrate(pctx, k, 0, false);
+    ok(calls.some(c => c.n === 'crate_phoenix_sealed') && Math.abs(calls[0].r[2] - EVA.CRATE_W) < 1e-6, 'drawn: her shut container at the crate\'s size');
+    k.cutT = 0.3; calls.length = 0; T._drawPaintedCrate(pctx, k, 0, false);
+    ok(calls.some(c => c.n === 'crate_phoenix_cut'), 'cut: the cut picture');
+    k.cutT = 0; calls.length = 0; quiet(() => T._drawSalvage(pctx));
+    ok(calls.some(c => c.n === 'crate_phoenix_sealed') && calls.some(c => /^wreck_phoenix_/.test(c.n)), 'the salvage scene draws them: her containers and her wreck');
+    CombatManager.salvage = null;
+  } finally { Assets.source = realS; Assets.get = realG; }
+  /* ── 5. THE GLOBE: THE MISSION'S MARK, AND THE TAKING ── */
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); BaseScreen.open(); });
+  ok(Moon.pendingCaptures().length === 0, 'a new game: nothing taken to show');
+  BaseScreen._set({ screen: 'moon', news: null });
+  BaseScreen._act('mission', 'courier');
+  ok(BaseScreen._state().story === null, 'set-up: a plain contract picked, no chapter');
+  quiet(() => BaseScreen._act('moonPick', 'imb_arch'));
+  ok(BaseScreen._state().story === Story.next().id && Story.next().id === 'ch1', 'a click on the mission\'s mark: its chapter is picked');
+  quiet(() => BaseScreen._act('moonPick', 'tranq_base'));
+  ok(MoonView.selected() === 'tranq_base' && BaseScreen._state().story === 'ch1', 'a click on your own ground: shown, the chapter stays');
+  quiet(() => { Story.complete('ch1'); Story.complete('ch2'); });
+  ok(Moon.pendingCaptures().map(t => t.id).join() === 'imb_arch', 'Archimedes taken: one taking to show');
+  BaseScreen._set({ screen: null });
+  quiet(() => BaseScreen._act('newsClose'));
+  ok(BaseScreen._state().screen === 'moon' && MoonView.capturing()?.t.id === 'imb_arch', 'the chapter\'s card closed: the globe opens by itself, on Archimedes');
+  quiet(() => BaseScreen.draw(ctx));
+  ok(BaseScreen._zonesFor('moonLoadout').length === 1 && BaseScreen._zonesFor('launch').length === 0, 'opened over the town: its LAUNCH is the loadout — the ship, the crew and the gates first');
+  const step = (s) => { const M = sb.Input.mouse; Object.assign(M, { leftPressed: false, leftDown: false, leftReleased: false, scrollDelta: 0 }); for (let i = 0; i < Math.round(s / 0.05); i++) MoonView.update(0.05); };
+  step(MoonView.CAPTURE.turn + 0.3);
+  const seen = captureText(ctx, () => MoonView.draw(ctx, 1280, 720, [])).map(o => o.t);
+  ok(MoonView.capturing()?.phase === 'wash' && seen.includes('TERRITORY TAKEN') && seen.some(t => /ARCHIMEDES/.test(t)), 'it turns to it, then washes it into your colour: TERRITORY TAKEN · ARCHIMEDES');
+  const zs = []; quiet(() => MoonView.draw(ctx, 1280, 720, zs));
+  ok(!zs.some(z => z.act === 'moonPick' && z.arg === 'imb_plato'), 'the next place not shown yet');
+  step(MoonView.CAPTURE.wash + MoonView.CAPTURE.hold + 0.2);
+  ok(!MoonView.capturing() && Moon.pendingCaptures().length === 0 && MoonView.selected() === 'imb_plato', 'played once, remembered; the next place picked');
+  quiet(() => { Save.save(); Save.load(); });
+  ok(Moon.pendingCaptures().length === 0, 'and after a load it does not play again');
+  quiet(() => BaseScreen._act('moonBack'));
+  ok(BaseScreen._state().screen === null, 'BACK: home to the base, not the orrery it never came from');
+  quiet(() => { Story.complete('ch3'); Story.complete('a1sh'); });
+  MoonView.open('luna');
+  ok(MoonView.capturing()?.t.id === 'imb_plato', 'the next taking plays when the globe is opened');
+  MoonView.skipCapture();
+  ok(!MoonView.capturing() && Moon.pendingCaptures().length === 0, 'a click on the globe skips it');
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); Story.complete('ch1'); Story.complete('ch2'); });
+  ok(Moon.pendingCaptures().map(t => t.id).join() === 'imb_arch', 'a new game starts its list empty: the first ground taken plays, asked or not before');
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); ['ch1', 'ch2', 'ch3', 'a1sh'].forEach(id => Story.complete(id)); delete Base.get().moonShown; });
+  ok(Moon.pendingCaptures().length === 0, 'a save from before the list: what it holds counts as shown, no flood of old takings');
 })();
 
 section('27. Engine boots and runs a frame');

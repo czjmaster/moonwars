@@ -34,7 +34,7 @@ const EVA = {
   GRAB_DIST:   20,    // px: close enough to a crate or a body to work it
   GRAB_SPEED:  70,    // px/s: and slow enough
   DOCK_DIST:   22,    // px from the hatch
-  CRATE_W:     36, CRATE_H: 26,      // drawn and hit (update187: bigger, was 22×16)
+  CRATE_W:     56, CRATE_H: 32,      // drawn and hit (update187: bigger, was 22×16; update330: the painted crates, 36×26 before)
   BODY_CUT:    1.2,   // s to go through a body's pockets
   HURT_SPEED:  12,    // px/s into a plate: below this he only brushes it (update189)
   HURT_BASE:   3,     // a torn edge cuts the suit: hp…
@@ -137,8 +137,20 @@ const Eva = (() => {
    * body) and never on top of each other. `keep` — the things they must
    * leave room round; `box` — where they may go.
    */
-  function makeDebris(n, box, keep = [], seed = Math.floor(Math.random() * 1e9)) {
+  /* THE WRECK OF HER OWN YARD (update330, jj 13.12 22:28: „dodaję wraki do lootu … do zniszczonych modułów zrób dryfowanie
+     delikatne i oczywiście efekty iskier”): torn pieces of a ship of that house — whole modules, a stern, a nose, a gun
+     mount — cut from jj's sheets (tools/wreck/cut_wreck.py, art/wreck_<house>_<n>.png). The ones loaded, in order. */
+  const WRECK_MAX = 20;
+  function wreckArt(house) {
+    if (!house || typeof Assets === 'undefined' || !Assets.source) return [];
+    const out = [];
+    for (let i = 1; i <= WRECK_MAX; i++) if (Assets.source(`wreck_${house}_${i}`) === 'file') out.push(`wreck_${house}_${i}`);
+    return out;
+  }
+
+  function makeDebris(n, box, keep = [], seed = Math.floor(Math.random() * 1e9), house = null) {
     const r = _rnd(seed), out = [];
+    const art = wreckArt(house), used = new Set();
     for (let i = 0; i < n * 12 && out.length < n; i++) {
       const R = EVA.DEBRIS_R[0] + r() * (EVA.DEBRIS_R[1] - EVA.DEBRIS_R[0]);
       const p = { x: box.x + R + r() * Math.max(1, box.w - 2 * R), y: box.y + R + r() * Math.max(1, box.h - 2 * R) };
@@ -150,14 +162,72 @@ const Eva = (() => {
         const rr = R * (0.65 + r() * 0.45);
         pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
       }
-      out.push({ id: `db${out.length}`, x: p.x, y: p.y, r: R, rot: r() * 6.28, spin: (r() - 0.5) * 0.3, pts,
-                 tint: ['#3a414e', '#454c5a', '#323844'][Math.floor(r() * 3)], seam: r() });
+      const d = { id: `db${out.length}`, x: p.x, y: p.y, r: R, rot: r() * 6.28, spin: (r() - 0.5) * 0.3, pts,
+                  tint: ['#3a414e', '#454c5a', '#323844'][Math.floor(r() * 3)], seam: r() };
+      if (art.length) {
+        /* a piece not used yet, while there are any; turned only a little off true — a module still reads as a module */
+        const free = art.filter(a => !used.has(a)), pick = (free.length ? free : art)[Math.floor(r() * (free.length || art.length))];
+        used.add(pick);
+        Object.assign(d, { art: pick, rot: (r() - 0.5) * 0.7, spin: (r() - 0.5) * 0.06, drift: r() * 6.28, sparkSeed: Math.floor(r() * 1e6) });
+      }
+      out.push(d);
     }
     return out;
   }
 
-  /** A torn hull plate: dark metal, a lit edge, rivets, a scorched seam. */
+  /* HOW IT DRIFTS AND SPARKS (update330): the piece sways a few px and turns a hair; now and then a torn cable spits a
+     short burst of sparks from somewhere on its edge — all from the clock and the piece's own seed, nothing kept. */
+  const DRIFT = { sway: 3, bob: 2.5, rate: 0.35, spark: { every: [1.4, 3.2], life: 0.45, n: 6, speed: 46 } };
+  /** How big the painted piece is drawn: its longer side, from the plate's physics circle. */
+  function wreckSize(d) { return d.r * 2.7; }
+  /** Where the piece stands at time t (the sway on top of its place). */
+  function driftAt(d, t) {
+    const ph = d.drift ?? 0;
+    return { x: d.x + Math.sin(t * DRIFT.rate + ph) * DRIFT.sway, y: d.y + Math.sin(t * DRIFT.rate * 1.3 + ph * 1.7) * DRIFT.bob,
+             rot: (d.rot ?? 0) + Math.sin(t * DRIFT.rate * 0.8 + ph) * 0.04 + (d.spin ?? 0) * t };
+  }
+  /** The sparks alive at time t: [{ x, y, a }] in the piece's own frame (0,0 its centre). */
+  function sparksAt(d, t) {
+    const S = DRIFT.spark, rr = _rnd((d.sparkSeed ?? 1) >>> 0);
+    const period = S.every[0] + rr() * (S.every[1] - S.every[0]), off = rr() * period;
+    const k = Math.floor((t + off) / period), age = (t + off) - k * period;
+    if (age > S.life) return [];
+    const q = _rnd(((d.sparkSeed ?? 1) * 31 + k * 7919) >>> 0);
+    const half = wreckSize(d) / 2, a0 = q() * Math.PI * 2;
+    const ox = Math.cos(a0) * half * 0.7, oy = Math.sin(a0) * half * 0.45;          // somewhere on the torn edge
+    const out = [];
+    for (let i = 0; i < S.n; i++) {
+      const a = a0 + (q() - 0.5) * 1.6, v = S.speed * (0.4 + q() * 0.8);
+      out.push({ x: ox + Math.cos(a) * v * age, y: oy + Math.sin(a) * v * age + 30 * age * age, a: 1 - age / S.life });
+    }
+    return out;
+  }
+  function _drawWreckPiece(ctx, d, t) {
+    const img = Assets.get(d.art);
+    if (!img || !(img.width > 0)) return false;
+    const p = driftAt(d, t), L = wreckSize(d), k = L / Math.max(img.width, img.height);
+    const w = img.width * k, h = img.height * k;
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    /* a dying ember glow over it, breathing */
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = 0.10 + 0.08 * Math.sin(t * 2.1 + (d.drift ?? 0) * 3);
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(0, h * 0.1, 2, 0, h * 0.1, L * 0.45) : null;
+    if (g) { g.addColorStop(0, `rgba(255,120,40,${glow})`); g.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = g; ctx.fillRect(-w / 2, -h / 2, w, h); }
+    for (const s of sparksAt(d, t)) {
+      ctx.fillStyle = `rgba(255,${200 + Math.round(55 * s.a)},${120 + Math.round(100 * s.a)},${s.a})`;
+      ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+      ctx.fillStyle = `rgba(255,150,60,${s.a * 0.35})`;
+      ctx.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  /** A torn hull plate: dark metal, a lit edge, rivets, a scorched seam. With a piece of her yard's wreck (update330), that. */
   function drawDebris(ctx, d, t = 0) {
+    if (d.art && typeof Assets !== 'undefined' && Assets.get && _drawWreckPiece(ctx, d, t)) return;
     ctx.save();
     ctx.translate(d.x, d.y);
     ctx.rotate(d.rot + d.spin * t);
@@ -190,7 +260,7 @@ const Eva = (() => {
     ctx.restore();
   }
 
-  return { keyThrust, fly, hurt, speed, steerTo, makeDebris, drawDebris, drawJet };
+  return { keyThrust, fly, hurt, speed, steerTo, makeDebris, drawDebris, drawJet, wreckArt, wreckSize, driftAt, sparksAt, DRIFT };
 })();
 
 if (typeof window !== 'undefined') { window.Eva = Eva; window.EVA = EVA; }
