@@ -235,11 +235,11 @@ const DockingGame = (() => {
 
   /** THE SLEEVE (update309): the jet bridge of the base's berths (DockArt's jb_tube and jb_collar), short — from our airlock
    *  to hers, `ext` of the way out; the collar at its far end. Painted when those pictures are not there. */
-  function _drawSleeve(ctx, x0, y0, x1, y1, ext, bad) {
+  function _drawSleeve(ctx, x0, y0, x1, y1, ext, bad, thick = null) {
     if (ext <= 0) return;
     const xe = x0 + (x1 - x0) * ext, y = y0 + (y1 - y0) * ext * 0.5;
     const A = (typeof DockArt !== 'undefined' && DockArt.bridgeArt) ? DockArt.bridgeArt() : null;
-    const th = Math.max(18, 64 * _g.sc);
+    const th = thick ?? Math.max(18, 64 * (_g?.sc ?? 1));       // `thick`: the fight's frame draws it too (update324)
     ctx.save();
     if (A && A.tube?.width) {
       const k = th / A.tube.height, tw = A.tube.width * k, cw = A.collar.width * k;
@@ -388,7 +388,7 @@ const DockingGame = (() => {
     if (act) _zones.push({ x, y, w, h, act });
   }
 
-  return { open, isOpen, update, draw, dock, readout, DOCK,
+  return { open, isOpen, update, draw, dock, readout, DOCK, drawSleeve: _drawSleeve,
            _state: () => ({ you: _you ? { ..._you } : null, result: _result, ext: _ext, scrapes: _scrapes, miss: _miss, tolY: _g?.tolY, ...(readout() ?? {}) }),
            _set: (o) => { if (o.you && _you) Object.assign(_you, o.you); if (o.t !== undefined) _t = o.t; },
            _zoneFor: (act) => _zones.find(z => z.act === act) || null,

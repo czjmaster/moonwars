@@ -197,7 +197,34 @@ const Renderer = (() => {
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
+  /* THE PAINTED TITLE SKY, WHEN IT COMES (update324 — GPT prompts v37): `menu_bg_far` (the Sun painted in it) still; over
+     it, sliding left at their own speeds, `menu_bg_stars` and `menu_bg_dust` (added light, on black), `menu_bg_moon` (the
+     horizon) and `menu_bg_debris`. Any layer missing is skipped; no far layer at all → the code's sky below. */
+  const MENU_LAYERS = [
+    { n: 'menu_bg_stars',  sp: 4,  add: true },
+    { n: 'menu_bg_dust',   sp: 9,  add: true },
+    { n: 'menu_bg_moon',   sp: 16 },
+    { n: 'menu_bg_debris', sp: 34 },
+  ];
+  function _menuArt(n) { if (Assets.has && !Assets.has(n)) return null; const im = Assets.get?.(n); return im && im.width > 0 ? im : null; }   // quietly: no warning a frame
+  function drawMenuPainted(t = 0) {
+    const far = _menuArt('menu_bg_far');
+    if (!far) return false;
+    const s = Math.max(_W / far.width, _H / far.height);
+    _ctx.drawImage(far, (_W - far.width * s) / 2, (_H - far.height * s) / 2, far.width * s, far.height * s);
+    MENU_LAYERS.forEach(L => {
+      const im = _menuArt(L.n);
+      if (!im) return;
+      const k = _H / im.height, w = im.width * k, off = ((t * L.sp) % w + w) % w;
+      _ctx.save();
+      if (L.add) _ctx.globalCompositeOperation = 'lighter';
+      for (let x = -off; x < _W; x += w) _ctx.drawImage(im, Math.round(x), 0, Math.ceil(w) + 1, _H);
+      _ctx.restore();
+    });
+    return true;
+  }
   function drawMenuSky(t = 0) {
+    if (drawMenuPainted(t)) return;
     drawBackground(t * 8, { noMoon: true });
     const cloud = (cx, cy, rr, col) => {
       const g = _ctx.createRadialGradient?.(cx, cy, 0, cx, cy, rr);
@@ -6326,7 +6353,7 @@ const Renderer = (() => {
     getPowerClickZones,
     crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar,
     rosterBox, scrollRoster,
-    drawMainMenu, drawMenuSky, drawSun, SUN,
+    drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,
     drawCombatLayout,
     drawRetreatBar,

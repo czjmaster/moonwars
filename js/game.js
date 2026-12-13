@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.323';
+const GAME_VERSION = '0.324';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -50,6 +50,8 @@ const MENU_LAYOUT = { row: true, bottom: 112, gap: 28, w: 200, h: 40, flyT: 48, 
    ścigał tego zwykłego"). The best hull the shipyard sells chases the
    one you fly, both at the same size, trading fire as they cross the
    screen under the buttons. */
+/* where each state of the painted button sits on its 1024×512 sheet (update324, guide_przyciski.png) */
+const MENU_BTN_SLOTS = [[56, 60], [568, 60], [56, 300], [568, 300]];
 const MENU_CHASE = { foeScale: 0.72, gap: 150 };   // 0.6 → 0.72 with the chase in the middle (update320)
 /* A REAL FIGHT IN THE CHASE (update131, jj: "menu: prawdziwa walka w
    pościgu — nowe bronie i osłony; po najechaniu widać wnętrze"). Every
@@ -884,7 +886,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // your hull and its chaser through the middle — under everything else
     _drawMenuShip(ctx, Date.now() / 1000);
 
-    // Logo, up top (update320: the middle is the chase's)
+    // Logo, up top (update320: the middle is the chase's) — the painted one when it comes (update324, prompts v37)
+    const _logo = (!Assets.has || Assets.has('menu_logo')) ? Assets.get?.('menu_logo') : null;
+    if (_logo && _logo.width > 0) {
+      const k = Math.min(700 / _logo.width, 190 / _logo.height);
+      ctx.drawImage(_logo, cx - _logo.width * k / 2, 30, _logo.width * k, _logo.height * k);
+    } else {
     ctx.save();
     ctx.shadowBlur = 30; ctx.shadowColor = '#1a8cff';
     ctx.fillStyle = '#4db8ff';
@@ -901,16 +908,27 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.font = '12px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('TACTICAL SPACE SURVIVAL', cx, 166);
+    }
 
     MENU_ITEMS.forEach((lbl, i) => {
       const { x: bx, y: by, w: bw, h: bh } = _menuRect(i);
       const hover = _menuHover === i && !_menuConfirm;
       const wipe = lbl === 'NEW GAME';
       const edge = wipe ? (hover ? '#ff7c20' : '#4a2a20') : (hover ? '#4db8ff' : '#1e2d4a');
+      /* THE PAINTED BUTTON, WHEN IT COMES (update324, prompts v37): `menu_buttons`, four 400×80 slots — normal, hover,
+         pressed, danger (NEW GAME) — drawn into the button's box; the word is still ours */
+      const _bt = (!Assets.has || Assets.has('menu_buttons')) ? Assets.get?.('menu_buttons') : null;
+      if (_bt && _bt.width > 0) {
+        const slot = MENU_BTN_SLOTS[wipe ? 3 : (hover && Input.mouse.leftDown ? 2 : hover ? 1 : 0)];
+        const kx = _bt.width / 1024, ky = _bt.height / 512;
+        ctx.drawImage(_bt, slot[0] * kx, slot[1] * ky, 400 * kx, 80 * ky, bx, by, bw, bh);
+        if (wipe && hover) { ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.stroke(); }
+      } else {
       ctx.fillStyle = hover ? (wipe ? 'rgba(255,124,32,0.18)' : 'rgba(26,140,255,0.3)') : 'rgba(13,17,32,0.9)';
       ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 4); ctx.fill();
       ctx.strokeStyle = edge;
       ctx.lineWidth = hover ? 2 : 1; ctx.stroke();
+      }
       ctx.fillStyle = wipe ? (hover ? '#ff9a50' : '#a07060') : (hover ? '#4db8ff' : '#c8d8f0');
       ctx.font = '15px Orbitron, monospace';
       ctx.textAlign = 'center';
@@ -3123,7 +3141,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _makeParty(fromShip, toShip, crewList, opts = {}) {
     const recall = !!opts.recall;
     const facingRight = fromShip.worldX < toShip.worldX;
-    const route = _airlockRoute(fromShip, toShip, crewList);
+    /* a docked hulk: the sleeve's two locks, whoever goes which way (update324) */
+    const sl = fromShip._sleeve || toShip._sleeve;
+    const route = sl ? { exits: crewList.map(() => fromShip._sleeve ? sl.hers : sl.ours), entry: fromShip._sleeve ? sl.ours : sl.hers }
+                     : _airlockRoute(fromShip, toShip, crewList);
     if (!route) return null;
     const exitDoor = route.exits[0], entryDoor = route.entry;
     const entryRoom = toShip.getRoomById(entryDoor.roomA) ?? toShip.rooms[0];
@@ -3138,7 +3159,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       c.moveToOnShip(fromShip, exit.x + (facingRight ? -10 : 10), exit.y);
     });
     return {
-      fromShip, toShip, exitDoor, entryDoor, entryRoom, facingRight, recall,
+      fromShip, toShip, exitDoor, entryDoor, entryRoom, facingRight, recall, sleeve: !!sl,
       members: crewList.map((c, i) => ({ c, phase: 'muster', x: c.x, y: c.y, exit: route.exits[i] ?? exitDoor })),
       breachT: 0, breachNeed: recall ? 1.5 : 4.0, doorBroken: false, t: 0, _sparkT: 0,
     };
@@ -3147,7 +3168,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** One tick of a boarding party (works for BOTH directions). */
   function _updateParty(party, dt) {
     party.t += dt;
-    const speed = 85;   // px/s — far slower than any projectile
+    const speed = party.sleeve ? 70 : 85;   // px/s — far slower than any projectile; a walk through a sleeve (update324)
     const doorSlot = { x: party.entryDoor.x + (party.facingRight ? -16 : 16),
                       y: party.entryDoor.y };
 
@@ -3170,8 +3191,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       if (m.phase === 'cancelled' || m.phase === 'inside') return;
 
-      // The void: no air out here for anyone but Pegasus
-      if (c.race !== 'pegasus' && !c.isRobot && !c.down) c.takeDamage(2.2 * dt, 'suffocation');   // no lungs (update291)
+      // The void: no air out here for anyone but Pegasus — a sleeve holds its air (update324)
+      if (!party.sleeve && c.race !== 'pegasus' && !c.isRobot && !c.down) c.takeDamage(2.2 * dt, 'suffocation');   // no lungs (update291)
       if (c.dead || c.down) {
         /* LOST IN THE VOID MEANS DEAD (update40).
            He was already spliced out of his ship's crew when he cast
@@ -3194,7 +3215,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         else {
           m.x += (dx / d) * speed * dt;
           m.y += (dy / d) * speed * dt;
-          if (Math.random() < 0.3) Particles.emit?.({
+          if (!party.sleeve && Math.random() < 0.3) Particles.emit?.({
             x: m.x - Math.sign(dx) * 10, y: m.y + Utils.randFloat(-3, 3),
             vx: -Math.sign(dx) * 40, vy: 0, ay: 0, color: '#8fd4ff',
             size: 2, sizeEnd: 0, life: 0.35, alpha: 0.7, alphaEnd: 0 });
@@ -3229,6 +3250,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        ship IS the defence, and leaving it open is the price of not
        having anyone on the bridge to order it shut. */
     const waiting = party.members.filter(m => m.phase === 'wait').length;
+    /* THE SLEEVE'S COLLAR HOLDS HER LOCK OPEN (update324): nothing to crack, and her hatch is not opened to space */
+    if (waiting > 0 && !party.doorBroken && party.sleeve) {
+      party.doorBroken = true;
+      UI.notify(party.toShip.isPlayer ? 'Back through the sleeve — aboard.' : 'Through the sleeve — we are aboard.', 'info');
+    }
     if (waiting > 0 && !party.doorBroken &&
         (party.entryDoor.mode === 'open' || party.entryDoor.openness >= 1)) {
       party.doorBroken = true;
@@ -5800,11 +5826,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE SKY AND THE GROUND RUN AT OUR SPEED (update188): both clocks are
        advanced by `_chaseScroll` in proportion to how fast we fly. */
     /* …and a painted sky, when the yards' painters sent one (update199) */
-    if (!(typeof CombatGround !== 'undefined' && CombatGround.drawSky?.(ctx, _chaseScroll.ground))) Renderer.drawBackground(_chaseScroll.stars);
+    /* A DOCKED HULK IS SEEN AS IT WAS DOCKED (update324): the docking's own sky, no plain under it, the sleeve out */
+    const _docked = _wreckMode && !!_enemyShip?._sleeve;
+    if (_docked) Renderer.drawBackground(0);
+    else if (!(typeof CombatGround !== 'undefined' && CombatGround.drawSky?.(ctx, _chaseScroll.ground))) Renderer.drawBackground(_chaseScroll.stars);
     /* THE MOON UNDER THE FIGHT (update170): the plain, in the sector's
        tint; it slides by while both hulls fly, it stands still under a
        bunker. Only the eye — no rule reads it. */
-    const _ground = typeof CombatGround !== 'undefined';
+    const _ground = typeof CombatGround !== 'undefined' && !_docked;
     if (_ground) CombatGround.draw(ctx, Save.getRun()?.sector ?? 1, _chaseScroll.ground, CombatGround.moving(_playerShip, _enemyShip));
     // (crew selection visuals drawn after ships, see below)
 
@@ -5828,6 +5857,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        chance to hit him (update120). Set where both ships are known. */
     if (_playerShip) _playerShip.foe = (_enemyShip && !_enemyShip.destroyed) ? _enemyShip : null;
     if (_enemyShip)  _enemyShip.foe  = _playerShip ?? null;
+    _drawSleeve(ctx);                        // under both hulls: their skins close over its ends (update324)
     if (_playerShip) _drawHull(_playerShip);
     if (_enemyShip && !_enemyShip.destroyed) {
       /* CLIPPED WINGS lists the hull (update183) — the eye only. */
@@ -8132,7 +8162,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE HULK IS THERE TO SEE (update234, przegląd dema 2: „dokowanie z wrakiem — ekran pusty, bez
        statków, starszy styl niż reszta"): she is built now, not after the clamps bite, and the manoeuvre
        is drawn over both hulls — the same wreck you then walk through. */
-    const wreck = (typeof makeDerelict === 'function') ? makeDerelict(sector) : null;
+    let wreck = (typeof makeDerelict === 'function') ? makeDerelict(sector) : null;
+    wreck = _dockSleeve(wreck, sector);       // level with our lock already: the one docked is the one boarded (update324)
     _dockPending = { sector, ...opts, wreck };
     DockingGame.open({ sector, title: opts.title || 'DOCKING MANOEUVRE', you: _playerShip, wreck });
     STATE = 'docking'; _beginFade();
@@ -8177,6 +8208,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        over the hulk ("na wrakach jest nieraz ikona kapitana"). */
     Commander?.setEnemy?.(null);
     _enemyShip = opts.wreck ?? makeDerelict(sector);     // the one you lined up on (update234)
+    _enemyShip = _dockSleeve(_enemyShip, sector);         // still on the sleeve you docked with (update324)
     const nest = opts.nest ?? derelictNestKind();
     if (typeof Story === 'undefined' || Story.on('pests')) populateDerelict(_enemyShip, sector, nest);   // empty, before their chapter (update297)
     // Where our party comes aboard — and where a survivor is carried to (update90b).
@@ -8217,6 +8249,37 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         + 'Send a boarding party through every compartment.'
       : 'Docked. Her hull is cold and something is living in the ducts — '
         + 'send a boarding party through every compartment.', 'alert');
+  }
+
+  /* THE SLEEVE STAYS OUT (update324, jj 12.12 23:26: „grafika i okno wraku i dokowania powinno być te same — teraz
+     dokowanie jedno, a następnie jest nowe okno, a powinno być to samo z rękawem już umieszczonym i przejście do wraku
+     poprzez rękaw"): the pair of airlocks most nearly in line, ours and hers; she is brought level with ours (rebuilt
+     DY lower or higher — nothing has happened aboard her yet), and `_sleeve` names the two. The party walks through it
+     (`_makeParty`: no void, no lock to crack); the fight's frame draws it between the hulls over the docking's own sky. */
+  function _dockSleeve(wreck, sector) {
+    if (!_playerShip || !wreck) return wreck;
+    const right = _playerShip.worldX < wreck.worldX;
+    const ours = _sideLocks(_playerShip, right), hers = _sideLocks(wreck, !right);
+    if (!ours.length || !hers.length) return wreck;
+    let best = null;
+    ours.forEach(X => hers.forEach(E => { const d = Math.abs(X.y - E.y) + Math.abs(X.x - E.x) * 0.01; if (!best || d < best.d) best = { X, E, d }; }));
+    const dy = Math.round(best.X.y - best.E.y);
+    if (Math.abs(dy) > 1 && typeof makeDerelict === 'function') {
+      const i = wreck.doors.indexOf(best.E);
+      const level = makeDerelict(sector, wreck.worldX, (wreck.worldY ?? 120) + dy, wreck.layoutKey);
+      if (level.doors[i]) { wreck = level; best.E = level.doors[i]; }
+    }
+    wreck._sleeve = { ours: best.X, hers: best.E };
+    return wreck;
+  }
+  /** The sleeve, between the two hulls (the docking's own drawing, at the fight's scale). */
+  const SLEEVE_TH = 46;
+  function _drawSleeve(ctx) {
+    const s = _wreckMode ? _enemyShip?._sleeve : null;
+    if (!s || !_playerShip || typeof DockingGame === 'undefined' || !DockingGame.drawSleeve) return false;
+    const a = s.ours, b = s.hers, dir = b.x > a.x ? 1 : -1;
+    DockingGame.drawSleeve(ctx, a.x - dir * 4, a.y, b.x + dir * 4, a.y, 1, false, SLEEVE_TH);
+    return true;
   }
 
   /** Step 3: every compartment searched — take the hold. */

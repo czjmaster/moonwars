@@ -52089,7 +52089,7 @@ section('498. update309 (jj 7.12 03:40 — „zrób od razu 1 i 2"): DOCKING BY 
   Input.isHeld = keep;
   ok(DockingGame._state().you.vy < -10, 'W pushes her up');
   ok(/const locks = \(s\.doors \?\? \[\]\)\.filter\(d => d && d\.isAirlock\);/.test(W), 'the sleeve goes airlock to airlock — ours on the side facing her, hers on the side facing us');
-  ok(/DockArt\.bridgeArt\(\)/.test(W) && /function _drawSleeve\(ctx, x0, y0, x1, y1, ext, bad\)/.test(W), 'the sleeve is the base berth\'s own (jb_tube, jb_collar)');
+  ok(/DockArt\.bridgeArt\(\)/.test(W) && /function _drawSleeve\(ctx, x0, y0, x1, y1, ext, bad, thick = null\)/.test(W), 'the sleeve is the base berth\'s own (jb_tube, jb_collar)');
   ok(/thrusterPuff\(\) \{/.test(read('js/audio.js')) && /dockSleeve\(\) \{/.test(read('js/audio.js')) && /dockClunk\(\) \{/.test(read('js/audio.js')), 'its sounds: a thruster\'s hiss, the sleeve running out, the collar biting');
   ok(/res === 'bad' \|\| res === 'scraped' \? 'warn' : 'good'/.test(G), 'a scraped dock is said as a warning');
   /* the act's rewards */
@@ -54096,6 +54096,82 @@ section('511. update323 (jj 12.12 23:26 — „na razie róbmy następne"): Acts
   quiet(() => { Save.startRun(); Save.updateRun({ story: 'a4c1', mission: 'patrol', finalSector: 2, sector: 1 }); });
   ok(new SectorMap(1, 911, null, 2, true).storyGoalNode()?.storyGoal.place === 'OUTPOST LAST LIGHT' && !new SectorMap(2, 911, 2, 2, true).storyGoalNode(), 'THE BOARD: Last Light in sector 1');
   ok(/const GAME_VERSION = '0\.3(2[3-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.323 or later');
+})();
+
+section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno być te same… z rękawem już umieszczonym i przejście do wraku poprzez rękaw"; 23:57 „daj prompty pod przyciski, paralaksę i logo"): the hulk boarded as it was docked — level with our lock, the sleeve out, the docking\'s sky; the party walks through the sleeve; the title takes the painted sky, buttons and logo when they come');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const sb = loadEngine();
+  const { Save, Base, CargoGrid, Renderer, DockingGame } = sb;
+  const T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const rec = () => {
+    const log = [], st = { fillStyle: '', strokeStyle: '', globalCompositeOperation: 'source-over', globalAlpha: 1 };
+    const ctx = new Proxy(st, { get: (t, k) => (k in t) ? t[k] : (...a) => { log.push({ m: k, a, op: t.globalCompositeOperation }); return k === 'measureText' ? { width: 10 } : { addColorStop() {} }; }, set: (t, k, v) => { t[k] = v; return true; } });
+    return { ctx, log };
+  };
+  const ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(500); Base.fillShipTanks?.(0, 'he2'); Base.fillShipTanks?.(0, 'air'); });
+  quiet(() => T._startContract(Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', hold: new CargoGrid(12, 12) })));
+  T._storyCard = null;
+  /* ── 1. DOCKED AS IT WAS DOCKED ── */
+  {
+    quiet(() => T._startWreckBoarding(2, { seconds: 40 }));
+    const W = T.enemyShip, s = W?._sleeve;
+    ok(T.STATE === 'combat' && W?.isDerelict && s && T.playerShip.doors.includes(s.ours) && W.doors.includes(s.hers), 'a hulk is boarded on a sleeve: one lock of ours, one of hers');
+    ok(Math.abs(s.ours.y - s.hers.y) <= 1 && s.ours.isAirlock && s.hers.isAirlock, `level with ours (${s.ours.y} / ${s.hers.y})`);
+    const r = rec(), calls = [], ds = DockingGame.drawSleeve;
+    DockingGame.drawSleeve = (...a) => { calls.push(a); return ds(...a); };
+    try { quiet(() => T._drawCombat(r.ctx)); } finally { DockingGame.drawSleeve = ds; }
+    ok(/const _docked = _wreckMode && !!_enemyShip\?\._sleeve;\n    if \(_docked\) Renderer\.drawBackground\(0\);/.test(read('js/game.js')) && /const _ground = typeof CombatGround !== 'undefined' && !_docked;/.test(read('js/game.js')), 'the docking\'s own sky, no plain under her');
+    ok(calls.length === 1 && Math.abs(calls[0][1] - (s.ours.x - 4)) < 1 && Math.abs(calls[0][3] - (s.hers.x + 4)) < 1 && calls[0][7] === 46, 'the sleeve drawn from our lock to hers, in the fight\'s frame');
+    /* through it */
+    const men = T.playerShip.crew.filter(c => !c.isPet).slice(0, 2);
+    if (!men.length) { const m = new sb.CrewMember({}); T.playerShip.addCrew(m); men.push(m); }
+    const p = T._makeParty(T.playerShip, W, men);
+    ok(p && p.sleeve && p.exitDoor === s.ours && p.entryDoor === s.hers, 'the party goes through the sleeve\'s two locks');
+    const hp0 = men.map(c => c.hp), mode0 = s.hers.mode;
+    for (let i = 0; i < 400 && !p.members.every(m => m.phase === 'inside' || m.phase === 'cancelled'); i++) {
+      p.members.forEach(m => { if (m.phase === 'muster') { m.c.x = m.exit.x; m.c.y = m.exit.y; } });
+      quiet(() => T._updateParty(p, 0.05));
+    }
+    ok(p.members.every(m => m.phase === 'inside'), 'and all of them come out aboard her');
+    ok(men.every((c, i) => c.hp >= hp0[i]), 'no void in a sleeve: nobody chokes');
+    ok(p.breachT === 0 && s.hers.mode === mode0, 'nothing cracked, and her hatch not opened to space');
+    const back = T._makeParty(W, T.playerShip, men, { recall: true });
+    ok(back.sleeve && back.exitDoor === s.hers && back.entryDoor === s.ours, 'RECALL: back the same way');
+  }
+  /* the docking screen's hulk is the one boarded, already level */
+  {
+    quiet(() => { T._clearWreckMode?.(); T.STATE = 'map'; T._beginDocking(2, {}); });
+    const shown = DockingGame._opts?.()?.wreck;
+    ok(shown && shown._sleeve, 'the hulk on the docking screen already has its sleeve pair');
+  }
+  ok(typeof DockingGame.drawSleeve === 'function' && /const th = thick \?\? Math\.max\(18, 64 \* \(_g\?\.sc \?\? 1\)\);/.test(read('js/wreck.js')), 'one sleeve drawing for both screens');
+  /* ── 2. THE TITLE TAKES THE PAINTED ART WHEN IT COMES ── */
+  {
+    const orig = sb.Assets.get;
+    const fake = (w, h) => ({ width: w, height: h });
+    const imgs = { menu_bg_far: fake(1600, 900), menu_bg_stars: fake(1600, 900), menu_bg_dust: fake(1600, 900), menu_bg_moon: fake(1600, 900), menu_logo: fake(1600, 600), menu_buttons: fake(1024, 512) };
+    const warned = []; const w0 = console.warn; console.warn = (m) => warned.push(String(m));
+    try { Renderer.drawMenuPainted(1); } finally { console.warn = w0; }
+    ok(Renderer.drawMenuPainted(1) === false && warned.length === 0, 'no painted sky yet: the code\'s sky — and no warning every frame');
+    const origHas = sb.Assets.has;
+    sb.Assets.get = (n) => imgs[n] ?? orig(n);
+    sb.Assets.has = (n) => !!imgs[n] || origHas(n);
+    try {
+      ok(Renderer.drawMenuPainted(1) === true, 'with menu_bg_far: the painted sky');
+      ok(/  function drawMenuSky\(t = 0\) \{\n    if \(drawMenuPainted\(t\)\) return;/.test(read('js/renderer.js')), 'the title\'s sky asks for it first');
+      const r = rec();
+      quiet(() => { T.STATE = 'menu'; T._drawMenu(r.ctx); });
+      const di = r.log.filter(c => c.m === 'drawImage');
+      ok(di.some(c => c.a[0] === imgs.menu_logo), 'the logo picture instead of the words');
+      ok(di.filter(c => c.a[0] === imgs.menu_buttons).length === 3, 'three buttons from the sheet');
+      ok(di.some(c => c.a[0] === imgs.menu_buttons && c.a[1] === 568 && c.a[2] === 300), 'NEW GAME from the danger slot');
+    } finally { sb.Assets.get = orig; sb.Assets.has = origHas; }
+  }
+  ok(/const GAME_VERSION = '0\.3(2[4-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.324 or later');
 })();
 
 section('27. Engine boots and runs a frame');
