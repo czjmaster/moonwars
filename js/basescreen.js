@@ -596,11 +596,15 @@ const BaseScreen = (() => {
       case 'destMoon': {
         const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(arg) : arg === 'luna';
         _destMoon = arg;       // a locked moon can be looked at; its panel says why it is shut
-        void open;
+        /* the second click on the same moon, quick: in to it (update329) */
+        const now = Date.now(), again = _moonClick.key === arg && now - _moonClick.at <= DOUBLE_CLICK_MS;
+        _moonClick = again ? { key: null, at: 0 } : { key: arg, at: now };
+        if (again && open) return _act('destZoom', arg);
         break;
       }
       /* THE MOON UP CLOSE (update328): MoonView draws it, ESC or BACK to the orrery */
-      case 'destZoom':    if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _screen = 'moon'; MoonView.open(arg); } break;
+      case 'destZoom':    if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)
+                              && (typeof Save === 'undefined' || !Save.regionUnlocked || Save.regionUnlocked(arg))) { _screen = 'moon'; MoonView.open(arg); } break;
       case 'moonBack':    _screen = 'dest'; break;
       case 'moonPick':    if (typeof MoonView !== 'undefined') MoonView.select(arg); break;
       case 'destGate':    _screen = null; _tab = 'GATE'; _town = false; break;
@@ -1077,7 +1081,10 @@ const BaseScreen = (() => {
     if (_screen) {
       _zones = [];
       if (_screen === 'loadout') _drawLoadout(ctx, W, H, b);
-      else if (_screen === 'moon' && typeof MoonView !== 'undefined') MoonView.draw(ctx, W, H, _zones);
+      else if (_screen === 'moon' && typeof MoonView !== 'undefined') {
+        MoonView.draw(ctx, W, H, _zones);
+        _drawContracts(ctx, b, _destRects(W, H), (typeof Save !== 'undefined' && Save.regions) ? Save.regions() : {}, _orreryNow(), 'moon');
+      }
       else _drawDest(ctx, W, H, b);
       if (_flashT > 0 && _flash) {
         ctx.globalAlpha = Utils.clamp(_flashT, 0, 1);
@@ -1773,7 +1780,9 @@ const BaseScreen = (() => {
   function hangarRects() {
     const b = Base.get(), S = HANGAR.strip, T = HANGAR.TILE_W, G = HANGAR.GAP;
     const slots = Base.shipSlots(), berthsAll = slots + 1;           // + the locked one
-    const sale = (Base.catalog?.() ?? []).filter(d => !b.ships.some(s => s.key === d.key));
+    /* YOUR HOUSE'S YARD ONLY (update329): another house's hull is not on the strip at all */
+    const sale = (Base.catalog?.() ?? []).filter(d => !b.ships.some(s => s.key === d.key)
+      && !(typeof Moon !== 'undefined' && Moon.shipLock(d.key)?.house));
     const inner = S.w - 20 - 24;                                     // margins and the divider
     const perArrow = HANGAR.ARROW + 4;
     let bVis = Math.min(berthsAll, 4), yVis = Math.max(1, Math.floor((inner - bVis * (T + G) - 2 * perArrow) / (T + G)));
@@ -5708,13 +5717,15 @@ const BaseScreen = (() => {
       _btn(ctx, R.gate.x, R.gate.y, R.gate.w, R.gate.h, `MOON GATE  ·  ${parts} / ${GATE_PARTS.length} parts`,
            { act: 'destGate', col: '#7a8aa0', sub: 'build it to open the outer moons' });
     }
-    /* THE MOON UP CLOSE (update328, jj 13.12 02:11: „na mapie układu dajemy księżyc i tam jest zbliżenie”) */
-    if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) {
-      const pr = Moon.progress(_destMoon);
-      _btn(ctx, R.zoom.x, R.zoom.y, R.zoom.w, R.zoom.h, `ZOOM IN  ·  ${Moon.get(_destMoon).name}  ▸`,
-           { act: 'destZoom', arg: _destMoon, col: '#ffd27a', sub: `the war for the moon · ${pr.taken} / ${pr.total} taken` });
-    }
+    _drawContracts(ctx, b, R, regions, now, 'dest');
+  }
 
+  /* THE CONTRACTS LIVE ON THE MOON (update329, jj 13.12 19:41: „na mapie układu słonecznego nie ma misji, one się pojawiają
+     na księżycu, jak damy zbliżenie … tam wybierasz i startujesz kontrakt, tam jest LAUNCH — z mapy przerzuć menu misji
+     do zbliżenia księżyca”). One panel, two places: over the orrery it says what the moon is and LAUNCH flies you in to
+     it (`destZoom`, a double click on the moon does the same); over the globe it holds the chapter, the contracts, who
+     flies and LAUNCH for real. A moon without a globe (none yet) keeps its contracts on the orrery as before. */
+  function _drawContracts(ctx, b, R, regions, now, mode) {
     // ── the selected moon's contracts ──
     const reg = regions[_destMoon] || { label: 'LUNA', blurb: '' };
     const P = R.panel;
@@ -5724,10 +5735,31 @@ const BaseScreen = (() => {
     _wrap(ctx, reg.blurb || '', P.x + 14, P.y + 42, P.w - 28, 12, 2);
     ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
     // The jobs have an address (update58) — the line the base bar used to carry.
-    ctx.fillText(`${reg.label} · CONTRACTS — more moons open with the Moon Gate`, P.x + 14, P.y + 68);
+    const globe = typeof Moon !== 'undefined' && typeof MoonView !== 'undefined' && !!Moon.get(_destMoon);
+    const onOrrery = mode === 'dest' && globe;            // the contracts are on the globe, not here (update329)
+    ctx.fillText(onOrrery ? `${reg.label} · THE MISSIONS ARE ON THE MOON — fly in to see them`
+                          : `${reg.label} · CONTRACTS — more moons open with the Moon Gate`, P.x + 14, P.y + 68);
 
     const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(_destMoon) : _destMoon === 'luna';
-    if (!open) {
+    if (onOrrery && open) {
+      /* WHAT WAITS DOWN THERE: the war in two lines, the next chapter by name, and how to get in */
+      const pr = Moon.progress(_destMoon), M = Moon.get(_destMoon), a = Moon.active(_destMoon);
+      const ch = typeof Story !== 'undefined' ? Story.next?.() : null;
+      let y = P.y + 100;
+      ctx.fillStyle = '#ffd27a'; ctx.font = '13px Orbitron, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`THE WAR FOR ${M.name}`, P.x + 14, y); y += 20;
+      ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(`${pr.taken} / ${pr.total} taken  ·  He3 ${pr.he3 ? '+' + pr.he3 : '—'} every contract home`, P.x + 14, y); y += 26;
+      if (ch && a) {
+        ctx.fillStyle = '#5f7893'; ctx.font = '9px Orbitron, monospace'; ctx.fillText('THE MISSION NOW', P.x + 14, y); y += 16;
+        ctx.fillStyle = '#fff2d0'; ctx.font = '12px Share Tech Mono, monospace';
+        ctx.fillText(_clip(ctx, `CHAPTER ${ch.n} · ${ch.title}`, P.w - 28), P.x + 14, y); y += 15;
+        ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(_clip(ctx, `at ${a.name} · ${a.sector.name}`, P.w - 28), P.x + 14, y); y += 26;
+      }
+      ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace';
+      _wrap(ctx, 'The contracts and the chapters are taken on the moon itself. LAUNCH — or a double click on the moon — flies you in close.', P.x + 14, y, P.w - 28, 13, 3);
+    } else if (!open) {
       _destLock(ctx, P.x + P.w / 2, P.y + 140, '#ff8a95');
       ctx.fillStyle = '#ff8a95'; ctx.font = '12px Share Tech Mono, monospace'; ctx.textAlign = 'center';
       ctx.fillText('Locked — the Moon Gate opens it.', P.x + P.w / 2, P.y + 170);
@@ -5820,7 +5852,7 @@ const BaseScreen = (() => {
 
     // WHO FLIES, AND WHAT EACH CAN DO (update154, jj: "tak samo w liście info na mapie
     // kontraktów"): the commander first, then the hands — a name and his skills.
-    {
+    if (!onOrrery) {
       const C = R.crew, cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
       const hands = Base.crew().filter(c => _picked.has(c.id));
       const people = [...(cap ? [{ rec: cap, cmd: true }] : []), ...hands.map(rec => ({ rec, cmd: false }))];
@@ -5856,9 +5888,19 @@ const BaseScreen = (() => {
     ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace';
     _holdLine(ctx, `hold ${S.used}/${S.cap}`, `  ·  ${_he2Text(S)}  ·  missiles ${S.missiles}  ·  rations ${S.food}`, P.x + 14, y0 + 39, '#9fb4cc', P.w - 28);
 
+    if (onOrrery) {
+      _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
+           { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
+      _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
+           { act: open ? 'destZoom' : null, arg: _destMoon, enabled: open, col: '#ffd27a', font: '18px Orbitron, monospace',
+             sub: open ? `fly in to ${reg.label} — the missions are there  [ENTER]` : 'locked' });
+      return;
+    }
     const mission = Base.missions().find(m => m.id === _mission);
     const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed;
-    _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
+    if (mode === 'moon') _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
+         { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the system' });
+    else _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
          { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
     const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
     _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
@@ -5870,6 +5912,7 @@ const BaseScreen = (() => {
   /* THE MOON UP CLOSE (update328): the globe turns under a drag (MoonView.update); a click that did not drag is a click */
   function _moonUpdate(dt) {
     if (Input.isPressed('Escape')) { _screen = 'dest'; return null; }
+    if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) return _act('launch');   // the contract, from the moon (update329)
     const click = typeof MoonView !== 'undefined' ? MoonView.update(dt) : null;
     if (!click) return null;
     for (const z of _zones) {
@@ -5880,9 +5923,15 @@ const BaseScreen = (() => {
     return null;
   }
 
+  /* A DOUBLE CLICK ON A MOON FLIES IN (update329): the second click on the same moon within DOUBLE_CLICK_MS */
+  const DOUBLE_CLICK_MS = 450;
+  let _moonClick = { key: null, at: 0 };
   function _destUpdate(dt) {
     if (Input.isPressed('Escape')) { _screen = 'loadout'; return null; }
-    if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) return _act('launch');
+    if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) {
+      if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) return _act('destZoom', _destMoon);   // LAUNCH here flies in to the moon (update329)
+      return _act('launch');
+    }
     if (!Input.mouse.leftPressed) return null;
     const mx = Input.mouse.x, my = Input.mouse.y;
     /* MOONS THAT SIT CLOSE (update170): the orrery puts each moon where it

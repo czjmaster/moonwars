@@ -13621,7 +13621,7 @@ section('199. The Gate names the moons it opens');
   /* THE CONTRACT PICKER SAYS WHERE THESE THREE JOBS ARE. Three jobs
      with no address read as "this is the whole game". */
   // (update113: the cards live on the DESTINATION screen, under the moon.)
-  BaseScreen._set({ tab: 'HANGAR', screen: 'dest' });
+  BaseScreen._set({ tab: 'HANGAR', screen: 'moon' });
   const t2 = captureText(ctx, () => BaseScreen.draw(ctx)).map(d => d.t);
   ok(t2.some(x => /LUNA · CONTRACTS/.test(x)),
      `the contracts are labelled with the moon (${t2.filter(x => /CONTRACT/i.test(x)).join(' | ')})`);
@@ -18413,7 +18413,7 @@ section('245. Two contracts at the edges of karma');
     Save.reset(); Save.load();
     seat(50);
     BaseScreen.open();
-    BaseScreen._set({ screen: 'dest' });   // the contract board is on the destination screen (update113)
+    BaseScreen._set({ screen: 'moon' });   // the contract board is on the destination screen (update113)
     const marks = captureText(ctx, () => BaseScreen.draw(ctx));
     const drawn = marks.map(d => d.t);
     ok(drawn.some(t => t.includes(relief.label)), 'the relief run is still on the board');
@@ -18476,7 +18476,7 @@ section('245. Two contracts at the edges of karma');
     Save.reset(); Save.load();
     seat(50);
     BaseScreen.open();
-    BaseScreen._set({ screen: 'dest' });   // the contract board is on the destination screen (update113)
+    BaseScreen._set({ screen: 'moon' });   // the contract board is on the destination screen (update113)
     const marks = captureText(ctx, () => BaseScreen.draw(ctx));
     const LINE = 13;
     let cardsChecked = 0;
@@ -27512,7 +27512,8 @@ section('282. Eight hulls drawn by the player (95): the yard sells three, five f
     }
     const ENEMIES = ['enemy_ra', 'enemy_nephthys', 'enemy_khnum', 'enemy_hathor', 'enemy_montu'];
     ENEMIES.forEach(k => {
-      ok(!SHIP_CATALOG[k], `${k} is not in the yard`);
+      /* update329: every house builds its own — a hull of another yard is sold only by its house (HOUSE_YARDS) */
+      ok(!SHIP_CATALOG[k] || sb.houseOfHull(k), `${k} is in no yard, or only in its own house's`);
       ok(!SHIP_LAYOUTS[k].grid.some(g => g.type === 'empty'),
          `${k}: no spare bay (a spare bay would fill with prisoners)`);
       const types = SHIP_LAYOUTS[k].grid.map(g => g.type);
@@ -27642,7 +27643,7 @@ section('282. Eight hulls drawn by the player (95): the yard sells three, five f
     });
 
     /* ── 9. THE HANGAR SHOWS THEM ─────────────────────────────── */
-    ok(sb.Base.catalog().length === 7, `seven hulls in the yard — Geb the carrier since update250 (${sb.Base.catalog().length})`);
+    ok(sb.Base.catalog().length === 16, `sixteen hulls in the four yards — Geb the carrier since update250, every house's own since update329 (${sb.Base.catalog().length})`);
   } finally {
     UI.notify = realNotify;
   }
@@ -30922,22 +30923,29 @@ section('300. The loadout and the destination (113): shelf, ship and hold side b
     ok(BaseScreen._state().dest, 'ENTER (START CONTRACT) opens the destination');
     const D = BaseScreen.destRects();
     const open = Base.missions().filter(m => !sb.missionRefusal(m));
-    ok(BaseScreen._zonesFor('mission').length === open.length, `every open contract of Luna is a card (${open.length})`);
-    ok(BaseScreen._zonesFor('launch').length === 1, 'LAUNCH is live on Luna');
+    /* update329: the orrery holds no contracts — its LAUNCH flies in to the moon, and the cards are there */
+    ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('destZoom').length === 1, 'the orrery: no contract cards, LAUNCH flies in to Luna');
     // a locked moon: no contracts, no launch
     const eu = D.moons.find(m => m.key === 'europa');
     click(eu.x + eu.w / 2, eu.y + eu.h / 2);
     ok(BaseScreen._state().destMoon === 'europa', 'Europa can be looked at');
-    ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('launch').length === 0,
+    ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('destZoom').length === 0,
        'but it is locked: no contracts, no LAUNCH');
     const lu = D.moons.find(m => m.key === 'luna');
     click(lu.x + lu.w / 2, lu.y + lu.h / 2);
+    key('Enter');
+    ok(BaseScreen._state().screen === 'moon', 'ENTER on Luna: in to the moon');
+    ok(BaseScreen._zonesFor('mission').length === open.length, `every open contract of Luna is a card on the moon (${open.length})`);
+    ok(BaseScreen._zonesFor('launch').length === 1, 'LAUNCH is live on Luna');
     const pz = BaseScreen._zonesFor('mission').find(z => z.arg === 'patrol');
     click(pz.x + 10, pz.y + 10);
     ok(BaseScreen._state().mission === 'patrol', 'a card picks the contract');
     key('Escape');
+    ok(BaseScreen._state().screen === 'dest', 'ESCAPE on the moon: back to the orrery');
+    key('Escape');
     ok(BaseScreen._state().loadout, 'ESCAPE goes back to the loadout, not to the base');
     key('Enter');
+    key('Enter');                                   // the orrery's LAUNCH: in to the moon (update329)
     const picked = BaseScreen._state().picked.slice(), posts = BaseScreen._state().posts;
     const postedId = Object.keys(posts)[0], postedRoom = posts[postedId];
     const r = key('Enter');
@@ -30971,7 +30979,7 @@ section('300. The loadout and the destination (113): shelf, ship and hold side b
               + 'happened at the relief station, and not while the board is still counting the dead.';
     sb.missionRefusal = (mm, k) => (mm.id === 'patrol' ? why : refuse0(mm, k));
     try {
-      BaseScreen.open(); BaseScreen._set({ screen: 'dest' });
+      BaseScreen.open(); BaseScreen._set({ screen: 'moon' });
       const marks = captureText(ctx, () => BaseScreen.draw(ctx));
       const card = BaseScreen.destRects().cards.find(c => c.id === 'courier');
       const bonus = marks.find(d => /bonus \d+ CC/.test(d.t) && d.y > card.y && d.y < card.y + card.h);
@@ -31072,7 +31080,7 @@ section('301. The solar system as it really stands (114): every planet and Pluto
     ok(BaseScreen._zonesFor('launch').length === 0, 'and it cannot be launched to');
     BaseScreen._act('destMoon', 'luna');
     const t3 = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('|');
-    ok(/384 400 km/.test(t3) && BaseScreen._zonesFor('launch').length === 1, 'Luna: 384 400 km, and LAUNCH');
+    ok(/384 400 km/.test(t3) && BaseScreen._zonesFor('destZoom').length === 1, 'Luna: 384 400 km, and LAUNCH (in to the moon, update329)');
   }
 
   /* ── 4. THE LABELS NEVER LAND ON EACH OTHER, WHATEVER THE DAY ──
@@ -32399,6 +32407,7 @@ section('310. The title screen (123): your hull drifting past the Moon, a line u
   const ctx = initRenderer(sb);
   const W = Renderer.getWidth(), H = Renderer.getHeight();
   Save.load();
+  Base.setCorp('terra');                   // a game to go on with (update329: a save never begun has none)
   T.STATE = 'menu';
 
   /* ── THE BUTTONS ──────────────────────────────────────── */
@@ -32467,8 +32476,15 @@ section('310. The title screen (123): your hull drifting past the Moon, a line u
   click(R.wipe.x + 10, R.wipe.y + 10);
   ok(T._menuShipFor() !== before, 'the hull that flies past is built again after a wipe — not the old one, even of the same kind');
   ok(T.menuConfirm === false && Base.cc() !== cc && !Save.getRun(), 'WIPE AND START: the money and the contract are gone');
-  ok(T.STATE === 'menu' && /CC/.test(T._menuStatus().text), 'and you are back on the title screen with a fresh base');
+  /* update329 (jj 13.12: „NEW GAME — restart albo zaczynamy nową”): a wipe goes straight on to your house, then the base */
+  ok(T.STATE === 'corp' && !Base.corp(), 'and NEW GAME goes straight on: choose your house');
   ok(T._menuHullKey() === (Base.ships()[0]?.key ?? 'scout'), 'flying the hull a new game starts with');
+  T.STATE = 'menu';
+  ok(!T._menuHasGame() && /NEW GAME to begin/.test(T._menuStatus().text), 'on the title before the house is chosen: nothing to continue, the line says so');
+  click(r[0].x + 20, r[0].y + 20);
+  ok(T.STATE === 'menu', 'ENTER BASE with nothing to continue does nothing');
+  click(r[2].x + 20, r[2].y + 20);
+  ok(T.menuConfirm === false && T.STATE === 'corp', 'and NEW GAME with nothing to lose does not ask — straight to your house');
 })();
 
 // ============================================================
@@ -36564,7 +36580,7 @@ section('340. The hangar of the mockup, upgrades inside each building, the works
       BaseScreen._act('crew', Base.crew()[0].id); frame();
       ok(strips.includes(Base.crew()[0].id), 'and the man on deck too');
       strips.length = 0;
-      BaseScreen._act('toDest'); frame();
+      BaseScreen._act('toDest'); BaseScreen._act('destZoom', 'luna'); frame();     // the contracts are on the moon (update329)
       const D = BaseScreen.destRects();
       ok(D.crew.h >= 34 && strips.includes(Base.crew()[0].id), 'the contract screen: who flies, and what he can do');
       ok(D.crew.y >= D.cards[D.cards.length - 1].y + D.cards[D.cards.length - 1].h && D.crew.y + D.crew.h <= D.back.y - 54,
@@ -51000,7 +51016,7 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     Save.reset(); Save.load(); Base.earn(3000); Story.beginFresh();
     BaseScreen.open();
     ok(BaseScreen._state().story === 'ch1' && BaseScreen._state().mission === 'courier', 'a new game opens on its next chapter');
-    BaseScreen._set({ screen: 'dest' });
+    BaseScreen._set({ screen: 'moon' });
     const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
     ok(tx.includes('CHAPTER 1 · FIRST RUN') && tx.includes('ACT I · from Marcus') && tx.includes('STORY') && BaseScreen._zonesFor('story').length === 1, 'the chapter leads the board, from Marcus');
     ok(tx.some(s => /^CH\.1 · FIRST RUN · LUNA/.test(s)), 'LAUNCH names it');
@@ -51106,7 +51122,7 @@ section('487. update298 (jj 4.12 18:34 — „ok załadowane"; Act I, chapter 3)
   /* ON THE BOARD, AND ITS BRIEFING */
   quiet(() => {
     fresh(['ch1', 'ch2']);
-    BaseScreen.open(); BaseScreen._set({ screen: 'dest' });
+    BaseScreen.open(); BaseScreen._set({ screen: 'moon' });
     const tx = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
     ok(BaseScreen._state().story === 'ch3' && tx.includes('CHAPTER 3 · FIRE AND AIR') && tx.includes('ACT I · from Marcus'), 'after the cat: FIRE AND AIR on the board, from Marcus');
     let box = null;
@@ -51608,7 +51624,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     ok(BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null).rows.some(r => r[0] === 'THE STONE' && r[1] === 'on the shelf'), 'or on the shelf');
     ok(BaseScreen._zonesFor('newsClose').length === 1, 'nothing behind it answers, and a stray click does not end it: only CONTINUE');
     BaseScreen._act('newsClose');
-    BaseScreen._set({ screen: 'dest' });
+    BaseScreen._set({ screen: 'moon' });
     const board = joined(() => BaseScreen.draw(ctx));
     /* update311: Act II has begun — its first chapter is on the board where the strip stood */
     ok(!BaseScreen._destRects().actDone && BaseScreen._destRects().story?.id === 'a2c1' && board.includes('ACT II · from Harold') && board.includes('NEW FACES'), 'the board after it: ACT II\'s first chapter, from Harold');
@@ -52326,7 +52342,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
       ok(tx.includes('COMPLETE') && tx.includes(Story.chapterById(aLast).title) && tx.includes(`THE REST OF ACT ${LR} IS BEING WRITTEN`) && !tx.includes('THE END OF ACT'), 'drawn: the stamp, and the rest being written — no act\'s end');
     }
     BaseScreen._act('newsClose');
-    BaseScreen._set({ screen: 'dest' });
+    BaseScreen._set({ screen: 'moon' });
     const ctx = initRenderer(sb);
     const board = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t).join('');
     ok(BaseScreen._destRects().actDone && board.includes(`ACT ${LR} · ${aN} OF ${LA.of}`) && board.includes(`The rest of ACT ${LR} — being written`), `and the board: ACT ${LR} · ${aN} OF ${LA.of}, the rest being written`);
@@ -52578,7 +52594,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     const J = texts.join(''), sq = J.replace(/\s/g, '');                 // the spaced titles come a letter at a time
     ok(sq.includes('THEENDOFACTII') && J.includes('A NAME FOR THE CHAIR') && sq.includes('MOONWARS·ACTII') && texts.includes('A CAPTAIN'), 'THE END OF ACT II, drawn');
     ok(quiet(() => Story.payAct(2)) === null, 'paid once');
-    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'moon' }); });
     const c0 = initRenderer(sb);
     const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
     ok(BaseScreen._destRects().story?.id === 'a3c1' && board.includes('ACT III · from Harold') && board.includes('THE CHAIR'), 'the board after it: ACT III\'s first chapter (update314)');
@@ -52808,7 +52824,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
       { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     quiet(() => StoryView.drawActEnd(ctx, info, 14, 1280, 720));
     ok(texts.join('').replace(/\s/g, '').includes('THEENDOFACTIII') && texts.includes('THE SERPENT') && texts.includes('Absolute Zero II'), 'THE END OF ACT III, drawn');
-    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'moon' }); });
     const c0 = initRenderer(sb);
     const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
     ok(board.includes('CHAPTER 1 · THE BOARD') && board.includes('ACT IV · from'), 'the board after it: ACT IV, CHAPTER 1 · THE BOARD (update316: Act IV written)');
@@ -53338,7 +53354,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
       { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     quiet(() => StoryView.drawActEnd(ctx, info, 14, 1280, 720));
     ok(texts.join('').replace(/\s/g, '').includes('THEENDOFACTIV') && texts.includes('THE WARLORD') && texts.includes('Helium Laser Rifle'), 'THE END OF ACT IV, drawn');
-    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'dest' }); });
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ news: null, screen: 'moon' }); });
     const c0 = initRenderer(sb);
     const board = captureText(c0, () => BaseScreen.draw(c0)).map(o => o.t).join('');
     ok(board.includes('ACT IV · COMPLETE') && board.includes('ACT V — being written'), 'the board after it: ACT IV · COMPLETE, ACT V being written');
@@ -54224,7 +54240,7 @@ section('515. update327 (jj 12.12 23:26 — „zróbmy wybór korporacji, wtedy 
   quiet(() => { Save.reset(); Save.load(); T._newGame(); });
   /* ── 1. THE PICK ── */
   ok(Base.corp() === null && T._corpPickDue(), 'a new game has no house yet: the picker is due');
-  ok(/if \(_menuHover === 0\) \{ if \(_corpPickDue\(\)\) _openCorpPick\(\); else _openBase\(\); \}/.test(read('js/game.js')), 'ENTER BASE asks for it first');
+  ok(/if \(_menuHover === 0 && _menuHasGame\(\)\) \{ if \(_corpPickDue\(\)\) _openCorpPick\(\); else _openBase\(\); \}/.test(read('js/game.js')), 'ENTER BASE asks for it first');
   quiet(() => T._openCorpPick());
   ok(T.STATE === 'corp', 'the picker is up');
   const tx = captureText(ctx, () => T._drawCorpPick(ctx)).map(o => o.t);
@@ -54333,7 +54349,7 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
     ok(seen.some(t => /LOCKED\s+·\s+ACT I/.test(t)) && !sb.BaseScreen._zonesFor('buyShip').length, 'her card says LOCKED · ACT I, and there is no BUY to press');
   }
   Story.ACTS[0].chapters.forEach(c => quiet(() => Story.complete(c.id)));
-  ok(Moon.shipLock('hauler') === null && Moon.shipLock('frigate')?.act === 2, 'Act I flown: her yard opens, the next hull waits for Act II');
+  ok(Moon.shipLock('hauler') === null && Moon.shipLock('enemy_khnum')?.act === 2, 'Act I flown: her yard opens, the next hull waits for Act II');
   const r2 = quiet(() => Base.buyShip('hauler'));
   ok(r2.ok || /berth/.test(r2.message), `and she is for sale (${r2.message})`);
   ok(Moon.sectorOfAct(1).territories.every(t => Moon.captured({ ...t, sector: Moon.sectorOfAct(1) })) && Moon.active()?.sector.act === 2, 'Act I done = Mare Imbrium yours; the mission moves to Act II\'s sector');
@@ -54355,7 +54371,7 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   sb.BaseScreen._set({ screen: 'dest', town: false });
   let seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
   const zz = sb.BaseScreen._zonesFor('destZoom');
-  ok(zz.length === 1 && zz[0].arg === 'luna' && seen.some(t => /ZOOM IN\s+·\s+LUNA/.test(t)), 'the orrery offers Luna up close');
+  ok(zz.length === 1 && zz[0].arg === 'luna' && seen.some(t => /LAUNCH/.test(t)), 'the orrery offers Luna up close (its LAUNCH, since update329)');
   quiet(() => sb.BaseScreen._act('destZoom', zz[0].arg));
   ok(sb.BaseScreen._state().screen === 'moon', 'pressed: the moon');
   seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
@@ -54393,6 +54409,87 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   ok(/<script src="js\/moon\.js"><\/script>\s*<script src="js\/moonview\.js"><\/script>/.test(read('index.html')) && /\{ name: 'Moon',\s+src: 'js\/moon\.js' \}/.test(read('js/game.js')) && /\{ name: 'MoonView',\s+src: 'js\/moonview\.js' \}/.test(read('js/game.js')),
      'index.html loads both, and a stale one fetches them');
   ok(/const GAME_VERSION = '0\.3(2[8-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.328 or later');
+})();
+
+section('517. update329 (jj 13.12 19:41 — „ENTER BASE tylko do kontynuacji, NEW GAME — restart albo zaczynamy nową"; „zoom na księżyc jak klikniemy 2 razy albo LAUNCH; na mapie układu nie ma misji, są na księżycu — tam LAUNCH"; „wybieramy korporację → statek z tej korporacji na start"; on the card: the house\'s small hull without its shields, the yard sells only your house): CONTINUE and NEW GAME, the house\'s starter and yard, the contracts on the moon');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine({ lockedYard: true });
+  const { Save, Base, Story, Moon, Ship, Input, BaseScreen, HOUSE_YARDS, SHIP_CATALOG, SHIP_LAYOUTS } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  /* ── 1. THE TITLE ── */
+  quiet(() => { Save.reset(); Save.load(); });
+  T.STATE = 'menu';
+  ok(!T._menuHasGame(), 'a save never begun: nothing to continue');
+  const r = [0, 1, 2].map(i => T._menuRect(i)), M = Input.mouse;
+  const click = (x, y) => { M.x = x; M.y = y; M.leftPressed = true; try { quiet(() => T._updateMenu(0)); } finally { M.leftPressed = false; } };
+  click(r[0].x + 20, r[0].y + 20);
+  ok(T.STATE === 'menu', 'ENTER BASE does nothing then');
+  const seen = captureText(ctx, () => T._drawMenu(ctx)).map(o => o.t);
+  ok(seen.includes('No game yet — NEW GAME to begin'), 'and the line under it says why');
+  click(r[2].x + 20, r[2].y + 20);
+  ok(T.STATE === 'corp' && !T.menuConfirm, 'NEW GAME with nothing to lose: straight to your house, no question');
+  /* ── 2. THE HOUSE'S STARTER ── */
+  for (const [h, y] of Object.entries(HOUSE_YARDS)) {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp(h); });
+    const e = Base.get().ships[0], s = e.data ? Ship.deserialise(e.data, true, 0, 0) : new Ship(e.key, true, 0, 0);
+    ok(Base.get().ships.length === 1 && e.key === y.start && sb.hullBuilder(e.key) === h, `${h}: her own yard's small hull (${SHIP_LAYOUTS[e.key].label})`);
+    ok(!s.getSystem('shields') && s.rooms.some(rm => rm.type === 'empty'), `${h}: no shield layer — an empty bay for Act I's SHIELDS`);
+  }
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('phoenix'); });
+  ok(quiet(() => Base.fitModule(0, 'shields')).ok, 'the shields chapter fits into the empty bay');
+  quiet(() => { Save.save(); Save.load(); });
+  const s2 = Ship.deserialise(Base.get().ships[0].data, true, 0, 0);
+  ok(!!s2.getSystem('shields'), 'and she keeps them after a load (stripped first, fitted after)');
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('aquarius'); Story.complete('ch1'); Base.setCorp('pegasus'); });
+  ok(Base.get().ships[0].key === 'enemy_ra', 'a chapter flown: changing the house does not swap her hull');
+  quiet(() => { Save.reset(); Save.load(); Base.get().ships[0].data = new Ship('scout', true, 0, 0).serialise(); Base.setCorp('phoenix'); });
+  ok(Base.get().ships[0].key === 'scout', 'an old Bastet that has flown stays a Bastet');
+  /* ── 3. ONLY YOUR HOUSE'S YARD ── */
+  for (const [h, y] of Object.entries(HOUSE_YARDS)) {
+    ok([y.start, ...Object.keys(y.line)].every(k => SHIP_CATALOG[k] && SHIP_LAYOUTS[k] && sb.hullBuilder(k) === h), `${h}: every hull of its line is in the catalogue and built by ${h}`);
+  }
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('phoenix'); Base.earn(5000); });
+  const no = quiet(() => Base.buyShip('hauler'));
+  ok(!no.ok && /Not of your house/.test(no.message) && Moon.shipLock('hauler')?.house, 'Phoenix: Terra\'s Hapi is not for sale');
+  ok(Moon.shipLock('enemy_gunship')?.act === 1 && Moon.shipLock('enemy_raider') === null, 'its own Sobek waits for Act I; its starter is never locked');
+  BaseScreen._set({ tab: 'HANGAR', town: false, screen: null });
+  const sale = BaseScreen.hangarRects?.().sale?.map(d => d.key) ?? [];
+  ok(sale.length && sale.every(k => sb.houseOfHull(k) === 'phoenix') && sale.includes('enemy_gunship') && !sale.includes('hauler'), `the yard strip shows Phoenix hulls only (${sale.join(', ')})`);
+  /* ── 4. THE CONTRACTS ON THE MOON ── */
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); BaseScreen.open(); });
+  BaseScreen._set({ screen: 'dest', town: false, news: null });
+  const dz = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+  ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('story').length === 0 && BaseScreen._zonesFor('launch').length === 0, 'the orrery: no contracts, no chapter, no contract LAUNCH');
+  ok(BaseScreen._zonesFor('destZoom').length === 1 && dz.some(t => /THE MISSIONS ARE ON THE MOON/.test(t)), 'its LAUNCH flies in to the moon, and it says so');
+  BaseScreen._act('destMoon', 'luna'); BaseScreen._act('destMoon', 'luna');
+  ok(BaseScreen._state().screen === 'moon', 'a double click on Luna: in to the moon');
+  BaseScreen._set({ screen: 'dest' });
+  BaseScreen._act('destMoon', 'europa'); BaseScreen._act('destMoon', 'europa');
+  ok(BaseScreen._state().screen === 'dest', 'a locked moon: a double click does not fly in');
+  BaseScreen._act('destZoom', 'europa');
+  ok(BaseScreen._state().screen === 'dest', 'nor does its LAUNCH');
+  Moon.MOONS.europa = { ...Moon.MOONS.luna, key: 'europa', name: 'EUROPA' };          // a moon with a globe, still behind the Gate
+  try { BaseScreen._act('destZoom', 'europa'); } finally { delete Moon.MOONS.europa; }
+  ok(BaseScreen._state().screen === 'dest', 'a locked moon with a globe of its own: LAUNCH does not fly in either');
+  BaseScreen._act('destMoon', 'luna');
+  BaseScreen._act('destZoom', 'luna');
+  quiet(() => BaseScreen.draw(ctx));
+  ok(BaseScreen._zonesFor('mission').length > 0 && BaseScreen._zonesFor('story').length === 1 && BaseScreen._zonesFor('launch').length === 1 && BaseScreen._zonesFor('moonBack').length === 1,
+     'on the moon: the chapter, the contracts, LAUNCH, and BACK to the system');
+  const realP = Input.isPressed;
+  Input.isPressed = c => c === 'Enter';
+  let got; try { got = BaseScreen.update(0.016); } finally { Input.isPressed = realP; }
+  ok(got === 'launch' || BaseScreen.consumeLaunch?.(), 'ENTER on the moon launches the contract');
+  /* the marks keep off both panels */
+  sb.MoonView.open('luna');
+  const zs = []; quiet(() => sb.MoonView.draw(ctx, 1280, 720, zs));
+  const P = sb.MoonView.PANELS, V = sb.MoonView.VIEW;
+  ok(V.cx - V.r > P[0].x + P[0].w && V.cx + V.r < P[1].x, 'the globe sits between the moon\'s card and the contracts');
+  ok(/HOUSE_YARDS/.test(read('js/base.js')) && /stripModule\(type\)/.test(read('js/ship.js')), 'plumbing');
 })();
 
 section('27. Engine boots and runs a frame');

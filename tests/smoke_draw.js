@@ -1819,6 +1819,7 @@ step('update123 — the title screen: the flyby, the line under ENTER BASE, the 
   const keep = ctx.fillText;
   ctx.fillText = function (t, x, y) { words.push(String(t)); return keep.apply(this, arguments); };
   try {
+    sb.Base.setCorp?.('terra');            // a game to go on with (update329: a save never begun says NEW GAME to begin)
     T._drawMenu(ctx);
     if (!words.some(w => /in the hangar/.test(w))) throw new Error('no line under ENTER BASE');
     if (!Save.getRun()) Save.startRun();
@@ -2284,7 +2285,7 @@ step('update328 — the moon up close: the globe turned to the far side and back
   const zs = [];
   const a = capture(ctx, () => MoonView.draw(ctx, 1280, 720, zs));
   assert(a.text.some(o => o.t === 'LUNA') && a.text.some(o => o.t === 'HAZARDS IN ITS SKY') && a.text.some(o => o.t === 'THE WAR FOR THE MOON'), 'the moon\'s card and the war');
-  assert(zs.some(z => z.act === 'moonBack'), 'the way back');
+  assert(zs.some(z => z.act === 'moonPick'), 'the mission to turn to (update329: the way back is the contracts panel\'s)');
   MoonView.setAngles(Math.PI, 0.3);
   const far = capture(ctx, () => MoonView.draw(ctx, 1280, 720, []));
   assert(far.text.some(o => o.t === 'THE FAR SIDE') || far.text.some(o => /STANDS ASIDE/.test(o.t)), 'turned round: the far side, the house that stands aside');

@@ -21,14 +21,17 @@
 'use strict';
 
 const MoonView = (() => {
-  const VIEW = { cx: 640, cy: 362, r: 262, rMin: 190, rMax: 330 };
+  /* the globe between the moon's card (left) and the contracts (right, basescreen `_drawContracts`) — update329 */
+  const VIEW = { cx: 572, cy: 340, r: 228, rMin: 170, rMax: 290 };
+  /** Where no mark's label may go: the two panels. */
+  const PANELS = [{ x: 16, y: 12, w: 312, h: 700 }, { x: 816, y: 12, w: 460, h: 700 }];
   const TEX = { w: 1024, h: 512 };
   /** The Sun, fixed on the moon (unit vector in its frame): morning over Tranquillity, night over the far west. */
   const SUN = (() => { const la = 4 * Math.PI / 180, lo = 62 * Math.PI / 180;
     return { x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo) }; })();
   const DRAG_CLICK = 4;          // px a press may wander and still be a click
-  const BACK = { x: 24, y: 664, w: 200, h: 40 };
-  const CENTRE = { x: 236, y: 664, w: 240, h: 40 };
+  const CENTRE = { x: 452, y: 664, w: 240, h: 36 };     // turn to the mission (update329: BACK is the contracts panel's)
+  const CARD = { x: 340, y: 590, w: 464, h: 66 };       // the place picked, under the globe
 
   let _key = 'luna', _yaw = 0, _pitch = 0, _r = VIEW.r;
   let _sel = null;                 // territory id shown in the card
@@ -376,7 +379,7 @@ const MoonView = (() => {
   let _placed = [];                // label rectangles down this frame
   function _drawMarks(ctx, zones, list) {
     const a = Moon.active(_key);
-    _placed = list.map(t => markAt(t)).filter(Boolean).map(p => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 }));
+    _placed = PANELS.map(r => ({ ...r })).concat(list.map(t => markAt(t)).filter(Boolean).map(p => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })));
     /* the mission's label first, so it gets the best spot */
     list = list.slice().sort((x, y) => (a && y.id === a.id ? 1 : 0) - (a && x.id === a.id ? 1 : 0));
     list.forEach(t => {
@@ -425,19 +428,19 @@ const MoonView = (() => {
 
   function _drawInfo(ctx) {
     const M = Moon.get(_key), X = 24, Y = 20, W = 300;
-    _box(ctx, X, Y, W, 628);
-    _text(ctx, M.name, X + 16, Y + 38, '#e8f0ff', FONT_T(26));
-    _text(ctx, M.sub, X + 16, Y + 56, '#7a90a8', FONT_M(9));
-    let y = Y + 82;
-    _text(ctx, 'THE MOON', X + 16, y, '#4db8ff', FONT_T(10)); y += 8;
+    _box(ctx, X, Y, W, 688);
+    _text(ctx, M.name, X + 16, Y + 34, '#e8f0ff', FONT_T(24));
+    _text(ctx, M.sub, X + 16, Y + 52, '#7a90a8', FONT_M(9));
+    let y = Y + 72;
+    _text(ctx, 'THE MOON', X + 16, y, '#4db8ff', FONT_T(9)); y += 6;
     M.info.forEach(([k, v], i) => {
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)'; ctx.fillRect(X + 10, y, W - 20, 30);
-      _text(ctx, k, X + 18, y + 12, '#5f7893', FONT_M(8));
-      _text(ctx, v, X + 18, y + 25, '#c8d8f0', FONT_M(11));
-      y += 30;
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)'; ctx.fillRect(X + 10, y, W - 20, 22);
+      _text(ctx, k, X + 18, y + 15, '#5f7893', FONT_M(8));
+      _text(ctx, v, X + W - 18, y + 15, '#c8d8f0', FONT_M(10), 'right');
+      y += 22;
     });
-    y += 20;
-    _text(ctx, 'HAZARDS IN ITS SKY', X + 16, y, '#ff9a50', FONT_T(10)); y += 10;
+    y += 18;
+    _text(ctx, 'HAZARDS IN ITS SKY', X + 16, y, '#ff9a50', FONT_T(9)); y += 6;
     Moon.HAZARD_KINDS.forEach(h => {
       const lv = Moon.hazardLevel(h.key, _key);
       _text(ctx, h.label, X + 18, y + 14, '#c8d8f0', FONT_M(10));
@@ -446,58 +449,52 @@ const MoonView = (() => {
         ctx.fillRect(X + 150 + i * 14, y + 6, 10, 10);
       }
       _text(ctx, lv.label, X + W - 18, y + 15, lv.pips ? '#ffb347' : '#5f7893', FONT_M(9), 'right');
-      y += 24;
+      y += 20;
     });
     y += 16;
     const h = Moon.houses();
-    _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(10)); y += 8;
+    _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(9)); y += 4;
     [['YOURS', h.mine], ['AT WAR', h.enemyA], ['AT WAR', h.enemyB], ['STANDS ASIDE', h.neutral]].forEach(([w, k]) => {
       ctx.fillStyle = Moon.houseColor(k); ctx.fillRect(X + 18, y + 6, 10, 10);
       _text(ctx, Moon.houseLabel(k).toUpperCase(), X + 36, y + 15, '#dfe8f4', FONT_T(9));
       _text(ctx, w, X + W - 18, y + 15, w === 'YOURS' ? '#1aff8c' : w === 'AT WAR' ? '#ff6a5a' : '#9fb4d0', FONT_M(9), 'right');
-      y += 20;
+      y += 18;
+    });
+    /* THE WAR (update329: here, the right side is the contracts') */
+    y += 18;
+    const pr = Moon.progress(_key);
+    _text(ctx, 'THE WAR FOR THE MOON', X + 16, y, '#e8f0ff', FONT_T(9));
+    _text(ctx, `${pr.taken} / ${pr.total} TAKEN`, X + W - 18, y, '#ffd27a', FONT_M(10), 'right'); y += 8;
+    ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 16, y, W - 32, 5);
+    ctx.fillStyle = '#ffd27a'; ctx.fillRect(X + 16, y, (W - 32) * (pr.total ? pr.taken / pr.total : 0), 5); y += 12;
+    _text(ctx, `He3 ${pr.he3 ? `+${pr.he3}` : '—'} every contract home, off your harvest fields`, X + 16, y + 8, '#cfe4ff', FONT_M(9)); y += 18;
+    pr.sectors.forEach(sc => {
+      const col = Moon.houseColor(sc.taken === sc.of ? Moon.houses().mine : sc.house);
+      _text(ctx, sc.name, X + 16, y + 10, '#c8d8f0', FONT_T(8));
+      _text(ctx, `ACT ${['', 'I', 'II', 'III', 'IV'][sc.act] ?? sc.act} · ${Moon.houseLabel(sc.house).toUpperCase()}`, X + 16, y + 21, col, FONT_M(8));
+      _text(ctx, `${sc.taken}/${sc.of}`, X + W - 18, y + 12, sc.taken === sc.of ? '#1aff8c' : '#9fb4d0', FONT_M(9), 'right');
+      ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 170, y + 16, W - 210, 4);
+      ctx.fillStyle = '#1aff8c'; ctx.fillRect(X + 170, y + 16, (W - 210) * (sc.taken / sc.of), 4);
+      y += 27;
     });
   }
 
-  function _drawWar(ctx) {
-    const X = 956, Y = 20, W = 300, pr = Moon.progress(_key);
-    _box(ctx, X, Y, W, 628);
-    _text(ctx, 'THE WAR FOR THE MOON', X + 16, Y + 28, '#e8f0ff', FONT_T(12));
-    _text(ctx, `${pr.taken} / ${pr.total} TAKEN`, X + 16, Y + 50, '#ffd27a', FONT_M(12));
-    _text(ctx, `He3 ${pr.he3 ? `+${pr.he3}` : '—'} every contract home`, X + W - 16, Y + 50, '#cfe4ff', FONT_M(9), 'right');
-    ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 16, Y + 58, W - 32, 6);
-    ctx.fillStyle = '#ffd27a'; ctx.fillRect(X + 16, Y + 58, (W - 32) * (pr.total ? pr.taken / pr.total : 0), 6);
-    let y = Y + 84;
-    pr.sectors.forEach(s => {
-      const col = Moon.houseColor(s.taken === s.of ? Moon.houses().mine : s.house);
-      _text(ctx, s.name, X + 16, y + 10, '#c8d8f0', FONT_T(9));
-      _text(ctx, `ACT ${['', 'I', 'II', 'III', 'IV'][s.act] ?? s.act} · ${Moon.houseLabel(s.house).toUpperCase()}`, X + 16, y + 23, col, FONT_M(8));
-      _text(ctx, `${s.taken}/${s.of}`, X + W - 16, y + 12, s.taken === s.of ? '#1aff8c' : '#9fb4d0', FONT_M(10), 'right');
-      ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 160, y + 17, W - 176, 4);
-      ctx.fillStyle = '#1aff8c'; ctx.fillRect(X + 160, y + 17, (W - 176) * (s.taken / s.of), 4);
-      y += 34;
-    });
-    /* THE CARD — the place picked, else the mission */
+  /* THE CARD UNDER THE GLOBE: the place picked (else the mission) — its ground, who holds it, its chapters */
+  function _drawCard(ctx) {
     const t = (_sel && Moon.territoryById(_sel, _key)) || Moon.active(_key);
-    y += 10;
-    ctx.fillStyle = '#1e2d4a'; ctx.fillRect(X + 12, y, W - 24, 1); y += 22;
-    if (!t) { _text(ctx, 'Every place on the moon is spoken for.', X + 16, y, '#9fb4d0', FONT_M(10)); return; }
-    const terr = Moon.TERRAIN[t.type], isA = Moon.active(_key)?.id === t.id, own = Moon.owner(t);
-    _text(ctx, isA ? 'THE MISSION NOW' : Moon.captured(t) ? 'YOUR GROUND' : 'THE FAR SIDE', X + 16, y, isA ? '#ffd27a' : '#4db8ff', FONT_T(9)); y += 22;
-    _text(ctx, t.name, X + 16, y, '#ffffff', FONT_T(15)); y += 18;
-    _text(ctx, `${terr.label} · ${t.sector.name}`, X + 16, y, '#9fb4d0', FONT_M(10)); y += 15;
-    _text(ctx, terr.blurb, X + 16, y, '#7a90a8', FONT_M(9)); y += 18;
-    _text(ctx, `HELD BY ${Moon.houseLabel(own).toUpperCase()}`, X + 16, y, Moon.houseColor(own), FONT_M(10));
-    if (terr.he3) _text(ctx, `He3 +${terr.he3} a contract`, X + W - 16, y, '#cfe4ff', FONT_M(10), 'right');
-    y += 22;
-    (t.chapters ?? []).forEach(id => {
+    if (!t) return;
+    const C = CARD, terr = Moon.TERRAIN[t.type], isA = Moon.active(_key)?.id === t.id, own = Moon.owner(t);
+    _box(ctx, C.x, C.y, C.w, C.h, 'rgba(6,10,20,0.86)', isA ? '#6a5630' : '#1e2d4a');
+    _text(ctx, isA ? 'THE MISSION NOW' : Moon.captured(t) ? 'YOUR GROUND' : t.sector.role === 'neutral' ? 'STANDS ASIDE' : 'HELD BY THE ENEMY',
+          C.x + 12, C.y + 15, isA ? '#ffd27a' : '#4db8ff', FONT_T(8));
+    _text(ctx, t.name, C.x + 12, C.y + 34, '#ffffff', FONT_T(13));
+    _text(ctx, `${terr.label} · ${t.sector.name} · ${terr.blurb}`, C.x + 12, C.y + 50, '#7a90a8', FONT_M(9));
+    _text(ctx, `HELD BY ${Moon.houseLabel(own).toUpperCase()}${terr.he3 ? `  ·  He3 +${terr.he3}` : ''}`, C.x + C.w - 12, C.y + 15, Moon.houseColor(own), FONT_M(9), 'right');
+    const chs = (t.chapters ?? []).map(id => {
       const ch = typeof Story !== 'undefined' ? Story.chapterById?.(id) : null;
-      const done = typeof Story !== 'undefined' && Story.isDone(id);
-      _text(ctx, `${done ? '✓' : '○'} ${ch ? `${Story.kick?.(ch) ?? ''}` : id}`, X + 16, y, done ? '#1aff8c' : '#ffd27a', FONT_M(9)); y += 13;
-      if (ch) { _text(ctx, `   ${ch.title}`, X + 16, y, done ? '#7ab890' : '#dfe8f4', FONT_T(9)); y += 16; }
+      return `${typeof Story !== 'undefined' && Story.isDone(id) ? '✓' : '○'} ${ch ? ch.title : id}`;
     });
-    if (isA) { y += 6; _text(ctx, 'Fly its chapters from DISPATCH — when the last', X + 16, y, '#7a90a8', FONT_M(9)); y += 13;
-      _text(ctx, 'is flown the ground is yours, and the next place shows.', X + 16, y, '#7a90a8', FONT_M(9)); }
+    if (chs.length) _text(ctx, chs.join('   '), C.x + C.w - 12, C.y + 34, isA ? '#ffd27a' : '#9fb4d0', FONT_M(9), 'right');
   }
 
   function draw(ctx, W, H, zones = []) {
@@ -513,15 +510,14 @@ const MoonView = (() => {
     _drawMarks(ctx, zones, list);
     _drawSectorNames(ctx);
     _drawInfo(ctx);
-    _drawWar(ctx);
-    _text(ctx, 'drag to turn  ·  wheel to zoom  ·  click a mark  ·  ESC back', VIEW.cx, 700, '#5f7893', FONT_M(10), 'center');
-    _button(ctx, zones, BACK, '◀  THE SYSTEM', 'back to the orrery', 'moonBack', null);
+    _drawCard(ctx);
+    _text(ctx, 'drag to turn  ·  wheel to zoom  ·  click a mark  ·  ESC back', VIEW.cx, 712, '#5f7893', FONT_M(9), 'center');
     const a = Moon.active(_key);
-    if (a) _button(ctx, zones, CENTRE, `▸  ${a.name}`, 'turn to the mission', 'moonPick', a.id, '#ffd27a');
+    if (a) _button(ctx, zones, CENTRE, `▸  ${a.name}`, null, 'moonPick', a.id, '#ffd27a');
     ctx.restore();
   }
 
-  return { VIEW, TEX, SUN, BACK, CENTRE, open, select, selected, angles, setAngles, update, draw,
+  return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, open, select, selected, angles, setAngles, update, draw,
            texture, toView, toMoon, anglesFor, markAt, lightAt, subline,
            _disc: () => _disc };
 })();

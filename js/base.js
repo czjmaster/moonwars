@@ -66,6 +66,36 @@ const SHIP_CATALOG = {
   },
 };
 
+/* EVERY HOUSE ITS OWN YARD (update329, jj 13.12 19:41: „jeżeli wybieramy na początku korporację, to powinniśmy dostać
+   statek z tej korporacji na start … podstawowe statki z danej korporacji”; and on the card: the starter is the house's
+   small hull WITHOUT its shields — the shields are Act I's lesson, the same start for all four — and the yard sells
+   only your house's hulls). The hulls the other three yards built fly against you from day one; now each is somebody's
+   own. `start` is the free hull a new game begins with; `line` what the yard sells, by the act that opens it. */
+const HOUSE_YARDS = {
+  terra:    { start: 'scout',         line: { hauler: 1, enemy_khnum: 2, enemy_geb: 3, customs_cruiser: 4 } },
+  aquarius: { start: 'enemy_ra',      line: { thoth: 1, frigate: 2, enemy_nephthys: 3 } },
+  pegasus:  { start: 'enemy_frigate', line: { enemy_hathor: 1, enemy_tefnut: 2, isis: 3 } },
+  phoenix:  { start: 'enemy_raider',  line: { enemy_gunship: 1, osiris: 3 } },   // no Sopdet: the long carrier would stand over the orders panel
+};
+/** What a house's starter leaves at the yard: one shield layer is Act I's SHIELDS chapter, for every house. */
+const STARTER_STRIP = ['shields'];
+Object.assign(SHIP_CATALOG, {
+  enemy_ra:        { key: 'enemy_ra',        cost: 0,   label: 'Ra',       blurb: 'Aquarius\'s small hull: seven bays with a medbay, the shield bay left empty for you to fit.' },
+  enemy_frigate:   { key: 'enemy_frigate',   cost: 0,   label: 'Set',      blurb: 'Pegasus\'s small hull: six bays, quick, the shield bay left empty for you to fit.' },
+  enemy_raider:    { key: 'enemy_raider',    cost: 0,   label: 'Anubis',   blurb: 'Phoenix\'s small raider: six bays, a gun forward, the shield bay left empty for you to fit.' },
+  enemy_khnum:     { key: 'enemy_khnum',     cost: 220, label: 'Khnum',    blurb: 'Terra\'s patrol hull: six bays with a shield layer, a laser, a deep hold.' },
+  enemy_hathor:    { key: 'enemy_hathor',    cost: 230, label: 'Hathor',   blurb: 'Pegasus\'s escort: six bays with a shield layer, nimble, a laser.' },
+  enemy_gunship:   { key: 'enemy_gunship',   cost: 300, label: 'Sobek',    blurb: 'Phoenix\'s gunship: seven bays, two gun bays, a shield layer.' },
+  enemy_nephthys:  { key: 'enemy_nephthys',  cost: 360, label: 'Nephthys', blurb: 'Aquarius\'s cruiser: eight bays, two gun bays, a shield layer and a medbay.' },
+  customs_cruiser: { key: 'customs_cruiser', cost: 400, label: 'Maat',     blurb: 'Terra\'s customs cruiser: nine bays, a tractor beam, two gun bays, shields and a medbay, reactor 14.' },
+  enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: two fighter hangars, a shield layer, a medbay.' },
+});
+/** The house whose yard built her (the first that lists her), or null. */
+function houseOfHull(key) {
+  for (const [h, y] of Object.entries(HOUSE_YARDS)) if (y.start === key || key in y.line) return h;
+  return null;
+}
+
 /** What the yard pays for a hull you no longer want. */
 const SHIP_RESALE = 0.30;
 
@@ -518,7 +548,32 @@ const Base = (() => {
   function corp() { const k = get()?.corp; return (typeof CORP_KEYS !== 'undefined' && CORP_KEYS.includes(k)) ? k : null; }
   function setCorp(key) {
     if (typeof CORP_KEYS === 'undefined' || !CORP_KEYS.includes(key)) return false;
-    get().corp = key; _commit(); return true;
+    const b = get();
+    b.corp = key;
+    /* THE HOUSE'S OWN FIRST HULL (update329): a game that has flown nothing yet swaps its free hull for its house's */
+    if (b.ships.length === 1 && _untouchedStarter(b.ships[0]) && HOUSE_YARDS[key] && b.ships[0].key !== HOUSE_YARDS[key].start) {
+      b.ships[0] = starterEntry(key);
+    }
+    _commit(); return true;
+  }
+  /** The free hull a game starts with, never flown: the old untouched Bastet, or a house starter we made — and no chapter flown, nothing in the air. */
+  function _untouchedStarter(e) {
+    if (!e) return false;
+    const fresh = (e.key === 'scout' && e.data == null) || e.starter === true;
+    const flown = (get().story?.done?.length ?? 0) > 0;
+    let inAir = false;
+    try { inAir = typeof Save !== 'undefined' && !!Save.hasShipInFlight?.(); } catch (e2) { inAir = false; }
+    return fresh && !flown && !inAir;
+  }
+  /** A house's starter, as a hangar entry: its small hull with the shield bay emptied (STARTER_STRIP). */
+  function starterEntry(house) {
+    const key = HOUSE_YARDS[house]?.start ?? 'scout';
+    if (key === 'scout') return { key, data: null };
+    try {
+      const sh = new Ship(key, true, 0, 0);
+      STARTER_STRIP.forEach(t => sh.stripModule?.(t));
+      return { key, data: sh.serialise(), starter: true };
+    } catch (e) { console.warn('[Base] starter hull:', e); return { key: 'scout', data: null }; }
   }
   /** Why this one cannot take (or keep flying in) your chair, or null. */
   function chairRefusal(rec) {
@@ -2404,7 +2459,7 @@ const Base = (() => {
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
     giveStarterCaptain,                             // update278
-    corp, setCorp, chairRefusal,                    // update327
+    corp, setCorp, chairRefusal, starterEntry,      // update327; starterEntry update329
     giftApprentice,                                 // update311
     giftSidearm, crewRefusal,                       // update312
     giftItem,                                       // update313
@@ -2432,6 +2487,7 @@ const Base = (() => {
 if (typeof window !== 'undefined') {
   window.Base = Base;
   window.SHIP_CATALOG = SHIP_CATALOG;
+  window.HOUSE_YARDS = HOUSE_YARDS; window.houseOfHull = houseOfHull;   // update329
   window.MISSIONS = MISSIONS;
   window.missionRefusal = missionRefusal;
   window.SECTOR_GATE = SECTOR_GATE; window.sectorsCleared = sectorsCleared;

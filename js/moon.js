@@ -117,9 +117,10 @@ const Moon = (() => {
     },
   };
 
-  /* HULLS FOR SALE BY ACT (jj 02:20: „za zrobienie i dokończenie aktu”). The free
-     Bastet is never locked; a hull already in your hangar stays yours. */
-  const SHIP_UNLOCK_ACT = { hauler: 1, thoth: 2, frigate: 2, isis: 3, enemy_geb: 3, osiris: 4 };
+  /* HULLS FOR SALE BY ACT (jj 02:20: „za zrobienie i dokończenie aktu”) — since update329 each house's own line
+     (base.js HOUSE_YARDS); this is your house's, read when asked. The free starter is never locked. */
+  function shipUnlockAct() { const y = _yard(); return y ? { ...y.line } : {}; }
+  function _yard() { return typeof HOUSE_YARDS !== 'undefined' ? HOUSE_YARDS[houses().mine] ?? null : null; }
 
   // ── lookups ──────────────────────────────────────────────
   function get(key = 'luna') { return MOONS[key] ?? null; }
@@ -211,17 +212,24 @@ const Moon = (() => {
 
   // ── hulls ────────────────────────────────────────────────
   function _actDone(n) { try { return typeof Story !== 'undefined' && Story.actDone(n); } catch (e) { return false; } }
-  /** Why the yard will not sell her yet — null when she is for sale. */
+  /** Why the yard will not sell her — null when she is for sale. `house: true` — another house's hull, never on your yard. */
   function shipLock(key) {
     if (typeof MOONWARS_SHIPS_OPEN !== 'undefined' && MOONWARS_SHIPS_OPEN) return null;   // the economy tests' yard (tests/harness.js); the game never sets it
-    const n = SHIP_UNLOCK_ACT[key];
-    if (!n || _actDone(n)) return null;
+    const y = _yard();
+    if (!y || key === y.start) return null;
+    if (!(key in y.line)) {
+      const mine = houseLabel(houses().mine), hers = typeof houseOfHull === 'function' ? houseOfHull(key) : null;
+      return { house: true, act: null, roman: '', short: 'NOT YOUR HOUSE',
+               message: `Not of your house — the ${mine} yard builds only ${mine} hulls${hers ? ` (she is ${houseLabel(hers)}'s)` : ''}.` };
+    }
+    const n = y.line[key];
+    if (_actDone(n)) return null;
     const s = sectorOfAct(n);
     const roman = ['', 'I', 'II', 'III', 'IV'][n] ?? String(n);
     return { act: n, roman, short: `ACT ${roman}`, message: `Locked — finish ACT ${roman}${s ? ` (take ${s.name})` : ''} and the yard sells her.` };
   }
 
-  return { MOONS, TERRAIN, HAZARD_LEVELS, HAZARD_KINDS, NEUTRAL_OF, SHIP_UNLOCK_ACT,
+  return { MOONS, TERRAIN, HAZARD_LEVELS, HAZARD_KINDS, NEUTRAL_OF, shipUnlockAct,
            get, keys, sectors, territories, territoryById, sectorOfAct,
            houses, houseOfRole, houseLabel, houseColor,
            captured, owner, active, visible, progress, he3PerCycle, harvest,

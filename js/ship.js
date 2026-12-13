@@ -4521,6 +4521,23 @@ class Ship {
 
   addWeaponModule() { return this.addModule('weapons'); }
 
+  /** THE BAY LEFT EMPTY (update329): a house's starter leaves the yard without its shield layer — the module's room
+   *  becomes an empty bay (Act I's SHIELDS chapter, or the dock, fits one into it again). Remembered by room id in
+   *  `_strippedModules`, and a load strips the same rooms before it re-adds what was bought. */
+  stripModule(type) {
+    type = systemType(type);
+    const room = this.rooms.find(r => r.system && r.system.type === type);
+    if (!room) return false;
+    const sys = room.system;
+    this.systems = this.systems.filter(x => x !== sys);
+    room.system = null;
+    room.type = 'empty';
+    this._strippedModules = this._strippedModules ?? [];
+    this._strippedModules.push(room.id);
+    this._reallocWeaponPower?.();
+    return true;
+  }
+
   /** Same as addModule, but into a SPECIFIC empty room chosen by the
    *  player on the station's ship diagram. */
   addModuleAt(type, roomId) {
@@ -9582,6 +9599,7 @@ class Ship {
       // is a crate in `cargo`, like every other thing aboard.
       cargo: this.cargo ? this.cargo.serialise() : null,
       extraModules: [...(this._extraModules ?? [])],
+      strippedModules: [...(this._strippedModules ?? [])],      // update329
       prisoners: this.prisoners.map(p => ({ ...p })),
       /* THE DUCTS (update84). An infestation survives a reload — it
          did when the rats were crew records, and moving them must not
@@ -9608,6 +9626,11 @@ class Ship {
     // Re-apply purchased modules IN ORDER before restoring systems so
     // the systems array lines up index-for-index with the save.
     ship._restoring = true;                                      // what she had, she keeps (update262)
+    /* the bays she left the yard without, emptied first (update329) — what was fitted since goes back in after */
+    (data.strippedModules ?? []).forEach(id => {
+      const room = ship.rooms.find(r => r.id === id && r.system);
+      if (room) ship.stripModule(room.system.type);
+    });
     (data.extraModules ?? []).forEach(e => {
       if (typeof e === 'string') ship.addModule(e);
       else ship.addModuleAt(e.type, e.roomId) || ship.addModule(e.type);

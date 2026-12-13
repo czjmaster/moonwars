@@ -30,10 +30,13 @@ const Game = (() => {
    in the air is a fact ABOUT the base: the hangar is short a hull and
    the barracks is short a crew until it comes home. Two doors, and the
    base is the room they both open into. */
-const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
+/* CONTINUE GOES ON, NEW GAME BEGINS (update329, jj 13.12 19:41: „ENTER BASE powinno tylko działać do kontynuacji, a NEW
+   GAME — restart albo zaczynamy nową”): the first door only opens a game you have; NEW GAME (asked first when there is
+   one to lose) wipes and goes straight on to your house and the base. */
+const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.328';
+const GAME_VERSION = '0.329';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -534,9 +537,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // A thrown error here used to look like "the click did nothing"
       // (the sound had already played). Surface it instead.
       try {
-        if (_menuHover === 0) { if (_corpPickDue()) _openCorpPick(); else _openBase(); }   // your house first (update327)
+        if (_menuHover === 0 && _menuHasGame()) { if (_corpPickDue()) _openCorpPick(); else _openBase(); }   // your house first (update327)
         if (_menuHover === 1) { STATE = 'options'; _beginFade(); }
-        if (_menuHover === 2) { _menuConfirm = true; _menuConfirmHover = null; }
+        if (_menuHover === 2) { if (_menuHasGame()) { _menuConfirm = true; _menuConfirmHover = null; } else _startNewGame(); }
       } catch (e) {
         console.error('[Game] menu action failed:', e);
         _fatal = String(e && e.message || e);
@@ -869,6 +872,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** The line under ENTER BASE: a contract in the air, or what the base
    *  holds. Two facts, plainly. */
   function _menuStatus() {
+    if (!_menuHasGame()) return { text: 'No game yet — NEW GAME to begin', col: '#ffd27a' };   // update329
     const run = _menuRun();
     if (run?.shipKey) {
       const m = (typeof MISSIONS !== 'undefined' && MISSIONS[run.mission]) ? MISSIONS[run.mission].label : 'Contract';
@@ -917,7 +921,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     MENU_ITEMS.forEach((lbl, i) => {
       const { x: bx, y: by, w: bw, h: bh } = _menuRect(i);
-      const hover = _menuHover === i && !_menuConfirm;
+      const shut = i === 0 && !_menuHasGame();               // nothing to continue (update329)
+      const hover = _menuHover === i && !_menuConfirm && !shut;
       const wipe = lbl === 'NEW GAME';
       const edge = wipe ? (hover ? '#ff7c20' : '#4a2a20') : (hover ? '#4db8ff' : '#1e2d4a');
       /* THE PAINTED BUTTON, WHEN IT COMES (update324, prompts v37): `menu_buttons`, four 400×80 slots — normal, hover,
@@ -935,7 +940,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.strokeStyle = edge;
       ctx.lineWidth = hover ? 2 : 1; ctx.stroke();
       }
-      ctx.fillStyle = wipe ? (hover ? '#ffb070' : (_bt ? '#e8946a' : '#a07060')) : (hover ? (_bt ? '#9fe0ff' : '#4db8ff') : (_bt ? '#e8f0ff' : '#c8d8f0'));   // brighter on the painted plate (update325)
+      ctx.fillStyle = shut ? '#56657a' : wipe ? (hover ? '#ffb070' : (_bt ? '#e8946a' : '#a07060')) : (hover ? (_bt ? '#9fe0ff' : '#4db8ff') : (_bt ? '#e8f0ff' : '#c8d8f0'));   // brighter on the painted plate (update325); grey with nothing to continue (update329)
       ctx.font = '15px Orbitron, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(lbl, bx + bw / 2, by + 26);
@@ -1091,7 +1096,21 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!Input.mouse.leftPressed) return;
     if (_menuConfirmHover === 'keep' || !_menuConfirmHover) { if (_menuConfirmHover) Audio.sfx.uiClick(); _menuConfirm = false; return; }
     Audio.sfx.uiClick();
+    _startNewGame();
+  }
+  /** A game to go on with: a house chosen, a chapter flown, a hull out or changed (update329). A save never begun has none. */
+  function _menuHasGame() {
+    try {
+      if (Base.corp?.()) return true;
+      if ((Base.get().story?.done?.length ?? 0) > 0) return true;
+      if (typeof Save !== 'undefined' && Save.hasShipInFlight?.()) return true;
+      return Base.ships().some(e => e && e.data);
+    } catch (e) { return true; }
+  }
+  /** NEW GAME, all the way in (update329): wipe, then your house, then the base. */
+  function _startNewGame() {
     _newGame();
+    if (_corpPickDue()) _openCorpPick(); else _openBase();
   }
   /** Wipe the save and start over, on the title screen. */
   function _newGame() {

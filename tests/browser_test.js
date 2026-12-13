@@ -131,6 +131,14 @@ async function pickHouse(page) {
   await clickCanvas(page, 776, 365);          // TERRA — the house the tests' veterans are of
   return true;
 }
+/* IN FROM THE TITLE (update329): ENTER BASE only goes on with a game. These sessions are about the base the boot gives
+   (not a NEW GAME's, whose story holds the mess and the captain back), so a profile with none is given its house
+   first — Terra, the tests' veterans' — and goes in through ENTER BASE as before. */
+async function enterGame(page) {
+  await page.evaluate(() => { try { if (!Base.corp()) Base.setCorp('terra'); } catch (e) { /* */ } });
+  await clickCanvas(page, 412, 628);
+  return pickHouse(page);
+}
 async function clickCanvas(page, gx, gy) {
   const p = await canvasPoint(page, gx, gy);
   await page.mouse.move(p.x, p.y);
@@ -365,7 +373,7 @@ async function session1(browser) {
     ok(rooms.hangar, 'the hangar: Terra\'s room in every yard, and the lift\'s platform and three post sections loaded from files (update250)');
 
     // ENTER BASE — first item of MENU_ITEMS, canvas coordinates from _drawMenu (the row along the foot since update320)
-    await clickCanvas(page, 412, 628); await pickHouse(page);
+    await enterGame(page);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._state() && !!BaseScreen._zonesFor('building').length,
       null, { timeout: 5000 }).then(() => true).catch(() => false);
@@ -557,7 +565,9 @@ async function session1(browser) {
     await page.waitForTimeout(250);
     ok(await page.evaluate(() => BaseScreen._state().dest), 'it opens the destination');
 
-    // LAUNCH — on the destination screen, with Luna's contract picked
+    // LAUNCH — the orrery's flies in to Luna (update329), the contracts and the real LAUNCH are on the moon
+    ok(await clickBaseAct(page, 'destZoom', 'luna'), 'the orrery\'s LAUNCH flies in to Luna');
+    await page.waitForTimeout(300);
     const launched = await clickBaseAct(page, 'launch');
     const inRun = await page.waitForFunction(
       () => Save.hasActiveRun() && !!Save.getRun(),
@@ -620,7 +630,7 @@ async function session2(browser) {
        'every missing script is the one that got injected');
 
     // And the repaired page must actually WORK, not merely define things.
-    await clickCanvas(page, 412, 628); await pickHouse(page);
+    await enterGame(page);
     const inBase = await page.waitForFunction(
       () => !!BaseScreen._zonesFor('building').length, null, { timeout: 5000 })
       .then(() => true).catch(() => false);
@@ -665,7 +675,7 @@ async function session3(browser) {
     });
     ok(stocked > 0, `the shelf has something on it to move (${stocked} stacks)`);
 
-    await clickCanvas(page, 412, 628); await pickHouse(page);                 // ENTER BASE
+    await enterGame(page);                 // ENTER BASE
     await page.waitForFunction(() => !!BaseScreen._zonesFor('building').length,
                                null, { timeout: 5000 });
     await clickBaseTab(page, 'SUPPLY');
