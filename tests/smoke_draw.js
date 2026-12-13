@@ -2278,6 +2278,21 @@ step('update184 → 296 — the bar sends you to Mei in Central Dome; her café 
   assert(Lore.PAGES.length >= 8, 'stage A written');
 });
 
+step('update328 — the moon up close: the globe turned to the far side and back, every mark, both panels; the hangar with a locked hull', () => {
+  const { Moon, MoonView } = sb;
+  MoonView.open('luna');
+  const zs = [];
+  const a = capture(ctx, () => MoonView.draw(ctx, 1280, 720, zs));
+  assert(a.text.some(o => o.t === 'LUNA') && a.text.some(o => o.t === 'HAZARDS IN ITS SKY') && a.text.some(o => o.t === 'THE WAR FOR THE MOON'), 'the moon\'s card and the war');
+  assert(zs.some(z => z.act === 'moonBack'), 'the way back');
+  MoonView.setAngles(Math.PI, 0.3);
+  const far = capture(ctx, () => MoonView.draw(ctx, 1280, 720, []));
+  assert(far.text.some(o => o.t === 'THE FAR SIDE') || far.text.some(o => /STANDS ASIDE/.test(o.t)), 'turned round: the far side, the house that stands aside');
+  MoonView.setAngles(0, -1.25);
+  capture(ctx, () => MoonView.draw(ctx, 1280, 720, []));
+  assert(Moon.territories('luna').every(t => typeof MoonView.subline(t) === 'string'), 'every place has its line');
+});
+
 step('Particles.draw', () => Particles.draw(ctx, 1));
 
 // ────────────────────────────────────────────────────────────

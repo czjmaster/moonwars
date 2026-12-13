@@ -33,7 +33,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.327';
+const GAME_VERSION = '0.328';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -208,6 +208,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* update304 — Marcus on each module the first time it matters (a new game). */
     { name: 'ModuleTips', src: 'js/moduletips.js' },
     { name: 'CaptainTree', src: 'js/captaintree.js' },   // update306: the captain's path
+    /* update328 — the war for a moon: who holds what, the one mission, He3 off the fields, the yard by act; and the globe. */
+    { name: 'Moon',       src: 'js/moon.js' },
+    { name: 'MoonView',   src: 'js/moonview.js' },
     { name: 'BaseScreen', src: 'js/basescreen.js' },
     { name: 'Chips',      src: 'js/chips.js' },
     { name: 'CargoGrid',  src: 'js/cargo.js' },
@@ -9608,6 +9611,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       missiles: 0,
       cc: ccEarned,
     });
+    /* THE HARVEST (update328, jj 13.12: „He3 zbiera się z powierzchni harvesterami”): every contract home, your fields'
+       He3 onto the shelf — what does not fit is said, like the He2 that does not. */
+    if (typeof Moon !== 'undefined' && Moon.harvest) {
+      const har = Moon.harvest('luna');
+      rep.he3 = har.stored; rep.he3Lost = har.lost;
+    }
     /* ── THE COMMANDER LEAVES THE CHAIR LAST (update68) ──────
      *
      * This used to run BEFORE `returnFromRun`, and it cost the burial
@@ -9653,6 +9662,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (rep.fuelStored)   bits.push(`${_he2L(rep.fuelStored)} L of He2 stored`);
     if (rep.mslStored)    bits.push(`${rep.mslStored} missiles stored`);
     if (rep.cc)           bits.push(`${rep.cc} CC banked`);
+    if (rep.he3)          bits.push(`${rep.he3} He-3 off your fields`);
     if (rep.prisoners)    bits.push(`${rep.prisoners} prisoner${rep.prisoners > 1 ? 's' : ''} handed over`);
     if (rep.bodies)       bits.push(`${rep.bodies} bod${rep.bodies > 1 ? 'ies' : 'y'} claimed`);
     if (rep.bounty)       bits.push(`${rep.bounty} CC in bounties`);
@@ -9666,6 +9676,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const lost = [];
     if (rep.fuelLost)       lost.push(`${_he2L(rep.fuelLost)} L of He2`);
     if (rep.mslLost)        lost.push(`${rep.mslLost} missiles`);
+    if (rep.he3Lost)        lost.push(`${rep.he3Lost} He-3 off your fields`);
     if (rep.crewTurnedAway) lost.push(`${rep.crewTurnedAway} crew turned away`);
     if (!rep.shipStored && _playerShip) lost.push('no berth for the hull!');
     if (lost.length) UI.notify(`No room for: ${lost.join(', ')} — upgrade the base.`, 'warn');

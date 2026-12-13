@@ -459,7 +459,7 @@ const BaseScreen = (() => {
     const modal = !!(_rename || _confirm || _dossierId || _chron || _news);
     if (_chron && Input.isPressed('Escape')) { if (_chron.page) _chron.page = null; else _chron = null; return null; }   // update296
     if (_screen && !modal) {
-      return _screen === 'loadout' ? _loUpdate(dt) : _destUpdate(dt);
+      return _screen === 'loadout' ? _loUpdate(dt) : _screen === 'moon' ? _moonUpdate(dt) : _destUpdate(dt);
     } else if (!_screen && !modal && (Input.isPressed('Enter') || Input.isPressed('NumpadEnter'))) {
       return _act('loadout');
     }
@@ -599,6 +599,10 @@ const BaseScreen = (() => {
         void open;
         break;
       }
+      /* THE MOON UP CLOSE (update328): MoonView draws it, ESC or BACK to the orrery */
+      case 'destZoom':    if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _screen = 'moon'; MoonView.open(arg); } break;
+      case 'moonBack':    _screen = 'dest'; break;
+      case 'moonPick':    if (typeof MoonView !== 'undefined') MoonView.select(arg); break;
       case 'destGate':    _screen = null; _tab = 'GATE'; _town = false; break;
       case 'loFilter':    _filter = arg; break;
       case 'scrollShelf': _shelfView.x += arg.dx; _shelfView.y += arg.dy; _shelfWin(); break;
@@ -1073,6 +1077,7 @@ const BaseScreen = (() => {
     if (_screen) {
       _zones = [];
       if (_screen === 'loadout') _drawLoadout(ctx, W, H, b);
+      else if (_screen === 'moon' && typeof MoonView !== 'undefined') MoonView.draw(ctx, W, H, _zones);
       else _drawDest(ctx, W, H, b);
       if (_flashT > 0 && _flash) {
         ctx.globalAlpha = Utils.clamp(_flashT, 0, 1);
@@ -2103,10 +2108,11 @@ const BaseScreen = (() => {
     /* THE LEVELS SHE COMES WITH (update278): the same pips as the card of
      * your own ship — "show the modules at the level they are bought". */
     _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, true, T);
-    const free = Base.get().ships.length < Base.shipSlots(), cc = Base.cc(), can = free && cc >= d.cost;
-    _btn(ctx, R.buy.x, R.buy.y, R.buy.w, R.buy.h, !free ? 'NO FREE BERTH' : can ? `BUY  ▶  ${d.cost} CC` : `NEED ${d.cost - cc} MORE CC`,
-         { act: can ? 'buyShip' : null, arg: key, enabled: can, col: '#1aff8c', font: '16px Share Tech Mono, monospace',
-           sub: !free ? 'a berth first — the lock in BERTHS below' : can ? `${cc} CC → ${cc - d.cost} CC · into berth ${Base.get().ships.length + 1}` : `${d.cost} CC` });
+    const lock = typeof Moon !== 'undefined' ? Moon.shipLock(key) : null;           // update328: the yard opens act by act
+    const free = Base.get().ships.length < Base.shipSlots(), cc = Base.cc(), can = !lock && free && cc >= d.cost;
+    _btn(ctx, R.buy.x, R.buy.y, R.buy.w, R.buy.h, lock ? `LOCKED  ·  ${lock.short}` : !free ? 'NO FREE BERTH' : can ? `BUY  ▶  ${d.cost} CC` : `NEED ${d.cost - cc} MORE CC`,
+         { act: can ? 'buyShip' : null, arg: key, enabled: can, col: lock ? '#d8b04a' : '#1aff8c', font: '16px Share Tech Mono, monospace',
+           sub: lock ? lock.message.replace(/^Locked — /, '') : !free ? 'a berth first — the lock in BERTHS below' : can ? `${cc} CC → ${cc - d.cost} CC · into berth ${Base.get().ships.length + 1}` : `${d.cost} CC` });
     T('ESC — back to your own ship', C.x + C.w / 2, C.y + C.h - 12, '#5f7893', 9, 'center');
   }
 
@@ -2163,8 +2169,11 @@ const BaseScreen = (() => {
       Renderer.drawShipThumb(ctx, t.key, t.x + 8, t.y + 23, t.w - 16, 50, { roof: _roofEase(`row:${t.key}:${t.x},${t.y}`, hot(t) ? 0 : 1), engines: false });   // for sale: cold engines (update185)
       T(_clip(ctx, t.def.label, t.w - 14), t.x + 7, t.y + 92, '#c8e8ff', 12, 'left', true);
       const br = { x: t.x + 5, y: t.y + t.h - 26, w: t.w - 10, h: 21 };
-      box(br, can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', can ? '#1aff8c' : '#3a3a4a');
-      T(can ? `BUY · ${t.def.cost} CC` : `${t.def.cost} CC — short`, br.x + br.w / 2, br.y + 14, can ? '#1aff8c' : '#6a6a7a', 10, 'center', true);   // say what it is (update262)
+      /* LOCKED TILL HER ACT (update328) — she can still be looked over */
+      const lock = typeof Moon !== 'undefined' ? Moon.shipLock(t.key) : null;
+      box(br, lock ? 'rgba(10,10,16,0.8)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', lock ? '#6a5a2a' : can ? '#1aff8c' : '#3a3a4a');
+      if (lock) { _destLock(ctx, br.x + 12, br.y + 11, '#d8b04a'); T(`LOCKED · ${lock.short}`, br.x + br.w / 2 + 6, br.y + 14, '#d8b04a', 10, 'center', true); }
+      else T(can ? `BUY · ${t.def.cost} CC` : `${t.def.cost} CC — short`, br.x + br.w / 2, br.y + 14, can ? '#1aff8c' : '#6a6a7a', 10, 'center', true);   // say what it is (update262)
       _zones.push({ ...t, act: 'yardView', arg: t.key });
     });
     R.arrows.forEach(a => {
@@ -5546,6 +5555,7 @@ const BaseScreen = (() => {
       back:   { x: 832, y: 642, w: 140, h: 52 },
       launch: { x: 984, y: 642, w: 268, h: 52 },
       gate:   { x: 24, y: 664, w: 260, h: 40 },
+      zoom:   { x: 296, y: 664, w: 280, h: 40 },         // update328: the moon up close
       // Where each moon is TODAY (the orrery) — a small square round it to click.
       moons:  Object.values(orreryLayout(_orreryNow()).moons)
                 .map(m => ({ x: m.sx - 9, y: m.sy - 9, w: 18, h: 18, key: m.key })),
@@ -5698,6 +5708,12 @@ const BaseScreen = (() => {
       _btn(ctx, R.gate.x, R.gate.y, R.gate.w, R.gate.h, `MOON GATE  ·  ${parts} / ${GATE_PARTS.length} parts`,
            { act: 'destGate', col: '#7a8aa0', sub: 'build it to open the outer moons' });
     }
+    /* THE MOON UP CLOSE (update328, jj 13.12 02:11: „na mapie układu dajemy księżyc i tam jest zbliżenie”) */
+    if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) {
+      const pr = Moon.progress(_destMoon);
+      _btn(ctx, R.zoom.x, R.zoom.y, R.zoom.w, R.zoom.h, `ZOOM IN  ·  ${Moon.get(_destMoon).name}  ▸`,
+           { act: 'destZoom', arg: _destMoon, col: '#ffd27a', sub: `the war for the moon · ${pr.taken} / ${pr.total} taken` });
+    }
 
     // ── the selected moon's contracts ──
     const reg = regions[_destMoon] || { label: 'LUNA', blurb: '' };
@@ -5849,6 +5865,19 @@ const BaseScreen = (() => {
          { act: can ? 'launch' : null, enabled: can, col: flying ? '#ffb020' : '#1aff8c',
            font: '18px Orbitron, monospace',
            sub: can ? `${S.mission?.label ?? mission.label} · ${reg.label}  [ENTER]` : 'pick an open contract' });   // a chapter by its name (update297)
+  }
+
+  /* THE MOON UP CLOSE (update328): the globe turns under a drag (MoonView.update); a click that did not drag is a click */
+  function _moonUpdate(dt) {
+    if (Input.isPressed('Escape')) { _screen = 'dest'; return null; }
+    const click = typeof MoonView !== 'undefined' ? MoonView.update(dt) : null;
+    if (!click) return null;
+    for (const z of _zones) {
+      if (!Utils.pointInRect(click.x, click.y, z.x, z.y, z.w, z.h)) continue;
+      Audio.sfx.uiClick?.();
+      return _act(z.act, z.arg);
+    }
+    return null;
   }
 
   function _destUpdate(dt) {

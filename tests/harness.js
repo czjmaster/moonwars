@@ -141,11 +141,14 @@ function makeLocalStorage() {
   };
 }
 
-function buildSandbox({ realStart = false } = {}) {
+function buildSandbox({ realStart = false, lockedYard = false } = {}) {
   const sandbox = {};
   /* The economy tests start from an empty purse; a new game has 500 CC (update154).
      loadEngine({ realStart: true }) gets the game's own number. */
   if (!realStart) sandbox.MOONWARS_START_CC = 0;
+  /* The yard sells every hull to the economy tests (update328: a new game's hulls open act by act, js/moon.js).
+     loadEngine({ lockedYard: true }) gets the game's own yard. */
+  if (!lockedYard) sandbox.MOONWARS_SHIPS_OPEN = true;
   sandbox.console = console;
   sandbox.Math = Math;
   sandbox.JSON = JSON;
@@ -249,7 +252,7 @@ function buildSandbox({ realStart = false } = {}) {
 const LOAD_ORDER = [
   'utils', 'palette', 'richtext', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'camera',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
-  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base',
+  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
 ];
 
@@ -375,8 +378,8 @@ function exposeGameInternals(src) {
   return src.replace(GAME_EXPORT, GAME_TEST_EXPORT);
 }
 
-function loadEngine({ stopBefore, realStart = false } = {}) {
-  const sandbox = buildSandbox({ realStart });
+function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) {
+  const sandbox = buildSandbox({ realStart, lockedYard });
   for (const name of LOAD_ORDER) {
     if (stopBefore && name === stopBefore) break;
     const file = path.join(ROOT, 'js', name + '.js');

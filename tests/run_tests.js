@@ -54267,6 +54267,134 @@ section('515. update327 (jj 12.12 23:26 — „zróbmy wybór korporacji, wtedy 
   ok(/const GAME_VERSION = '0\.3(2[7-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.327 or later');
 })();
 
+section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały księżyc, możemy go rotować i tam są misje … jedna misja aktywna"; „1 neutralny, 2 wrogie zawsze, wrogowie nie odbijają"; 02:20 „He3 zbiera się z powierzchni harvesterami"; „statki za dokończenie aktu"; „info: grawitacja, temperatura, słońce, cień … mikrometeoryty częste, brak mgławicy, bardzo rzadkie asteroidy"): the war for the moon — sectors and territories won by the acts, one mission at a time, He3 off your fields, the yard by act, Luna\'s sky on the chart, the globe up close');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine({ lockedYard: true });
+  const { Save, Base, Story, Moon, MoonView, Input, SectorMap, Ship, CargoGrid } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); });
+  /* ── 1. THE MOON ── */
+  const L = Moon.get('luna'), terr = Moon.territories('luna');
+  const all = Story.ALL.map(c => c.id), inMoon = terr.flatMap(t => t.chapters);
+  ok(all.every(id => inMoon.filter(x => x === id).length === 1) && inMoon.every(id => all.includes(id)),
+     `every chapter of every act is in exactly one territory (${all.length})`);
+  ok([1, 2, 3, 4].every(n => Moon.sectorOfAct(n)?.territories.length >= 5 && Moon.sectorOfAct(n).territories.length <= 9), 'four sectors, one per act, 5–9 territories each');
+  ok(Moon.sectorOfAct(1).territories.length <= 7, 'Act I takes 5–7 (jj)');
+  ok(Moon.progress().total === terr.filter(t => /^enemy/.test(t.sector.role)).length && !terr.filter(t => t.sector.role === 'neutral').some(t => t.chapters.length),
+     'the whole moon is counted without the far side: nobody fights for it');
+  ok(L.info.some(r => r[0] === 'GRAVITY') && L.info.some(r => /SUN/.test(r[0])) && L.info.some(r => r[0] === 'ORBIT') && L.info.some(r => r[0] === 'AXIAL TILT') && L.info.some(r => r[0] === 'SURFACE'),
+     'its card: gravity, temperature, sun and shadow, orbit, tilt');
+  ok(L.hazards.micro === 'frequent' && L.hazards.nebula === 'none' && L.hazards.asteroids === 'very rare', 'its sky: micrometeorites often, no nebula, rocks very rarely');
+  ok(Moon.TERRAIN.MINES.he3 === 0 && Moon.TERRAIN.HARVEST.he3 > 0 && Object.entries(Moon.TERRAIN).every(([k, v]) => k === 'HARVEST' || !v.he3),
+     'He3 comes off the surface — harvest fields only, never the mines');
+  /* ── 2. THE HOUSES ── */
+  for (const k of sb.CORP_KEYS) {
+    quiet(() => Base.setCorp(k));
+    const h = Moon.houses();
+    ok(h.mine === k && new Set([h.mine, h.neutral, h.enemyA, h.enemyB]).size === 4, `${k}: yours, one aside, two at war — four houses`);
+  }
+  quiet(() => Base.setCorp('terra'));
+  /* ── 3. WON BY THE ACTS, ONE MISSION AT A TIME ── */
+  const arch = Moon.territoryById('imb_arch'), plato = Moon.territoryById('imb_plato'), irid = Moon.territoryById('imb_irid');
+  ok(Moon.progress().taken === 0 && Moon.active()?.id === 'imb_arch' && Story.next().id === 'ch1', 'a new game: nothing taken, the one mission is Act I\'s first chapter\'s ground');
+  ok(Moon.visible(arch) && !Moon.visible(plato) && !Moon.visible(irid), 'only the mission shows — the next place is still dark');
+  ok(Moon.owner(arch) === Moon.houses().enemyA && Moon.owner(Moon.territoryById('tranq_base')) === 'terra', 'Act I\'s sector is the first house at war\'s; home is yours');
+  quiet(() => Story.complete('ch1'));
+  ok(!Moon.captured(arch) && Moon.active()?.id === 'imb_arch', 'half its chapters: not yet yours');
+  quiet(() => Story.complete('ch2'));
+  ok(Moon.captured(arch) && Moon.owner(arch) === 'terra' && Moon.progress().taken === 1, 'every chapter flown: the ground is yours');
+  ok(Moon.active()?.id === 'imb_plato' && Moon.visible(plato) && !Moon.visible(irid), 'and the next place shows');
+  const he0 = Moon.he3PerCycle();
+  ok(he0 === Moon.TERRAIN.HARVEST.he3, `home's harvest field only (${he0})`);
+  ['ch3', 'a1sh', 'ch4', 'ch5'].forEach(id => quiet(() => Story.complete(id)));
+  ok(Moon.captured(irid) && Moon.he3PerCycle() === he0 + Moon.TERRAIN.HARVEST.he3, 'a harvest field taken: more He3 a contract');
+  /* ── 4. HE3 AT THE DOCK ── */
+  const he3On = () => Base.warehouseGrid().countOfTag('he3');
+  Save.startRun();
+  T.playerShip = new Ship('scout', true, 80, 120); T.STATE = 'map';
+  const before = he3On();
+  quiet(() => T._dockAtBase(0));
+  ok(he3On() - before === Moon.he3PerCycle(), `a contract home: the fields' He3 on the shelf (+${he3On() - before})`);
+  /* ── 5. THE YARD BY ACT ── */
+  ok(Moon.shipLock('scout') === null, 'the free Bastet is never locked');
+  quiet(() => Base.earn(5000));
+  const r1 = quiet(() => Base.buyShip('hauler'));
+  ok(!r1.ok && r1.locked && /ACT I/.test(r1.message) && !Base.get().ships.some(e => e.key === 'hauler'), 'Act I not finished: the yard will not sell her');
+  quiet(() => Base.buyUpgrade?.('slot'));
+  quiet(() => { BaseScreen_draw(); });
+  function BaseScreen_draw() {
+    sb.BaseScreen._set({ tab: 'HANGAR', town: false, screen: null });
+    sb.BaseScreen._act('yardView', 'hauler');
+    const seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
+    ok(seen.some(t => /LOCKED\s+·\s+ACT I/.test(t)) && !sb.BaseScreen._zonesFor('buyShip').length, 'her card says LOCKED · ACT I, and there is no BUY to press');
+  }
+  Story.ACTS[0].chapters.forEach(c => quiet(() => Story.complete(c.id)));
+  ok(Moon.shipLock('hauler') === null && Moon.shipLock('frigate')?.act === 2, 'Act I flown: her yard opens, the next hull waits for Act II');
+  const r2 = quiet(() => Base.buyShip('hauler'));
+  ok(r2.ok || /berth/.test(r2.message), `and she is for sale (${r2.message})`);
+  ok(Moon.sectorOfAct(1).territories.every(t => Moon.captured({ ...t, sector: Moon.sectorOfAct(1) })) && Moon.active()?.sector.act === 2, 'Act I done = Mare Imbrium yours; the mission moves to Act II\'s sector');
+  /* ── 6. AN OLD SAVE KNOWS ITS MOON ── */
+  Save.save(); Save.load();
+  ok(Moon.progress().taken === Moon.sectorOfAct(1).territories.length, `reloaded: the same moon, read off the chapters (${Moon.progress().taken})`);
+  /* ── 7. LUNA'S SKY ON THE CHART ── */
+  const count = (type) => { let n = 0; for (let seed = 1; seed <= 40; seed++) n += new SectorMap(1, seed * 7919, null, 1, false).nodes.filter(x => x.type === type).length; return n; };
+  const neb = count('nebula'), ast = count('asteroids'), ev = count('event');
+  ok(neb === 0, 'no nebula on a Luna chart (40 maps)');
+  const deck = sb.eventDeck();
+  ok(deck.filter(e => e.id === 'meteor_swarm').length >= 3 && deck.length > sb.EVENTS.length, `the swarm comes up often (${deck.filter(e => e.id === 'meteor_swarm').length} of ${deck.length})`);
+  const keep = L.hazards; L.hazards = { micro: 'normal', nebula: 'normal', asteroids: 'normal' };
+  const neb2 = count('nebula'), ast2 = count('asteroids');
+  L.hazards = keep;
+  ok(neb2 > 0 && ast < ast2 / 2 && ast > 0, `a normal sky has them (nebulae ${neb2}; rocks ${ast2} → Luna ${ast})`);
+  ok(sb.eventDeck().length > sb.EVENTS.length && /pickEventFor\(ship, rng = null\) \{\n  const pool = eventDeck\(\)/.test(read('js/map.js')), 'the events re-rolled on the way deal from the same deck');
+  /* ── 8. THE MOON UP CLOSE ── */
+  sb.BaseScreen._set({ screen: 'dest', town: false });
+  let seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
+  const zz = sb.BaseScreen._zonesFor('destZoom');
+  ok(zz.length === 1 && zz[0].arg === 'luna' && seen.some(t => /ZOOM IN\s+·\s+LUNA/.test(t)), 'the orrery offers Luna up close');
+  quiet(() => sb.BaseScreen._act('destZoom', zz[0].arg));
+  ok(sb.BaseScreen._state().screen === 'moon', 'pressed: the moon');
+  seen = captureText(ctx, () => sb.BaseScreen.draw(ctx)).map(o => o.t);
+  const a = Moon.active();
+  ok(['LUNA', 'MICROMETEORITES', 'FREQUENT', 'VERY RARE', 'NONE', 'THE WAR FOR THE MOON', a.name].every(w => seen.includes(w)), 'the card of the moon, its sky, the war and the mission by name');
+  ok(seen.some(t => /^\d+ \/ \d+ TAKEN$/.test(t) && t.startsWith(String(Moon.progress().taken))), 'how much is taken');
+  ok(sb.BaseScreen._zonesFor('moonPick').some(z => z.arg === a.id) && sb.BaseScreen._zonesFor('moonBack').length === 1, 'the mission is a mark you can press, and the way back');
+  /* the globe's turn: a centred place sits in the middle; a drag turns it; a press that does not move is a click */
+  const c = MoonView.anglesFor(20, -30); MoonView.setAngles(c.yaw, c.pitch);
+  const mid = MoonView.markAt({ lat: 20, lon: -30 });
+  ok(mid && Math.abs(mid.x - MoonView.VIEW.cx) < 1 && Math.abs(mid.y - MoonView.VIEW.cy) < 1, 'a place centred is in the middle of the disc');
+  const v = { x: 0.3, y: -0.4, z: Math.sqrt(1 - 0.25) }, back = MoonView.toView(MoonView.toMoon(v));
+  ok(Math.hypot(back.x - v.x, back.y - v.y, back.z - v.z) < 1e-9, 'screen → moon → screen is the same point');
+  const y0 = MoonView.angles().yaw, M = Input.mouse;
+  Object.assign(M, { x: 640, y: 360, leftPressed: true, leftDown: true, leftReleased: false, scrollDelta: 0 });
+  sb.BaseScreen.update(0.016);
+  Object.assign(M, { x: 700, leftPressed: false });
+  sb.BaseScreen.update(0.016);
+  ok(Math.abs(MoonView.angles().yaw - y0 - 60 / MoonView.angles().r) < 1e-6, 'dragged right: it turns with the hand');
+  Object.assign(M, { leftDown: false, leftReleased: true });
+  sb.BaseScreen.update(0.016);
+  Object.assign(M, { leftReleased: false });
+  quiet(() => sb.BaseScreen.draw(ctx));
+  const mark = sb.BaseScreen._zonesFor('moonPick').find(z => z.arg !== MoonView.selected()) ?? sb.BaseScreen._zonesFor('moonPick')[0];
+  Object.assign(M, { x: mark.x + mark.w / 2, y: mark.y + mark.h / 2, leftPressed: true, leftDown: true });
+  sb.BaseScreen.update(0.016);
+  Object.assign(M, { leftPressed: false, leftDown: false, leftReleased: true });
+  sb.BaseScreen.update(0.016);
+  Object.assign(M, { leftReleased: false });
+  ok(MoonView.selected() === mark.arg, `a click on a mark picks it (${mark.arg})`);
+  const press = (k) => { Input._pressed = Input._pressed; };
+  sb.BaseScreen._act('moonBack');
+  ok(sb.BaseScreen._state().screen === 'dest', 'THE SYSTEM: back to the orrery');
+  /* ── 9. PLUMBING ── */
+  ok(/<script src="js\/moon\.js"><\/script>\s*<script src="js\/moonview\.js"><\/script>/.test(read('index.html')) && /\{ name: 'Moon',\s+src: 'js\/moon\.js' \}/.test(read('js/game.js')) && /\{ name: 'MoonView',\s+src: 'js\/moonview\.js' \}/.test(read('js/game.js')),
+     'index.html loads both, and a stale one fetches them');
+  ok(/const GAME_VERSION = '0\.3(2[8-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.328 or later');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

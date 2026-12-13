@@ -256,9 +256,26 @@ function eventFits(ev, ship) {
   return true;
 }
 
+/* THE MOON'S OWN SKY (update328, jj 13.12 02:20: „do księżyca dajemy mikrometeoryty częste, brak mgławicy i bardzo
+   rzadkie asteroidy”): the region's hazards (js/moon.js) weigh the deck and the chart. */
+function _regionHazard(kind) {
+  if (typeof Moon === 'undefined' || !Moon.hazardLevel) return null;
+  let region = 'luna';
+  try { region = (typeof Save !== 'undefined' && Save.getRun?.()?.region) || 'luna'; } catch (e) { region = 'luna'; }
+  return Moon.get(region) ? Moon.hazardLevel(kind, region) : null;
+}
+/** The events a sector deals from: every one once, the swarm again for every step its moon's sky is above normal. */
+function eventDeck() {
+  const micro = _regionHazard('micro');
+  const extra = micro ? Math.max(0, Math.round((micro.factor - 1) * 3)) : 0;
+  if (!extra) return EVENTS;
+  const swarm = EVENTS.find(e => e.id === 'meteor_swarm');
+  return swarm ? EVENTS.concat(Array(extra).fill(swarm)) : EVENTS;
+}
+
 /** An event this ship can actually be offered. `rng` is optional. */
 function pickEventFor(ship, rng = null) {
-  const pool = EVENTS.filter(e => eventFits(e, ship));
+  const pool = eventDeck().filter(e => eventFits(e, ship));
   // Never return nothing: the unconditional events are always valid.
   const list = pool.length ? pool : EVENTS.filter(e => !e.requires);
   if (!list.length) return null;
@@ -600,7 +617,7 @@ class SectorMap {
           sector: this.sector,
           row, col,
           locked: true,   // start unlock handled below (lane logic)
-          event: type === 'event' ? this._rngPick(EVENTS) : null,
+          event: type === 'event' ? this._rngPick(eventDeck()) : null,
         });
 
         if (goal && type === 'exit') node.storyGoal = { place: goal.place, chapter: goal.chapter };
@@ -999,9 +1016,12 @@ class SectorMap {
        same number of stations on a map three times the size (update132). */
     const thin = SectorMap.STORE_THIN;
     const pool = [];
+    /* the moon's sky (update328): Luna has no nebulae and next to no rocks */
+    const sky = { nebula: _regionHazard('nebula'), asteroids: _regionHazard('asteroids') };
     Object.entries(weights).forEach(([t, def]) => {
       if (def.weight <= 0) return;
-      const n = t === 'store' ? def.weight : def.weight * thin;
+      let n = t === 'store' ? def.weight : def.weight * thin;
+      if (sky[t]) n = Math.round(n * sky[t].factor);
       for (let i = 0; i < n; i++) pool.push(t);
     });
 
@@ -1206,6 +1226,7 @@ class SectorMap {
 
 if (typeof window !== 'undefined') {
   window.EVENTS       = EVENTS;
+  window.eventDeck    = eventDeck;
   window.eventFits    = eventFits;
   window.pickEventFor = pickEventFor;
 }

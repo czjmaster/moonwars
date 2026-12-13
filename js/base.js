@@ -1211,6 +1211,8 @@ const Base = (() => {
     const b   = get();
     const def = SHIP_CATALOG[key];
     if (!def) return { ok: false, message: 'Unknown hull.' };
+    /* THE YARD OPENS ACT BY ACT (update328, jj 13.12: „nowe statki zablokowane na starcie … za dokończenie aktu”) */
+    { const lock = typeof Moon !== 'undefined' ? Moon.shipLock(key) : null; if (lock) return { ok: false, locked: true, message: lock.message }; }
     if (typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier && !carriersOpen())
       return { ok: false, message: `Terra sells her carriers after ACT I · CHAPTER ${Story.teacher?.('carrier')?.n ?? 7} — Marcus has one for you then.` };   // by its number (update310)
     if (b.ships.length >= shipSlots()) {

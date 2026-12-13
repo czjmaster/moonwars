@@ -1,0 +1,529 @@
+/* ============================================================
+   MOONVIEW — the moon up close (update328)
+
+   jj 13.12 02:11 (three screenshots of a globe with its places marked:
+   a dot, the NAME in capitals, a small line under it): „jak damy
+   zbliżenie, mamy cały księżyc, możemy go rotować, i tam są misje”;
+   02:20: „fajnie jakby było jego info — grawitacja, temperatura,
+   słońce, cień … zagrożenia”.
+
+   A real globe: the surface painted once into an equirectangular map
+   (seeded — the same moon every time), the disc rendered from it pixel
+   by pixel for the angle you dragged it to, the Sun fixed on the moon
+   so the terminator turns with it. Marks are what Moon says is visible:
+   your ground, the far side, the one mission. Everything the panels say
+   is read from Moon — nothing here decides who holds what.
+
+   BaseScreen owns the screen (`_screen === 'moon'`) and its zones; this
+   draws into them and turns the globe.
+   ============================================================ */
+
+'use strict';
+
+const MoonView = (() => {
+  const VIEW = { cx: 640, cy: 362, r: 262, rMin: 190, rMax: 330 };
+  const TEX = { w: 1024, h: 512 };
+  /** The Sun, fixed on the moon (unit vector in its frame): morning over Tranquillity, night over the far west. */
+  const SUN = (() => { const la = 4 * Math.PI / 180, lo = 62 * Math.PI / 180;
+    return { x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo) }; })();
+  const DRAG_CLICK = 4;          // px a press may wander and still be a click
+  const BACK = { x: 24, y: 664, w: 200, h: 40 };
+  const CENTRE = { x: 236, y: 664, w: 240, h: 40 };
+
+  let _key = 'luna', _yaw = 0, _pitch = 0, _r = VIEW.r;
+  let _sel = null;                 // territory id shown in the card
+  let _goal = null;                // { yaw, pitch } the globe eases to
+  let _drag = null;                // { x, y, yaw, pitch, moved }
+  let _t = 0;
+  let _texAsked = false;
+
+  // ── the surface, painted once ────────────────────────────
+  /* MARIA — the dark seas, where they really are (lat, lon, half-height, half-width in degrees) */
+  const MARIA = [
+    [33, -16, 17, 20], [28, 17.5, 9, 10], [8.5, 31, 10, 12], [18, -57, 26, 20], [-21, -17, 10, 12], [17, 59, 7, 8],
+    [-7.8, 51.3, 10, 9], [-15, 35, 6, 6], [56, 1.4, 5, 40], [13, 4, 4, 5], [7, -31, 6, 8], [-10, -23, 5, 6],
+    [-24, -39, 6, 6], [27, 147, 4, 4], [-19, -93, 5, 5], [-3, -10, 4, 5],
+  ];
+  /* the bright young craters, with rays */
+  const RAYED = [[-43.3, -11.2, 4.2], [9.6, -20.1, 4.6], [8.1, -38, 2.5], [23.7, -47.4, 2.0]];
+
+  function _rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function _hash3(x, y, z) {
+    let h = (x * 374761393 + y * 668265263 + z * 1274126177) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function _noise3(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+    const L = (a, b, t) => a + (b - a) * t, H = _hash3;
+    return L(L(L(H(xi, yi, zi), H(xi + 1, yi, zi), u), L(H(xi, yi + 1, zi), H(xi + 1, yi + 1, zi), u), v),
+             L(L(H(xi, yi, zi + 1), H(xi + 1, yi, zi + 1), u), L(H(xi, yi + 1, zi + 1), H(xi + 1, yi + 1, zi + 1), u), v), w);
+  }
+  function _fbm(x, y, z, oct = 4) { let s = 0, a = 0.5, f = 1; for (let o = 0; o < oct; o++) { s += a * _noise3(x * f, y * f, z * f); f *= 2.1; a *= 0.5; } return s; }
+  const D2R = Math.PI / 180;
+  function _vec(lat, lon) { const la = lat * D2R, lo = lon * D2R; return { x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo) }; }
+
+  let _tex = null;                 // { alb, ge, gn } — albedo and the slope east / north, TEX.w × TEX.h
+  function texture() {
+    if (_tex) return _tex;
+    const W = TEX.w, H = TEX.h, N = W * H, alb = new Float32Array(N), hgt = new Float32Array(N);
+    const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N);
+    for (let j = 0; j < H; j++) {
+      const lat = 90 - (j + 0.5) * 180 / H, cl = Math.cos(lat * D2R);
+      for (let i = 0; i < W; i++) {
+        const lon = -180 + (i + 0.5) * 360 / W, k = j * W + i, p = _vec(lat, lon);
+        vx[k] = p.x; vy[k] = p.y; vz[k] = p.z;
+        const n = _fbm(p.x * 3 + 7, p.y * 3 + 3, p.z * 3 + 11, 3), m = _fbm(p.x * 9 + 1, p.y * 9 + 5, p.z * 9 + 2, 2);
+        /* the seas: the nearest mare's ellipse, its shore broken by the noise */
+        let sea = 0;
+        for (const [mla, mlo, hh, hw] of MARIA) {
+          if (Math.abs(lat - mla) > hh * 2.2) continue;
+          let dlo = lon - mlo; if (dlo > 180) dlo -= 360; if (dlo < -180) dlo += 360;
+          const e = Math.hypot((lat - mla) / hh, dlo * cl / (hw * Math.cos(mla * D2R) || 1));
+          sea = Math.max(sea, 1 - Math.min(1, Math.max(0, (e - 0.45 - (n - 0.5) * 0.9 - (m - 0.5) * 0.35) / 0.55)));
+        }
+        const fine = _noise3(p.x * 40, p.y * 40, p.z * 40) * 0.6 + _noise3(p.x * 90, p.y * 90, p.z * 90) * 0.4;
+        alb[k] = (0.72 - sea * 0.44) * (0.84 + n * 0.26) * (0.9 + fine * 0.2);
+        hgt[k] = (1 - sea) * (m - 0.5) * 0.8 + (fine - 0.5) * 0.25;           // highlands rough, seas smooth
+      }
+    }
+    /* craters: a bowl with a raised rim in the height, a slightly darker floor and a bright rim in the albedo */
+    const rnd = _rng(1969);
+    const crater = (c, rDeg, depth, bright = 0) => {
+      const cr2 = Math.cos(rDeg * 1.5 * D2R), lat0 = Math.asin(c.y) / D2R, lon0 = Math.atan2(c.x, c.z) / D2R;
+      const j0 = Math.max(0, Math.floor((90 - lat0 - rDeg * 1.6) * H / 180)), j1 = Math.min(H - 1, Math.ceil((90 - lat0 + rDeg * 1.6) * H / 180));
+      for (let j = j0; j <= j1; j++) {
+        const lat = 90 - (j + 0.5) * 180 / H, cl = Math.max(0.02, Math.cos(lat * D2R));
+        const span = Math.min(180, rDeg * 1.6 / cl + 1), i0 = Math.floor((lon0 - span + 180) * W / 360), i1 = Math.ceil((lon0 + span + 180) * W / 360);
+        for (let ii = i0; ii <= i1; ii++) {
+          const i = ((ii % W) + W) % W, k = j * W + i, d = vx[k] * c.x + vy[k] * c.y + vz[k] * c.z;
+          if (d < cr2) continue;
+          const r = Math.acos(Math.min(1, d)) / (rDeg * D2R);            // 0 centre … 1 rim … 1.5 outside
+          if (r < 1) { hgt[k] += depth * (r * r - 1) * 1.2 + depth * 0.5 * Math.exp(-r * r * 40) * (rDeg > 2 ? 1 : 0); alb[k] *= 1 - 0.1 * (1 - r); }
+          else { const q = (r - 1) / 0.5; hgt[k] += depth * 0.5 * (1 - q) * (1 - q); alb[k] *= 1 + (0.05 + bright) * (1 - q) * (1 - q); }
+        }
+      }
+    };
+    for (let n = 0; n < 2600; n++) {
+      const z = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s = Math.sqrt(1 - z * z);
+      const rDeg = 0.3 + Math.pow(rnd(), 5) * 9;
+      crater({ x: s * Math.cos(t), y: z, z: s * Math.sin(t) }, rDeg, Math.min(1.2, 0.25 + rDeg * 0.06));
+    }
+    /* the young ones, bright, with rays */
+    RAYED.forEach(([la, lo, r]) => {
+      const c = _vec(la, lo);
+      crater(c, r, 1.4, 0.35);
+      const cosMax = Math.cos(r * 10 * D2R), jA = Math.max(0, Math.floor((90 - la - r * 10) * H / 180)), jB = Math.min(H - 1, Math.ceil((90 - la + r * 10) * H / 180));
+      for (let k = jA * W; k < (jB + 1) * W; k++) {
+        const d = vx[k] * c.x + vy[k] * c.y + vz[k] * c.z;
+        if (d < cosMax) continue;
+        const ang = Math.acos(Math.min(1, d)) / D2R;
+        const b = Math.atan2(vy[k] - c.y, vx[k] * c.z - vz[k] * c.x);
+        const ray = Math.pow(Math.max(0, Math.sin(b * 7 + la) * Math.sin(b * 13 + lo)), 3);
+        alb[k] *= 1 + 0.45 * ray * Math.max(0, 1 - ang / (r * 10));
+      }
+    });
+    /* slopes by differences: east (per radian of ground) and north */
+    const ge = new Float32Array(N), gn = new Float32Array(N), step = 2 * Math.PI / W;
+    for (let j = 0; j < H; j++) {
+      const lat = 90 - (j + 0.5) * 180 / H, cl = Math.max(0.05, Math.cos(lat * D2R));
+      for (let i = 0; i < W; i++) {
+        const k = j * W + i, e = j * W + (i + 1) % W, w = j * W + (i - 1 + W) % W;
+        const nn = Math.max(0, j - 1) * W + i, ss = Math.min(H - 1, j + 1) * W + i;
+        ge[k] = (hgt[e] - hgt[w]) / (2 * step * cl) * 0.0011;
+        gn[k] = (hgt[nn] - hgt[ss]) / (2 * step) * 0.0011;
+      }
+    }
+    for (let k = 0; k < N; k++) alb[k] = Math.max(0.05, Math.min(1, alb[k]));
+    _tex = { alb, ge, gn };
+    return _tex;
+  }
+
+  // ── the disc, rendered for an angle ──────────────────────
+  let _disc = null;                // { r, size, canvas, ctx, img, vx, vy, vz, key }
+  function _discFor(r) {
+    if (_disc && _disc.r === r) return _disc;
+    let canvas = null, c2 = null, img = null;
+    try {
+      canvas = document.createElement('canvas');
+      canvas.width = canvas.height = r * 2 + 2;
+      c2 = canvas.getContext('2d');
+      img = c2 && c2.createImageData ? c2.createImageData(r * 2 + 2, r * 2 + 2) : null;
+    } catch (e) { canvas = null; }
+    if (!img || !img.data || img.data.length !== (r * 2 + 2) * (r * 2 + 2) * 4) { _disc = { r, none: true }; return _disc; }
+    const size = r * 2 + 2, vx = new Float32Array(size * size), vy = new Float32Array(size * size), vz = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const k = y * size + x, px = (x - r - 0.5) / r, py = -(y - r - 0.5) / r, q = px * px + py * py;
+      if (q >= 1) { vz[k] = -1; continue; }
+      vx[k] = px; vy[k] = py; vz[k] = Math.sqrt(1 - q);
+    }
+    _disc = { r, size, canvas, ctx: c2, img, vx, vy, vz, key: '' };
+    return _disc;
+  }
+  /** View → moon: undo the pitch (about x), then the yaw (about y). */
+  function toMoon(v, yaw = _yaw, pitch = _pitch) {
+    const cb = Math.cos(pitch), sb = Math.sin(pitch), ca = Math.cos(yaw), sa = Math.sin(yaw);
+    const y1 = v.y * cb + v.z * sb, z1 = -v.y * sb + v.z * cb;
+    return { x: v.x * ca - z1 * sa, y: y1, z: v.x * sa + z1 * ca };
+  }
+  /** Moon → view: the yaw, then the pitch. z > 0 faces you. */
+  function toView(p, yaw = _yaw, pitch = _pitch) {
+    const ca = Math.cos(yaw), sa = Math.sin(yaw), cb = Math.cos(pitch), sb = Math.sin(pitch);
+    const x1 = p.x * ca + p.z * sa, z1 = -p.x * sa + p.z * ca;
+    return { x: x1, y: p.y * cb - z1 * sb, z: p.y * sb + z1 * cb };
+  }
+  /** The light on a point of the moon: 0 night … 1 full sun. */
+  function lightAt(p) { const d = p.x * SUN.x + p.y * SUN.y + p.z * SUN.z; const t = Math.max(0, Math.min(1, (d + 0.06) / 0.3)); return t * t * (3 - 2 * t); }
+  function _render(D) {
+    const key = `${_yaw.toFixed(4)}:${_pitch.toFixed(4)}`;
+    if (D.key === key) return;
+    D.key = key;
+    const tex = texture(), data = D.img.data, n = D.size * D.size, TW = TEX.w, TH = TEX.h;   // tex: alb, ge, gn
+    const cb = Math.cos(_pitch), sb = Math.sin(_pitch), ca = Math.cos(_yaw), sa = Math.sin(_yaw);
+    for (let k = 0; k < n; k++) {
+      const o = k * 4, z = D.vz[k];
+      if (z < 0) { data[o + 3] = 0; continue; }
+      const x = D.vx[k], y = D.vy[k];
+      const y1 = y * cb + z * sb, z1 = -y * sb + z * cb;
+      const mx = x * ca - z1 * sa, mz = x * sa + z1 * ca, my = y1;
+      const lat = Math.asin(Math.max(-1, Math.min(1, my))), lon = Math.atan2(mx, mz);
+      const fu = (lon / (2 * Math.PI) + 0.5) * TW - 0.5, fv = (0.5 - lat / Math.PI) * TH - 0.5;
+      const i0 = Math.floor(fu), j0 = Math.max(0, Math.min(TH - 2, Math.floor(fv))), du = fu - i0, dv = Math.max(0, Math.min(1, fv - j0));
+      const a0 = j0 * TW + ((i0 + TW) % TW), a1 = j0 * TW + ((i0 + 1) % TW), b0 = a0 + TW, b1 = a1 + TW;
+      const alb = (tex.alb[a0] * (1 - du) + tex.alb[a1] * du) * (1 - dv) + (tex.alb[b0] * (1 - du) + tex.alb[b1] * du) * dv;
+      const ge = tex.ge[a0], gn = tex.gn[a0];
+      /* the Sun's east and north parts here: the slope tips the ground towards it or away */
+      const sl = Math.sin(lat), cl = Math.cos(lat), so = Math.sin(lon), co = Math.cos(lon);
+      const sE = SUN.x * co - SUN.z * so, sN = -SUN.x * sl * so + SUN.y * cl - SUN.z * sl * co;
+      const d0 = mx * SUN.x + my * SUN.y + mz * SUN.z, d = d0 - (ge * sE + gn * sN);
+      const t = Math.max(0, Math.min(1, (d0 + 0.05) / 0.22)), lit = t * t * (3 - 2 * t);
+      const limb = 0.7 + 0.3 * z, shade = Math.max(0, Math.min(1.3, 0.35 + d * 0.9));
+      const day = alb * lit * shade * limb * 255;
+      const earth = alb * (1 - lit) * 24 * limb;        // earthshine: a cold glow on the night
+      data[o]     = Math.min(255, day * 1.03 + earth * 0.55);
+      data[o + 1] = Math.min(255, day * 1.0 + earth * 0.75);
+      data[o + 2] = Math.min(255, day * 0.95 + earth * 1.15 + 4);
+      data[o + 3] = z < 0.02 ? 255 * (z / 0.02) : 255;
+    }
+    D.ctx.putImageData(D.img, 0, 0);
+  }
+
+  // ── open, pick, turn ─────────────────────────────────────
+  /** Centre a place of the moon: yaw/pitch that put lat/lon in the middle of the disc. */
+  function anglesFor(lat, lon) { return { yaw: -lon * D2R, pitch: Math.max(-1.25, Math.min(1.25, lat * D2R)) }; }
+  function open(key = 'luna') {
+    _key = typeof Moon !== 'undefined' && Moon.get(key) ? key : 'luna';
+    _drag = null; _goal = null; _r = VIEW.r;
+    const a = typeof Moon !== 'undefined' ? Moon.active(_key) : null;
+    const home = typeof Moon !== 'undefined' ? Moon.territories(_key).find(t => t.sector.role === 'home') : null;
+    const at = a ?? home ?? { lat: 0, lon: 0 };
+    _sel = at.id ?? null;
+    ({ yaw: _yaw, pitch: _pitch } = anglesFor(at.lat * 0.6, at.lon));   // a little towards the equator: the pole is not the view
+  }
+  function select(id) {
+    const t = typeof Moon !== 'undefined' ? Moon.territoryById(id, _key) : null;
+    if (!t) return;
+    _sel = id;
+    _goal = anglesFor(t.lat * 0.6, t.lon);
+  }
+  function selected() { return _sel; }
+  function angles() { return { yaw: _yaw, pitch: _pitch, r: _r }; }
+  function setAngles(yaw, pitch) { _yaw = yaw; _pitch = Math.max(-1.25, Math.min(1.25, pitch)); _goal = null; }
+
+  /** Turn under a drag, zoom under the wheel. Returns { x, y } when a press came back up where it went down (a click). */
+  function update(dt) {
+    _t += dt;
+    const m = Input.mouse;
+    if (m.scrollDelta) _r = Math.max(VIEW.rMin, Math.min(VIEW.rMax, Math.round((_r - Math.sign(m.scrollDelta) * 16) / 2) * 2));
+    let click = null;
+    if (m.leftPressed) _drag = { x: m.x, y: m.y, yaw: _yaw, pitch: _pitch, moved: 0, onGlobe: Math.hypot(m.x - VIEW.cx, m.y - VIEW.cy) <= _r };
+    if (_drag && (m.leftDown || m.leftPressed)) {
+      const dx = m.x - _drag.x, dy = m.y - _drag.y;
+      _drag.moved = Math.max(_drag.moved, Math.hypot(dx, dy));
+      if (_drag.onGlobe && _drag.moved > DRAG_CLICK) {
+        _goal = null;
+        _yaw = _drag.yaw + dx / _r;
+        _pitch = Math.max(-1.25, Math.min(1.25, _drag.pitch + dy / _r));
+      }
+    }
+    if (_drag && (m.leftReleased || (!m.leftDown && !m.leftPressed))) {
+      if (_drag.moved <= DRAG_CLICK) click = { x: _drag.x, y: _drag.y };
+      _drag = null;
+    }
+    if (_goal) {
+      let dy = _goal.yaw - _yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const k = Math.min(1, dt * 5);
+      _yaw += dy * k; _pitch += (_goal.pitch - _pitch) * k;
+      if (Math.abs(dy) < 0.002 && Math.abs(_goal.pitch - _pitch) < 0.002) _goal = null;
+    }
+    return click;
+  }
+
+  // ── drawing ──────────────────────────────────────────────
+  const FONT_T = (px) => `${px}px Orbitron, monospace`;
+  const FONT_M = (px) => `${px}px Share Tech Mono, monospace`;
+  function _text(ctx, s, x, y, col, font, align = 'left') { ctx.fillStyle = col; ctx.font = font; ctx.textAlign = align; ctx.fillText(s, x, y); }
+  function _box(ctx, x, y, w, h, fill = 'rgba(6,10,20,0.82)', line = '#1e2d4a') {
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.stroke();
+  }
+  function _button(ctx, zones, r, label, sub, act, arg, col = '#4db8ff') {
+    const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    _box(ctx, r.x, r.y, r.w, r.h, hot ? 'rgba(26,140,255,0.14)' : 'rgba(13,17,32,0.9)', col);
+    _text(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + (sub ? -2 : 4), col, FONT_M(12), 'center');
+    if (sub) _text(ctx, sub, r.x + r.w / 2, r.y + r.h / 2 + 12, '#7a90a8', FONT_M(9), 'center');
+    zones.push({ x: r.x, y: r.y, w: r.w, h: r.h, act, arg });
+  }
+
+  /** Where a territory sits on the screen now (null round the back). */
+  function markAt(t) {
+    const v = toView(_vec(t.lat, t.lon));
+    if (v.z <= 0.04) return null;
+    return { x: VIEW.cx + v.x * _r, y: VIEW.cy - v.y * _r, z: v.z };
+  }
+  /** What the line under a mark says (the screenshots: CITY · COMPLIANCE 82). */
+  function subline(t) {
+    const terr = Moon.TERRAIN[t.type] ?? { label: t.type, he3: 0 };
+    const role = t.sector.role, a = Moon.active(_key);
+    if (a && a.id === t.id) {
+      const ch = typeof Story !== 'undefined' ? Story.next() : null;
+      return `MISSION · ${ch ? Story.kick?.(ch) ?? '' : ''}`.trim();
+    }
+    if (role === 'neutral') return `${terr.label} · ${Moon.houseLabel(Moon.owner(t)).toUpperCase()} · STANDS ASIDE`;
+    return `${terr.label} · YOURS${terr.he3 ? ` · He3 +${terr.he3}` : ''}`;
+  }
+
+  function _drawOrbits(ctx) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,160,210,0.13)'; ctx.lineWidth = 1;
+    [[1.32, 0.34, -0.18], [1.55, 0.26, 0.12]].forEach(([k, f, rot]) => {
+      ctx.beginPath(); ctx.ellipse(VIEW.cx, VIEW.cy, _r * k, _r * k * f, rot, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function _drawGlobe(ctx) {
+    const D = _discFor(_r);
+    /* a faint halo of dust on the lit limb */
+    const sv = toView(SUN);
+    ctx.save();
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(VIEW.cx + sv.x * _r * 0.2, VIEW.cy - sv.y * _r * 0.2, _r * 0.9, VIEW.cx, VIEW.cy, _r * 1.08) : null;
+    if (g) { g.addColorStop(0, 'rgba(160,180,210,0.10)'); g.addColorStop(1, 'rgba(160,180,210,0)'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r * 1.08, 0, Math.PI * 2); ctx.fill(); }
+    if (!D.none && !_tex && !_texAsked) {
+      /* the first look: the surface is charted next frame — say so rather than freeze on the orrery */
+      _texAsked = true;
+      ctx.fillStyle = '#1a1e28'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
+      _text(ctx, 'CHARTING THE SURFACE…', VIEW.cx, VIEW.cy + 4, '#7a90a8', FONT_T(11), 'center');
+    } else if (D.none) {
+      /* no pixels to write (a test's canvas): a shaded disc in their place */
+      ctx.fillStyle = '#5a6070'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
+    } else {
+      _render(D);
+      ctx.drawImage(D.canvas, VIEW.cx - _r - 1, VIEW.cy - _r - 1);
+    }
+    ctx.restore();
+  }
+
+  /* LIGHTS IN THE DARK: the towns on the night side glow in their house's colour */
+  function _drawLights(ctx, list) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    list.forEach(t => {
+      if (t.type === 'HARVEST') return;
+      const p = markAt(t); if (!p) return;
+      const night = 1 - lightAt(_vec(t.lat, t.lon));
+      if (night < 0.2) return;
+      const col = Moon.houseColor(Moon.owner(t)), rnd = _rng(t.id.length * 977 + t.lat * 31 + t.lon * 7);
+      for (let i = 0; i < 6; i++) {
+        const dx = (rnd() - 0.5) * 22 * p.z, dy = (rnd() - 0.5) * 14 * p.z, s = 2 + rnd() * 4;
+        const gg = ctx.createRadialGradient ? ctx.createRadialGradient(p.x + dx, p.y + dy, 0, p.x + dx, p.y + dy, s * 2.2) : null;
+        if (!gg) continue;
+        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.55 * night * Math.min(1, p.z * 3);
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, s * 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  function _drawSectorNames(ctx) {
+    Moon.sectors(_key).forEach(s => {
+      const c = s.territories.reduce((a, t) => { const v = _vec(t.lat, t.lon); return { x: a.x + v.x, y: a.y + v.y, z: a.z + v.z }; }, { x: 0, y: 0, z: 0 });
+      const n = Math.hypot(c.x, c.y, c.z) || 1;
+      const v = toView({ x: c.x / n, y: c.y / n, z: c.z / n });
+      if (v.z < 0.25) return;
+      const x = VIEW.cx + v.x * _r, y = VIEW.cy - v.y * _r, house = Moon.houseOfRole(s.role);
+      ctx.font = FONT_T(9); const w = (ctx.measureText?.(s.name)?.width ?? s.name.length * 7) + 8;
+      const r = { x: x - w / 2, y: y - 10, w, h: 26 };
+      if (_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) return;   // a place's own label wins
+      _placed.push(r);
+      ctx.globalAlpha = Math.min(1, (v.z - 0.25) * 3) * 0.75;
+      ctx.fillStyle = 'rgba(4,8,16,0.45)'; ctx.fillRect(r.x, r.y, r.w, r.h - 2);
+      _text(ctx, s.name, x, y, 'rgba(220,230,245,0.7)', FONT_T(9), 'center');
+      const who = s.role === 'home' ? 'YOUR HOUSE' : s.role === 'neutral' ? 'STANDS ASIDE' : `ACT ${['', 'I', 'II', 'III', 'IV'][s.act] ?? s.act}`;
+      _text(ctx, `${who} · ${Moon.houseLabel(house).toUpperCase()}`, x, y + 12, Moon.houseColor(house), FONT_M(8), 'center');
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  let _placed = [];                // label rectangles down this frame
+  function _drawMarks(ctx, zones, list) {
+    const a = Moon.active(_key);
+    _placed = list.map(t => markAt(t)).filter(Boolean).map(p => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 }));
+    /* the mission's label first, so it gets the best spot */
+    list = list.slice().sort((x, y) => (a && y.id === a.id ? 1 : 0) - (a && x.id === a.id ? 1 : 0));
+    list.forEach(t => {
+      const p = markAt(t); if (!p) return;
+      const isA = a && a.id === t.id, mine = Moon.captured(t), house = Moon.owner(t);
+      const col = isA ? '#ffd27a' : Moon.houseColor(house);
+      const fade = Math.min(1, (p.z - 0.04) * 5);
+      ctx.save(); ctx.globalAlpha = fade;
+      if (isA) {
+        const pulse = 0.5 + 0.5 * Math.sin(_t * 4);
+        ctx.strokeStyle = `rgba(255,210,122,${0.35 + 0.4 * pulse})`; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 11 + pulse * 5, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(4,8,16,0.75)'; ctx.beginPath(); ctx.arc(p.x, p.y, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 6.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = col;
+      if (isA) { ctx.beginPath(); ctx.moveTo(p.x, p.y - 3.5); ctx.lineTo(p.x + 3.5, p.y); ctx.lineTo(p.x, p.y + 3.5); ctx.lineTo(p.x - 3.5, p.y); ctx.closePath(); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, mine ? 2.6 : 1.8, 0, Math.PI * 2); ctx.fill(); }
+      /* the label on a hair-line — the first spot clear of every label already down (the orrery's rule) */
+      const sel = _sel === t.id, name = t.name, sub = subline(t);
+      ctx.font = FONT_T(sel ? 11 : 10); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
+      ctx.font = FONT_M(8); const wS = ctx.measureText?.(sub)?.width ?? sub.length * 5;
+      const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
+      let spot = null;
+      for (const dy of [0, -18, 18, -34, 34, -50, 50]) {
+        for (const left of prefLeft ? [true, false] : [false, true]) {
+          const lx = left ? p.x - 16 : p.x + 16, rx = left ? lx - w : lx;
+          const r = { x: rx - 2, y: p.y + dy - 12, w: w + 4, h: 27 };
+          if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
+        }
+        if (spot) break;
+      }
+      if (!spot) spot = { lx: prefLeft ? p.x - 16 : p.x + 16, left: prefLeft, dy: 0, r: null };
+      if (spot.r) _placed.push(spot.r);
+      const ly = p.y + spot.dy;
+      ctx.strokeStyle = 'rgba(200,215,235,0.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
+      ctx.fillStyle = 'rgba(4,8,16,0.62)';
+      ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, 27);
+      _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
+      _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
+      ctx.restore();
+      zones.push({ x: p.x - 11, y: p.y - 11, w: 22, h: 22, act: 'moonPick', arg: t.id });
+    });
+  }
+
+  function _drawInfo(ctx) {
+    const M = Moon.get(_key), X = 24, Y = 20, W = 300;
+    _box(ctx, X, Y, W, 628);
+    _text(ctx, M.name, X + 16, Y + 38, '#e8f0ff', FONT_T(26));
+    _text(ctx, M.sub, X + 16, Y + 56, '#7a90a8', FONT_M(9));
+    let y = Y + 82;
+    _text(ctx, 'THE MOON', X + 16, y, '#4db8ff', FONT_T(10)); y += 8;
+    M.info.forEach(([k, v], i) => {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)'; ctx.fillRect(X + 10, y, W - 20, 30);
+      _text(ctx, k, X + 18, y + 12, '#5f7893', FONT_M(8));
+      _text(ctx, v, X + 18, y + 25, '#c8d8f0', FONT_M(11));
+      y += 30;
+    });
+    y += 20;
+    _text(ctx, 'HAZARDS IN ITS SKY', X + 16, y, '#ff9a50', FONT_T(10)); y += 10;
+    Moon.HAZARD_KINDS.forEach(h => {
+      const lv = Moon.hazardLevel(h.key, _key);
+      _text(ctx, h.label, X + 18, y + 14, '#c8d8f0', FONT_M(10));
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i < lv.pips ? (lv.pips >= 4 ? '#ff7a4a' : '#ffb347') : 'rgba(255,255,255,0.08)';
+        ctx.fillRect(X + 150 + i * 14, y + 6, 10, 10);
+      }
+      _text(ctx, lv.label, X + W - 18, y + 15, lv.pips ? '#ffb347' : '#5f7893', FONT_M(9), 'right');
+      y += 24;
+    });
+    y += 16;
+    const h = Moon.houses();
+    _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(10)); y += 8;
+    [['YOURS', h.mine], ['AT WAR', h.enemyA], ['AT WAR', h.enemyB], ['STANDS ASIDE', h.neutral]].forEach(([w, k]) => {
+      ctx.fillStyle = Moon.houseColor(k); ctx.fillRect(X + 18, y + 6, 10, 10);
+      _text(ctx, Moon.houseLabel(k).toUpperCase(), X + 36, y + 15, '#dfe8f4', FONT_T(9));
+      _text(ctx, w, X + W - 18, y + 15, w === 'YOURS' ? '#1aff8c' : w === 'AT WAR' ? '#ff6a5a' : '#9fb4d0', FONT_M(9), 'right');
+      y += 20;
+    });
+  }
+
+  function _drawWar(ctx) {
+    const X = 956, Y = 20, W = 300, pr = Moon.progress(_key);
+    _box(ctx, X, Y, W, 628);
+    _text(ctx, 'THE WAR FOR THE MOON', X + 16, Y + 28, '#e8f0ff', FONT_T(12));
+    _text(ctx, `${pr.taken} / ${pr.total} TAKEN`, X + 16, Y + 50, '#ffd27a', FONT_M(12));
+    _text(ctx, `He3 ${pr.he3 ? `+${pr.he3}` : '—'} every contract home`, X + W - 16, Y + 50, '#cfe4ff', FONT_M(9), 'right');
+    ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 16, Y + 58, W - 32, 6);
+    ctx.fillStyle = '#ffd27a'; ctx.fillRect(X + 16, Y + 58, (W - 32) * (pr.total ? pr.taken / pr.total : 0), 6);
+    let y = Y + 84;
+    pr.sectors.forEach(s => {
+      const col = Moon.houseColor(s.taken === s.of ? Moon.houses().mine : s.house);
+      _text(ctx, s.name, X + 16, y + 10, '#c8d8f0', FONT_T(9));
+      _text(ctx, `ACT ${['', 'I', 'II', 'III', 'IV'][s.act] ?? s.act} · ${Moon.houseLabel(s.house).toUpperCase()}`, X + 16, y + 23, col, FONT_M(8));
+      _text(ctx, `${s.taken}/${s.of}`, X + W - 16, y + 12, s.taken === s.of ? '#1aff8c' : '#9fb4d0', FONT_M(10), 'right');
+      ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 160, y + 17, W - 176, 4);
+      ctx.fillStyle = '#1aff8c'; ctx.fillRect(X + 160, y + 17, (W - 176) * (s.taken / s.of), 4);
+      y += 34;
+    });
+    /* THE CARD — the place picked, else the mission */
+    const t = (_sel && Moon.territoryById(_sel, _key)) || Moon.active(_key);
+    y += 10;
+    ctx.fillStyle = '#1e2d4a'; ctx.fillRect(X + 12, y, W - 24, 1); y += 22;
+    if (!t) { _text(ctx, 'Every place on the moon is spoken for.', X + 16, y, '#9fb4d0', FONT_M(10)); return; }
+    const terr = Moon.TERRAIN[t.type], isA = Moon.active(_key)?.id === t.id, own = Moon.owner(t);
+    _text(ctx, isA ? 'THE MISSION NOW' : Moon.captured(t) ? 'YOUR GROUND' : 'THE FAR SIDE', X + 16, y, isA ? '#ffd27a' : '#4db8ff', FONT_T(9)); y += 22;
+    _text(ctx, t.name, X + 16, y, '#ffffff', FONT_T(15)); y += 18;
+    _text(ctx, `${terr.label} · ${t.sector.name}`, X + 16, y, '#9fb4d0', FONT_M(10)); y += 15;
+    _text(ctx, terr.blurb, X + 16, y, '#7a90a8', FONT_M(9)); y += 18;
+    _text(ctx, `HELD BY ${Moon.houseLabel(own).toUpperCase()}`, X + 16, y, Moon.houseColor(own), FONT_M(10));
+    if (terr.he3) _text(ctx, `He3 +${terr.he3} a contract`, X + W - 16, y, '#cfe4ff', FONT_M(10), 'right');
+    y += 22;
+    (t.chapters ?? []).forEach(id => {
+      const ch = typeof Story !== 'undefined' ? Story.chapterById?.(id) : null;
+      const done = typeof Story !== 'undefined' && Story.isDone(id);
+      _text(ctx, `${done ? '✓' : '○'} ${ch ? `${Story.kick?.(ch) ?? ''}` : id}`, X + 16, y, done ? '#1aff8c' : '#ffd27a', FONT_M(9)); y += 13;
+      if (ch) { _text(ctx, `   ${ch.title}`, X + 16, y, done ? '#7ab890' : '#dfe8f4', FONT_T(9)); y += 16; }
+    });
+    if (isA) { y += 6; _text(ctx, 'Fly its chapters from DISPATCH — when the last', X + 16, y, '#7a90a8', FONT_M(9)); y += 13;
+      _text(ctx, 'is flown the ground is yours, and the next place shows.', X + 16, y, '#7a90a8', FONT_M(9)); }
+  }
+
+  function draw(ctx, W, H, zones = []) {
+    if (typeof Moon === 'undefined' || !Moon.get(_key)) return;
+    ctx.save();
+    ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, H);
+    try { Renderer.drawBackground(0); } catch (e) { /* a starfield only */ }
+    ctx.fillStyle = 'rgba(2,4,10,0.55)'; ctx.fillRect(0, 0, W, H);
+    _drawOrbits(ctx);
+    _drawGlobe(ctx);
+    const list = Moon.territories(_key).filter(t => Moon.visible(t, _key));
+    _drawLights(ctx, list);
+    _drawMarks(ctx, zones, list);
+    _drawSectorNames(ctx);
+    _drawInfo(ctx);
+    _drawWar(ctx);
+    _text(ctx, 'drag to turn  ·  wheel to zoom  ·  click a mark  ·  ESC back', VIEW.cx, 700, '#5f7893', FONT_M(10), 'center');
+    _button(ctx, zones, BACK, '◀  THE SYSTEM', 'back to the orrery', 'moonBack', null);
+    const a = Moon.active(_key);
+    if (a) _button(ctx, zones, CENTRE, `▸  ${a.name}`, 'turn to the mission', 'moonPick', a.id, '#ffd27a');
+    ctx.restore();
+  }
+
+  return { VIEW, TEX, SUN, BACK, CENTRE, open, select, selected, angles, setAngles, update, draw,
+           texture, toView, toMoon, anglesFor, markAt, lightAt, subline,
+           _disc: () => _disc };
+})();
+
+if (typeof window !== 'undefined') window.MoonView = MoonView;

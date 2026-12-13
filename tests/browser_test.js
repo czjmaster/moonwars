@@ -401,6 +401,26 @@ async function session1(browser) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => BaseScreen._state().yardPick === null && !BaseScreen._state().town), 'ESC: your own ship back, still in the hangar');
 
+    /* THE MOON UP CLOSE (update328): the orrery's ZOOM IN, the globe painted from real pixels, a real drag turns it */
+    await page.evaluate(() => BaseScreen._set({ screen: 'dest' }));
+    await page.waitForTimeout(150);
+    ok(await clickBaseAct(page, 'destZoom', 'luna'), 'the orrery offers Luna up close');
+    await page.waitForTimeout(1500);                       // the first look charts the surface
+    const moon = await page.evaluate(() => {
+      const c = Renderer.getCtx(), px = c.getImageData(MoonView.VIEW.cx + 60, MoonView.VIEW.cy - 40, 1, 1).data;
+      return { screen: BaseScreen._state().screen, tex: !!MoonView.texture().alb, lum: px[0] + px[1] + px[2], yaw: MoonView.angles().yaw };
+    });
+    ok(moon.screen === 'moon' && moon.tex && moon.lum > 60, `the globe is painted (lum ${moon.lum})`);
+    {
+      const p0 = await canvasPoint(page, 640, 360), p1 = await canvasPoint(page, 720, 360);
+      await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move(p1.x, p1.y, { steps: 6 }); await page.mouse.up();
+      await page.waitForTimeout(150);
+    }
+    ok(await page.evaluate((y0) => MoonView.angles().yaw > y0 + 0.1, moon.yaw), 'a real drag turns it');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(120);
+    ok(await page.evaluate(() => BaseScreen._state().screen === 'dest'), 'ESC: back to the orrery');
+    await page.evaluate(() => BaseScreen._set({ screen: null }));
+
     /* THE MESS (update43), driven the way the player drives it: build
        it, promote somebody, and check the barracks actually shrank. */
     await clickBaseTab(page, 'MESS');
