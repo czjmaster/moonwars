@@ -76,9 +76,16 @@ const MoonView = (() => {
   const D2R = Math.PI / 180;
   function _vec(lat, lon) { const la = lat * D2R, lo = lon * D2R; return { x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo) }; }
 
-  let _tex = null;                 // { alb, ge, gn } — albedo and the slope east / north, TEX.w × TEX.h
-  function texture() {
-    if (_tex) return _tex;
+  /* EVERY MOON ITS OWN SURFACE (update331): `{ r, g, b, ge, gn }` per moon key — the colour of the ground in three
+     channels and its slope east / north, TEX.w × TEX.h; painted once each, on the first look */
+  const _texCache = {};
+  function texture(key = _key) {
+    if (_texCache[key]) return _texCache[key];
+    const look = typeof Moon !== 'undefined' ? Moon.get(key)?.look : null;
+    _texCache[key] = look ? _otherTex(look, key) : _lunaTex();
+    return _texCache[key];
+  }
+  function _lunaTex() {
     const W = TEX.w, H = TEX.h, N = W * H, alb = new Float32Array(N), hgt = new Float32Array(N);
     const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N);
     for (let j = 0; j < H; j++) {
@@ -148,8 +155,128 @@ const MoonView = (() => {
       }
     }
     for (let k = 0; k < N; k++) alb[k] = Math.max(0.05, Math.min(1, alb[k]));
-    _tex = { alb, ge, gn };
-    return _tex;
+    /* Luna's grey, a touch warm (the render used to tint it) */
+    const r = new Float32Array(N), g = new Float32Array(N), bl = new Float32Array(N);
+    for (let k = 0; k < N; k++) { r[k] = alb[k] * 1.03; g[k] = alb[k]; bl[k] = alb[k] * 0.95; }
+    return { r, g, b: bl, ge, gn };
+  }
+
+  /* THE OTHER MOONS' SURFACES (update331), from their `look` (moon.js): a base colour mottled by noise, then what each is
+     known for — rock: craters and the one huge one; ice: brown cracks round great circles; io: sulphur yellow with red,
+     black and white volcano spots; twotone: dark old ground and bright grooved ground, frosted poles; haze: orange with
+     dark equatorial dunes and no relief; stripes: white with blue tiger stripes over the south pole; cantaloupe: dimpled
+     pink-tan with a pale polar cap. Seeded by the moon's name — the same moon every time. */
+  function _otherTex(look, key) {
+    const W = TEX.w, H = TEX.h, N = W * H;
+    const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), hgt = new Float32Array(N);
+    const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N);
+    let seed = 7; for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = _rng(seed), off = rnd() * 50;
+    const mix = (k, c, a) => { R[k] += (c[0] - R[k]) * a; G[k] += (c[1] - G[k]) * a; B[k] += (c[2] - B[k]) * a; };
+    const base = look.base;
+    for (let j = 0; j < H; j++) {
+      const lat = 90 - (j + 0.5) * 180 / H;
+      for (let i = 0; i < W; i++) {
+        const lon = -180 + (i + 0.5) * 360 / W, k = j * W + i, p = _vec(lat, lon);
+        vx[k] = p.x; vy[k] = p.y; vz[k] = p.z;
+        const n = _fbm(p.x * 3 + off, p.y * 3 + 3, p.z * 3 + 11, 3), fine = _noise3(p.x * 40 + off, p.y * 40, p.z * 40);
+        const v = (0.84 + n * 0.3) * (0.93 + fine * 0.14);
+        R[k] = base[0] * v; G[k] = base[1] * v; B[k] = base[2] * v;
+        hgt[k] = (n - 0.5) * (look.kind === 'haze' ? 0.05 : look.smooth ? 0.2 : 0.6) + (fine - 0.5) * 0.15;
+        if (look.kind === 'twotone') {
+          const m = _fbm(p.x * 4 + 9, p.y * 4 + off, p.z * 4, 3);
+          const dk = Math.max(0, Math.min(1, (0.5 - m) / 0.08));
+          mix(k, look.dark, dk);
+          if (dk < 0.5) { const gr = Math.sin((p.x * 40 + _noise3(p.x * 6, p.y * 6, p.z * 6) * 9) * 1.0); if (gr > 0.7) mix(k, [base[0] * 1.15, base[1] * 1.15, base[2] * 1.15], 0.35); }
+          if (look.caps && Math.abs(lat) > 58) mix(k, [0.9, 0.9, 0.92], Math.min(0.6, (Math.abs(lat) - 58) / 20));
+        } else if (look.kind === 'haze') {
+          const band = Math.max(0, 1 - Math.abs(lat) / 28) * Math.max(0, Math.min(1, (_fbm(p.x * 8, p.y * 8 + off, p.z * 8, 2) - 0.42) / 0.15));
+          mix(k, look.dark, band * 0.6);
+        } else if (look.kind === 'stripes') {
+          if (lat < -55) for (let s2 = 0; s2 < 4; s2++) {
+            const c = -73 + s2 * 4 + Math.sin(lon * D2R * 2 + s2) * 1.6;
+            const d = Math.abs(lat - c);
+            if (d < 0.9) mix(k, look.lines, (1 - d / 0.9) * 0.85);
+          }
+        } else if (look.kind === 'cantaloupe') {
+          const cell = Math.abs(_noise3(p.x * 18 + off, p.y * 18, p.z * 18) - 0.5) * 2;
+          const v2 = 0.86 + cell * 0.18; R[k] *= v2; G[k] *= v2; B[k] *= v2; hgt[k] += cell * 0.3;
+          const capEdge = -12 + (_fbm(p.x * 5, p.y * 5, p.z * 5 + off, 2) - 0.5) * 20;
+          if (lat < capEdge) mix(k, look.cap, Math.min(0.85, (capEdge - lat) / 10));
+        }
+      }
+    }
+    /* the great-circle cracks of an ice moon */
+    if (look.kind === 'ice') for (let q = 0; q < 70; q++) {
+      const z = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s0 = Math.sqrt(1 - z * z), ax = { x: s0 * Math.cos(t), y: z, z: s0 * Math.sin(t) };
+      const wdt = 0.003 + rnd() * 0.009, a0 = rnd() * Math.PI * 2, len = 0.6 + rnd() * 2.2;
+      const ref = Math.abs(ax.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+      let ux = ax.y * ref.z - ax.z * ref.y, uy = ax.z * ref.x - ax.x * ref.z, uz = ax.x * ref.y - ax.y * ref.x; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+      const wx = ax.y * uz - ax.z * uy, wy = ax.z * ux - ax.x * uz, wz = ax.x * uy - ax.y * ux;
+      for (let k = 0; k < N; k++) {
+        const d = vx[k] * ax.x + vy[k] * ax.y + vz[k] * ax.z;
+        if (Math.abs(d) > wdt) continue;
+        let ang = Math.atan2(vx[k] * wx + vy[k] * wy + vz[k] * wz, vx[k] * ux + vy[k] * uy + vz[k] * uz) - a0;
+        ang = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        if (ang > len) continue;
+        mix(k, look.lines, (1 - Math.abs(d) / wdt) * 0.8);
+      }
+    }
+    /* the volcano spots of Io */
+    if (look.kind === 'io') {
+      const COLS = [[0.70, 0.28, 0.14], [0.14, 0.11, 0.09], [0.93, 0.92, 0.86], [0.88, 0.52, 0.18], [0.55, 0.60, 0.30]];
+      /* the sulphur's own mottle first: orange and pale-green drifts */
+      for (let k = 0; k < N; k++) {
+        const m = _fbm(vx[k] * 5 + 3, vy[k] * 5, vz[k] * 5 + off, 3);
+        if (m > 0.56) mix(k, [0.85, 0.55, 0.22], Math.min(0.6, (m - 0.56) * 4));
+        else if (m < 0.40) mix(k, [0.78, 0.80, 0.55], Math.min(0.5, (0.40 - m) * 4));
+      }
+      for (let q = 0; q < 170; q++) {
+        const z = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s0 = Math.sqrt(1 - z * z), c = { x: s0 * Math.cos(t), y: z, z: s0 * Math.sin(t) };
+        const rad = (1.2 + Math.pow(rnd(), 2) * 8) * D2R, col = COLS[Math.floor(rnd() * COLS.length)], cr = Math.cos(rad * 1.6);
+        for (let k = 0; k < N; k++) {
+          const d = vx[k] * c.x + vy[k] * c.y + vz[k] * c.z;
+          if (d < cr) continue;
+          const a = Math.acos(Math.min(1, d)) / rad;
+          mix(k, col, Math.max(0, Math.min(1, 1.3 - a)) * 0.9);
+        }
+      }
+    }
+    /* craters: a bowl and a rim in the height, a little darker floor */
+    const crater = (c, rDeg, depth) => {
+      const cr2 = Math.cos(rDeg * 1.5 * D2R), lat0 = Math.asin(c.y) / D2R, lon0 = Math.atan2(c.x, c.z) / D2R;
+      const j0 = Math.max(0, Math.floor((90 - lat0 - rDeg * 1.6) * H / 180)), j1 = Math.min(H - 1, Math.ceil((90 - lat0 + rDeg * 1.6) * H / 180));
+      for (let j = j0; j <= j1; j++) {
+        const lat = 90 - (j + 0.5) * 180 / H, cl = Math.max(0.02, Math.cos(lat * D2R));
+        const span = Math.min(180, rDeg * 1.6 / cl + 1), i0 = Math.floor((lon0 - span + 180) * W / 360), i1 = Math.ceil((lon0 + span + 180) * W / 360);
+        for (let ii = i0; ii <= i1; ii++) {
+          const i = ((ii % W) + W) % W, k = j * W + i, d = vx[k] * c.x + vy[k] * c.y + vz[k] * c.z;
+          if (d < cr2) continue;
+          const r = Math.acos(Math.min(1, d)) / (rDeg * D2R);
+          if (r < 1) { hgt[k] += depth * (r * r - 1) * 1.2; const f = 1 - (look.kind === 'rock' ? 0.22 : 0.1) * (1 - r); R[k] *= f; G[k] *= f; B[k] *= f; }
+          else { const q2 = (r - 1) / 0.5; hgt[k] += depth * 0.5 * (1 - q2) * (1 - q2); const f = 1 + 0.06 * (1 - q2) * (1 - q2); R[k] *= f; G[k] *= f; B[k] *= f; }
+        }
+      }
+    };
+    for (let q = 0; q < (look.craters ?? 0); q++) {
+      const z = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s0 = Math.sqrt(1 - z * z);
+      const rDeg = 0.4 + Math.pow(rnd(), 5) * (look.smooth ? 4 : 9);
+      crater({ x: s0 * Math.cos(t), y: z, z: s0 * Math.sin(t) }, rDeg, (look.smooth ? 0.6 : look.kind === 'rock' ? 2 : 1) * Math.min(1.2, 0.25 + rDeg * 0.06));
+    }
+    (look.big ?? []).forEach(([la, lo, rr]) => crater(_vec(la, lo), rr, 2.2));
+    /* slopes, as Luna's */
+    const ge = new Float32Array(N), gn = new Float32Array(N), step = 2 * Math.PI / W;
+    for (let j = 0; j < H; j++) {
+      const lat = 90 - (j + 0.5) * 180 / H, cl = Math.max(0.05, Math.cos(lat * D2R));
+      for (let i = 0; i < W; i++) {
+        const k = j * W + i, e = j * W + (i + 1) % W, w = j * W + (i - 1 + W) % W;
+        const nn = Math.max(0, j - 1) * W + i, ss = Math.min(H - 1, j + 1) * W + i;
+        ge[k] = (hgt[e] - hgt[w]) / (2 * step * cl) * 0.0011;
+        gn[k] = (hgt[nn] - hgt[ss]) / (2 * step) * 0.0011;
+      }
+    }
+    for (let k = 0; k < N; k++) { R[k] = Math.max(0.03, Math.min(1, R[k])); G[k] = Math.max(0.03, Math.min(1, G[k])); B[k] = Math.max(0.03, Math.min(1, B[k])); }
+    return { r: R, g: G, b: B, ge, gn };
   }
 
   // ── the disc, rendered for an angle ──────────────────────
@@ -188,7 +315,7 @@ const MoonView = (() => {
   /** The light on a point of the moon: 0 night … 1 full sun. */
   function lightAt(p) { const d = p.x * SUN.x + p.y * SUN.y + p.z * SUN.z; const t = Math.max(0, Math.min(1, (d + 0.06) / 0.3)); return t * t * (3 - 2 * t); }
   function _render(D) {
-    const key = `${_yaw.toFixed(4)}:${_pitch.toFixed(4)}`;
+    const key = `${_key}:${_yaw.toFixed(4)}:${_pitch.toFixed(4)}`;
     if (D.key === key) return;
     D.key = key;
     const tex = texture(), data = D.img.data, n = D.size * D.size, TW = TEX.w, TH = TEX.h;   // tex: alb, ge, gn
@@ -203,7 +330,8 @@ const MoonView = (() => {
       const fu = (lon / (2 * Math.PI) + 0.5) * TW - 0.5, fv = (0.5 - lat / Math.PI) * TH - 0.5;
       const i0 = Math.floor(fu), j0 = Math.max(0, Math.min(TH - 2, Math.floor(fv))), du = fu - i0, dv = Math.max(0, Math.min(1, fv - j0));
       const a0 = j0 * TW + ((i0 + TW) % TW), a1 = j0 * TW + ((i0 + 1) % TW), b0 = a0 + TW, b1 = a1 + TW;
-      const alb = (tex.alb[a0] * (1 - du) + tex.alb[a1] * du) * (1 - dv) + (tex.alb[b0] * (1 - du) + tex.alb[b1] * du) * dv;
+      const bil = (A) => (A[a0] * (1 - du) + A[a1] * du) * (1 - dv) + (A[b0] * (1 - du) + A[b1] * du) * dv;
+      const cr = bil(tex.r), cg = bil(tex.g), cb2 = bil(tex.b), alb = (cr + cg + cb2) / 3;
       const ge = tex.ge[a0], gn = tex.gn[a0];
       /* the Sun's east and north parts here: the slope tips the ground towards it or away */
       const sl = Math.sin(lat), cl = Math.cos(lat), so = Math.sin(lon), co = Math.cos(lon);
@@ -211,11 +339,11 @@ const MoonView = (() => {
       const d0 = mx * SUN.x + my * SUN.y + mz * SUN.z, d = d0 - (ge * sE + gn * sN);
       const t = Math.max(0, Math.min(1, (d0 + 0.05) / 0.22)), lit = t * t * (3 - 2 * t);
       const limb = 0.7 + 0.3 * z, shade = Math.max(0, Math.min(1.3, 0.35 + d * 0.9));
-      const day = alb * lit * shade * limb * 255;
-      const earth = alb * (1 - lit) * 24 * limb;        // earthshine: a cold glow on the night
-      data[o]     = Math.min(255, day * 1.03 + earth * 0.55);
-      data[o + 1] = Math.min(255, day * 1.0 + earth * 0.75);
-      data[o + 2] = Math.min(255, day * 0.95 + earth * 1.15 + 4);
+      const day = lit * shade * limb * 255;
+      const earth = alb * (1 - lit) * 24 * limb;        // earthshine (a planet's shine out there): a cold glow on the night
+      data[o]     = Math.min(255, cr * day + earth * 0.55);
+      data[o + 1] = Math.min(255, cg * day + earth * 0.75);
+      data[o + 2] = Math.min(255, cb2 * day + earth * 1.15 + 4);
       data[o + 3] = z < 0.02 ? 255 * (z / 0.02) : 255;
     }
     D.ctx.putImageData(D.img, 0, 0);
@@ -361,9 +489,9 @@ const MoonView = (() => {
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(VIEW.cx + sv.x * _r * 0.2, VIEW.cy - sv.y * _r * 0.2, _r * 0.9, VIEW.cx, VIEW.cy, _r * 1.08) : null;
     if (g) { g.addColorStop(0, 'rgba(160,180,210,0.10)'); g.addColorStop(1, 'rgba(160,180,210,0)'); ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r * 1.08, 0, Math.PI * 2); ctx.fill(); }
-    if (!D.none && !_tex && !_texAsked) {
+    if (!D.none && !_texCache[_key] && _texAsked !== _key) {
       /* the first look: the surface is charted next frame — say so rather than freeze on the orrery */
-      _texAsked = true;
+      _texAsked = _key;
       ctx.fillStyle = '#1a1e28'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
       _text(ctx, 'CHARTING THE SURFACE…', VIEW.cx, VIEW.cy + 4, '#7a90a8', FONT_T(11), 'center');
     } else if (D.none) {
@@ -515,6 +643,14 @@ const MoonView = (() => {
       y += 20;
     });
     y += 16;
+    if (M.locked && Moon.locked?.(_key)) {
+      /* BEHIND THE MOON GATE (update331): a moon to look at — no house holds ground there yet, no war, no contract */
+      _text(ctx, 'BEHIND THE MOON GATE', X + 16, y, '#ff8a95', FONT_T(9)); y += 10;
+      ctx.font = FONT_M(10);
+      ['Nobody flies here yet — the Gate is not built.', 'No contracts, no ground to take.', 'A look from afar: its sky, its cold, its day.']
+        .forEach(l => { _text(ctx, l, X + 18, y + 14, '#9fb4cc', FONT_M(10)); y += 16; });
+      return;
+    }
     const h = Moon.houses();
     _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(9)); y += 4;
     [['YOURS', h.mine], ['AT WAR', h.enemyA], ['AT WAR', h.enemyB], ['STANDS ASIDE', h.neutral]].forEach(([w, k]) => {

@@ -26908,6 +26908,10 @@ section('279. Salvage (93b): crates in the wreckage, a man in his suit, the loot
       while (S.crates.length < 2) S.crates.push({ ...S.crates[0], id: `x${S.crates.length}`, x: S.crates[0].x + 40, by: null, cutT: 0, state: 'sealed' });
       S.crates.forEach(k => { k.grid = new sb.CargoGrid(3, 3); k.grid.add('ration_pack'); k.state = 'sealed'; });
       const [a, b] = S.crates;
+      /* update331: two crates the painted size (56 wide since update330) drifting where they spawned could overlap or sit
+         behind a wreck piece — set them apart, in the clear, so this is about one man taking two on one tank */
+      S.crates = [a, b]; S.debris = [];
+      b.x = a.x + sb.EVA.CRATE_W + 30; b.y = a.y;
       const man = player.crew.find(c => c.isPlayer && c.alive);
       man.race = 'pegasus';
       UI.selectCrew(man);
@@ -30929,8 +30933,8 @@ section('300. The loadout and the destination (113): shelf, ship and hold side b
     const eu = D.moons.find(m => m.key === 'europa');
     click(eu.x + eu.w / 2, eu.y + eu.h / 2);
     ok(BaseScreen._state().destMoon === 'europa', 'Europa can be looked at');
-    ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('destZoom').length === 0,
-       'but it is locked: no contracts, no LAUNCH');
+    ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('destZoom').length === 1,
+       'but it is locked: no contracts, no LAUNCH — only a closer look (update331)');
     const lu = D.moons.find(m => m.key === 'luna');
     click(lu.x + lu.w / 2, lu.y + lu.h / 2);
     key('Enter');
@@ -54472,13 +54476,13 @@ section('517. update329 (jj 13.12 19:41 — „ENTER BASE tylko do kontynuacji, 
   BaseScreen._act('destMoon', 'luna'); BaseScreen._act('destMoon', 'luna');
   ok(BaseScreen._state().screen === 'moon', 'a double click on Luna: in to the moon');
   BaseScreen._set({ screen: 'dest' });
+  /* update331 (jj 14.12: „nowe księżyce są zablokowane, tylko można na nie zerknąć”): a locked moon flies in — to look */
   BaseScreen._act('destMoon', 'europa'); BaseScreen._act('destMoon', 'europa');
-  ok(BaseScreen._state().screen === 'dest', 'a locked moon: a double click does not fly in');
-  BaseScreen._act('destZoom', 'europa');
-  ok(BaseScreen._state().screen === 'dest', 'nor does its LAUNCH');
-  Moon.MOONS.europa = { ...Moon.MOONS.luna, key: 'europa', name: 'EUROPA' };          // a moon with a globe, still behind the Gate
-  try { BaseScreen._act('destZoom', 'europa'); } finally { delete Moon.MOONS.europa; }
-  ok(BaseScreen._state().screen === 'dest', 'a locked moon with a globe of its own: LAUNCH does not fly in either');
+  ok(BaseScreen._state().screen === 'moon' && BaseScreen._state().destMoon === 'europa', 'a locked moon: a double click flies in to look at it');
+  quiet(() => BaseScreen.draw(ctx));
+  ok(BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('story').length === 0 && BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('moonBack').length === 1,
+     'but nothing to fly: no contracts, no chapter, no LAUNCH — BACK to the system');
+  BaseScreen._act('moonBack');
   BaseScreen._act('destMoon', 'luna');
   BaseScreen._act('destZoom', 'luna');
   quiet(() => BaseScreen.draw(ctx));
@@ -54599,6 +54603,48 @@ section('518. update330 (jj 13.12 22:28 — „dodaję wraki i kontenery do loot
   ok(Moon.pendingCaptures().map(t => t.id).join() === 'imb_arch', 'a new game starts its list empty: the first ground taken plays, asked or not before');
   quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); ['ch1', 'ch2', 'ch3', 'a1sh'].forEach(id => Story.complete(id)); delete Base.get().moonShown; });
   ok(Moon.pendingCaptures().length === 0, 'a save from before the list: what it holds counts as shown, no flood of old takings');
+})();
+
+section('519. update331 (jj 14.12 00:14 — „zrób na razie tylko zbliżenie na księżyce wszystkie, bez misji, z info tak jak mamy na naszym; na razie nieaktywne dla misji ze względu na gwiezdną bramę; nowe księżyce są zablokowane, tylko można na nie zerknąć”): the eight other moons up close — their numbers, their skies, their own surfaces — behind the Gate');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Moon, MoonView, Save, Base, BaseScreen } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  const OTHER = ['phobos', 'deimos', 'europa', 'io', 'ganymede', 'titan', 'enceladus', 'triton'];
+  const regions = Object.keys(Save.regions());
+  ok(OTHER.every(k => regions.includes(k)) && OTHER.every(k => Moon.get(k)), 'every moon on the orrery has its card');
+  for (const k of OTHER) {
+    const M = Moon.get(k), rows = M.info.map(r => r[0]);
+    ok(['GRAVITY', 'SURFACE', 'SUNLIGHT', 'ORBIT', 'ROTATION', 'ATMOSPHERE'].every(x => rows.includes(x)) && (rows.includes('RADIUS') || rows.includes('SIZE')),
+       `${M.name}: gravity, cold, sunlight, orbit, rotation, size, air`);
+    ok(['micro', 'nebula', 'asteroids'].every(h => Moon.HAZARD_LEVELS[M.hazards[h]]) && M.look && M.sectors.length === 0 && Moon.locked(k),
+       `${M.name}: its sky, its look, nothing to take, behind the Gate`);
+  }
+  ok(!Moon.locked('luna') && Moon.progress('europa').total === 0, 'Luna open; the Gate\'s moons have no war');
+  ok(new Set(OTHER.map(k => JSON.stringify(Moon.get(k).hazards))).size >= 5, 'their skies differ');
+  /* their own surfaces */
+  const avg = (t) => { let r = 0, g = 0, b = 0; for (let i = 0; i < t.r.length; i += 97) { r += t.r[i]; g += t.g[i]; b += t.b[i]; } const n = Math.ceil(t.r.length / 97); return [r / n, g / n, b / n]; };
+  const io = avg(MoonView.texture('io')), en = avg(MoonView.texture('enceladus'));
+  ok(io[0] > io[2] + 0.2 && io[1] > io[2] + 0.15, `Io: sulphur yellow (${io.map(v => v.toFixed(2))})`);
+  ok(en[0] > 0.8 && en[2] > 0.8 && en[2] >= en[0] - 0.02, `Enceladus: the whitest (${en.map(v => v.toFixed(2))})`);
+  ok(MoonView.texture('io') === MoonView.texture('io') && MoonView.texture('io') !== MoonView.texture('enceladus'), 'each painted once, each its own');
+  ok(/const key = `\$\{_key\}:\$\{_yaw/.test(fs.readFileSync(path.join(ROOT, 'js/moonview.js'), 'utf8')), 'the disc is rendered again for another moon, not kept from the last');
+  /* the orrery and the globe */
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('terra'); BaseScreen.open(); });
+  BaseScreen._set({ screen: 'dest', town: false, news: null });
+  BaseScreen._act('destMoon', 'titan');
+  const od = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+  ok(od.some(t => /LOOK CLOSER/.test(t)) && BaseScreen._zonesFor('destZoom').length === 1, 'the orrery: Titan shut — LOOK CLOSER');
+  BaseScreen._act('destZoom', 'titan');
+  ok(BaseScreen._state().screen === 'moon', 'in to look');
+  const md = captureText(ctx, () => BaseScreen.draw(ctx)).map(o => o.t);
+  ok(md.includes('TITAN') && md.includes('BEHIND THE MOON GATE') && !md.includes('THE WAR FOR THE MOON') && md.includes('NEBULAE') && md.includes('FREQUENT'), 'its card, its sky — and the Gate, not the war');
+  ok(BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('moonPick').length === 0, 'no contract, no LAUNCH, no mark');
+  quiet(() => BaseScreen._act('moonBack'));
+  ok(BaseScreen._state().screen === 'dest', 'BACK to the orrery');
 })();
 
 section('27. Engine boots and runs a frame');

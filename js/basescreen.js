@@ -602,12 +602,14 @@ const BaseScreen = (() => {
         /* the second click on the same moon, quick: in to it (update329) */
         const now = Date.now(), again = _moonClick.key === arg && now - _moonClick.at <= DOUBLE_CLICK_MS;
         _moonClick = again ? { key: null, at: 0 } : { key: arg, at: now };
-        if (again && open) return _act('destZoom', arg);
+        if (again) return _act('destZoom', arg);            // shut or open: in to look at it (update331)
+        void open;
         break;
       }
       /* THE MOON UP CLOSE (update328): MoonView draws it, ESC or BACK to the orrery */
-      case 'destZoom':    _moonFromTown = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)
-                              && (typeof Save === 'undefined' || !Save.regionUnlocked || Save.regionUnlocked(arg))) { _screen = 'moon'; MoonView.open(arg); } break;
+      /* every moon can be looked at up close (update331, jj 14.12: „nowe księżyce są zablokowane, tylko można na nie zerknąć”):
+         behind the Gate it is a look — no contracts in its panel, no LAUNCH */
+      case 'destZoom':    _moonFromTown = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _destMoon = arg; _screen = 'moon'; MoonView.open(arg); } break;
       case 'moonBack':    _screen = _moonFromTown ? null : 'dest'; _moonFromTown = false; break;
       case 'moonLoadout': _moonFromTown = false; return _act('loadout');
       case 'moonPick': {
@@ -5866,7 +5868,7 @@ const BaseScreen = (() => {
 
     // WHO FLIES, AND WHAT EACH CAN DO (update154, jj: "tak samo w liście info na mapie
     // kontraktów"): the commander first, then the hands — a name and his skills.
-    if (!onOrrery) {
+    if (!onOrrery && open) {
       const C = R.crew, cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
       const hands = Base.crew().filter(c => _picked.has(c.id));
       const people = [...(cap ? [{ rec: cap, cmd: true }] : []), ...hands.map(rec => ({ rec, cmd: false }))];
@@ -5905,9 +5907,16 @@ const BaseScreen = (() => {
     if (onOrrery) {
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
            { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
+      _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, open ? 'LAUNCH  ▶' : 'LOOK CLOSER  ▶',
+           { act: 'destZoom', arg: _destMoon, col: open ? '#ffd27a' : '#9fb4cc', font: '18px Orbitron, monospace',
+             sub: open ? `fly in to ${reg.label} — the missions are there  [ENTER]` : `${reg.label} up close — behind the Gate, nothing to fly  [ENTER]` });
+      return;
+    }
+    if (mode === 'moon' && !open) {
+      _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
+           { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the orrery' });
       _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
-           { act: open ? 'destZoom' : null, arg: _destMoon, enabled: open, col: '#ffd27a', font: '18px Orbitron, monospace',
-             sub: open ? `fly in to ${reg.label} — the missions are there  [ENTER]` : 'locked' });
+           { act: null, enabled: false, col: '#5a6478', font: '18px Orbitron, monospace', sub: 'behind the Moon Gate — nothing flies here yet' });
       return;
     }
     const mission = Base.missions().find(m => m.id === _mission);

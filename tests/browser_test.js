@@ -416,7 +416,7 @@ async function session1(browser) {
     await page.waitForTimeout(1500);                       // the first look charts the surface
     const moon = await page.evaluate(() => {
       const c = Renderer.getCtx(), px = c.getImageData(MoonView.VIEW.cx + 60, MoonView.VIEW.cy - 40, 1, 1).data;
-      return { screen: BaseScreen._state().screen, tex: !!MoonView.texture().alb, lum: px[0] + px[1] + px[2], yaw: MoonView.angles().yaw };
+      return { screen: BaseScreen._state().screen, tex: !!MoonView.texture().r, lum: px[0] + px[1] + px[2], yaw: MoonView.angles().yaw };
     });
     ok(moon.screen === 'moon' && moon.tex && moon.lum > 60, `the globe is painted (lum ${moon.lum})`);
     {

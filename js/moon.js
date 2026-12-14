@@ -117,6 +117,67 @@ const Moon = (() => {
     },
   };
 
+  /* THE OTHER MOONS, UP CLOSE (update331, jj 14.12 00:14: „zrób na razie tylko zbliżenie na księżyce wszystkie, bez misji,
+     z info tak jak na naszym; na razie nieaktywne dla misji ze względu na gwiezdną bramę — można tylko zerknąć”).
+     Real numbers (NASA fact sheets, rounded); `look` is what the globe paints (moonview.js `texture`); the hazards are
+     how their skies would read on a chart, shown on the card — no contract flies there yet. No sectors: nothing to take. */
+  const _sun = (pct) => ['SUNLIGHT', pct];
+  Object.assign(MOONS, {
+    phobos: { key: 'phobos', name: 'PHOBOS', sub: 'Mars · a captured rock falling slowly inward', locked: true,
+      info: [['GRAVITY', '0.0057 m/s² · a jump leaves it'], ['SURFACE', '−4 °C in sun · −112 °C in shadow'], _sun('43 % of what Luna gets'),
+             ['ORBIT', '7 h 39 min round Mars · 9 376 km'], ['ROTATION', 'locked — the same face to Mars'], ['SIZE', '27 × 22 × 18 km'],
+             ['ATMOSPHERE', 'none'], ['NOTE', 'Stickney crater — a third of it wide']],
+      hazards: { micro: 'frequent', nebula: 'none', asteroids: 'frequent' },
+      look: { kind: 'rock', base: [0.36, 0.31, 0.27], craters: 900, big: [[1, -49, 9]] }, sectors: [] },
+    deimos: { key: 'deimos', name: 'DEIMOS', sub: 'Mars · the small, smooth outer moon', locked: true,
+      info: [['GRAVITY', '0.003 m/s²'], ['SURFACE', 'about −40 °C'], _sun('43 % of what Luna gets'),
+             ['ORBIT', '30.3 h round Mars · 23 460 km'], ['ROTATION', 'locked — the same face to Mars'], ['SIZE', '15 × 12 × 11 km'],
+             ['ATMOSPHERE', 'none'], ['NOTE', 'dust deep enough to drown its craters']],
+      hazards: { micro: 'normal', nebula: 'none', asteroids: 'rare' },
+      look: { kind: 'rock', base: [0.46, 0.40, 0.35], craters: 160, smooth: true }, sectors: [] },
+    europa: { key: 'europa', name: 'EUROPA', sub: 'Jupiter · ice over an ocean', locked: true,
+      info: [['GRAVITY', '1.31 m/s² · 0.13 g'], ['SURFACE', '−160 °C at the equator · −220 °C at the poles'], _sun('3.7 % of what Luna gets'),
+             ['ORBIT', '3.55 days round Jupiter · 671 000 km'], ['ROTATION', 'locked — the same face to Jupiter'], ['RADIUS', '1 561 km'],
+             ['ATMOSPHERE', 'a trace of oxygen'], ['NOTE', 'an ocean under 15–25 km of ice']],
+      hazards: { micro: 'rare', nebula: 'normal', asteroids: 'rare' },
+      look: { kind: 'ice', base: [0.86, 0.83, 0.76], lines: [0.56, 0.38, 0.24], craters: 40 }, sectors: [] },
+    io: { key: 'io', name: 'IO', sub: 'Jupiter · four hundred volcanoes', locked: true,
+      info: [['GRAVITY', '1.80 m/s² · 0.18 g'], ['SURFACE', '−130 °C · lava at 1 600 °C'], _sun('3.7 % of what Luna gets'),
+             ['ORBIT', '1.77 days round Jupiter · 421 700 km'], ['ROTATION', 'locked — the same face to Jupiter'], ['RADIUS', '1 822 km'],
+             ['ATMOSPHERE', 'thin sulphur dioxide'], ['NOTE', 'the most volcanic body in the system']],
+      hazards: { micro: 'normal', nebula: 'frequent', asteroids: 'none' },
+      look: { kind: 'io', base: [0.86, 0.78, 0.36] }, sectors: [] },
+    ganymede: { key: 'ganymede', name: 'GANYMEDE', sub: 'Jupiter · the largest moon there is', locked: true,
+      info: [['GRAVITY', '1.43 m/s² · 0.15 g'], ['SURFACE', '−113 °C to −183 °C'], _sun('3.7 % of what Luna gets'),
+             ['ORBIT', '7.15 days round Jupiter · 1 070 400 km'], ['ROTATION', 'locked — the same face to Jupiter'], ['RADIUS', '2 634 km'],
+             ['ATMOSPHERE', 'a trace of oxygen'], ['NOTE', 'the only moon with its own magnetic field']],
+      hazards: { micro: 'normal', nebula: 'rare', asteroids: 'rare' },
+      look: { kind: 'twotone', base: [0.62, 0.59, 0.54], dark: [0.36, 0.33, 0.30], craters: 300, caps: true }, sectors: [] },
+    titan: { key: 'titan', name: 'TITAN', sub: 'Saturn · methane seas under an orange sky', locked: true,
+      info: [['GRAVITY', '1.35 m/s² · 0.14 g'], ['SURFACE', '−179 °C'], _sun('1.1 % of what Luna gets'),
+             ['ORBIT', '15.9 days round Saturn · 1 221 900 km'], ['ROTATION', 'locked — the same face to Saturn'], ['RADIUS', '2 575 km'],
+             ['ATMOSPHERE', 'nitrogen, 1.5 × Earth\'s pressure'], ['NOTE', 'rain, rivers and lakes — of methane']],
+      hazards: { micro: 'rare', nebula: 'frequent', asteroids: 'rare' },
+      look: { kind: 'haze', base: [0.86, 0.56, 0.24], dark: [0.55, 0.34, 0.16] }, sectors: [] },
+    enceladus: { key: 'enceladus', name: 'ENCELADUS', sub: 'Saturn · geysers of clean water', locked: true,
+      info: [['GRAVITY', '0.11 m/s² · 0.01 g'], ['SURFACE', '−198 °C'], _sun('1.1 % of what Luna gets'),
+             ['ORBIT', '1.37 days round Saturn · 237 900 km'], ['ROTATION', 'locked — the same face to Saturn'], ['RADIUS', '252 km'],
+             ['ATMOSPHERE', 'water vapour from its own geysers'], ['NOTE', 'the whitest thing in the system']],
+      hazards: { micro: 'frequent', nebula: 'normal', asteroids: 'rare' },
+      look: { kind: 'stripes', base: [0.95, 0.96, 0.98], lines: [0.55, 0.70, 0.82], craters: 120 }, sectors: [] },
+    triton: { key: 'triton', name: 'TRITON', sub: 'Neptune · orbiting backwards', locked: true,
+      info: [['GRAVITY', '0.78 m/s² · 0.08 g'], ['SURFACE', '−235 °C'], _sun('0.1 % of what Luna gets'),
+             ['ORBIT', '5.88 days round Neptune, retrograde · 354 800 km'], ['ROTATION', 'locked — the same face to Neptune'], ['RADIUS', '1 353 km'],
+             ['ATMOSPHERE', 'a whisper of nitrogen'], ['NOTE', 'nitrogen geysers out of a pink polar cap']],
+      hazards: { micro: 'normal', nebula: 'rare', asteroids: 'normal' },
+      look: { kind: 'cantaloupe', base: [0.76, 0.66, 0.60], cap: [0.92, 0.84, 0.82] }, sectors: [] },
+  });
+  /** Behind the Moon Gate: there to look at, nothing to fly. */
+  function locked(key) {
+    if (!get(key)?.locked) return false;
+    try { return !(typeof Save !== 'undefined' && Save.regionUnlocked?.(key)); } catch (e) { return true; }
+  }
+
   /* HULLS FOR SALE BY ACT (jj 02:20: „za zrobienie i dokończenie aktu”) — since update329 each house's own line
      (base.js HOUSE_YARDS); this is your house's, read when asked. The free starter is never locked. */
   function shipUnlockAct() { const y = _yard(); return y ? { ...y.line } : {}; }
@@ -184,7 +245,7 @@ const Moon = (() => {
   function progress(key = 'luna') {
     const war = territories(key).filter(t => t.sector.role === 'enemyA' || t.sector.role === 'enemyB');
     const taken = war.filter(captured).length;
-    return { taken, total: war.length, whole: taken === war.length && war.length > 0,
+    return { taken, total: war.length, whole: taken === war.length && war.length > 0, locked: locked(key),
              he3: he3PerCycle(key),
              sectors: sectors(key).filter(s => s.act).map(s => ({ id: s.id, name: s.name, act: s.act, house: houseOfRole(s.role),
                taken: s.territories.filter(t => captured({ ...t, sector: s })).length, of: s.territories.length })) };
@@ -198,7 +259,8 @@ const Moon = (() => {
   function _shown(key = 'luna') {
     try {
       const b = Base.get();
-      if (!Array.isArray(b.moonShown)) { b.moonShown = territories(key).filter(t => _war(t) && captured(t)).map(t => t.id); Save.save?.(); }
+      /* every moon's, whichever is opened first (update331: a peek at Europa must not start the list empty) */
+      if (!Array.isArray(b.moonShown)) { b.moonShown = keys().flatMap(k => territories(k)).filter(t => _war(t) && captured(t)).map(t => t.id); Save.save?.(); }
       return b.moonShown;
     } catch (e) { return null; }
   }
@@ -253,7 +315,7 @@ const Moon = (() => {
   }
 
   return { MOONS, TERRAIN, HAZARD_LEVELS, HAZARD_KINDS, NEUTRAL_OF, shipUnlockAct,
-           get, keys, sectors, territories, territoryById, sectorOfAct,
+           get, keys, locked, sectors, territories, territoryById, sectorOfAct,
            houses, houseOfRole, houseLabel, houseColor,
            captured, owner, active, visible, progress, he3PerCycle, harvest, pendingCaptures, markShown,
            hazards, hazardLevel, shipLock };
