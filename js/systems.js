@@ -168,6 +168,10 @@ const MODULE_WALL = {
      keeps the picture it has; the empty module has nothing more to wait for. Plate and lamps measured on the picture. */
   phoenix: { name: 'room_wall_phoenix', needsEq: true, plate: { x: 8.25, y: 11.9, w: 14.85, h: 10 },
              lamps: { xs: [76.2, 80.0, 83.8, 88.1], y: 9.6, r: 1.25 },
+             /* update333 (jj 15.12: „4 kropki, co pokazują powietrze, wchodzą na grafikę osłon modułu i powietrza — na jeden
+                zegar na grafice; również na grafice modułu broni”): the plate of the four lamp sockets, cut from the wall and
+                laid back OVER the machines — the lit air lamps sit in their own sockets, never on a gauge or a pipe */
+             housing: { x: 74, y: 7.75, w: 17, h: 4.25 },
              types: ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'reactor', 'default', 'artillery', 'autorepair',
                      'carbonite', 'cloaking', 'tractor'] },
 };
@@ -271,6 +275,17 @@ const HANGAR_ROOM = {
 /** A big picture (update219): the drawn room, not the 100 x 50 one painted by tools/room_painter.js. */
 function moduleArtBig(img) { return !!img && typeof HULL_GRID !== 'undefined' && img.width > HULL_GRID.MODULE_W; }
 /** Draw a module's picture into its room: smoothly when it is a big one (update219). */
+/** The air lamps' socket plate over a module's machines (update333): its rectangle of the wall, drawn again on top. */
+function drawModuleHousing(ctx, type, yard, art, eq, x, y, w, h) {
+  const H = yard && MODULE_WALL[yard]?.housing;
+  if (!H || !art || !eq || !art.width || !moduleWall(yard, type)) return false;
+  const px = art.width / HULL_GRID.MODULE_W, py = art.height / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H);
+  const kx = w / HULL_GRID.MODULE_W, ky = h / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H);
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(art, H.x * px, H.y * py, H.w * px, H.h * py, x + H.x * kx, y + H.y * ky, H.w * kx, H.h * ky);
+  ctx.imageSmoothingEnabled = sm;
+  return true;
+}
 function drawModuleArt(ctx, img, x, y, w, h) {
   if (!moduleArtBig(img)) { ctx.drawImage(img, x, y, w, h); return; }
   const sm = ctx.imageSmoothingEnabled, q = ctx.imageSmoothingQuality;
@@ -520,6 +535,7 @@ function drawModuleCard(ctx, type, yard, x, y, w, h) {
   drawModuleArt(ctx, art, x, y, w, h);
   const eq = moduleEquip(type, yard);
   if (eq) drawModuleArt(ctx, eq, x, y, w, h);
+  drawModuleHousing(ctx, type, yard, art, eq, x, y, w, h);                // update333
   drawModuleLights(ctx, moduleLights(type, yard), x, y, w, h, true, null);
   if (typeof drawModulePlate === 'function') drawModulePlate(ctx, type, yard, x, y, w, h, true);
   return art;
@@ -1160,6 +1176,7 @@ class ShipSystem {
       if (eq) drawModuleArt(ctx, eq, x, y, w, h);
       if (eq) drawModuleMotion(ctx, this, eq, x, y, w, h, powered);     // update242: the fan turns, the lights run
       drawModuleFx(ctx, this, art, eq, x, y, w, h, powered);            // update318: every module a little motion
+      drawModuleHousing(ctx, this.type, this.yard ?? null, art, eq, x, y, w, h);   // update333: the air lamps' sockets over the machines
       drawModuleLights(ctx, moduleLights(this.type, this.yard ?? null), x, y, w, h, powered, this);   // …and its lamps lit with it
       drawModulePlate(ctx, this.type, this.yard ?? null, x, y, w, h, powered);
       if (!powered) {

@@ -31104,7 +31104,7 @@ section('301. The solar system as it really stands (114): every planet and Pluto
       const real = ctx.fillText;
       ctx.fillText = function (t, x, y) {
         const s = String(t);
-        if (!names.has(s) || x > 800) return;          // the map's labels only
+        if (!names.has(s) || x > 940) return;          // the map's labels only (update333: the map is 940 wide)
         const w = (ctx.measureText && ctx.measureText(s).width) || s.length * 6;
         const x0 = ctx.textAlign === 'center' ? x - w / 2 : ctx.textAlign === 'right' ? x - w : x;
         runs.push({ t: s, x0, y, w });
@@ -33184,7 +33184,7 @@ section('314. Fixes after jj played 124–126 (127): a slab melts, their guns ge
     try { text = captureText(ctx, () => T._drawCombat(ctx)).map(o => o.t); }
     finally { ctx.strokeRect = realSR; }
     ok(text.includes('ENEMY FTL') && text.includes('6s'), `the bar names the drive and counts the seconds (${text.filter(t => /FTL|\ds$/.test(t))})`);
-    ok(text.includes('hit HELM / ENGINES'), 'and says where to shoot');
+    ok(text.includes('hit COCKPIT / ENGINES'), 'and says where to shoot (update333: COCKPIT)');
     ok(!text.some(t => /FTL SPOOLING/.test(t)), 'no marker hung over their hull any more');
     const pr = enemy.getRoomById(enemy.getSystem('piloting').roomId);
     ok(strokes.some(s => s.c === '#ff2d44' && Math.abs(s.x - (pr.x + 2)) < 1 && Math.abs(s.y - (pr.y + 2)) < 1),
@@ -33873,7 +33873,7 @@ section('320. The systems panel (134, jj: Starfield\'s "SHIP SYSTEMS"): a framed
     const pz = zones.filter(z => z.sysIndex === sh.systems.indexOf(m));
     ok(pz.length === m.maxPower - m.damagedLevels, `${m.type}: a clickable pip per working level (${pz.length})`);
   });
-  ok(['ENG', 'SHD', 'HELM', 'O₂'].every(l => text.some(t => t.t === l)), 'short names under the columns');
+  ok(['ENG', 'SHD', 'COCKPIT', 'O₂'].every(l => text.some(t => t.t === l)), 'short names under the columns (update333: COCKPIT, not HELM)');
   const bar = Renderer.reactorBarRect();
   const core = zones.find(z => z.reactorToggle);
   ok(bar && core && inP(bar.x, bar.y) && inP(core.x, core.y) && bar.y > Math.max(...zones.filter(z => z.sysIndex !== undefined).map(z => z.y)),
@@ -33936,7 +33936,7 @@ section('321. Their systems panel (135): the same rows, smaller, top right, noth
   ok(hull && inP(hull.x, hull.y), 'their hull, with its number');
   ok(['EVD', 'O₂', 'SHD'].every(w => text.some(t => t.t === w && inP(t.x, t.y))), 'their EVD, O₂ and SHD on it');
   const mods = foe.systems.filter(x => x.maxPower > 0 && x.type !== 'reactor');
-  const shortNames = ['HELM', 'ENG', 'O₂', 'SHD', 'W1', 'W2', 'WPN', 'MED'];
+  const shortNames = ['COCKPIT', 'ENG', 'O₂', 'SHD', 'W1', 'W2', 'WPN', 'MED'];   // update333: COCKPIT
   const labels = text.filter(t => inP(t.x, t.y) && shortNames.includes(t.t));
   ok(labels.length >= mods.length - 1, `a column per module of theirs (${labels.map(t => t.t).join(' ')})`);
   const eb = Renderer.enemyReactorBar();
@@ -34554,7 +34554,7 @@ section('327. The base, first pass (141): the shop\'s rows clear of each other, 
   {
     const seen = draw('SUPPLY');
     const buys = BaseScreen._zonesFor('buy'), tiles = BaseScreen.supplyRects().lines;
-    const items = seen.filter(o => /^(He2 50 L|AIR 50 L|MISSILES|SURVEY PROBE|RATIONS) — \d+ CC$/.test(o.t));
+    const items = seen.filter(o => /^(He2 100 L|AIR 100 L|MISSILES|SURVEY PROBE|RATIONS) — \d+ CC$/.test(o.t));   // 100 L since update333
     ok(items.length === 5, `five lines, whole names — air too (update208) (${items.map(o => o.t).join(' / ')})`);
     items.forEach(o => {
       const tile = tiles.find(L => o.x >= L.x && o.x < L.x + L.w && o.y > L.y && o.y < L.y + L.h);
@@ -41804,7 +41804,7 @@ section('382. The console of her yard (196, jj 4.11): Terra copper with a turbin
     ok(tt.some(t => t.t === ey.label && inR(E, t.x, t.y + 6)), `their yard's name on their plate (${ey.label})`);
     ok(S && S.x >= E.x && S.x + S.w <= E.x + E.w && S.y > E.y && S.y + S.h < E.y + E.h, 'their instruments in a strip inside their panel');
     ok(tt.some(t => /^\d+L$/.test(t.t) && inR(S, t.x, t.y)), 'their litres on it');
-    const cols = tt.filter(t => ['HELM', 'ENG', 'O₂', 'SHD', 'W1', 'W2', 'WPN', 'MED'].includes(t.t) && inR(E, t.x, t.y));
+    const cols = tt.filter(t => ['COCKPIT', 'ENG', 'O₂', 'SHD', 'W1', 'W2', 'WPN', 'MED'].includes(t.t) && inR(E, t.x, t.y));
     const mods = enemy.systems.filter(x => x.maxPower > 0 && x.type !== 'reactor').length;
     ok(cols.filter(t => t.x < S.x).length >= mods - 1 && cols.every(t => t.x < S.x), `their columns beside the instruments, to the left (update201) (${cols.filter(t => t.x < S.x).length} of ${mods})`);
     quiet(() => CombatManager.end());
@@ -42899,7 +42899,7 @@ section('395. After the demo review (208, jj 6.11: "1 a — tylko na starcie raz
     Base.earn(500);
     const g = Base.warehouseGrid(); g.clear(); Base.commitWarehouse(g);
     const cc0 = Base.cc(), r = Base.buySupply('air', 3);
-    ok(r.ok && Base.warehouseGrid().countOf('air') === 150 && Base.cc() === cc0 - 3 * Base.unitPrice('air'), `air by the 50 L (update250): three = 150 L (${r.message})`);
+    ok(r.ok && Base.warehouseGrid().countOf('air') === 300 && Base.cc() === cc0 - 3 * Base.unitPrice('air'), `air by the 100 L (update250, 333): three = 300 L (${r.message})`);
     ok(BaseScreen.SUPPLY_KEYS.air === 'air_med', 'in its two-cell cylinder');
     BaseScreen._set({ tab: 'SUPPLY', screen: null }); quiet(() => BaseScreen.draw(ctx));
     const plus = BaseScreen._zonesFor('buyQty').find(z => z.arg[0] === 'fuel' && z.arg[1] === 1);
@@ -46205,7 +46205,7 @@ section('435. jj 21.11 08:56 (250): the chase glides and a full burn gathers spe
     let at = null; cat.anim = { draw: (ctx, x, y) => { at = y; }, frame: 0 };
     const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
     try { cat.draw(ctx); } catch (e) { /* the plates after her body need more of a canvas */ }
-    ok(CrewMember.CAT_FEET >= 8 && at === 200 - CrewMember.CAT_FEET, `the cat drawn ${CrewMember.CAT_FEET} px up — her paws on the walk line, not in the duct (${at})`);
+    ok(CrewMember.CAT_FEET >= 1 && CrewMember.CAT_FEET <= 3 && at === 200 - CrewMember.CAT_FEET, `the cat drawn ${CrewMember.CAT_FEET} px up — her paws by the men's boots (update333: was 8.5, over them) (${at})`);
     const man = new CrewMember({ isPlayer: true, race: 'terra', name: 'Ace' }); man.x = 100; man.y = 200;
     at = null; man.anim = { draw: (ctx, x, y) => { at = y; }, frame: 0 };
     try { man.draw(ctx); } catch (e) { /* as above */ }
@@ -46290,10 +46290,10 @@ section('435. jj 21.11 08:56 (250): the chase glides and a full burn gathers spe
     Save.load(); Base.earn(2000);
     const g = Base.warehouseGrid(); g.clear(); Base.commitWarehouse(g);
     const f0 = Base.supply().fuel, a0 = Base.warehouseGrid().countOf('air');
-    ok(Base.buySupply('fuel', 1).ok && Base.supply().fuel - f0 === 5, `one He2 pack: 5 units, 50 L (${(Base.supply().fuel - f0) * 10} L)`);
-    ok(Base.buySupply('air', 1).ok && Base.warehouseGrid().countOf('air') - a0 === 50, 'one air pack: 50 L');
-    ok(Base.unitPrice('fuel') === 5 * 8, `a pack of He2 is five times the old price (${Base.unitPrice('fuel')} CC)`);
-    ok(Base.SHOP_LITRES === 50 && /\['fuel', 'He2 50 L'\], \['air', 'AIR 50 L'\]/.test(src('js/basescreen.js')), 'the shelf says 50 L');
+    ok(Base.buySupply('fuel', 1).ok && Base.supply().fuel - f0 === 10, `one He2 pack: 10 units, 100 L since update333 (${(Base.supply().fuel - f0) * 10} L)`);
+    ok(Base.buySupply('air', 1).ok && Base.warehouseGrid().countOf('air') - a0 === 100, 'one air pack: 100 L (update333)');
+    ok(Base.unitPrice('fuel') === 10 * 8, `a pack of He2 is ten times the old price (update333: 100 L) (${Base.unitPrice('fuel')} CC)`);
+    ok(Base.SHOP_LITRES === 100 && /\['fuel', `He2 \$\{Base\.SHOP_LITRES\} L`\], \['air', `AIR \$\{Base\.SHOP_LITRES\} L`\]/.test(src('js/basescreen.js')), 'the shelf says its litres (100 L since update333)');
   }
 
   // ── 8. THE SHIELD OPENS ONCE, SHUTS ONCE ──
@@ -47051,7 +47051,7 @@ section('439. jj 22.11 22:27 (253): the main menu from the base, the helmet in t
   }
   ok(/_kitBadge\(ctx, C\.x \+ C\.w - 30, C\.y \+ 6, cap\.id\);/.test(BS) && /_zones\.push\(\{ x, y, w: s, h: s, act: 'cpu', arg: id \}\)/.test(BS) && /'◆ KIT'/.test(BS),
      'the loadout\'s commander has a KIT button to his tablets; the mess says KIT (update310: and PATH beside it), not TABLETS');
-  ok(Base.unitPrice('air') === 10 && Base.SHOP_UNIT.air === 50, `50 L of air at the base: ${Base.unitPrice('air')} CC`);
+  ok(Base.unitPrice('air') === 20 && Base.SHOP_UNIT.air === 100, `100 L of air at the base: ${Base.unitPrice('air')} CC (update333)`);
   {
     sb.SECTOR_GATE.on = true;
     Base.get().story = null;       // the sector gate itself, not chapter 6's (update301 holds long contracts in a new game)
@@ -51032,7 +51032,7 @@ section('486. update297 (jj 4.12 — „nie mieszałbym za bardzo mechaniki… s
     BaseScreen._act('story', 'ch1');
     ok(BaseScreen._state().story === 'ch1', 'and back');
     const cards = captureText(ctx, () => BaseScreen.draw(ctx));
-    ok(BaseScreen._zonesFor('mission').length >= 1 && /const on = _mission === m\.id && !closed && !_story;/.test(read('js/basescreen.js')), 'the Courier card is not lit under the chapter');
+    ok(BaseScreen._zonesFor('mission').length >= 1 && /const on = _mission === m\.id && !closed && !_story( && [^;]*)?;/.test(read('js/basescreen.js')), 'the Courier card is not lit under the chapter');
     launchNow(BaseScreen);
     const lo = BaseScreen.consumeLaunch();
     ok(lo && lo.story === 'ch1', 'LAUNCH from the board: the chapter flies');
@@ -51826,7 +51826,7 @@ section('493. update304 (jj 6.12 02:12: „na razie użyj grafiki modułów z Te
   ok(!ModuleTips.active() && ModuleTips.current() === null, 'an older save: nothing — its captain knows his ship');
   /* in the game */
   const g = read('js/game.js');
-  ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null\);\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
+  ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null(, \{ aiming: !!_selectedWeapon \})?\);[^\n]*\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
      && g.indexOf("if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined')") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
   ok(/<script src="js\/moduletips\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ModuleTips', src: 'js\/moduletips\.js' \}/.test(g), 'registered');
   ok(ModuleTips.CARD.X > 300, 'top middle, clear of the crew list');
@@ -51868,7 +51868,7 @@ section('494. update305 (jj 6.12 22:41 — „info o akcie, tekst za szybko znik
   /* no shields in chapter 1 — the first ship has none */
   const c1 = Story.chapterById('ch1');
   ok(!/shield/i.test([c1.brief, c1.line, ...(c1.hints ?? [])].join(' ')), 'chapter 1 says nothing of shields');
-  ok((c1.hints ?? []).some(h => /^THE HELM — /.test(h)), 'it says the helm instead');
+  ok((c1.hints ?? []).some(h => /^THE COCKPIT — /.test(h)), 'it says the cockpit instead (update333: not HELM)');
   ok((+((g).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.305), 'version 0.305');
 })();
 
@@ -52188,12 +52188,13 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
   {
     quiet(() => { Base.addCrew(sb.makeStartingCrew()[0].serialise()); T._startContract(launch()); });
     ok(!T.commander && T._chairEmpty() && sb.Game.ordersOpen() && !sb.Game.hasCommander(), 'out there with nobody in the chair: the orders are open');
-    const n = heard(() => { ok(T._orderRefused('board') === false && T._orderRefused('recall') === false && T._orderRefused('doorsClose') === false, 'BOARD, RECALL, the doors: not refused'); });
+    /* update333 (jj 15.12: „rozkazy działają, mimo że nie mam kapitana”): the crew goes across and back on its own word; the doors are the captain's */
+    const n = heard(() => { ok(T._orderRefused('board') === false && T._orderRefused('recall') === false, 'BOARD, RECALL: not refused'); });
     ok(!n.length && T._payOrder('board') === true, 'and free — nothing said, nothing paid (there is no knowledge to pay them from)');
     ok(T._needCommander('RETREAT', true) === false && /_needCommander\('RETREAT', true\)/.test(G), 'RETREAT too');
     const s2 = heard(() => { ok(T._needCommander('EVASIVE PATTERN') === true, 'a special order is his: refused'); });
     ok(s2.some(m => /No commander in the chair/.test(m)), 'with the old words');
-    ok(/crewWord \? 'ORDERS · THE CREW\\'S OWN WORD'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · CREW'/.test(read('js/console.js')), 'the order panel and the MFD say whose word it is');
+    ok(/crewWord \? 'ORDERS · NO CAPTAIN — THE CREW: BOARD, RECALL, RETREAT'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · NO CAPTAIN'/.test(read('js/console.js')), 'the order panel and the MFD say whose word it is (update333: no captain — the crew boards, recalls, retreats)');
     /* his board's things wait for him */
     ok(T._awardRecord('a test') === null && T._awardChip({ minLevel: 1, maxLevel: 2 }, 'a test') === null, 'no record and no tablet from a fight before him');
   }
@@ -53705,7 +53706,7 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     const a0 = spin._fxA?.[0] ?? 0;
     sb.drawModuleFx(rec().ctx, spin, art, eq, 0, 0, 100, 50, true, 20.05);
     ok(spin._fxA[0] !== a0, 'the reactor\'s flywheels turn');
-    ok(/drawModuleFx\(ctx, this, art, eq, x, y, w, h, powered\);\s*[^\n]*\n\s*drawModuleLights\(ctx, moduleLights\(this\.type, this\.yard \?\? null\), x, y, w, h, powered, this\);/.test(SY), 'a module draws its motion and its lamps, before its plate and its dark');
+    ok(/drawModuleFx\(ctx, this, art, eq, x, y, w, h, powered\);\s*[^\n]*\n\s*(drawModuleHousing\([^\n]*\n\s*)?drawModuleLights\(ctx, moduleLights\(this\.type, this\.yard \?\? null\), x, y, w, h, powered, this\);/.test(SY), 'a module draws its motion and its lamps, before its plate and its dark (update333: the lamps\' sockets between)');
     /* the lamps */
     fake(new Map([['room_wall_terra', { width: 400, height: 200 }], ['room_eq_reactor_terra', { width: 400, height: 200 }]]));
     try {
@@ -54148,7 +54149,7 @@ section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno by
     DockingGame.drawSleeve = (...a) => { calls.push(a); return ds(...a); };
     try { quiet(() => T._drawCombat(r.ctx)); } finally { DockingGame.drawSleeve = ds; }
     ok(/const _docked = _wreckMode && !!_enemyShip\?\._sleeve;\n    if \(_docked\) Renderer\.drawBackground\(0\);/.test(read('js/game.js')) && /const _ground = typeof CombatGround !== 'undefined' && !_docked;/.test(read('js/game.js')), 'the docking\'s own sky, no plain under her');
-    ok(calls.length === 1 && Math.abs(calls[0][1] - (s.ours.x - 4)) < 1 && Math.abs(calls[0][3] - (s.hers.x + 4)) < 1 && calls[0][7] === 46, 'the sleeve drawn from our lock to hers, in the fight\'s frame');
+    ok(calls.length === 1 && Math.abs(calls[0][1] - (s.ours.x - 4)) < 1 && Math.abs(calls[0][3] - (s.hers.x + 4)) < 1 && calls[0][7] === 72, 'the sleeve drawn from our lock to hers, in the fight\'s frame (update333: at the base\'s size, 72)');
     /* through it */
     const men = T.playerShip.crew.filter(c => !c.isPet).slice(0, 2);
     if (!men.length) { const m = new sb.CrewMember({}); T.playerShip.addCrew(m); men.push(m); }
@@ -54332,7 +54333,7 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   ok(Moon.captured(arch) && Moon.owner(arch) === 'terra' && Moon.progress().taken === 1, 'every chapter flown: the ground is yours');
   ok(Moon.active()?.id === 'imb_plato' && Moon.visible(plato) && !Moon.visible(irid), 'and the next place shows');
   const he0 = Moon.he3PerCycle();
-  ok(he0 === Moon.TERRAIN.HARVEST.he3, `home's harvest field only (${he0})`);
+  ok(he0 === 0, `no harvest field at home since update333 — none taken yet (${he0})`);
   ['ch3', 'a1sh', 'ch4', 'ch5'].forEach(id => quiet(() => Story.complete(id)));
   ok(Moon.captured(irid) && Moon.he3PerCycle() === he0 + Moon.TERRAIN.HARVEST.he3, 'a harvest field taken: more He3 a contract');
   /* ── 4. HE3 AT THE DOCK ── */
@@ -54690,6 +54691,278 @@ section('520. update332 (jj 15.12 — „zajmijmy się grafiką wszystkich okien
   BaseScreen._set({ town: true });
   ok(drawn(['menu_buttons']).filter(a => a[0] === imgs.menu_buttons).length === 1, 'the town\'s LOADOUT on the plate too');
   ok(/const GAME_VERSION = '0\.3(3[2-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.332 or later');
+})();
+
+section('521. update333 (jj 15.12 — a list after a round of play): the title rocks without their black rims; the empty Aquarius module on the others\' floor; open doorways of Aquarius and Pegasus show the modules; a game\'s first hull brimmed, He2 and air by the 100 L, air 20 CC; Phoenix\'s air lamps in their sockets over the machines; Pegasus\'s airlocks clear of the plates; Pegasus\'s yard Hathor → Isis → Tefnut, ours with one hangar and two free bays; a bigger orrery that zooms, a smaller panel; only the starting ground at home, the mission picked on the map; her minimal console; the cat on the deck; Marcus\'s gunnery lesson and the TUTORIAL switch; the captain\'s orders wait for him; COCKPIT, not HELM; the sleeve walked inside; the offer on the let-them-go button');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const readPng = require('./pngread').readPng;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+
+  /* ── 1. THE TITLE'S ROCKS: NO BLACK RIM ── */
+  {
+    const im = readPng(path.join(ROOT, 'art', 'menu_bg_debris.png'));
+    let rim = 0, edge = 0;
+    for (let y = 1; y < im.h - 1; y++) for (let x = 1; x < im.w - 1; x++) {
+      const [r, g, b, a] = im.at(x, y);
+      if (!a) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => im.at(x + dx, y + dy)[3] === 0)) continue;
+      edge++;
+      if (Math.max(r, g, b) < 56 && r > b + 3) rim++;          // the black-brown fringe the cut left (the rock's own shade is blue)
+    }
+    ok(edge > 200 && rim / edge < 0.03, `the rocks' edges are rock, not a black rim (${rim} of ${edge} edge pixels)`);
+  }
+
+  /* ── 2. THE EMPTY AQUARIUS MODULE ON THE OTHERS' FLOOR ── */
+  {
+    const d = readPng(path.join(ROOT, 'art', 'room_default_aquarius.png')), s = readPng(path.join(ROOT, 'art', 'room_shields_aquarius.png'));
+    let same = 0, n = 0;
+    for (let y = 176; y < 200; y++) for (let x = 130; x < 400; x += 3) { if (x >= 176 && x < 226) continue; n++; if (d.at(x, y).slice(0, 3).join() === s.at(x, y).slice(0, 3).join()) same++; }
+    ok(same / n > 0.98, `its floor is the shield bay's grating (${same}/${n})`);
+    ok(/FLOOR_Y = 160/.test(read('tools/aquarius_v333/floor_default.py')), 'cut by tools/aquarius_v333/floor_default.py');
+  }
+
+  const sb = loadEngine();
+  const { Base, BaseScreen, Ship, Door, Moon, ModuleTips, Renderer, Story, Save } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  const realSource = sb.Assets.source, realGet = sb.Assets.get;
+  const fakeArt = (names) => {
+    const imgs = {};
+    sb.Assets.source = (n) => names.some(p => (p instanceof RegExp ? p.test(n) : p === n)) ? 'file' : realSource(n);
+    sb.Assets.get = (n) => names.some(p => (p instanceof RegExp ? p.test(n) : p === n)) ? (imgs[n] ??= { width: 400, height: 200, name: n }) : realGet(n);
+    return imgs;
+  };
+  const unfake = () => { sb.Assets.source = realSource; sb.Assets.get = realGet; };
+
+  /* ── 3. THE OPEN DOORWAY SHOWS THE MODULES (Aquarius, Pegasus) ── */
+  try {
+    fakeArt([/^room_.*_aquarius$/]);
+    ok(Door.onPaintedModules('aquarius') && !Door.onPaintedModules('terra'), 'Aquarius\'s modules are whole pictures, Terra\'s are not');
+    const P = new Ship('thoth', true, 80, 120), d = P.doors.find(x => !x.isAirlock && x.roomB && !String(x.roomB).startsWith('shaft'));
+    const fills = []; const c = new Proxy({}, { get: (t, k) => k === 'fillRect' ? () => fills.push(t.fillStyle) : (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
+    d._onDrawnWall = false; d._onPainted = true;
+    d._drawSlot(c, Door.ART, 100);
+    ok(fills[0] === 'rgba(0,0,0,0.22)', `the doorway's recess a light shade, not black (${fills[0]})`);
+    const B = []; const cb = new Proxy({}, { get: (t, k) => k === 'fillRect' ? (...a) => B.push(a) : (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+    ok(P._drawBulkheads(cb) === false && !B.length, 'no trim strip between the pictures (it was the dark pillar)');
+    const Pt = new Ship('hauler', true, 80, 120);
+    ok(Pt._drawBulkheads(cb) !== false, 'Terra keeps hers');
+    /* the airlocks a little into the hull wall, clear of the plate */
+    const L = P.doors.filter(x => x.isAirlock);
+    ok(L.length >= 2 && L.every(x => x.outward === -1 || x.outward === 1) && L.some(x => x.outward === -1) && L.some(x => x.outward === 1), 'every airlock knows which way is out');
+    const left = L.find(x => x.outward === -1);
+    ok(left._artOut('aquarius') === -Door.AIR_OUT && left._artOut('terra') === 0 && d._artOut('aquarius') === 0, `Pegasus/Aquarius: drawn ${Door.AIR_OUT} out (the plate clear); Terra, and inner doors, where they were`);
+    ok(sb.artYard('enemy_hathor') === 'aquarius', 'Pegasus wears Aquarius\'s modules (so has the same doorways)');
+  } finally { unfake(); }
+
+  /* ── 4. PHOENIX'S AIR LAMPS IN THEIR SOCKETS ── */
+  try {
+    fakeArt(['room_wall_phoenix', /^room_eq_.*_phoenix$/]);
+    const H = sb.MODULE_WALL.phoenix.housing, L = sb.MODULE_WALL.phoenix.lamps;
+    ok(H && L.xs.every(x => x > H.x && x < H.x + H.w) && L.y > H.y && L.y < H.y + H.h, 'the socket plate holds all four lamps');
+    const calls = []; const c = { drawImage: (...a) => calls.push(a), imageSmoothingEnabled: false };
+    const wall = sb.Assets.get('room_wall_phoenix'), eq = sb.Assets.get('room_eq_oxygen_phoenix');
+    ok(sb.drawModuleHousing(c, 'oxygen', 'phoenix', wall, eq, 0, 0, 100, 50) === true && calls.length === 1 && calls[0][0] === wall
+       && calls[0][1] === H.x * 4 && calls[0][5] === H.x && calls[0][7] === H.w, 'over the machines: the wall\'s own sockets, cut and laid back');
+    ok(sb.drawModuleHousing(c, 'oxygen', 'terra', wall, eq, 0, 0, 100, 50) === false && sb.drawModuleHousing(c, 'oxygen', 'phoenix', wall, null, 0, 0, 100, 50) === false, 'Terra keeps hers; a module with no machines has nothing to cover');
+    ok(/drawModuleFx\(ctx, this, art, eq, x, y, w, h, powered\);[^\n]*\n\s*drawModuleHousing\(ctx, this\.type/.test(read('js/systems.js')), 'in the ship, after the machines\' motion and before the lamps');
+  } finally { unfake(); }
+
+  /* ── 5. THE FIRST HULL BRIMMED; THE SHOP BY THE 100 L ── */
+  {
+    quiet(() => { T._newGame(); Base.setCorp('pegasus'); });
+    const t0 = Base.shipTanks(0);
+    ok(t0 && t0.he2.space < 1 && t0.air.space < 1 && t0.he2.amount > 0 && Base.tankRefusal(0) === null, `a new game's hull: both tanks to the brim (${t0?.he2.litres} L He2, ${Math.round(t0?.air.litres ?? 0)} L air)`);
+    ok(Base.get().starterBrimmed === true && Base.get().ships[0].starter === true, 'once a game — and she stays the untouched starter');
+    quiet(() => Base.fillShipTanks(0, 'he2'));
+    const e = Base.get().ships[0]; delete e.data.tanks;
+    quiet(() => Base.setCorp('pegasus'));
+    ok(Base.tankRefusal(0) !== null, 'picked again: no second free fill');
+    quiet(() => { T._newGame(); Base.setCorp('terra'); });
+    ok(Base.get().ships[0].key === 'scout' && Base.tankRefusal(0) === null, 'Terra\'s Bastet too');
+    ok(Base.SHOP_UNIT.air === 100 && Base.SHOP_UNIT.fuel === 10 && Base.unitPrice('air') === 20 && Base.SHOP_LITRES === 100, 'SUPPLY sells by the 100 L; 100 L of air is 20 CC');
+  }
+
+  /* ── 6. PEGASUS'S YARD, AND OUR TEFNUT ── */
+  {
+    const Y = sb.HOUSE_YARDS.pegasus.line;
+    ok(Y.enemy_hathor === 1 && Y.isis === 2 && Y.enemy_tefnut === 3, 'Hathor in Act I, Isis in Act II, Tefnut the carrier in Act III');
+    const ours = new Ship('enemy_tefnut', true, 0, 0), theirs = new Ship('enemy_tefnut', false, 0, 0);
+    const low = (s) => s.rooms.filter(r => r.floor === 0).map(r => `${r.type}:${r.w}`).join(',');
+    ok(low(ours) === 'hangar:200,empty:100,empty:100', `ours: one hangar and two free bays below (${low(ours)})`);
+    ok(low(theirs) === 'hangar:200,hangar:200', 'her navy\'s: both hangars still');
+    ok(ours.addModule('medbay') === false || ours.rooms.filter(r => r.type === 'empty').length === 1, 'a free bay takes a module');
+    ok(/SHIP_CATALOG[\s\S]*enemy_tefnut:[^\n]*two free bays/.test(read('js/base.js')), 'the yard says so');
+  }
+
+  /* ── 7. THE ORRERY: BIGGER, IT ZOOMS; A SMALLER PANEL ── */
+  {
+    quiet(() => { T._newGame(); Base.setCorp('terra'); T._openBase(); });
+    BaseScreen._set({ screen: 'dest', orreryDate: Date.UTC(2026, 11, 15) });
+    const V = BaseScreen.ORRERY_VIEW;
+    ok(V.rMax >= 430 && V.cx >= 460, `the system larger and further right (rMax ${V.rMax})`);
+    const D = BaseScreen.destRects();
+    ok(D.panel.x >= 950 && D.panel.w <= 320 && D.panel.h <= 430 && D.launch.y + D.launch.h <= D.panel.y + D.panel.h, `over the orrery the panel is smaller — ${D.panel.w} × ${D.panel.h}, LAUNCH inside it`);
+    const L0 = BaseScreen.orreryLayout(new Date(Date.UTC(2026, 11, 15))), e0 = L0.planets.earth;
+    quiet(() => BaseScreen.orrZoomAt(2, e0.sx, e0.sy));
+    const L1 = BaseScreen.orreryLayout(new Date(Date.UTC(2026, 11, 15))), e1 = L1.planets.earth, m1 = L1.planets.mars;
+    ok(BaseScreen.orrZoom() === 2 && Math.hypot(e1.sx - e0.sx, e1.sy - e0.sy) < 0.5, 'zoomed about the cursor: what was under it stays under it');
+    ok(Math.hypot(m1.sx - e1.sx, m1.sy - e1.sy) > 1.9 * Math.hypot(L0.planets.mars.sx - e0.sx, L0.planets.mars.sy - e0.sy), 'and the planets twice as far apart');
+    quiet(() => BaseScreen.draw(ctx));
+    const luna = BaseScreen._zonesFor('destMoon').find(z => z.arg === 'luna'), lm = L1.moons.luna;
+    ok(luna && Math.abs(luna.x + 9 - lm.sx) < 1 && Math.abs(luna.y + 9 - lm.sy) < 1, 'its moons are clicked where they are drawn, zoomed');
+    ok(BaseScreen._zonesFor('orrZoom').length === 3, `− + FIT by the Gate, all live at ×2 (${BaseScreen._zonesFor('orrZoom').length})`);
+    BaseScreen._act('orrZoom', 0);
+    ok(BaseScreen.orrZoom() === 1 && BaseScreen.orrPan().x === 0 && BaseScreen.orrPan().y === 0, 'FIT: the whole system again');
+    quiet(() => BaseScreen.orrZoomAt(100, 0, 0));
+    ok(BaseScreen.orrZoom() === BaseScreen.ORRERY_ZOOM.max && Math.abs(BaseScreen.orrPan().x) <= V.rMax * (BaseScreen.ORRERY_ZOOM.max - 1) + 1e-6, 'no further than its limit, the Sun never lost');
+    BaseScreen._act('orrZoom', 0);
+    const src = read('js/basescreen.js');
+    ok(/if \(m\.scrollDelta && onMap\) _orrZoomAt\(/.test(src) && /_orrPan = \{ x: _orrDrag\.px \+ dx, y: _orrDrag\.py \+ dy \}/.test(src), 'the wheel zooms, a drag moves the zoomed map');
+  }
+
+  /* ── 8. ONLY THE STARTING GROUND; THE MISSION PICKED ON THE MAP ── */
+  {
+    const home = Moon.get('luna').sectors.find(s => s.role === 'home');
+    ok(home.territories.length === 1 && home.territories[0].id === 'tranq_base' && Moon.he3PerCycle() === 0, 'at home: Tranquillity Base only — no free harvest field');
+    BaseScreen.MOON_PICK.on = true;
+    try {
+      quiet(() => { T._newGame(); Base.setCorp('terra'); T._openBase(); });
+      BaseScreen._set({ screen: 'dest' });
+      quiet(() => BaseScreen._act('destZoom', 'luna'));
+      quiet(() => BaseScreen.draw(ctx));
+      ok(BaseScreen._state().screen === 'moon' && BaseScreen._zonesFor('launch').length === 0, 'flown in: LAUNCH dark until the mission is picked');
+      const said = []; const n0 = sb.UI.notify; sb.UI.notify = (m) => said.push(m);
+      let r; try { r = BaseScreen._act('launch'); } finally { sb.UI.notify = n0; }
+      ok(!BaseScreen.consumeLaunch?.() && r !== 'launch', 'ENTER / LAUNCH refused');
+      ok(BaseScreen._zonesFor('moonShow').length === 1 && BaseScreen._zonesFor('story').length === 0, 'the chapter\'s card turns the globe to its mark — it does not pick');
+      const a = Moon.active('luna');
+      quiet(() => BaseScreen._act('moonPick', a.id));
+      quiet(() => BaseScreen.draw(ctx));
+      ok(BaseScreen._state().story === Story.next().id && BaseScreen._zonesFor('launch').length === 1, 'its ◈ on the map picks the chapter — LAUNCH lit');
+      quiet(() => BaseScreen._act('destZoom', 'luna'));
+      quiet(() => BaseScreen._act('mission', 'courier'));
+      quiet(() => BaseScreen.draw(ctx));
+      ok(BaseScreen._zonesFor('launch').length === 1, 'a contract card is a pick too');
+    } finally { BaseScreen.MOON_PICK.on = false; }
+  }
+
+  /* ── 9. HER MINIMAL CONSOLE ── */
+  {
+    const { player, enemy } = makeCombat(sb);
+    quiet(() => Renderer.drawHUD({ playerShip: player, enemyShip: enemy }));
+    const full = Renderer.enemyPanelRect();
+    Renderer.FOE_CONSOLE.mini = true;
+    try {
+      const tt = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: player, enemyShip: enemy })));
+      const E = Renderer.enemyPanelRect();
+      ok(Renderer.foeStripRect() === null && E.w < full.w - 60 && E.h <= full.h, `no tanks, dials, lamps or radar — ${Math.round(E.w)} wide (was ${Math.round(full.w)}), ${Math.round(E.h)} tall (was ${Math.round(full.h)}), strip ${JSON.stringify(Renderer.foeStripRect())}`);
+      ok(['EVD', 'SHD'].every(s => tt.some(t => t.t === s && t.x >= E.x && t.x <= E.x + E.w)) && !tt.some(t => /^\d+L$/.test(t.t)), 'the hull, the stats and the columns — no litres');
+    } finally { Renderer.FOE_CONSOLE.mini = false; quiet(() => sb.CombatManager.end()); }
+  }
+
+  /* ── 10. THE CAT ON THE DECK ── */
+  ok(sb.CrewMember.CAT_FEET === 2, 'the cat 2 px up — her paws by the men\'s boots');
+
+  /* ── 11. MARCUS'S GUNNERY LESSON, AND THE SWITCH ── */
+  {
+    ModuleTips.LESSON.on = true;
+    try {
+      const { player, enemy } = makeCombat(sb, { enemyArmed: true });
+      quiet(() => { Base.get().story = { done: [], fresh: true }; ModuleTips._reset(); ModuleTips.beginFight(); });
+      quiet(() => ModuleTips.update(2, player, null, { aiming: false }));
+      ok(ModuleTips.lesson()?.step === 'load' && ModuleTips.current()?.type === 'weapons', 'the first card of the first fight: the lesson, not the plain card');
+      const need = ModuleTips.gunNeeds(player);
+      ok(need.gun && need.room && typeof need.power === 'boolean' && typeof need.hand === 'boolean', 'it reads what her gun needs: power in WEAPONS, a hand at its console');
+      const tx = captureText(ctx, () => ModuleTips.draw(ctx, null, null, player)).map(o => o.t).join(' ');
+      ok(/LOADS/.test(tx) && /POWER/.test(tx) && /A HAND/.test(tx) && /[✓✗]/.test(tx), 'it says so, in colours, with a ✓ or ✗ for each');
+      const marks0 = ModuleTips.drawLessonMarks(ctx, player, enemy);
+      ok(marks0.marks.some(m => m.what === 'bay'), 'and outlines our gun bay');
+      const wsys = player.weaponRooms[0].system; wsys.power = Math.max(1, wsys.power); wsys.desiredPower = wsys.power;
+      quiet(() => ModuleTips.update(ModuleTips.LESSON.LOAD_MIN + 0.1, player, null, { aiming: false }));
+      ok(ModuleTips.lesson().step === 'pick', 'power in: CLICK YOUR GUN');
+      const marks1 = ModuleTips.drawLessonMarks(ctx, player, enemy);
+      ok(marks1.marks.some(m => m.what === 'gun') || !Renderer.weaponCards().length, 'her gun card outlined');
+      quiet(() => ModuleTips.update(0.1, player, null, { aiming: true }));
+      ok(ModuleTips.lesson().step === 'aim', 'a gun in hand: CLICK — FIRE HERE');
+      const tgt = ModuleTips.lessonTarget(enemy), marks2 = ModuleTips.drawLessonMarks(ctx, player, enemy);
+      ok(tgt?.system?.type === 'weapons' && marks2.marks.some(m => m.what === 'target' && m.id === tgt.id), 'on their WEAPONS room');
+      quiet(() => ModuleTips.update(0.1, player, null, { aiming: false }));
+      ok(ModuleTips.lesson().step === 'pick', 'the gun let go: back a step');
+      quiet(() => { ModuleTips.update(0.1, player, null, { aiming: true }); ModuleTips.noteAimed(); ModuleTips.update(0.1, player, null, { aiming: false }); });
+      ok(ModuleTips.lesson().step === 'done', 'a room of theirs given to the gun: done');
+      quiet(() => ModuleTips.update(ModuleTips.LESSON.DONE_S + 0.1, player, null, {}));
+      ok(ModuleTips.lesson() === null, 'and it goes');
+      ok(/if \(room && typeof ModuleTips !== 'undefined'\) ModuleTips\.noteAimed\?\.\(\);/.test(read('js/game.js')) && /\{ aiming: !!_selectedWeapon \}/.test(read('js/game.js')), 'the fight tells it about the aim');
+      /* the switch */
+      quiet(() => Save.setSetting('tutorial', false));
+      ok(!ModuleTips.active() && !T._tutorialOn(), 'OPTIONS → TUTORIAL OFF: no cards at all');
+      quiet(() => Save.setSetting('tutorial', true));
+      ok(ModuleTips.active() && T._tutorialOn(), 'ON: back');
+      const r = T._optTutorialRect(), f = T._optFilmsRect(), b = T._optBackRect();
+      ok(r.y > f.y + f.h && b.y > r.y + r.h, 'its row under JUMP FILMS, BACK and MUTE below it');
+      quiet(() => sb.CombatManager.end());
+    } finally { ModuleTips.LESSON.on = false; ModuleTips._reset(); }
+  }
+
+  /* ── 12. THE CAPTAIN'S ORDERS WAIT FOR HIM ── */
+  {
+    quiet(() => { T._newGame(); Base.setCorp('terra'); });
+    const held = Story.captainHeld?.();
+    T.commander = null;
+    ok(held && T._chairEmpty(), 'a new game: nobody in the chair');
+    const said = []; const n0 = sb.UI.notify; sb.UI.notify = (m) => said.push(m);
+    try {
+      ok(T._orderRefused('save') && T._orderRefused('return') && T._orderRefused('doorsOpen') && T._orderRefused('doorsClose'), 'SAVE POS, RETURN, OPEN ALL, CLOSE ALL: refused');
+      ok(!T._orderRefused('board') && !T._orderRefused('recall'), 'BOARD and RECALL: the crew\'s own (Act I teaches boarding with no captain)');
+    } finally { sb.UI.notify = n0; }
+    ok(said.length === 4 && said.every(m => /captain's order/.test(m)), 'and says why');
+    ok(!sb.Game.ordersOpen('save') && sb.Game.ordersOpen('board') && sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen(), 'the panel asks the same, order by order');
+  }
+
+  /* ── 13. COCKPIT, NOT HELM ── */
+  {
+    const { player, enemy } = makeCombat(sb);
+    const tt = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: player, enemyShip: enemy }))).map(o => o.t);
+    ok(tt.includes('COCKPIT') && !tt.includes('HELM'), 'the column says COCKPIT');
+    ok(ModuleTips.TIPS.piloting.name === 'THE COCKPIT' && sb.FIGHTER.MODS.find(m => m.k === 'helm').label === 'CKPT', 'Marcus and the fighter say it too');
+    quiet(() => sb.CombatManager.end());
+  }
+
+  /* ── 14. THE SLEEVE WALKED INSIDE ── */
+  {
+    quiet(() => { T._newGame(); Base.setCorp('terra'); });
+    const P = new Ship('hauler', true, 80, 120); sb.makeStartingCrew().forEach(c => P.addCrew(c)); P.assignStations();
+    T.playerShip = P; T.STATE = 'map'; Save.startRun();
+    quiet(() => T._startWreckBoarding(1, { seconds: 40 }));
+    const s = T.enemyShip?._sleeve;
+    const room = P.rooms.find(r => r.id === s.ours.roomA), feet = P.floorWalkY(room.floor);
+    const hand = P.crew.find(c => !c.isPet);
+    const party = T._makeParty(P, T.enemyShip, [hand]);
+    ok(party.sleeve && party.sleeveY === feet, `the party walks the sleeve's floor — the decks' walk line (${party.sleeveY} / ${feet})`);
+    const calls = [], fronts = [], ds = sb.DockingGame.drawSleeve, df = sb.DockingGame.drawSleeveFront;
+    sb.DockingGame.drawSleeve = (...a) => { calls.push(a); return ds(...a); };
+    sb.DockingGame.drawSleeveFront = (...a) => { fronts.push(a); return df(...a); };
+    const drawn = []; const d0 = hand.draw; hand.draw = function () { drawn.push(calls.length && !fronts.length ? 'inside' : 'outside'); };
+    party.members[0].phase = 'fly'; T.boardingParty = party; P.crew = P.crew.filter(c => c !== hand);   // cast off, as at the lock
+    try { quiet(() => T._drawCombat(ctx)); } finally { sb.DockingGame.drawSleeve = ds; sb.DockingGame.drawSleeveFront = df; hand.draw = d0; T.boardingParty = null; }
+    const th = calls[0]?.[7];
+    ok(th === 72 && Math.abs(calls[0][2] - (feet - 0.7 * th + th / 2)) < 0.01, `the base's tube, its floor on their feet (${th})`);
+    ok(drawn.length === 1 && drawn[0] === 'inside' && fronts.length === 1, `the man drawn once — inside: after the tube, before its frame (${drawn.join(',')}; ${calls.length} tube, ${fronts.length} frame)`);
+    ok(sb.DockingGame.TUBE_FRAME.glassTop < sb.DockingGame.TUBE_FRAME.glassBot && sb.DockingGame.TUBE_FRAME.posts.length === 5, 'the frame: roof, floor rail, the posts between four windows');
+    quiet(() => sb.CombatManager.end());
+  }
+
+  /* ── 15. WHAT THEY GIVE, ON THE BUTTON ── */
+  {
+    const G = read('js/game.js');
+    ok(/label: `Let them go — \$\{keys\.length > 1 \? 'pick one' : 'take'\}: \$\{_offerWords\(offers\[0\], keys, gun\?\.label\)\}`/.test(G)
+       && /label: `Let them go — \$\{keys\.length > 1 \? 'pick one' : 'take'\}: \$\{_offerWords\(result, keys, gun\?\.label\)\}`/.test(G), 'the surrender\'s and the quarter\'s choice name the cards');
+  }
+
+  ok(/const GAME_VERSION = '0\.3(3[3-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.333 or later');
 })();
 
 section('27. Engine boots and runs a frame');

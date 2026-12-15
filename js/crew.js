@@ -526,7 +526,10 @@ class CrewMember {
   /** THE CAT ON THE DECK, NOT UNDER IT (update250, jj 21.11: „kot u Terry chodzi za nisko, wygląda jakby chodził
    *  po wentylacji"): her frame is centred on her spot and her paws reach 8.5 px below it — the men's feet are
    *  ON the spot since the layered crew (update246). She is drawn this much higher, paws on the walk line. */
-  static get CAT_FEET() { return 8.5; }
+  /* …AND NOT OVER IT (update333, jj 15.12: „kot chodzi za wysoko — obniż go, wyrównaj z podłogą”): measured on the
+     screen beside a man, her paws stood 6.5 px over his boots — the men's feet went down onto the deck plate (update330)
+     and she stayed where she was. 2: her paws on the same line as his boots. */
+  static get CAT_FEET() { return 2; }
   /** A console with nothing to work (update250): every level shot out, or no power in it at all (the reactor has
    *  no power of its own to give it — only its levels count). */
   static consoleDead(sys) {

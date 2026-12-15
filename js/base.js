@@ -74,7 +74,9 @@ const SHIP_CATALOG = {
 const HOUSE_YARDS = {
   terra:    { start: 'scout',         line: { hauler: 1, enemy_khnum: 2, enemy_geb: 3, customs_cruiser: 4 } },
   aquarius: { start: 'enemy_ra',      line: { thoth: 1, frigate: 2, enemy_nephthys: 3 } },
-  pegasus:  { start: 'enemy_frigate', line: { enemy_hathor: 1, enemy_tefnut: 2, isis: 3 } },
+  /* update333 (jj 15.12: „odkrywanie statków jest w złej kolejności: najsłabszy statek to Hathor do odkrycia akt 1, 2 to Isis
+     akt 2, a 3 to Tefnut lotniskowiec”) */
+  pegasus:  { start: 'enemy_frigate', line: { enemy_hathor: 1, isis: 2, enemy_tefnut: 3 } },
   phoenix:  { start: 'enemy_raider',  line: { enemy_gunship: 1, osiris: 3 } },   // no Sopdet: the long carrier would stand over the orders panel
 };
 /** What a house's starter leaves at the yard: one shield layer is Act I's SHIELDS chapter, for every house. */
@@ -88,7 +90,7 @@ Object.assign(SHIP_CATALOG, {
   enemy_gunship:   { key: 'enemy_gunship',   cost: 300, label: 'Sobek',    blurb: 'Phoenix\'s gunship: seven bays, two gun bays, a shield layer.' },
   enemy_nephthys:  { key: 'enemy_nephthys',  cost: 360, label: 'Nephthys', blurb: 'Aquarius\'s cruiser: eight bays, two gun bays, a shield layer and a medbay.' },
   customs_cruiser: { key: 'customs_cruiser', cost: 400, label: 'Maat',     blurb: 'Terra\'s customs cruiser: nine bays, a tractor beam, two gun bays, shields and a medbay, reactor 14.' },
-  enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: two fighter hangars, a shield layer, a medbay.' },
+  enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: a fighter hangar, a shield layer, a medbay — and two free bays on her lower deck to fit.' },
 });
 /** The house whose yard built her (the first that lists her), or null. */
 function houseOfHull(key) {
@@ -554,7 +556,20 @@ const Base = (() => {
     if (b.ships.length === 1 && _untouchedStarter(b.ships[0]) && HOUSE_YARDS[key] && b.ships[0].key !== HOUSE_YARDS[key].start) {
       b.ships[0] = starterEntry(key);
     }
+    /* …AND HER TANKS FULL FOR THE FIRST FLIGHT (update333, jj 15.12: „na początku gry zrób załadowane statki O2 i H2 na
+       pierwszy start do pełna”): once per game, the free hull that has flown nothing goes out to the pad brimmed */
+    if (b.ships.length === 1 && _untouchedStarter(b.ships[0]) && !b.starterBrimmed) {
+      b.ships[0] = _brimmed(b.ships[0]);
+      b.starterBrimmed = true;
+    }
     _commit(); return true;
+  }
+  /** A hangar entry with both tanks to the brim (update333) — the first hull's, at the start of a game. */
+  function _brimmed(entry) {
+    const sh = _tanked(entry);
+    if (!sh) return entry;
+    for (const kind of ['he2', 'air']) Tanks.add(sh, kind, Math.floor(Tanks.space(sh, kind) + 1e-9));
+    return { ...entry, data: sh.serialise(), starter: true };
   }
   /** The free hull a game starts with, never flown: the old untouched Bastet, or a house starter we made — and no chapter flown, nothing in the air. */
   function _untouchedStarter(e) {
@@ -925,10 +940,12 @@ const Base = (() => {
      one unit of the shop is ten litres in the cylinder, at the port's air price */
   /* …AND BOTH BY THE 50 L (update250, jj 21.11: „zwiększ w sklepie ilość powietrza i H2 do 50, po 10 litrów to za
      mało"): one unit of SUPPLY is 50 L — five He2 units (10 L each), fifty litres of air — at five times the price. */
-  const SHOP_UNIT = { air: 50, fuel: 5 };
-  /* AIR AT THE BASE: 50 L FOR 10 CC (update253, jj 22.11) — 2 CC the 10 L, on the shelf and into her tank alike */
+  /* …AND BY THE 100 L (update333, jj 15.12: „H2 lub O2 kupuje się min. po 100 litrów, nie 50 jak było”; „cena w bazie O2
+     za 20 cc”): one unit of SUPPLY is 100 L — ten He2 units, a hundred litres of air; the air's 100 L is 20 CC */
+  const SHOP_UNIT = { air: 100, fuel: 10 };
+  /* AIR AT THE BASE: 2 CC THE 10 L (update253, jj 22.11) — 100 L for 20 CC since update333, on the shelf and into her tank alike */
   const BASE_AIR_PER_10 = 2;
-  const SHOP_LITRES = 50;
+  const SHOP_LITRES = 100;
 
   /** Put units on the shelf as real containers. Returns how many FIT. */
   function store(kind, qty) {
@@ -980,7 +997,7 @@ const Base = (() => {
     spend(put * unitPrice(kind));
     commitWarehouse(g);
     const noun = kind === 'fuel' ? 'He2' : kind === 'scan' ? 'survey probe(s)'
-               : kind === 'food' ? 'meals' : kind === 'air' ? '× 50 L of air' : 'missiles';
+               : kind === 'food' ? 'meals' : kind === 'air' ? `× ${SHOP_LITRES} L of air` : 'missiles';
     return { ok: true, message: kind === 'fuel' ? `Bought ${put * per * 10} L of He2 for ${put * unitPrice(kind)} CC.`
                               : kind === 'air' ? `Bought ${put * per} L of air for ${put * unitPrice(kind)} CC.`
                               : `Bought ${put} ${noun} for ${put * unitPrice(kind)} CC.` };

@@ -781,7 +781,7 @@ step('base SUPPLY — FOUR stock lines, and the last one is on the card', () => 
      SURVEY PROBE and RATIONS were drawn under the BUY buttons of the line
      above. A label's text box (its baseline and 9 px above) touches no
      button of any line. */
-  const items = seen.text.filter(o => /^(He2 50 L|AIR 50 L|MISSILES|SURVEY PROBE|RATIONS) — \d+ CC/.test(o.t));
+  const items = seen.text.filter(o => /^(He2 100 L|AIR 100 L|MISSILES|SURVEY PROBE|RATIONS) — \d+ CC/.test(o.t));   // 100 L since update333
   assert(items.length === 5, `five stock labels, air too (update208) (${items.length})`);
   items.forEach(o => buys.forEach(z => {
     const w = o.t.length * 6;

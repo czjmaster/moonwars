@@ -19,7 +19,7 @@ const ModuleTips = (() => {
                   hand: 'Manned, the layers come back sooner.', tip: 'Ion shots strip layers — keep it powered.' },
     engines:    { name: 'ENGINES', what: 'More power, more of their shots miss you — EVD on its screen.',
                   hand: 'A hand at the drive adds to it.', tip: 'They also carry you out of a fight when you jump.' },
-    piloting:   { name: 'THE HELM', what: 'With nobody at the helm she cannot dodge at all, and cannot jump.',
+    piloting:   { name: 'THE COCKPIT', what: 'With nobody in the cockpit she cannot dodge at all, and cannot jump.',   // update333: COCKPIT, not HELM
                   hand: 'A pilot at the yokes: the dodge counts.', tip: 'Keep somebody there, always.' },
     reactor:    { name: 'THE REACTOR', what: 'Every module runs on what it makes — the bars under each module.',
                   hand: 'Manned, it holds better when it is hit.', tip: 'Give power to what matters now; take it from what can wait.' },
@@ -72,13 +72,28 @@ const ModuleTips = (() => {
   const CARD = { W: 360, H: 104, X: 460, Y: 60, Y_MAP: 108, LIFE: 18, GAP: 5, FADE: 0.35 };   // Y_MAP: off a fight (update313)
 
   let _cur = null;            // { type, t }
+  /* ══ THE GUNNERY LESSON (update333, jj 15.12: „jak Marcus mówi o strzelaniu, to powinien powiedzieć dokładnie, że aby
+     załadować działo, potrzebna jest odpowiednia energia i załogant; ikonki i kolory tekstu — energia, broń, celownik —
+     wszystko, co może być pokazane wizualnie; jak mówi, aby kliknąć broń, to powinno być pokazane: zaznaczona broń, gracz
+     kliknie i zaznacza się jakiś moduł u przeciwnika, aby strzelił — niech będzie broń — tak gracz się nauczy”).
+     The first card of a new game's first fight is this one, in four steps, each waiting for the player:
+       load — what a gun needs to charge: ⚡ power in WEAPONS and a hand at its console, each with its ✓ / ✗ now;
+       pick — her gun card outlined and pointed at: click it (or 1);
+       aim  — their WEAPONS room outlined with a sight on it: click it;
+       done — what happens now (it keeps firing there), a few seconds.
+     A click on the card ends it; so do 75 s. `_lesson` { step, t, total } — not saved, the fight's. */
+  const LESSON = { on: true, LOAD_MIN: 4, DONE_S: 7, MAX_S: 75, H: 124 };   // `on` off: the plain WEAPONS card (the old suites)
+  let _lesson = null;
   let _gap = 0;               // seconds since the last went
   let _fightT = 0;
   let _rect = null;
 
   const _story = () => { try { return (typeof Base !== 'undefined' && Base.get) ? Base.get().story : null; } catch (e) { return null; } };
-  /** Do cards show in this game at all? (a new game only) */
-  function active() { const s = _story(); return !!(s && s.fresh); }
+  /* THE TUTORIAL SWITCH (update333, jj 15.12: „w menu trzeba zrobić przełącznik do tego tutoriala, aby pokazywał lub nie —
+     jak gracz zacznie od nowa inną korporacją, to będzie wiedział, jak grać”): OPTIONS → TUTORIAL. On unless turned off. */
+  function enabled() { try { return typeof Save === 'undefined' || !Save.getSetting || Save.getSetting('tutorial') !== false; } catch (e) { return true; } }
+  /** Do cards show in this game at all? (a new game only — and the tutorial on) */
+  function active() { const s = _story(); return !!(s && s.fresh) && enabled(); }
   function seen(type) { return !!_story()?.modules?.includes(type); }
   function _mark(type) {
     const s = _story(); if (!s) return;
@@ -136,21 +151,186 @@ const ModuleTips = (() => {
   }
 
   /** Each frame of a fight. `ship`: ours. `click`: {x, y} when the mouse went down this frame. */
-  function update(dt, ship, click = null) {
-    if (!active()) { _cur = null; _queue = []; return; }
+  /** What a gun needs, now: { power, hand, armed, gun } of her first gun bay (update333). */
+  function gunNeeds(ship) {
+    const room = ship?.weaponRooms?.[0] ?? null, sys = room?.system ?? null;
+    const power = !!sys && (sys.effectivePower?.() ?? sys.power ?? 0) > 0;
+    const hand = !!room && !!ship.consoleOperator?.(room.id);
+    const guns = (ship?.weapons ?? []).filter(Boolean);
+    return { power, hand, armed: guns.some(w => w.armed), gun: guns[0] ?? null, room };
+  }
+  /** Their room the lesson points at: their WEAPONS, or the first module they have. */
+  function lessonTarget(enemy) {
+    const rooms = enemy?.rooms ?? [];
+    return rooms.find(r => r.system?.type === 'weapons') ?? rooms.find(r => r.system) ?? rooms[0] ?? null;
+  }
+  function _lessonStep(dt, ship, ctx2) {
+    const L = _lesson; L.t += dt; L.total += dt;
+    const n = gunNeeds(ship);
+    if (L.step === 'load' && L.t >= LESSON.LOAD_MIN && n.power && n.gun) { L.step = 'pick'; L.t = 0; }
+    else if (L.step === 'pick' && ctx2.aiming) { L.step = 'aim'; L.t = 0; }
+    else if (L.step === 'aim' && !ctx2.aiming && !ctx2.aimed && !L.aimed) { L.step = 'pick'; L.t = 0; }
+    if ((L.step === 'pick' || L.step === 'aim') && (ctx2.aimed || L.aimed)) { L.step = 'done'; L.t = 0; }
+    if ((L.step === 'done' && L.t >= LESSON.DONE_S) || L.total >= LESSON.MAX_S) { _lesson = null; _cur = null; _gap = 0; }
+  }
+  function update(dt, ship, click = null, ctx2 = {}) {
+    if (!active()) { _cur = null; _queue = []; _lesson = null; return; }
     _fightT += dt;
+    if (_lesson) {
+      const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
+      if (on && _lesson.total > 0.4) { _lesson = null; _cur = null; _gap = 0; return true; }
+      _lessonStep(dt, ship, ctx2);
+      return false;
+    }
     if (_cur) return _advance(dt, click);
     _gap += dt;
     if (_queue.length && _gap >= 1) { _cur = _queue.shift(); return false; }      // a crew's first before a module (update313)
     if (_gap < CARD.GAP && _fightT > 2) return false;
     const t = due(ship, _fightT);
-    if (t) { _cur = { type: t, t: 0 }; _mark(t); }
+    if (t) {
+      _cur = { type: t, t: 0 }; _mark(t);
+      if (t === 'weapons' && LESSON.on && gunNeeds(ship).gun) { _lesson = { step: 'load', t: 0, total: 0 }; _cur.lesson = true; }   // the lesson, not the card (update333)
+    }
     return false;
   }
 
+  /* ── the lesson's drawing ── */
+  const COL = { power: '#ffd27a', hand: '#1aff8c', gun: '#ff9a3c', aim: '#ff4a5a', text: '#d8e2f0', dim: '#7a90a8' };
+  /** One line of coloured runs: [[text, colour], …] from (x, y). Returns the x it ended at. */
+  function _runs(ctx, runs, x, y) {
+    runs.forEach(([s, c]) => { ctx.fillStyle = c; ctx.fillText(s, x, y); x += ctx.measureText(s).width; });
+    return x;
+  }
+  function _bolt(ctx, cx, cy, s, col) {
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(cx + s * 0.15, cy - s * 0.5); ctx.lineTo(cx - s * 0.3, cy + s * 0.08); ctx.lineTo(cx - s * 0.02, cy + s * 0.08);
+    ctx.lineTo(cx - s * 0.15, cy + s * 0.5); ctx.lineTo(cx + s * 0.3, cy - s * 0.1); ctx.lineTo(cx + s * 0.02, cy - s * 0.1); ctx.closePath(); ctx.fill();
+  }
+  function _sight(ctx, cx, cy, r, col, lw = 1.5) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.moveTo(cx - r * 1.5, cy); ctx.lineTo(cx - r * 0.4, cy); ctx.moveTo(cx + r * 0.4, cy); ctx.lineTo(cx + r * 1.5, cy);
+    ctx.moveTo(cx, cy - r * 1.5); ctx.lineTo(cx, cy - r * 0.4); ctx.moveTo(cx, cy + r * 0.4); ctx.lineTo(cx, cy + r * 1.5); ctx.stroke();
+  }
+  function _icon(ctx, kind, cx, cy, s) {
+    ctx.save();
+    if (kind === 'power') _bolt(ctx, cx, cy, s, COL.power);
+    else if (kind === 'hand' && typeof StoryView !== 'undefined' && StoryView.drawHintIcon) StoryView.drawHintIcon(ctx, 'crew', cx, cy, s * 0.8, COL.hand);
+    else if (kind === 'gun' && typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) Renderer.drawSystemIcon(ctx, 'weapons', cx, cy, s, COL.gun);
+    else if (kind === 'aim') _sight(ctx, cx, cy, s * 0.32, COL.aim);
+    ctx.restore();
+  }
+  /** A pulsing frame round a rectangle, an arrow down onto it from above with its word. */
+  function _outline(ctx, r, col, word, now, below = false) {
+    const p = 0.5 + 0.5 * Math.sin(now * 6);
+    ctx.save();
+    ctx.strokeStyle = col; ctx.lineWidth = 2 + p * 1.5; ctx.globalAlpha = 0.65 + 0.35 * p;
+    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 20;
+    ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); ctx.setLineDash([]);
+    const ax = r.x + r.w / 2, ay = below ? r.y + r.h + 10 + p * 5 : r.y - 10 - p * 5, d = below ? -1 : 1;
+    ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(ax, ay); ctx.lineTo(ax - 8, ay - d * 11); ctx.lineTo(ax - 3, ay - d * 11); ctx.lineTo(ax - 3, ay - d * 20);
+    ctx.lineTo(ax + 3, ay - d * 20); ctx.lineTo(ax + 3, ay - d * 11); ctx.lineTo(ax + 8, ay - d * 11); ctx.closePath(); ctx.fill();
+    if (word) {
+      ctx.font = '11px Orbitron, monospace'; ctx.textAlign = 'center';
+      const ty = below ? ay + 32 : ay - 26, w = ctx.measureText(word).width + 12;
+      ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(ax - w / 2, ty - 12, w, 17);
+      ctx.fillStyle = col; ctx.fillText(word, ax, ty);
+    }
+    ctx.restore();
+  }
+  /** The lesson's marks on the ships and the HUD (the gun card, our gun bay, their room). */
+  function drawLessonMarks(ctx, ship, enemy, now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000) {
+    if (!_lesson) return null;
+    const n = gunNeeds(ship), out = { step: _lesson.step, marks: [] };
+    if (_lesson.step === 'load' && n.room) {
+      _outline(ctx, n.room, n.power && n.hand ? COL.hand : COL.power, n.power ? (n.hand ? 'CHARGING' : 'A HAND HERE') : '⚡ POWER', now);
+      out.marks.push({ what: 'bay', ...n.room });
+    }
+    if (_lesson.step === 'pick') {
+      const cards = (typeof Renderer !== 'undefined' && Renderer.weaponCards) ? Renderer.weaponCards() : [];
+      const c = cards.find(k => k.i === 0) ?? cards[0];
+      if (c) { _outline(ctx, c, COL.gun, 'CLICK YOUR GUN', now); out.marks.push({ what: 'gun', x: c.x, y: c.y, w: c.w, h: c.h }); }
+    }
+    if (_lesson.step === 'aim') {
+      const r = lessonTarget(enemy);
+      if (r) {
+        _outline(ctx, r, COL.aim, 'CLICK — FIRE HERE', now, true);
+        ctx.save(); _sight(ctx, r.x + r.w / 2, r.y + r.h / 2, 9 + 2 * Math.sin(now * 6), COL.aim, 2); ctx.restore();
+        out.marks.push({ what: 'target', x: r.x, y: r.y, w: r.w, h: r.h, id: r.id });
+      }
+    }
+    return out;
+  }
+  function _drawLesson(ctx, face, ship) {
+    if (typeof face === 'function') face = face('marcus');
+    const L = _lesson, n = gunNeeds(ship);
+    const a = Math.min(1, L.total / CARD.FADE, L.step === 'done' ? (LESSON.DONE_S - L.t) / CARD.FADE : 1);
+    const x = CARD.X - 30, y = CARD.Y, w = CARD.W + 60, h = LESSON.H;
+    _rect = { x, y, w, h };
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
+    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
+    ctx.textAlign = 'left';
+    const STEPS = ['load', 'pick', 'aim', 'done'], k = STEPS.indexOf(L.step);
+    ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
+    ctx.fillText(`MARCUS · YOUR GUNS · ${Math.min(3, k + 1)} / 3`, x + 70, y + 16);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893'; ctx.fillText('click here to skip', x + w - 10, y + 16); ctx.textAlign = 'left';
+    ctx.font = '12px Share Tech Mono, monospace';
+    const X = x + 70;
+    if (L.step === 'load') {
+      _runs(ctx, [['A gun ', COL.text], ['LOADS', COL.gun], [' only with two things:', COL.text]], X, y + 34);
+      ctx.font = '11px Share Tech Mono, monospace';
+      [['power', [['POWER', COL.power], [' in WEAPONS — the bars under its column', COL.dim]], n.power],
+       ['hand',  [['A HAND', COL.hand], [' at its console — a crewman in the gun bay', COL.dim]], n.hand]].forEach(([ic, runs, ok], i) => {
+        const ly = y + 54 + i * 20;
+        _icon(ctx, ic, X + 8, ly - 4, 14);
+        const ex = _runs(ctx, runs, X + 22, ly);
+        ctx.fillStyle = ok ? COL.hand : COL.aim; ctx.fillText(ok ? '  ✓' : '  ✗', ex, ly);
+      });
+      ctx.fillStyle = '#e8d8b0'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText(n.power ? (n.hand ? 'Both there — watch its bar fill. Next: aim it.' : 'Power is in. A hand at the console loads it faster.')
+                           : 'No power in WEAPONS: click its bars on the console (bottom left).', X, y + 104);
+    } else if (L.step === 'pick') {
+      _icon(ctx, 'gun', X + 8, y + 30, 16);
+      _runs(ctx, [['Click ', COL.text], ['YOUR GUN', COL.gun], [' — its card at the bottom', COL.text]], X + 22, y + 34);
+      ctx.font = '11px Share Tech Mono, monospace';
+      _runs(ctx, [['(or press ', COL.dim], ['1', COL.gun], [') — loaded or charging, both can aim.', COL.dim]], X, y + 56);
+      _runs(ctx, [['Its bar: ', COL.dim], ['charging', COL.power], [' → ', COL.dim], ['READY', COL.hand]], X, y + 76);
+      ctx.fillStyle = '#e8d8b0'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText('A charging gun fires the moment it is ready.', X, y + 104);
+    } else if (L.step === 'aim') {
+      _icon(ctx, 'aim', X + 8, y + 30, 16);
+      _runs(ctx, [['Now click ', COL.text], ['THEIR WEAPONS', COL.aim], [' on their ship', COL.text]], X + 22, y + 34);
+      ctx.font = '11px Share Tech Mono, monospace';
+      _runs(ctx, [['Your gun ', COL.dim], ['fires there', COL.aim], [' — and hits their gun bay.', COL.dim]], X, y + 56);
+      _runs(ctx, [['Hit ', COL.dim], ['WEAPONS', COL.gun], [' first — then they cannot shoot back.', COL.dim]], X, y + 76);
+      ctx.fillStyle = '#e8d8b0'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText('Changed your mind? Click the gun again to let it go.', X, y + 104);
+    } else {
+      _runs(ctx, [['Good. ', COL.hand], ['It keeps firing at that room', COL.text]], X, y + 34);
+      ctx.font = '11px Share Tech Mono, monospace';
+      _runs(ctx, [['every time it is ', COL.dim], ['charged', COL.power], [' — until you pick another.', COL.dim]], X, y + 56);
+      _runs(ctx, [['Then their ', COL.dim], ['SHIELDS', '#4db8ff'], [': each layer stops one shot.', COL.dim]], X, y + 76);
+    }
+    /* the steps, three dots */
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i < k ? COL.hand : i === k ? '#ffd27a' : '#2a3448';
+      ctx.beginPath(); ctx.arc(x + 22 + i * 14, y + h - 16, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(200,168,96,0.5)';
+    ctx.fillRect(x, y + h - 2, Math.round(w * Math.max(0, 1 - L.total / LESSON.MAX_S)), 2);
+    ctx.restore();
+    return { lesson: L.step, rect: _rect };
+  }
+
   /** The card, top middle under the HUD. */
-  function draw(ctx, face = null, at = null) {
+  function draw(ctx, face = null, at = null, ship = null) {
+    if (_lesson && ship) return _drawLesson(ctx, face, ship);
     if (!_cur) { _rect = null; return null; }
+    if (_cur.lesson) { _rect = null; return null; }
     if (_cur.moment) return _drawMoment(ctx, face, at);
     if (typeof face === 'function') face = face('marcus');
     const T = TIPS[_cur.type]; if (!T) return null;
@@ -221,9 +401,12 @@ const ModuleTips = (() => {
     return out;
   }
 
-  return { TIPS, AT, CARD, active, seen, due, beginFight, update, draw,
+  return { TIPS, AT, CARD, active, enabled, seen, due, beginFight, update, draw,
+           LESSON, gunNeeds, lessonTarget, drawLessonMarks, lesson: () => (_lesson ? { ..._lesson } : null),   // update333
+           /** A gun of ours was just given a room of theirs (game.js, the targeted click). */
+           noteAimed: () => { if (_lesson) _lesson.aimed = true; },
            MOMENTS, moment, seenMoment, tick, queued: () => _queue.slice(),                  // update313
-           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; } };
+           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; } };
 })();
 
 if (typeof window !== 'undefined') window.ModuleTips = ModuleTips;

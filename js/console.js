@@ -449,7 +449,7 @@ const ShipConsole = (() => {
       // every order costs knowledge (update98); without a commander they are refused — the title says which
       const has = (typeof Game !== 'undefined' && Game.hasCommander) ? Game.hasCommander() : true;
       const crew = !has && !!Game.ordersOpen?.();             // nobody in the chair yet: the crew's own word (update310)
-      title = has ? 'ORDERS · 1 KN' : crew ? 'ORDERS · CREW' : 'NO COMMANDER'; tcol = (has || crew) ? Y.dial.ink : '#ff7c20';
+      title = has ? 'ORDERS · 1 KN' : crew ? 'ORDERS · NO CAPTAIN' : 'NO COMMANDER'; tcol = has ? Y.dial.ink : crew ? '#ffb020' : '#ff7c20';   // update333: the crew boards, recalls, retreats — the rest waits
     } else if (page === 'yard') {
       drawMotif(ctx, Y.motif, body.x, body.y, body.w, body.h, t, R, Y, true);
       const H = _motifHead; title = H?.a ?? Y.label; right = H?.b ?? null; tcol = H?.ca ?? tcol;

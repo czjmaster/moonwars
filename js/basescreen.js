@@ -172,6 +172,12 @@ const BaseScreen = (() => {
   /* the globe opened by itself over the town (update330): BACK goes home, and its LAUNCH is the loadout — the ship, the crew and the gates first */
   let _moonFromTown = false;
   let _orreryDate  = null;        // null = now; a test pins a date
+  /* THE MISSION IS PICKED ON THE MAP (update333, jj 15.12: „tam, gdzie zdobywamy teren, tam jest akt na mapie … trzeba
+     zaznaczyć dany akt na mapie, aby zacząć”): on the moon nothing is lit when you fly in — LAUNCH waits for a click on the
+     act's ◈ mark (the chapter) or on a contract's card. `MOON_PICK.on` (the old suites, written before it, switch it off). */
+  const MOON_PICK = { on: true };
+  let _moonPicked = false;
+  const _moonUnpicked = () => MOON_PICK.on && _screen === 'moon' && !_moonPicked && !_moonFromTown;
   const RACK_VIS   = 3;              // taller rows, so fewer fit
   /* Promotion candidates visible at once. The panel is 386px tall and
      a candidate card is 84 — three fit under the heading with the
@@ -609,9 +615,16 @@ const BaseScreen = (() => {
       /* THE MOON UP CLOSE (update328): MoonView draws it, ESC or BACK to the orrery */
       /* every moon can be looked at up close (update331, jj 14.12: „nowe księżyce są zablokowane, tylko można na nie zerknąć”):
          behind the Gate it is a look — no contracts in its panel, no LAUNCH */
-      case 'destZoom':    _moonFromTown = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _destMoon = arg; _screen = 'moon'; MoonView.open(arg); } break;
+      case 'orrZoom':     if (arg === 0) _orrZoomAt(1 / ORRERY_ZOOM.max); else _orrZoomAt(arg > 0 ? ORRERY_ZOOM.step : 1 / ORRERY_ZOOM.step); break;   // update333: − + FIT
+      case 'destZoom':    _moonFromTown = false; _moonPicked = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _destMoon = arg; _screen = 'moon'; MoonView.open(arg); } break;
       case 'moonBack':    _screen = _moonFromTown ? null : 'dest'; _moonFromTown = false; break;
       case 'moonLoadout': _moonFromTown = false; return _act('loadout');
+      case 'moonShow': {                                 // update333: the chapter's card turns the globe to its mark — the pick is the map's
+        const a = typeof Moon !== 'undefined' ? Moon.active(_destMoon) : null;
+        if (a && typeof MoonView !== 'undefined') MoonView.select(a.id);
+        _say(`${a ? a.name : 'The mission'} — click its ◈ mark on the map to take the chapter.`, true);
+        break;
+      }
       case 'moonPick': {
         if (typeof MoonView !== 'undefined') MoonView.select(arg);
         /* THE MISSION'S MARK PICKS ITS CHAPTER (update330, jj 13.12: „klik w znacznik misji = wybór jej rozdziału”) */
@@ -671,10 +684,10 @@ const BaseScreen = (() => {
                      text: `${o.label} for ${o.cost} CC?`, detail: `${o.now}  →  ${o.next}` };
         break;
       }
-      case 'mission':  _mission = arg; _story = null; break;
+      case 'mission':  _mission = arg; _story = null; _moonPicked = true; break;
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
-        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _storyCarrier(); _storyModule(); _storyPoster(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
+        if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _moonPicked = true; _storyCarrier(); _storyModule(); _storyPoster(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
         break;
       }
       case 'scrollYard':  _yardScroll  += arg; _clampScroll(); break;
@@ -850,6 +863,7 @@ const BaseScreen = (() => {
          to recall a ship. It is the second irreversible act in this
          screen, so it asks, exactly like SELL does. */
       case 'launch': {
+        if (_moonUnpicked()) { _say('Pick the mission on the map first — click its ◈ mark (or a contract card).', false); break; }   // update333
         if (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight()) {
           _confirm = { act: 'doLaunch',
                        text: 'A contract is still out there. Launch anyway?',
@@ -2935,8 +2949,8 @@ const BaseScreen = (() => {
   const SHELF_GAP = 4;                                    // LootScreen's gap: the rack's beams sit in it
   const SHELF_VIS = 10;                                   // bays in view: the hall's width beside her hold (update220)
   const SUPPLY_KEYS = { fuel: 'he2_med', missiles: 'missile_rack', scan: 'survey_probe', food: 'ration_pack', air: 'air_med' };
-  /* He2 and air by the 50 L (update250) */
-  const SUPPLY_LINES = [['fuel', 'He2 50 L'], ['air', 'AIR 50 L'], ['missiles', 'MISSILES'], ['scan', 'SURVEY PROBE'], ['food', 'RATIONS']];
+  /* He2 and air by the 50 L (update250) — by the 100 L since update333, the label from Base.SHOP_LITRES */
+  const SUPPLY_LINES = [['fuel', `He2 ${Base.SHOP_LITRES} L`], ['air', `AIR ${Base.SHOP_LITRES} L`], ['missiles', 'MISSILES'], ['scan', 'SURVEY PROBE'], ['food', 'RATIONS']];
   /* HOW MANY (update208, jj: "kupowanie w SUPPLY nie 1 lub 5, a plus i minus — ile gracz będzie chciał") */
   const _buyQty = {};
   const BUY_MAX = 99;
@@ -4341,7 +4355,7 @@ const BaseScreen = (() => {
     const posted = others.map(o => _posts[o]).filter(r => r != null);
     const name = Base.crew().find(c => c.id === id)?.name ?? 'He';
     if (helmId != null && free === 0 && !posted.includes(helmId)) {
-      _say(`${name} takes the HELM — somebody has to fly her.`, true);
+      _say(`${name} takes the COCKPIT — somebody has to fly her.`, true);   // update333: not HELM
       return helmId;
     }
     const helmFromFree = helmId != null && !posted.includes(helmId) ? 1 : 0;
@@ -5348,7 +5362,35 @@ const BaseScreen = (() => {
     { key: 'titan',     planet: 'saturn',  rd: 40, L0: 300,       rate: 22.5770,      real: false, size: 4 },
     { key: 'triton',    planet: 'neptune', rd: 19, L0: 150,       rate: -61.2573,     real: false, size: 3 },   // retrograde
   ];
-  const ORRERY_VIEW = { cx: 400, cy: 392, tilt: 0.72, rMin: 50, rMax: 380 };
+  /* BIGGER, AND IT ZOOMS (update333, jj 15.12: „zwiększ grafikę układu słonecznego, zrób zoom — przybliżanie i oddalanie;
+     zmniejsz z lewej menu, tam nie potrzeba takiego dużego okna info”): the map takes the screen left of the panel, which
+     is narrower now (`ORRERY_PANEL`); the wheel zooms about the cursor (`ORRERY_ZOOM`), a drag moves the zoomed map, and
+     − / + / FIT sit by the Gate's button. `_orrView()` is the view of the moment — every position, click and label reads it. */
+  const ORRERY_VIEW = { cx: 470, cy: 396, tilt: 0.72, rMin: 54, rMax: 436 };
+  const ORRERY_ZOOM = { min: 1, max: 6, step: 1.25 };
+  const ORRERY_MAP = { x: 0, y: 92, w: 940, h: 620 };      // where the map is drawn (and its labels may stand)
+  let _orrZoom = 1, _orrPan = { x: 0, y: 0 }, _orrDrag = null;
+  function _orrView() {
+    const V = ORRERY_VIEW, z = _orrZoom;
+    return { cx: V.cx + _orrPan.x, cy: V.cy + _orrPan.y, tilt: V.tilt, rMin: V.rMin * z, rMax: V.rMax * z, zoom: z };
+  }
+  /** Zoom by `f` about the screen point (mx, my): what is under the cursor stays under it. Back to 1: the whole map. */
+  function _orrZoomAt(f, mx = ORRERY_VIEW.cx, my = ORRERY_VIEW.cy) {
+    const z0 = _orrZoom, z1 = Math.max(ORRERY_ZOOM.min, Math.min(ORRERY_ZOOM.max, z0 * f));
+    if (z1 === z0) return z0;
+    const V = ORRERY_VIEW, cx = V.cx + _orrPan.x, cy = V.cy + _orrPan.y;
+    _orrZoom = z1;
+    if (z1 <= ORRERY_ZOOM.min + 1e-6) { _orrPan = { x: 0, y: 0 }; return z1; }
+    _orrPan = { x: mx - (z1 / z0) * (mx - cx) - V.cx, y: my - (z1 / z0) * (my - cy) - V.cy };
+    _orrClampPan();
+    return z1;
+  }
+  /** The Sun never leaves the map by more than the zoomed system's reach. */
+  function _orrClampPan() {
+    const V = ORRERY_VIEW, reach = V.rMax * (_orrZoom - 1);
+    _orrPan.x = Math.max(-reach, Math.min(reach, _orrPan.x));
+    _orrPan.y = Math.max(-reach * V.tilt, Math.min(reach * V.tilt, _orrPan.y));
+  }
 
   /** Heliocentric longitude (deg) and distance (AU) of a planet at `ms`. */
   function _planetAt(p, ms) {
@@ -5367,7 +5409,7 @@ const BaseScreen = (() => {
   /** Where everything is at `date` — angles and screen positions, one source. */
   function orreryLayout(date = new Date()) {
     const ms = +date;
-    const V = ORRERY_VIEW, deg = Math.PI / 180;
+    const V = _orrView(), deg = Math.PI / 180;
     const span = Math.log(ORRERY_PLANETS[ORRERY_PLANETS.length - 1].a / ORRERY_PLANETS[0].a);
     const rd = (a) => V.rMin + (V.rMax - V.rMin) * Math.log(a / ORRERY_PLANETS[0].a) / span;
     const planets = {};
@@ -5382,8 +5424,9 @@ const BaseScreen = (() => {
     ORRERY_MOONS.forEach(m => {
       const host = planets[m.planet];
       const ang = ((m.L0 + m.rate * days) % 360 + 360) % 360;
-      moons[m.key] = { ...m, ang,
-        sx: host.sx + m.rd * Math.cos(ang * deg), sy: host.sy - m.rd * Math.sin(ang * deg) * V.tilt };
+      const rd = m.rd * Math.sqrt(V.zoom);                    // a moon's ring opens up as the map comes closer (update333)
+      moons[m.key] = { ...m, rd, ang,
+        sx: host.sx + rd * Math.cos(ang * deg), sy: host.sy - rd * Math.sin(ang * deg) * V.tilt };
     });
     return { date: new Date(ms), planets, moons };
   }
@@ -5619,6 +5662,20 @@ const BaseScreen = (() => {
     const fin = !ch && typeof Story !== 'undefined' && !!Story.actDone?.();
     const top = (ch || fin) ? 94 + 54 : 94, step = (ch || fin) ? 75 : 78, h = (ch || fin) ? 71 : 72;
     const end = top + list.length * step;
+    /* OVER THE ORRERY: A SMALLER PANEL (update333) — what the moon is, the war, how to get in, who flies, LAUNCH; the
+       contracts are on the moon (update329), so the long panel stood half empty. On the moon: the whole height, as before. */
+    if (_screen === 'dest' && typeof Moon !== 'undefined' && Moon.get(_destMoon)) {
+      const P = ORRERY_PANEL;
+      return {
+        panel: { ...P }, story: null, actDone: null, cards: [], crew: { x: P.x + 12, y: P.y + P.h, w: P.w - 24, h: 0 },
+        back:   { x: P.x + 12, y: P.y + P.h - 64, w: 92, h: 52 },
+        launch: { x: P.x + 112, y: P.y + P.h - 64, w: P.w - 124, h: 52 },
+        gate:   { x: 24, y: 664, w: 260, h: 40 },
+        zoom:   { x: 296, y: 664, w: 280, h: 40 },
+        zoomOut: { x: 296, y: 664, w: 40, h: 40 }, zoomIn: { x: 342, y: 664, w: 40, h: 40 }, zoomFit: { x: 388, y: 664, w: 64, h: 40 },
+        moons:  _orrMoonZones(),
+      };
+    }
     return {
       panel: { x: 820, y: 16, w: 444, h: 690 },
       story: ch ? { x: 832, y: 94, w: 420, h: 48, id: ch.id } : null,
@@ -5631,11 +5688,16 @@ const BaseScreen = (() => {
       gate:   { x: 24, y: 664, w: 260, h: 40 },
       zoom:   { x: 296, y: 664, w: 280, h: 40 },         // update328: the moon up close
       // Where each moon is TODAY (the orrery) — a small square round it to click.
-      moons:  Object.values(orreryLayout(_orreryNow()).moons)
-                .map(m => ({ x: m.sx - 9, y: m.sy - 9, w: 18, h: 18, key: m.key })),
+      moons:  _orrMoonZones(),
     };
   }
+  /** Where each moon is TODAY on the orrery, as the map draws it (zoomed too, update333) — a small square round it to click. */
+  function _orrMoonZones() {
+    return Object.values(orreryLayout(_orreryNow()).moons)
+                .map(m => ({ x: m.sx - 9, y: m.sy - 9, w: 18, h: 18, key: m.key }));
+  }
 
+  const ORRERY_PANEL = { x: 952, y: 16, w: 312, h: 420 };
   function _destPlanet(ctx, x, y, r, c1, c2, opts = {}) {
     ctx.save();
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r) : null;
@@ -5670,7 +5732,10 @@ const BaseScreen = (() => {
     // ── THE SOLAR SYSTEM, AS IT STANDS TODAY (update114) ──
     const now = _orreryNow();
     const O = orreryLayout(now);
-    const V = ORRERY_VIEW;
+    const V = _orrView();
+    const M = ORRERY_MAP;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(M.x, M.y - 92, M.w, M.h + 92); ctx.clip();   // the zoomed map stays left of the panel
     // the Sun at the centre
     ctx.save();
     const sg = ctx.createRadialGradient ? ctx.createRadialGradient(V.cx, V.cy, 2, V.cx, V.cy, 44) : null;
@@ -5683,6 +5748,7 @@ const BaseScreen = (() => {
       ctx.strokeStyle = p.key === 'earth' ? 'rgba(77,184,255,0.30)' : 'rgba(77,184,255,0.11)';
       ctx.beginPath(); ctx.ellipse(V.cx, V.cy, p.R, p.R * V.tilt, 0, 0, Math.PI * 2); ctx.stroke();
     });
+    ctx.restore();
     ctx.restore();
 
     ctx.textAlign = 'left';
@@ -5723,7 +5789,7 @@ const BaseScreen = (() => {
         const x0 = (align === 'center' ? x - w / 2 : x) + dx;
         const r = { x: x0 - 2 - iw, y: y + dy - h, w: w + 4 + iw, h: h + 3 };
         if (placed.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
-        if (r.x < 4 || r.x + r.w > 800 || r.y < 92 || r.y + r.h > 712) continue;   // stays on the map
+        if (r.x < 4 || r.x + r.w > M.x + M.w - 4 || r.y < 92 || r.y + r.h > 712) continue;   // stays on the map (update333: its new width)
         placed.push(r);
         if (lead) {
           ctx.strokeStyle = 'rgba(122,144,168,0.45)'; ctx.lineWidth = 1;
@@ -5744,9 +5810,12 @@ const BaseScreen = (() => {
       const rr = p.ring ? p.size * 1.9 : p.size;
       placed.push({ x: p.sx - rr - 1, y: p.sy - p.size - 1, w: rr * 2 + 2, h: p.size * 2 + 2 });
     });
+    const onMap = (x, y, r = 0) => x + r >= M.x && x - r <= M.x + M.w && y + r >= 0 && y - r <= 720;   // zoomed, some are off it
+    const sz = Math.pow(V.zoom, 0.35);                      // the discs grow a little as the map comes closer (update333)
     Object.values(O.planets).forEach(p => {
-      _destPlanet(ctx, p.sx, p.sy, p.size, p.c1, p.c2, { bands: p.bands, ring: p.ring });
-      label(p.label, p.sx, p.sy + p.size + 14, '9px Orbitron, monospace', p.key === 'earth' ? '#7a90a8' : '#4f6480');
+      if (!onMap(p.sx, p.sy, p.size * sz * 2)) return;
+      _destPlanet(ctx, p.sx, p.sy, p.size * sz, p.c1, p.c2, { bands: p.bands, ring: p.ring });
+      label(p.label, p.sx, p.sy + p.size * sz + 14, '9px Orbitron, monospace', p.key === 'earth' ? '#7a90a8' : '#4f6480');
     });
 
     const regions = (typeof Save !== 'undefined' && Save.regions) ? Save.regions() : {};
@@ -5754,6 +5823,7 @@ const BaseScreen = (() => {
       const reg = regions[m.key] || { label: m.key.toUpperCase() };
       const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(m.key) : m.key === 'luna';
       const host = O.planets[m.planet];
+      if (!onMap(m.sx, m.sy, 6)) return;
       // its orbit round the planet
       ctx.strokeStyle = open ? 'rgba(77,184,255,0.35)' : 'rgba(120,130,150,0.18)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(host.sx, host.sy, m.rd, m.rd * V.tilt, 0, 0, Math.PI * 2); ctx.stroke();
@@ -5781,6 +5851,14 @@ const BaseScreen = (() => {
       const parts = GATE_PARTS.filter(p => _gateHave(p) >= p.need).length;
       _btn(ctx, R.gate.x, R.gate.y, R.gate.w, R.gate.h, `MOON GATE  ·  ${parts} / ${GATE_PARTS.length} parts`,
            { act: 'destGate', col: '#7a8aa0', sub: 'build it to open the outer moons' });
+    }
+    // the zoom, beside it (update333)
+    if (R.zoomIn) {
+      _btn(ctx, R.zoomOut.x, R.zoomOut.y, R.zoomOut.w, R.zoomOut.h, '−', { act: 'orrZoom', arg: -1, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '18px Orbitron, monospace' });
+      _btn(ctx, R.zoomIn.x, R.zoomIn.y, R.zoomIn.w, R.zoomIn.h, '+', { act: 'orrZoom', arg: 1, enabled: _orrZoom < ORRERY_ZOOM.max, col: '#9fb4cc', font: '18px Orbitron, monospace' });
+      _btn(ctx, R.zoomFit.x, R.zoomFit.y, R.zoomFit.w, R.zoomFit.h, 'FIT', { act: 'orrZoom', arg: 0, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '11px Orbitron, monospace' });
+      ctx.fillStyle = '#3d4a63'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(`wheel to zoom${_orrZoom > 1 ? ' · drag to move' : ''} · ×${_orrZoom.toFixed(1)}`, R.zoomFit.x + R.zoomFit.w + 10, R.zoomFit.y + 24);
     }
     _drawContracts(ctx, b, R, regions, now, 'dest');
   }
@@ -5832,7 +5910,7 @@ const BaseScreen = (() => {
     } else {
       /* ── THE CHAPTER (update297): who hands it over, what it is, one line — gold, over the contracts ── */
       if (R.story && _destMoon === 'luna') {
-        const ch = Story.chapterById(R.story.id), S = R.story, on = _story === ch.id;
+        const ch = Story.chapterById(R.story.id), S = R.story, on = _story === ch.id && !_moonUnpicked();
         const who = Story.giverName(ch.giver);          // the marshal's is his keeper's (update301)
         ctx.save();
         ctx.fillStyle = on ? 'rgba(255,210,122,0.16)' : 'rgba(30,24,12,0.95)';
@@ -5854,8 +5932,14 @@ const BaseScreen = (() => {
           ctx.fillText(_clip(ctx, `ACT ${act.roman} PAYS: ${Story.actRewardsLine(act.n)}`, S.w - 10), S.x + 4, S.y + S.h + 12);
         }
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
-        ctx.fillText(_clip(ctx, ch.line, S.w - 80), S.x + 14, S.y + 38);
-        _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: 'story', arg: ch.id });
+        /* on the moon the chapter is picked on the map (update333): the card turns the globe to its ◈ and says so */
+        const onMoon = mode === 'moon' && MOON_PICK.on && !_moonFromTown;
+        ctx.fillText(_clip(ctx, ch.line, S.w - (onMoon && !on ? 200 : 80)), S.x + 14, S.y + 38);
+        if (onMoon && !on) {
+          ctx.textAlign = 'right'; ctx.fillStyle = '#ffd27a'; ctx.font = '9px Share Tech Mono, monospace';
+          ctx.fillText('◈ pick it on the map', S.x + S.w - 52, S.y + 38); ctx.textAlign = 'left';
+        }
+        _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: onMoon ? 'moonShow' : 'story', arg: ch.id });
       }
       /* THE ACT BEHIND YOU (update302): no chapter card any more — the strip says why, and what comes */
       if (R.actDone && _destMoon === 'luna') {
@@ -5879,7 +5963,7 @@ const BaseScreen = (() => {
       Base.missions().forEach((m, i) => {
         const c = R.cards[i];
         const closed = (typeof missionRefusal === 'function') ? missionRefusal(m) : null;
-        const on = _mission === m.id && !closed && !_story;
+        const on = _mission === m.id && !closed && !_story && !(mode === 'moon' && _moonUnpicked());   // update333: none lit before a pick
         ctx.save();
         ctx.fillStyle = on ? 'rgba(26,140,255,0.16)' : closed ? 'rgba(10,12,20,0.9)' : 'rgba(13,18,32,0.95)';
         ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 5); ctx.fill();
@@ -5954,11 +6038,12 @@ const BaseScreen = (() => {
     _holdLine(ctx, `hold ${S.used}/${S.cap}`, `  ·  ${_he2Text(S)}  ·  missiles ${S.missiles}  ·  rations ${S.food}`, P.x + 14, y0 + 39, '#9fb4cc', P.w - 28);
 
     if (onOrrery) {
+      /* the smaller panel's buttons (update333): their lines short enough for them */
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-           { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
+           { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'loadout' });
       _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, open ? 'LAUNCH  ▶' : 'LOOK CLOSER  ▶',
            { act: 'destZoom', arg: _destMoon, col: open ? '#ffd27a' : '#9fb4cc', font: '18px Orbitron, monospace',
-             sub: open ? `fly in to ${reg.label} — the missions are there  [ENTER]` : `${reg.label} up close — behind the Gate, nothing to fly  [ENTER]` });
+             sub: open ? `fly in to ${reg.label}  [ENTER]` : `up close — nothing flies  [ENTER]` });
       return;
     }
     if (mode === 'moon' && !open) {
@@ -5969,7 +6054,8 @@ const BaseScreen = (() => {
       return;
     }
     const mission = Base.missions().find(m => m.id === _mission);
-    const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed;
+    const unpicked = mode === 'moon' && _moonUnpicked();             // update333: nothing lit until the map's mark is clicked
+    const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed && !unpicked;
     if (mode === 'moon' && _moonFromTown) {
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
            { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the base' });
@@ -5985,7 +6071,7 @@ const BaseScreen = (() => {
     _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
          { act: can ? 'launch' : null, enabled: can, col: flying ? '#ffb020' : '#1aff8c',
            font: '18px Orbitron, monospace',
-           sub: can ? `${S.mission?.label ?? mission.label} · ${reg.label}  [ENTER]` : 'pick an open contract' });   // a chapter by its name (update297)
+           sub: can ? `${S.mission?.label ?? mission.label} · ${reg.label}  [ENTER]` : unpicked ? 'pick the mission ◈ on the map' : 'pick an open contract' });   // a chapter by its name (update297)
   }
 
   /* THE MOON UP CLOSE (update328): the globe turns under a drag (MoonView.update); a click that did not drag is a click */
@@ -6010,6 +6096,23 @@ const BaseScreen = (() => {
     if (Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) {
       if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) return _act('destZoom', _destMoon);   // LAUNCH here flies in to the moon (update329)
       return _act('launch');
+    }
+    /* THE ZOOM (update333): the wheel over the map, about the cursor; a drag on the zoomed map moves it */
+    {
+      const m = Input.mouse, M = ORRERY_MAP, onMap = m.x >= M.x && m.x < M.x + M.w && m.y >= M.y && m.y < M.y + M.h;
+      if (m.scrollDelta && onMap) _orrZoomAt(m.scrollDelta < 0 ? ORRERY_ZOOM.step : 1 / ORRERY_ZOOM.step, m.x, m.y);
+      if (_orrDrag && (m.leftDown || m.leftPressed)) {
+        const dx = m.x - _orrDrag.x, dy = m.y - _orrDrag.y;
+        _orrDrag.moved = Math.max(_orrDrag.moved, Math.hypot(dx, dy));
+        if (_orrDrag.moved > 4 && _orrZoom > ORRERY_ZOOM.min) { _orrPan = { x: _orrDrag.px + dx, y: _orrDrag.py + dy }; _orrClampPan(); }
+      }
+      if (_orrDrag && !m.leftDown && !m.leftPressed) {
+        const was = _orrDrag; _orrDrag = null;
+        if (was.moved > 4) return null;                       // a drag is not a click
+      }
+      if (m.leftPressed && onMap && _orrZoom > ORRERY_ZOOM.min && !_zones.some(z => z.act !== 'destMoon' && Utils.pointInRect(m.x, m.y, z.x, z.y, z.w, z.h))) {
+        _orrDrag = { x: m.x, y: m.y, px: _orrPan.x, py: _orrPan.y, moved: 0 };
+      }
     }
     if (!Input.mouse.leftPressed) return null;
     const mx = Input.mouse.x, my = Input.mouse.y;
@@ -6383,7 +6486,7 @@ const BaseScreen = (() => {
   }
 
   return {
-    open, update, draw, drawTips, consumeLaunch, DEPART, HELM_GATE, HANGAR_EXTRAS, keeperLine: (kp) => _keeperLine(kp, Base.get()), helmRefusal: () => _helmRefusal(), departing: () => _departing, consumeCpu, consumeLevelUp, packGrids, commitPack,
+    open, update, draw, drawTips, consumeLaunch, DEPART, HELM_GATE, MOON_PICK, HANGAR_EXTRAS, keeperLine: (kp) => _keeperLine(kp, Base.get()), helmRefusal: () => _helmRefusal(), departing: () => _departing, consumeCpu, consumeLevelUp, packGrids, commitPack,
     liveShelf,
     // exposed for tests
     _levels: _entryLevels,
@@ -6466,6 +6569,7 @@ const BaseScreen = (() => {
     supplyRects, supplyToHold, supplyToShelf, _supplyForget: () => { _supplyClick = null; }, SUPPLY_KEYS, liftRuns: () => _lift.map(l => ({ ...l })), shelfSel: () => _shelfSel, LIFT,
     /** The real-time solar system the destination draws (update114). */
     orreryLayout, orreryDistance, ORRERY_PLANETS, ORRERY_MOONS,
+    ORRERY_VIEW, ORRERY_ZOOM, ORRERY_PANEL, orrZoom: () => _orrZoom, orrPan: () => ({ ..._orrPan }), orrZoomAt: (f, x, y) => _orrZoomAt(f, x, y),   // update333
     /** The hull drawn in the loadout's stage (rooms in screen coordinates). */
     loadoutShip: () => _preview,
     /* The Gate's parts table and the live count off the shelf — the

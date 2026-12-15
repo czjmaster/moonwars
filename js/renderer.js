@@ -1884,6 +1884,8 @@ const Renderer = (() => {
       ? (Game.ordersOpen ? Game.ordersOpen() : Game.hasCommander()) : true;
     /* nobody in the chair yet, in a new game (update310): the crew's own word, live and free */
     const crewWord = has && typeof Game !== 'undefined' && Game.hasCommander && !Game.hasCommander();
+    /* …only for what the crew does on its own (update333): SAVE POS, RETURN, OPEN / CLOSE ALL wait for a captain */
+    const open = (key) => has && (!crewWord || !Game.ordersOpen || Game.ordersOpen(key));
     const DEAD = '#3a4560';
 
     ctx.fillStyle = has ? '#4a6080' : '#ff7c20';
@@ -1891,7 +1893,7 @@ const Renderer = (() => {
     ctx.textAlign = 'left';
     /* EVERY ORDER COSTS KNOWLEDGE (update98), so the heading says how
        much — a button that greys out with no word why is a riddle. */
-    if (!mfd) ctx.fillText(crewWord ? 'ORDERS · THE CREW\'S OWN WORD' : has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);
+    if (!mfd) ctx.fillText(crewWord ? 'ORDERS · NO CAPTAIN — THE CREW: BOARD, RECALL, RETREAT' : has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);
 
     /* Can he PAY for it? The same question game.js asks on the click. */
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;
@@ -1915,10 +1917,10 @@ const Renderer = (() => {
       ctx.textAlign = 'left';
     };
 
-    btn(R.crewSave,   'SAVE POS',  '#4db8ff', has && pays('save'));
-    btn(R.crewReturn, 'RETURN',    '#1aff8c', has && pays('return'));
-    btn(R.doorsOpen,  'OPEN ALL',  '#1aff8c', has && pays('doorsOpen'));
-    btn(R.doorsClose, 'CLOSE ALL', '#ff5566', has && pays('doorsClose'));
+    btn(R.crewSave,   'SAVE POS',  '#4db8ff', open('save') && pays('save'));
+    btn(R.crewReturn, 'RETURN',    '#1aff8c', open('return') && pays('return'));
+    btn(R.doorsOpen,  'OPEN ALL',  '#1aff8c', open('doorsOpen') && pays('doorsOpen'));
+    btn(R.doorsClose, 'CLOSE ALL', '#ff5566', open('doorsClose') && pays('doorsClose'));
     _powerClickZones.push({ ...R.crewSave,   crewSave: true });
     _powerClickZones.push({ ...R.crewReturn, crewReturn: true });
     _powerClickZones.push({ ...R.doorsOpen,  doorsOpen: true });
@@ -1932,8 +1934,8 @@ const Renderer = (() => {
     const boardN = (typeof UI !== 'undefined' && UI.getSelectedCrewAll)
       ? UI.getSelectedCrewAll().filter(c => c.alive).length : 0;
     btn(R.board,   boardN ? `BOARD ${Math.min(boardN, 3)}` : 'BOARD',
-        '#ff2d44', has && inCombat && pays('board'));
-    btn(R.recall,  'RECALL',  '#4db8ff', has && inCombat && pays('recall'));
+        '#ff2d44', open('board') && inCombat && pays('board'));
+    btn(R.recall,  'RECALL',  '#4db8ff', open('recall') && inCombat && pays('recall'));
     /* HELD (update171): the beam has us — the button says why it is dead. */
     const held = inCombat && typeof CombatManager !== 'undefined' && CombatManager.tractorLocked?.();
     if (held) btn(R.retreat, 'TRACTOR LOCK', '#5fe8ff', true);
@@ -3181,7 +3183,9 @@ const Renderer = (() => {
    *  tests ask this instead of hard-coding one layout's numbers. */
   function modulePip() { return _reactorLayout === 'S' ? { w: SYS_PANEL.pipW, h: SYS_PANEL.pipH } : { w: 22, h: 9 }; }
 
-  const SYS_SHORT = { engines: 'ENG', shields: 'SHD', oxygen: 'O₂', piloting: 'HELM', medbay: 'MED',
+  /* COCKPIT, NOT HELM (update333, jj 15.12: „Helm zrób na Kokpit nazwę, bo tak myląca jest”) — the module is the Cockpit
+     everywhere else (SYSTEM_DEFS); the column's word shrinks to fit (`_sysColumn`) */
+  const SYS_SHORT = { engines: 'ENG', shields: 'SHD', oxygen: 'O₂', piloting: 'COCKPIT', medbay: 'MED',
     weapons: 'WPN', cloaking: 'CLK', artillery: 'ART', autorepair: 'REP', carbonite: 'CRB', hangar: 'HGR',
     sensors: 'SNS', doors: 'DOOR', teleporter: 'TEL', drones: 'DRN', mind: 'MND', hacking: 'HCK' };
 
@@ -3190,6 +3194,8 @@ const Renderer = (() => {
      rows, so a pip or a shield block cannot mean one thing on our side
      and another on theirs. `g` is the geometry (SYS_PANEL or SYS_PANEL_FOE). */
   const SYS_PANEL_FOE = { colW: 22, gap: 5, pipW: 14, pipH: 4, pipGap: 2, maxPips: 8, icon: 14 };
+  /** Her console (update333): `mini` — the hull, the stats, the columns and the core, nothing more. */
+  const FOE_CONSOLE = { mini: true };
 
   function drawHullGlyph(ctx, x, y, col) {
     ctx.save();
@@ -3594,10 +3600,15 @@ const Renderer = (() => {
        za wysoka — rozciągnij ją"): the instruments stand BESIDE their
        columns, the way ours do, not over them — the panel lost ~50 px. */
     const C = typeof ShipConsole !== 'undefined' ? ShipConsole : null;
-    const LW = Math.max(C ? 200 : 230, colsW + 24);
-    const W = LW + (C ? C.FOE_BLOCK.w + 6 : 0);
+    /* THE MINIMAL ONE (update333, jj 15.12: „zrób minimalną info konsolę dla przeciwnika — teraz za duża, brzydka; dla gracza
+       poprawialiśmy, dla przeciwnika nie”): her yard's frame round what a gunner reads off her — the hull, EVD / O₂ / SHD,
+       a column per module, her core. No tanks, no dials, no lamps, no radar (`FOE_CONSOLE.mini`; off: the old block). */
+    const mini = FOE_CONSOLE.mini || !C;
+    /* …as wide as her stats row needs: EVD, O₂, SHD with a box per layer, and SPD in a chase */
+    const LW = Math.max(mini ? Math.max(240, 205 + (e.shieldMax ?? 0) * 15 + 36) : 200, colsW + 24);
+    const W = LW + (!mini ? C.FOE_BLOCK.w + 6 : 0);
     const grow = C ? -14 : 0;                     // no tank row over the columns any more
-    const cTop = 6 + 64 + grow + extra;           // their tanks (update191; gauges update194; the strip update196; beside update201)
+    const cTop = 6 + 64 + grow + extra - (mini ? 8 : 0);   // their tanks (update191; gauges update194; the strip update196; beside update201); closer, minimal (update333)
     const fH = g.maxPips * (g.pipH + g.pipGap) + 4;
     const h = (cTop - 6) + g.icon + 4 + fH + 15 + 22;
     const x0 = _W - 6 - W, y0 = 6;
@@ -3606,12 +3617,13 @@ const Renderer = (() => {
     if (Y) C.drawFrame(ctx, x0, y0, W, h, Y); else _hudPanel(ctx, x0, y0, W, h, '#ff7c20');
     _sysHullRow(ctx, e, x0, y0 + 9, W, '#ff7c20', '#301505');
     _sysStatsRow(ctx, e, x0, y0 + 31, W, '#ff7c20');
-    if (C) {
+    if (C && !mini) {
       const bx = x0 + LW - 2, by = y0 + 40;
       _foeStrip = { x: bx, y: by, w: C.FOE_BLOCK.w, h: C.FOE_BLOCK.h };
       C.drawFoeBlock(ctx, e, state.playerShip ?? null, bx, by, Y);
     }
-    else _sysTankRow(ctx, e, x0, y0 + 48, W);
+    else if (!C) _sysTankRow(ctx, e, x0, y0 + 48, W);
+    else _foeStrip = null;
     if (extra) {
       if (foeCap) _drawFoeBadge(ctx, state, x0 + 10, y0 + 60 + grow);
       if ((e.armor ?? 0) > 0) {
@@ -4864,7 +4876,8 @@ const Renderer = (() => {
        bays (`playerStrip`, update253) — the ship and the big picture had them empty, the thumbnail on the shelf still
        showed the medbay and the repair drones. Ours is stripped the same way here. */
     const strip = !opts.enemy ? (L.playerStrip ?? []) : [];
-    const rooms = strip.length ? L.rooms.map(r => strip.includes(r.type) ? { ...r, type: 'empty' } : r) : L.rooms;
+    const R0 = (!opts.enemy && L.playerRooms) || L.rooms;                 // update333: ours laid out as the yard sells her
+    const rooms = strip.length ? R0.map(r => strip.includes(r.type) ? { ...r, type: 'empty' } : r) : R0;
     /* THE DRAWN HULL UNDER THE PLAN (update116). When the hull has its
        picture the thumbnail fits the PICTURE in the box (nacelles and
        bow included) and lays the rooms over it where they really sit;
@@ -6353,7 +6366,7 @@ const Renderer = (() => {
     clear,
     drawBackground, drawSkyIn,
     drawNebula, drawAsteroidField,
-    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, moduleIconState, reactorPips, enemyStripBottom,
+    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
     bodyMenuRects, drawBodyMenu, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
     drawPips, PIP_HP,

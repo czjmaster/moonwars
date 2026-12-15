@@ -71,9 +71,11 @@ const Moon = (() => {
       ],
       hazards: { micro: 'frequent', nebula: 'none', asteroids: 'very rare' },
       sectors: [
+        /* ONLY THE STARTING GROUND (update333, jj 15.12: „na początku nie powinniśmy mieć żadnego terenu na mapie księżyca,
+           chyba że startowy; jak robimy akty, to zdobywamy następne tereny”): the base and nothing else — Mare Serenitatis, the
+           free harvest field, is gone; the He3 comes from the fields the acts take (Sinus Iridum first, Act I) */
         { id: 'tranq', name: 'MARE TRANQUILLITATIS', role: 'home', territories: [
           { id: 'tranq_base', name: 'TRANQUILLITY BASE', type: 'CITY',    lat: 0.7,  lon: 23.5, chapters: [] },
-          { id: 'tranq_ser',  name: 'MARE SERENITATIS',  type: 'HARVEST', lat: 26,   lon: 17.5, chapters: [] },
         ] },
         { id: 'imbrium', name: 'MARE IMBRIUM', role: 'enemyA', act: 1, territories: [
           { id: 'imb_arch',  name: 'ARCHIMEDES',    type: 'INDUSTRY', lat: 29.7, lon: -4,    chapters: ['ch1', 'ch2'] },

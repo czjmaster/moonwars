@@ -556,8 +556,11 @@ async function session1(browser) {
     /* HER TANKS FIRST (update201): a dry hull does not leave — the warehouse's
        bottles poured in, the pump for the rest. */
     {
+      /* A NEW GAME'S FIRST HULL GOES OUT BRIMMED (update333) — drained here, the gate is still the gate */
+      ok(await page.evaluate(() => Base.tankRefusal(0) === null), 'the first hull of a game: her tanks to the brim (update333)');
+      await page.evaluate(() => { const e = Base.get().ships[0]; if (e?.data) delete e.data.tanks; });
       const dry = await page.evaluate(() => Base.tankRefusal(0));
-      ok(!!dry, `a factory-fresh hull is dry: "${dry}"`);
+      ok(!!dry, `a dry hull is held at the base: "${dry}"`);
       const r = await page.evaluate(() => [Base.fillShipTanks(0, 'pour'), Base.fillShipTanks(0, 'air'), Base.fillShipTanks(0, 'he2')].map(x => x.ok));
       ok(await page.evaluate(() => Base.tankRefusal(0) === null), `filled in the hangar, she may go (${r.join(',')})`);
     }
@@ -568,6 +571,14 @@ async function session1(browser) {
     // LAUNCH — the orrery's flies in to Luna (update329), the contracts and the real LAUNCH are on the moon
     ok(await clickBaseAct(page, 'destZoom', 'luna'), 'the orrery\'s LAUNCH flies in to Luna');
     await page.waitForTimeout(300);
+    /* THE MISSION PICKED ON THE MAP (update333): nothing is lit on the moon until its mark — or a contract card — is clicked */
+    ok(await page.evaluate(() => !BaseScreen._zonesFor('launch').length), 'on the moon LAUNCH waits for a pick (update333)');
+    {
+      const act = await page.evaluate(() => (typeof Moon !== 'undefined' && Moon.active('luna')) ? Moon.active('luna').id : null);
+      const picked = (act && await clickBaseAct(page, 'moonPick', act)) || await clickBaseAct(page, 'mission');
+      await page.waitForTimeout(150);
+      ok(picked && await page.evaluate(() => BaseScreen._zonesFor('launch').length > 0), `the mark (or a card) picked — LAUNCH lit (${act ? 'the chapter\'s mark' : 'a contract'})`);
+    }
     const launched = await clickBaseAct(page, 'launch');
     const inRun = await page.waitForFunction(
       () => Save.hasActiveRun() && !!Save.getRun(),

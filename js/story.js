@@ -60,7 +60,7 @@ const Story = (() => {
            + 'the hull you took out.',
       hints: [
         'POWER — every module runs on the reactor: click the pips on its bar (bottom left). A dark pip puts power in, a lit one takes it out.',
-        'THE HELM — with a pilot at the helm and power in the engines, their shots miss more often (EVD on the engine screen).',
+        'THE COCKPIT — with a pilot in the cockpit and power in the engines, their shots miss more often (EVD on the engine screen).',   // update333: not HELM
         'GUNS — a gun charges by itself. Click its card (or 1–4), then the module on their hull you want hit. AUTO fires for you.',
         'SPACE pauses the fight. Give your orders, then let it run.',
       ],
@@ -1585,7 +1585,7 @@ const Story = (() => {
   }
   /* THE MODULE A HINT IS ABOUT (update305, jj 6.12: „info w tekście też powinny zawierać ikony — shield czy innych"): the
      briefing draws that module's icon in front of the hint. By the word the hint opens with. */
-  const HINT_ICON = { 'POWER': 'reactor', 'SHIELDS': 'shields', 'GUNS': 'weapons', 'THE HELM': 'piloting', 'ENGINES': 'engines',
+  const HINT_ICON = { 'POWER': 'reactor', 'SHIELDS': 'shields', 'GUNS': 'weapons', 'THE HELM': 'piloting', 'THE COCKPIT': 'piloting', 'ENGINES': 'engines',
                       'AIR': 'oxygen', 'VENT': 'oxygen', 'BREACH': 'oxygen', 'REPAIRS': 'autorepair', 'THE HANGAR': 'hangar',
                       'THE PILOT': 'piloting', 'PRISONERS': 'carbonite', 'BOARD': 'weapons', 'FIRE': 'oxygen',
                       'FUEL': 'engines', 'THEIR FIGHTERS': 'weapons', 'THE DROID': 'autorepair', 'THE ROBOT': 'autorepair',

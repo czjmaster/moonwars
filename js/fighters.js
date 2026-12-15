@@ -57,7 +57,7 @@ const FIGHTER = {
     { k: 'eng',  label: 'ENG',  icon: 'icon_engines', name: 'engine' },
     { k: 'o2',   label: 'O₂',   icon: 'icon_oxygen',  name: 'air' },
     { k: 'wpn',  label: 'WPN',  icon: 'icon_weapons', name: 'gun' },
-    { k: 'helm', label: 'HELM', icon: 'icon_piloting', name: 'cockpit' },
+    { k: 'helm', label: 'CKPT', icon: 'icon_piloting', name: 'cockpit' },   // update333: the cockpit, not the helm (four letters fit her)
   ],
   SPEED: 150,              // px/s in flight
   SLOW: 0.4,               // her speed with the engine out

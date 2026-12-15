@@ -258,6 +258,28 @@ const DockingGame = (() => {
     if (bad) { ctx.fillStyle = 'rgba(255,90,74,0.55)'; ctx.fillRect(xe - 3, y - th / 2 - 6, 6, th + 12); }
   }
 
+  /** THE SLEEVE'S FRAME OVER WHOEVER WALKS IN IT (update333): the same tube, tile for tile, drawn again but only its
+   *  roof, its floor rail and the posts between its windows — the men are seen through the glass, inside. The rows and
+   *  columns are jb_tube's own (423 × 160): glass from row 37 to 103, posts round the four windows. */
+  const TUBE_FRAME = { glassTop: 37, glassBot: 103, posts: [[0, 15], [96, 105], [205, 218], [317, 326], [410, 423]] };
+  function drawSleeveFront(ctx, x0, yc, x1, thick) {
+    const A = (typeof DockArt !== 'undefined' && DockArt.bridgeArt) ? DockArt.bridgeArt() : null;
+    if (!A || !A.tube?.width || x1 === x0) return false;
+    const th = thick, k = th / A.tube.height, tw = A.tube.width * k, F = TUBE_FRAME;
+    const lo = Math.min(x0, x1), hi = Math.max(x0, x1), top = yc - th / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(lo, top, hi - lo, F.glassTop * k);                                   // the roof
+    ctx.rect(lo, top + F.glassBot * k, hi - lo, th - F.glassBot * k);              // the floor rail
+    for (let x = x0 - 2; x < x1; x += tw - 1) F.posts.forEach(([a, b]) => ctx.rect(x + a * k, top, (b - a) * k, th));
+    ctx.clip();
+    ctx.beginPath(); ctx.rect(lo, top, hi - lo, th); ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    for (let x = x0 - 2; x < x1; x += tw - 1) ctx.drawImage(A.tube, x, top, tw, th);
+    ctx.restore();
+    return true;
+  }
+
   /** Burns, holes torn open to the dark, and sparks off a severed cable — over a derelict, in her own frame. */
   function _drawWreckDamage(ctx, b, t) {
     let h = 0x5eed;
@@ -388,7 +410,7 @@ const DockingGame = (() => {
     if (act) _zones.push({ x, y, w, h, act });
   }
 
-  return { open, isOpen, update, draw, dock, readout, DOCK, drawSleeve: _drawSleeve,
+  return { open, isOpen, update, draw, dock, readout, DOCK, drawSleeve: _drawSleeve, drawSleeveFront, TUBE_FRAME,   // update333
            _state: () => ({ you: _you ? { ..._you } : null, result: _result, ext: _ext, scrapes: _scrapes, miss: _miss, tolY: _g?.tolY, ...(readout() ?? {}) }),
            _set: (o) => { if (o.you && _you) Object.assign(_you, o.you); if (o.t !== undefined) _t = o.t; },
            _zoneFor: (act) => _zones.find(z => z.act === act) || null,

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.332';
+const GAME_VERSION = '0.333';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -508,8 +508,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (STATE === 'event' && _storyScene && typeof StoryView !== 'undefined') StoryView.drawFinaleScene(ctx, _storyScene.t, Renderer.getWidth(), Renderer.getHeight());
     /* MARCUS ON A MODULE (update304), over the fight's HUD */
     /* …and the crew's firsts (update313), on the map too — each told by its own person */
-    if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined')
-      ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP } : null);
+    if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined') {
+      /* the gunnery lesson's marks — her gun, our bay, their room (update333) — under its card */
+      if (STATE === 'combat' && _playerShip && _enemyShip) ModuleTips.drawLessonMarks?.(ctx, _playerShip, _enemyShip);
+      ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP } : null,
+                      STATE === 'combat' ? _playerShip : null);
+    }
     _drawFade(ctx);
     if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
     if (_paused) _drawPause(ctx);
@@ -1202,8 +1206,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      wyłączenia"). A row of its own under the three levels; BACK and
      MUTE moved down one row to make room. */
   function _optFilmsRect() { return { x: 470, y: OPT_BAR.top + 3 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
-  function _optBackRect() { return { x: 470, y: OPT_BAR.top + 4 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
-  function _optMuteRect() { return { x: 660, y: OPT_BAR.top + 4 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
+  /* THE TUTORIAL (update333, jj 15.12: „w menu przełącznik do tego tutoriala, aby pokazywał lub nie”): Marcus's cards and
+     the gunnery lesson of a new game — a row under the films; BACK and MUTE down one more */
+  function _optTutorialRect() { return { x: 470, y: OPT_BAR.top + 4 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
+  function _optBackRect() { return { x: 470, y: OPT_BAR.top + 5 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
+  function _optMuteRect() { return { x: 660, y: OPT_BAR.top + 5 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
+  function _tutorialOn() { return Save.getSetting?.('tutorial') !== false; }
 
   /* REGOLITH IS SHELVED (update138, jj: "ta paleta regolit słabo na razie,
      później może do niej wrócimy, ale to chyba nie to, czego szukamy").
@@ -1253,6 +1261,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (Utils.pointInRect(mx, my, mute.x, mute.y, mute.w, mute.h)) _optHover = 'mute';
     const films = _optFilmsRect();
     if (Utils.pointInRect(mx, my, films.x, films.y, films.w, films.h)) _optHover = 'films';
+    const tut = _optTutorialRect();
+    if (Utils.pointInRect(mx, my, tut.x, tut.y, tut.w, tut.h)) _optHover = 'tutorial';
 
     Audio.hoverCue?.(_optHover ? `opt:${_optHover}` : null);
 
@@ -1276,6 +1286,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const next = !_filmsOn();
         Save.setSetting?.('jumpFilms', next);
         if (typeof JumpScene !== 'undefined') JumpScene.enabled = next;
+        return;
+      }
+      if (_optHover === 'tutorial') {
+        Audio.sfx.uiClick();
+        Save.setSetting?.('tutorial', !_tutorialOn());
         return;
       }
       if (_optHover && OPT_ROWS.some(r => r.key === _optHover)) _optDrag = _optHover;
@@ -1363,6 +1378,27 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(on ? 'the jump and the arrival are shown — ENTER skips one'
                       : 'jumps and arrivals happen at once', r.x + r.w / 2, r.y + r.h + 14);
+    }
+
+    // THE TUTORIAL — the same kind of switch (update333)
+    {
+      const r = _optTutorialRect(), on = _tutorialOn(), hot = _optHover === 'tutorial';
+      ctx.textAlign = 'right';
+      ctx.font = '13px Share Tech Mono, monospace';
+      ctx.fillStyle = hot ? '#c8e8ff' : '#7a90a8';
+      ctx.fillText('TUTORIAL', r.x - 20, r.y + 22);
+      ctx.fillStyle = hot ? 'rgba(26,140,255,0.18)' : 'rgba(13,17,32,0.92)';
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
+      ctx.strokeStyle = on ? '#1aff8c' : '#ff7c20'; ctx.lineWidth = hot ? 2 : 1;
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.stroke();
+      ctx.fillStyle = on ? '#1aff8c' : '#ff7c20';
+      ctx.font = '14px Orbitron, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(on ? 'ON' : 'OFF', r.x + r.w / 2, r.y + 22);
+      ctx.fillStyle = '#5f7893';
+      ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText(on ? 'a new game: Marcus shows each module and how to shoot'
+                      : 'no lessons — for a player who knows the ropes', r.x + r.w / 2, r.y + r.h + 14);
     }
 
     const back = _optBackRect(), mute = _optMuteRect();
@@ -2085,7 +2121,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      nothing: there is no knowledge to pay them from. The special orders and the tablets are his, and wait for him. Once
      he has come, the old rule again: no commander, no orders. The renderer asks it through Game.ordersOpen(). */
   function _chairEmpty() { return !_commander && typeof Story !== 'undefined' && !!Story.captainHeld?.(); }
-  function _ordersOpen() { return _hasCommander() || _chairEmpty(); }
+  /* …BUT NOT THE CAPTAIN'S ORDERS (update333, jj 15.12: „rozkazy działają, mimo że nie mam kapitana”): with the chair empty
+     the crew still goes across, comes back and runs (BOARD, RECALL, RETREAT — Act I's BOARDING chapter teaches the first
+     two without a captain); SAVE POS, RETURN, OPEN ALL and CLOSE ALL are orders, and wait for him. A door clicked by hand
+     is not an order (it never was). `CREW_WORD` — what the crew does on its own word. */
+  const CREW_WORD = ['board', 'recall', 'retreat'];
+  /** Is this order open now (`key`), or — with no key — is any? */
+  function _ordersOpen(key = null) {
+    if (_hasCommander()) return true;
+    if (!_chairEmpty()) return false;
+    return key == null ? true : CREW_WORD.includes(key);
+  }
 
   /** Refuse an order and say why. Returns TRUE when it refused. */
   function _needCommander(what, routine = false) {
@@ -2109,6 +2155,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    */
   function _orderRefused(key) {
     const label = Commander?.ROUTINE?.[key]?.label ?? key;
+    if (_chairEmpty() && !CREW_WORD.includes(key)) {                    // the captain's, not the crew's (update333)
+      UI.notify(`No captain in the chair yet — ${label} is a captain's order. On their own the crew only BOARDS, RECALLS and RETREATS.`, 'warn');
+      return true;
+    }
     if (_needCommander(label, true)) return true;
     if (!_commander) return false;                            // nobody to ask, nobody to pay (update310)
     const no = (typeof Commander !== 'undefined') ? Commander.orderRefusal(key, _commander) : null;
@@ -3299,6 +3349,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     });
     return {
       fromShip, toShip, exitDoor, entryDoor, entryRoom, facingRight, recall, sleeve: !!sl,
+      sleeveY: sl ? _sleeveFeet() : null,             // the sleeve's floor: they walk on it, inside it (update333)
       members: crewList.map((c, i) => ({ c, phase: 'muster', x: c.x, y: c.y, exit: route.exits[i] ?? exitDoor })),
       breachT: 0, breachNeed: recall ? 1.5 : 4.0, doorBroken: false, t: 0, _sparkT: 0,
     };
@@ -3309,7 +3360,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     party.t += dt;
     const speed = party.sleeve ? 70 : 85;   // px/s — far slower than any projectile; a walk through a sleeve (update324)
     const doorSlot = { x: party.entryDoor.x + (party.facingRight ? -16 : 16),
-                      y: party.entryDoor.y };
+                      y: (party.sleeve && party.sleeveY != null) ? party.sleeveY : party.entryDoor.y };   // a sleeve is walked, feet on its floor (update333)
 
     party.members.forEach(m => {
       const c = m.c;
@@ -3323,7 +3374,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           party.fromShip.crew = party.fromShip.crew.filter(k => k !== c);
           c._waypoints = []; c.task = TASK.IDLE; c.roomId = null;
           m.phase = 'fly';
-          m.x = c.x = X.x; m.y = c.y = X.y;
+          m.x = c.x = X.x; m.y = c.y = (party.sleeve && party.sleeveY != null) ? party.sleeveY : X.y;   // on the sleeve's floor (update333)
           Audio.sfx.uiClick();
         }
         return;
@@ -4285,6 +4336,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _drawParty(ctx, party) {
     party.members.forEach(m => {
       if (m.phase === 'muster' || m.phase === 'cancelled' || m.phase === 'inside') return;
+      if (party.sleeve && _wreckMode && _enemyShip?._sleeve) return;   // drawn inside the sleeve, under the hulls (update333)
       m.c.draw(ctx);
     });
     if (!party.doorBroken &&
@@ -5219,7 +5271,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* MARCUS ON A MODULE (update304, js/moduletips.js): the first time one of hers matters, in a new game; a click on
        the card puts it away and goes no further */
     if (typeof ModuleTips !== 'undefined') {
-      const m = Input.mouse, took = ModuleTips.update(realDt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null);
+      const m = Input.mouse, took = ModuleTips.update(realDt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null, { aiming: !!_selectedWeapon });   // update333: the gunnery lesson watches the aim
       if (took) m.leftPressed = false;
     }
     _playerShip.update(dt);
@@ -5463,7 +5515,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
              the money and letting them live is mercy with a price on
              it; opening up on a ship that has already struck its
              colours is "świadome zabicie bezbronnych". */
-          { label: 'Accept tribute — let them go',
+          /* WHAT THEY GIVE, ON THE BUTTON (update333, jj 15.12: „jak mamy nagrodę za pozwolenie na ucieczkę, to nie wiemy, co
+             dają — nie ma info; dopiero jak się zgodzimy, dostajemy nagrodę i wybór”): the line was typed out slowly and the
+             tags beside the choice were dim; the choice itself names the two cards now */
+          { label: `Let them go — ${keys.length > 1 ? 'pick one' : 'take'}: ${_offerWords(offers[0], keys, gun?.label)}`,
             result: { ...offers[0], acceptSurrender: true,
                       karma: Commander?.KARMA?.HELP_AT_COST ?? 5 } },
           { label: 'No mercy — finish them',
@@ -5530,6 +5585,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       /* a mini module of their fighter in the air first — she flies over and under their hull (update252) */
       const room = (typeof Fighters !== 'undefined' ? Fighters.targetAt(_enemyShip, wx, wy) : null)
                 ?? _enemyShip.rooms.find(r => r.contains(wx, wy));
+      if (room && typeof ModuleTips !== 'undefined') ModuleTips.noteAimed?.();   // the gunnery lesson's last step (update333)
       if (room && !_selectedWeapon.armed) {
         // Charging: remember the room and fire the moment it is ready.
         _selectedWeapon.targetRoom = room;
@@ -6233,7 +6289,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.font = 'bold 10px Share Tech Mono, monospace';
       ctx.fillText(anchored ? 'FTL ANCHORED' : CombatManager.chase?.on ? 'FULL BURN IN' : 'ENEMY FTL', ex + 30, ey + 10);
       ctx.fillStyle = '#c8d0e0'; ctx.font = '9px Share Tech Mono, monospace';
-      ctx.fillText(anchored ? `held ${Math.ceil(Chips.runningLeft('cone'))}s` : 'hit HELM / ENGINES', ex + 30, ey + 20);
+      ctx.fillText(anchored ? `held ${Math.ceil(Chips.runningLeft('cone'))}s` : 'hit COCKPIT / ENGINES', ex + 30, ey + 20);
       // the cells — one per second of the spool
       const cx0 = ex + 132, cw = ew - 132 - 40, n = Math.max(1, Math.round(T));
       const gap = 2, cell = (cw - gap * (n - 1)) / n, lit = ep * n;
@@ -6370,7 +6426,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       title: `${(typeof RECORD_KINDS !== 'undefined' ? RECORD_KINDS.mercy?.word : null) ?? 'QUARTER'} — ${def?.label ?? 'THE SEAL'}`,
       speaker: _foeSpeaker('ENEMY VESSEL'),
       text: `They strike their colours. "We are done. Take what you want." ${keys.length > 1 ? 'You may take one' : 'You take'}: ${_offerWords(result, keys, gun?.label)}.${after}`,
-      choices: [{ label: 'Take it — and let them go', result }],
+      choices: [{ label: `Let them go — ${keys.length > 1 ? 'pick one' : 'take'}: ${_offerWords(result, keys, gun?.label)}`, result }],   // update333: what, on the button
     };
     STATE = 'event';
   }
@@ -8473,12 +8529,32 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return wreck;
   }
   /** The sleeve, between the two hulls (the docking's own drawing, at the fight's scale). */
-  const SLEEVE_TH = 46;
+  /* AS AT THE BASE, AND WALKED INSIDE (update333, jj 15.12: „jak robimy abordaż na wrak przez rękaw, to przechodzimy załogą
+     w środku rękawu, nie na zewnątrz; rękaw ma być na statkach jak w bazie, nie w stylu warstwowo graficznym”): the base's
+     tube at the base's size (JB.H 60 + 4 → 72 here, a man's height inside its windows), its floor on the decks' walk line;
+     the party crossing is drawn IN it — the tube, the men, then the tube's frame over them (`drawSleeveFront`) — all under
+     both hulls, whose skins close over its ends as before. */
+  const SLEEVE_TH = 72;
+  const SLEEVE_FLOOR = 0.70;                    // the tube picture's floor, from its top (jb_tube: row 112 of 160)
+  function _sleeveFeet() {
+    const s = _enemyShip?._sleeve;
+    if (!s || !_playerShip) return null;
+    const room = _playerShip.rooms.find(r => r.id === s.ours.roomA);
+    const w = room && _playerShip.floorWalkY ? _playerShip.floorWalkY(room.floor) : null;
+    return Number.isFinite(w) ? w : s.ours.y + 12;
+  }
   function _drawSleeve(ctx) {
     const s = _wreckMode ? _enemyShip?._sleeve : null;
     if (!s || !_playerShip || typeof DockingGame === 'undefined' || !DockingGame.drawSleeve) return false;
     const a = s.ours, b = s.hers, dir = b.x > a.x ? 1 : -1;
-    DockingGame.drawSleeve(ctx, a.x - dir * 4, a.y, b.x + dir * 4, a.y, 1, false, SLEEVE_TH);
+    const feet = _sleeveFeet(), yc = feet - SLEEVE_FLOOR * SLEEVE_TH + SLEEVE_TH / 2;
+    const x0 = a.x - dir * 4, x1 = b.x + dir * 4;
+    DockingGame.drawSleeve(ctx, x0, yc, x1, yc, 1, false, SLEEVE_TH);
+    /* whoever is crossing, inside it — and the tube's frame over them */
+    const inTube = [_boardingParty, _enemyParty].filter(p => p && p.sleeve)
+      .flatMap(p => p.members.filter(m => m.phase === 'fly' || m.phase === 'wait'));
+    inTube.forEach(m => m.c.draw(ctx));
+    if (DockingGame.drawSleeveFront) DockingGame.drawSleeveFront(ctx, x0, yc, x1, SLEEVE_TH);
     return true;
   }
 

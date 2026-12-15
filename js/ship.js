@@ -338,6 +338,7 @@ class Door {
   draw(ctx, trim = null, yard = null) {
     const w = Door.W, h = Door.H;
     this._onDrawnWall = Door.onDrawnWall(yard);
+    this._onPainted = this._onDrawnWall || Door.onPaintedModules(yard);     // update333: Aquarius, Pegasus — pictures to the seam
     this._onWall = this._onDrawnWall || !!Door.art(yard, this.isAirlock);   // update238/242: the lamp in the drawn head
     const T = trim ?? (typeof YARD_TRIM !== 'undefined' ? YARD_TRIM._you : null);
     /* ONE STEEL FOR EVERY DOOR (jj, 12.10: "drzwi dalej mało widoczne —
@@ -498,9 +499,22 @@ class Door {
   /** Whose drawn doors a yard without its own takes (update242). */
   static get ART_YARD() { return 'terra'; }
   static get ART_AIR() { return { W: 10, HEAD: 16, SILL: 5, LEAF_W: 8, STUB: 3 }; }   // the airlock (update240): heavier
+  /* INTO THE HULL WALL (update333, jj 15.12: „ikonki info modułów w rogu na pegasus statku, te od lewej, wchodzą trochę na
+     drzwi zewnętrzne — przesuń troszkę od strony silników”): on a yard of whole module pictures the room's plate stands in
+     its top corner, and the heavy airlock's head (ART_AIR.W) reached over it. The airlock is drawn `AIR_OUT` units out,
+     into the hull's wall — where it stands, who walks through it and where it is clicked do not change. */
+  static get AIR_OUT() { return 2.5; }
+  _artOut(yard) {
+    return (this.isAirlock && this.outward && Door.onPaintedModules(yard)) ? this.outward * Door.AIR_OUT : 0;
+  }
   _drawArtDoor(ctx, yard, o) {
     const A = Door.art(yard, this.isAirlock);
     if (!A) return false;
+    const dx = this._artOut(yard);
+    if (dx) { ctx.save(); ctx.translate(dx, 0); try { return this._drawArtDoorAt(ctx, A, o); } finally { ctx.restore(); } }
+    return this._drawArtDoorAt(ctx, A, o);
+  }
+  _drawArtDoorAt(ctx, A, o) {
     const G = A.G, half = Door.H / 2, top = this.y - half, x = this.x;
     const leaf = Math.max(G.STUB, half * (1 - o)), sm = ctx.imageSmoothingEnabled;
     this._drawSlot(ctx, G, top);
@@ -521,7 +535,10 @@ class Door {
   _drawSlot(ctx, G, top) {
     const x = this.x, w = G.LEAF_W, y0 = top, y1 = this.y + Door.H / 2;          // to the doorway's foot: the threshold is below it (update330)
     /* on a ship with no drawn wall (update242) the recess is deep: the old post or bulkhead at the seam behind it */
-    ctx.fillStyle = this._onDrawnWall ? 'rgba(0,0,0,0.22)' : 'rgba(17,16,14,0.9)';
+    /* …and on a yard of whole module pictures (update333, jj 15.12: „między drzwiami jest czarna grafika, jak się otworzy
+       drzwi — powinna być grafika modułów, przynajmniej w aqua i pegasus”): the pictures meet at the seam, so the doorway
+       shows them through a light shade, as on a drawn wall — not a black slot */
+    ctx.fillStyle = (this._onDrawnWall || this._onPainted) ? 'rgba(0,0,0,0.22)' : 'rgba(17,16,14,0.9)';
     ctx.fillRect(x - w / 2, y0, w, y1 - y0);                                                // the recess
     for (const s of [-1, 1]) {                                                              // the two rails
       const rx = x + s * (w / 2 + 0.35);
@@ -550,13 +567,21 @@ class Door {
     const A = Door.art(yard, this.isAirlock);
     if (!A) return false;
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    const dx = this._artOut(yard);                          // with the rest of it, in the hull wall (update333)
+    if (dx) { ctx.save(); ctx.translate(dx, 0); }
     this._drawLowerArt(ctx, A, Utils.clamp(this.openness ?? (this.open ? 1 : 0), 0, 1));
+    if (dx) ctx.restore();
     ctx.imageSmoothingEnabled = sm;
     return true;
   }
 
   /** Is this yard's module a drawn wall with its own doorway (update238)? */
   static onDrawnWall(yard) { return !!(yard && typeof moduleWall === 'function' && moduleWall(yard, 'default')); }
+  /** Are this yard's modules whole pictures, post to post (update333)? Its own empty module drawn is the sign. */
+  static onPaintedModules(yard) {
+    return !!(yard && typeof Assets !== 'undefined' && Assets.source && Assets.source(`room_default_${yard}`) === 'file'
+      && typeof moduleArt === 'function' && moduleArt('empty', yard));
+  }
 
   lampRect() {
     const L = Door.LAMP;
@@ -1417,7 +1442,7 @@ function buildHull(spec) {
     if ((r.span ?? 1) > 1 && shaftAfter.some(c => c >= r.col && c < r.col + r.span - 1))
       throw new Error(`room ${r.id} spans the lift shaft`);
   });
-  spec.rooms = grid.map(r => ({
+  const place = (r) => ({
     id: r.id, type: r.type ?? 'empty',
     x: gridColX(originX, r.col, shaftAfter),
     y: gridRowY(originY, r.row, decks),
@@ -1425,7 +1450,17 @@ function buildHull(spec) {
     floor: r.row,
     adjacent: r.adjacent ?? [],
     art: r.art ?? null,              // a room with no system, painted as one (update163: the block's rooms)
-  }));
+  });
+  spec.rooms = grid.map(place);
+  /* OURS LAID OUT OTHERWISE (update333): `playerGrid` — the hull as the yard sells it, when it differs from her navy's by
+     more than an emptied bay (`playerStrip`): Tefnut's second hangar is two free bays on ours. Same decks and shafts. */
+  if (spec.playerGrid) {
+    spec.playerGrid.forEach(r => {
+      if ((r.span ?? 1) > 1 && shaftAfter.some(c => c >= r.col && c < r.col + r.span - 1))
+        throw new Error(`room ${r.id} spans the lift shaft`);
+    });
+    spec.playerRooms = spec.playerGrid.map(place);
+  }
 
   /* A LIFT STOPS ONLY WHERE THERE IS A DECK TO STEP OFF ONTO (update95).
      Nephthys has a middle deck that is nothing but the trunk: the cabin
@@ -2003,6 +2038,20 @@ const SHIP_LAYOUTS = {
       { id:'r_hangar',   type:'hangar', art:'hangar', col:0, row:0, span:2, adjacent:[] },
       { id:'r_hangar2',  type:'hangar', art:'hangar', col:2, row:0, span:2, adjacent:[] },
     ],
+    /* OURS: ONE HANGAR AND TWO FREE BAYS (update333, jj 15.12: „tefnut lotniskowiec, ale zrób tam jeden tylko hangar i zostaw
+       2 sloty moduły na dole puste, aby gracz mógł sobie zainstalować… 2 inne moduły”): her navy keeps both hangars */
+    playerGrid: [
+      { id:'r_piloting', type:'piloting', col:1, row:2, adjacent:['r_weapons'] },
+      { id:'r_weapons',  type:'weapons',  col:2, row:2, adjacent:['r_piloting','r_shields'] },
+      { id:'r_shields',  type:'shields',  col:3, row:2, adjacent:['r_weapons'] },
+      { id:'r_engines',  type:'engines',  col:0, row:1, adjacent:['r_reactor'] },
+      { id:'r_reactor',  type:'reactor',  col:1, row:1, adjacent:['r_engines'] },
+      { id:'r_oxygen',   type:'oxygen',   col:2, row:1, adjacent:['r_medbay'] },
+      { id:'r_medbay',   type:'medbay',   col:3, row:1, adjacent:['r_oxygen'] },
+      { id:'r_hangar',   type:'hangar', art:'hangar', col:0, row:0, span:2, adjacent:[] },
+      { id:'r_bay_a',    type:'empty',    col:2, row:0, adjacent:['r_bay_b'] },
+      { id:'r_bay_b',    type:'empty',    col:3, row:0, adjacent:['r_bay_a'] },
+    ],
     startSystems: ['engines','weapons','shields','piloting','oxygen','reactor','medbay','hangar','hangar'],
     systemLevels: { oxygen: 2, shields: 2, weapons: 2, engines: 2, hangar: 2 },
     startWeapons: ['laser_basic'],
@@ -2178,7 +2227,7 @@ class Ship {
     this.hullMax  = this.layout.hullMax;
 
     // ── Build rooms ──────────────────────────────────────
-    this.rooms = this.layout.rooms.map(cfg => new Room({
+    this.rooms = ((isPlayer && this.layout.playerRooms) || this.layout.rooms).map(cfg => new Room({   // update333: ours, as the yard sells her
       ...cfg,
       /* A HULL BOUGHT AT THE YARD COMES WITHOUT WHAT ITS NAVY FITTED (update253, jj 22.11: „z lotniskowca, którego
          możemy kupić, zlikwiduj boty naprawcze i leczenie — niech 2 moduły będą wolne do upgrade"): `playerStrip`
@@ -2369,10 +2418,10 @@ class Ship {
       const rightmost = onFloor.reduce((a, r) => r.x + r.w > a.x + a.w ? r : a);
       const airY = this.floorDoorY(f, leftmost.y + leftmost.h * 0.5);
       if (!wallOnShaft(leftmost.x)) {
-        this.doors.push(new Door(leftmost.id,  null, leftmost.x,               airY, true));
+        this.doors.push(Object.assign(new Door(leftmost.id,  null, leftmost.x,               airY, true), { outward: -1 }));
       }
       if (rightmost.id !== leftmost.id && !wallOnShaft(rightmost.x + rightmost.w)) {
-        this.doors.push(new Door(rightmost.id, null, rightmost.x + rightmost.w, airY, true));
+        this.doors.push(Object.assign(new Door(rightmost.id, null, rightmost.x + rightmost.w, airY, true), { outward: 1 }));
       }
     });
 
@@ -8584,6 +8633,9 @@ class Ship {
     /* none on a drawn wall (update238, jj: „pomarańczowe linie między modułami raczej niepotrzebne"): its picture has
        its own plain doorway at each end, the yard's orange trim posts were drawn over them */
     if (typeof artYard === 'function' && Door.onDrawnWall(artYard(this.layoutKey))) return false;
+    /* …nor between whole module pictures (update333): each has its own post at the seam; the trim strip over them was the
+       dark pillar in every open doorway of Aquarius and Pegasus */
+    if (typeof artYard === 'function' && Door.onPaintedModules(artYard(this.layoutKey))) return false;
     const T = this.trim(), B = Ship.BULKHEAD, half = B / 2;
     const face = trimRgba(T.base, 1), lit = trimRgba(T.light, 0.75), dark = trimRgba(T.dark, 1);
     const seen = new Set();
