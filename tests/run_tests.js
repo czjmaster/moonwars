@@ -43686,7 +43686,7 @@ section('404. Sector 1 a little easier (218, jj 7.11: "większość strzałów p
   /* ── C19, C25 ── */
   {
     const bs = read('js/basescreen.js');
-    ok(/ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, 0, W, ROOM_RECT\.y\);/.test(bs) && /const fy = ROOM_RECT\.y \+ ROOM_RECT\.h;\s*\n\s*ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, fy, W, H - fy\);/.test(bs),
+    ok(/ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, 0, W, ROOM_RECT\.y\);/.test(bs) && /const fy = ROOM_RECT\.y \+ ROOM_RECT\.h;[\s\S]{0,300}ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, fy, W, H - fy\);/.test(bs),   // update332: or the painted foot
        'inside a building the title band and the foot are solid — nothing of the painting between the panels');
     ok(/for \(const px of \[11, 10, 9, 8\]\)/.test(bs), 'the building\'s line gets a smaller hand rather than running under its buttons');
     ok(/<link rel="icon" href="data:image\/svg\+xml,/.test(read('index.html')), 'the tab has its icon inline — no request, no 404');
@@ -54645,6 +54645,51 @@ section('519. update331 (jj 14.12 00:14 — „zrób na razie tylko zbliżenie n
   ok(BaseScreen._zonesFor('launch').length === 0 && BaseScreen._zonesFor('mission').length === 0 && BaseScreen._zonesFor('moonPick').length === 0, 'no contract, no LAUNCH, no mark');
   quiet(() => BaseScreen._act('moonBack'));
   ok(BaseScreen._state().screen === 'dest', 'BACK to the orrery');
+})();
+
+section('520. update332 (jj 15.12 — „zajmijmy się grafiką wszystkich okien w bazie”): the rooms of the base in drawn art — LOADOUT, ◀ TOWN and CONTINUE on jj\'s metal plates now; the v39 header, foot, frame, building buttons and painted rooms taken when they come, the room as it was until then');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Base, BaseScreen, TownView } = sb;
+  const T = sb.Game.__test;
+  const ctx = initRenderer(sb);
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  const fake = (w, h) => ({ width: w, height: h });
+  const imgs = { menu_buttons: fake(1024, 512), base_ui_header: fake(1920, 93), base_ui_footer: fake(1920, 192), base_ui_frame: fake(512, 512),
+                 base_ui_tabs: fake(1024, 256), room_bg_hangar: fake(1920, 1080), room_bg_barracks: fake(1920, 1080) };
+  const origGet = sb.Assets.get, origHas = sb.Assets.has, d0 = ctx.drawImage;
+  const drawn = (only) => {
+    const log = [];
+    ctx.drawImage = (...a) => log.push(a);
+    const keep = Object.fromEntries(Object.entries(imgs).filter(([n]) => only.includes(n)));
+    sb.Assets.get = (n) => keep[n] ?? origGet(n);
+    sb.Assets.has = (n) => !!keep[n] || origHas(n);
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { ctx.drawImage = d0; sb.Assets.get = origGet; sb.Assets.has = origHas; }
+    return log;
+  };
+  BaseScreen._set({ tab: 'HANGAR' });
+  ok(!drawn([]).some(a => Object.values(imgs).includes(a[0])), 'no pictures: the room as it was');
+  ok(TownView.painted('HANGAR') === null, 'no room picture yet: the generated room');
+  const plate = drawn(['menu_buttons']).filter(a => a[0] === imgs.menu_buttons);
+  ok(plate.length === 2, `a room's foot: LOADOUT and ◀ TOWN on the metal plate (${plate.length})`);
+  ok(plate.every(a => a[1] === 56 && a[2] === 60) && plate.some(a => a[5] === 1020 && a[6] === 604 && a[7] === 244 && a[8] === 58), 'the normal slot, in LOADOUT\'s place');
+  const all = drawn(Object.keys(imgs));
+  ok(all.some(a => a[0] === imgs.room_bg_hangar && a.length === 5), 'the painted hangar behind the panel');
+  ok(all.some(a => a[0] === imgs.base_ui_header && a[1] === 0 && a[2] === 0 && a[4] === 62), 'the painted band under the title');
+  ok(all.some(a => a[0] === imgs.base_ui_footer && a[2] === 592 && a[4] === 128), 'the painted foot');
+  ok(all.filter(a => a[0] === imgs.base_ui_frame).length === 8, 'a frame in eight pieces round the room — the middle left alone');
+  const tabs = all.filter(a => a[0] === imgs.base_ui_tabs);
+  ok(tabs.length >= 5 && tabs.filter(a => a[1] === 692).length === 1, `the building buttons from the sheet, one of them \"here\" (${tabs.length})`);
+  const bz = BaseScreen._zonesFor('building').filter(z => z.y < 62);
+  ok(bz.length === tabs.length - 1, `every other building still a click away (${bz.length} of ${tabs.length})`);
+  BaseScreen._set({ tab: 'CREW' });
+  ok(drawn(Object.keys(imgs)).some(a => a[0] === imgs.room_bg_barracks), 'CREW\'s room is the barracks');
+  BaseScreen._set({ town: true });
+  ok(drawn(['menu_buttons']).filter(a => a[0] === imgs.menu_buttons).length === 1, 'the town\'s LOADOUT on the plate too');
+  ok(/const GAME_VERSION = '0\.3(3[2-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.332 or later');
 })();
 
 section('27. Engine boots and runs a frame');

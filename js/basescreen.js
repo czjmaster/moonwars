@@ -904,24 +904,35 @@ const BaseScreen = (() => {
 
   function _btn(ctx, x, y, w, h, label, opts = {}) {
     const { col = '#4db8ff', act = null, arg = null, on = false,
-            enabled = true, sub = null, font = '12px Share Tech Mono, monospace' } = opts;
+            enabled = true, sub = null, font = '12px Share Tech Mono, monospace', plate = false } = opts;
     // save/restore: this helper centres text, and leaking that setting
     // put the NEXT label (the second shipyard card) half a width to the
     // left, straight on top of its neighbour.
     ctx.save();
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
+    /* THE PAINTED PLATE (update332, jj: „grafika wszystkich okien w bazie"): the big buttons of a room — LOADOUT,
+       ◀ TOWN, CONTINUE — on the title screen's metal button (jj's `menu_buttons`), not a drawn box */
+    const pl = plate ? _plateSheet() : null;
+    if (pl) {
+      const slot = BASE_PLATE_SLOTS[hot && enabled ? (Input.mouse.leftDown ? 2 : 1) : 0];
+      const kx = pl.width / 1024, ky = pl.height / 512;
+      if (!enabled) ctx.globalAlpha = 0.5;
+      ctx.drawImage(pl, slot[0] * kx, slot[1] * ky, 400 * kx, 80 * ky, x, y, w, h);
+      ctx.globalAlpha = 1;
+    } else {
     ctx.fillStyle = on ? 'rgba(26,140,255,0.22)'
                   : hot && enabled ? 'rgba(26,140,255,0.12)' : 'rgba(13,17,32,0.9)';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 4); ctx.fill();
     ctx.strokeStyle = enabled ? (on ? '#4db8ff' : col) : '#2a3346';
     ctx.lineWidth = on ? 2 : 1;
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 4); ctx.stroke();
+    }
     ctx.fillStyle = enabled ? (on ? '#c8e8ff' : col) : '#3d4a63';
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.fillText(label, x + w / 2, y + h / 2 + (sub ? -2 : 4));
     if (sub) {
-      ctx.fillStyle = enabled ? '#7a90a8' : '#3d4a63';
+      ctx.fillStyle = enabled ? (pl ? '#a8bcd4' : '#7a90a8') : '#3d4a63';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText(sub, x + w / 2, y + h / 2 + 12);
     }
@@ -929,6 +940,39 @@ const BaseScreen = (() => {
     // One chirp when the pointer arrives, not sixty a second.
     if (hot && enabled) Audio.hoverCue?.(`b:${act}:${arg}:${x},${y}`);
     if (act && enabled) _zones.push({ x, y, w, h, act, arg });
+  }
+
+  /* ── THE BASE IN DRAWN ART (update332, prompts v39) ─────────────
+     Every piece is optional: no file → the room as it was. `menu_buttons` is jj's (v37, on the title screen):
+     slots normal / hover / pressed, 400×80 on a 1024×512 sheet. The v39 pieces, when they come:
+       base_ui_header  1920×93  the band under the room's name and the building buttons (y 0–62)
+       base_ui_footer  1920×192 the foot: the keeper's plate, the contract's plate, the buttons' bay (y 592–720)
+       base_ui_frame   512×512  a frame, 48 px of border, nothing inside — nine pieces round a room or a panel
+       base_ui_tabs    1024×256 three building buttons, 300×94 at y 81: normal, hover, here
+       room_bg_<room>  1920×1080 the room itself, behind the panels (hangar, armoury, barracks, mess, supply,
+                                 dispatch, wanted, gate) — drawn by TownView.drawRoom */
+  const BASE_PLATE_SLOTS = [[56, 60], [568, 60], [56, 300], [568, 300]];
+  const BASE_TAB_SLOTS = [[32, 81], [362, 81], [692, 81]];
+  const BASE_FRAME = { src: 48, dst: 14 };
+  function _art(name) {
+    if (typeof Assets === 'undefined' || !Assets.has || !Assets.has(name)) return null;
+    const im = Assets.get(name);
+    return im && im.width > 0 ? im : null;
+  }
+  function _plateSheet() { return _art('menu_buttons'); }
+  /** A frame in nine pieces round x,y,w,h: the corners as they are, the edges stretched, the middle left alone. */
+  function _nine(ctx, im, x, y, w, h, src = BASE_FRAME.src, dst = BASE_FRAME.dst) {
+    const s = src * im.width / 512, t = src * im.height / 512, IW = im.width, IH = im.height;
+    const d = Math.min(dst, w / 2, h / 2);
+    const P = [[0, s, 0, d], [s, IW - 2 * s, d, w - 2 * d], [IW - s, s, w - d, d]];
+    const Q = [[0, t, 0, d], [t, IH - 2 * t, d, h - 2 * d], [IH - t, t, h - d, d]];
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      if (i === 1 && j === 1) continue;
+      const [sx, sw, dx, dw] = P[i], [sy, sh, dy, dh] = Q[j];
+      if (dw > 0 && dh > 0) ctx.drawImage(im, sx, sy, sw, sh, x + dx, y + dy, dw, dh);
+    }
+    ctx.restore();
   }
 
   function _panel(ctx, x, y, w, h, title, alpha = 0.92) {
@@ -1067,7 +1111,12 @@ const BaseScreen = (() => {
       else { Renderer.drawBackground(0); ctx.fillStyle = 'rgba(7,8,15,0.82)'; ctx.fillRect(0, 0, W, H); }
       _drawRoomHeader(ctx, W, H);
       const { x: px, y: py, w: pw, h: ph } = ROOM_RECT;
-      if (!onHill) _panel(ctx, px, py, pw, ph, null, 0.78);
+      if (!onHill) {
+        /* a painted room shows through more (update332): its own picture behind the panel */
+        _panel(ctx, px, py, pw, ph, null, (typeof TownView !== 'undefined' && TownView.painted?.(_tab)) ? 0.6 : 0.78);
+        const fr = _art('base_ui_frame');
+        if (fr) _nine(ctx, fr, px - 6, py - 6, pw + 12, ph + 12);
+      }
       if (_tab === 'HANGAR')   _drawHangar(ctx, px, py, pw, ph, b);
       if (_tab === 'ARMOURY')  _drawArmoury(ctx, px, py, pw, ph, b);
       if (_tab === 'CREW')     _drawCrew(ctx, px, py, pw, ph, b);
@@ -6065,7 +6114,9 @@ const BaseScreen = (() => {
     const bd = _building(_tab), col = bd?.col ?? '#4db8ff';
     /* the band under the title and the building buttons is solid (update218, the demo review C19: the room's
        painting showed through it — yellow dashes under the buttons) */
-    ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, 0, W, ROOM_RECT.y);
+    const hd = _art('base_ui_header');                        // the painted band (update332)
+    if (hd) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);
+    else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, 0, W, ROOM_RECT.y); }
     ctx.fillStyle = col; ctx.fillRect(0, 49, W, 1);
     ctx.textAlign = 'left';
     ctx.fillStyle = col; ctx.font = '22px Orbitron, monospace';
@@ -6083,8 +6134,23 @@ const BaseScreen = (() => {
     ctx.fillStyle = '#1aff8c'; ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 24, 32);
     ctx.textAlign = 'left';
-    navRects().forEach(L => _btn(ctx, L.x, L.y, L.w, L.h, `${L.n} ${_building(L.tab)?.name ?? L.tab}`,
-      { act: L.here ? null : 'building', arg: L.tab, on: L.here, col: '#4db8ff', font: '9px Share Tech Mono, monospace' }));
+    const tb = _art('base_ui_tabs');                          // the painted building buttons (update332)
+    navRects().forEach(L => {
+      if (tb) {
+        const hot = !L.here && Utils.pointInRect(Input.mouse.x, Input.mouse.y, L.x, L.y, L.w, L.h);
+        const sl = BASE_TAB_SLOTS[L.here ? 2 : hot ? 1 : 0], kx = tb.width / 1024, ky = tb.height / 256;
+        ctx.drawImage(tb, sl[0] * kx, sl[1] * ky, 300 * kx, 94 * ky, L.x, L.y, L.w, L.h);
+        ctx.save(); ctx.textAlign = 'center'; ctx.font = '9px Share Tech Mono, monospace';
+        ctx.fillStyle = L.here ? '#ffffff' : hot ? '#9fe0ff' : '#c8d8f0';
+        ctx.fillText(`${L.n} ${_building(L.tab)?.name ?? L.tab}`, L.x + L.w / 2, L.y + L.h / 2 + 3);
+        ctx.restore();
+        if (hot) Audio.hoverCue?.(`b:building:${L.tab}:${L.x},${L.y}`);
+        if (!L.here) _zones.push({ x: L.x, y: L.y, w: L.w, h: L.h, act: 'building', arg: L.tab });
+        return;
+      }
+      _btn(ctx, L.x, L.y, L.w, L.h, `${L.n} ${_building(L.tab)?.name ?? L.tab}`,
+        { act: L.here ? null : 'building', arg: L.tab, on: L.here, col: '#4db8ff', font: '9px Share Tech Mono, monospace' });
+    });
   }
 
   /** The keeper's line — the hangar chief says how she really is (update208, the demo
@@ -6106,10 +6172,14 @@ const BaseScreen = (() => {
       /* …and so is the foot (update218, C19: yellow dashes between the keeper and NEXT CONTRACT, a grey shape
          over LOADOUT — the room's painting in the gaps between the panels) */
       const fy = ROOM_RECT.y + ROOM_RECT.h;
-      ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, fy, W, H - fy);
+      const ft = _art('base_ui_footer');                      // the painted foot (update332): its own plates
+      if (ft) ctx.drawImage(ft, 0, fy, W, H - fy);
+      else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, fy, W, H - fy); }
       const kp = (typeof TownView !== 'undefined') ? TownView.keeper(_tab) : null;
-      ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(K.x, K.y, K.w, K.h);
-      ctx.strokeStyle = col + '66'; ctx.lineWidth = 1; ctx.strokeRect(K.x + 0.5, K.y + 0.5, K.w - 1, K.h - 1);
+      if (!ft) {
+        ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(K.x, K.y, K.w, K.h);
+        ctx.strokeStyle = col + '66'; ctx.lineWidth = 1; ctx.strokeRect(K.x + 0.5, K.y + 0.5, K.w - 1, K.h - 1);
+      }
       ctx.fillStyle = col; ctx.fillRect(K.x, K.y, 3, K.h);
       if (kp) {
         const pc = (typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
@@ -6135,8 +6205,10 @@ const BaseScreen = (() => {
       // the next contract, in short
       const B = ROOM_BAR.brief, S = _briefSummary();
       const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
-      ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(B.x, B.y, B.w, B.h);
-      ctx.strokeStyle = '#1e2d4a'; ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1);
+      if (!ft) {
+        ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(B.x, B.y, B.w, B.h);
+        ctx.strokeStyle = '#1e2d4a'; ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1);
+      }
       ctx.textAlign = 'left';
       ctx.fillStyle = '#4db8ff'; ctx.font = '11px Orbitron, monospace';
       ctx.fillText('NEXT CONTRACT', B.x + 12, B.y + 20);
@@ -6146,15 +6218,15 @@ const BaseScreen = (() => {
       ctx.fillText(_clip(ctx, `${S.ship || 'no ship'} · ${S.commander ? 'cmdr ' + S.commander : 'no commander'} · ${S.crew ? S.crew + ' crew' : 'green hands'}`, B.w - 24), B.x + 12, B.y + 58);
       ctx.fillStyle = (S.he2L || S.fuel) ? '#9fb4d0' : '#ff5566';
       _holdLine(ctx, `hold ${S.used}/${S.cap}`, ` · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76, ctx.fillStyle, flying ? B.w - 150 : B.w - 24);
-      if (flying) _btn(ctx, B.x + B.w - 134, B.y + 66, 122, 30, 'CONTINUE', { act: 'continue', col: '#1aff8c', font: '12px Orbitron, monospace' });
+      if (flying) _btn(ctx, B.x + B.w - 134, B.y + 66, 122, 30, 'CONTINUE', { act: 'continue', col: '#1aff8c', font: '12px Orbitron, monospace', plate: true });
       const L = ROOM_BAR.loadout, ready = !!b.ships[_shipIdx];
       const worst = _briefingChecks().find(c => c.level === 'bad');
       _btn(ctx, L.x, L.y, L.w, L.h, 'LOADOUT  ▶',
-           { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c', font: '16px Orbitron, monospace',
+           { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c', font: '16px Orbitron, monospace', plate: true,
              sub: !ready ? 'no ship in the hangar' : flying ? 'a contract is still out there' : 'ship · crew · hold · guns  [ENTER]' });
     }
     const T2 = ROOM_BAR.town;
-    _btn(ctx, T2.x, T2.y, T2.w, T2.h, '◀ TOWN  [ESC]', { act: 'town', col: '#9fb4d0', font: '13px Share Tech Mono, monospace' });
+    _btn(ctx, T2.x, T2.y, T2.w, T2.h, '◀ TOWN  [ESC]', { act: 'town', col: '#c8d8f0', font: '13px Share Tech Mono, monospace', plate: true });
   }
 
   /* ── THE TOWN (update149) ─────────────────────────────────
@@ -6275,13 +6347,13 @@ const BaseScreen = (() => {
     const worst = _briefingChecks().find(c => c.level === 'bad');
     _btn(ctx, W - 40 - 230, y + 10, 230, h - 20, 'LOADOUT  ▶',
          { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c',
-           font: '18px Orbitron, monospace',
+           font: '18px Orbitron, monospace', plate: true,
            sub: !ready ? 'no ship in the hangar'
               : flying ? 'a contract is still out there'
               : 'ship · crew · hold · guns  [ENTER]' });
     if (flying) {
       _btn(ctx, W - 40 - 230 - 200, y + 16, 186, h - 32, 'CONTINUE',
-           { act: 'continue', col: '#1aff8c', font: '14px Orbitron, monospace', sub: 'back to the contract' });
+           { act: 'continue', col: '#1aff8c', font: '14px Orbitron, monospace', sub: 'back to the contract', plate: true });
     }
   }
 
@@ -6364,6 +6436,7 @@ const BaseScreen = (() => {
     _act,
     /** The five groups and their screens (update115). */
     TAB_GROUPS, groupOf: (t) => _groupOf(t).key,
+    BASE_PLATE_SLOTS, BASE_TAB_SLOTS, _nine,   // update332
     briefingChecks: () => _briefingChecks(),
     briefSummary: () => _briefSummary(),
     loadoutRects: (W, H) => _loRects(W, H),

@@ -11469,8 +11469,8 @@ const BREAKS = [
     name: "#149 no way back from the screen but ESC",
     file: F("basescreen.js"),
     // re-aimed in update152: ◀ TOWN is at the foot of every room
-    from: "'◀ TOWN  [ESC]', { act: 'town', col: '#9fb4d0', font: '13px Share Tech Mono, monospace' });",
-    to:   "'◀ TOWN  [ESC]', { act: null, col: '#9fb4d0', font: '13px Share Tech Mono, monospace' });",
+    from: "'◀ TOWN  [ESC]', { act: 'town', col: '#c8d8f0', font: '13px Share Tech Mono, monospace', plate: true });",   // update332: on the plate
+    to:   "'◀ TOWN  [ESC]', { act: null, col: '#c8d8f0', font: '13px Share Tech Mono, monospace', plate: true });",
   },
   {
     name: "#149 no CONTINUE in the town",
@@ -14952,8 +14952,8 @@ const BREAKS = [
   {
     name: "#186 the strip is never drawn",
     file: F("basescreen.js"),
-    from: "    navRects().forEach(L => _btn(ctx, L.x, L.y, L.w, L.h,",
-    to:   "    [].forEach(L => _btn(ctx, L.x, L.y, L.w, L.h,",
+    from: "    navRects().forEach(L => {",   // update332: a painted button or ours
+    to:   "    [].forEach(L => {",
   },
   {
     name: "#187 the keys push nowhere",
@@ -17068,8 +17068,8 @@ const BREAKS = [
   {
     name: "#218 the painting between the panels",
     file: F("basescreen.js"),
-    from: "      ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, fy, W, H - fy);",
-    to:   "      void fy;",
+    from: "      else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, fy, W, H - fy); }",   // update332: the painted foot or ours
+    to:   "      else void fy;",
   },
   {
     name: "#218 no icon: a 404",
@@ -20836,6 +20836,24 @@ const BREAKS = [
     from: "      if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) return _act('destZoom', _destMoon);   // LAUNCH here flies in to the moon (update329)", to: "      void 0;" },
   { name: "#329 a double click does nothing", file: F('basescreen.js'),
     from: "        if (again) return _act('destZoom', arg);            // shut or open: in to look at it (update331)", to: "        void again;" },
+  { name: "#332 the plates are never drawn", file: F('basescreen.js'),
+    from: "    const pl = plate ? _plateSheet() : null;", to: "    const pl = null;" },
+  { name: "#332 LOADOUT in a room is a drawn box", file: F('basescreen.js'),
+    from: "font: '16px Orbitron, monospace', plate: true,", to: "font: '16px Orbitron, monospace', plate: false," },
+  { name: "#332 the painted room is never shown", file: F('townview.js'),
+    from: "    if (art) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(art, 0, 0, PW * 2, PH * 2); ctx.restore(); return; }", to: "    void art;" },
+  { name: "#332 CREW's room looks for its own name", file: F('townview.js'),
+    from: "CREW: 'room_bg_barracks',", to: "CREW: 'room_bg_crew'," },
+  { name: "#332 the painted header is ignored", file: F('basescreen.js'),
+    from: "    if (hd) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);", to: "    if (false) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);" },
+  { name: "#332 the painted foot is ignored", file: F('basescreen.js'),
+    from: "      if (ft) ctx.drawImage(ft, 0, fy, W, H - fy);", to: "      if (false) ctx.drawImage(ft, 0, fy, W, H - fy);" },
+  { name: "#332 the frame's middle is drawn over the room", file: F('basescreen.js'),
+    from: "      if (i === 1 && j === 1) continue;", to: "      void 0;" },
+  { name: "#332 painted building buttons cannot be clicked", file: F('basescreen.js'),
+    from: "        if (!L.here) _zones.push({ x: L.x, y: L.y, w: L.w, h: L.h, act: 'building', arg: L.tab });", to: "        void 0;" },
+  { name: "#332 the here-button from the hover slot", file: F('basescreen.js'),
+    from: "const sl = BASE_TAB_SLOTS[L.here ? 2 : hot ? 1 : 0]", to: "const sl = BASE_TAB_SLOTS[L.here ? 1 : hot ? 1 : 0]" },
   { name: "#331 a locked moon's LAUNCH flies a contract", file: F('basescreen.js'),
     from: "           { act: null, enabled: false, col: '#5a6478', font: '18px Orbitron, monospace', sub: 'behind the Moon Gate — nothing flies here yet' });", to: "           { act: 'launch', enabled: true, col: '#5a6478', font: '18px Orbitron, monospace', sub: 'behind the Moon Gate — nothing flies here yet' });" },
   { name: "#329 no contracts on the moon", file: F('basescreen.js'),

@@ -1050,7 +1050,19 @@ const TownView = (() => {
     return p;
   }
   /** A building's room, full screen. */
+  /* THE PAINTED ROOM (update332, prompts v39): `room_bg_<room>` from art/, 16:9, over the whole screen — the
+     generated room below stays the floor. CREW's room is the barracks. */
+  const ROOM_ART = { HANGAR: 'room_bg_hangar', ARMOURY: 'room_bg_armoury', CREW: 'room_bg_barracks', MESS: 'room_bg_mess',
+                     SUPPLY: 'room_bg_supply', DISPATCH: 'room_bg_dispatch', WANTED: 'room_bg_wanted', GATE: 'room_bg_gate' };
+  function painted(tab) {
+    const n = ROOM_ART[tab];
+    if (!n || typeof Assets === 'undefined' || !Assets.has || !Assets.has(n)) return null;
+    const im = Assets.get(n);
+    return im && im.width > 0 ? im : null;
+  }
   function drawRoom(ctx, tab) {
+    const art = painted(tab);
+    if (art) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(art, 0, 0, PW * 2, PH * 2); ctx.restore(); return; }
     const p = room(tab);
     if (!p) { ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, PW * 2, PH * 2); return; }
     ctx.save();
@@ -1071,7 +1083,7 @@ const TownView = (() => {
     stairSpan: (row) => [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
     BARRACK_WINDOWS,
     /** Inside a building (update152). */
-    room, drawRoom, keeper, KEEPERS, NOX, drawNox: _drawNox,
+    room, drawRoom, painted, ROOM_ART, keeper, KEEPERS, NOX, drawNox: _drawNox,
     /** The ruined Earth (update153) — the only Earth anywhere in the game. */
     ruinedEarth,
   };
