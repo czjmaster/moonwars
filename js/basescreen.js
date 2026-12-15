@@ -6220,16 +6220,19 @@ const BaseScreen = (() => {
     const hd = _art('base_ui_header');                        // the painted band (update332)
     if (hd) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);
     else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, 0, W, ROOM_RECT.y); }
-    ctx.fillStyle = col; ctx.fillRect(0, 49, W, 1);
+    if (!hd) { ctx.fillStyle = col; ctx.fillRect(0, 49, W, 1); }            // the painted band has its own rail (update334)
     ctx.textAlign = 'left';
-    ctx.fillStyle = col; ctx.font = '22px Orbitron, monospace';
-    ctx.fillText(bd?.name ?? _tab, 24, 30);
+    /* IN THE PAINTED PLATE (update334, the v39 header): its window runs y 9–38 and x 20–300 — the name smaller and the
+       line under it inside the plate, not on its bottom bar */
+    const HP = hd ? { x: 34, name: 18, ny: 25, line: [9, 8, 7], ly: 36, room: 262 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
+    ctx.fillStyle = col; ctx.font = `${HP.name}px Orbitron, monospace`;
+    ctx.fillText(bd?.name ?? _tab, HP.x, HP.ny);
     ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';
     {
       /* short of the building buttons (update218): a smaller hand when the line is long (8 px holds the longest) */
-      const line = `HOME BASE — ${bd?.blurb ?? ''}`, room = 310;          // short of the strip (update220: it starts at x 344)
-      for (const px of [11, 10, 9, 8]) { ctx.font = `${px}px Share Tech Mono, monospace`; if ((ctx.measureText?.(line)?.width ?? 0) <= room) break; }
-      ctx.fillText(line, 24, 44);
+      const line = `HOME BASE — ${bd?.blurb ?? ''}`, room = HP.room;     // short of the strip (update220: it starts at x 344)
+      for (const px of HP.line) { ctx.font = `${px}px Share Tech Mono, monospace`; if ((ctx.measureText?.(line)?.width ?? 0) <= room) break; }
+      ctx.fillText(line, HP.x, HP.ly);
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace';

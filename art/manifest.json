@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update330",
+  "version": "update334",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -694,7 +694,19 @@
     "wreck_terra_10",
     "wreck_terra_11",
     "wreck_terra_12",
-    "wreck_terra_13"
+    "wreck_terra_13",
+    "base_ui_frame",
+    "base_ui_tabs",
+    "base_ui_header",
+    "base_ui_footer",
+    "room_bg_hangar",
+    "room_bg_armoury",
+    "room_bg_barracks",
+    "room_bg_mess",
+    "room_bg_supply",
+    "room_bg_dispatch",
+    "room_bg_wanted",
+    "room_bg_gate"
   ],
   "webp": [
     "bg_combat_far",
@@ -726,6 +738,14 @@
     "menu_bg_far",
     "menu_bg_moon",
     "menu_logo",
-    "menu_sun"
+    "menu_sun",
+    "room_bg_hangar",
+    "room_bg_armoury",
+    "room_bg_barracks",
+    "room_bg_mess",
+    "room_bg_supply",
+    "room_bg_dispatch",
+    "room_bg_wanted",
+    "room_bg_gate"
   ]
 }

@@ -11751,8 +11751,8 @@ const BREAKS = [
   {
     name: "#152 the room does not say which building it is",
     file: F("basescreen.js"),
-    from: "    ctx.fillText(bd?.name ?? _tab, 24, 30);",
-    to:   "    ctx.fillText(_tab, 24, 30);",
+    from: "    ctx.fillText(bd?.name ?? _tab, HP.x, HP.ny);",
+    to:   "    ctx.fillText(_tab, HP.x, HP.ny);",
   },
   {
     name: "#152 no CONTINUE inside a building",
@@ -20837,6 +20837,9 @@ const BREAKS = [
     from: "      if (typeof Moon !== 'undefined' && Moon.get(_destMoon)) return _act('destZoom', _destMoon);   // LAUNCH here flies in to the moon (update329)", to: "      void 0;" },
   { name: "#329 a double click does nothing", file: F('basescreen.js'),
     from: "        if (again) return _act('destZoom', arg);            // shut or open: in to look at it (update331)", to: "        void again;" },
+  /* ── update334: the v39 base windows ── */
+  { name: "#334 the name and its line on the plate's bottom bar", file: F('basescreen.js'),
+    from: "const HP = hd ? { x: 34, name: 18, ny: 25, line: [9, 8, 7], ly: 36, room: 262 }", to: "const HP = hd ? { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 }" },
   /* ── update333: jj's list after a round of play ── */
   { name: "#333 the doorway's recess black on a yard of pictures", file: F('ship.js'),
     from: "    ctx.fillStyle = (this._onDrawnWall || this._onPainted) ? 'rgba(0,0,0,0.22)' : 'rgba(17,16,14,0.9)';", to: "    ctx.fillStyle = this._onDrawnWall ? 'rgba(0,0,0,0.22)' : 'rgba(17,16,14,0.9)';" },

@@ -43688,7 +43688,7 @@ section('404. Sector 1 a little easier (218, jj 7.11: "większość strzałów p
     const bs = read('js/basescreen.js');
     ok(/ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, 0, W, ROOM_RECT\.y\);/.test(bs) && /const fy = ROOM_RECT\.y \+ ROOM_RECT\.h;[\s\S]{0,300}ctx\.fillStyle = 'rgba\(5,8,14,0\.94\)'; ctx\.fillRect\(0, fy, W, H - fy\);/.test(bs),   // update332: or the painted foot
        'inside a building the title band and the foot are solid — nothing of the painting between the panels');
-    ok(/for \(const px of \[11, 10, 9, 8\]\)/.test(bs), 'the building\'s line gets a smaller hand rather than running under its buttons');
+    ok(/for \(const px of HP\.line\)/.test(bs) && /line: \[11, 10, 9, 8\]/.test(bs), 'the building\'s line gets a smaller hand rather than running under its buttons (update334: in the painted plate smaller still)');
     ok(/<link rel="icon" href="data:image\/svg\+xml,/.test(read('index.html')), 'the tab has its icon inline — no request, no 404');
   }
 })();
@@ -44108,8 +44108,8 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 29e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325) (${man.webp?.length})`);
+  ok(total < 32e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -54963,6 +54963,40 @@ section('521. update333 (jj 15.12 — a list after a round of play): the title r
   }
 
   ok(/const GAME_VERSION = '0\.3(3[3-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.333 or later');
+})();
+
+section('522. update334 (jj 15.12: „dodaję nowe img” — the v39 base windows from GPT): the header, the foot, the frame, the building buttons and the eight painted rooms in art/ and the manifest; the frame and the buttons cut out of their magenta; the building\'s name and line inside the painted plate');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const { readPng, imageSize } = require('./pngread');
+  const man = JSON.parse(read('art/manifest.json'));
+  const ui = ['base_ui_header', 'base_ui_footer', 'base_ui_frame', 'base_ui_tabs'];
+  const rooms = ['hangar', 'armoury', 'barracks', 'mess', 'supply', 'dispatch', 'wanted', 'gate'].map(n => 'room_bg_' + n);
+  ok([...ui, ...rooms].every(n => man.sprites.includes(n)) && rooms.every(n => man.webp.includes(n)) && ui.every(n => !man.webp.includes(n)), 'all twelve in the manifest — the rooms as WebP');
+  ok(rooms.every(n => { const s = imageSize(path.join(ROOT, 'art', n + '.webp')); return s && s.w === 1920 && s.h === 1080; }), 'the rooms 1920 × 1080');
+  ok(imageSize(path.join(ROOT, 'art', 'base_ui_header.png')).w === 1920 && imageSize(path.join(ROOT, 'art', 'base_ui_footer.png')).h === 192, 'the band and the foot at their sizes');
+  const magenta = (im) => { let n = 0; for (let i = 0; i < im.w * im.h; i++) { const r = im.px[i * 4], g = im.px[i * 4 + 1], b = im.px[i * 4 + 2], a = im.px[i * 4 + 3]; if (a && r > 200 && b > 200 && g < 90) n++; } return n; };
+  const fr = readPng(path.join(ROOT, 'art', 'base_ui_frame.png')), tb = readPng(path.join(ROOT, 'art', 'base_ui_tabs.png'));
+  ok(fr && tb && magenta(fr) === 0 && magenta(tb) === 0, `no magenta left in the frame or the buttons (${magenta(fr)}, ${magenta(tb)})`);
+  ok(fr.at(256, 256)[3] === 0 && fr.at(20, 256)[3] === 255 && fr.at(256, 20)[3] === 255, 'the frame: a solid border, a see-through middle');
+  const sl = [[32, 81], [362, 81], [692, 81]];
+  ok(sl.every(([x, y]) => tb.at(x + 150, y + 47)[3] === 255 && tb.at(x + 150, y - 10)[3] === 0), 'the buttons where BASE_TAB_SLOTS has them, nothing round them');
+  ok(/tools\/v39\/cut_v39\.py/.test(read('tools/v39/cut_v39.py')) || fs.existsSync(path.join(ROOT, 'tools', 'v39', 'cut_v39.py')), 'cut by tools/v39/cut_v39.py');
+  /* the name and its line in the plate */
+  const sb = loadEngine();
+  const { Base, BaseScreen } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  BaseScreen._set({ town: false, tab: 'ARMOURY', screen: null });
+  const oh = sb.Assets.has, og = sb.Assets.get;
+  sb.Assets.has = (n) => n === 'base_ui_header' || oh(n); sb.Assets.get = (n) => n === 'base_ui_header' ? { width: 1920, height: 93 } : og(n);
+  let seen; try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { sb.Assets.has = oh; sb.Assets.get = og; }
+  const name = seen.find(o => o.t === 'ARMOURY' && o.y < 40), line = seen.find(o => /^HOME BASE — /.test(o.t));
+  ok(name && line && name.x >= 30 && line.x >= 30 && line.y <= 38 && name.y < line.y, `on the painted band: the name and its line inside the plate (${name?.x},${name?.y} / ${line?.x},${line?.y})`);
+  const plain = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))).find(o => /^HOME BASE — /.test(o.t));
+  ok(plain && plain.y === 44 && plain.x === 24, 'without it: where it was');
+  ok(/const GAME_VERSION = '0\.3(3[4-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.334 or later');
 })();
 
 section('27. Engine boots and runs a frame');
