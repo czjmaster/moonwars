@@ -54999,6 +54999,60 @@ section('522. update334 (jj 15.12: „dodaję nowe img” — the v39 base windo
   ok(/const GAME_VERSION = '0\.3(3[4-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.334 or later');
 })();
 
+section('523. update335 (jj 15.12: „to działaj” — the base windows rebuilt from the v40 mockups): the kit (js/uikit.js — glass panels, title plates, cards, buttons, bars, icons; the v41 art taken when it comes); BARRACKS the first: no dark slab over the room, the pods on a panel as tall as its rows, the file a panel of its own, the clicks where they were');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  ok(/<script src="js\/uikit\.js"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/uikit.js') < read('index.html').indexOf('js/basescreen.js'), 'index.html loads the kit before the base screen');
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  ok(!!UIKit && ['panel', 'titlePlate', 'card', 'button', 'bar', 'icon', 'text', 'nine'].every(k => typeof UIKit[k] === 'function'), 'UIKit: panel, title plate, card, button, bar, icon, text, nine');
+  ok(UIKit.ICONS.length === 32 && UIKit.ICONS[0] === 'power' && UIKit.ICONS[8] === 'money' && UIKit.ICONS[31] === 'paw', 'the icon sheet\'s order: 8 × 4, as the v41 guide');
+  ok(['ui_panel', 'ui_title', 'ui_cards', 'ui_buttons', 'ui_icons'].every(n => Object.values(UIKit.ART).some(a => a.name === n)), 'the v41 parts it will take: ui_panel, ui_title, ui_cards, ui_buttons, ui_icons');
+  /* drawn by code until the art comes; with the art, from the art */
+  let imgs = 0; const di = ctx.drawImage; ctx.drawImage = function () { imgs++; };
+  try {
+    const r = UIKit.panel(ctx, 10, 20, 300, 200, { title: 'TEST', icon: 'bed', count: '1/2', accent: '#9fe4ff' });
+    ok(r && r.x === 10 && r.y === 20 && r.w === 300 && r.h === 200, 'a panel gives back its rect');
+    UIKit.card(ctx, 0, 0, 90, 160, { sel: true }); UIKit.button(ctx, 0, 0, 200, 40, 'GO', { state: 'hover', main: true, icon: 'check' });
+    UIKit.bar(ctx, 0, 0, 80, 6, 0.5, {}); UIKit.ICONS.concat(['fire', 'wrench', 'gear', 'fist', 'bed', 'skills']).forEach(k => UIKit.icon(ctx, k, 50, 50, 16, '#fff'));
+    ok(imgs === 0, 'no art: everything drawn by code, no image asked for');
+    const oh = sb.Assets.has, og = sb.Assets.get, fake = { width: 512, height: 512 };
+    sb.Assets.has = (n) => /^ui_/.test(n) || oh(n); sb.Assets.get = (n) => /^ui_/.test(n) ? fake : og(n);
+    try { imgs = 0; UIKit.panel(ctx, 10, 20, 300, 200, { title: 'TEST' }); ok(imgs >= 9, `with ui_panel: the panel cut from it, nine pieces (${imgs})`);
+          imgs = 0; UIKit.icon(ctx, 'money', 20, 20, 16, '#fff'); ok(imgs === 1, 'with ui_icons: one cell of the sheet'); }
+    finally { sb.Assets.has = oh; sb.Assets.get = og; }
+  } finally { ctx.drawImage = di; }
+  /* BARRACKS, rebuilt */
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT && BaseScreen.KIT_TABS.has('CREW'), 'BARRACKS is a kit window');
+  BaseScreen._set({ town: false, tab: 'CREW', screen: null });
+  if (!(Base.get().barracks ?? []).length) Base.get().barracks = ['Lark', 'Wren', 'Enzo'].map(n => new sb.CrewMember({ name: n, race: 'terra' }).serialise());
+  const crew = Base.get().barracks;
+  const slabs = (on) => {
+    BaseScreen.KIT.on = on; let n = 0;
+    const rr = ctx.roundRect, f = ctx.fill; let last = null;
+    ctx.roundRect = function (x, y, w, h) { last = { x, y, w, h }; return rr.apply(this, arguments); };
+    ctx.fill = function () { if (last && last.x === 16 && last.y === 62 && last.w === 1248 && /^rgba\(10,14,26,/.test(String(ctx.fillStyle))) n++; return f.apply(this, arguments); };
+    let seen; try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { ctx.roundRect = rr; ctx.fill = f; }
+    return { n, seen, zones: { bunk: BaseScreen._zonesFor('bunk').length, crew: BaseScreen._zonesFor('crew').length, rename: BaseScreen._zonesFor('rename').length, hire: BaseScreen._zonesFor('hire').length } };
+  };
+  try {
+    const old = slabs(false), kit = slabs(true);
+    ok(old.n === 1 && kit.n === 0, `the dark slab over the painted room: before 1, rebuilt ${kit.n} — the room shows`);
+    ok(kit.seen.some(o => o.t === 'SLEEPING PODS') && kit.seen.some(o => o.t === `${crew.length}/${Base.barracksCap()}`), 'the pods\' panel: its title plate and the count');
+    ok(crew.length > 0 && kit.zones.bunk === crew.length && kit.zones.bunk === old.zones.bunk, `a pod is a button, each man one (${kit.zones.bunk})`);
+    ok(kit.zones.crew === old.zones.crew && kit.zones.rename === old.zones.rename, 'take him along and rename: still buttons');
+    ok(kit.seen.some(o => /^HIRE A RECRUIT/.test(o.t)) && kit.seen.some(o => o.t === 'SKILLS') && kit.seen.some(o => o.t === 'SIDEARM'), 'the file: skills, the sidearm, the hire');
+    const R = BaseScreen.barracksRects(), low = Math.max(...R.modules.map(M => M.y + M.h));
+    ok(low < R.area.y + R.area.h - 100, `one row of pods: the panel ends at ${low + 14}, the room below it`);
+    const T2 = kit.seen.filter(o => /^(ON BOARD|STAYS HOME)$/.test(o.t));
+    ok(T2.length === crew.length, 'each pod: ON BOARD or STAYS HOME');
+  } finally { BaseScreen.KIT.on = false; }
+  ok(/const GAME_VERSION = '0\.3(3[5-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.335 or later');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

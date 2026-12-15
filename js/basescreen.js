@@ -927,6 +927,16 @@ const BaseScreen = (() => {
     /* THE PAINTED PLATE (update332, jj: „grafika wszystkich okien w bazie"): the big buttons of a room — LOADOUT,
        ◀ TOWN, CONTINUE — on the title screen's metal button (jj's `menu_buttons`), not a drawn box */
     const pl = plate ? _plateSheet() : null;
+    /* IN A REBUILT WINDOW (update335, the v40 kit): the kit's button — steel, the room's colour on its edge */
+    if (!pl && _kit && typeof UIKit !== 'undefined') {
+      ctx.restore();
+      const m = /(\d+)px/.exec(font), size = m ? Math.min(15, +m[1] + 2) : 13;
+      UIKit.button(ctx, x, y, w, h, label, { accent: on ? (opts.onCol ?? col) : col, on, sub, icon: opts.icon ?? null, size,
+        state: !enabled ? 'disabled' : hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal', main: !!opts.main });
+      if (hot && enabled) Audio.hoverCue?.(`b:${act}:${arg}:${x},${y}`);
+      if (act && enabled) _zones.push({ x, y, w, h, act, arg });
+      return;
+    }
     if (pl) {
       const slot = BASE_PLATE_SLOTS[hot && enabled ? (Input.mouse.leftDown ? 2 : 1) : 0];
       const kx = pl.width / 1024, ky = pl.height / 512;
@@ -1125,7 +1135,8 @@ const BaseScreen = (() => {
       else { Renderer.drawBackground(0); ctx.fillStyle = 'rgba(7,8,15,0.82)'; ctx.fillRect(0, 0, W, H); }
       _drawRoomHeader(ctx, W, H);
       const { x: px, y: py, w: pw, h: ph } = ROOM_RECT;
-      if (!onHill) {
+      const kitTab = KIT.on && KIT_TABS.has(_tab) && typeof UIKit !== 'undefined';   // update335: its own glass panels
+      if (!onHill && !kitTab) {
         /* a painted room shows through more (update332): its own picture behind the panel */
         _panel(ctx, px, py, pw, ph, null, (typeof TownView !== 'undefined' && TownView.painted?.(_tab)) ? 0.6 : 0.78);
         const fr = _art('base_ui_frame');
@@ -1133,7 +1144,7 @@ const BaseScreen = (() => {
       }
       if (_tab === 'HANGAR')   _drawHangar(ctx, px, py, pw, ph, b);
       if (_tab === 'ARMOURY')  _drawArmoury(ctx, px, py, pw, ph, b);
-      if (_tab === 'CREW')     _drawCrew(ctx, px, py, pw, ph, b);
+      if (_tab === 'CREW')     { _kit = kitTab; try { _drawCrew(ctx, px, py, pw, ph, b); } finally { _kit = false; } }
       if (_tab === 'MESS')     _drawMess(ctx, px, py, pw, ph, b);
       if (_tab === 'SUPPLY')   _drawSupply(ctx, px, py, pw, ph, b);
       if (_tab === 'MEMORIAL') _drawMemorial(ctx, W, H);
@@ -2451,6 +2462,16 @@ const BaseScreen = (() => {
    * he flies / he stays. `barracksRects()` is the one geometry.
    */
   const POD = { W: 92, H: 168, PLATE: 52, GAP: 8, MGAP: 16, PER_ROW: 4, ROWS: 2 };
+  /* THE REBUILT WINDOWS (update335, jj 15.12 — the v40 mock-ups: „mamy i mi się podoba”, „to działaj”): these are drawn
+     with the kit (js/uikit.js) — no slab over the whole room, their own panels of dark glass with the room showing between
+     them. `_kit` is on while one of them draws (`_btn` dresses its buttons then). The others: as before, one by one later. */
+  const KIT_TABS = new Set(['CREW']);
+  const KIT = { on: true, tabs: KIT_TABS };         // `on` off: every window as before (the old suites, written before it)
+  let _kit = false;
+  const KIT_ACC = { CREW: '#9fe4ff' };
+  /** The skills' little pictures, in the file (update335). */
+  const SKILL_ICON = { piloting: 'cockpit', engines: 'engines', firefight: 'fire', shields: 'shield',
+                       weapons: 'weapon', repair: 'wrench', crafting: 'gear', combat: 'fist' };
   let _bunkSel = null, _bunkClick = { id: null, t: -9 };
 
   function barracksRects() {
@@ -2544,6 +2565,7 @@ const BaseScreen = (() => {
   }
 
   function _drawCrew(ctx, px, py, pw, ph, b) {
+    if (_kit) return _drawCrewKit(ctx, b);                   // the v40 barracks (update335)
     _clampScroll();
     const R = barracksRects(), crew = b.barracks ?? [], cap = Base.barracksCap();
     const T = (s, x, y, col, size, al = 'left', bold = false) => { ctx.font = `${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
@@ -2660,6 +2682,115 @@ const BaseScreen = (() => {
 
 
   // ── Tab: MESS (update43) ────────────────────────────────
+
+  /* ══ THE BARRACKS, REBUILT (update335 — v40_barracks.png) ══════════════════
+     The same places and clicks as before (`barracksRects`), dressed in the kit: the pods on a panel of dark glass only as
+     tall as its rows (the room below shows), each pod a card — his face, ON BOARD or STAYS HOME, his name on the plate with
+     his HP under it; the file a glass panel of its own — his card, the skills each with its picture, the kit's buttons. */
+  function _drawCrewKit(ctx, b) {
+    _clampScroll();
+    const R = barracksRects(), crew = b.barracks ?? [], cap = Base.barracksCap(), acc = KIT_ACC.CREW, K = UIKit;
+    const T = (s, x, y, col, size, al = 'left', bold = false) => K.text(ctx, s, x, y, { size, col, align: al, bold });
+    const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    if (!crew.some(c => c.id === _bunkSel)) _bunkSel = crew[0]?.id ?? null;
+    const A = R.area;
+    /* the pods' panel: as tall as the rows it shows */
+    const low = R.modules.length ? Math.max(...R.modules.map(M => M.y + M.h)) : A.y + 120;
+    const pTop = A.y + 12, pBot = Math.min(A.y + A.h, low + (crew.length ? 14 : 44));
+    K.panel(ctx, A.x, pTop, A.w, pBot - pTop, { title: 'SLEEPING PODS', count: `${crew.length}/${cap}`, icon: 'bed', accent: acc, titleSize: 14 });
+    T('click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, pTop + 16, '#7a90a8', 10, 'right');
+    if (!crew.length) T('Nobody in the pods — you will launch with fresh recruits.', A.x + 18, pBot - 16, '#ffd700', 12);
+    const t = _blink;
+    R.modules.forEach(M => {
+      if (!M.built) return;
+      ctx.fillStyle = 'rgba(4,8,14,0.5)'; ctx.beginPath(); ctx.roundRect(M.x, M.y, M.w, M.h, 4); ctx.fill();
+      ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(M.x + 0.5, M.y + 0.5, M.w - 1, M.h - 1, 4); ctx.stroke();
+      T(`MODULE ${M.module + 1}`, M.x + M.w - 4, M.y - 3, '#7a90a8', 9, 'right', true);   // on the right: the title plate is on the left
+    });
+    const ghosts = R.pods.filter(p => p.kind === 'ghost');
+    if (ghosts.length) {
+      const g0 = ghosts[0], o = upgradeOffer('barracks');
+      ghosts.forEach(g => { ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(g.x + 0.5, g.y + 0.5, g.w - 1, g.h - 1); ctx.setLineDash([]); });
+      const cx = g0.x + g0.w / 2;
+      K.icon(ctx, 'plus', cx, g0.y + 62, 22, '#ffb020');
+      T('+2 PODS', cx, g0.y + 96, '#ffb020', 14, 'center', true);
+      if (o) { K.icon(ctx, 'money', cx - 24, g0.y + 112, 12, '#ffd27a'); T(`${o.cost} CC`, cx - 14, g0.y + 116, '#ffd27a', 11); }
+      T('the sergeant', cx, g0.y + 134, '#8a7a50', 10, 'center');
+    }
+    R.pods.forEach(p => {
+      if (p.kind === 'ghost') return;
+      const rec = p.kind === 'man' ? crew[p.i] : null, x = p.x, y = p.y, w = p.w, h = POD.H;
+      const sel = !!rec && rec.id === _bunkSel, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, p.h);
+      K.card(ctx, x, y, w, p.h, { accent: acc, sel, hot: hot && !!rec });
+      // the reading lamp, and its light
+      P(x + w / 2 - 12, y + 6, 24, 3, rec ? '#ffd890' : '#4a4030');
+      if (rec && ctx.createLinearGradient) { const gl = ctx.createLinearGradient(0, y + 8, 0, y + 70); gl.addColorStop(0, 'rgba(255,216,144,0.16)'); gl.addColorStop(1, 'rgba(255,216,144,0)'); ctx.fillStyle = gl; ctx.fillRect(x + 4, y + 9, w - 8, 60); }
+      const aboard = !!rec && _picked.has(rec?.id);   // awake when he flies
+      if (rec) {
+        /* HE SLEEPS ONLY IF HE STAYS (update189): aboard — awake, ON BOARD; at home — asleep in the pod */
+        P(x + w / 2 - 34, y + 16, 68, 68, '#0a0f18');
+        ctx.strokeStyle = aboard ? '#1aff8c66' : '#3a4a64'; ctx.lineWidth = 1; ctx.strokeRect(x + w / 2 - 33.5, y + 16.5, 67, 67);
+        const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: !aboard }) : null;
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + w / 2 - 32, y + 18, 64, 64); ctx.restore(); }
+        if (aboard) {
+          T('ON BOARD', x + w / 2, y + 108, '#1aff8c', 12, 'center', true);
+          T(`${typeof crewPron === 'function' ? crewPron(rec).his : 'his'} bunk waits`, x + w / 2, y + 124, '#6a8a7a', 10, 'center');   // her bunk, for a her
+        } else {
+          T('STAYS HOME', x + w / 2, y + 108, '#7ad0ff', 12, 'center', true);
+          T('asleep in the pod', x + w / 2, y + 124, '#5f7893', 10, 'center');
+          const zp = (t * 0.6 + String(rec.name).length * 0.37) % 1;
+          T('z', x + w - 18 + zp * 8, y + 30 - zp * 14, `rgba(200,220,255,${(0.9 - zp * 0.9).toFixed(2)})`, Math.round(10 + zp * 5), 'left', true);
+        }
+        if (rec.virus) T('☣', x + 8, y + 28, '#7dff4a', 14, 'left', true);
+      } else {
+        // a free pod: its closed door
+        ctx.fillStyle = '#243046'; ctx.beginPath(); ctx.roundRect(x + 18, y + 26, w - 36, h - 44, 12); ctx.fill();
+        ctx.strokeStyle = '#3a4a64'; ctx.lineWidth = 1; ctx.stroke();
+        P(x + w / 2, y + 32, 1, h - 56, '#141c2a');
+      }
+      // the name plate under the pod
+      P(x + 3, y + h, w - 6, POD.PLATE - 3, 'rgba(6,10,18,0.85)');
+      P(x + 3, y + h, w - 6, 1, K.STEEL.mid);
+      if (rec) {
+        const on = _picked.has(rec.id), hp = _crewHp(rec);
+        T(_clip(ctx, rec.name, w - 26), x + 8, y + h + 16, on ? '#1aff8c' : '#e2ecf8', 12, 'left', true);
+        if (on) K.icon(ctx, 'check', x + w - 13, y + h + 11, 12, '#1aff8c');
+        K.bar(ctx, x + 7, y + h + 21, w - 14, 7, hp.pct, { col: hp.pct > 0.6 ? '#1aff8c' : hp.pct > 0.3 ? '#ffb020' : '#ff5566', segments: 5 });
+        Renderer.drawSkillStrip?.(ctx, rec, x + 7, y + h + 36, w - 30);
+        if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 14, y + h + 38, 1);
+        _zones.push({ x, y, w, h: p.h, act: 'bunk', arg: rec.id });   // the pod is the button
+      } else T('free pod', x + w / 2, y + h + 20, '#5f7893', 11, 'center');
+    });
+    if (R.scrollMax > 0) _scrollBar(ctx, A.x + A.w - 18, A.y + 40, A.h - 60, _crewScroll, R.visRows, R.rows, 'scrollCrew');
+
+    // ── HIS FILE: a glass panel of its own ──
+    const C = R.card, rec = crew.find(c => c.id === _bunkSel);
+    K.panel(ctx, C.x, C.y + 16, C.w, C.h - 16, { accent: acc, glass: 0.86 });
+    if (rec) {
+      const on = _picked.has(rec.id);
+      Renderer.drawCrewCard(ctx, rec, C.x + 14, C.y + 26, 'M', { w: C.w - 28, h: 64, on });
+      K.icon(ctx, 'skills', C.x + 24, C.y + 112, 14, '#4db8ff');
+      T('SKILLS', C.x + 36, C.y + 117, '#4db8ff', 12, 'left', true);
+      const maxL = typeof MAX_SKILL_LEVEL !== 'undefined' ? MAX_SKILL_LEVEL : 3;
+      Object.keys(SKILL_DEFS).forEach((k, i) => {
+        const lv = rec.skills?.[k]?.level ?? 0, col = SKILL_DEFS[k].color, x = C.x + 18 + (i % 2) * 172, y = C.y + 126 + Math.floor(i / 2) * 22;
+        K.icon(ctx, SKILL_ICON[k] ?? 'skills', x + 7, y + 6, 13, lv ? col : '#5a6a84');
+        T(SKILL_DEFS[k].label, x + 18, y + 10, lv ? col : '#7a8aa4', 11);
+        for (let l = 0; l < maxL; l++) P(x + 112 + l * 14, y + 1, 11, 10, l < lv ? col : 'rgba(74,96,128,0.35)');
+      });
+      const pr = typeof crewPron === 'function' ? crewPron(rec) : { he: 'he', HIM: 'HIM' };   // her, when it is a her (update216)
+      _btn(ctx, R.take.x, R.take.y, R.take.w, R.take.h, on ? 'FLIES THE NEXT CONTRACT' : `TAKE ${(pr.him ?? 'him').toUpperCase()} ALONG`,
+           { act: 'crew', arg: rec.id, col: '#4db8ff', onCol: '#7ad0ff', on, icon: on ? 'check' : 'arrow', font: '12px Share Tech Mono, monospace',
+             sub: on ? `click: ${pr.he} stays home` : (_crewHp(rec).pct > 0.3 ? 'onto the deck in the loadout' : `${pr.he} is hurt — but ${pr.he} will go`) });
+      _btn(ctx, R.rename.x, R.rename.y, R.rename.w, R.rename.h, 'RENAME', { act: 'rename', arg: rec.id, col: '#9fb4cc', icon: 'pencil', font: '11px Share Tech Mono, monospace' });
+      _drawArmBlock(ctx, R, rec, T);   // his sidearm, as before
+    } else T('Nobody to show.', C.x + 18, C.y + 50, '#7a90a8', 12);
+    const fee = Base.recruitPrice(), room = crew.length < cap, canHire = room && Base.cc() >= fee;
+    _btn(ctx, R.hire.x, R.hire.y, R.hire.w, R.hire.h, `HIRE A RECRUIT — ${fee} CC`,
+         { act: canHire ? 'hire' : null, enabled: canHire, col: '#1aff8c', main: true, icon: 'crew', font: '12px Share Tech Mono, monospace',
+           sub: !room ? 'no free pod — the sergeant builds more' : 'a green hand for a free pod' });
+  }
+
 
   /**
    * THE COMMANDER'S MESS.
@@ -6548,6 +6679,7 @@ const BaseScreen = (() => {
     loadoutRects: (W, H) => _loRects(W, H),
     loadoutView: () => ({ ..._loView }),          // update185: the stage's scale
     navRects, NAV_LINKS,                           // update186: the way round the ship's rooms
+    KIT, KIT_TABS,                                 // update335: the windows drawn with the v40 kit
     supplyCombinable, supplyCombine, loadoutSupplyRect,   // update220
     /** A point of the hull in the loadout picture → where it is on screen. */
     loadoutToScreen: (x, y) => { const v = _loView; return { x: v.cx + (x - v.cx) * v.k, y: v.cy + (y - v.cy) * v.k }; },

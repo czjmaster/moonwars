@@ -250,7 +250,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 }
 
 const LOAD_ORDER = [
-  'utils', 'palette', 'richtext', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'camera',
+  'utils', 'palette', 'richtext', 'uikit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'camera',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
   'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
@@ -399,6 +399,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.BaseScreen?.HELM_GATE) sandbox.BaseScreen.HELM_GATE.on = false;   // nobody at the helm, no start (update208)
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
   if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;
+  if (sandbox.BaseScreen?.KIT) sandbox.BaseScreen.KIT.on = false;   // the v40 kit's windows (update335): the old suites read the windows as they were; its own tests switch it on
   if (sandbox.ModuleTips?.LESSON) sandbox.ModuleTips.LESSON.on = false;   // the gunnery lesson (update333): the old suites see the plain WEAPONS card; its own tests switch it on   // the mission picked on the moon's map before LAUNCH (update333): its own tests switch it on
   if (sandbox.DockArt?.PORT_SEQ) sandbox.DockArt.PORT_SEQ.on = false;   // the port's landing (update205)
   if (sandbox.DockArt?.HOME_SEQ) sandbox.DockArt.HOME_SEQ.on = false;   // the home landing, the ship view after take-off, the hold after the report (update214)

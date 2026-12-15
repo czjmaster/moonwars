@@ -1,0 +1,297 @@
+/* ============================================================
+   MOON WARS — uikit.js  (update335)
+   THE BASE'S NEW LOOK, ONE KIT (jj 15.12, the v40 mock-ups from GPT:
+   „mamy i mi się podoba, ikonki itd. wszystko spoko” — „to działaj”).
+
+   What every rebuilt base window is made of, drawn in code in the
+   style of v40_ui_kit.png — and each piece takes its picture from v41
+   the moment the file is in art/ (`ui_panel`, `ui_title`, `ui_cards`,
+   `ui_buttons`, `ui_bar`, `ui_icons`; prompts in
+   claude/prompty-v41-zestaw-ui-2026-12-15.md). The pictures are plain
+   steel: the room's colour (`accent`) is laid on by the code.
+
+     panel(ctx, x, y, w, h, { title, icon, accent, glass })   a framed console of dark glass, its title plate on top
+     card(ctx, x, y, w, h, { accent, sel, hot, locked })      a card's frame (crew, item, job, hull)
+     button(ctx, x, y, w, h, label, { accent, state, sub, icon, font })   normal / hover / pressed / disabled
+     bar(ctx, x, y, w, h, pct, { col, segments, icon })       a segmented bar in its holder
+     icon(ctx, key, cx, cy, size, col?)                       one of ICONS, centred
+     text(ctx, s, x, y, { size, col, font, align, bold })     the kit's two hands: TITLE (Orbitron) and DATA (mono)
+
+   A picture and nothing else: no zones, no state. The windows push
+   their own click zones where they draw.
+   ============================================================ */
+
+'use strict';
+
+const UIKit = (() => {
+  const STEEL = { dark: '#0b0f18', face: '#1a2232', hi: '#5c687e', mid: '#343e52', lo: '#151b28', rivet: '#8a94a8',
+                  copper: '#b8743a', copperHi: '#e0a060' };
+  const FONT = { title: 'Orbitron, monospace', data: 'Share Tech Mono, monospace' };
+  /* the v41 sheets: where each piece sits on its picture (the guides' own numbers) */
+  const ART = {
+    panel:   { name: 'ui_panel',   border: 40, draw: 12 },
+    title:   { name: 'ui_title',   cap: 64 },
+    cards:   { name: 'ui_cards',   slot: 256, border: 24, draw: 8, pad: 8 },
+    buttons: { name: 'ui_buttons', slots: { normal: [16, 40], hover: [528, 40], pressed: [16, 296], disabled: [528, 296] }, w: 480, h: 112, bx: 28, by: 24, draw: 8 },
+    bar:     { name: 'ui_bar' },
+    icons:   { name: 'ui_icons', cell: 64, cols: 8 },
+  };
+  /* THE ICONS — the order of the v41 sheet (row by row) */
+  const ICONS = ['power', 'crew', 'weapon', 'shield', 'cockpit', 'engines', 'oxygen', 'medbay',
+                 'money', 'padlock', 'warning', 'cargo', 'passenger', 'pin', 'clock', 'damage',
+                 'he2', 'air', 'missile', 'ration', 'medkit', 'hull', 'reactor', 'shelf',
+                 'check', 'cross', 'plus', 'minus', 'pencil', 'cart', 'arrow', 'paw'];
+
+  const _img = (n) => {
+    if (typeof Assets === 'undefined' || !Assets.has || !Assets.has(n)) return null;
+    const im = Assets.get(n);
+    return im && im.width > 0 ? im : null;
+  };
+  const rgba = (hex, a) => {
+    const n = parseInt(String(hex).slice(1, 7), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+  const R = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+
+  /** Nine pieces of `img` (border `b` px on it) into x, y, w, h (border `d` px there). */
+  function nine(ctx, img, x, y, w, h, b, d, sx0 = 0, sy0 = 0, sw = img.width, sh = img.height) {
+    const xs = [x, x + d, x + w - d, x + w], ys = [y, y + d, y + h - d, y + h];
+    const us = [sx0, sx0 + b, sx0 + sw - b, sx0 + sw], vs = [sy0, sy0 + b, sy0 + sh - b, sy0 + sh];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const dw = xs[i + 1] - xs[i], dh = ys[j + 1] - ys[j];
+      if (dw > 0 && dh > 0) ctx.drawImage(img, us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j], xs[i], ys[j], dw, dh);
+    }
+  }
+
+  function text(ctx, s, x, y, o = {}) {
+    ctx.font = `${o.bold ? 'bold ' : ''}${o.size ?? 12}px ${o.title ? FONT.title : FONT.data}`;
+    ctx.fillStyle = o.col ?? '#d8e2f0';
+    ctx.textAlign = o.align ?? 'left';
+    ctx.fillText(String(s), x, y);
+    ctx.textAlign = 'left';
+  }
+
+  /* ── the steel frame drawn in code: bevel, corner brackets, rivets, a copper inlay ── */
+  function _steel(ctx, x, y, w, h, o = {}) {
+    const t = o.thick ?? 4, br = o.bracket ?? 16;
+    R(ctx, x, y, w, t, STEEL.mid); R(ctx, x, y + h - t, w, t, STEEL.mid);
+    R(ctx, x, y, t, h, STEEL.mid); R(ctx, x + w - t, y, t, h, STEEL.mid);
+    R(ctx, x, y, w, 1, STEEL.hi); R(ctx, x, y, 1, h, STEEL.hi);                       // light from the top left
+    R(ctx, x, y + h - 1, w, 1, STEEL.dark); R(ctx, x + w - 1, y, 1, h, STEEL.dark);
+    R(ctx, x + t, y + t, w - 2 * t, 1, STEEL.dark); R(ctx, x + t, y + t, 1, h - 2 * t, STEEL.dark);
+    if (o.copper !== false && w > 120) {                                                // the copper inlay, top and bottom middles
+      const cw = Math.min(160, w * 0.28);
+      R(ctx, x + w / 2 - cw / 2, y + 1, cw, 2, STEEL.copper); R(ctx, x + w / 2 - cw / 2, y + 1, cw, 1, STEEL.copperHi);
+      R(ctx, x + w / 2 - cw / 2, y + h - 3, cw, 2, STEEL.copper);
+    }
+    // the four corner brackets, a rivet in each
+    [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+      ctx.fillStyle = STEEL.mid;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * br, cy); ctx.lineTo(cx + sx * br, cy + sy * (t + 2));
+      ctx.lineTo(cx + sx * (t + 2), cy + sy * br); ctx.lineTo(cx, cy + sy * br); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 1; ctx.stroke();
+      R(ctx, cx + sx * 5 - 1, cy + sy * 5 - 1, 2, 2, STEEL.rivet);
+    });
+  }
+
+  /** A framed console of dark glass, its title on a plate at the top (the kit's PANEL FRAME). */
+  function panel(ctx, x, y, w, h, o = {}) {
+    const acc = o.accent ?? '#4db8ff', glass = o.glass ?? 0.82;
+    ctx.save();
+    // the glass: dark, a little lighter at the top, a faint sheen
+    if (ctx.createLinearGradient) {
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, `rgba(14,22,38,${glass})`); g.addColorStop(1, `rgba(6,10,18,${Math.min(1, glass + 0.06)})`);
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = `rgba(8,12,22,${glass})`;
+    ctx.fillRect(x, y, w, h);
+    if (ctx.createLinearGradient && w > 200) {
+      const s = ctx.createLinearGradient(x, y, x + w * 0.4, y + h * 0.6);
+      s.addColorStop(0, 'rgba(160,200,255,0.05)'); s.addColorStop(1, 'rgba(160,200,255,0)');
+      ctx.fillStyle = s; ctx.fillRect(x, y, w, h);
+    }
+    const A = _img(ART.panel.name);
+    if (A) nine(ctx, A, x - 4, y - 4, w + 8, h + 8, ART.panel.border, ART.panel.draw);
+    else _steel(ctx, x - 3, y - 3, w + 6, h + 6, { thick: 4, bracket: 18 });
+    // the room's colour: a thin line inside the frame
+    ctx.strokeStyle = rgba(acc, 0.35); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+    if (o.title) titlePlate(ctx, x + 14, y - 12, o.title, { icon: o.icon, accent: acc, count: o.count, size: o.titleSize });
+    ctx.restore();
+    return { x, y, w, h, top: y + (o.title ? 30 : 10) };
+  }
+
+  /** The bevelled plate a panel's title stands on — its width follows the words. */
+  function titlePlate(ctx, x, y, title, o = {}) {
+    const acc = o.accent ?? '#4db8ff', size = o.size ?? 15, ih = 28;
+    ctx.font = `${size}px ${FONT.title}`;
+    const tw = ctx.measureText?.(title)?.width ?? title.length * size * 0.7;
+    ctx.font = `${size - 2}px ${FONT.data}`;
+    const cw = o.count ? (ctx.measureText?.(o.count)?.width ?? 30) + 10 : 0;
+    const w = tw + cw + (o.icon ? 34 : 18) + 22;
+    const A = _img(ART.title.name);
+    if (A) {
+      const c = ART.title.cap, k = ih / A.height, dc = c * k;
+      ctx.drawImage(A, 0, 0, c, A.height, x, y, dc, ih);
+      ctx.drawImage(A, c, 0, A.width - 2 * c, A.height, x + dc, y, w - 2 * dc, ih);
+      ctx.drawImage(A, A.width - c, 0, c, A.height, x + w - dc, y, dc, ih);
+    } else {
+      ctx.fillStyle = '#121a2a';
+      ctx.beginPath(); ctx.moveTo(x, y + ih); ctx.lineTo(x + 10, y); ctx.lineTo(x + w - 10, y); ctx.lineTo(x + w, y + ih); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 1.5; ctx.stroke();
+      R(ctx, x + 14, y + 3, w - 28, 1, rgba(acc, 0.5));
+      R(ctx, x + 6, y + ih - 6, 2, 2, STEEL.rivet); R(ctx, x + w - 8, y + ih - 6, 2, 2, STEEL.rivet);
+    }
+    let tx = x + 14;
+    if (o.icon) { icon(ctx, o.icon, tx + 8, y + ih / 2 + 1, 16, acc); tx += 22; }
+    text(ctx, title, tx, y + ih / 2 + size * 0.36, { size, col: acc, title: true });
+    if (o.count) text(ctx, o.count, tx + tw + 10, y + ih / 2 + size * 0.36, { size: size - 2, col: '#d8e2f0' });
+    return { x, y, w, h: ih };
+  }
+
+  /** A card's frame: normal, picked (lit with the room's colour), under the pointer, or locked. */
+  function card(ctx, x, y, w, h, o = {}) {
+    const acc = o.accent ?? '#4db8ff';
+    const A = _img(ART.cards.name);
+    if (A) {
+      const s = o.locked ? 2 : (o.sel || o.hot) ? 1 : 0, C = ART.cards;
+      nine(ctx, A, x, y, w, h, C.border, C.draw, s * C.slot + C.pad, C.pad, C.slot - 2 * C.pad, C.slot - 2 * C.pad);
+    } else {
+      R(ctx, x, y, w, h, o.locked ? '#0c1018' : o.hot ? '#1a2436' : '#121a28');
+      if (ctx.createLinearGradient && !o.locked) {
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, 'rgba(120,160,220,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0.15)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      }
+      if (o.locked) {                                                         // the fine hatching of a closed card
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.strokeStyle = 'rgba(90,100,120,0.18)'; ctx.lineWidth = 1;
+        for (let k = -h; k < w; k += 7) { ctx.beginPath(); ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      R(ctx, x + 1, y + 1, w - 2, 1, STEEL.hi);
+      [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]].forEach(([a, b]) => R(ctx, a, b, 2, 2, STEEL.rivet));
+    }
+    if (o.sel) {                                                             // picked: the room's colour, glowing
+      ctx.save();
+      ctx.shadowColor = acc; ctx.shadowBlur = 10;
+      ctx.strokeStyle = acc; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      ctx.restore();
+    } else if (o.hot) { ctx.strokeStyle = rgba(acc, 0.55); ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); }
+  }
+
+  /** A button in one of four states; the room's colour on its edge and its word. */
+  function button(ctx, x, y, w, h, label, o = {}) {
+    const acc = o.accent ?? '#4db8ff', st = o.state ?? 'normal', dis = st === 'disabled';
+    const A = _img(ART.buttons.name);
+    ctx.save();
+    if (A) {
+      const B = ART.buttons, [sx, sy] = B.slots[st] ?? B.slots.normal;
+      const d = Math.min(B.draw, h / 3);
+      const xs = [x, x + d, x + w - d, x + w], ys = [y, y + d, y + h - d, y + h];
+      const us = [sx, sx + B.bx, sx + B.w - B.bx, sx + B.w], vs = [sy, sy + B.by, sy + B.h - B.by, sy + B.h];
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) ctx.drawImage(A, us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j], xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
+    } else {
+      R(ctx, x, y, w, h, dis ? '#10141c' : st === 'pressed' ? '#0c1220' : st === 'hover' ? '#1c2a40' : '#141e30');
+      if (!dis && ctx.createLinearGradient) {
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, st === 'pressed' ? 'rgba(0,0,0,0.25)' : 'rgba(160,200,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      }
+      ctx.strokeStyle = dis ? '#252c38' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      if (!dis) { R(ctx, x + 2, y + 2, w - 4, 1, STEEL.hi); R(ctx, x + 3, y + h / 2 - 1, 2, 2, STEEL.rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, STEEL.rivet); }
+    }
+    if (!dis && (st === 'hover' || o.on || o.main)) {                       // the edge in the room's colour
+      ctx.shadowColor = acc; ctx.shadowBlur = st === 'hover' || o.on ? 10 : 5;
+      ctx.strokeStyle = acc; ctx.lineWidth = st === 'hover' || o.on ? 2 : 1.5; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      ctx.shadowBlur = 0;
+    } else if (!dis) { ctx.strokeStyle = rgba(acc, 0.45); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
+    const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? '#4a5568' : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
+    const ty = o.sub ? y + h / 2 - 1 : y + h / 2 + size * 0.36;
+    ctx.font = o.font ?? `${size}px ${FONT.data}`;
+    const lw = ctx.measureText?.(label)?.width ?? label.length * size * 0.6;
+    let lx = x + w / 2 - lw / 2;
+    if (o.icon) { lx += 11; icon(ctx, o.icon, lx - 14, ty - size * 0.36, size + 2, col); }
+    ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(label, lx, ty);
+    if (o.sub) text(ctx, o.sub, x + w / 2, y + h / 2 + 13, { size: 10, col: dis ? '#3a4458' : '#7a90a8', align: 'center' });
+    ctx.restore();
+  }
+
+  /** A segmented bar in its holder; `icon` in the socket on its left. */
+  function bar(ctx, x, y, w, h, pct, o = {}) {
+    const col = o.col ?? '#1aff8c', seg = o.segments ?? 5, p = Math.max(0, Math.min(1, pct));
+    let bx = x, bw = w;
+    if (o.icon) { icon(ctx, o.icon, x + h / 2 + 1, y + h / 2, h + 4, o.iconCol ?? col); bx += h + 6; bw -= h + 6; }
+    R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
+    const gap = 2, sw = (bw - 4 - gap * (seg - 1)) / seg, lit = p * seg;
+    for (let i = 0; i < seg; i++) {
+      const f = Math.max(0, Math.min(1, lit - i));
+      R(ctx, bx + 2 + i * (sw + gap), y + 2, sw, h - 4, rgba(col, 0.14));
+      if (f > 0) { R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, h - 4, col); R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, 1, 'rgba(255,255,255,0.35)'); }
+    }
+  }
+
+  /* ── THE ICONS, drawn in code (the v41 sheet replaces them) ── */
+  function icon(ctx, key, cx, cy, size, col = '#d8e2f0') {
+    const A = _img(ART.icons.name), i = ICONS.indexOf(key);
+    if (A && i >= 0) {
+      const c = ART.icons.cell, k = A.width / (c * ART.icons.cols);
+      ctx.save(); ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(A, (i % ART.icons.cols) * c * k, Math.floor(i / ART.icons.cols) * c * k, c * k, c * k, cx - size / 2, cy - size / 2, size, size);
+      ctx.restore();
+      return true;
+    }
+    const s = size / 16;                      // drawn on a 16-unit square
+    const X = (u) => cx + (u - 8) * s, Y = (v) => cy + (v - 8) * s;
+    ctx.save();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1.6 * s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const poly = (pts, fill = true) => { ctx.beginPath(); pts.forEach(([u, v], j) => j ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v))); ctx.closePath(); fill ? ctx.fill() : ctx.stroke(); };
+    const line = (...pts) => { ctx.beginPath(); pts.forEach(([u, v], j) => j ? ctx.lineTo(X(u), Y(v)) : ctx.moveTo(X(u), Y(v))); ctx.stroke(); };
+    const circ = (u, v, r, fill = false) => { ctx.beginPath(); ctx.arc(X(u), Y(v), r * s, 0, Math.PI * 2); fill ? ctx.fill() : ctx.stroke(); };
+    const box = (u, v, w, h) => ctx.fillRect(X(u), Y(v), w * s, h * s);
+    const sys = { shield: 'shields', cockpit: 'piloting', engines: 'engines', oxygen: 'oxygen', medbay: 'medbay', reactor: 'reactor' };
+    if (sys[key] && typeof Renderer !== 'undefined' && Renderer.drawSystemIcon) { ctx.restore(); Renderer.drawSystemIcon(ctx, sys[key], cx, cy, size, col); return true; }
+    switch (key) {
+      case 'power':    poly([[9, 1], [3, 9], [7.5, 9], [6, 15], [13, 6], [8.5, 6], [10.5, 1]]); break;
+      case 'crew':     circ(5.5, 5, 2.4, true); circ(10.5, 5, 2.4, true); poly([[1.5, 14], [2.5, 9], [8.5, 9], [9.5, 14]]); poly([[6.5, 14], [7.5, 9], [13.5, 9], [14.5, 14]]); break;
+      case 'weapon':   circ(8, 8, 4.5); line([8, 1], [8, 5]); line([8, 11], [8, 15]); line([1, 8], [5, 8]); line([11, 8], [15, 8]); circ(8, 8, 1, true); break;
+      case 'money':    [[5, 12.5], [11, 12.5], [8, 8.5], [8, 4.5]].forEach(([u, v]) => {           // a stack of gold coins
+                         ctx.beginPath(); ctx.ellipse(X(u), Y(v + 1.2), 3.6 * s, 1.6 * s, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+                         ctx.beginPath(); ctx.ellipse(X(u), Y(v), 3.6 * s, 1.6 * s, 0, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }); break;
+      case 'padlock':  ctx.beginPath(); ctx.arc(X(8), Y(7), 3 * s, Math.PI, 0); ctx.stroke(); box(3.5, 7, 9, 7); break;
+      case 'warning':  poly([[8, 1.5], [15, 14.5], [1, 14.5]], false); line([8, 6], [8, 10]); circ(8, 12.3, 0.6, true); break;
+      case 'cargo':    poly([[2, 5], [8, 2], [14, 5], [14, 12], [8, 15], [2, 12]], false); line([2, 5], [8, 8], [14, 5]); line([8, 8], [8, 15]); break;
+      case 'passenger': box(4, 2, 2.5, 10); box(4, 10, 9, 2.5); box(10.5, 10, 2.5, 4); break;
+      case 'pin':      ctx.beginPath(); ctx.arc(X(8), Y(6), 4 * s, Math.PI * 0.85, Math.PI * 0.15); ctx.lineTo(X(8), Y(15)); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#0a0e16'; circ(8, 6, 1.6, true); break;
+      case 'clock':    circ(8, 8, 6); line([8, 4.5], [8, 8], [10.5, 9.5]); break;
+      case 'damage':   poly([[8, 1], [9.6, 5.6], [14.5, 4], [11.4, 8], [14.5, 12], [9.6, 10.4], [8, 15], [6.4, 10.4], [1.5, 12], [4.6, 8], [1.5, 4], [6.4, 5.6]]); break;
+      case 'he2':      ctx.fillStyle = col; box(5, 3, 6, 11); box(6.5, 1.5, 3, 2); ctx.fillStyle = 'rgba(0,0,0,0.35)'; box(6, 6, 4, 1); box(6, 9, 4, 1); break;
+      case 'air':      line([2, 6], [11, 6]); ctx.beginPath(); ctx.arc(X(11), Y(4), 2 * s, Math.PI / 2, -Math.PI * 0.8, true); ctx.stroke(); line([2, 10], [13, 10]); ctx.beginPath(); ctx.arc(X(13), Y(12), 2 * s, -Math.PI / 2, Math.PI * 0.8); ctx.stroke(); break;
+      case 'missile':  poly([[2, 14], [10, 6], [13, 3], [14, 2], [13, 5], [10, 10]]); poly([[4, 9], [7, 9], [5, 12]]); poly([[7, 12], [7, 9.5], [9.5, 12]]); break;
+      case 'ration':   box(4, 4, 8, 10); ctx.fillStyle = 'rgba(0,0,0,0.35)'; box(4, 7, 8, 2); ctx.fillStyle = col; box(5, 2.5, 6, 1.5); break;
+      case 'medkit':   box(2, 4, 12, 10); ctx.fillStyle = '#0a0e16'; box(7, 6, 2, 6); box(5, 8, 6, 2); break;
+      case 'hull':     poly([[8, 1.5], [14, 4], [13, 10], [8, 14.5], [3, 10], [2, 4]], false); line([8, 1.5], [8, 14.5]); break;
+      case 'shelf':    line([2, 2], [2, 15]); line([14, 2], [14, 15]); line([2, 5.5], [14, 5.5]); line([2, 10], [14, 10]); line([2, 14.5], [14, 14.5]); break;
+      case 'check':    line([2.5, 8.5], [6.5, 12.5], [13.5, 3.5]); break;
+      case 'cross':    line([3, 3], [13, 13]); line([13, 3], [3, 13]); break;
+      case 'plus':     line([8, 2.5], [8, 13.5]); line([2.5, 8], [13.5, 8]); break;
+      case 'minus':    line([2.5, 8], [13.5, 8]); break;
+      case 'pencil':   poly([[3, 13], [3.5, 10.5], [11, 3], [13, 5], [5.5, 12.5]]); break;
+      case 'cart':     line([1.5, 3], [4, 3], [5.5, 10.5], [12.5, 10.5], [14, 5], [4.6, 5]); circ(6.5, 13, 1.3, true); circ(11.5, 13, 1.3, true); break;
+      case 'arrow':    poly([[3, 6.5], [9, 6.5], [9, 3], [14, 8], [9, 13], [9, 9.5], [3, 9.5]]); break;
+      case 'paw':      circ(8, 10.5, 3, true); circ(4, 6.5, 1.5, true); circ(7, 4.5, 1.5, true); circ(10.5, 4.8, 1.5, true); circ(12.7, 7.5, 1.5, true); break;
+      /* the skills, beyond the sheet */
+      case 'fire':     ctx.beginPath(); ctx.moveTo(X(8), Y(1.5)); ctx.quadraticCurveTo(X(14), Y(8), X(11.5), Y(12)); ctx.quadraticCurveTo(X(8), Y(16), X(4.5), Y(12)); ctx.quadraticCurveTo(X(2), Y(8), X(6), Y(5)); ctx.quadraticCurveTo(X(6), Y(8), X(8), Y(9)); ctx.closePath(); ctx.fill(); break;
+      case 'wrench':   line([3, 13], [9.5, 6.5]); circ(11, 5, 3); break;
+      case 'gear':     circ(8, 8, 3.4); for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; line([8 + Math.cos(t) * 4.4, 8 + Math.sin(t) * 4.4], [8 + Math.cos(t) * 6.4, 8 + Math.sin(t) * 6.4]); } break;
+      case 'fist':     box(3, 6, 10, 7); box(3, 4, 2.2, 3); box(5.6, 3.5, 2.2, 3); box(8.2, 3.5, 2.2, 3); box(10.8, 4, 2.2, 3); break;
+      case 'bed':      box(1.5, 9, 13, 3); box(1.5, 5, 2, 9); box(12.5, 7, 2, 7); box(3.5, 7, 4, 2); break;
+      case 'skills':   circ(8, 8, 5.5); circ(8, 8, 2, true); break;
+      default:         circ(8, 8, 5); break;
+    }
+    ctx.restore();
+    return false;
+  }
+
+  return { STEEL, FONT, ART, ICONS, panel, titlePlate, card, button, bar, icon, text, nine, rgba };
+})();
