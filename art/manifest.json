@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update336",
+  "version": "update346",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -717,7 +717,12 @@
     "town_gate",
     "town_hill",
     "bg_town",
-    "bg_hill"
+    "bg_hill",
+    "ui_panel",
+    "ui_title",
+    "ui_cards",
+    "ui_buttons",
+    "ui_icons"
   ],
   "webp": [
     "bg_combat_far",

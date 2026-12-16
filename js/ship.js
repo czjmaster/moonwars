@@ -2205,8 +2205,11 @@ class Ship {
    * @param {number}  worldX     - ship world X origin
    * @param {number}  worldY     - ship world Y origin
    */
-  constructor(layoutKey, isPlayer = true, worldX = 0, worldY = 0) {
+  constructor(layoutKey, isPlayer = true, worldX = 0, worldY = 0, opts = {}) {
     this.layoutKey = layoutKey;
+    /* TWO BAYS MADE ONE (update347): what was fitted across two free bays side by side — a hangar — is part of her plan,
+       so the rooms, doors, lifts and air are built with it from the start. `opts.bayModules`, from her save. */
+    this._bayModules = (opts.bayModules ?? []).map(m => ({ type: m.type, rooms: [...m.rooms] }));
     /* which way she points (update215): yours and a fleeing enemy to the right, the rest to the left */
     this.facesRight = hullFacesRight(layoutKey, isPlayer);
     this.layout    = layoutFor(layoutKey, this.facesRight);      // a shaped hull flown at you is mirrored (update175)
@@ -2227,7 +2230,8 @@ class Ship {
     this.hullMax  = this.layout.hullMax;
 
     // ── Build rooms ──────────────────────────────────────
-    this.rooms = ((isPlayer && this.layout.playerRooms) || this.layout.rooms).map(cfg => new Room({   // update333: ours, as the yard sells her
+    const roomCfgs = Ship.mergeBays((isPlayer && this.layout.playerRooms) || this.layout.rooms, this._bayModules);   // update347
+    this.rooms = roomCfgs.map(cfg => new Room({   // update333: ours, as the yard sells her
       ...cfg,
       /* A HULL BOUGHT AT THE YARD COMES WITHOUT WHAT ITS NAVY FITTED (update253, jj 22.11: „z lotniskowca, którego
          możemy kupić, zlikwiduj boty naprawcze i leczenie — niech 2 moduły będą wolne do upgrade"): `playerStrip`
@@ -2455,6 +2459,37 @@ class Ship {
   }
 
   /** Elevator shaft standing in the horizontal gap between two rooms, or null */
+  /* ══ A HANGAR ACROSS TWO FREE BAYS (update347, jj 16.12: „jak mamy 2 wolne moduły puste obok siebie, to można kupić
+     i zainstalować hangar tam”) ══════════════════════════════════════════════════════════════════════════════════
+     Two empty bays on one deck, wall to wall with no lift between, become one room two bays wide with a hangar in it —
+     the room the left one was, grown over the right one. Done to her PLAN (the room configs), never to a built ship:
+     doors, airlocks, lifts and the air are built round it like round any hangar of her navy's. */
+  static mergeBays(cfgs, merges = []) {
+    let out = cfgs.map(c => ({ ...c, adjacent: [...(c.adjacent ?? [])] }));
+    merges.forEach(m => {
+      const [a, b] = m.rooms.map(id => out.find(c => c.id === id));
+      if (!a || !b || a.type !== 'empty' || b.type !== 'empty' || a.floor !== b.floor) return;
+      const L = a.x < b.x ? a : b, R = a.x < b.x ? b : a;
+      if (Math.abs(L.x + L.w - R.x) > 30) return;
+      const keep = L, gone = R;
+      keep.type = m.type; keep.art = m.type; keep.w = R.x + R.w - L.x;
+      keep.adjacent = [...new Set([...keep.adjacent, ...gone.adjacent])].filter(id => id !== keep.id && id !== gone.id);
+      out = out.filter(c => c !== gone);
+      out.forEach(c => { if (c !== keep) c.adjacent = [...new Set(c.adjacent.map(id => id === gone.id ? keep.id : id))].filter(id => id !== c.id); });
+    });
+    return out;
+  }
+  /** Two free bays side by side on one deck, no lift between: [leftId, rightId], or null. */
+  hangarBays() {
+    const empty = this.rooms.filter(r => r.type === 'empty' && !r.system).sort((p, q) => p.floor - q.floor || p.x - q.x);
+    for (let i = 0; i + 1 < empty.length; i++) {
+      const a = empty[i], b = empty[i + 1];
+      if (a.floor !== b.floor || Math.abs(a.x + a.w - b.x) > 30 || this._shaftBetween(a, b)) continue;
+      return [a.id, b.id];
+    }
+    return null;
+  }
+
   _shaftBetween(a, b) {
     if (!this.elevators) return null;
     const left  = a.x < b.x ? a : b;
@@ -9658,6 +9693,7 @@ class Ship {
       cargo: this.cargo ? this.cargo.serialise() : null,
       extraModules: [...(this._extraModules ?? [])],
       strippedModules: [...(this._strippedModules ?? [])],      // update329
+      bayModules: (this._bayModules ?? []).map(m => ({ type: m.type, rooms: [...m.rooms] })),   // update347
       prisoners: this.prisoners.map(p => ({ ...p })),
       /* THE DUCTS (update84). An infestation survives a reload — it
          did when the rats were crew records, and moving them must not
@@ -9676,7 +9712,7 @@ class Ship {
   }
 
   static deserialise(data, isPlayer, wx, wy) {
-    const ship = new Ship(data.layoutKey, isPlayer, wx, wy);
+    const ship = new Ship(data.layoutKey, isPlayer, wx, wy, { bayModules: data.bayModules });   // two bays made one (update347)
     ship.hull  = data.hull;
     ship.reactor.level = data.reactor;
     ship.reactorHeat = Utils.clamp(data.heat ?? 0, 0, 100);   // an old save: cold

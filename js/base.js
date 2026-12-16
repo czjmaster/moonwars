@@ -90,7 +90,7 @@ Object.assign(SHIP_CATALOG, {
   enemy_gunship:   { key: 'enemy_gunship',   cost: 300, label: 'Sobek',    blurb: 'Phoenix\'s gunship: seven bays, two gun bays, a shield layer.' },
   enemy_nephthys:  { key: 'enemy_nephthys',  cost: 360, label: 'Nephthys', blurb: 'Aquarius\'s cruiser: eight bays, two gun bays, a shield layer and a medbay.' },
   customs_cruiser: { key: 'customs_cruiser', cost: 400, label: 'Maat',     blurb: 'Terra\'s customs cruiser: nine bays, a tractor beam, two gun bays, shields and a medbay, reactor 14.' },
-  enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: a fighter hangar, a shield layer, a medbay — and two free bays on her lower deck to fit.' },
+  enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: a fighter hangar, a shield layer, a medbay — and two free bays on her lower deck: a module in each, or a second hangar across both.' },
 });
 /** The house whose yard built her (the first that lists her), or null. */
 function houseOfHull(key) {
@@ -1437,6 +1437,43 @@ const Base = (() => {
     const gl = gun ? (getWeaponDef(gun)?.label ?? gun) : '';
     return { ok: true, message: `${label} fitted${gun ? ` with ${/^[aeiou]/i.test(gl) ? 'an' : 'a'} ${gl}` : ''}.` };
   }
+  /* ── A HANGAR IN TWO FREE BAYS (update347, jj 16.12: „a) miejsce na moduły lub 1 hangar: jak mamy 2 wolne moduły puste
+     obok siebie, to można kupić i zainstalować hangar tam”) ── On a carrier (her hull was drawn for fighters), two empty
+     bays side by side on one deck take a fighter hangar, bought and fitted at home. A single free bay takes a module at a
+     port's DRYDOCK, as ever. */
+  const BAY_HANGAR_COST = 320;
+  /** What fitting one would be: { cost, ok, why } — or null where the hull has no two bays side by side. */
+  function bayHangarOffer(shipIndex) {
+    const entry = get().ships[shipIndex];
+    if (!entry) return null;
+    let s; try { s = _materialise(entry); } catch (e) { return null; }
+    if (!s.layout?.carrier || !s.hangarBays()) return null;
+    const cost = BAY_HANGAR_COST, rich = cc() >= cost;
+    return { cost, ok: rich, why: rich ? null : `Need ${cost} CC for the hangar.` };
+  }
+  function fitBayHangar(shipIndex) {
+    const entry = get().ships[shipIndex];
+    const o = bayHangarOffer(shipIndex);
+    if (!o) return { ok: false, message: 'She has no two free bays side by side for a hangar.' };
+    if (!o.ok) return { ok: false, message: o.why };
+    const old = _tanked(entry) ?? _materialise(entry), pair = old.hangarBays();   // a dry hull stays dry: no free fill
+    const data = old.serialise();
+    data.bayModules = [...(data.bayModules ?? []), { type: 'hangar', rooms: pair }];
+    const ship = Ship.deserialise(data, true, 0, 0);
+    /* her modules keep their levels and power, by room — the new room put a system in among them */
+    old.systems.forEach(o2 => {
+      const n = ship.systems.find(x => x.roomId === o2.roomId && x.type === o2.type);
+      if (n && o2.type !== 'reactor') { n.level = o2.level; n.power = o2.power; n.desiredPower = o2.desiredPower ?? o2.power; }
+    });
+    const hg = ship.rooms.find(r => r.id === pair[0])?.system;
+    if (!hg || hg.type !== 'hangar') return { ok: false, message: 'The hangar would not fit.' };
+    hg.power = hg.desiredPower = 0;                                  // a new module starts unpowered
+    if (!spend(o.cost)) return { ok: false, message: o.why ?? 'Not enough CC.' };
+    entry.data = ship.serialise();
+    _commit();
+    return { ok: true, cost: o.cost, message: `A fighter hangar fitted across her two free bays — ${o.cost} CC. Give it power and a pilot.` };
+  }
+
   /** A hull out of the scrapyard into a free berth, free (update315: Marcus's rebuilt hauler). Returns its index. */
   function giftHull(key) {
     const b = get(), def = SHIP_CATALOG[key];
@@ -2482,6 +2519,7 @@ const Base = (() => {
     giftItem,                                       // update313
     giftLevel,                                      // update314
     shipHas, canFitModule, fitModule, giftHull,     // update315
+    BAY_HANGAR_COST, bayHangarOffer, fitBayHangar,  // update347
     get CHAIR_HELD() { return _chairHeld(); },      // update310 (a getter since update313: the act is Story's)
     giveRecordGift, RECORD_GIFT,                    // update182
     hullRepairQuote, repairHull, HULL_REPAIR_PRICE,

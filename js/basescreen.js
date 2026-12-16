@@ -747,6 +747,13 @@ const BaseScreen = (() => {
                      detail: 'Her guns go back on the rack. The hull does not come back.' };
         break;
       }
+      case 'bayHangar': {                                  // update347: asks first, like a sale
+        const o = Base.bayHangarOffer(arg);
+        if (o?.ok) _confirm = { act: 'doBayHangar', arg, text: `Fit a fighter hangar across her two free bays for ${o.cost} CC?`,
+                                detail: 'The two bays become one hangar room. It cannot be taken out again.' };
+        break;
+      }
+      case 'doBayHangar': { const r = Base.fitBayHangar(arg); _say(r.message, r.ok); _syncStore(); break; }
       case 'doSellShip': { const r = Base.sellShip(arg); _say(r.message, r.ok); if (r.ok) { _shipIdx = 0; _berthScroll = 0; } _clampScroll(); _buildHold(); _syncStore(); break; }
       case 'confirmNo':  _confirm = null; break;
       /* RENAME (update54). Opening copies the current name into a
@@ -1662,7 +1669,8 @@ const BaseScreen = (() => {
   function _entryRooms(entry) {
     const L = SHIP_LAYOUTS[entry.key];
     if (!L) return [];
-    const rooms = L.rooms.map(r => ({ id: r.id, type: r.type }));
+    const base = (L.playerRooms ?? L.rooms);
+    const rooms = (typeof Ship !== 'undefined' && Ship.mergeBays ? Ship.mergeBays(base, entry.data?.bayModules ?? []) : base).map(r => ({ id: r.id, type: r.type }));   // update347
     (entry.data?.extraModules ?? []).forEach(e => {
       const type   = typeof e === 'string' ? e : e.type;
       const roomId = typeof e === 'string' ? null : e.roomId;
@@ -2118,6 +2126,17 @@ const BaseScreen = (() => {
     T('MODULES', C.x + 18, y, '#4db8ff', 10, 'left', true);
     T('levels go up at a port DRYDOCK', C.x + C.w - 18, y, '#5f7893', 9, 'right');
     _hangarModules(ctx, hullModules(sh), C.x + 18, y + 8, C.w - 36, 2, true, T);
+    /* A HANGAR IN HER TWO FREE BAYS (update347): a carrier's two empty bays side by side take one, bought here */
+    R.bayHangar = null;
+    const ho = HANGAR_EXTRAS.on ? null : Base.bayHangarOffer?.(_shipIdx);           // the old suites' links sit there
+    if (ho) {
+      const H = R.bayHangar = { x: C.x + 18, y: C.y + C.h - 52, w: C.w - 36, h: 36 };
+      _btn(ctx, H.x, H.y, H.w, H.h, ho.ok ? `FIT A FIGHTER HANGAR  ▶  ${ho.cost} CC` : `FIGHTER HANGAR — NEED ${ho.cost} CC`,
+           { act: ho.ok ? 'bayHangar' : null, arg: _shipIdx, enabled: ho.ok, col: '#4db8ff', icon: 'plus', font: '12px Share Tech Mono, monospace',
+             sub: 'across her two free bays side by side' });
+    } else if (!HANGAR_EXTRAS.on && sh.rooms.some(r => r.type === 'empty')) {
+      T('a free bay takes a module at a port DRYDOCK', C.x + 18, C.y + C.h - 24, '#5f7893', 9);
+    }
     /* THE LINKS AND THE SALE ARE GONE FROM HERE (update253, jj 22.11: „w hangarze te przyciski: sell this hull, armory,
        barracks, mess, supply — wymaż stamtąd"). The buildings have their row at the top; `HANGAR_EXTRAS.on` brings
        them back. */

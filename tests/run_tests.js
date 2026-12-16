@@ -55381,6 +55381,82 @@ section('533. update345 (jj 16.12: „nie, rozkazy nie powinny działać bez kap
   ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.345), 'version 0.345');
 })();
 
+section('534. update346 (jj 16.12: Moon_Wars_v41.zip): the v41 UI parts — the panel frame, the title plate, the cards, the buttons and the icon sheet, keyed off GPT\'s magenta; every kit window takes them with no change of its own');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const { readPng } = require('./pngread');
+  const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art', 'manifest.json'), 'utf8'));
+  const SIZES = { ui_panel: [512, 512], ui_title: [512, 96], ui_cards: [768, 256], ui_buttons: [1024, 512], ui_icons: [512, 256] };
+  ok(Object.keys(SIZES).every(n => man.sprites.includes(n) && !man.webp.includes(n)), 'the manifest: five PNGs');
+  const P = Object.fromEntries(Object.keys(SIZES).map(n => [n, readPng(path.join(ROOT, 'art', n + '.png'))]));
+  ok(Object.entries(SIZES).every(([n, [w, h]]) => P[n].w === w && P[n].h === h), 'each the size of its v41 guide');
+  ok(Object.values(P).every(p => p.at(0, 0)[3] === 0 && p.at(p.w - 1, p.h - 1)[3] === 0), 'the magenta gone: the corners clear');
+  ok(P.ui_panel.at(256, 256)[3] === 0 && P.ui_panel.at(20, 256)[3] === 255, 'the panel: a frame round a hole (the glass is the code\'s)');
+  let pink = 0, seen = 0;
+  Object.values(P).forEach(p => { for (let y = 0; y < p.h; y += 3) for (let x = 0; x < p.w; x += 3) { const [r, g, b, a] = p.at(x, y); if (a > 0) { seen++; if (r > 180 && b > 180 && g < 90) pink++; } } });
+  ok(seen > 1000 && pink / seen < 0.002, `no pink fringe on the steel (${pink} of ${seen})`);
+  const sb = loadEngine();
+  const { UIKit } = sb;
+  ok(Object.values(UIKit.ART).filter(a => SIZES[a.name]).length === 5 && !fs.existsSync(path.join(ROOT, 'art', 'ui_bar.png')), 'UIKit takes all five; no ui_bar came — the bars stay the code\'s');
+  /* the button slots hold a button: solid where the guide put it, clear between */
+  const B = UIKit.ART.buttons;
+  ok(Object.values(B.slots).every(([x, y]) => [[12, 12], [B.w - 12, 12], [12, B.h - 12], [B.w - 12, B.h - 12]].every(([dx, dy]) => P.ui_buttons.at(x + dx, y + dy)[3] === 255)) && P.ui_buttons.at(512, 256)[3] === 0, 'the four button states where UIKit cuts them');
+  ok(fs.existsSync(path.join(ROOT, 'tools', 'v41', 'cut_v41.py')), 'keyed by tools/v41/cut_v41.py');
+  ok((+(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.346), 'version 0.346');
+})();
+
+section('535. update347 (jj 16.12: „a) miejsce na moduły lub 1 hangar — jak mamy 2 wolne moduły puste obok siebie, to można kupić i zainstalować hangar tam”): a carrier\'s two free bays side by side take a fighter hangar, bought in the HANGAR; one bay alone a module at a port, as ever');
+(() => {
+  const sb = loadEngine();
+  const { Base, Ship, Save } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  /* THE PLAN */
+  const L = sb.SHIP_LAYOUTS.enemy_tefnut;
+  const M = Ship.mergeBays(L.playerRooms, [{ type: 'hangar', rooms: ['r_bay_a', 'r_bay_b'] }]);
+  const a = L.playerRooms.find(r => r.id === 'r_bay_a'), b = L.playerRooms.find(r => r.id === 'r_bay_b'), h = M.find(r => r.id === 'r_bay_a');
+  ok(M.length === L.playerRooms.length - 1 && !M.some(r => r.id === 'r_bay_b') && h.type === 'hangar' && h.art === 'hangar' && h.x === a.x && h.w === b.x + b.w - a.x, 'two bays become one room two bays wide, a hangar in it');
+  ok(!M.some(r => r.adjacent.includes('r_bay_b')) && !h.adjacent.includes('r_bay_a'), 'nobody next door to the bay that is gone');
+  ok(L.playerRooms.find(r => r.id === 'r_bay_b').type === 'empty', 'the plan itself untouched');
+  /* THE SHIP */
+  const s0 = new Ship('enemy_tefnut', true, 0, 0);
+  ok(JSON.stringify(s0.hangarBays()) === '["r_bay_a","r_bay_b"]', 'ours from the yard: her two free bays side by side');
+  const s1 = new Ship('enemy_tefnut', true, 0, 0, { bayModules: [{ type: 'hangar', rooms: s0.hangarBays() }] });
+  ok(s1.systems.filter(x => x.type === 'hangar').length === 2 && !s1.rooms.some(r => r.type === 'empty') && s1.hangarBays() === null, 'with it: two hangars, no free bay');
+  ok(!s1.doors.some(d => d.roomA === 'r_bay_b' || d.roomB === 'r_bay_b'), 'no door to a room that is gone');
+  const back = Ship.deserialise(s1.serialise(), true, 0, 0);
+  ok(back.systems.filter(x => x.type === 'hangar').length === 2 && back.serialise().bayModules.length === 1, 'kept through a save');
+  ok(new Ship('enemy_tefnut', false, 0, 0).hangarBays() === null, 'her navy\'s: both hangars already');
+  /* AT HOME */
+  quiet(() => { T._newGame(); Base.setCorp('pegasus'); });
+  const g = Base.giftHull('enemy_tefnut'), i = g.index;
+  ok(Base.bayHangarOffer(0) === null, 'the starter, no carrier: nothing offered');
+  { const S = Base.get().ships, e0 = S[i]; S[i] = { key: 'hauler', data: null };
+    try { ok(new Ship('hauler', true, 0, 0).hangarBays() && Base.bayHangarOffer(i) === null, 'a hauler has two free holds side by side — but no carrier: nothing offered'); } finally { S[i] = e0; } }
+  Save.spendScrapBank(Base.cc());
+  let o = Base.bayHangarOffer(i);
+  ok(o && o.cost === Base.BAY_HANGAR_COST && o.cost === 320 && !o.ok && /Need 320 CC/.test(o.why), 'a Tefnut: offered, 320 CC — too poor');
+  ok(!Base.fitBayHangar(i).ok && !Base.get().ships[i].data?.bayModules?.length, 'refused, nothing done');
+  Base.earn(1000);
+  /* THE BUTTON (the old suites' links off — the game has none there) */
+  sb.BaseScreen.HANGAR_EXTRAS.on = false;
+  sb.BaseScreen._set({ town: false, tab: 'HANGAR', screen: null, shipIdx: i });
+  const seen = captureText(ctx, () => quiet(() => sb.BaseScreen.draw(ctx)));
+  ok(seen.some(x => /^FIT A FIGHTER HANGAR {2}▶ {2}320 CC$/.test(x.t)) && sb.BaseScreen._zonesFor('bayHangar').length === 1, 'the HANGAR: FIT A FIGHTER HANGAR on her card');
+  sb.BaseScreen._act('bayHangar', i);
+  ok(/Fit a fighter hangar across her two free bays for 320 CC\?/.test(sb.BaseScreen._state().confirm?.text ?? '') && !Base.get().ships[i].data?.bayModules?.length, 'it asks first');
+  sb.BaseScreen._set({ confirm: null });
+  const lv = new Ship('enemy_tefnut', true, 0, 0).getSystem('shields').level;
+  const r = Base.fitBayHangar(i);
+  const e = Base.get().ships[i], built = Ship.deserialise(e.data, true, 0, 0);
+  ok(r.ok && Base.cc() === 680 && /fighter hangar fitted across her two free bays/.test(r.message), 'fitted: 320 CC paid, and said');
+  ok(built.systems.filter(x => x.type === 'hangar').length === 2 && built.getSystem('shields').level === lv, 'her two hangars; her other modules as they were');
+  ok(built.rooms.find(r2 => r2.id === 'r_bay_a').system.desiredPower === 0, 'the new hangar unpowered');
+  ok((built.tanks?.he2 ?? 0) === 0 && (built.tanks?.air ?? 0) === 0, 'her tanks as dry as they were — no free fill');
+  ok(Base.bayHangarOffer(i) === null && !Base.fitBayHangar(i).ok, 'once: no second');
+  ok(/a second hangar across both/.test(sb.SHIP_CATALOG.enemy_tefnut.blurb), 'the yard says so');
+  ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.347), 'version 0.347');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {
