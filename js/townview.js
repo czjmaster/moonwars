@@ -81,8 +81,10 @@ const TownView = (() => {
       { art: 'dispatch',        x: 646,  y: 424, w: 110, h: 242, key: 'works' },
       { art: 'armoury',         x: 837,  y: 539, w: 224, h: 127, key: 'armoury' },
       { art: 'mess',            x: 1196, y: 530, w: 301, h: 136, key: 'mess' },
-      { art: 'hill',            x: 1540, y: 282, w: 380, h: 798, key: 'hill' },
-      { art: 'lighthouse',      x: 1710, y: 102, w: 128, h: 259, key: 'hill', top: true },
+      /* the hill is a piece of THE HILL's own (update351, tools/v55/hill351.py): jj's picture at 0.68, its top
+         terrace past the right edge — the lighthouse on that top, the rest of the hill off the screen */
+      { art: 'hill',            x: 1530, y: 481, w: 390, h: 603, key: 'hill' },
+      { art: 'lighthouse',      x: 1786, y: 259, w: 128, h: 259, key: 'hill', top: true },
       { art: 'hangar',          x: 419,  y: 709, w: 998, h: 241, key: 'hangar' },
       { art: 'supply',          x: 12,   y: 757, w: 440, h: 193, key: 'supply' },
       { art: 'wanted',          x: 1417, y: 846, w: 132, h: 104, key: 'wanted' },
@@ -123,7 +125,7 @@ const TownView = (() => {
     { y: 572, x0: 560, x1: 1500, stair: [745, 985] },
     { y: 495, x0: 530, x1: 1460, stair: [685, 985] },
     { y: 415, x0: 500, x1: 1310, stair: [685, 930] },
-    { y: 325, x0: 470, x1: 1030, stair: [750, 930] },
+    { y: 325, x0: 712, x1: 1030, stair: [750, 930] },    // its left end the lighthouse's (update351: LIGHT_AT in hill351.py)
   ];
 
   /* ── the painter's kit ─────────────────────────────────── */
@@ -701,14 +703,137 @@ const TownView = (() => {
     ctx.restore();
   }
 
+  /* ══ THE CRANE OVER SUPPLY'S APRON (update351, jj 16.12: „Dźwig magnetyczny do kontenerów — on tam będzie miał
+     animacje; kontenery używamy te, co mamy już w grze do lootowania") ══════════════════════════════════════════════
+     GPT's gantry (tools/v56/cut_crane.py) straddles SUPPLY's door, its legs on the pillars; the loot crates of the four
+     houses stand under it in STACKS, two high at most. The trolley runs along the beam to a stack, the magnet comes
+     down on two cables, takes the top crate, lifts it clear of the others, carries it to another stack and lets it go.
+     In the painting's 1920 units; `crane()` gives the state (the tests read it), `craneStep(dt)` moves it. */
+  const CRANE = {
+    x: 62, y: 836, w: 383, h: 166,                       // the gantry
+    trolley: { w: 62, h: 41, under: 40 },                 // the trolley, its pads' underside under the gantry's top
+    magnet: { w: 110, h: 22, rods: [49, 60], face: 16 },  // the magnet: its two rods, the face a crate sticks to
+    box: { w: 60, h: 34 }, ground: 1000,                  // a crate on the apron; the apron under the stacks
+    stacks: [90, 191, 292],                               // the stacks' middles, from the gantry's left
+    rail: [62, 321],                                      // where the trolley's middle can go
+    speed: { run: 70, hoist: 46 }, hold: 0.5, rest: 1.6,  // painting units a second; the pauses
+  };
+  const CRATE_HOUSES = ['terra', 'pegasus', 'phoenix', 'aquarius'];
+  let _crane = null;
+  function _craneInit() {
+    _crane = { stacks: [['terra', 'pegasus'], ['phoenix'], ['aquarius']], x: CRANE.stacks[1], y: 0, carry: null,
+               phase: 'rest', t: 0.8, from: 0, to: 0, seed: 7, moves: 0 };
+    return _crane;
+  }
+  const _craneTopY = () => CRANE.y + CRANE.trolley.under + 2;                 // the magnet right under the trolley
+  /** The magnet's top over a stack of `n` crates, to take the top one (`take`) or to set one on it. */
+  const _craneDownY = (n, take) => CRANE.ground - CRANE.box.h * (take ? n : n + 1) - CRANE.magnet.face;
+  function craneStep(dt) {
+    const c = _crane ?? _craneInit(), S = CRANE.speed;
+    let left = Math.max(0, Math.min(1, dt));
+    const go = (key, target, v) => {                       // move c[key] toward target; true when there
+      const d = target - c[key], step = v * left;
+      if (Math.abs(d) <= step) { left -= Math.abs(d) / v; c[key] = target; return true; }
+      c[key] += Math.sign(d) * step; left = 0; return false;
+    };
+    for (let guard = 0; guard < 8 && left > 0; guard++) {
+      if (c.phase === 'rest' || c.phase === 'grab' || c.phase === 'drop') {
+        const used = Math.min(left, c.t); c.t -= used; left -= used;
+        if (c.t > 1e-9) break;
+        if (c.phase === 'rest') {
+          /* the next move: a crate off a stack that has one, onto another with room */
+          c.seed = (c.seed * 1103515245 + 12345) & 0x7fffffff;
+          const full = c.stacks.map((st, i) => i).filter(i => c.stacks[i].length > 0);
+          c.from = full[c.seed % full.length];
+          const room = c.stacks.map((st, i) => i).filter(i => i !== c.from && c.stacks[i].length < 2);
+          c.to = room[(c.seed >> 8) % room.length];
+          c.phase = 'toFrom';
+        } else if (c.phase === 'grab') { c.carry = c.stacks[c.from].pop(); c.phase = 'liftFrom'; }
+        else { c.stacks[c.to].push(c.carry); c.carry = null; c.moves++; c.phase = 'liftTo'; }
+        continue;
+      }
+      if (c.phase === 'toFrom') { if (go('x', CRANE.stacks[c.from], S.run)) c.phase = 'downFrom'; }
+      else if (c.phase === 'downFrom') { if (go('y', _craneDownY(c.stacks[c.from].length, true) - _craneTopY(), S.hoist)) { c.phase = 'grab'; c.t = CRANE.hold; } }
+      else if (c.phase === 'liftFrom') { if (go('y', 0, S.hoist)) c.phase = 'toTo'; }
+      else if (c.phase === 'toTo') { if (go('x', CRANE.stacks[c.to], S.run)) c.phase = 'downTo'; }
+      else if (c.phase === 'downTo') { if (go('y', _craneDownY(c.stacks[c.to].length, false) - _craneTopY(), S.hoist)) { c.phase = 'drop'; c.t = CRANE.hold; } }
+      else if (c.phase === 'liftTo') { if (go('y', 0, S.hoist)) { c.phase = 'rest'; c.t = CRANE.rest; } }
+      else { c.phase = 'rest'; c.t = CRANE.rest; }
+    }
+    return c;
+  }
+  let _craneT = null;
+  function _drawCrane(ctx, T) {
+    const g = _artImg('town55_crane'), tr = _artImg('town55_crane_trolley'), mg = _artImg('town55_crane_magnet');
+    if (!g || !tr || !mg) return;
+    const dt = _craneT == null ? 0 : Math.max(0, Math.min(0.25, T - _craneT)); _craneT = T;
+    const c = craneStep(dt), K = V55.K, C = CRANE, X = (v) => v * K;
+    const crate = (house, mx, y) => {
+      const im = _artImg(`crate_${house}_sealed`);
+      if (im) ctx.drawImage(im, X(mx - C.box.w / 2), X(y), X(C.box.w), X(C.box.h));
+    };
+    ctx.drawImage(g, X(C.x), X(C.y), X(C.w), X(C.h));
+    c.stacks.forEach((st, i) => st.forEach((house, lv) => crate(house, C.x + C.stacks[i], C.ground - C.box.h * (lv + 1))));
+    const mx = C.x + c.x, my = _craneTopY() + c.y;
+    ctx.strokeStyle = '#1c222c'; ctx.lineWidth = Math.max(1, X(1.6));
+    ctx.beginPath();
+    C.magnet.rods.forEach(r => { const rx = X(mx - C.magnet.w / 2 + r); ctx.moveTo(rx, X(C.y + C.trolley.under - 2)); ctx.lineTo(rx, X(my + 2)); });
+    ctx.stroke();
+    if (c.carry) crate(c.carry, mx, my + C.magnet.face);
+    ctx.drawImage(mg, X(mx - C.magnet.w / 2), X(my), X(C.magnet.w), X(C.magnet.h));
+    if (c.carry) {                                           // the magnet on: a glow along its face
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,170,60,0.35)';
+      ctx.fillRect(X(mx - C.box.w / 2), X(my + C.magnet.face - 1.5), X(C.box.w), X(2.5)); ctx.restore();
+    }
+    ctx.drawImage(tr, X(mx - C.trolley.w / 2), X(C.y), X(C.trolley.w), X(C.trolley.h));
+  }
+
+  /* THE CRATES EARNED, ON THE APRON (update352): a row along the front of the apron, from the crane's right towards the
+     wanted board — each in the colours of the house it was taken from, the act's bigger, all of them glowing until
+     opened. Click one: BaseScreen opens it. Painting units; `_crateRects` gives where each stands. */
+  const YARD = { x: 470, step: 74, ground: 1042, box: { w: 60, h: 34 }, big: { w: 84, h: 48 }, max: 12 };
+  function _crateRects(list) {
+    return (list ?? []).slice(0, YARD.max).map((c, i) => {
+      const B = c.tier === 'act' ? YARD.big : YARD.box;
+      return { c, x: YARD.x + i * YARD.step + (YARD.step - B.w) / 2, y: YARD.ground - B.h, w: B.w, h: B.h };
+    });
+  }
+  function _drawYardCrates(ctx, list, T, mx, my) {
+    const K = V55.K, out = [];
+    _crateRects(list).forEach(r => {
+      const im = _artImg(`crate_${r.c.house}_sealed`) ?? _artImg('crate_terra_sealed');
+      const sx = r.x * K, sy = r.y * K, sw = r.w * K, sh = r.h * K;
+      const hot = mx >= sx && mx <= sx + sw && my >= sy && my <= sy + sh;
+      const pulse = 0.5 + 0.5 * Math.sin(T * 3 + r.x * 0.05), gold = r.c.tier === 'act';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient ? ctx.createRadialGradient(sx + sw / 2, sy + sh / 2, 2, sx + sw / 2, sy + sh / 2, sw * 0.8) : null;
+      if (g) { g.addColorStop(0, gold ? `rgba(255,200,90,${0.35 + 0.25 * pulse})` : `rgba(120,220,255,${0.22 + 0.2 * pulse})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(sx - sw * 0.4, sy - sh * 0.8, sw * 1.8, sh * 2.4); }
+      ctx.restore();
+      if (im) ctx.drawImage(im, sx, sy, sw, sh);
+      if (hot) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3; if (im) ctx.drawImage(im, sx, sy, sw, sh); ctx.restore();
+        const t = `${gold ? 'ACT CRATE' : 'CHAPTER CRATE'} · CLICK TO OPEN`;
+        ctx.font = 'bold 10px Share Tech Mono, monospace'; const w = (ctx.measureText?.(t)?.width ?? t.length * 6) + 12;
+        const lx = Math.max(4, Math.min(1276 - w, sx + sw / 2 - w / 2));
+        ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(lx, sy - 24, w, 17);
+        ctx.fillStyle = gold ? '#ffd27a' : '#7fe0ff'; ctx.textAlign = 'center'; ctx.fillText(t, lx + w / 2, sy - 12); ctx.textAlign = 'left';
+      }
+      out.push({ x: sx, y: sy, w: sw, h: sh, id: r.c.id, hot });
+    });
+    return out;
+  }
+
   /** The v55 town: the backdrop, the Sun, the layers in their order, the night; the building under the pointer lit. */
-  function _drawPaintedTown(ctx, art, hot, t, n, sun) {
+  function _drawPaintedTown(ctx, art, hot, t, n, sun, T = 0) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(art, 0, 0, PW * 2, PH * 2);
     if (sun != null) _drawSun(ctx, sun);
     const K = V55.K;
     V55.layers.forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
+    _drawCrane(ctx, T);                                      // update351: over SUPPLY's apron, in front of the town
     nightWash(ctx, n * PAINT_NIGHT);
     if (hot) {
       ctx.globalCompositeOperation = 'lighter';
@@ -722,13 +847,14 @@ const TownView = (() => {
 
   function draw(ctx, o = {}) {
     const T = o.T ?? 0, mx = o.mx ?? -1, my = o.my ?? -1;
-    const hot = hitAt(ctx, mx, my);
+    const K0 = V55.K, onCrate = !!paintedTown() && _crateRects(o.crates).some(r => mx >= r.x * K0 && mx <= (r.x + r.w) * K0 && my >= r.y * K0 && my <= (r.y + r.h) * K0);
+    const hot = onCrate ? null : hitAt(ctx, mx, my);                  // a crate over a roof is the crate (update352)
     if (hot !== _hotKey) { _hotKey = hot; _hotSince = T; }
     const t = T - _hotSince;
     const art = paintedTown();
     const p = art ? null : town();
     const n = Math.max(0, Math.min(1, o.night ?? 0));
-    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun);
+    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T);
     else if (p) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -742,6 +868,7 @@ const TownView = (() => {
     } else {
       ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2);
     }
+    const crateZones = art ? _drawYardCrates(ctx, o.crates, T, mx, my) : [];      // update352: the crates earned
     if (!art) _live(ctx, hot, t, T);                         // the generated town's moving parts — not on the painting
     _drawNox(ctx, T, n, art ? { x: V55.nox.x * V55.K, y: V55.nox.y * V55.K } : null);   // update295; by the painted mess (update336, update349)
 
@@ -797,7 +924,7 @@ const TownView = (() => {
     /* Mei's bubble — only while nothing is under the pointer, so it never sits on a tip (update294). */
     const said = (!hot && o.say) ? _drawSay(ctx, o.say) : null;
     ctx.textAlign = 'left';
-    return { hot, zones, said };
+    return { hot, zones, said, crateZones };
   }
 
   /* ── THE HILL ──────────────────────────────────────────── */
@@ -1195,7 +1322,9 @@ const TownView = (() => {
     nightWash, sunAt, NIGHT_WASH,                   // update294
     /** Where the stair crosses a terrace, in screen pixels: no marker there. */
     stairSpan: (row) => paintedHill() ? paintedRow(row).stair : [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
-    V55, HILL55, paintedTown, paintedHill, spriteRect, labelAt, paintedRow,      // update336; update349: the v55 town, jj's hill
+    V55, HILL55, paintedTown, paintedHill, spriteRect, labelAt, paintedRow,
+    CRANE, crane: () => _crane ?? _craneInit(), craneStep, craneReset: _craneInit,      // update351: the crane over SUPPLY's apron
+    YARD, crateRects: _crateRects,                                                     // update352: the crates earned      // update336; update349: the v55 town, jj's hill
     BARRACK_WINDOWS,
     /** Inside a building (update152). */
     room, drawRoom, painted, ROOM_ART, keeper, KEEPERS, NOX, drawNox: _drawNox,

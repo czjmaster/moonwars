@@ -313,7 +313,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_creditCrew',
      '_crewUnderCursor', '_crewMouseUpdate',
      '_updateDocking', '_beginDocking', '_startWreckBoarding', '_wreckCleared',
-     '_clearWreckMode',
+     '_clearWreckMode', '_armScuttle', '_scuttleHulk', '_scuttleTick', '_scuttleReady',
      '_ratChance', '_rollForRats', '_syncFuel', '_addFuel', '_burnFuel', '_fuelAboard',
      '_canRetreat', '_jumpRefusal', '_startEvac', '_tickEvac', '_completeEvac', '_podSeconds',
      '_podRect', '_drawEvac', '_updateOptions', '_drawOptions', '_optValue', '_optMuted', '_paletteMode', '_applyPalette', '_optBackRect', '_optMuteRect',

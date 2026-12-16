@@ -541,7 +541,7 @@ section('5. Derelict hulk: search vs destroy');
   sb2.Input.mouse.leftPressed = false;
   ok(r === 'done', 'clicking CAST OFF should finish the salvage');
   ok(c2.T.STATE === 'combat', `after casting off we are back in combat, STATE=${c2.T.STATE}`);
-  ok(c2.enemy.destroyed === true, 'the searched wreck is consumed afterwards');
+  ok(c2.enemy.destroyed !== true && c2.enemy._scuttleReady === true, 'the searched wreck waits for her charges — SELF-DESTRUCT in the console (update351)');
 
   const runAfter = sb2.Save.getRun();
   const gotSomething =
@@ -29966,8 +29966,9 @@ section('292. jj\'s list from play (105): an open door is walked through, their 
     sb.Input.mouse.x = done.x + 4; sb.Input.mouse.y = done.y + 4; sb.Input.mouse.leftPressed = true;
     quiet(sb, () => sb.LootScreen.update(0.016));
     sb.Input.mouse.leftPressed = false;
+    quiet(sb, () => { const E = T.enemyShip; if (E && E._scuttleReady) E._scuttleT = 0.01; });   // her charges (update351)
     quiet(sb, () => { for (let i = 0; i < 20; i++) T._updateCombat(0.05); });
-    ok(sb.CombatManager.isVictory(), 'test setup: cast off, the fight is won');
+    ok(sb.CombatManager.isVictory(), 'test setup: cast off, her charges set, the fight is won');
     ok(!sb.CombatManager.salvage || !sb.CombatManager.salvage.crates.length, 'and NO crates drift out after a search (one door or the other)');
   }
 
@@ -35702,8 +35703,9 @@ section('335. The base is a town (149, jj: "Base powinno wyglądać coś na wzó
   ok(doors.every(z => z.x >= 0 && z.y >= 52 && z.x + z.w <= 1280 && z.y + z.h <= 720), 'all of them on screen, under the title');
   ok(B.every(b => text.includes(b.name)) && open.every(b => text.includes(String(b.n))), 'every place is labelled, the open ones with their number');
   ok(!doors.some(z => z.arg === 'UPGRADES'), 'and the closed workshop has no click zone');
-  ok(BaseScreen._zonesFor('loadout').length === 1 && text.includes('NEXT CONTRACT') && text.some(t => /Courier Run/.test(t)),
-     'the next contract and LOADOUT are under the town');
+  /* update351 (jj: „te na dole info NEXT CONTRACT zasłania grafikę na dole… usuń"): LOADOUT in the title band, no strip */
+  ok(BaseScreen._zonesFor('loadout').length === 1 && BaseScreen._zonesFor('loadout')[0].y + BaseScreen._zonesFor('loadout')[0].h <= 52 && !text.includes('NEXT CONTRACT'),
+     'LOADOUT in the town\'s title band, and no NEXT CONTRACT strip over the foot of the town');
   // the labels do not sit on one another
   {
     const L = B.map(b => TownView.labelRect(ctx, b.key));
@@ -38640,7 +38642,7 @@ section('360. The crew talk, crits, and a good volley is celebrated (173, jj: "g
   ok(CrewTalk.said().length === 0 && CrewTalk.current() === null, 'a new fight starts with a quiet crew and no streak');
   CombatManager.end();
   const g = read('js/game.js');
-  ok(/CombatManager\.update\(dt\);\s*\n(\s*_advanceChaseScroll\(dt\);\s*\n)?\s*if \(typeof CrewTalk !== 'undefined'\) CrewTalk\.update\(dt, CombatManager\);/.test(g), 'the fight runs the crew\'s clock every frame');
+  ok(/CombatManager\.update\(dt\);\s*\n(\s*_scuttleTick\(dt\);[^\n]*\n)?(\s*_advanceChaseScroll\(dt\);\s*\n)?\s*if \(typeof CrewTalk !== 'undefined'\) CrewTalk\.update\(dt, CombatManager\);/.test(g), 'the fight runs the crew\'s clock every frame');
   ok(/CrewTalk\.draw\(ctx, \[_playerShip, _enemyShip\]\)/.test(g), 'and draws their bubbles and the streak');
 
   // ── the bubble stays in one module ──
@@ -42846,7 +42848,7 @@ section('395. After the demo review (208, jj 6.11: "1 a — tylko na starcie raz
 
   /* ── 1. He2: THE TANK, NOT THE BOTTLES ── */
   const bs = read('js/basescreen.js'), rd = read('js/renderer.js');
-  ok(/const _he2Text = \(S\) => `He2 \$\{S\.he2L\} L/.test(bs) && (bs.match(/_he2Text\(S\)/g) ?? []).length >= 3, 'NEXT CONTRACT, the room bar and FLYING WITH say her He2 tank in litres');
+  ok(/const _he2Text = \(S\) => `He2 \$\{S\.he2L\} L/.test(bs) && (bs.match(/_he2Text\(S\)/g) ?? []).length >= 2, 'the room bar and FLYING WITH say her He2 tank in litres (the town\'s strip went in update351)');
   ok(/fuel: \(typeof Save !== 'undefined' && Save\.getRun\?\.\(\)\?\.fuel != null\) \? Save\.getRun\(\)\.fuel/.test(rd), 'the node card reads the tank (run.fuel), not the bottles in the hold');
   ok(/CLICK TO JUMP · \$\{_L\(1\)\} L He2 \(\$\{_L\(fuel\)\} L in the tank\)/.test(read('js/nodeview.js')), '…and says "in the tank" (in litres, update253)');
 
@@ -43525,7 +43527,7 @@ section('403. The demo review\'s leftovers (216): the full title; texts inside t
   /* notices */
   ok(/const B = _notifAt \?\? NOTIF_BOX/.test(ui) && /_notifAt = state\?\.notifBox \?\? null;/.test(ui), 'a screen can move the notice');
   ok(/notifBox: STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen\.notifBox \? BaseScreen\.notifBox\(\) : null/.test(g), 'the base passes its box');
-  ok(sb.BaseScreen.notifBox() === null, 'in the street: the header, as before');
+  ok(sb.BaseScreen.notifBox()?.y >= 52, 'in the street: on the sky under the title band — LOADOUT is in the band (update351)');
   ok(/_drawRoomBar\(ctx, W, H, b, onHill\);\s*\n\s*_roomBarShown = true;/.test(bs) && /return \{ x: B\.x \+ 4, y: B\.y \+ B\.h - 46, w: B\.w - 8, h: 42 \};/.test(bs),
      'in a building: over the bottom of the NEXT CONTRACT card, not the buttons');
   /* each fallen name once */
@@ -54326,13 +54328,13 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   /* ── 3. WON BY THE ACTS, ONE MISSION AT A TIME ── */
   const arch = Moon.territoryById('imb_arch'), plato = Moon.territoryById('imb_plato'), irid = Moon.territoryById('imb_irid');
   ok(Moon.progress().taken === 0 && Moon.active()?.id === 'imb_arch' && Story.next().id === 'ch1', 'a new game: nothing taken, the one mission is Act I\'s first chapter\'s ground');
-  ok(Moon.visible(arch) && !Moon.visible(plato) && !Moon.visible(irid), 'only the mission shows — the next place is still dark');
+  ok(Moon.visible(arch) && Moon.visible(plato) && Moon.visible(irid) && !Moon.visible(Moon.territoryById('pro_kepl')), 'every chapter of the act shows (update351), the next act still dark');
   ok(Moon.owner(arch) === Moon.houses().enemyA && Moon.owner(Moon.territoryById('tranq_base')) === 'terra', 'Act I\'s sector is the first house at war\'s; home is yours');
   quiet(() => Story.complete('ch1'));
   ok(!Moon.captured(arch) && Moon.active()?.id === 'imb_arch', 'half its chapters: not yet yours');
   quiet(() => Story.complete('ch2'));
   ok(Moon.captured(arch) && Moon.owner(arch) === 'terra' && Moon.progress().taken === 1, 'every chapter flown: the ground is yours');
-  ok(Moon.active()?.id === 'imb_plato' && Moon.visible(plato) && !Moon.visible(irid), 'and the next place shows');
+  ok(Moon.active()?.id === 'imb_plato' && Moon.visible(plato) && Moon.visible(irid), 'and the next place is the mission');
   const he0 = Moon.he3PerCycle();
   ok(he0 === 0, `no harvest field at home since update333 — none taken yet (${he0})`);
   ['ch3', 'a1sh', 'ch4', 'ch5'].forEach(id => quiet(() => Story.complete(id)));
@@ -55088,12 +55090,12 @@ section('524. update336 (jj 15.12: v44c) → update349 (jj 16.12: Moon_Wars_v55 
     const g = TownView.spriteRect('gate');
     ok(TownView.hitAt(ctx, g.x + 40, g.y + g.h - 20) === 'gate', 'and on the Gate, the Gate');
     const h = TownView.spriteRect('hill');
-    ok(h.y === Math.round(102 * K) && h.x === Math.round(1540 * K) && TownView.hitAt(ctx, Math.round(1774 * K), Math.round(200 * K)) === 'hill' && TownView.hitAt(ctx, Math.round(1600 * K), Math.round(700 * K)) === 'hill', 'THE HILL: the hill and its lighthouse, both');
+    ok(h.y === Math.round(259 * K) && h.x === Math.round(1530 * K) && TownView.hitAt(ctx, Math.round(1850 * K), Math.round(380 * K)) === 'hill' && TownView.hitAt(ctx, Math.round(1700 * K), Math.round(800 * K)) === 'hill', `THE HILL: the hill and its lighthouse, both (update351: a piece of THE HILL's own) ${JSON.stringify(h)}`);
     ok(TownView.hitAt(ctx, Math.round(90 * K), Math.round(500 * K)) === null, 'the lift is only the town\'s');
     const lr = TownView.labelRect(ctx, 'mess');
     ok(lr.y + lr.h <= m.y + 4 && Math.abs(lr.x + lr.w / 2 - (m.x + m.w / 2)) < 2, 'its label over its roof');
     const hl = TownView.labelRect(ctx, 'hill');
-    ok(Math.abs(hl.x + hl.w / 2 - Math.round((1710 + 64) * K)) < 2 && hl.y >= 60, 'THE HILL\'s over the lighthouse');
+    ok((Math.abs(hl.x + hl.w / 2 - Math.round((1786 + 64) * K)) < 2 || hl.x + hl.w >= 1270) && hl.y >= 60 && hl.y + hl.h <= Math.round(259 * K) + 4, `THE HILL\'s over the lighthouse (${JSON.stringify(hl)})`);
     drawn = [];
     const r = TownView.draw(ctx, { T: 1, mx: -1, my: -1, night: 0 });
     ok(drawn[0]?.im === sizes.bg_town && drawn[0].w === 1280 && drawn[0].h === 720, 'the painted town first, over the whole screen');
@@ -55405,7 +55407,7 @@ section('534. update346 (jj 16.12: Moon_Wars_v41.zip): the v41 UI parts — the 
   ok(seen > 1000 && pink / seen < 0.002, `no pink fringe on the steel (${pink} of ${seen})`);
   const sb = loadEngine();
   const { UIKit } = sb;
-  ok(Object.values(UIKit.ART).filter(a => SIZES[a.name]).length === 5 && !fs.existsSync(path.join(ROOT, 'art', 'ui_bar.png')), 'UIKit takes all five; no ui_bar came — the bars stay the code\'s');
+  ok(Object.values(UIKit.ART).filter(a => SIZES[a.name]).length === 5 && fs.existsSync(path.join(ROOT, 'art', 'ui_bar.png')), 'UIKit takes all five; ui_bar came after (v43, update351)');
   /* the button slots hold a button: solid where the guide put it, clear between */
   const B = UIKit.ART.buttons;
   ok(Object.values(B.slots).every(([x, y]) => [[12, 12], [B.w - 12, 12], [12, B.h - 12], [B.w - 12, B.h - 12]].every(([dx, dy]) => P.ui_buttons.at(x + dx, y + dy)[3] === 255)) && P.ui_buttons.at(512, 256)[3] === 0, 'the four button states where UIKit cuts them');
@@ -55523,6 +55525,200 @@ section('537. update350 (jj 16.12: „dodałeś pipa nad ikonką modułów — d
   const rp = Renderer.reactorPips; 
   ok(/const rows = Math\.ceil\(n \/ fit\), per = Math\.ceil\(n \/ rows\);/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'renderer.js'), 'utf8')), '9 pips: 5 + 4, not 8 + 1');
   ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.35), 'version 0.350');
+})();
+
+section('538. update351 (jj 16.12 15:33): the LOADOUT chirp that looped; the town\'s foot clear (no NEXT CONTRACT strip, LOADOUT in the title band); the hill a piece of THE HILL\'s own, THE HILL on the town\'s backdrop with its lighthouse; GPT\'s bar holder (ui_bar) in the kit; the magnetic crane over SUPPLY\'s apron with the loot crates; her charges from our console (SELF-DESTRUCT); GPT\'s guns in every card; every chapter of the act and every contract on the moon');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Audio, TownView, UIKit, Moon, MoonView, BaseScreen, Renderer } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+
+  /* ── 1. NO PING-PONG ── */
+  {
+    let n = 0; const keep = Audio.sfx.uiHover; Audio.sfx.uiHover = () => { n++; };
+    try { Audio.hoverCue(null); ['A', 'B', 'A', 'B', 'A', 'B'].forEach(id => Audio.hoverCue(id)); } finally { Audio.sfx.uiHover = keep; }
+    ok(n === 2, `two places hot under one pointer chirp twice, not every frame (${n})`);
+    let m = 0; Audio.sfx.uiHover = () => { m++; };
+    try { Audio.hoverCue(null); Audio.hoverCue('X'); Audio.hoverCue('Y'); Audio.hoverCue('Z'); } finally { Audio.sfx.uiHover = keep; }
+    ok(m === 3, `a pointer moving on chirps at each new place (${m})`);
+  }
+
+  /* ── 2. THE TOWN'S FOOT ── */
+  const bs = R('js/basescreen.js');
+  ok(!/function _drawTownBar/.test(bs) && /function _drawTownLaunch/.test(bs), 'the strip under the town is gone; LOADOUT and CONTINUE in the title band');
+  {
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ town: true, screen: null }); });
+    const keepD = TownView.draw; let got = null;
+    TownView.draw = function (c, o) { got = o; return keepD.apply(this, arguments); };
+    const mx = sb.Input.mouse.x, my = sb.Input.mouse.y;
+    sb.Input.mouse.x = 700; sb.Input.mouse.y = 20;
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { TownView.draw = keepD; sb.Input.mouse.x = mx; sb.Input.mouse.y = my; }
+    ok(got && got.mx === -999 && got.my === -999, 'over the title band no roof is hot (the band\'s buttons are)');
+  }
+  quiet(() => { BaseScreen.open(); BaseScreen._set({ town: true, screen: null }); });
+  ok(BaseScreen.notifBox()?.y >= 52, 'the town\'s notices on the sky under the band, not over LOADOUT');
+
+  /* ── 3. ONE HILL ── */
+  const man = JSON.parse(R('art/manifest.json'));
+  const hl = TownView.V55.layers.find(L => L.art === 'hill'), lh = TownView.V55.layers.find(L => L.art === 'lighthouse');
+  ok(hl.x === 1530 && hl.y === 481 && hl.w === 390 && hl.h === 603, 'the town\'s hill: jj\'s picture at 0.68, its left part (hill351.py)');
+  ok(lh.y + lh.h === 518 && lh.x === 1786, 'its lighthouse on the piece\'s top terrace');
+  ok(fs.existsSync(path.join(__dirname, '..', 'tools', 'v55', 'hill351.py')) && /bg_town\.webp/.test(R('tools/v55/hill351.py')), 'THE HILL baked on the town\'s own backdrop');
+  ok(TownView.HILL55[7].x0 === 712, 'the top terrace\'s graves stand clear of the lighthouse');
+
+  /* ── 4. THE BAR HOLDER ── */
+  ok(man.sprites.includes('ui_bar') && fs.existsSync(path.join(__dirname, '..', 'art', 'ui_bar.png')), 'ui_bar in the art');
+  {
+    const B = UIKit.ART.bar;
+    ok(B.W === 1024 && B.H === 122 && B.chan[0] > B.sock[2] && B.chan[2] < B.W, 'its geometry: the socket left of the channel, the channel short of the right end');
+    const img = { width: 1024, height: 122 }, oh = sb.Assets.has, og = sb.Assets.get;
+    sb.Assets.has = (n) => n === 'ui_bar' || oh(n); sb.Assets.get = (n) => n === 'ui_bar' ? img : og(n);
+    const drawn = [], di = ctx.drawImage; ctx.drawImage = function (im) { if (im === img) drawn.push([...arguments].slice(1)); };
+    let ch, ch2;
+    try { ch = UIKit.bar(ctx, 100, 50, 300, 24, 0.5, { icon: 'he2', segments: 10 }); ch2 = UIKit.bar(ctx, 100, 90, 300, 24, 1, { segments: 0 }); }
+    finally { ctx.drawImage = di; sb.Assets.has = oh; sb.Assets.get = og; }
+    ok(drawn.length >= 7, `the holder in slices: its ends as they are, the middle stretched (${drawn.length})`);
+    ok(ch.x > 100 + 24 && ch.x + ch.w < 400 && ch.y > 50 && ch.y + ch.h < 74, `the fill inside the channel (${JSON.stringify(ch)})`);
+    ok(ch2.x < ch.x, 'with no icon the channel starts nearer the end');
+  }
+  ok((bs.match(/UIKit\.bar\(ctx,/g) ?? []).length >= 3, 'the hangar\'s HULL and tanks and the loadout\'s tanks in it');
+
+  /* ── 5. THE CRANE ── */
+  {
+    ['town55_crane', 'town55_crane_trolley', 'town55_crane_magnet'].forEach(n => ok(man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.png')), `${n} in the art`));
+    const C = TownView.CRANE;
+    const c0 = TownView.craneReset(), count = () => c0.stacks.reduce((a, st) => a + st.length, 0) + (c0.carry ? 1 : 0);
+    const n0 = count(); let worst = 0, low = Infinity;
+    for (let i = 0; i < 3000; i++) {
+      TownView.craneStep(0.05);
+      worst = Math.max(worst, ...c0.stacks.map(st => st.length));
+      if (count() !== n0) { low = -1; break; }
+      if (c0.carry && c0.phase === 'toTo') low = Math.min(low, C.ground - C.box.h * Math.max(...c0.stacks.map(st => st.length)) - (C.y + C.trolley.under + 2 + c0.y + C.magnet.face + C.box.h));
+    }
+    ok(low !== -1 && count() === n0, 'no crate lost or made on the way');
+    ok(c0.moves >= 5, `it keeps moving them (${c0.moves} moves in 150 s)`);
+    ok(worst <= 2, 'two high at most');
+    ok(low >= 0, `a crate in the air clears the stacks it passes over (${low})`);
+    ok(c0.stacks.flat().every(h => TownView && ['terra', 'pegasus', 'phoenix', 'aquarius'].includes(h)) && c0.stacks.flat().every(h => man.sprites.includes(`crate_${h}_sealed`)), 'the crates are the loot crates the game already has');
+    ok(/_drawCrane\(ctx, T\);/.test(R('js/townview.js')), 'drawn with the painted town, under its night');
+  }
+
+  /* ── 6. HER CHARGES ── */
+  {
+    const T = sb.Game.__test;
+    T.playerShip = new sb.Ship('frigate', true, 80, 120);
+    quiet(() => T._startCombat('normal', false));
+    const E = T.enemyShip;
+    ok(!!E && !T._scuttleReady(), 'a live enemy has no charges to set');
+    quiet(() => T._armScuttle());
+    ok(T._scuttleReady() && !E.destroyed, 'her hold searched: she stays, crewless — the charges are ours to set');
+    const me = new sb.CrewMember({}); me.isPlayer = true;
+    E.crew.push(me);
+    ok(quiet(() => T._scuttleHulk()) === false && E._scuttleT == null, 'not with one of ours still on her');
+    E.crew.splice(E.crew.indexOf(me), 1);
+    ok(quiet(() => T._scuttleHulk()) === true && E._scuttleT === 6, 'SELF-DESTRUCT: six seconds on her clock');
+    quiet(() => T._scuttleTick(3));
+    ok(!E.destroyed && Math.abs(E._scuttleT - 3) < 1e-6, 'counting down');
+    quiet(() => T._scuttleTick(3.2));
+    ok(E.destroyed && E.hull === 0, 'and she goes — the fight won as when she broke up');
+    const g = R('js/game.js');
+    ok(/if \(back === 'combat' && _enemyShip\) _armScuttle\(\);/.test(g) && !/if \(back === 'combat' && _enemyShip\) \{\n\s*_enemyShip\.hull = 0; _enemyShip\.destroyed = true;/.test(g), 'leaving her hold arms the charges instead of wiping her off');
+    ok(/else if \(_scuttleReady\(\)\) _scuttleHulk\(\);/.test(g) && (g.match(/_scuttleReady\(\)\) _scuttleHulk\(\)/g) ?? []).length === 2, 'the console\'s last button and R');
+    ok(/'SELF-DESTRUCT \[R\]'/.test(R('js/renderer.js')), 'the button says so');
+  }
+
+  /* ── 7. GPT'S GUNS ── */
+  {
+    const r = R('js/renderer.js');
+    ok(/if \(!opts\.onHull && typeof Weapon !== 'undefined' && Weapon\.hullArt\) \{\n\s*const art = Weapon\.hullArt\(key, opts\.yard \?\? null\);\n\s*if \(art\) \{ _drawGunPicture/.test(r), 'every weapon icon off the hull: the gun\'s own picture when there is one');
+    const art = { img: { width: 100, height: 40 }, A: { w: 66, h: 23 } };
+    const keep = sb.Weapon.hullArt; sb.Weapon.hullArt = () => art;
+    const got = [], di = ctx.drawImage; ctx.drawImage = function (im, x, y, w, h) { if (im === art.img) got.push({ x, y, w, h }); };
+    try { Renderer.drawWeaponIcon(ctx, 'laser_basic', 10, 10, 120, 40, {}); } finally { ctx.drawImage = di; sb.Weapon.hullArt = keep; }
+    ok(got.length === 1 && Math.abs(got[0].w / got[0].h - 66 / 23) < 0.01 && got[0].w <= 120 && got[0].h <= 40, `fitted into its box, its shape kept (${JSON.stringify(got[0])})`);
+  }
+
+  /* ── 8. THE MOON'S MAP ── */
+  {
+    quiet(() => { ['ch1', 'ch2', 'ch3'].forEach(id => sb.Story.complete(id)); });
+    const nx = sb.Story.next(), act = sb.Story.actOf(nx);
+    const vis = Moon.territories().filter(t => Moon.visible(t));
+    const actT = Moon.territories().filter(t => t.chapters.some(id => sb.Story.actOf(id)?.n === act.n));
+    ok(actT.length >= 5 && actT.every(t => vis.some(v => v.id === t.id)), `every territory of ACT ${act.roman} on the map (${actT.length})`);
+    ok(!Moon.territories().filter(t => t.sector.act > act.n && !t.chapters.some(id => sb.Story.actOf(id)?.n === act.n)).some(t => Moon.visible(t)), 'later acts still dark');
+    const later = actT.find(t => !Moon.captured(t) && Moon.active()?.id !== t.id);
+    ok(!!later && Moon.chapterMarks(later).every(c => c.state === 'later') && MoonView.markNumber(later) === Moon.chapterMarks(later)[0].n, 'a later one: its chapter\'s number on its mark');
+    ok(/CHAPTER .* · LATER/.test(MoonView.subline(later)), `and under it (${MoonView.subline(later)})`);
+    const sites = Moon.contractSites();
+    ok(sites.length === sb.Base.missions().length && sites.every(c => isFinite(c.lat) && isFinite(c.lon) && c.mission), `every contract has its place on the moon (${sites.length})`);
+    quiet(() => { BaseScreen.open(); BaseScreen._set({ screen: 'moon' }); });
+    quiet(() => BaseScreen._act('mission', 'relief'));
+    ok(BaseScreen._state().mission === 'relief', 'test setup: another contract picked first');
+    quiet(() => BaseScreen._act('moonContract', 'courier'));
+    ok(BaseScreen._state().mission === 'courier' && MoonView.selected() === 'contract:courier', 'a click on a contract\'s mark picks it');
+    const shut = sb.Base.missions().find(m => missionRefusalOf(sb, m));
+    if (shut) {
+      quiet(() => BaseScreen._act('moonContract', shut.id));
+      ok(BaseScreen._state().mission === 'courier', `a locked one is shown, not picked (${shut.id})`);
+    }
+  }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.351), 'version 0.351 (or later)');
+})();
+function missionRefusalOf(sb, m) { try { return sb.missionRefusal ? sb.missionRefusal(m) : null; } catch (e) { return null; } }
+
+section('539. update352 (jj 16.12 15:33: „kontenery … będą też jako skrzynki do otwierania z nagrodami, coś w stylu World of Warships; skrzynki dostajemy za akty pojedyncze, jak i za dokończenie aktów"): a crate for every chapter flown home and a big one for an act, in the colours of the house whose ground it was, waiting in the town\'s yard; opened over the town — CC, stock on the shelf, now and then a gun (always in an act\'s)');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Base, Story, Moon, TownView, BaseScreen } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); Base.setCorp?.('terra'); });
+  ok(Base.crates().length === 0, 'a new game: no crates');
+  const c1 = quiet(() => Base.awardCrate('chapter', 'ch1'));
+  ok(c1 && c1.tier === 'chapter' && c1.house === Moon.houses().enemyA, `a chapter's crate in the colours of the house whose ground it was (${c1?.house})`);
+  ok(quiet(() => Base.awardCrate('chapter', 'ch1')) === null && Base.crates().length === 1, 'once a chapter');
+  const a1 = quiet(() => Base.awardCrate('act', 1));
+  ok(a1 && a1.tier === 'act' && Base.crates().length === 2, 'and the act\'s big one');
+  /* opening */
+  const cc0 = Base.cc(), arm0 = Base.armoury().length;
+  const r1 = quiet(() => Base.openCrate(c1.id));
+  ok(r1 && r1.got[0].kind === 'cc' && r1.got[0].n >= 40 && r1.got[0].n <= 90 && Base.cc() === cc0 + r1.got[0].n, `CC in the purse (${r1?.got[0].n})`);
+  ok(r1.got.filter(g => g.kind === 'stock' || g.kind === 'lost').length === 2, 'two of the shop\'s kinds');
+  ok(Base.crates().length === 1 && !Base.crates().some(c => c.id === c1.id), 'opened: gone from the yard');
+  ok(quiet(() => Base.openCrate(c1.id)) === null, 'and cannot be opened twice');
+  const r2 = quiet(() => Base.openCrate(a1.id));
+  ok(r2.got[0].n >= 200 && r2.got.some(g => g.kind === 'gun') && Base.armoury().length === arm0 + (r1.got.some(g => g.kind === 'gun') ? 2 : 1), 'an act\'s: more CC, and always a gun — on the rack');
+  ok(r2.got.filter(g => g.kind === 'stock' || g.kind === 'lost').length === 4, 'and four of the stock');
+  /* awarded when a chapter is flown home */
+  const g = R('js/game.js');
+  ok(/const got = Base\.awardCrate\?\.\('chapter', ch\.id\), actN = Story\.actOf\?\.\(ch\)\?\.n;/.test(g) && /Story\.actDone\?\.\(actN\) \? Base\.awardCrate\?\.\('act', actN\)/.test(g), 'a contract closing a chapter leaves its crate; the act\'s last, the act\'s too');
+  /* the yard */
+  quiet(() => { Base.awardCrate('chapter', 'ch2'); Base.awardCrate('chapter', 'ch3'); });
+  const rects = TownView.crateRects(Base.crates());
+  ok(rects.length === 2 && rects.every(q => q.y + q.h === TownView.YARD.ground) && rects[1].x > rects[0].x, 'they stand in a row on the apron');
+  {
+    const fake = { width: 1920, height: 1080 }, box = { width: 150, height: 86 }, oh = sb.Assets.has, og = sb.Assets.get;
+    sb.Assets.has = (n) => n === 'bg_town' || /^crate_/.test(n) || oh(n); sb.Assets.get = (n) => n === 'bg_town' ? fake : /^crate_/.test(n) ? box : og(n);
+    let r;
+    try { r = quiet(() => TownView.draw(ctx, { T: 1, mx: -1, my: -1, crates: Base.crates() })); } finally { sb.Assets.has = oh; sb.Assets.get = og; }
+    ok(r?.crateZones?.length === 2 && r.crateZones.every(z => z.w > 20 && z.id), `drawn on the painted town, each a place to click (${r?.crateZones?.length})`);
+  }
+  quiet(() => { BaseScreen.open(); BaseScreen._set({ town: true, screen: null }); });
+  quiet(() => BaseScreen._act('yardCrate', Base.crates()[0].id));
+  ok(BaseScreen._crateView()?.phase === 'sealed', 'a click: the crate over the town, sealed');
+  const zonesBefore = (() => { quiet(() => BaseScreen.draw(ctx)); return BaseScreen._zonesFor('yardCrateOpen').length; })();
+  ok(zonesBefore === 1 && BaseScreen._zonesFor('building').length === 0, 'OPEN — and nothing of the town under it to press');
+  quiet(() => BaseScreen._act('yardCrateOpen'));
+  ok(BaseScreen._crateView()?.phase === 'opening' && BaseScreen._crateView().res?.got?.length >= 3, 'OPEN: it shakes, and what was in it is ours');
+  { const res = BaseScreen._crateView().res; quiet(() => BaseScreen._act('yardCrateOpen'));
+    ok(BaseScreen._crateView()?.res === res && BaseScreen._crateView().phase === 'opening', 'OPEN again while it opens: nothing more'); }
+  quiet(() => BaseScreen._act('yardCrateNext'));
+  ok(BaseScreen._crateView()?.phase === 'sealed' && Base.crates().length === 1, 'NEXT CRATE: the next one');
+  quiet(() => BaseScreen._act('yardCrateClose'));
+  ok(BaseScreen._crateView() === null && Base.crates().length === 1, 'LATER: it waits in the yard');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.352), 'version 0.352');
 })();
 
 section('27. Engine boots and runs a frame');

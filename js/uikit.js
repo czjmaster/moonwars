@@ -33,7 +33,10 @@ const UIKit = (() => {
     title:   { name: 'ui_title',   cap: 64 },
     cards:   { name: 'ui_cards',   slot: 256, border: 24, draw: 8, pad: 8 },
     buttons: { name: 'ui_buttons', slots: { normal: [16, 40], hover: [528, 40], pressed: [16, 296], disabled: [528, 296] }, w: 480, h: 112, bx: 28, by: 24, draw: 8 },
-    bar:     { name: 'ui_bar' },
+    /* update351 (tools/v43/cut_v43.py): the holder at 1024x122 — an icon socket on the left, a long even channel,
+       rivets at both ends. Three slices across: the left end (with the socket, or only its first `capL` px and the
+       channel's frame `[seamL..chan[0]]` when there is no icon), the even middle `mid` stretched, the right end. */
+    bar:     { name: 'ui_bar', W: 1024, H: 122, sock: [39.5, 28.5, 111.5, 92], chan: [134.2, 38.2, 983.2, 81], capL: 38, seamL: 122, mid: [420, 620] },
     icons:   { name: 'ui_icons', cell: 64, cols: 8 },
   };
   /* THE ICONS — the order of the v41 sheet (row by row) */
@@ -217,9 +220,12 @@ const UIKit = (() => {
     ctx.restore();
   }
 
-  /** A segmented bar in its holder; `icon` in the socket on its left. */
+  /** A segmented bar in its holder; `icon` in the socket on its left. x, y, w, h: the holder (with the art) — the
+   *  channel inside it is filled; `segments` 0 is one even fill. Returns the channel's rectangle. */
   function bar(ctx, x, y, w, h, pct, o = {}) {
     const col = o.col ?? '#1aff8c', seg = o.segments ?? 5, p = Math.max(0, Math.min(1, pct));
+    const A = _img(ART.bar.name);
+    if (A && h >= 14) return _barArt(ctx, A, x, y, w, h, p, col, seg, o);
     let bx = x, bw = w;
     if (o.icon) { icon(ctx, o.icon, x + h / 2 + 1, y + h / 2, h + 4, o.iconCol ?? col); bx += h + 6; bw -= h + 6; }
     R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
@@ -229,6 +235,40 @@ const UIKit = (() => {
       R(ctx, bx + 2 + i * (sw + gap), y + 2, sw, h - 4, rgba(col, 0.14));
       if (f > 0) { R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, h - 4, col); R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, 1, 'rgba(255,255,255,0.35)'); }
     }
+    return { x: bx, y, w: bw, h };
+  }
+  /* the holder from the v43 sheet: its ends as they are (scaled to the height), its middle stretched */
+  function _barArt(ctx, A, x, y, w, h, p, col, seg, o) {
+    const B = ART.bar, k = A.width / B.W, s = h / B.H;
+    const piece = (sx0, sx1, dx, dw) => ctx.drawImage(A, sx0 * k, 0, (sx1 - sx0) * k, A.height, dx, y, dw, h);
+    ctx.save(); ctx.imageSmoothingEnabled = true; if (ctx.imageSmoothingQuality !== undefined) ctx.imageSmoothingQuality = 'high';
+    const right = (B.W - B.chan[2]) * s;
+    let left;
+    if (o.icon) { left = B.chan[0] * s; piece(0, B.chan[0], x, left); }
+    else {
+      const a = B.capL * s, b = (B.chan[0] - B.seamL) * s; left = a + b;
+      piece(0, B.capL, x, a); piece(B.seamL, B.chan[0], x + a, b);
+    }
+    piece(B.mid[0], B.mid[1], x + left - 0.5, Math.max(0, w - left - right) + 1);
+    piece(B.chan[2], B.W, x + w - right, right);
+    ctx.restore();
+    if (o.icon) {
+      const S = B.sock, cx = x + (S[0] + S[2]) / 2 * s, cy = y + (S[1] + S[3]) / 2 * s;
+      icon(ctx, o.icon, cx, cy, (S[2] - S[0]) * s * 0.86, o.iconCol ?? col);
+    }
+    const cx0 = x + left + 1, cy0 = y + B.chan[1] * s + 1, cw = w - left - right - 2, ch = (B.chan[3] - B.chan[1]) * s - 2;
+    if (cw <= 2 || ch <= 1) return { x: cx0, y: cy0, w: cw, h: ch };
+    if (seg > 0) {
+      const gap = Math.max(1, Math.round(ch / 6)), sw = (cw - gap * (seg - 1)) / seg, lit = p * seg;
+      for (let i = 0; i < seg; i++) {
+        const f = Math.max(0, Math.min(1, lit - i)), sx = cx0 + i * (sw + gap);
+        R(ctx, sx, cy0, sw, ch, f >= 1 ? col : (o.emptyCol ?? rgba(col, 0.12)));
+        if (f > 0) { R(ctx, sx, cy0, sw * f, ch, col); R(ctx, sx, cy0, sw * f, Math.max(1, ch / 5), 'rgba(255,255,255,0.32)'); }
+      }
+    } else if (p > 0) {
+      R(ctx, cx0, cy0, Math.max(2, cw * p), ch, col); R(ctx, cx0, cy0, Math.max(2, cw * p), Math.max(1, ch / 5), 'rgba(255,255,255,0.32)');
+    }
+    return { x: cx0, y: cy0, w: cw, h: ch };
   }
 
   /* ── THE ICONS, drawn in code (the v41 sheet replaces them) ── */

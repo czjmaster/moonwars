@@ -398,7 +398,8 @@ const MoonView = (() => {
   }
 
   function select(id) {
-    const t = typeof Moon !== 'undefined' ? Moon.territoryById(id, _key) : null;
+    const t = typeof Moon !== 'undefined'
+      ? (Moon.territoryById(id, _key) ?? (Moon.contractSites?.(_key) ?? []).find(c => c.id === id) ?? null) : null;
     if (!t) return;
     _sel = id;
     _goal = anglesFor(t.lat * 0.6, t.lon);
@@ -469,7 +470,17 @@ const MoonView = (() => {
       return `MISSION · ${ch ? Story.kick?.(ch) ?? '' : ''}`.trim();
     }
     if (role === 'neutral') return `${terr.label} · ${Moon.houseLabel(Moon.owner(t)).toUpperCase()} · STANDS ASIDE`;
+    if (!Moon.captured(t) && t.chapters?.length) {                            // update351: a chapter still to fly
+      const later = (Moon.chapterMarks?.(t) ?? []).filter(c => c.state !== 'done').map(c => c.n);
+      return `CHAPTER ${later.join(' · ')} · LATER · ${Moon.houseLabel(Moon.owner(t)).toUpperCase()}`;
+    }
     return `${terr.label} · YOURS${terr.he3 ? ` · He3 +${terr.he3}` : ''}`;
+  }
+  /** The number a chapter's mark carries: its first chapter still to fly (none once taken). */
+  function markNumber(t) {
+    if (Moon.captured(t) || !t.chapters?.length) return null;
+    const c = (Moon.chapterMarks?.(t) ?? []).find(q => q.state !== 'done');
+    return c?.n ?? null;
   }
 
   function _drawOrbits(ctx) {
@@ -563,7 +574,8 @@ const MoonView = (() => {
     list.forEach(t => {
       const p = markAt(t); if (!p) return;
       const isA = a && a.id === t.id, mine = Moon.captured(t), house = Moon.owner(t);
-      let col = isA ? '#ffd27a' : Moon.houseColor(house);
+      const later = !isA && !mine && !!t.chapters?.length && t.sector?.role !== 'neutral', num = markNumber(t);
+      let col = isA ? '#ffd27a' : later ? _lerpCol(Moon.houseColor(house), '#5a6478', 0.45) : Moon.houseColor(house);
       const playing = cap && cap.t.id === t.id;
       if (playing) col = _lerpCol(Moon.houseColor(Moon.houseOfRole(t.sector.role)), Moon.houseColor(Moon.houses().mine), cap.wash);
       const fade = Math.min(1, (p.z - 0.04) * 5);
@@ -588,14 +600,16 @@ const MoonView = (() => {
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 6.5, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = col;
       if (isA) { ctx.beginPath(); ctx.moveTo(p.x, p.y - 3.5); ctx.lineTo(p.x + 3.5, p.y); ctx.lineTo(p.x, p.y + 3.5); ctx.lineTo(p.x - 3.5, p.y); ctx.closePath(); ctx.fill(); }
+      else if (later && num != null) _text(ctx, String(num), p.x, p.y + 3, col, FONT_M(8), 'center');   // its chapter's number (update351)
       else { ctx.beginPath(); ctx.arc(p.x, p.y, mine ? 2.6 : 1.8, 0, Math.PI * 2); ctx.fill(); }
+      if (isA && num != null) _text(ctx, String(num), p.x + 9, p.y - 7, '#ffd27a', FONT_M(9), 'left');
       /* the label on a hair-line — the first spot clear of every label already down (the orrery's rule) */
       const sel = _sel === t.id, name = t.name, sub = subline(t);
       ctx.font = FONT_T(sel ? 11 : 10); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
       ctx.font = FONT_M(8); const wS = ctx.measureText?.(sub)?.width ?? sub.length * 5;
       const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
       let spot = null;
-      for (const dy of [0, -18, 18, -34, 34, -50, 50]) {
+      for (const dy of [0, -18, 18, -34, 34, -50, 50, -66, 66, -82, 82]) {      // more rows since every chapter shows (update351)
         for (const left of prefLeft ? [true, false] : [false, true]) {
           const lx = left ? p.x - 16 : p.x + 16, rx = left ? lx - w : lx;
           const r = { x: rx - 2, y: p.y + dy - 12, w: w + 4, h: 27 };
@@ -611,9 +625,77 @@ const MoonView = (() => {
       ctx.fillStyle = 'rgba(4,8,16,0.62)';
       ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, 27);
       _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
-      _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
+      _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : later ? '#7a8aa0' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
       ctx.restore();
       zones.push({ x: p.x - 11, y: p.y - 11, w: 22, h: 22, act: 'moonPick', arg: t.id });
+    });
+  }
+
+  /** The order the act is flown in: a dashed line from each of its chapters to the next, the flown part solid. */
+  function _drawRoute(ctx) {
+    if (typeof Story === 'undefined' || !Story.ACTS) return;
+    const n = Moon.actNow?.() ?? 1, act = Story.ACTS.find(x => x.n === n);
+    if (!act) return;
+    const terr = Moon.territories(_key);
+    const pts = act.chapters.map(c => ({ c, t: terr.find(t => t.chapters.includes(c.id)) })).filter(q => q.t);
+    ctx.save();
+    for (let i = 1; i < pts.length; i++) {
+      const A = pts[i - 1], B = pts[i];
+      if (A.t.id === B.t.id) continue;
+      const pa = markAt(A.t), pb = markAt(B.t);
+      if (!pa || !pb) continue;
+      const flown = Story.isDone(B.c.id);
+      ctx.globalAlpha = Math.min(1, Math.min(pa.z, pb.z) * 3) * (flown ? 0.5 : 0.35);
+      ctx.strokeStyle = flown ? Moon.houseColor(Moon.houses().mine) : '#c8d4e6';
+      ctx.lineWidth = 1.2; ctx.setLineDash(flown ? [] : [4, 4]);
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  /** The base's contracts on the map (update351): a diamond each where it flies from — lit when it can be flown, grey
+   *  with its padlock when not. A click picks it (or says why it is shut). */
+  function _drawContracts(ctx, zones) {
+    const list = Moon.contractSites?.(_key) ?? [];
+    list.forEach(c => {
+      const p = markAt(c); if (!p) return;
+      const m = c.mission, shut = typeof missionRefusal === 'function' ? missionRefusal(m) : null;
+      const col = shut ? '#6a7488' : '#5fe8ff', sel = _sel === c.id, fade = Math.min(1, (p.z - 0.04) * 5);
+      ctx.save(); ctx.globalAlpha = fade;
+      if (sel) { ctx.strokeStyle = 'rgba(95,232,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.stroke(); }
+      const d = 7;
+      ctx.fillStyle = 'rgba(4,8,16,0.8)'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y - d); ctx.lineTo(p.x + d, p.y); ctx.lineTo(p.x, p.y + d); ctx.lineTo(p.x - d, p.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (shut) {                                                            // a small padlock
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 1.2, 1.8, Math.PI, 0); ctx.stroke(); ctx.fillRect(p.x - 2.4, p.y - 1.2, 4.8, 3.4);
+      } else { ctx.fillStyle = col; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+      const name = m.label.toUpperCase(), sub = shut ? 'CONTRACT · LOCKED' : `CONTRACT · ${m.sectors} SECTOR${m.sectors > 1 ? 'S' : ''} · ${m.boss ? 'BOSS' : 'NO BOSS'}`;
+      ctx.font = FONT_T(9); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
+      ctx.font = FONT_M(8); const wS = ctx.measureText?.(sub)?.width ?? sub.length * 5;
+      const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
+      let spot = null;
+      for (const dy of [0, -18, 18, -34, 34, -50, 50, -66, 66]) {
+        for (const left of prefLeft ? [true, false] : [false, true]) {
+          const lx = left ? p.x - 14 : p.x + 14, rx = left ? lx - w : lx;
+          const r = { x: rx - 2, y: p.y + dy - 12, w: w + 4, h: 27 };
+          if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
+        }
+        if (spot) break;
+      }
+      if (!spot) spot = { lx: prefLeft ? p.x - 14 : p.x + 14, left: prefLeft, dy: 0, r: null };   // never left without its name
+      {
+        if (spot.r) _placed.push(spot.r);
+        const ly = p.y + spot.dy;
+        ctx.strokeStyle = 'rgba(95,232,255,0.3)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
+        ctx.fillStyle = 'rgba(4,8,16,0.62)'; ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, 27);
+        _text(ctx, name, spot.lx, ly - 1, shut ? '#8a94a8' : sel ? '#ffffff' : '#c8f4ff', FONT_T(9), spot.left ? 'right' : 'left');
+        _text(ctx, sub, spot.lx, ly + 11, shut ? '#ff8a95' : '#5fe8ff', FONT_M(8), spot.left ? 'right' : 'left');
+      }
+      ctx.restore();
+      zones.push({ x: p.x - 10, y: p.y - 10, w: 20, h: 20, act: 'moonContract', arg: m.id });
     });
   }
 
@@ -679,7 +761,20 @@ const MoonView = (() => {
   }
 
   /* THE CARD UNDER THE GLOBE: the place picked (else the mission) — its ground, who holds it, its chapters */
+  function _drawContractCard(ctx, c) {
+    const C = CARD, m = c.mission, shut = typeof missionRefusal === 'function' ? missionRefusal(m) : null;
+    _box(ctx, C.x, C.y, C.w, C.h, 'rgba(6,10,20,0.86)', shut ? '#3a3040' : '#1e4a5a');
+    _text(ctx, shut ? 'A CONTRACT · LOCKED' : 'A CONTRACT · PICK IT, THEN LAUNCH', C.x + 12, C.y + 15, shut ? '#ff8a95' : '#5fe8ff', FONT_T(8));
+    _text(ctx, m.label.toUpperCase(), C.x + 12, C.y + 34, '#ffffff', FONT_T(13));
+    _text(ctx, `from ${c.name}`, C.x + C.w - 12, C.y + 15, '#7a90a8', FONT_M(9), 'right');
+    let line = shut ?? `${m.sectors} sector${m.sectors > 1 ? 's' : ''} · ${m.boss ? 'BOSS' : 'NO BOSS'} · bonus ${m.ccBonus} CC — ${m.blurb ?? ''}`;
+    ctx.font = FONT_M(9);
+    while (line.length > 8 && (ctx.measureText?.(line)?.width ?? 0) > C.w - 24) line = line.slice(0, -2).trimEnd() + '…';
+    _text(ctx, line, C.x + 12, C.y + 50, shut ? '#ff8a95' : '#9fb4d0', FONT_M(9));
+  }
   function _drawCard(ctx) {
+    const c = _sel && String(_sel).startsWith('contract:') ? (Moon.contractSites?.(_key) ?? []).find(q => q.id === _sel) : null;
+    if (c) { _drawContractCard(ctx, c); return; }
     const t = (_sel && Moon.territoryById(_sel, _key)) || Moon.active(_key);
     if (!t) return;
     const C = CARD, terr = Moon.TERRAIN[t.type], isA = Moon.active(_key)?.id === t.id, own = Moon.owner(t);
@@ -706,7 +801,9 @@ const MoonView = (() => {
     _drawGlobe(ctx);
     const list = Moon.territories(_key).filter(t => Moon.visible(t, _key));
     _drawLights(ctx, list);
+    _drawRoute(ctx);                                     // update351: the act's chapters in their order
     _drawMarks(ctx, zones, list);
+    _drawContracts(ctx, zones);                          // update351: the contracts, where each flies from
     _drawSectorNames(ctx);
     _drawInfo(ctx);
     _drawCard(ctx);
@@ -729,7 +826,7 @@ const MoonView = (() => {
   }
 
   return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, CAPTURE, capturing, skipCapture, open, select, selected, angles, setAngles, update, draw,
-           texture, toView, toMoon, anglesFor, markAt, lightAt, subline,
+           texture, toView, toMoon, anglesFor, markAt, lightAt, subline, markNumber,
            _disc: () => _disc };
 })();
 

@@ -1941,6 +1941,16 @@ const Renderer = (() => {
     if (held) btn(R.retreat, 'TRACTOR LOCK', '#5fe8ff', true);
     /* at a hulk the same button lets go of the clamps (update289): no jump, no commander needed */
     else if (inCombat && typeof CombatManager !== 'undefined' && CombatManager.enemyShip?.isDerelict) btn(R.retreat, 'CAST OFF [R]', '#ff7c20', true);
+    /* her hold searched, her crew dead: the same button sets off her charges (update351) — no captain needed */
+    else if (inCombat && typeof CombatManager !== 'undefined' && CombatManager.enemyShip?._scuttleReady && !CombatManager.enemyShip.destroyed) {
+      const left = CombatManager.enemyShip._scuttleT;
+      if (left != null) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 90);
+        ctx.save(); ctx.globalAlpha = 0.25 + 0.35 * pulse; ctx.fillStyle = '#ff2d44';
+        ctx.beginPath(); ctx.roundRect(R.retreat.x - 2, R.retreat.y - 2, R.retreat.w + 4, R.retreat.h + 4, 4); ctx.fill(); ctx.restore();
+      }
+      btn(R.retreat, left != null ? `SELF-DESTRUCT · ${Math.max(0, Math.ceil(left))}` : 'SELF-DESTRUCT [R]', '#ff2d44', left == null);
+    }
     else btn(R.retreat, 'RETREAT [R]', '#ff7c20', has && inCombat);
   }
 
@@ -4714,10 +4724,31 @@ const Renderer = (() => {
         || { col: weaponColor(type), form: 'rail', barrels: 1 };
   }
 
+  /** GPT's gun picture in a box: the whole of it, its proportions kept, mirrored for `dir` < 0, dull when off or dim. */
+  function _drawGunPicture(ctx, art, x, y, w, h, opts = {}) {
+    const { img, A } = art, k = Math.min(w / A.w, h / A.h), dw = A.w * k, dh = A.h * k;
+    const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    if (opts.dim) ctx.globalAlpha *= 0.42;
+    if (opts.dir < 0) { ctx.translate(dx + dw, dy); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, dw, dh); }
+    else ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+    if (opts.powered === false) { ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#05070b'; ctx.fillRect(dx, dy, dw, dh); ctx.restore(); }
+  }
+
   function drawWeaponIcon(ctx, key, x, y, w, h, opts = {}) {
     const type = opts.type
       || (typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[key]?.type)
       || key;
+    /* GPT'S GUN, NOT A DRAWN ONE (update351, jj 16.12: „trzeba podmienić grafikę broni z tej, co robiłeś, na grafikę
+       od GPT — mamy ją w statkach; wszędzie, gdzie jest grafika broni do statku, powinna być z GPT, nie rysowana"):
+       the picture the hull mounts (`art/gun_<key>.png`, Weapon.hullArt), fitted into the box and centred — in a card,
+       a rack, the loot, the console. A gun with no picture keeps WeaponArt's. */
+    if (!opts.onHull && typeof Weapon !== 'undefined' && Weapon.hullArt) {
+      const art = Weapon.hullArt(key, opts.yard ?? null);
+      if (art) { _drawGunPicture(ctx, art, x, y, w, h, opts); return; }
+    }
     /* THE GUNS ARE MACHINES NOW (update126): WeaponArt paints each one
        — steel on the hull, the UI's dark blue on a card. What follows
        is the old badge, kept only for a WeaponArt that failed to load. */

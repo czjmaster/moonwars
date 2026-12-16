@@ -130,6 +130,7 @@ const BaseScreen = (() => {
      promotion queue has been scrolled (update52a). */
   let _dossierId   = null;
   let _chron       = null;     // the Chronicle open over the base: { page } (update296)
+  let _crateOpen   = null;     // a reward crate open over the town: { id, phase sealed|opening|open, t0, res } (update352)
   let _news        = null;     // a chapter closed, shown once over the base: { id, t } (update302, StoryView)
   let _promoScroll = 0;
   /* The pending SELL, waiting for a yes (update54). Holds the action it
@@ -465,7 +466,8 @@ const BaseScreen = (() => {
         _act('newsClose'); return null;
       }
     }
-    const modal = !!(_rename || _confirm || _dossierId || _chron || _news);
+    const modal = !!(_rename || _confirm || _dossierId || _chron || _news || _crateOpen);
+    if (_crateOpen && Input.isPressed('Escape')) { _act('yardCrateClose'); return null; }      // update352
     if (_chron && Input.isPressed('Escape')) { if (_chron.page) _chron.page = null; else _chron = null; return null; }   // update296
     if (_screen && !modal) {
       return _screen === 'loadout' ? _loUpdate(dt) : _screen === 'moon' ? _moonUpdate(dt) : _destUpdate(dt);
@@ -649,6 +651,26 @@ const BaseScreen = (() => {
              : `Mei: the recipe of ${RECORD_DEFS?.[r.key]?.label ?? 'a record'} \u2014 every commander at the table has heard it.`, true);
         break;
       }
+      /* THE CRATES (update352): one picked in the yard, opened, its takings shown card by card */
+      case 'yardCrate': {
+        const c = (Base.crates?.() ?? []).find(q => q.id === arg);
+        if (c) { _crateOpen = { id: c.id, crate: c, phase: 'sealed', t0: _blink, res: null }; Audio.sfx.uiClick?.(); }
+        break;
+      }
+      case 'yardCrateOpen': {
+        if (!_crateOpen || _crateOpen.phase !== 'sealed') break;
+        const res = Base.openCrate?.(_crateOpen.id);
+        if (!res) { _crateOpen = null; break; }
+        _crateOpen.res = res; _crateOpen.phase = 'opening'; _crateOpen.t0 = _blink;
+        Audio.sfx.dockClunk?.();
+        break;
+      }
+      case 'yardCrateClose': _crateOpen = null; break;
+      case 'yardCrateNext': {
+        const c = (Base.crates?.() ?? [])[0];
+        _crateOpen = c ? { id: c.id, crate: c, phase: 'sealed', t0: _blink, res: null } : null;
+        break;
+      }
       case 'chronicle':      _chron = { page: null }; break;
       case 'chronPage':      if (_chron) { _chron.page = arg; Base.readPage?.(arg); } break;
       case 'chronBack':      if (_chron) _chron.page = null; break;
@@ -684,7 +706,18 @@ const BaseScreen = (() => {
                      text: `${o.label} for ${o.cost} CC?`, detail: `${o.now}  →  ${o.next}` };
         break;
       }
-      case 'mission':  _mission = arg; _story = null; _moonPicked = true; break;
+      case 'mission':  _mission = arg; _story = null; _moonPicked = true;
+                       if (typeof MoonView !== 'undefined' && _screen === 'moon') MoonView.select('contract:' + arg);   // update351: and on the map
+                       break;
+      /* A CONTRACT'S MARK ON THE MOON (update351): picks it when it can fly, says why not when it cannot */
+      case 'moonContract': {
+        const m = Base.missions().find(q => q.id === arg);
+        if (!m) break;
+        if (typeof MoonView !== 'undefined') MoonView.select('contract:' + arg);
+        const shut = typeof missionRefusal === 'function' ? missionRefusal(m) : null;
+        if (shut) { _say(`${m.label}: ${shut}`, false); break; }
+        return _act('mission', arg);
+      }
       case 'story': {                                                // a chapter (update297)
         const ch = typeof Story !== 'undefined' ? Story.chapterById(arg) : null;
         if (ch && !Story.isDone(ch.id)) { _story = ch.id; _mission = ch.mission; _moonPicked = true; _storyCarrier(); _storyModule(); _storyPoster(); _storyApprentice(); _storySidearm(); _storyItem(); _storyTablet(); _storyLevel(); }
@@ -1083,6 +1116,8 @@ const BaseScreen = (() => {
   /** Where a notice pops up (update216, jj's review: "powiadomienia u góry zasłaniają przyciski budynków"):
    *  in a building, over the bottom of the NEXT CONTRACT card — not over the buttons in the header. */
   function notifBox() {
+    /* in the town (update351): on the sky under the title band, left of the Gate — the band has LOADOUT now */
+    if (_town && !_screen && !_roomBarShown) return { x: 280, y: TOWN_HEAD_H + 6, w: 520, h: 42 };
     if (!_roomBarShown || _screen) return null;
     const B = ROOM_BAR.brief;
     return { x: B.x + 4, y: B.y + B.h - 46, w: B.w - 8, h: 42 };
@@ -1195,6 +1230,13 @@ const BaseScreen = (() => {
         ctx.fillText(_flash, W / 2, _screen === 'loadout' ? 640 : 700);
         ctx.globalAlpha = 1; ctx.textAlign = 'left';
       }
+    }
+
+    /* ── A CRATE BEING OPENED, OVER THE TOWN (update352) — its own buttons only ── */
+    if (_crateOpen) {
+      _zones = [];
+      _kit = KIT.on && typeof UIKit !== 'undefined';
+      try { _drawCrateView(ctx, W, H); } finally { _kit = false; }
     }
 
     /* ── THE COMMANDER'S FILE, OVER EVERYTHING (update52a) ──
@@ -2103,7 +2145,9 @@ const BaseScreen = (() => {
     T('HULL', C.x + 18, C.y + 80, '#7a90a8', 10, 'left', true);
     T(`${hp} / ${max}`, C.x + C.w - 18, C.y + 80, hp < max ? '#ff5566' : '#1aff8c', 12, 'right', true);
     const pw = (C.w - 36 - (max - 1) * 2) / Math.max(1, max);
-    for (let i = 0; i < max; i++) { ctx.fillStyle = i < hp ? '#1aff8c' : 'rgba(255,85,102,0.4)'; ctx.fillRect(C.x + 18 + i * (pw + 2), C.y + 88, Math.max(1, pw), 10); }
+    /* in the kit, the v43 holder — a plate a cell, the lost ones red (update351) */
+    if (_kitOn()) UIKit.bar(ctx, C.x + 14, C.y + 85, C.w - 28, 20, max ? hp / max : 0, { col: '#1aff8c', icon: 'hull', segments: max, emptyCol: 'rgba(255,85,102,0.4)' });
+    else for (let i = 0; i < max; i++) { ctx.fillStyle = i < hp ? '#1aff8c' : 'rgba(255,85,102,0.4)'; ctx.fillRect(C.x + 18 + i * (pw + 2), C.y + 88, Math.max(1, pw), 10); }
     if (q) {
       const can = Base.cc() >= q.cost, W = R.weld;
       _btn(ctx, W.x, W.y, W.w, W.h, can ? `WELD THE HULL  ▶  ${q.cost} CC` : `WELD — NEED ${q.cost} CC`,
@@ -2165,10 +2209,14 @@ const BaseScreen = (() => {
     const rows = {};
     [['he2', 'He2', '#ff6b7a'], ['air', 'AIR', '#8fd4ff']].forEach(([k, label, col]) => {
       const v = t[k], f = v.cap > 0 ? v.amount / v.cap : 0;
-      T(label, C.x + 18, y + 13, col, 10, 'left', true);
-      const bx = C.x + 52, bw = 120;
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(bx, y + 5, bw, 10);
-      ctx.fillStyle = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col; ctx.fillRect(bx, y + 5, Math.max(f > 0 ? 2 : 0, bw * f), 10);
+      const bx = C.x + 52, bw = 120, fc = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col;
+      /* in the kit, the v43 holder: the tank's icon in its socket, ten cells of it (update351) */
+      if (_kitOn()) UIKit.bar(ctx, C.x + 14, y, bw + bx - C.x - 12, 20, f, { col: fc, icon: k, iconCol: col, segments: 10 });
+      else {
+        T(label, C.x + 18, y + 13, col, 10, 'left', true);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(bx, y + 5, bw, 10);
+        ctx.fillStyle = fc; ctx.fillRect(bx, y + 5, Math.max(f > 0 ? 2 : 0, bw * f), 10);
+      }
       T(`${Math.round(v.litres)}/${Math.round(v.capLitres)} L`, bx + bw + 6, y + 14, f <= 0 ? '#ff5566' : '#c8d8f0', 9, 'left');
       /* +10 L and FULL, out of the stock (update208, jj) */
       const st = { x: C.x + C.w - 18 - 106, y: y + 1, w: 50, h: 18 }, fu = { x: C.x + C.w - 18 - 52, y: y + 1, w: 52, h: 18 };
@@ -5274,10 +5322,13 @@ const BaseScreen = (() => {
     ctx.fillText('TANKS', P.x + 12, P.y + 15);
     if (dry) { ctx.fillStyle = '#ff5566'; ctx.textAlign = 'right'; ctx.fillText('EMPTY — SHE CANNOT LEAVE', P.x + P.w - 12, P.y + 15); ctx.textAlign = 'left'; }
     [['he2', 'He2', '#ff6b7a', P.x + 12], ['air', 'AIR', '#8fd4ff', P.x + 188]].forEach(([k, label, col, x]) => {
-      const v = t[k], f = v.cap > 0 ? v.amount / v.cap : 0, bw = 70;
-      ctx.font = 'bold 9px Share Tech Mono, monospace'; ctx.fillStyle = col; ctx.fillText(label, x, P.y + 31);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 28, P.y + 23, bw, 9);
-      ctx.fillStyle = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col; ctx.fillRect(x + 28, P.y + 23, Math.max(f > 0 ? 2 : 0, bw * f), 9);
+      const v = t[k], f = v.cap > 0 ? v.amount / v.cap : 0, bw = 70, fc = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col;
+      if (_kitOn()) UIKit.bar(ctx, x - 4, P.y + 19, bw + 32, 17, f, { col: fc, icon: k, iconCol: col, segments: 8 });   // update351: the v43 holder
+      else {
+        ctx.font = 'bold 9px Share Tech Mono, monospace'; ctx.fillStyle = col; ctx.fillText(label, x, P.y + 31);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 28, P.y + 23, bw, 9);
+        ctx.fillStyle = fc; ctx.fillRect(x + 28, P.y + 23, Math.max(f > 0 ? 2 : 0, bw * f), 9);
+      }
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = f <= 0 ? '#ff5566' : '#c8d8f0';
       ctx.fillText(`${Math.round(v.litres)}/${Math.round(v.capLitres)}L`, x + 28 + bw + 4, P.y + 31);
     });
@@ -6639,26 +6690,111 @@ const BaseScreen = (() => {
   }
   let _townT = null;
 
+  /* THE CRATE, OPENED (update352, jj: „skrzynki do otwierania z nagrodami, coś w stylu World of Warships"): the crate big
+     in the middle, sealed in its house's colours; OPEN — it shakes, a light grows in its seams, the lid gives — and what
+     was in it comes up card by card. TAKE closes; NEXT CRATE when more wait in the yard. */
+  const CRATE_VIEW = { panel: { x: 300, y: 80, w: 680, h: 560 }, crate: { cx: 640, cy: 270, w: 390, h: 222 },
+                       shake: 0.9, deal: 0.32, card: { w: 132, h: 112, gap: 12, y: 412 } };
+  function _crateIcon(g) {
+    return g.kind === 'cc' ? 'money' : g.kind === 'gun' ? 'weapon' : g.kind === 'lost' ? 'cross'
+         : { fuel: 'he2', air: 'air', missiles: 'missile', food: 'ration', scan: 'pin' }[g.key] ?? 'cargo';
+  }
+  function _drawCrateView(ctx, W, H) {
+    const O = _crateOpen, V = CRATE_VIEW, P = V.panel, c = O.crate, act = c.tier === 'act';
+    const T = Base.CRATE_TIERS?.[c.tier] ?? { label: 'CRATE' };
+    const house = typeof Moon !== 'undefined' ? Moon.houseLabel(c.house).toUpperCase() : c.house.toUpperCase();
+    const hcol = typeof Moon !== 'undefined' ? Moon.houseColor(c.house) : '#ffb020';
+    const t = _blink - O.t0;
+    if (O.phase === 'opening' && t >= V.shake) { O.phase = 'open'; O.t0 = _blink; Audio.sfx.levelUp?.(); }
+    ctx.fillStyle = 'rgba(2,4,10,0.86)'; ctx.fillRect(0, 0, W, H);
+    if (_kit) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: act ? '#ffd27a' : hcol, glass: 0.92 });
+    else { ctx.fillStyle = 'rgba(8,12,22,0.96)'; ctx.fillRect(P.x, P.y, P.w, P.h); ctx.strokeStyle = hcol; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1); }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = act ? '#ffd27a' : '#e8f4ff'; ctx.font = '20px Orbitron, monospace';
+    ctx.fillText(T.label, W / 2, P.y + 44);
+    let why = '';
+    try {
+      if (c.tier === 'act') why = `for ACT ${['', 'I', 'II', 'III', 'IV', 'V'][c.from] ?? c.from}, flown to its end`;
+      else { const ch = Story.chapterById(c.from); why = ch ? `for ${Story.kick(ch)} — ${ch.title}` : ''; }
+    } catch (e) { why = ''; }
+    ctx.fillStyle = hcol; ctx.font = '11px Share Tech Mono, monospace';
+    ctx.fillText(`${house}'S SEAL  ·  ${why}`, W / 2, P.y + 64);
+    // the crate
+    const C = V.crate, k = act ? 1.08 : 1, cw = C.w * k, ch = C.h * k;
+    const open = O.phase === 'open';
+    const im = _art(`crate_${c.house}_${open ? 'open' : 'sealed'}`) ?? _art(`crate_terra_${open ? 'open' : 'sealed'}`);
+    const shake = O.phase === 'opening' ? Math.sin(t * 60) * 5 * (t / V.shake) : 0;
+    const glow = O.phase === 'opening' ? t / V.shake : open ? Math.max(0, 1 - t * 1.2) : 0.15 + 0.1 * Math.sin(_blink * 3);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(C.cx, C.cy, 10, C.cx, C.cy, cw * 0.75) : null;
+    if (g) { g.addColorStop(0, act ? `rgba(255,210,120,${0.55 * glow})` : `rgba(150,220,255,${0.5 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(C.cx - cw, C.cy - ch * 1.2, cw * 2, ch * 2.4); }
+    ctx.restore();
+    if (im) ctx.drawImage(im, C.cx - cw / 2 + shake, C.cy - ch / 2, cw, ch);
+    else { ctx.fillStyle = hcol; ctx.fillRect(C.cx - cw / 2 + shake, C.cy - ch / 2, cw, ch); }
+    // what was in it, card by card
+    if (open && O.res) {
+      const got = O.res.got, CD = V.card, n = got.length, tw = n * CD.w + (n - 1) * CD.gap, x0 = W / 2 - tw / 2;
+      got.forEach((q, i) => {
+        const a = Utils.clamp((t - i * V.deal) / 0.25, 0, 1);
+        if (a <= 0) return;
+        const x = x0 + i * (CD.w + CD.gap), y = CD.y + (1 - a) * 30;
+        ctx.save(); ctx.globalAlpha = a;
+        const col = q.kind === 'gun' ? '#ffd27a' : q.kind === 'cc' ? '#1aff8c' : q.kind === 'lost' ? '#ff5566' : '#7fe0ff';
+        if (_kit) UIKit.card(ctx, x, y, CD.w, CD.h, { accent: col, sel: q.kind === 'gun' });
+        else { ctx.fillStyle = 'rgba(13,18,32,0.95)'; ctx.fillRect(x, y, CD.w, CD.h); ctx.strokeStyle = col; ctx.strokeRect(x + 0.5, y + 0.5, CD.w - 1, CD.h - 1); }
+        if (q.kind === 'gun') Renderer.drawWeaponIcon(ctx, q.key, x + 12, y + 16, CD.w - 24, 40, {});
+        else if (typeof UIKit !== 'undefined') UIKit.icon(ctx, _crateIcon(q), x + CD.w / 2, y + 38, 40, col);
+        ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = 'bold 12px Share Tech Mono, monospace';
+        ctx.fillText(_clip(ctx, q.label, CD.w - 12), x + CD.w / 2, y + 80);
+        ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace';
+        ctx.fillText(q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : 'on the SUPPLY shelf', x + CD.w / 2, y + 98);
+        ctx.restore();
+      });
+    }
+    ctx.textAlign = 'left';
+    // the buttons
+    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).length;
+    if (O.phase === 'sealed') {
+      _btn(ctx, W / 2 - 150, by, 190, 46, 'OPEN  ▶', { act: 'yardCrateOpen', col: act ? '#ffd27a' : '#1aff8c', font: '17px Orbitron, monospace', main: true });
+      _btn(ctx, W / 2 + 52, by, 98, 46, 'LATER', { act: 'yardCrateClose', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
+    } else if (open) {
+      _btn(ctx, W / 2 - (more ? 200 : 95), by, 190, 46, 'TAKE', { act: 'yardCrateClose', col: '#1aff8c', font: '17px Orbitron, monospace', main: true });
+      if (more) _btn(ctx, W / 2 + 10, by, 190, 46, `NEXT CRATE  (${more})`, { act: 'yardCrateNext', col: '#7fe0ff', font: '13px Orbitron, monospace' });
+    }
+  }
+
   function _drawTown(ctx, W, H, b) {
     const dt = _townT == null ? 0 : Math.max(0, Math.min(0.25, _blink - _townT)); _townT = _blink;
     const night = Base.nightLevel?.() ?? 0, sun = Base.sunPath?.() ?? null;
-    const r = TownView.draw(ctx, { T: _blink, mx: Input.mouse.x, my: Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt) });
+    /* the title band is the buttons', not the roofs' under it (update351): over it no place is hot */
+    const overHead = Input.mouse.y < TOWN_HEAD_H;
+    const r = TownView.draw(ctx, { T: _blink, mx: overHead ? -999 : Input.mouse.x, my: overHead ? -999 : Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt),
+                                   crates: Base.crates?.() ?? [] });
     // the title over the sky
     ctx.fillStyle = 'rgba(4,6,12,.72)';
-    ctx.fillRect(0, 0, W, 52);
+    ctx.fillRect(0, 0, W, TOWN_HEAD_H);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#4db8ff';
     ctx.font = '22px Orbitron, monospace';
     ctx.fillText('HOME BASE', 26, 35);
-    ctx.fillStyle = '#7a90a8';
-    ctx.font = '11px Share Tech Mono, monospace';
-    ctx.fillText('Everything you fly out with can be lost. Everything you bring back is kept.', 210, 33);
+    const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
+    if (!flying) {
+      ctx.fillStyle = '#7a90a8';
+      ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(_clip(ctx, 'Everything you fly out with can be lost. Everything you bring back is kept.', TOWN_HEAD.menu.x - 222), 210, 33);
+    }
+    /* the hint under the band, on the sky over the hill (update351) */
     ctx.textAlign = 'right';
     ctx.fillStyle = '#5f7893';
     ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText('click a place  ·  keys 1-9', W - 150, 33);
+    ctx.fillText('click a place  ·  keys 1-9', W - 26, TOWN_HEAD_H + 18);
     /* the way out to the main menu (update253) */
-    _btn(ctx, W - 470, 14, 150, 28, '◂ MAIN MENU', { act: 'mainMenu', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
+    const M = TOWN_HEAD.menu;
+    _btn(ctx, M.x, M.y, M.w, M.h, '◂ MAIN MENU', { act: 'mainMenu', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
+    _drawTownLaunch(ctx, W, H, b, flying);
+    ctx.textAlign = 'right';
     ctx.fillStyle = '#1aff8c';
     ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 26, 35);
@@ -6674,57 +6810,38 @@ const BaseScreen = (() => {
       Renderer.drawLunarClock(ctx, 28, 72, { sub: true, size: 12 });
     }
     if (r.hot) Audio.hoverCue?.(`town:${r.hot}`);
-    _drawTownBar(ctx, W, H, b);
-    // after the bar's buttons, so a button over a roof is the button
+    /* the crates earned, before the roofs (update352): a crate over a roof is the crate */
+    (r.crateZones ?? []).forEach(z => { _zones.push({ x: z.x, y: z.y, w: z.w, h: z.h, act: 'yardCrate', arg: z.id }); if (z.hot) Audio.hoverCue?.(`crate:${z.id}`); });
+    // after the header's buttons, so a button over a roof is the button
     r.zones.forEach(z => _zones.push({ x: z.x, y: z.y, w: z.w, h: z.h, act: 'building', arg: z.tab }));
   }
 
-  /** The next contract, one strip under the town; LOADOUT and CONTINUE. */
-  function _drawTownBar(ctx, W, H, b) {
-    const y = 620, h = 88;
-    ctx.fillStyle = 'rgba(8,12,20,0.9)';
-    ctx.fillRect(20, y, W - 40, h);
-    ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1;
-    ctx.strokeRect(20.5, y + 0.5, W - 41, h - 1);
-    const S = _briefSummary();
-    const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
-    const textW = W - 40 - 250 - (flying ? 200 : 0) - 40;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#4db8ff';
-    ctx.font = '12px Orbitron, monospace';
-    ctx.fillText('NEXT CONTRACT', 40, y + 24);
-    ctx.font = '12px Share Tech Mono, monospace';
-    ctx.fillStyle = S.missionClosed ? '#ff8a95' : '#c8e8ff';
-    ctx.fillText(_clip(ctx, S.mission
-      ? `${S.mission.label}  ·  ${S.mission.sectors} sector${S.mission.sectors > 1 ? 's' : ''}  ·  ${S.mission.boss ? 'BOSS' : 'NO BOSS'}`
-      : '—', textW), 40, y + 46);
-    ctx.font = '11px Share Tech Mono, monospace';
-    ctx.fillStyle = S.ship ? '#9fb4d0' : '#ff5566';
-    const crewLine = [
-      S.ship || 'no ship in the hangar',
-      S.commander ? `commander ${S.commander}` : 'no commander',
-      S.crew ? `${S.crew} crew` : 'green hands',
-      _he2Text(S), `missiles ${S.missiles}`, `medkits ${S.heal}`,
-    ].join('  ·  ');
-    ctx.fillText(_clip(ctx, crewLine, textW), 40, y + 66);
-
+  /* THE TOWN'S FOOT IS THE TOWN'S (update351, jj: „te na dole info NEXT CONTRACT zasłania grafikę na dole, gdzie
+     będzie dźwig i kontenery — usuń, nie potrzebujemy tego infa tam"). The strip under the town went; LOADOUT and
+     CONTINUE are in the title band — the contract itself is read in the LOADOUT and at the foot of every room. */
+  const TOWN_HEAD_H = 52;
+  const TOWN_HEAD = {
+    menu:     { x: 676, y: 10, w: 140, h: 32 },
+    cont:     { x: 826, y: 10, w: 140, h: 32 },
+    loadout:  { x: 976, y: 8,  w: 180, h: 36 },
+  };
+  function _drawTownLaunch(ctx, W, H, b, flying) {
     const ready = !!b.ships[_shipIdx];
     const worst = _briefingChecks().find(c => c.level === 'bad');
-    _btn(ctx, W - 40 - 230, y + 10, 230, h - 20, 'LOADOUT  ▶',
+    const L = TOWN_HEAD.loadout, C = TOWN_HEAD.cont;
+    _btn(ctx, L.x, L.y, L.w, L.h, 'LOADOUT  ▶',
          { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c',
-           font: '18px Orbitron, monospace', plate: true,
-           sub: !ready ? 'no ship in the hangar'
-              : flying ? 'a contract is still out there'
-              : 'ship · crew · hold · guns  [ENTER]' });
+           font: '14px Orbitron, monospace', plate: true,
+           sub: !ready ? 'no ship in the hangar' : flying ? 'a contract is still out there' : null });
     if (flying) {
-      _btn(ctx, W - 40 - 230 - 200, y + 16, 186, h - 32, 'CONTINUE',
-           { act: 'continue', col: '#1aff8c', font: '14px Orbitron, monospace', sub: 'back to the contract', plate: true });
+      _btn(ctx, C.x, C.y, C.w, C.h, 'CONTINUE',
+           { act: 'continue', col: '#1aff8c', font: '13px Orbitron, monospace', sub: 'back to the contract', plate: true });
     }
   }
 
   /* THE BAR UNDER THE TABS (update111) went with the tab bar in update152:
      its summary and its LOADOUT are at the foot of every room
-     (`_drawRoomBar`) and under the town (`_drawTownBar`). */
+     (`_drawRoomBar`); the town's LOADOUT is in its title band (`_drawTownLaunch`, update351). */
 
   /* `maxLines` stops a long blurb walking out of its card and onto
      whatever is printed below it (update71). The measuring test in
@@ -6755,6 +6872,7 @@ const BaseScreen = (() => {
     // exposed for tests
     notifBox,
     _storyKitten,                                    // update297 (tests)
+    _crateView: () => _crateOpen, CRATE_VIEW,        // update352 (tests)
     _briefingChecks,                                 // update316 (tests)
     _storyCarrier, _storyModule, _storyPoster, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],

@@ -235,13 +235,49 @@ const Moon = (() => {
     if (!ch) return null;
     return territories(key).find(t => t.chapters.includes(ch.id)) ?? null;
   }
-  /** Drawn on the globe: your ground, the far side, and the one mission — the rest is still dark. */
+  /* EVERY CHAPTER OF THE ACT ON THE MAP, IN ITS ORDER (update351, jj 16.12: „akty powinny być na mapie — każdy akt,
+     misja jest na mapie zaznaczona do zrobienia, po kolei"). The act being flown is the act of the next chapter (the last
+     one begun when all are flown); its every territory shows, numbered by its chapters — done, the next one, the later ones. */
+  function actNow() {
+    try {
+      const ch = typeof Story !== 'undefined' && Story.next ? Story.next() : null;
+      const a = ch ? Story.actOf(ch) : (Story.progress?.().act ?? null);
+      return a?.n ?? 1;
+    } catch (e) { return 1; }
+  }
+  /** A territory's chapters as the map reads them: in order, each done / the next / later, with its number in the act. */
+  function chapterMarks(t) {
+    const nx = typeof Story !== 'undefined' && Story.next ? Story.next() : null;
+    return (t.chapters ?? []).map(id => {
+      const ch = typeof Story !== 'undefined' ? Story.chapterById?.(id) : null;
+      const state = _done(id) ? 'done' : nx && nx.id === id ? 'next' : 'later';
+      return { id, n: ch?.n ?? null, act: typeof Story !== 'undefined' ? Story.actOf?.(id)?.n ?? null : null, title: ch?.title ?? id, state };
+    }).sort((a, b) => (a.act ?? 0) - (b.act ?? 0) || (a.n ?? 0) - (b.n ?? 0));
+  }
+  /** Drawn on the globe: your ground, the far side, the act being flown (every chapter of it) — later acts still dark. */
   function visible(t, key = 'luna') {
     const role = t.sector?.role;
     if (role === 'home' || role === 'neutral') return true;
     if (captured(t)) return true;
     const a = active(key);
-    return !!a && a.id === t.id;
+    if (a && a.id === t.id) return true;
+    return !!t.chapters?.length && t.chapters.some(id => { try { return Story.actOf?.(id)?.n === actNow(); } catch (e) { return false; } });
+  }
+
+  /* THE CONTRACTS ON THE MAP TOO (update351, jj: „tak samo mamy z dodatkowymi misjami — courier run i te zablokowane —
+     one powinny być na mapie Księżyca; jak je damy i mamy odblokowane, to je możemy odpalić"). Each of the base's
+     contracts (base.js MISSIONS) flies out of a place of its own on the near side, round home ground — real seas. */
+  const CONTRACT_SITES = {
+    courier:    { name: 'MARE SERENITATIS',  lat: 28,   lon: 17.5 },
+    patrol:     { name: 'MARE CRISIUM',      lat: 17,   lon: 59.1 },
+    relief:     { name: 'MARE NECTARIS',     lat: -15.2, lon: 35.5 },
+    mothership: { name: 'MARE SMYTHII',      lat: -1.3, lon: 87.5 },
+    runners:    { name: 'MARE FECUNDITATIS', lat: -7.8, lon: 51.3 },
+  };
+  /** The contracts as marks: where each flies from, and the contract itself (null for a contract with no site). */
+  function contractSites(key = 'luna') {
+    if (key !== 'luna' || typeof MISSIONS === 'undefined') return [];
+    return Object.values(MISSIONS).filter(m => CONTRACT_SITES[m.id]).map(m => ({ id: 'contract:' + m.id, mission: m, ...CONTRACT_SITES[m.id] }));
   }
   /** What the war stands at: taken of the takeable (home and far side not counted). */
   function progress(key = 'luna') {
@@ -319,7 +355,7 @@ const Moon = (() => {
   return { MOONS, TERRAIN, HAZARD_LEVELS, HAZARD_KINDS, NEUTRAL_OF, shipUnlockAct,
            get, keys, locked, sectors, territories, territoryById, sectorOfAct,
            houses, houseOfRole, houseLabel, houseColor,
-           captured, owner, active, visible, progress, he3PerCycle, harvest, pendingCaptures, markShown,
+           captured, owner, active, visible, progress, actNow, chapterMarks, CONTRACT_SITES, contractSites, he3PerCycle, harvest, pendingCaptures, markShown,
            hazards, hazardLevel, shipLock };
 })();
 

@@ -628,6 +628,69 @@ const Base = (() => {
   }
 
   /** The start-of-game gift (update181), on the live base. Returns how many went on the shelf. */
+  /* ══ THE CRATES (update352, jj 16.12 15:33: „kontenery, co mamy już w grze do lootowania, będą też jako skrzynki do
+     otwierania z nagrodami, coś w stylu World of Warships; skrzynki dostajemy za akty pojedyncze, jak i za dokończenie
+     aktów") ══════════════════════════════════════════════════════════════════════════════════════════════════════════
+     Every chapter flown home leaves a crate in the yard, under the crane — sealed in the colours of the house whose
+     ground it was; the act's last chapter leaves a big one besides. Opened at the base (the town's yard): CC, stock for
+     the shelf, now and then a gun — always one in an act's. Each chapter and act gives its crate once (`crateFrom`). */
+  const CRATE_TIERS = {
+    chapter: { label: 'CHAPTER CRATE', cc: [40, 90],   stock: 2, gun: 0.15 },
+    act:     { label: 'ACT CRATE',     cc: [200, 320], stock: 4, gun: 1 },
+  };
+  /* what can be in one: the shop's kinds (STOCK_KEY), in the units Base.store takes, and what the card says */
+  const CRATE_STOCK = [
+    { kind: 'fuel', n: 10, label: (k) => `${k * 10} L He2` },
+    { kind: 'air', n: 200, label: (k) => `${k} L of air` },
+    { kind: 'missiles', n: 3, label: (k) => `${k} missile${k === 1 ? '' : 's'}` },
+    { kind: 'food', n: 4, label: (k) => `${k} ration${k === 1 ? '' : 's'}` },
+    { kind: 'scan', n: 1, label: (k) => `${k} survey probe${k === 1 ? '' : 's'}` },
+  ];
+  function crates() { return [...(get().crates ?? [])]; }
+  /** The house a chapter's (or an act's) ground belonged to — its crate's colours. */
+  function _crateHouse(tier, from) {
+    try {
+      if (typeof Moon === 'undefined') return 'terra';
+      const s = tier === 'act' ? Moon.sectorOfAct(from) : Moon.territories().find(t => t.chapters.includes(from))?.sector;
+      return (s && Moon.houseOfRole(s.role)) || Moon.houses().enemyA || 'terra';
+    } catch (e) { return 'terra'; }
+  }
+  /** A crate into the yard for a chapter (`from` its id) or an act (`from` its number) — once each. */
+  function awardCrate(tier, from, house = null) {
+    if (!CRATE_TIERS[tier]) return null;
+    const b = get(), key = `${tier}:${from}`;
+    b.crates = b.crates ?? []; b.crateFrom = b.crateFrom ?? [];
+    if (b.crateFrom.includes(key)) return null;
+    b.crateFrom.push(key);
+    const c = { id: `crate_${b.crateFrom.length}_${String(from)}`, tier, from, house: house ?? _crateHouse(tier, from) };
+    b.crates.push(c);
+    Save.save?.();
+    return c;
+  }
+  /** Open one: what was in it, all of it put away (the shelf, the rack, the purse) — a full shelf says so. */
+  function openCrate(id) {
+    const b = get(), i = (b.crates ?? []).findIndex(c => c.id === id);
+    if (i < 0) return null;
+    const c = b.crates[i], T = CRATE_TIERS[c.tier], got = [];
+    const cc = Utils.randInt(T.cc[0], T.cc[1]);
+    earn(cc); got.push({ kind: 'cc', n: cc, label: `${cc} CC` });
+    const pool = CRATE_STOCK.slice();
+    for (let k = 0; k < T.stock && pool.length; k++) {
+      const s = pool.splice(Utils.randInt(0, pool.length - 1), 1)[0];
+      const put = store(s.kind, s.n);
+      got.push(put > 0 ? { kind: 'stock', key: s.kind, n: put, label: s.label(put) }
+                       : { kind: 'lost', key: s.kind, n: 0, label: `${s.label(s.n)} — no room on the shelf` });
+    }
+    if (Math.random() < T.gun && typeof randomWeaponDrop === 'function') {
+      const sector = (typeof Story !== 'undefined' && Story.next?.()) ? (Story.actOf?.(Story.next())?.n ?? 1) : 1;
+      const wk = randomWeaponDrop(Math.max(1, sector));
+      if (wk) { storeWeapon(wk); got.push({ kind: 'gun', key: wk, label: (typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[wk]?.name) || wk }); }
+    }
+    b.crates.splice(i, 1);
+    Save.save?.();
+    return { crate: c, tier: T, got };
+  }
+
   function giveHeliumGift() {
     const b = get(), before = Array.isArray(b.heliumGift) ? b.heliumGift.length : b.heliumGift === true ? 3 : 0;
     _heliumGift(b);
@@ -2514,6 +2577,7 @@ const Base = (() => {
     storeGrid, holdCost, pruneHold,
     sidearmsOnShelf, armCrew, disarmCrew, armCrewFrom, disarmCrewTo,          // update174, update210
     giveHeliumGift, HELIUM_GIFT,                    // update181
+    CRATE_TIERS, CRATE_STOCK, crates, awardCrate, openCrate,   // update352: the reward crates
     giveStarterCaptain,                             // update278
     corp, setCorp, chairRefusal, starterEntry,      // update327; starterEntry update329
     giftApprentice,                                 // update311

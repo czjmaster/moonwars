@@ -710,10 +710,18 @@ const Audio = (() => {
    * fires once, when the pointer moves onto something new.
    */
   let _lastHover = null;
+  /* NO PING-PONG (update351, jj: „w base home jak daję na przycisk LOADOUT, to loopuje dźwięk, jakby cały czas
+     klikał"): two places hot under one pointer — a button over a roof — asked for their cue in turn every frame,
+     A, B, A, B, and each change chirped. A cue that only goes back to the one before it within a moment is the
+     same pointer on the same spot: it changes the id and stays quiet. */
+  const HOVER_PINGPONG_MS = 400;
+  let _prevHover = null, _hoverAt = 0;
   function hoverCue(id) {
     if (id === _lastHover) return false;
-    _lastHover = id;
-    if (id !== null && id !== undefined) SFX.uiHover();
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const back = id === _prevHover && now - _hoverAt < HOVER_PINGPONG_MS;
+    _prevHover = _lastHover; _lastHover = id; _hoverAt = now;
+    if (id !== null && id !== undefined && !back) SFX.uiHover();
     return true;
   }
 

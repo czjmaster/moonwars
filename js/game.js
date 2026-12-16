@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.350';
+const GAME_VERSION = '0.352';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -5049,6 +5049,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const ch = Story.complete(storyId);
         if (ch) {
           Story.announce?.(ch.id);                       // the base shows it when it opens (update302, StoryView)
+          /* A CRATE FOR IT (update352): in the yard under the crane — and a big one for the act's last */
+          try {
+            const got = Base.awardCrate?.('chapter', ch.id), actN = Story.actOf?.(ch)?.n;
+            const big = actN && Story.actDone?.(actN) ? Base.awardCrate?.('act', actN) : null;
+            if (got || big) UI.notify(`${big ? 'Two crates' : 'A crate'} for it in the yard, under the crane — click ${big ? 'them' : 'it'} in the town to open.`, 'good');
+          } catch (e) { /* */ }
           /* the last chapter: the act pays (update309) — shown on THE END OF ACT n; every act its own pay (update313) */
           const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I' };
           const paid = Story.payAct?.(act.n);
@@ -5322,6 +5328,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
 
     CombatManager.update(dt);
+    _scuttleTick(dt);                                     // update351: her charges, set from our console
     _advanceChaseScroll(dt);
     if (typeof CrewTalk !== 'undefined') CrewTalk.update(dt, CombatManager);   // the crew talk (update173)
     /* FINISH HER! (update182). A MERCY waits a beat, so the banner is
@@ -5693,6 +5700,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         // BOARD dropped the very crew it had just sent.
         _pressConsumed = true;
         if (_wreckMode) _castOffWreck();
+        else if (_scuttleReady()) _scuttleHulk();          // update351: a searched hulk is blown, not left
         else if (_canRetreat()) {
           CombatManager.initiateRetreat(1);
           UI.notify('FTL jump initiated…', 'warn');
@@ -5702,6 +5710,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     if (Input.isPressed('KeyR')) {
       if (_wreckMode) _castOffWreck();
+      else if (_scuttleReady()) _scuttleHulk();
       else if (_canRetreat()) {
         CombatManager.initiateRetreat(1);
         UI.notify('FTL jump initiated…', 'warn');
@@ -8067,6 +8076,49 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return true;
   }
 
+  /* HER CHARGES, FROM OUR CONSOLE (update351, jj 16.12: „jak statek wroga straci całą załogę i robimy przeszukanie,
+     to załączamy sekwencję samodestrukcji u wroga i statek wybucha — trzeba dodać przycisk u nas w konsoli
+     samodestrukcji"). Her hold searched, she is not wiped off the screen any more: she drifts there, crewless, and
+     the console's last button is SELF-DESTRUCT [R]. Pressed, her own charges count down SCUTTLE_SECS and she goes —
+     the fight is won as it always was when she broke up. Nobody of ours may be on her: RECALL them first. */
+  const SCUTTLE_SECS = 6;
+  function _armScuttle() {
+    if (!_enemyShip || _enemyShip.destroyed) return;
+    _enemyShip._scuttleReady = true; _enemyShip._scuttleT = null;
+    UI.notify('Her hold is ours. SELF-DESTRUCT [R] in the console sets off her own charges.', 'info');
+  }
+  const _scuttleReady = () => !!(_enemyShip && !_enemyShip.destroyed && _enemyShip._scuttleReady);
+  function _scuttleHulk() {
+    if (!_scuttleReady() || _enemyShip._scuttleT != null) return false;
+    const over = _enemyShip.crew.filter(c => c && c.isPlayer && c.alive && !c.isPet && !c._survivor);
+    if (over.length || _boardingParty) {
+      UI.notify(_boardingParty ? 'Our people are crossing — wait for them, then SELF-DESTRUCT.'
+                               : `${over.length === 1 ? over[0].name + ' is' : over.length + ' of ours are'} still over there — RECALL first, then SELF-DESTRUCT.`, 'warn');
+      return false;
+    }
+    _enemyShip._scuttleT = SCUTTLE_SECS;
+    UI.notify(`Her self-destruct is running — ${SCUTTLE_SECS} seconds.`, 'alert');
+    Audio.sfx.reactorCritical?.();
+    return true;
+  }
+  /** The countdown, in the fight's update: a number over her each second, then she goes. */
+  function _scuttleTick(dt) {
+    const E = _enemyShip;
+    if (!E || E.destroyed || E._scuttleT == null) return;
+    const was = Math.ceil(E._scuttleT);
+    E._scuttleT -= dt;
+    const now = Math.ceil(Math.max(0, E._scuttleT));
+    if (now < was && now > 0) {
+      Particles.floatText(E.worldX + (E.width ?? 300) / 2, E.worldY + 40, `SELF-DESTRUCT ${now}`, '#ff2d44', 16);
+      Audio.sfx.reactorWarn?.();
+    }
+    if (E._scuttleT <= 0) {
+      E._scuttleT = null; E._scuttleReady = false;
+      E.hull = 0; E.destroyed = true;
+      UI.notify('She goes up in her own fire.', 'good');
+    }
+  }
+
   function _endCombatPeacefully() {
     _recoverBoarders();
     CombatManager.end();
@@ -8695,7 +8747,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const back = opts.returnTo ?? 'combat';
     _lootReturn = back;
     if (_skipEmptyLoot(wreck, 'The derelict\'s hold is empty — nothing worth taking.', () => {
-      if (back === 'combat' && _enemyShip) { _enemyShip.hull = 0; _enemyShip.destroyed = true; }
+      if (back === 'combat' && _enemyShip) _armScuttle();
       STATE = back; _saveShip();
     })) return;
     LootScreen.openLoot(wreck, _playerShip.cargo, { ..._armOpts(),
@@ -8703,13 +8755,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       subtitle: 'click a crate, click a cell · R rotates · the clock is running',
       leftLabel: 'DERELICT HOLD',
       timerLabel: 'HULL BREAKING UP',
-      doneLabel: 'CAST OFF',
+      doneLabel: back === 'combat' ? 'BACK TO THE CONSOLE' : 'CAST OFF',
       seconds, intro,
       onUnpack: _unpackCargo,
       onClose: () => {
-        if (back === 'combat' && _enemyShip) {
-          _enemyShip.hull = 0; _enemyShip.destroyed = true;
-        }
+        if (back === 'combat' && _enemyShip) _armScuttle();
         STATE = back; _beginFade();
         _saveShip();
       },
