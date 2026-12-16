@@ -792,7 +792,14 @@ const Renderer = (() => {
      crew row, its AUTO switch inside the plate, the console's pipe running on along the plate's foot. `lift` raises
      the cards above that pipe. `on` off: the cards loose on the floor as before (the old suites). */
   const CONSOLE_LOOK = { on: true, lift: 8, pad: 8, top: 10 };
+  /* THE TOP OF THE SCREEN IN THE SAME DRESS (update356, stage three of jj's GPT battle screen: „górny pasek, karta celu
+     ACT/CHAPTER, LOG w ramce”): the supplies plate in her yard's frame with a well for every group, the chapter's
+     objectives card and the log window framed the same way. `on` off: all three as before (the old suites). */
+  const HUD_LOOK = { on: true, cuts: [0, 76, 160, 226, 296, 390, 466] };
   let _weaponPlate = null;
+  let _topPlate = null;
+  /** The supplies plate at the top this frame (null in the old look). */
+  function topPlateRect() { return _topPlate; }
   /** The weapons' plate this frame (null without guns or in the old look). */
   function weaponPlateRect() { return _weaponPlate; }
   let _crewListRect = null;
@@ -2437,7 +2444,20 @@ const Renderer = (() => {
        moves — but a lit top edge, a pictogram for every number and a
        thin rule between the groups: money | fuel | ordnance | ore |
        what keeps the crew alive | where you are. */
-    {
+    _topPlate = null;
+    if (HUD_LOOK.on && typeof ShipConsole !== 'undefined') {
+      /* her yard's frame round the plate, and every group in a well of its own (update356) */
+      const Y = ShipConsole.yard(ship), cuts = HUD_LOOK.cuts;
+      ShipConsole.drawFrame(ctx, resX - 4, 4, 474, 38, Y, { label: false });
+      _topPlate = { x: resX - 4, y: 4, w: 474, h: 38, wells: [] };
+      for (let k = 0; k < cuts.length - 1; k++) {
+        const wx = resX + cuts[k] + 3, ww = cuts[k + 1] - cuts[k] - 6;
+        ctx.fillStyle = Utils.rgba(Y.well ?? '#080c14', 0.92); ctx.fillRect(wx, 11, ww, 24);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(wx, 11, ww, 1); ctx.fillRect(wx, 11, 1, 24);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(wx, 34, ww, 1); ctx.fillRect(wx + ww - 1, 11, 1, 24);
+        _topPlate.wells.push({ x: wx, y: 11, w: ww, h: 24 });
+      }
+    } else {
       const g = ctx.createLinearGradient(0, 8, 0, 38);
       g.addColorStop(0, 'rgba(26,36,62,0.95)'); g.addColorStop(1, 'rgba(10,13,26,0.95)');
       ctx.fillStyle = g;
@@ -6558,7 +6578,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect,
+    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect,
     rosterBox, scrollRoster,
     drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,

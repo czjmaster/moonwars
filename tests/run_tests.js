@@ -54052,7 +54052,7 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
     let card = null;
     const ct = captureText(ctx, () => { card = StoryView.drawObjectives(ctx, Story.chapterById('ch1'), Story.tasks(Story.chapterById('ch1'), Save.getRun()), 1280 - StoryView.OBJ.W - 16, 96); }).map(o => o.t);
     ok(card && ct.some(t => /^OBJECTIVES · ACT I · CHAPTER 1/.test(t)) && ct.some(t => /Reach KESTREL RELAY/.test(t)) && ct.includes('○'), 'over the ship: the card, the place, not yet ticked');
-    ok(/return StoryView\.drawObjectives\(ctx, ch, list, W - StoryView\.OBJ\.W - 16, 96\);/.test(read('js/game.js')), 'up on the right, under the top bar');
+    ok(/return StoryView\.drawObjectives\(ctx, ch, list, W - StoryView\.OBJ\.W - 16, 96(, yard \? \{ yard \} : \{\})?\);/.test(read('js/game.js')), 'up on the right, under the top bar');   // update356: and her yard
     ok(/Renderer\.drawHUD\(\{ playerShip: _playerShip \}\);\n    _drawObjectives\(ctx\);/.test(read('js/game.js')), 'drawn on the map screen, over the HUD');
     const done = captureText(ctx, () => StoryView.drawObjectives(ctx, Story.chapterById('ch1'), [{ text: 'x', done: true }], 0, 0)).map(o => o.t);
     ok(done.includes('✓'), 'a done one ticked');
@@ -55921,6 +55921,79 @@ section('542. update355 (jj 16.12 20:05: „zrób 1 i 2 od razu" — stage two o
     ok(Renderer.weaponPlateRect() === null && Renderer.weaponCards().every(c => c.y === H - 84 - c.row * 76), 'off: no plate, the cards where they stood');
   } finally { L.on = false; if (was) Renderer.setReactorLayout(was); }
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.355), 'version 0.355');
+})();
+
+section('543. update356 (jj 16.12 21:20 — stage three of his GPT battle screen: „górny pasek, karta celu ACT/CHAPTER, LOG w ramce"): the supplies plate, the objectives card, the log and the map\'s buttons in her yard\'s frame');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Renderer, UI, Ship, ShipConsole, StoryView, Story, Game } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  const L = Renderer.HUD_LOOK;
+  ok(/const HUD_LOOK = \{ on: true,/.test(R('js/renderer.js')), 'the new top is on in the game');
+  ok(/sandbox\.Renderer\.HUD_LOOK\.on = false/.test(R('tests/harness.js')), '…and off for the suites written before it');
+  const frames = [], texts = [], rects = [];
+  const spy = (fn) => {
+    frames.length = 0; texts.length = 0; rects.length = 0;
+    const df = ShipConsole.drawFrame, ft = ctx.fillText, fr = ctx.fillRect, sr = ctx.strokeRect;
+    ShipConsole.drawFrame = function (c2, x, y, w, h, Y, o) { frames.push({ x, y, w, h, label: (o && o.label === false) ? false : (Y && Y.label), yard: Y }); return df.apply(this, arguments); };
+    ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); };
+    ctx.fillRect = function (x, y, w, h) { rects.push({ x, y, w, h, c: ctx.fillStyle }); };
+    try { return fn(); } finally { ShipConsole.drawFrame = df; ctx.fillText = ft; ctx.fillRect = fr; }
+  };
+  L.on = true;
+  try {
+    const ship = new Ship('frigate', true, 80, 120);
+    quiet(() => { ship._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); });
+    const Y = ShipConsole.yard(ship);
+    /* ── 1. THE SUPPLIES PLATE ── */
+    spy(() => Renderer.drawHUD({ playerShip: ship }));
+    const tp = Renderer.topPlateRect();
+    ok(!!tp && frames.some(f => f.x === tp.x && f.y === tp.y && f.w === tp.w && f.h === tp.h && f.label === false && f.yard === Y),
+       'the supplies in her yard\'s frame, no tab over them');
+    ok(tp && tp.wells.length === L.cuts.length - 1 && tp.wells.every(w => w.x >= tp.x && w.x + w.w <= tp.x + tp.w), `a well for every group (${tp && tp.wells.length})`);
+    const inWell = (o) => tp.wells.some(w => o.x >= w.x && o.x < w.x + w.w && o.y > w.y && o.y <= w.y + w.h);
+    const cc = texts.find(o => / CC$/.test(o.t)), sec = texts.find(o => /^SEC /.test(o.t)), he2 = texts.find(o => /^He2 /.test(o.t));
+    ok(cc && sec && he2 && [cc, sec, he2].every(inWell), 'money, He2 and the sector each in its well');
+    /* ── 2. THE OBJECTIVES CARD ── */
+    const ch = Story.CHAPTERS?.[0] ?? Story.ALL?.[0];
+    const list = [{ text: 'Reach KESTREL RELAY', done: false }, { text: 'Come home', done: true }];
+    const got = spy(() => StoryView.drawObjectives(ctx, ch, list, 900, 96, { yard: Y }));
+    ok(got && got.framed && frames.some(f => f.label === 'OBJECTIVES' && f.x === 900 && f.y === 96), 'the objectives card in her frame, OBJECTIVES on its tab');
+    ok(texts.some(o => o.t === ch.title) && texts.some(o => /CHAPTER/.test(o.t)), 'the act and chapter over its title');
+    const boxes = rects.filter(r => r.w === 10 && r.h === 10);
+    ok(boxes.length === 2 && boxes.some(b => b.c === '#1f6a44') && boxes.some(b => b.c === '#0a0f18'), 'a box for every objective — the done one green');
+    const old = spy(() => StoryView.drawObjectives(ctx, ch, list, 900, 96, {}));
+    ok(old && !old.framed && !frames.length, 'without a yard: the card as before');
+    ok(/StoryView\.drawObjectives\(ctx, ch, list, W - StoryView\.OBJ\.W - 16, 96, yard \? \{ yard \} : \{\}\);/.test(R('js/game.js')), 'the game hands it her yard');
+    /* ── 3. THE LOG ── */
+    if (!UI.isLogOpen()) UI.toggleLog();
+    UI.notify('A line for the log', 'info');
+    spy(() => UI.draw(ctx, { logPanel: true, playerShip: ship }));
+    ok(UI.logYard() === Y && frames.some(f => f.label === 'LOG'), 'the log window in her frame, LOG on its tab');
+    const bt = UI.logButtonRect();
+    ok(frames.some(f => f.x === bt.x && f.y === bt.y && f.w === bt.w && f.label === false), 'its button a small plate of the same metal');
+    ok(texts.some(o => /A line for the log/.test(o.t) || /line for the log/.test(o.t)), 'the lines still in it');
+    UI.toggleLog();
+    spy(() => UI.draw(ctx, { logPanel: true, playerShip: ship }));
+    ok(!frames.some(f => f.label === 'LOG') && frames.some(f => f.x === bt.x && f.label === false), 'shut: only the button');
+    /* ── 4. THE MAP'S BUTTONS ── */
+    const T = Game.__test;
+    T.playerShip = ship;
+    spy(() => T._drawMapToggle(ctx));
+    const mt = T._mapToggleRect(), hb = T._holdBtnRect();
+    ok(frames.some(f => f.x === mt.x && f.y === mt.y && f.w === mt.w) && frames.some(f => f.x === hb.x && f.y === hb.y && f.w === hb.w),
+       'SHOW MAP and CARGO as plates of her metal');
+    ok(texts.some(o => /SHOW (MAP|SHIP)/.test(o.t)) && texts.some(o => /CARGO/.test(o.t)), 'their words as before');
+    /* ── 5. OFF ── */
+    L.on = false;
+    spy(() => { Renderer.drawHUD({ playerShip: ship }); T._drawMapToggle(ctx); });
+    ok(Renderer.topPlateRect() === null && !frames.some(f => f.label === false && f.y === 4), 'off: the old plate');
+    spy(() => UI.draw(ctx, { logPanel: true, playerShip: ship }));
+    ok(UI.logYard() === null, 'off: the old log');
+  } finally { L.on = false; }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.356), 'version 0.356');
 })();
 
 section('27. Engine boots and runs a frame');

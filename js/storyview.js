@@ -711,6 +711,31 @@ const StoryView = (() => {
     ctx.font = `11px ${MONO}`;
     const rows = list.map(t => ({ t, lines: wrap(ctx, t.text, w - P * 2 - 18) }));
     const h = 44 + rows.reduce((s, r) => s + r.lines.length * OBJ.LINE + 4, 0);
+    /* IN HER YARD'S FRAME (update356, stage three of jj's GPT battle screen): the console's plate, OBJECTIVES on its tab,
+       the act and chapter over the title in gold, every objective in a well with a box — ticked green when done */
+    if (o.yard && typeof ShipConsole !== 'undefined') {
+      const H2 = h + 8;
+      ShipConsole.drawFrame(ctx, x, y, w, H2, { ...o.yard, label: 'OBJECTIVES' }, { alpha: 0.95 });
+      ctx.fillStyle = 'rgba(255,210,122,0.10)'; ctx.fillRect(x + 6, y + 7, w - 12, 30);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = GOLD; ctx.font = `9px ${MONO}`; ctx.fillText(_kick(ch), x + P, y + 18);
+      ctx.fillStyle = PALE; ctx.font = `13px ${ORB}`; ctx.fillText(ch.title, x + P, y + 33);
+      let yy = y + 54;
+      rows.forEach(({ t, lines }) => {
+        const rh = lines.length * OBJ.LINE + 2;
+        ctx.fillStyle = 'rgba(4,8,14,0.55)'; ctx.fillRect(x + 6, yy - 12, w - 12, rh);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 6, yy - 12, w - 12, 1);
+        const bx = x + P, by = yy - 9;
+        ctx.fillStyle = t.done ? '#1f6a44' : '#0a0f18'; ctx.fillRect(bx, by, 10, 10);
+        ctx.strokeStyle = t.done ? '#3fd08a' : GOLD; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 9, 9);
+        if (t.done) { ctx.strokeStyle = '#c8ffe0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx + 2, by + 5); ctx.lineTo(bx + 4.5, by + 7.5); ctx.lineTo(bx + 8.5, by + 2.5); ctx.stroke(); }
+        ctx.fillStyle = t.done ? '#8a9ab0' : TEXT; ctx.font = `11px ${MONO}`;
+        lines.forEach((l, i) => ctx.fillText(l, x + P + 18, yy + i * OBJ.LINE));
+        yy += lines.length * OBJ.LINE + 4;
+      });
+      ctx.restore();
+      return { x, y, w, h: H2, framed: true };
+    }
     ctx.fillStyle = 'rgba(12,16,28,0.9)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     ctx.fillStyle = 'rgba(255,210,122,0.12)'; ctx.fillRect(x + 1, y + 1, w - 2, 34);

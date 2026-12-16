@@ -127,12 +127,27 @@ const UI = (() => {
     return need;
   }
 
+  /* THE LOG IN HER YARD'S FRAME (update356, stage three of jj's GPT battle screen: „LOG w ramce”): the window a plate
+     like the console's, LOG on its tab; the button over it a small plate of the same metal. Set by draw() from the
+     ship; null (the old look, a screen with no ship) keeps the window as it was. */
+  let _logYard = null;
   function drawLogPanel(ctx) {
     if (_logOpen) _logNeed = _measureLog(ctx, logRect(), 8, 13);
     const b = logButtonRect();
     const hover = typeof Input !== 'undefined' &&
       Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+    const Yl = _logYard;
     const tab = () => {
+      if (Yl) {
+        ShipConsole.drawFrame(ctx, b.x, b.y, b.w, b.h, { ...Yl, screws: false, rivets: null, stripe: null, hazard: false }, { label: false, alpha: hover ? 1 : 0.94 });
+        if (hover) { ctx.fillStyle = 'rgba(120,180,255,0.12)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); }
+        ctx.fillStyle = Yl.dial?.ink ?? '#8fb4dc';
+        ctx.font = '10px Share Tech Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(_logOpen ? 'LOG ▾  [L]' : (_unread ? `LOG ▴ ${Math.min(_unread, 99)} new` : 'LOG ▴  [L]'),
+                     b.x + b.w / 2, b.y + 12);
+        return;
+      }
       ctx.fillStyle = hover ? 'rgba(26,60,100,0.95)' : 'rgba(13,17,32,0.95)';
       ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 3); ctx.fill();
       ctx.strokeStyle = '#2a4a70'; ctx.lineWidth = 1;
@@ -146,10 +161,15 @@ const UI = (() => {
     if (!_logOpen) { tab(); return; }
     _logShown = true;
     const R = _logFitRect(), PAD = 8, LINE = 13;
+    if (Yl) {
+      ShipConsole.drawFrame(ctx, R.x, R.y, R.w, R.h, { ...Yl, screws: false, label: 'LOG' }, { alpha: 0.9 });
+      ctx.fillStyle = 'rgba(4,7,14,0.45)'; ctx.fillRect(R.x + 4, R.y + 6, R.w - 8, R.h - 12);   // the glass a shade darker, for the words
+    } else {
     ctx.fillStyle = 'rgba(7,9,18,0.86)';
     ctx.beginPath(); ctx.roundRect(R.x, R.y, R.w, R.h, 4); ctx.fill();
     ctx.strokeStyle = 'rgba(42,74,112,0.9)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1, 4); ctx.stroke();
+    }
     tab();
 
     ctx.font = '11px Share Tech Mono, monospace';
@@ -1700,6 +1720,7 @@ const UI = (() => {
        said to nobody. */
     _logCompact = !!state?.logCompact;
     _notifAt = state?.notifBox ?? null;
+    _logYard = (Renderer.HUD_LOOK?.on && typeof ShipConsole !== 'undefined' && state?.playerShip) ? ShipConsole.yard(state.playerShip) : null;   // update356
     if (state?.logPanel) {
       drawLogPanel(ctx);
       _notifs.length = 0;             // already in the log — not queued up for later
@@ -2187,6 +2208,7 @@ const UI = (() => {
        two bars above the skills, the last two ran out of it. */
     _skillPanel: _drawSkillPanelLeft,
     crewCardKitRect: () => _crewCardKitRect,          // update354
+    logYard: () => _logYard,                          // update356
   };
 
 })();

@@ -304,7 +304,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_travelTo', '_onWin', '_startCombat', '_spawnEnemy',
      '_maybeSOS', '_openBase', '_updateBase', '_startContract',
      '_openHold', '_openWreckLoot', '_updateLoot', '_unpackCargo', '_holdBtnRect',
-     '_mapToggleRect',
+     '_mapToggleRect', '_drawMapToggle', '_drawObjectives',
      '_openWeaponLocker', '_queueWeaponLocker', '_syncAmmo', '_addMissiles',
      '_openPackScreen', '_openCpuBoard', '_awardChip', '_bossJustBeaten',
      '_payBossChip',
@@ -398,7 +398,8 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.BaseScreen?.DEPART) sandbox.BaseScreen.DEPART.on = false;
   if (sandbox.BaseScreen?.HELM_GATE) sandbox.BaseScreen.HELM_GATE.on = false;   // nobody at the helm, no start (update208)
   if (sandbox.Renderer?.CREW_LOOK) sandbox.Renderer.CREW_LOOK.on = false;   // update354 (see below)
-  if (sandbox.Renderer?.CONSOLE_LOOK) sandbox.Renderer.CONSOLE_LOOK.on = false;   // the guns on a plate (update355): the old suites read the loose cards; its own tests switch it on   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on
+  if (sandbox.Renderer?.CONSOLE_LOOK) sandbox.Renderer.CONSOLE_LOOK.on = false;
+  if (sandbox.Renderer?.HUD_LOOK) sandbox.Renderer.HUD_LOOK.on = false;   // the top plate, the objectives and the log in her frame (update356): its own tests switch it on   // the guns on a plate (update355): the old suites read the loose cards; its own tests switch it on   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
   if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;
   if (sandbox.BaseScreen?.KIT) sandbox.BaseScreen.KIT.on = false;   // the v40 kit's windows (update335): the old suites read the windows as they were; its own tests switch it on

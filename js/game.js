@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.355';
+const GAME_VERSION = '0.356';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1747,6 +1747,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return { x: t.x + t.w + _TOP_BTN_GAP, y: t.y, w: _TOP_BTN_W, h: _TOP_BTN_H };
   }
 
+  /** A small button as a plate of her yard's metal (update356): the frame, a glow under the pointer, the words in the
+   *  button's own colour. Null when the old look is on or there is no ship — the caller draws it as before. */
+  function _hudPlateBtn(ctx, r, text, col, hot) {
+    if (!Renderer.HUD_LOOK?.on || typeof ShipConsole === 'undefined' || !_playerShip) return null;
+    const Y = ShipConsole.yard(_playerShip);
+    ShipConsole.drawFrame(ctx, r.x, r.y, r.w, r.h, { ...Y, screws: false, rivets: null, stripe: null, hazard: false }, { label: false, alpha: 0.95 });
+    if (hot) { ctx.fillStyle = Utils.rgba(col, 0.16); ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4); }
+    ctx.fillStyle = col; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText(text, r.x + r.w / 2, r.y + 13);
+    return true;
+  }
   function _drawMapToggle(ctx) {
     // Cargo hold is reachable from either map view — you pack between
     // jumps, and a full hold is a decision you want to see coming.
@@ -1754,6 +1765,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const hold = _playerShip?.cargo;
     const hot  = Utils.pointInRect(Input.mouse.x, Input.mouse.y, hb.x, hb.y, hb.w, hb.h);
     const warn = hold?.hasLiveHazard?.();
+    const used0 = hold ? `${hold.usedCells()}/${hold.capacity}` : '—';
+    if (_hudPlateBtn(ctx, hb, `${warn ? '⚠' : '▣'} CARGO ${used0}  [C]`, warn ? '#ff5566' : '#4db8ff', hot)) {
+      const b = _mapToggleRect(), hotM = Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+      _hudPlateBtn(ctx, b, _mapView === 'map' ? '⇄ SHOW SHIP  [M]' : '⇄ SHOW MAP  [M]', '#4db8ff', hotM);
+      if (_mapNudge && _mapView === 'ship') {
+        const k = 0.5 + 0.5 * Math.sin((performance.now() % 100000) * 0.006);
+        ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * k; ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, 5); ctx.stroke(); ctx.restore();
+      }
+      return;
+    }
     ctx.fillStyle = hot ? 'rgba(26,140,255,0.18)' : 'rgba(13,17,32,0.92)';
     ctx.beginPath(); ctx.roundRect(hb.x, hb.y, hb.w, hb.h, 4); ctx.fill();
     ctx.strokeStyle = warn ? '#ff5566' : '#4db8ff'; ctx.lineWidth = 1; ctx.stroke();
@@ -1854,7 +1876,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const P = SectorMap.panelOf(SectorMap.origin(W, H));
       return StoryView.drawObjectives(ctx, ch, list, P.x + P.w / 2, P.y + 30, { compact: true, w: 560 });
     }
-    return StoryView.drawObjectives(ctx, ch, list, W - StoryView.OBJ.W - 16, 96);
+    const yard = (Renderer.HUD_LOOK?.on && typeof ShipConsole !== 'undefined' && _playerShip) ? ShipConsole.yard(_playerShip) : null;   // update356
+    return StoryView.drawObjectives(ctx, ch, list, W - StoryView.OBJ.W - 16, 96, yard ? { yard } : {});
   }
 
   /* THE BRIEFING (update297): who hands the chapter over (the keeper's face from the base), what it is about,
