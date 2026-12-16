@@ -787,6 +787,14 @@ const Renderer = (() => {
      One table of numbers; `on` off: the list and the card as they were (the old suites, written before it). */
   const CREW_LOOK = { on: true, x: 10, w: 128, pad: 8, face: 32, textX: 41, mark: 12, markStep: 13, markTop: 26, hpPer: 10,
                       cardX: 146, cardW: 184 };
+  /* THE GUNS ON A PLATE OF THEIR OWN (update355, stage two of jj's GPT battle screen: „panel broni” beside the console):
+     the cards stand in her yard's frame — the console's, the list's — with WEAPONS on its tab, each card a well like a
+     crew row, its AUTO switch inside the plate, the console's pipe running on along the plate's foot. `lift` raises
+     the cards above that pipe. `on` off: the cards loose on the floor as before (the old suites). */
+  const CONSOLE_LOOK = { on: true, lift: 8, pad: 8, top: 10 };
+  let _weaponPlate = null;
+  /** The weapons' plate this frame (null without guns or in the old look). */
+  function weaponPlateRect() { return _weaponPlate; }
   let _crewListRect = null;
   /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
   function crewListRect() { return _crewListRect; }
@@ -4175,13 +4183,42 @@ const Renderer = (() => {
     const _cardW = _compact ? Math.max(96, Math.min(Math.max(140, ..._guns.map(i => _natW(ship.weapons[i]))), Math.floor((_shelf - (_perRow - 1) * 12) / _perRow))) : 0;
     const _rowStart = ix;
     _weaponCards = [];
+    /* THE PLATE FIRST (update355): where the cards will stand, worked out the way the loop below places them, and her
+       yard's frame round all of them — the pipe along its foot, a flange under every card. */
+    const CL = CONSOLE_LOOK.on && _guns.length ? CONSOLE_LOOK : null;
+    _weaponPlate = null;
+    const _plateY = CL ? (typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null) : null;
+    if (CL) {
+      const pre = [];
+      let px = ix;
+      _guns.forEach((gi, k) => {
+        if (_compact && k % _perRow === 0) px = _rowStart;
+        const w0 = _compact ? _cardW : _natW(ship.weapons[gi]);
+        pre.push({ x: px, w: w0, row: _compact ? Math.floor(k / _perRow) : 0 });
+        px += w0 + 12;
+      });
+      const rows = Math.max(...pre.map(q => q.row)) + 1;
+      const x0 = Math.min(...pre.map(q => q.x)) - CL.pad, x1 = Math.max(...pre.map(q => q.x + q.w)) + CL.pad;
+      const y0 = _H - 84 - CL.lift - (rows - 1) * 76 - CL.top, y1 = _H - 8;
+      _weaponPlate = { x: x0, y: y0, w: x1 - x0, h: y1 - y0, rows };
+      const flanges = pre.filter(q => q.row === 0).map(q => q.x + q.w / 2);
+      const lit = !(ship.reactor?.offline);
+      if (_plateY) ShipConsole.drawFrame(ctx, x0, y0, x1 - x0, y1 - y0, { ..._plateY, label: `WEAPONS ${_guns.length}` }, { pipe: true, flanges, lit });
+      else _hudPanel(ctx, x0, y0, x1 - x0, y1 - y0, '#ff7c20');
+      /* …and the console's pipe runs across the gap into it: one instrument, two plates */
+      const cR = _reactorLayout === 'S' && _sysPanelRect ? _sysPanelRect.x + _sysPanelRect.w : null;
+      if (_plateY && cR !== null && x0 > cR) {
+        ShipConsole.drawPipe(ctx, cR, y1 - 8, x0 - cR, _plateY, [], lit);
+        _weaponPlate.bridge = { x: cR, y: y1 - 8, w: x0 - cR };
+      }
+    }
     ship.weapons.forEach((w, i) => {
       if (!w) return;
       const _k = _guns.indexOf(i), _row = _compact ? Math.floor(_k / _perRow) : 0;
       if (_compact && _k % _perRow === 0) ix = _rowStart;
       const _ww0 = _compact ? _cardW : _natW(w);
       const _slim = _ww0 < 130;            // a narrow card: a smaller gun, more room for its name
-      const wy = _H - 84 - _row * 76;
+      const wy = _H - 84 - (CL ? CL.lift : 0) - _row * 76;
       const wcol = weaponStyleColor(w.defKey, w.def.type);
       // The card is as wide as its charge strip needs — a nine-second
       // gun simply gets a wider card than a six-second one.
@@ -4200,11 +4237,21 @@ const Renderer = (() => {
 
       // Weapon card
       const armed = w.armed;
+      if (CL) {                            // a well sunk in the plate, like a crew row (update355)
+        ctx.fillStyle = Utils.rgba(_plateY?.well ?? '#080c14', 0.94); ctx.fillRect(ix, wy, ww, wh);
+        if (armed) { ctx.fillStyle = 'rgba(26,255,140,0.12)'; ctx.fillRect(ix, wy, ww, wh); }
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(ix, wy, ww, 1); ctx.fillRect(ix, wy, 1, wh);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(ix, wy + wh - 1, ww, 1); ctx.fillRect(ix + ww - 1, wy, 1, wh);
+        ctx.strokeStyle = armed ? '#1aff8c' : (w.powered ? Utils.rgba(wcol, 0.75) : '#2a3442');
+        ctx.lineWidth = armed ? 2 : 1;
+        ctx.strokeRect(ix + 0.5, wy + 0.5, ww - 1, wh - 1);
+      } else {
       ctx.fillStyle = armed ? 'rgba(26,255,140,0.10)' : 'rgba(13,17,32,0.92)';
       ctx.beginPath(); ctx.roundRect(ix, wy, ww, wh, 4); ctx.fill();
       ctx.strokeStyle = armed ? '#1aff8c' : (w.powered ? wcol : '#3a4455');
       ctx.lineWidth = armed ? 2 : 1;
       ctx.stroke();
+      }
       /* THE WEAPON CARD'S FRAME (update112): the colour rail on the left
          and the dark plate under the icon — what the rack, the mounts and
          the loadout draw, so the gun reads as the same object here. */
@@ -4300,6 +4347,17 @@ const Renderer = (() => {
       // AUTO toggle button under the card
       const abW = 52, abH = 16;
       const abX = ix + ww/2 - abW/2, abY = wy + wh + 3;
+      if (CL) {                            // a switch with its lamp, in the plate (update355)
+        ctx.fillStyle = '#05080e'; ctx.fillRect(abX, abY, abW, abH);
+        ctx.strokeStyle = w.autoFire ? '#1aff8c' : (_plateY?.edge ?? '#3a4455'); ctx.lineWidth = 1;
+        ctx.strokeRect(abX + 0.5, abY + 0.5, abW - 1, abH - 1);
+        ctx.fillStyle = w.autoFire ? '#1aff8c' : '#1a2a20'; ctx.fillRect(abX + 4, abY + 5, 6, 6);
+        if (w.autoFire) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(abX + 4, abY + 5, 6, 1); }
+        ctx.fillStyle = w.autoFire ? '#1aff8c' : '#7a90a8';
+        ctx.font = '9px Share Tech Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(w.autoFire ? 'AUTO ON' : 'AUTO OFF', abX + abW/2 + 4, abY + 12);
+      } else {
       ctx.fillStyle = w.autoFire ? 'rgba(26,255,140,0.25)' : 'rgba(13,17,32,0.9)';
       ctx.beginPath(); ctx.roundRect(abX, abY, abW, abH, 3); ctx.fill();
       ctx.strokeStyle = w.autoFire ? '#1aff8c' : '#3a4455';
@@ -4308,6 +4366,7 @@ const Renderer = (() => {
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(w.autoFire ? 'AUTO ON' : 'AUTO OFF', abX + abW/2, abY + 12);
+      }
 
       _powerClickZones.push({
         x: abX, y: abY, w: abW, h: abH,
@@ -6499,7 +6558,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect,
+    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect,
     rosterBox, scrollRoster,
     drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,

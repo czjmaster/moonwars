@@ -55865,6 +55865,64 @@ section('541. update354 (jj 16.12 15:33, his GPT battle screen — stage one: �
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.354), 'version 0.354');
 })();
 
+section('542. update355 (jj 16.12 20:05: „zrób 1 i 2 od razu" — stage two of his GPT battle screen: „panel broni" beside the console): the guns on a plate in her yard\'s frame, WEAPONS on its tab, every card a well, its AUTO a switch with a lamp, the console\'s pipe running on into the plate');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Renderer, Ship, Weapon, ShipConsole } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  const L = Renderer.CONSOLE_LOOK;
+  ok(/const CONSOLE_LOOK = \{ on: true,/.test(R('js/renderer.js')), 'the plate is on in the game');
+  ok(/sandbox\.Renderer\.CONSOLE_LOOK\.on = false/.test(R('tests/harness.js')), '…and off for the suites written before it');
+  const H = Renderer.getHeight();
+  const frames = [], pipes = [], texts = [];
+  const spy = (fn) => {
+    frames.length = 0; pipes.length = 0; texts.length = 0;
+    const df = ShipConsole.drawFrame, dp = ShipConsole.drawPipe, ft = ctx.fillText;
+    ShipConsole.drawFrame = function (c2, x, y, w, h, Y, o) { frames.push({ x, y, w, h, label: Y && Y.label, pipe: !!(o && o.pipe), flanges: (o && o.flanges) || [] }); return df.apply(this, arguments); };
+    ShipConsole.drawPipe = function (c2, x, y, w) { pipes.push({ x, y, w }); return dp.apply(this, arguments); };
+    ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); };
+    try { fn(); } finally { ShipConsole.drawFrame = df; ShipConsole.drawPipe = dp; ctx.fillText = ft; }
+  };
+  const was = Renderer.reactorLayout?.();
+  Renderer.setReactorLayout('S');
+  L.on = true;
+  try {
+    const ship = new Ship('frigate', true, 80, 120);
+    quiet(() => { ship._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); });
+    ok(ship.weapons.filter(Boolean).length >= 1, 'she carries a gun');
+    spy(() => Renderer.drawHUD({ playerShip: ship }));
+    const plate = Renderer.weaponPlateRect(), cards = Renderer.weaponCards();
+    const fr = frames.find(f => /^WEAPONS /.test(f.label || ''));
+    ok(!!plate && !!fr && fr.label === `WEAPONS ${cards.length}`, `the guns stand on a plate, WEAPONS and how many on its tab (${fr && fr.label})`);
+    ok(fr && fr.pipe && fr.flanges.length === cards.filter(c => c.row === 0).length, 'the pipe along its foot, a flange under every card');
+    ok(cards.every(c => c.x >= plate.x + L.pad && c.x + c.w <= plate.x + plate.w - L.pad && c.y >= plate.y + L.top - 1 && c.y + c.h < plate.y + plate.h),
+       'every card inside the plate');
+    const zones = Renderer.getPowerClickZones(), autos = zones.filter(z => z.weaponAuto !== undefined);
+    ok(autos.length === cards.length && autos.every(a => a.y + a.h <= plate.y + plate.h - 10), 'every AUTO switch on the plate, above its pipe');
+    ok(cards.every(c => c.y === H - 84 - L.lift - c.row * 76), 'the cards lifted above the pipe');
+    ok(Math.abs((plate.y + plate.h) - (Renderer.sysPanelRect().y + Renderer.sysPanelRect().h)) <= 1, 'its foot level with the console\'s');
+    ok(!!plate.bridge && plate.bridge.x === Renderer.sysPanelRect().x + Renderer.sysPanelRect().w && plate.bridge.x + plate.bridge.w === plate.x
+       && pipes.some(p => p.x === plate.bridge.x && p.w === plate.bridge.w), 'the console\'s pipe runs across the gap into it');
+    ok(texts.some(o => o.t === 'AUTO OFF'), 'AUTO says its state');
+    /* the click zones are the cards' own, as before */
+    ok(cards.every(c => zones.some(z => z.weapon === c.i && z.x === c.x && z.y === c.y && z.w === c.w && z.h === c.h)), 'a card is still the gun\'s button');
+    /* three guns and a narrow shelf: two rows, one plate round both */
+    ship.weapons[1] = new Weapon('laser_heavy', 1); ship.weapons[2] = new Weapon('missile_basic', 2);
+    const realW = Renderer.getWidth, real = sb.UI.logRect, open = sb.UI.isLogOpen;
+    sb.UI.isLogOpen = () => true; sb.UI.logRect = () => ({ x: Renderer.sysPanelRect().x + Renderer.sysPanelRect().w + 320, y: 0, w: 10, h: 10 });
+    try { spy(() => Renderer.drawHUD({ playerShip: ship })); } finally { sb.UI.isLogOpen = open; sb.UI.logRect = real; }
+    const p2 = Renderer.weaponPlateRect(), c2 = Renderer.weaponCards();
+    ok(p2.rows === 2 && c2.some(c => c.row === 1) && c2.every(c => c.y >= p2.y + L.top - 1 && c.x + c.w <= p2.x + p2.w), `two rows of guns, one plate round both (${p2.rows})`);
+    /* off: as it was */
+    L.on = false;
+    Renderer.drawHUD({ playerShip: ship });
+    ok(Renderer.weaponPlateRect() === null && Renderer.weaponCards().every(c => c.y === H - 84 - c.row * 76), 'off: no plate, the cards where they stood');
+  } finally { L.on = false; if (was) Renderer.setReactorLayout(was); }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.355), 'version 0.355');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {
