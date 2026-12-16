@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update334",
+  "version": "update336",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -706,7 +706,18 @@
     "room_bg_supply",
     "room_bg_dispatch",
     "room_bg_wanted",
-    "room_bg_gate"
+    "room_bg_gate",
+    "town_hangar",
+    "town_armoury",
+    "town_barracks",
+    "town_mess",
+    "town_supply",
+    "town_works",
+    "town_wanted",
+    "town_gate",
+    "town_hill",
+    "bg_town",
+    "bg_hill"
   ],
   "webp": [
     "bg_combat_far",
@@ -746,6 +757,8 @@
     "room_bg_supply",
     "room_bg_dispatch",
     "room_bg_wanted",
-    "room_bg_gate"
+    "room_bg_gate",
+    "bg_town",
+    "bg_hill"
   ]
 }
