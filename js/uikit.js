@@ -104,8 +104,8 @@ const UIKit = (() => {
       g.addColorStop(0, `rgba(14,22,38,${glass})`); g.addColorStop(1, `rgba(6,10,18,${Math.min(1, glass + 0.06)})`);
       ctx.fillStyle = g;
     } else ctx.fillStyle = `rgba(8,12,22,${glass})`;
-    ctx.fillRect(x, y, w, h);
-    if (ctx.createLinearGradient && w > 200) {
+    if (glass > 0) ctx.fillRect(x, y, w, h);                 // glass 0: the frame alone, round a picture (update338)
+    if (glass > 0 && ctx.createLinearGradient && w > 200) {
       const s = ctx.createLinearGradient(x, y, x + w * 0.4, y + h * 0.6);
       s.addColorStop(0, 'rgba(160,200,255,0.05)'); s.addColorStop(1, 'rgba(160,200,255,0)');
       ctx.fillStyle = s; ctx.fillRect(x, y, w, h);

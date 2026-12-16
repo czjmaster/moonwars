@@ -44108,7 +44108,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 32e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(total < 34e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
   ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
@@ -50713,7 +50713,7 @@ section('484. update295 (jj 3.12 — „ok zaladowane co dalej", the story\'s se
     ok(day.some(r => r.c === '#d8b040') && !day.some(r => r.c === '#9cff6a'), 'amber eyes by day');
     ok(night.some(r => r.c === '#9cff6a') && night.some(r => r.c === '#9cff6a' && r.a < 1), 'green and glowing at night');
     ok(!blink.some(r => r.c === '#9cff6a' || r.c === '#d8b040'), 'and now and then she blinks');
-    ok(/_live\(ctx, hot, t, T\);\n    _drawNox\(ctx, T, n\);/.test(read('js/townview.js')), 'drawn with the town, under the labels');
+    ok(/_live\(ctx, hot, t, T\);[^\n]*\n    _drawNox\(ctx, T, n[,)]/.test(read('js/townview.js')), 'drawn with the town, under the labels');
   }
 
   /* THE CAT KNOWS */
@@ -55051,6 +55051,296 @@ section('523. update335 (jj 15.12: „to działaj” — the base windows rebuil
     ok(T2.length === crew.length, 'each pod: ON BOARD or STAYS HOME');
   } finally { BaseScreen.KIT.on = false; }
   ok(/const GAME_VERSION = '0\.3(3[5-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.335 or later');
+})();
+
+section('524. update336 (jj 15.12: v44c — the town and the hill painted, the mess redrawn, jj\'s own Moon Gate): bg_town and bg_hill, a sprite per building in its layout.json rect; the clicks, the labels and the graves on the painted places; without the art, all as before');
+(() => {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const { imageSize } = require('./pngread');
+  const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art', 'manifest.json'), 'utf8'));
+  const keys = ['hangar', 'armoury', 'barracks', 'mess', 'supply', 'works', 'wanted', 'gate', 'hill'];
+  ok(['bg_town', 'bg_hill'].every(n => man.sprites.includes(n) && man.webp.includes(n)) && keys.every(k => man.sprites.includes('town_' + k) && !man.webp.includes('town_' + k)), 'the manifest: the two backdrops as WebP, nine buildings as PNG');
+  ok(['bg_town', 'bg_hill'].every(n => { const s = imageSize(path.join(ROOT, 'art', n + '.webp')); return s && s.w === 1920 && s.h === 1080; }), 'the backdrops 1920 × 1080');
+  const sb = loadEngine();
+  const { TownView, Assets } = sb, ctx = initRenderer(sb), V = TownView.V44;
+  ok(keys.every(k => { const s = imageSize(path.join(ROOT, 'art', 'town_' + k + '.png')), r = V.rect[k]; return s && s.w <= r[2] && s.h <= r[3] && (s.w >= r[2] - 2 || s.h >= r[3] - 2); }), 'each building fitted into its rect (aspect kept)');
+  ok(fs.existsSync(path.join(ROOT, 'tools', 'v44', 'cut_v44.py')), 'cut by tools/v44/cut_v44.py');
+  /* without the art: the generated town and hill, untouched */
+  ok(!TownView.paintedTown() && !TownView.paintedHill(), 'no art in the test bench: the generated pictures');
+  const plainBody = TownView.bodyRect(TownView.BUILDINGS.find(b => b.key === 'mess'));
+  ok(plainBody.x === 384 * 2 && plainBody.w === 72 * 2, 'the mess\'s body where it always was');
+  const plainSlots = TownView.hillSlots(6);
+  /* with it */
+  const fake = (w, h) => ({ width: w, height: h });
+  const sizes = Object.fromEntries(keys.map(k => { const s = imageSize(path.join(ROOT, 'art', 'town_' + k + '.png')); return ['town_' + k, fake(s.w, s.h)]; }));
+  sizes.bg_town = fake(1920, 1080); sizes.bg_hill = fake(1920, 1080);
+  const oh = Assets.has, og = Assets.get;
+  Assets.has = (n) => n in sizes || oh(n); Assets.get = (n) => sizes[n] ?? og(n);
+  let drawn = [];
+  const di = ctx.drawImage; ctx.drawImage = function (im, x, y, w, h) { drawn.push({ im, x, y, w, h }); };
+  try {
+    const m = TownView.spriteRect('mess');
+    ok(m.x >= Math.floor(1170 * V.K) && m.x + m.w <= Math.ceil(1400 * V.K) + 1 && m.y + m.h === Math.round(723 * V.K), `the mess on screen inside its rect, on its foot (${JSON.stringify(m)})`);
+    ok(TownView.hitAt(ctx, m.x + m.w / 2, m.y + m.h - 10) === 'mess', 'a click on the painted mess opens the mess');
+    const g = TownView.spriteRect('gate');
+    ok(TownView.hitAt(ctx, g.x + g.w / 2, g.y + g.h - 8) === 'gate', 'and on jj\'s Gate, the Gate');
+    ok(TownView.hitAt(ctx, 1200, 450) === 'hill', 'the terraces at the right edge: THE HILL');
+    const lr = TownView.labelRect(ctx, 'mess');
+    ok(lr.y + lr.h <= m.y + 4 && Math.abs(lr.x + lr.w / 2 - (m.x + m.w / 2)) < 2, 'its label over its roof');
+    drawn = [];
+    const r = TownView.draw(ctx, { T: 1, mx: -1, my: -1, night: 0 });
+    ok(drawn[0]?.im === sizes.bg_town && drawn[0].w === 1280 && drawn[0].h === 720, 'the painted town first, over the whole screen');
+    ok(keys.every(k => drawn.some(d => d.im === sizes['town_' + k])), 'then all nine buildings');
+    ok(r.zones.filter(z => z.key === 'mess').length === 2 && r.zones.find(z => z.key === 'mess' && z.w === m.w), 'two zones a building: its label and its sprite');
+    drawn = [];
+    TownView.drawHill(ctx, 3, 0);
+    ok(drawn.length === 1 && drawn[0].im === sizes.bg_hill, 'the hill: the painted hill alone');
+    ok(TownView.paintedRow(0).y === 986 * V.K && TownView.paintedRow(10).y === 249 * V.K && TownView.paintedRow(0).x1 - TownView.paintedRow(0).x0 > TownView.paintedRow(10).x1 - TownView.paintedRow(10).x0, 'row 0 the lowest, widest terrace; row 10 the top');
+    const S = TownView.hillSlots(30), [s0, s1] = TownView.stairSpan(0);
+    ok(S.length === 30 && S.every(p => { const L = TownView.paintedRow(p.row); return p.x > L.x0 && p.x < L.x1 && Math.abs(p.y - (L.y - 5)) <= 1; }), 'the graves on the painted terraces, between their ends');
+    ok(S.every(p => p.x < s0 || p.x > s1), 'none on the stair');
+    ok(JSON.stringify(S.slice(0, 6)) !== JSON.stringify(plainSlots), 'not where the generated hill had them');
+  } finally { Assets.has = oh; Assets.get = og; ctx.drawImage = di; }
+  ok(/const GAME_VERSION = '0\.3(3[6-9]|[4-9]\d)';/.test(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8')), 'version 0.336 or later');
+})();
+
+section('525. update337 (jj 15.12: „zrób jak najwięcej update" — the v40 windows, one by one): SUPPLY in the kit — the shop, the shelf and her hold each a glass panel, the painted store between them; every button and every thing on the shelf where it was');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); Base.earn?.(2000); try { Base.buySupply('air', 2); Base.buySupply('missiles', 4); } catch (e) {} });
+  ok(BaseScreen.KIT_TABS.has('SUPPLY'), 'SUPPLY is a kit window');
+  BaseScreen._set({ town: false, tab: 'SUPPLY', screen: null });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; let slab = 0, last = null;
+    const rr = ctx.roundRect, f = ctx.fill, fr = ctx.fillRect;
+    ctx.roundRect = function (x, y, w, h) { last = { x, y, w, h }; return rr.apply(this, arguments); };
+    ctx.fill = function () { if (last && last.x === 16 && last.y === 62 && last.w === 1248 && /^rgba\(10,14,26,/.test(String(ctx.fillStyle))) slab++; return f.apply(this, arguments); };
+    let hall = 0; ctx.fillRect = function (x, y, w, h) { if (String(ctx.fillStyle) === 'rgba(7,9,15,0.92)') hall++; return fr.apply(this, arguments); };
+    let seen; try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { ctx.roundRect = rr; ctx.fill = f; ctx.fillRect = fr; }
+    const z = {}; ['buy', 'buyQty', 'shelfPick', 'warehouse', 'supplyCombine', 'upgradeAsk'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { slab, hall, seen, z };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(old.slab === 1 && old.hall === 1 && kit.slab === 0 && kit.hall === 0, `no slab and no dark hall over the painted store (before ${old.slab}/${old.hall}, now ${kit.slab}/${kit.hall})`);
+    ok(['THE SHOP', 'THE SHELF', 'HER HOLD'].every(s => kit.seen.some(o => o.t === s)), 'three panels: THE SHOP, THE SHELF, HER HOLD');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.buy + kit.z.buyQty > 0 && kit.z.shelfPick > 0 && kit.z.warehouse === 1, `every click still there (${JSON.stringify(kit.z)})`);
+    const R = BaseScreen.supplyRects ? BaseScreen.supplyRects() : null;
+    const cb = BaseScreen._zonesFor('supplyCombine')[0];
+    ok(!cb || !R || cb.x + cb.w <= R.holdPanel.x - 14, 'COMBINE ALIKE inside the shelf\'s panel');
+  } finally { BaseScreen.KIT.on = false; }
+  ok(/const GAME_VERSION = '0\.3(3[7-9]|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.337 or later');
+})();
+
+section('526. update338: HANGAR in the kit — the dock in the kit\'s frame (no glass over the picture), her card, the berths and the yard on glass panels, the tiles as the kit\'s cards; the clicks where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('HANGAR'), 'HANGAR is a kit window');
+  /* a frame alone: glass 0 fills nothing */
+  let fills = 0; const fr = ctx.fillRect; ctx.fillRect = function () { fills++; return fr.apply(this, arguments); };
+  try { UIKit.panel(ctx, 0, 0, 400, 300, { glass: 0 }); } finally { ctx.fillRect = fr; }
+  let fills2 = 0; ctx.fillRect = function (x, y, w, h) { if (w === 400 && h === 300) fills2++; return fr.apply(this, arguments); };
+  try { UIKit.panel(ctx, 0, 0, 400, 300, { glass: 0 }); UIKit.panel(ctx, 0, 0, 400, 300, {}); } finally { ctx.fillRect = fr; }
+  ok(fills2 === 2, `glass 0: no pane over the picture (the glassed one fills its pane and its sheen: ${fills2})`);
+  BaseScreen._set({ town: false, tab: 'HANGAR', screen: null });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel, c = UIKit.card;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ k: 'panel', x, y, w, h, glass: o?.glass }); return p.apply(this, arguments); };
+    UIKit.card = function () { calls.push({ k: 'card' }); return c.apply(this, arguments); };
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { UIKit.panel = p; UIKit.card = c; }
+    const z = {}; ['ship', 'yardView', 'interior', 'upgradeAsk', 'scrollYard', 'scrollBerth'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(old.calls.filter(c => c.k === 'panel').length === 0, 'kit off: the hangar as it was');
+    const P = kit.calls.filter(c => c.k === 'panel');
+    ok(P.some(c => c.x === 16 && c.y === 62 && c.w === 868 && c.glass === 0), 'the dock in a frame with no glass');
+    ok(P.some(c => c.x === 894 && c.w === 370) && P.some(c => c.x === 16 && c.y === 432), 'her card and the strip on panels');
+    ok(kit.calls.filter(c => c.k === 'card').length >= 3, 'the berths and the hulls for sale as cards');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.ship >= 1 && kit.z.interior === 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
+  } finally { BaseScreen.KIT.on = false; }
+  ok(/const GAME_VERSION = '0\.3(3[8-9]|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.338 or later');
+})();
+
+section('527. update339: ARMOURY in the kit — THE RACK, FROM THE RACK and MOUNTS on panels of their own, a fitted gun on a kit card; the crates, FIT, SELL and UNFIT where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); ['laser_burst', 'missile_basic'].forEach(k => Base.storeWeapon(k)); });
+  ok(BaseScreen.KIT_TABS.has('ARMOURY'), 'ARMOURY is a kit window');
+  BaseScreen._set({ town: false, tab: 'ARMOURY', screen: null });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel, c = UIKit.card;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ k: 'panel', x, y, w, h, title: o?.title }); return p.apply(this, arguments); };
+    UIKit.card = function () { calls.push({ k: 'card' }); return c.apply(this, arguments); };
+    let seen; try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { UIKit.panel = p; UIKit.card = c; }
+    const z = {}; ['crate', 'fit', 'sellGun', 'unfit'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z, seen };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(!old.calls.length, 'kit off: as it was');
+    const titles = kit.calls.filter(c => c.k === 'panel').map(c => c.title);
+    ok(titles.includes('THE RACK') && titles.includes('FROM THE RACK') && titles.some(s => /^MOUNTS — /.test(s ?? '')), `three panels (${titles.join(', ')})`);
+    ok(kit.calls.some(c => c.k === 'card'), 'the fitted gun on a kit card');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.crate >= 2 && kit.z.unfit >= 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
+    ok(!kit.seen.some(o => /^MOUNTS — /.test(o.t) && o.y === 62 + 306), 'the mounts\' title on its plate, not a line of its own');
+  } finally { BaseScreen.KIT.on = false; }
+  ok(/const GAME_VERSION = '0\.3(39|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.339 or later');
+})();
+
+section('528. update340: DISPATCH in the kit — no wall over the painted office; the board\'s title on a plate, each offer a panel with its kind on the plate, the loading bay and the sheet on glass; TAKE, DROP and the picks where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('DISPATCH'), 'DISPATCH is a kit window');
+  const open = Base.jobsOpen; Base.jobsOpen = () => true;
+  BaseScreen._set({ town: false, tab: 'DISPATCH', screen: null });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel, tp = UIKit.titlePlate;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ k: 'panel', title: o?.title }); return p.apply(this, arguments); };
+    UIKit.titlePlate = function (cx, x, y, title) { calls.push({ k: 'plate', title, y }); return tp.apply(this, arguments); };
+    let wall = 0; const fr = ctx.fillRect;
+    ctx.fillRect = function () { if (String(ctx.fillStyle) === '#0a0e16') wall++; return fr.apply(this, arguments); };
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { UIKit.panel = p; UIKit.titlePlate = tp; ctx.fillRect = fr; }
+    const z = {}; ['jobPick', 'jobTake', 'jobDrop'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z, wall };
+  };
+  try {
+    const jobs = Base.jobs?.() ?? [];
+    const old = run(false), kit = run(true);
+    ok(old.wall === 1 && kit.wall === 0, 'no office wall over the painted office');
+    const P = kit.calls.filter(c => c.k === 'panel').map(c => c.title);
+    ok(jobs.length > 0 && jobs.every(j => P.includes(j.kind === 'vip' ? 'PASSENGER' : j.kind === 'convict' ? 'PRISONERS' : 'SEALED CARGO')), `each offer on a panel, its kind on the plate (${P.join(', ')})`);
+    ok(P.includes('THE JOB') && P.some(s => /^LOADING BAY/.test(s ?? '')), 'the sheet and the loading bay on panels');
+    const board = kit.calls.find(c => c.k === 'plate' && /^DISPATCH/.test(c.title));
+    ok(board && board.y + 28 <= 62 + 40 - 12, 'the board\'s plate clear of the offers\' plates');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.jobPick === jobs.length, `the clicks where they were (${JSON.stringify(kit.z)})`);
+  } finally { BaseScreen.KIT.on = false; Base.jobsOpen = open; }
+  ok(/const GAME_VERSION = '0\.3([4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.340 or later');
+})();
+
+section('529. update341: MESS in the kit — the commanders\' office, the pen and READY FOR THE CHAIR on panels of their own, the counts on the plates; the window onto the sky over its glass; the clicks where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('MESS'), 'MESS is a kit window');
+  BaseScreen._set({ town: false, tab: 'MESS', screen: null });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ title: o?.title, count: o?.count, n: calls.length }); return p.apply(this, arguments); };
+    let seen;
+    try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { UIKit.panel = p; }
+    const z = {}; ['upgradeAsk', 'adopt', 'meiWord', 'chronicle', 'pickCommander', 'dossier'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z, seen };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(!old.calls.length && old.seen.some(o => /^THE COMMANDERS' OFFICE  \d+\/\d+$/.test(o.t)) && old.seen.some(o => /^THE PEN  \d+\/\d+$/.test(o.t)), 'kit off: the titles as they were');
+    const titles = kit.calls.map(c => c.title);
+    ok(titles.includes("THE COMMANDERS' OFFICE") && titles.includes('THE PEN') && titles.includes('READY FOR THE CHAIR'), `three panels (${titles.join(', ')})`);
+    ok(kit.calls.find(c => c.title === 'THE PEN').count === `${(Base.pets?.() ?? []).length}/${Base.petCap?.() ?? 2}`, 'the pen\'s count on its plate');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z), `the clicks where they were (${JSON.stringify(kit.z)})`);
+  } finally { BaseScreen.KIT.on = false; }
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'basescreen.js'), 'utf8');
+  ok(src.indexOf("area(R.office, \"THE COMMANDERS' OFFICE\"") < src.indexOf('_messWindow(ctx, R.window, t);'), 'the office\'s panel first, its window over the glass');
+  ok(/const GAME_VERSION = '0\.3(4[1-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.341 or later');
+})();
+
+section('530. update342: WANTED and THE GATE in the kit — no dark wall over the painted marshal\'s office, his file on a panel with its title on the plate; the Gate on one panel, MOON GATE on its plate; the posters, HUNT and the parts where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('WANTED') && BaseScreen.KIT_TABS.has('GATE'), 'WANTED and THE GATE are kit windows');
+  const run = (tab, on, acts) => {
+    BaseScreen._set({ town: false, tab, screen: null });
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ title: o?.title }); return p.apply(this, arguments); };
+    let wall = 0, seen; const fr = ctx.fillRect;
+    ctx.fillRect = function () { if (['#0d0b0a', 'rgba(4,4,12,0.72)'].includes(String(ctx.fillStyle))) wall++; return fr.apply(this, arguments); };
+    try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { UIKit.panel = p; ctx.fillRect = fr; }
+    const z = {}; acts.forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z, wall, seen };
+  };
+  try {
+    const W = ['poster', 'huntAsk', 'flyHunt', 'dropAsk'];
+    const o1 = run('WANTED', false, W), k1 = run('WANTED', true, W);
+    ok(o1.wall === 1 && k1.wall === 0, 'WANTED: no dark wall over the painting');
+    ok(k1.calls.some(c => /^(HIS FILE|THE BOARD IS EMPTY)/.test(c.title ?? '')) && !k1.seen.some(o => /^HIS FILE/.test(o.t) && o.y === 62 + 24), 'his file on a panel, its title on the plate');
+    ok(JSON.stringify(k1.z) === JSON.stringify(o1.z) && k1.z.poster + k1.z.huntAsk + k1.z.flyHunt > 0, `WANTED: the clicks where they were (${JSON.stringify(k1.z)})`);
+    const G = [];
+    const o2 = run('GATE', false, G), k2 = run('GATE', true, G);
+    ok(o2.wall === 1 && k2.wall === 0 && k2.calls.some(c => c.title === 'MOON GATE'), 'THE GATE: one panel, MOON GATE on its plate');
+    ok(!k2.seen.some(o => o.t === 'MOON GATE' && o.x === 16 + 24 && o.y === 62 + 34), 'and not written again under it');
+  } finally { BaseScreen.KIT.on = false; }
+  ok(/const GAME_VERSION = '0\.3(4[2-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.342 or later');
+})();
+
+section('531. update343: LOADOUT in the kit — the painted hangar behind it, every panel in the kit\'s frame (the title bands as they were), the tanks too, START CONTRACT the lit one; the drags and the clicks where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('LOADOUT'), 'the loadout is drawn with the kit');
+  BaseScreen._set({ town: false, tab: 'HANGAR', screen: 'loadout' });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel, bt = UIKit.button;
+    UIKit.panel = function (cx, x, y, w, h, o) { calls.push({ k: 'panel', x, y, w, h }); return p.apply(this, arguments); };
+    UIKit.button = function (cx, x, y, w, h, label, o) { calls.push({ k: 'button', label, main: !!o?.main }); return bt.apply(this, arguments); };
+    let seen; try { seen = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))); } finally { UIKit.panel = p; UIKit.button = bt; }
+    const z = {}; ['loClose', 'toDest', 'loFilter', 'loSupply'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z, seen };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(!old.calls.length, 'kit off: as it was');
+    ok(kit.calls.filter(c => c.k === 'panel').length >= 6, `the panels in the kit's frame (${kit.calls.filter(c => c.k === 'panel').length})`);
+    ok(['BASE WAREHOUSE', 'SHIP HOLD', 'MOUNTS', 'ON BOARD'].every(s => kit.seen.some(o => o.t === s)), 'the title bands as they were');
+    ok(kit.calls.some(c => c.k === 'button' && /^START CONTRACT/.test(c.label) && c.main), 'START CONTRACT the lit one');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.loClose === 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
+  } finally { BaseScreen.KIT.on = false; BaseScreen._set({ screen: null }); }
+  ok(/const GAME_VERSION = '0\.3(4[3-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.343 or later');
+})();
+
+section('532. update344: the orrery and the moon in the kit — the contracts\' panel in the kit\'s frame, the kit\'s buttons, LAUNCH (every big button) the lit one; the clicks where they were');
+(() => {
+  const sb = loadEngine();
+  const { Base, BaseScreen, UIKit } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { T._newGame?.(); Base.setCorp?.('terra'); T._openBase(); });
+  ok(BaseScreen.KIT_TABS.has('DEST'), 'the orrery and the moon are drawn with the kit');
+  BaseScreen._set({ town: false, tab: 'HANGAR', screen: 'dest' });
+  const run = (on) => {
+    BaseScreen.KIT.on = on; const calls = []; const p = UIKit.panel, bt = UIKit.button;
+    UIKit.panel = function () { calls.push({ k: 'panel' }); return p.apply(this, arguments); };
+    UIKit.button = function (cx, x, y, w, h, label, o) { calls.push({ k: 'button', label, main: !!o?.main }); return bt.apply(this, arguments); };
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { UIKit.panel = p; UIKit.button = bt; }
+    const z = {}; ['destZoom', 'launch', 'toLoadout', 'destMoon'].forEach(a => z[a] = BaseScreen._zonesFor(a).length);
+    return { calls, z };
+  };
+  try {
+    const old = run(false), kit = run(true);
+    ok(!old.calls.length, 'kit off: as it was');
+    ok(kit.calls.some(c => c.k === 'panel'), 'the contracts\' panel in the kit\'s frame');
+    const L = kit.calls.find(c => c.k === 'button' && /^(LAUNCH|LOOK CLOSER)/.test(c.label)), B = kit.calls.find(c => c.k === 'button' && c.label === 'BACK');
+    ok(L && L.main && B && !B.main, 'LAUNCH lit, BACK not');
+    ok(JSON.stringify(kit.z) === JSON.stringify(old.z), `the clicks where they were (${JSON.stringify(kit.z)})`);
+  } finally { BaseScreen.KIT.on = false; BaseScreen._set({ screen: null }); }
+  ok(/const GAME_VERSION = '0\.3(4[4-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.344 or later');
 })();
 
 section('27. Engine boots and runs a frame');
