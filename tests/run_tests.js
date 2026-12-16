@@ -52195,7 +52195,7 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
     ok(T._needCommander('RETREAT', true) === false && /_needCommander\('RETREAT', true\)/.test(G), 'RETREAT too');
     const s2 = heard(() => { ok(T._needCommander('EVASIVE PATTERN') === true, 'a special order is his: refused'); });
     ok(s2.some(m => /No commander in the chair/.test(m)), 'with the old words');
-    ok(/crewWord \? 'ORDERS · NO CAPTAIN YET — THEY WAIT FOR THE CHAIR'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · NO CAPTAIN'/.test(read('js/console.js')), 'the order panel and the MFD say the orders wait for the chair (update345)');
+    ok(/crewWord \? 'ORDERS · NO CAPTAIN YET — THE CREW ONLY RETREATS'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · NO CAPTAIN'/.test(read('js/console.js')), 'the order panel and the MFD say the orders wait for the chair — all but RETREAT (update348)');
     /* his board's things wait for him */
     ok(T._awardRecord('a test') === null && T._awardChip({ minLevel: 1, maxLevel: 2 }, 'a test') === null, 'no record and no tablet from a fight before him');
   }
@@ -54920,7 +54920,7 @@ section('521. update333 (jj 15.12 — a list after a round of play): the title r
       ok(T._orderRefused('board') && T._orderRefused('recall'), 'BOARD and RECALL: refused too since update345 (jj 16.12: „rozkazy nie powinny działać bez kapitana”)');
     } finally { sb.UI.notify = n0; }
     ok(said.length === 6 && said.every(m => /captain's order/.test(m)), 'and says why');
-    ok(!sb.Game.ordersOpen('save') && !sb.Game.ordersOpen('board') && !sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen(), 'the panel asks the same, order by order');
+    ok(!sb.Game.ordersOpen('save') && !sb.Game.ordersOpen('board') && sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen(), 'the panel asks the same, order by order (RETREAT the crew\'s since update348)');
   }
 
   /* ── 13. COCKPIT, NOT HELM ── */
@@ -55356,9 +55356,9 @@ section('533. update345 (jj 16.12: „nie, rozkazy nie powinny działać bez kap
   ok(T._chairEmpty(), 'a new game: the chair empty');
   let said = heard(() => ok(['board', 'recall', 'save', 'return', 'doorsOpen', 'doorsClose'].every(k => T._orderRefused(k)), 'every routine order refused'));
   ok(said.length === 6 && said.every(m => /is a captain's order\. The first captain comes with the end of ACT II\./.test(m)), 'each says why, and when the captain comes');
-  said = heard(() => ok(T._canRetreat() === false, 'RETREAT refused'));
-  ok(said.some(m => /RETREAT is a captain's order/.test(m)), 'RETREAT says why');
-  ok(!['board', 'recall', 'retreat', 'save'].some(k => sb.Game.ordersOpen(k)) && sb.Game.ordersOpen() === true, 'the panel: every order dark, the heading NO CAPTAIN YET');
+  said = heard(() => T._canRetreat());
+  ok(!said.some(m => /RETREAT is a captain's order/.test(m)), 'RETREAT: the crew\'s own word again (update348)');
+  ok(!['board', 'recall', 'save'].some(k => sb.Game.ordersOpen(k)) && sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen() === true, 'the panel: every order dark but RETREAT, the heading NO CAPTAIN YET');
   T.wreckMode = true;
   try {
     said = heard(() => ok(!T._orderRefused('board') && !T._orderRefused('recall') && sb.Game.ordersOpen('board') && !sb.Game.ordersOpen('save'), 'a wreck: BOARD and RECALL walk her — no fight, no order'));
@@ -55455,6 +55455,38 @@ section('535. update347 (jj 16.12: „a) miejsce na moduły lub 1 hangar — jak
   ok(Base.bayHangarOffer(i) === null && !Base.fitBayHangar(i).ok, 'once: no second');
   ok(/a second hangar across both/.test(sb.SHIP_CATALOG.enemy_tefnut.blurb), 'the yard says so');
   ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.347), 'version 0.347');
+})();
+
+section('536. update348 (jj 16.12: „zrób od 1 do 4”): RETREAT the crew\'s own word without a captain again (a fight in Acts I–II can be run from); a ship of your house has a hand to spare; Terra\'s yard dearer act by act. (Points 1 and 2 — the chair your house\'s only, a ship of your house trades — came in update327.)');
+(() => {
+  const sb = loadEngine();
+  const { Base, Save, UI, Commander, CargoGrid, CrewMember } = sb, T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  quiet(() => { T._newGame(); Base.setCorp('terra'); });
+  T.commander = null;
+  ok(T._chairEmpty() && sb.Game.ordersOpen('retreat') && !sb.Game.ordersOpen('board') && !sb.Game.ordersOpen('save'), 'the chair empty: RETREAT open, the rest dark');
+  const said = heard(() => ok(T._orderRefused('retreat') === false && T._needCommander('RETREAT', true) === false, 'RETREAT not refused'));
+  ok(!said.some(m => /captain's order/.test(m)), 'nothing said against it');
+  ok(heard(() => T._orderRefused('board')).some(m => /BOARDING is a captain's order/.test(m)), 'BOARD still waits for him');
+  /* a hand of your house */
+  quiet(() => { Base.earn(500); Base.fillShipTanks?.(0, 'he2'); Base.fillShipTanks?.(0, 'air'); });
+  const lo = quiet(() => Base.launch({ shipIndex: 0, crewIds: Base.crew().map(c => c.id), mission: 'courier', hold: new CargoGrid(12, 12) }));
+  quiet(() => T._startContract(lo)); T._storyCard = null;
+  const kin = Commander.rollEnemy(1, { race: 'terra' });
+  Save.updateRun({ scrap: 200 });
+  const ev = T._houseEvent(kin), c = ev.choices.find(x => x.result.crew);
+  ok(c && /^Sign on .+, a spare Terra hand \(60 CC\)$/.test(c.label) && c.result.scrap === -60 && c.result.bundle && c.result.crewRec instanceof CrewMember && c.result.crewRec.race === 'terra', 'a spare hand of your house, 60 CC');
+  const n0 = T.playerShip.crew.length;
+  T.event = ev; quiet(() => T._resolveEvent(ev.choices.indexOf(c)));
+  ok(T.playerShip.crew.length === n0 + 1 && T.playerShip.crew.includes(c.result.crewRec) && Save.getRun().scrap === 140, 'signed on: aboard, 60 CC paid');
+  Save.updateRun({ scrap: 30 });
+  ok(!T._houseEvent(kin).choices.some(x => x.result.crew), 'too poor: no hand offered');
+  /* Terra's yard */
+  const line = Object.entries(sb.HOUSE_YARDS.terra.line).sort((a, b) => a[1] - b[1]).map(([k]) => sb.SHIP_CATALOG[k].cost);
+  ok(line.join() === '240,300,560,640', `Terra's yard dearer act by act (${line.join(' · ')})`);
+  ok(Object.values(sb.HOUSE_YARDS).every(y => { const c2 = Object.entries(y.line).sort((a, b) => a[1] - b[1]).map(([k]) => sb.SHIP_CATALOG[k].cost); return c2.every((v, i) => !i || v > c2[i - 1]); }), 'every house\'s yard so');
+  ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.348), 'version 0.348');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.347';
+const GAME_VERSION = '0.348';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1053,7 +1053,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   /* ══ A SHIP OF YOUR HOUSE (update327): her captain is of your corporation — no fight. She comes alongside and you trade:
      cells, air, a patch, her charts. Not a poster, not the patrol, not a boss; not in a chapter whose lesson is a fight. ══ */
-  const HOUSE_TRADE = { FUEL: 3, FUEL_CC: 36, AIR: 200, AIR_CC: 15, HULL: 5, HULL_CC: 25 };
+  const HOUSE_TRADE = { FUEL: 3, FUEL_CC: 36, AIR: 200, AIR_CC: 15, HULL: 5, HULL_CC: 25, HAND_CC: 60 };
   const STORY_FIGHT_NEEDS = ['needsShieldBlock', 'needsLauncher', 'needsCloak', 'boarders', 'mercy', 'needsKarma', 'needsMet', 'needsTakenAlive',
                              'needsBroughtIn', 'needsParley', 'needsOrder', 'needsSpecialOrder', 'needsTabletUse', 'needsDeath', 'wounds', 'promise', 'needsCarrier'];
   function _houseMeets(cap, opts = {}) {
@@ -1070,6 +1070,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (cc >= T.AIR_CC)  choices.push({ label: `Buy ${T.AIR} L of air (${T.AIR_CC} CC)`, result: { scrap: -T.AIR_CC, bundle: true, housePay: { tankAir: T.AIR } } });
     if (cc >= T.HULL_CC && _playerShip && _playerShip.hull < _playerShip.hullMax) choices.push({ label: `Let her crew patch your hull (${T.HULL_CC} CC)`, result: { scrap: -T.HULL_CC, bundle: true, housePay: { hull: T.HULL } } });
     if (_sectorMap && !_sectorMap.revealed) choices.push({ label: 'Swap charts — she has flown this sector', result: { houseCharts: true } });
+    /* A HAND OF YOUR HOUSE (update348): she has one to spare — signed on at a bar's price, of your corporation */
+    const aboard = (_playerShip?.crew ?? []).filter(c => !c.isPet && !c.dead).length;
+    if (cc >= T.HAND_CC && _playerShip && aboard < 8 && typeof CrewMember !== 'undefined') {
+      const hand = new CrewMember({ isPlayer: true, race: cap.race });
+      choices.push({ label: `Sign on ${hand.name}, a spare ${D.label ?? ''} hand (${T.HAND_CC} CC)`, result: { scrap: -T.HAND_CC, bundle: true, crew: true, crewRec: hand } });
+    }
     choices.push({ label: 'Wish her a quiet lane and fly on', result: {} });
     return { id: 'house_meeting', title: `${D.label ?? 'Friendly'} Ship`, house: true,
              speaker: { rec: cap, name: cap.name, role: `${D.label ?? ''} captain · your house` },
@@ -2129,7 +2135,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      dopiero jak mamy kapitana"): with the chair empty no order goes — BOARD, RECALL and RETREAT wait for the captain too,
      and BOARDING is Act III's chapter now. Walking a dead hulk is no order in a fight: on a wreck the crew still goes
      across and comes back (`WRECK_WORD`). */
-  const CREW_WORD = [];
+  /* …BUT A RUN FOR IT STILL (update348, jj 16.12: „zrób” — pkt 3: ucieczka bez kapitana): in Acts I–II a fight that goes
+     wrong could not be left at all. The crew jumps away on its own word; every other order waits for the chair. */
+  const CREW_WORD = ['retreat'];
   const WRECK_WORD = ['board', 'recall'];
   const _crewWord = (key) => CREW_WORD.includes(key) || (_wreckMode && WRECK_WORD.includes(key));
   /** Is this order open now (`key`), or — with no key — is any? */
@@ -2251,10 +2259,6 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _canRetreat() {
-    if (_chairEmpty()) {                                       // a captain's order too (update345)
-      UI.notify(`No captain in the chair yet — RETREAT is a captain's order. The first captain comes with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}.`, 'warn');
-      return false;
-    }
     if (_needCommander('RETREAT', true)) return false;
     /* her hull is gone (update287): nothing to run from — and a jump now would leave her crates behind */
     if (CombatManager.enemyDown) { UI.notify('Their ship is gone — clear the decks, then JUMP.', 'info'); return false; }

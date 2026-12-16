@@ -71,6 +71,8 @@ const SHIP_CATALOG = {
    small hull WITHOUT its shields — the shields are Act I's lesson, the same start for all four — and the yard sells
    only your house's hulls). The hulls the other three yards built fly against you from day one; now each is somebody's
    own. `start` is the free hull a new game begins with; `line` what the yard sells, by the act that opens it. */
+/* EACH YARD DEARER ACT BY ACT (update348, jj 16.12: Terra's line was 240 · 220 · 560 · 400 — Khnum cheaper than the hauler
+   before her, Maat than the carrier): Khnum 300, Maat 640. The other three houses' lines already rose. */
 const HOUSE_YARDS = {
   terra:    { start: 'scout',         line: { hauler: 1, enemy_khnum: 2, enemy_geb: 3, customs_cruiser: 4 } },
   aquarius: { start: 'enemy_ra',      line: { thoth: 1, frigate: 2, enemy_nephthys: 3 } },
@@ -85,11 +87,11 @@ Object.assign(SHIP_CATALOG, {
   enemy_ra:        { key: 'enemy_ra',        cost: 0,   label: 'Ra',       blurb: 'Aquarius\'s small hull: seven bays with a medbay, the shield bay left empty for you to fit.' },
   enemy_frigate:   { key: 'enemy_frigate',   cost: 0,   label: 'Set',      blurb: 'Pegasus\'s small hull: six bays, quick, the shield bay left empty for you to fit.' },
   enemy_raider:    { key: 'enemy_raider',    cost: 0,   label: 'Anubis',   blurb: 'Phoenix\'s small raider: six bays, a gun forward, the shield bay left empty for you to fit.' },
-  enemy_khnum:     { key: 'enemy_khnum',     cost: 220, label: 'Khnum',    blurb: 'Terra\'s patrol hull: six bays with a shield layer, a laser, a deep hold.' },
+  enemy_khnum:     { key: 'enemy_khnum',     cost: 300, label: 'Khnum',    blurb: 'Terra\'s patrol hull: six bays with a shield layer, a laser, a deep hold.' },
   enemy_hathor:    { key: 'enemy_hathor',    cost: 230, label: 'Hathor',   blurb: 'Pegasus\'s escort: six bays with a shield layer, nimble, a laser.' },
   enemy_gunship:   { key: 'enemy_gunship',   cost: 300, label: 'Sobek',    blurb: 'Phoenix\'s gunship: seven bays, two gun bays, a shield layer.' },
   enemy_nephthys:  { key: 'enemy_nephthys',  cost: 360, label: 'Nephthys', blurb: 'Aquarius\'s cruiser: eight bays, two gun bays, a shield layer and a medbay.' },
-  customs_cruiser: { key: 'customs_cruiser', cost: 400, label: 'Maat',     blurb: 'Terra\'s customs cruiser: nine bays, a tractor beam, two gun bays, shields and a medbay, reactor 14.' },
+  customs_cruiser: { key: 'customs_cruiser', cost: 640, label: 'Maat',     blurb: 'Terra\'s customs cruiser: nine bays, a tractor beam, two gun bays, shields and a medbay, reactor 14.' },
   enemy_tefnut:    { key: 'enemy_tefnut',    cost: 480, label: 'Tefnut',   blurb: 'Pegasus\'s carrier: a fighter hangar, a shield layer, a medbay — and two free bays on her lower deck: a module in each, or a second hangar across both.' },
 });
 /** The house whose yard built her (the first that lists her), or null. */
