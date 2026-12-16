@@ -397,6 +397,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   /* …and the take-off before the map (update201) would hold their launches 5 s */
   if (sandbox.BaseScreen?.DEPART) sandbox.BaseScreen.DEPART.on = false;
   if (sandbox.BaseScreen?.HELM_GATE) sandbox.BaseScreen.HELM_GATE.on = false;   // nobody at the helm, no start (update208)
+  if (sandbox.Renderer?.CREW_LOOK) sandbox.Renderer.CREW_LOOK.on = false;   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
   if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;
   if (sandbox.BaseScreen?.KIT) sandbox.BaseScreen.KIT.on = false;   // the v40 kit's windows (update335): the old suites read the windows as they were; its own tests switch it on

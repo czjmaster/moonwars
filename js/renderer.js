@@ -779,7 +779,18 @@ const Renderer = (() => {
    top of the strip in the first place (caught by the screenshot for
    update76, not by any assertion). */
   const CREW_PANEL_X = 142;
-  function crewPanelX() { return CREW_PANEL_X; }
+  /* ══ THE CREW LIST AND HIS CARD IN THE CONSOLE'S DRESS (update354) ══
+     jj's GPT battle screen (16.12 15:33), stage one: the list is a plate of its own in her yard's frame, like the console
+     under it — every row a dark well with his face in a frame, his house's sign and name over his hit points in pips,
+     his insignia in the corner, and what he is doing in a row of icons beside the face. His card opens beside the
+     plate, level with its top: a big face, AIR and FOOD with their icons, every skill with its three squares.
+     One table of numbers; `on` off: the list and the card as they were (the old suites, written before it). */
+  const CREW_LOOK = { on: true, x: 10, w: 128, pad: 8, face: 32, textX: 41, mark: 12, markStep: 13, markTop: 26, hpPer: 10,
+                      cardX: 146, cardW: 184 };
+  let _crewListRect = null;
+  /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
+  function crewListRect() { return _crewListRect; }
+  function crewPanelX() { return CREW_LOOK.on ? CREW_LOOK.cardX : CREW_PANEL_X; }
 
   /* ONE ROW, INSIDE THE CARD (update80).
    *
@@ -977,6 +988,58 @@ const Renderer = (() => {
     return out.slice(0, MARK_MAX);
   }
   const PIP_HP = 20;          // hit points per box
+
+  /** ONE ROW OF THE LIST IN THE PLATE (update354): a well sunk into her yard's frame, his face in a frame of its own,
+   *  his house's sign and name, his insignia in the corner, his hit points in pips (one for every `hpPer`) with his
+   *  heart at their end — or the word that replaces them (DEAD, DECAYING, INJURED). The marks and the click zone are
+   *  the caller's, as before. */
+  function _crewRowKit(ctx, c, ship, cx, y, cw, ch, sel, away) {
+    const K = CREW_LOOK, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
+    const edge = Y?.edge ?? '#2a3d5c';
+    ctx.save();
+    ctx.fillStyle = sel ? 'rgba(26,140,255,0.22)' : Utils.rgba(Y?.well ?? '#080c14', 0.92);
+    ctx.fillRect(cx, y, cw, ch);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx, y, cw, 1); ctx.fillRect(cx, y, 1, ch);             // sunk: dark above
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(cx, y + ch - 1, cw, 1); ctx.fillRect(cx + cw - 1, y, 1, ch);
+    if (sel || away) {
+      ctx.strokeStyle = sel ? '#4db8ff' : '#ff7c20'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx + 0.75, y + 0.75, cw - 1.5, ch - 1.5);
+    }
+    // his face, in a frame of the yard's metal
+    const s = K.face, fx = cx + 4, fy = y + Math.round((ch - s) / 2);
+    ctx.fillStyle = '#05080e'; ctx.fillRect(fx - 2, fy - 2, s + 4, s + 4);
+    ctx.strokeStyle = sel ? '#4db8ff' : edge; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, s + 3, s + 3);
+    ctx.restore();
+    drawCrewPortrait(ctx, c, fx, fy, s, sel ? '#4db8ff' : null);
+    if (c.dead || c.decaying) { ctx.fillStyle = 'rgba(10,12,18,0.62)'; ctx.fillRect(fx, fy, s, s); }
+    // the sign of his house and his name
+    const tx = cx + K.textX, rx = cx + cw - 4;
+    const gx = drawCorpGlyph(ctx, c, tx, y + 4, 9) ? 12 : 0;
+    ctx.fillStyle = c.dead ? '#7a8298' : '#e2ecf8';
+    ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    ctx.fillText(c.name.slice(0, 7), tx + gx, y + 12);
+    // his insignia in the corner — the zone opens nothing (his rank is in his card), as before
+    if (!c.isRobot) {
+      const IH = RANK_ROW_H, iw = IH * 2, ix = rx - iw, iy = y + 4;
+      drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);
+      _rankZones.push({ x: ix - 1, y: iy - 1, w: iw + 2, h: IH + 2, tip: rankTip(c), crew: c });
+    }
+    // his hit points in pips, or the word that replaces them
+    if (c._rosterTag) {
+      ctx.fillStyle = c._rosterTag.col;
+      ctx.font = 'bold 9px Share Tech Mono, monospace';
+      ctx.fillText(c._rosterTag.t, tx, y + 23);
+    } else {
+      const f = c.hp / Math.max(1, c.maxHp);
+      drawPips(ctx, tx, y + 16, rx - 10 - tx, 7, c.hp, c.maxHp, f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44', K.hpPer);
+    }
+    if (c.isRobot && typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+      c._heart = null;
+      drawRobotCell(ctx, c, rx - 7, y + 15);
+    } else if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+      c._heart = ShipConsole.drawCrewHeart(ctx, c, rx - 3, y + 19.5);
+    }
+  }
 
   function drawPips(ctx, x, y, w, h, value, max, col, per = PIP_HP, edge = null) {
     const n = Math.max(1, Math.ceil((max || 1) / per));
@@ -2035,7 +2098,7 @@ const Renderer = (() => {
     // ════ LEFT: Crew portraits with HP bars & CONDITION tags ════
     let crewY = _reactorLayout === 'S' ? 14 : 108;   // the top-left panel moved into the systems panel (update134)
     // …and the commander's panel is there now (update138): the crew start under it
-    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8; }
+    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8 + (CREW_LOOK.on ? 7 : 0); }   // the plate's tab clear of his bar (update354)
     const roster = crewRoster(state);
     /* HOW MANY CARDS FIT ABOVE THE ORDER PANEL. The panel is anchored
        to the floor rather than trailing the list, which also stops the
@@ -2044,7 +2107,8 @@ const Renderer = (() => {
     const FLOOR    = leftColumnFloor(ship);
     const listEnd  = FLOOR - orderPanelHeight();
     const rowPitch = CREW_ROW_H + 4;
-    const fits     = Math.max(1, Math.floor((listEnd - crewY) / rowPitch));
+    const K        = CREW_LOOK.on ? CREW_LOOK : null;          // the list in her yard's frame (update354)
+    const fits     = Math.max(1, Math.floor((listEnd - crewY - (K ? K.pad : 0)) / rowPitch));
     /* THE LIST SCROLLS (update97). It used to end at whoever fitted and
        say "+2 MORE" — two men you could see were there and could not
        click. Now the wheel over the list moves a window down it; the
@@ -2061,13 +2125,25 @@ const Renderer = (() => {
     }
     _rosterSelSeen = selNow;
     _rosterScroll  = Utils.clamp(_rosterScroll, 0, maxScroll);
-    _rosterBox     = { x: 14, y: crewY, w: 100, h: win * rowPitch, max: maxScroll };
+    _rosterBox     = K ? { x: K.x, y: crewY, w: K.w, h: win * rowPitch, max: maxScroll }
+                       : { x: 14, y: crewY, w: 100, h: win * rowPitch, max: maxScroll };
     const shown    = roster.slice(_rosterScroll, _rosterScroll + win);
     const above    = _rosterScroll;
     const below    = roster.length - shown.length - above;
     const hidden   = above + below;
+    /* THE PLATE FIRST (update354): her yard's frame round the rows and the line under them, its tab saying how many
+       are aboard of how many listed — the console's frame, so the two read as one instrument. */
+    _crewListRect = null;
+    if (K && shown.length) {
+      const top = crewY - K.pad, h = K.pad + shown.length * rowPitch - 4 + (hidden > 0 ? 14 : 0) + K.pad;
+      _crewListRect = { x: K.x - 4, y: top, w: K.w + 8, h };
+      const Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
+      const aboard = roster.filter(c => !c.dead && !c._awayTeam).length;
+      if (Y) ShipConsole.drawFrame(ctx, K.x - 4, top, K.w + 8, h, { ...Y, label: `CREW ${aboard}/${roster.length}` });
+      else _hudPanel(ctx, K.x - 4, top, K.w + 8, h, '#4db8ff');
+    }
     shown.forEach((c, i) => {
-      const cx = 14, cw = 100, ch = CREW_ROW_H;   // update54: was 120
+      const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = CREW_ROW_H;   // update54: was 120; update354: the plate's row
       const away = c._awayTeam;
       // Condition tag (drawn after the row background below)
       /* ── SICK IS NOT A CONDITION THAT HIDES HIS HP (update68) ──
@@ -2088,67 +2164,70 @@ const Renderer = (() => {
       c._rosterTag = tag;
       const sel = UI.getSelectedCrew && UI.getSelectedCrew() === c;
 
-      ctx.fillStyle = sel ? 'rgba(26,140,255,0.25)' : 'rgba(13,17,32,0.85)';
-      ctx.beginPath(); ctx.roundRect(cx, crewY, cw, ch, 3); ctx.fill();
-      ctx.strokeStyle = sel ? '#4db8ff' : away ? '#ff7c20' : '#1e2d4a';
-      ctx.lineWidth = sel || away ? 1.5 : 1;
-      ctx.stroke();
+      if (K) _crewRowKit(ctx, c, ship, cx, crewY, cw, ch, sel, away);   // the yard's well, a bigger face (update354)
+      else {
+        ctx.fillStyle = sel ? 'rgba(26,140,255,0.25)' : 'rgba(13,17,32,0.85)';
+        ctx.beginPath(); ctx.roundRect(cx, crewY, cw, ch, 3); ctx.fill();
+        ctx.strokeStyle = sel ? '#4db8ff' : away ? '#ff7c20' : '#1e2d4a';
+        ctx.lineWidth = sel || away ? 1.5 : 1;
+        ctx.stroke();
 
-      /* HIS OWN FACE (update112) — the portrait every crew card draws,
-         his sprite with the corporation band under it, where a colour
-         square and a painted helmet used to stand in for him. */
-      drawCrewPortrait(ctx, c, cx + 3, crewY + 3, 20, sel ? '#4db8ff' : null);
+        /* HIS OWN FACE (update112) — the portrait every crew card draws,
+           his sprite with the corporation band under it, where a colour
+           square and a painted helmet used to stand in for him. */
+        drawCrewPortrait(ctx, c, cx + 3, crewY + 3, 20, sel ? '#4db8ff' : null);
 
-      // Name (greyed out for the dead)
-      ctx.fillStyle = c.dead ? '#7a8298' : '#c8d8f0';
-      ctx.font = '10px Share Tech Mono, monospace';
-      ctx.textAlign = 'left';
-      /* His house's sign before his name, not on his face (update133b,
-         jj: "ikonki korporacji na twarzach słabo wyglądają"). */
-      const gx = drawCorpGlyph(ctx, c, cx + 28, crewY + 4, 9) ? 12 : 0;
-      ctx.fillStyle = c.dead ? '#7a8298' : '#c8d8f0';
-      ctx.font = '10px Share Tech Mono, monospace';
-      ctx.fillText(c.name.slice(0, 7), cx + 28 + gx, crewY + 12);
-      /* The away-team chevron used to be painted over the portrait
-         here. It is a MARK — it says something is true of the man —
-         so it lives with the other marks now, in the strip beside the
-         row, and there is one place to look instead of three. */
+        // Name (greyed out for the dead)
+        ctx.fillStyle = c.dead ? '#7a8298' : '#c8d8f0';
+        ctx.font = '10px Share Tech Mono, monospace';
+        ctx.textAlign = 'left';
+        /* His house's sign before his name, not on his face (update133b,
+           jj: "ikonki korporacji na twarzach słabo wyglądają"). */
+        const gx = drawCorpGlyph(ctx, c, cx + 28, crewY + 4, 9) ? 12 : 0;
+        ctx.fillStyle = c.dead ? '#7a8298' : '#c8d8f0';
+        ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillText(c.name.slice(0, 7), cx + 28 + gx, crewY + 12);
+        /* The away-team chevron used to be painted over the portrait
+           here. It is a MARK — it says something is true of the man —
+           so it lives with the other marks now, in the strip beside the
+           row, and there is one place to look instead of three. */
 
-      // Condition tag OR the HP bar
-      if (c._rosterTag) {
-        ctx.fillStyle = c._rosterTag.col;
-        ctx.font = 'bold 9px Share Tech Mono, monospace';
-        ctx.fillText(c._rosterTag.t, cx + 28, crewY + 23);
-      } else {
-        drawPips(ctx, cx + 28, crewY + 16, cw - 34 - (typeof ShipConsole !== 'undefined' ? 9 : 0), 6, c.hp, c.maxHp,
-                 c.hp / c.maxHp > 0.5 ? '#1aff8c'
-                   : c.hp / c.maxHp > 0.25 ? '#ffd700' : '#ff2d44');
-      }
-      /* HIS HEART (update196, jj: "bicie serca, gdzieś malutka ikonka"):
-         at the end of the hit points, beating with how he is; the trace
-         beside the marks when they leave it room. */
-      if (c.isRobot && typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
-        /* A ROBOT HAS NO HEART (update291, jj 3.12: „ikonki bicia serca też nie mają — to są roboty"): its CELL
-           instead, a little battery filled with its energy, where the heart would beat. */
-        c._heart = null;
-        drawRobotCell(ctx, c, cx + cw - 12, crewY + 15);
-      } else if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
-        const room = crewMarks(c, ship).length * MARK_STEP + 6 <= cw - 28;
-        c._heart = ShipConsole.drawCrewHeart(ctx, c, cx + cw - 7, crewY + 19, undefined,
-                                             room ? { x: cx + cw - 25, y: crewY + 34, w: 20 } : null);
-      }
+        // Condition tag OR the HP bar
+        if (c._rosterTag) {
+          ctx.fillStyle = c._rosterTag.col;
+          ctx.font = 'bold 9px Share Tech Mono, monospace';
+          ctx.fillText(c._rosterTag.t, cx + 28, crewY + 23);
+        } else {
+          drawPips(ctx, cx + 28, crewY + 16, cw - 34 - (typeof ShipConsole !== 'undefined' ? 9 : 0), 6, c.hp, c.maxHp,
+                   c.hp / c.maxHp > 0.5 ? '#1aff8c'
+                     : c.hp / c.maxHp > 0.25 ? '#ffd700' : '#ff2d44');
+        }
+        /* HIS HEART (update196, jj: "bicie serca, gdzieś malutka ikonka"):
+           at the end of the hit points, beating with how he is; the trace
+           beside the marks when they leave it room. */
+        if (c.isRobot && typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+          /* A ROBOT HAS NO HEART (update291, jj 3.12: „ikonki bicia serca też nie mają — to są roboty"): its CELL
+             instead, a little battery filled with its energy, where the heart would beat. */
+          c._heart = null;
+          drawRobotCell(ctx, c, cx + cw - 12, crewY + 15);
+        } else if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
+          const room = crewMarks(c, ship).length * MARK_STEP + 6 <= cw - 28;
+          c._heart = ShipConsole.drawCrewHeart(ctx, c, cx + cw - 7, crewY + 19, undefined,
+                                               room ? { x: cx + cw - 25, y: crewY + 34, w: 20 } : null);
+        }
 
-      /* HIS RANK, IN THE ROW (update96). It is what he is worth, not
-         what is happening to him, so it stays here rather than in the
-         mark strip. It used to be one star in two colours for all
-         twenty-five ranks; it is his own insignia now, and pointing at
-         it says the rank by name and what he is a specialist in —
-         the row has no room to spell those out. */
-      if (!c.isRobot) {             // a robot has no rank to wear (update285, jj 1.12: „robot nie ma odznaczeń — usuń")
-        const IH = RANK_ROW_H, iw = IH * 2;
-        const ix = cx + cw - 3 - iw, iy = crewY + 4;
-        drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);
-        _rankZones.push({ x: ix - 1, y: iy - 1, w: iw + 2, h: IH + 2, tip: rankTip(c), crew: c });
+        /* HIS RANK, IN THE ROW (update96). It is what he is worth, not
+           what is happening to him, so it stays here rather than in the
+           mark strip. It used to be one star in two colours for all
+           twenty-five ranks; it is his own insignia now, and pointing at
+           it says the rank by name and what he is a specialist in —
+           the row has no room to spell those out. */
+        if (!c.isRobot) {             // a robot has no rank to wear (update285, jj 1.12: „robot nie ma odznaczeń — usuń")
+          const IH = RANK_ROW_H, iw = IH * 2;
+          const ix = cx + cw - 3 - iw, iy = crewY + 4;
+          drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);
+          _rankZones.push({ x: ix - 1, y: iy - 1, w: iw + 2, h: IH + 2, tip: rankTip(c), crew: c });
+        }
       }
 
       /* ── THE MARK STRIP, BESIDE THE ROW (update76) ───────────
@@ -2163,9 +2242,11 @@ const Renderer = (() => {
        * two things that get worse if ignored (a disease, and a man who
        * has stopped eating), and off everything that is merely true. */
       const marks = crewMarks(c, ship);
-      const my = crewY + MARK_TOP;
+      /* in the plate (update354): beside the face, a little smaller, so six fit where the face leaves room */
+      const MS = K ? K.mark : MARK_SIZE, MP = K ? K.markStep : MARK_STEP, mx0 = cx + (K ? K.textX : 4);
+      const my = crewY + (K ? K.markTop : MARK_TOP);
       marks.forEach((m, mi) => {
-        const mx = cx + 4 + mi * MARK_STEP;
+        const mx = mx0 + mi * MP;
         const pulse = m.pulse
           ? 0.55 + 0.45 * (0.5 + 0.5 * Math.sin((c._rosterPulse = (c._rosterPulse ?? 0) + 0.02)))
           : 1;
@@ -2177,28 +2258,28 @@ const Renderer = (() => {
            rather than one of them being reinvented as a shape. */
         if (m.icon) {
           ctx.strokeStyle = m.col;
-          drawStatIcon(ctx, m.icon, mx, my, MARK_SIZE, m.col);
+          drawStatIcon(ctx, m.icon, mx, my, MS, m.col);
         } else if (m.sysType) {
-          drawSystemIcon(ctx, m.sysType, mx + MARK_SIZE / 2, my + MARK_SIZE / 2, MARK_SIZE + 2, m.col);
+          drawSystemIcon(ctx, m.sysType, mx + MS / 2, my + MS / 2, MS + 2, m.col);
         } else {
-          ctx.font = `bold ${MARK_SIZE}px monospace`;
+          ctx.font = `bold ${MS}px monospace`;
           ctx.textAlign = 'left';
-          ctx.fillText(m.glyph, mx, my + MARK_SIZE - 2);
+          ctx.fillText(m.glyph, mx, my + MS - 2);
         }
         ctx.globalAlpha = 1;
-        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MARK_STEP, h: MARK_SIZE + 2,
+        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MP, h: MS + 2,
                               tip: m.tip });
       });
       /* HIS WEAPON, AFTER THE MARKS (update210, jj: "na liście w walce ikonka, jaką broń ma — tam,
          gdzie są ikonki, co dany załogant robi"): the sidearm in its rarity's colour; pointing says which */
       if (typeof CrewArms !== 'undefined' && CrewArms.of(c) && !c.isPet) {
-        const key = CrewArms.of(c), rar = CrewArms.rarityOf(c), wx = cx + 4 + marks.length * MARK_STEP, ww = 22;
+        const key = CrewArms.of(c), rar = CrewArms.rarityOf(c), wx = mx0 + marks.length * MP, ww = K ? 20 : 22;
         if (wx + ww <= cx + cw - 4) {
           ctx.save();
-          ctx.strokeStyle = Utils.rgba(CrewArms.RARITY[rar].col, 0.7); ctx.lineWidth = 1; ctx.strokeRect(wx + 0.5, my - 0.5, ww - 1, MARK_SIZE + 1);
-          try { CrewArms.icon(ctx, key, wx + ww / 2, my + MARK_SIZE / 2, CrewArms.iconScale(key, ww - 4, MARK_SIZE - 2), { w: ww - 4, h: MARK_SIZE - 2 }, rar); } catch (e) { /* a picture */ }
+          ctx.strokeStyle = Utils.rgba(CrewArms.RARITY[rar].col, 0.7); ctx.lineWidth = 1; ctx.strokeRect(wx + 0.5, my - 0.5, ww - 1, MS + 1);
+          try { CrewArms.icon(ctx, key, wx + ww / 2, my + MS / 2, CrewArms.iconScale(key, ww - 4, MS - 2), { w: ww - 4, h: MS - 2 }, rar); } catch (e) { /* a picture */ }
           ctx.restore();
-          _crewMarkZones.push({ x: wx, y: my - 1, w: ww, h: MARK_SIZE + 2, tip: CrewArms.labelOf(key, rar), arm: key });
+          _crewMarkZones.push({ x: wx, y: my - 1, w: ww, h: MS + 2, tip: CrewArms.labelOf(key, rar), arm: key });
         }
       }
 
@@ -2233,9 +2314,10 @@ const Renderer = (() => {
       ctx.fillStyle = '#7a8298';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`▲${above} ▼${below} · WHEEL`, 14, crewY + 9);
+      ctx.fillText(`▲${above} ▼${below} · WHEEL`, K ? K.x + 4 : 14, crewY + 9);
       crewY += 14;
     }
+    if (_crewListRect) crewY = _crewListRect.y + _crewListRect.h + 2;   // below the plate's foot (update354)
     /* NO `Math.min(crewY + 2, listEnd)` HERE, and that is deliberate.
        The first version clamped the panel as a belt to the braces
        above — and the breaking run could not break it, because the
@@ -6417,7 +6499,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar,
+    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect,
     rosterBox, scrollRoster,
     drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,

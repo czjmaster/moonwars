@@ -2640,8 +2640,9 @@ const BREAKS = [
        icon. So the countdown is put back at the one place the strip
        still touches every mark. What it guards is unchanged: the
        player is never told how long the virus has left. */
-    from: "        ctx.globalAlpha = 1;\n        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MARK_STEP, h: MARK_SIZE + 2,",
-    to:   "        ctx.globalAlpha = 1;\n        if (m.key === 'virus') { ctx.font = '8px monospace'; ctx.textAlign = 'left';\n          const t = Math.max(0, Math.ceil(c.virusT ?? 0));\n          ctx.fillText(`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`, mx, my + 22); }\n        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MARK_STEP, h: MARK_SIZE + 2,",
+    /* update354: the mark's size and step are MS and MP now (either look) */
+    from: "        ctx.globalAlpha = 1;\n        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MP, h: MS + 2,",
+    to:   "        ctx.globalAlpha = 1;\n        if (m.key === 'virus') { ctx.font = '8px monospace'; ctx.textAlign = 'left';\n          const t = Math.max(0, Math.ceil(c.virusT ?? 0));\n          ctx.fillText(`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`, mx, my + 22); }\n        _crewMarkZones.push({ x: mx - 1, y: my - 1, w: MP, h: MS + 2,",
   },
   {
     name: '#74 the salvage clock goes back to the minute it was',
@@ -2831,8 +2832,8 @@ const BREAKS = [
        the fix. What the update76 screenshot actually caught was the
        detail panel being drawn over the strip, so that is what this
        puts back: marks that run past `CREW_PANEL_X`. */
-    from: "        const mx = cx + 4 + mi * MARK_STEP;",
-    to:   "        const mx = cx + cw + 30 + mi * MARK_STEP;",
+    from: "        const mx = mx0 + mi * MP;",                 // update354: mx0 is cx + 4 in the old look
+    to:   "        const mx = cx + cw + 30 + mi * MP;",
   },
   {
     name: '#76 a mark cannot say what it is',
@@ -3292,14 +3293,14 @@ const BREAKS = [
   {
     name: '#80 the strip goes back to a 2 x 2 in the gutter',
     file: F('renderer.js'),
-    from: "        const mx = cx + 4 + mi * MARK_STEP;",
-    to:   "        const mx = cx + cw + 4 + (mi % 2) * MARK_STEP;",
+    from: "        const mx = mx0 + mi * MP;",                 // update354
+    to:   "        const mx = cx + cw + 4 + (mi % 2) * MP;",
   },
   {
     name: '#80 the card stops making room for the strip',
     file: F('renderer.js'),
-    from: "      const cx = 14, cw = 100, ch = CREW_ROW_H;   // update54: was 120",
-    to:   "      const cx = 14, cw = 100, ch = 26;   // update54: was 120",
+    from: "      const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = CREW_ROW_H;",   // update354
+    to:   "      const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = 26;",
   },
   {
     name: '#80 the marks go back to being small',
@@ -3442,7 +3443,7 @@ const BREAKS = [
     name: '#82 the men who did not fit are dropped without a word',
     file: F('renderer.js'),
     // Re-anchored in update97 (above and below the window).
-    from: "      ctx.fillText(`▲${above} ▼${below} · WHEEL`, 14, crewY + 9);",
+    from: "      ctx.fillText(`▲${above} ▼${below} · WHEEL`, K ? K.x + 4 : 14, crewY + 9);",   // update354
     to:   "      ;",
   },
   {
@@ -6440,8 +6441,8 @@ const BREAKS = [
   {
     name: "#96 the fight roster loses its insignia",
     file: F("renderer.js"),
-    from: "        drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);\n        _rankZones.push(",
-    to:   "        _rankZones.push(",
+    from: "          drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);\n          _rankZones.push(",   // update354: the old look, inside its else
+    to:   "          _rankZones.push(",
   },
   {
     name: "#96 the rank tip filed with the condition marks",
@@ -10708,7 +10709,7 @@ const BREAKS = [
   {
     name: "#138 the crew drawn under the panel",
     file: F('renderer.js'),
-    from: "    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8; }",
+    from: "    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8 + (CREW_LOOK.on ? 7 : 0); }",   // update354
     to:   "    void 0;",
   },
   {
@@ -20849,7 +20850,7 @@ const BREAKS = [
   { name: "#350 the rows not evened out", file: F('renderer.js'),
     from: "    const rows = Math.ceil(n / fit), per = Math.ceil(n / rows);", to: "    const rows = Math.ceil(n / fit), per = fit;" },
   { name: "#350 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.349';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.349';" },
   /* ── update351 ── */
   { name: "#351 the hover cue ping-pongs again", file: F('audio.js'),
     from: "    if (id !== null && id !== undefined && !back) SFX.uiHover();", to: "    if (id !== null && id !== undefined) SFX.uiHover();" },
@@ -20890,9 +20891,44 @@ const BREAKS = [
   { name: "#351 a locked contract picked from the map", file: F('basescreen.js'),
     from: "        if (shut) { _say(`${m.label}: ${shut}`, false); break; }", to: "" },
   { name: "#351 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.350';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.350';" },
   { name: "#352 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.351';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.351';" },
+  /* ── update354: the crew list and his card in the console's dress (jj's GPT battle screen, stage one) ── */
+  { name: "#354 the old list again", file: F('renderer.js'),
+    from: "  const CREW_LOOK = { on: true,", to: "  const CREW_LOOK = { on: false," },
+  { name: "#354 no plate under the list", file: F('renderer.js'),
+    from: "      if (Y) ShipConsole.drawFrame(ctx, K.x - 4, top, K.w + 8, h, { ...Y, label: `CREW ${aboard}/${roster.length}` });", to: "      if (Y) void 0;" },
+  { name: "#354 the tab counts the dead", file: F('renderer.js'),
+    from: "      const aboard = roster.filter(c => !c.dead && !c._awayTeam).length;", to: "      const aboard = roster.length;" },
+  { name: "#354 the line under the list off the plate", file: F('renderer.js'),
+    from: "shown.length * rowPitch - 4 + (hidden > 0 ? 14 : 0) + K.pad;", to: "shown.length * rowPitch - 4 + K.pad;" },
+  { name: "#354 the rows in the old column", file: F('renderer.js'),
+    from: "const cx = K ? K.x : 14, cw = K ? K.w : 100,", to: "const cx = 14, cw = 100," },
+  { name: "#354 the small face again", file: F('renderer.js'),
+    from: "    const s = K.face, fx = cx + 4, fy = y + Math.round((ch - s) / 2);", to: "    const s = 20, fx = cx + 4, fy = y + Math.round((ch - s) / 2);" },
+  { name: "#354 the dead man's face bright", file: F('renderer.js'),
+    from: "    if (c.dead || c.decaying) { ctx.fillStyle = 'rgba(10,12,18,0.62)'; ctx.fillRect(fx, fy, s, s); }\n", to: "" },
+  { name: "#354 a box for every 20 HP", file: F('renderer.js'),
+    from: "f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44', K.hpPer);", to: "f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44', PIP_HP);" },
+  { name: "#354 the marks over his face", file: F('renderer.js'),
+    from: "mx0 = cx + (K ? K.textX : 4);", to: "mx0 = cx + 4;" },
+  { name: "#354 the tab under the commander's bar", file: F('renderer.js'),
+    from: "crewY = cb.y + cb.h + 8 + (CREW_LOOK.on ? 7 : 0); }", to: "crewY = cb.y + cb.h + 8 + 0; }" },
+  { name: "#354 the card in the old dress", file: F('ui.js'),
+    from: "    if (Renderer.CREW_LOOK?.on) return _drawCrewCardKit(ctx, crew, ship);   // in the console's dress (update354)\n", to: "" },
+  { name: "#354 the card at the old height", file: F('ui.js'),
+    from: "    const PY = Renderer.crewListRect?.()?.y ?? 108;", to: "    const PY = 108;" },
+  { name: "#354 the card without its frame", file: F('ui.js'),
+    from: "    if (Y) ShipConsole.drawFrame(ctx, PX, PY, PW, PH, { ...Y, label: 'CREW FILE' }, { alpha: 0.97 });", to: "    if (Y) void 0;" },
+  { name: "#354 no icons by AIR and FOOD", file: F('ui.js'),
+    from: "    const icon = (k, col) => (typeof UIKit !== 'undefined') ? UIKit.icon(ctx, k, PX + 13, sy + 5, 12, col) : null;", to: "    const icon = () => null;" },
+  { name: "#354 only the lit squares drawn", file: F('ui.js'),
+    from: "        for (let l = 0; l < n; l++) {\n          const x = qx + l * (SQ.w + SQ.gap);", to: "        for (let l = 0; l < lv; l++) {\n          const x = qx + l * (SQ.w + SQ.gap);" },
+  { name: "#354 a robot breathes", file: F('ui.js'),
+    from: "    if (crew.isRobot && typeof Robots !== 'undefined') {\n      const e = Robots.energyFrac(crew), col", to: "    if (false) {\n      const e = Robots.energyFrac(crew), col" },
+  { name: "#354 the version not bumped", file: F('game.js'),
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.353';" },
   /* ── update353 ── */
   { name: "#353 the drawn stones again", file: F('basescreen.js'),
     from: "    if (_drawGraveArt(ctx, x, y, hot, g)) return;            // update353", to: "" },
@@ -20909,7 +20945,7 @@ const BREAKS = [
   { name: "#353 the marshal back on the apron", file: F('townview.js'),
     from: "      { art: 'wanted',          x: 1452, y: 356, w: 132, h: 104, key: 'wanted' },", to: "      { art: 'wanted',          x: 1417, y: 846, w: 132, h: 104, key: 'wanted' }," },
   { name: "#353 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.352';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.352';" },
   /* ── update352: the reward crates ── */
   { name: "#352 no crate for a chapter", file: F('game.js'),
     from: "            const got = Base.awardCrate?.('chapter', ch.id), actN = Story.actOf?.(ch)?.n;", to: "            const got = null, actN = Story.actOf?.(ch)?.n;" },
@@ -20945,7 +20981,7 @@ const BREAKS = [
   { name: "#349 the terraces counted from the top", file: F('townview.js'),
     from: "    const R = HILL55[Math.max(0, Math.min(HILL55.length - 1, row))], K = V55.K;", to: "    const R = HILL55[HILL55.length - 1 - Math.max(0, Math.min(HILL55.length - 1, row))], K = V55.K;" },
   { name: "#349 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.348';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.348';" },
   /* ── update348: a run for it without a captain; a hand of your house; Terra's yard dearer act by act ── */
   { name: "#348 no run for it without a captain", file: F('game.js'),
     from: "  const CREW_WORD = ['retreat'];", to: "  const CREW_WORD = [];" },
@@ -20956,7 +20992,7 @@ const BREAKS = [
   { name: "#348 Maat cheaper than the carrier", file: F('base.js'),
     from: "customs_cruiser: { key: 'customs_cruiser', cost: 640,", to: "customs_cruiser: { key: 'customs_cruiser', cost: 400," },
   { name: "#348 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.347';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.347';" },
   /* ── update347: a hangar across a carrier's two free bays ── */
   { name: "#347 the two bays never made one", file: F('ship.js'),
     from: "      keep.type = m.type; keep.art = m.type; keep.w = R.x + R.w - L.x;", to: "      keep.type = m.type; keep.art = m.type;" },
@@ -20971,12 +21007,12 @@ const BREAKS = [
   { name: "#347 fitted without asking", file: F('basescreen.js'),
     from: "        if (o?.ok) _confirm = { act: 'doBayHangar', arg,", to: "        if (o?.ok) void { act: 'doBayHangar', arg," },
   { name: "#347 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.346';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.346';" },
   /* ── update346: the v41 UI parts ── */
   { name: "#346 the button states cut from the wrong place", file: path.join(ROOT, 'js', 'uikit.js'),
     from: "slots: { normal: [16, 40], hover: [528, 40], pressed: [16, 296], disabled: [528, 296] }", to: "slots: { normal: [0, 0], hover: [512, 0], pressed: [0, 256], disabled: [512, 256] }" },
   { name: "#346 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.345';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.345';" },
   /* ── update345: no orders without a captain; BOARDING in Act III ── */
   { name: "#345 the crew boards, recalls and runs on its own word again", file: F('game.js'),
     from: "  const CREW_WORD = ['retreat'];", to: "  const CREW_WORD = ['board', 'recall', 'retreat'];" },
@@ -20989,14 +21025,14 @@ const BREAKS = [
   { name: "#345 BOARDING not on the moon", file: F('moon.js'),
     from: "chapters: ['a3c1', 'ch5'] },", to: "chapters: ['a3c1'] }," },
   { name: "#345 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.344';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.344';" },
   /* ── update344: the orrery and the moon in the kit ── */
   { name: "#344 the orrery not in the kit", file: F('basescreen.js'),
     from: "    'DEST',                             // update344 — the orrery and the moon: the kit's panel and buttons\n", to: "" },
   { name: "#344 the big buttons not lit", file: F('basescreen.js'),
     from: "      const main = opts.main ?? (!!m && +m[1] >= 16);", to: "      const main = opts.main ?? false;" },
   { name: "#344 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.343';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.343';" },
   /* ── update343: LOADOUT in the kit ── */
   { name: "#343 the loadout not in the kit", file: F('basescreen.js'),
     from: "    'LOADOUT',                          // update343 — the screen, not a tab\n", to: "" },
@@ -21005,7 +21041,7 @@ const BREAKS = [
   { name: "#343 START CONTRACT not lit", file: F('basescreen.js'),
     from: "sub: 'choose a moon and a contract  [ENTER]', main: true });", to: "sub: 'choose a moon and a contract  [ENTER]' });" },
   { name: "#343 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.342';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.342';" },
   /* ── update342: WANTED and THE GATE in the kit ── */
   { name: "#342 WANTED not a kit window", file: F('basescreen.js'),
     from: "    'WANTED',                           // update342\n", to: "" },
@@ -21018,7 +21054,7 @@ const BREAKS = [
   { name: "#342 MOON GATE written twice", file: F('basescreen.js'),
     from: "    else {\n      ctx.fillStyle = 'rgba(4,4,12,0.72)'; ctx.fillRect(A.x, A.y, A.w, A.h);", to: "    {\n      ctx.fillStyle = 'rgba(4,4,12,0.72)'; ctx.fillRect(A.x, A.y, A.w, A.h);" },
   { name: "#342 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.341';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.341';" },
   /* ── update341: MESS in the kit ── */
   { name: "#341 MESS not a kit window", file: F('basescreen.js'),
     from: "    'MESS',                             // update341\n", to: "" },
@@ -21027,7 +21063,7 @@ const BREAKS = [
   { name: "#341 no count on the pen's plate", file: F('basescreen.js'),
     from: "    area(R.pen, 'THE PEN', `${pets.length}/${pens}`, 'paw');", to: "    area(R.pen, 'THE PEN', '', 'paw');" },
   { name: "#341 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.340';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.340';" },
   /* ── update340: DISPATCH in the kit ── */
   { name: "#340 DISPATCH not a kit window", file: F('basescreen.js'),
     from: "    'DISPATCH',                         // update340\n", to: "" },
@@ -21036,7 +21072,7 @@ const BREAKS = [
   { name: "#340 the office wall over the painting", file: F('basescreen.js'),
     from: "    else {\n      F(A.x, A.y, A.w, A.h, '#0a0e16');", to: "    {\n      F(A.x, A.y, A.w, A.h, '#0a0e16');" },
   { name: "#340 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.339';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.339';" },
   /* ── update339: ARMOURY in the kit ── */
   { name: "#339 ARMOURY not a kit window", file: F('basescreen.js'),
     from: "    'ARMOURY',                          // update339\n", to: "" },
@@ -21045,7 +21081,7 @@ const BREAKS = [
   { name: "#339 the fitted gun not on a kit card", file: F('basescreen.js'),
     from: "        if (kit) UIKit.card(ctx, m.x, m.y, m.w, m.h, { accent: acc });", to: "        if (false) {}" },
   { name: "#339 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.338';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.338';" },
   /* ── update338: HANGAR in the kit ── */
   { name: "#338 HANGAR not a kit window", file: F('basescreen.js'),
     from: "    'HANGAR',                           // update338\n", to: "" },
@@ -21056,7 +21092,7 @@ const BREAKS = [
   { name: "#338 the berths not on the kit's cards", file: F('basescreen.js'),
     from: "    const tileBox = (r, sel, line) => kit ? UIKit.card(", to: "    const tileBox = (r, sel, line) => false ? UIKit.card(" },
   { name: "#338 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.337';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.337';" },
   /* ── update337: SUPPLY in the kit ── */
   { name: "#337 SUPPLY not a kit window", file: F('basescreen.js'),
     from: "    'SUPPLY',                           // update337\n", to: "" },
@@ -21067,7 +21103,7 @@ const BREAKS = [
   { name: "#337 COMBINE ALIKE out of its panel", file: F('basescreen.js'),
     from: "      _btn(ctx, kit ? A.x + SH - B.w - 34 : B.x,", to: "      _btn(ctx, kit ? A.x + SH - B.w + 30 : B.x," },
   { name: "#337 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.336';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.336';" },
   /* ── update336: the v44 town and hill, jj's Gate ── */
   { name: "#336 the painted town never drawn", file: F('townview.js'),
     from: "    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T);", to: "    if (false) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T);" },
@@ -21089,9 +21125,9 @@ const BREAKS = [
   { name: "#335 the kit not loaded by the page", file: path.join(ROOT, 'index.html'),
     from: '<script src="js/uikit.js"></script>', to: '' },
   { name: "#335 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.334';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.334';" },
   { name: "#336 the version not bumped", file: F('game.js'),
-    from: "const GAME_VERSION = '0.353';", to: "const GAME_VERSION = '0.335';" },
+    from: "const GAME_VERSION = '0.354';", to: "const GAME_VERSION = '0.335';" },
   /* ── update334: the v39 base windows ── */
   { name: "#334 the name and its line on the plate's bottom bar", file: F('basescreen.js'),
     from: "const HP = hd ? { x: 34, name: 18, ny: 25, line: [9, 8, 7], ly: 36, room: 262 }", to: "const HP = hd ? { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 }" },

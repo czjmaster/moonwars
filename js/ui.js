@@ -1714,7 +1714,7 @@ const UI = (() => {
     // list row) — a selected crew no longer permanently covers the ship.
     const hovered = _hoveredCrew(state.playerShip);
     if (state.playerShip && hovered) {
-      _drawCrewFile(ctx, hovered, _drawSkillPanelLeft(ctx, hovered));
+      _drawCrewFile(ctx, hovered, _drawSkillPanelLeft(ctx, hovered, state.playerShip));
     } else if (state?.moduleTips && state.playerShip && _weaponUnderMouse(state.playerShip)) {
       _drawWeaponTip(ctx, state.playerShip);                         // the gun card under the pointer (update277)
     } else if (state?.moduleTips && state.playerShip) {
@@ -1818,8 +1818,134 @@ const UI = (() => {
     RichText.drawTip(ctx, weaponTipSpec(w.def ?? WEAPON_DEFS[w.defKey], w), Input.mouse.x, Input.mouse.y);
   }
 
+  /** HIS CARD IN THE CONSOLE'S DRESS (update354, jj's GPT battle screen, stage one). Beside the list's plate, level
+   *  with its top, in her yard's frame: his face big, his house, his rank; HP in pips; AIR and FOOD (a robot: ENERGY)
+   *  each with its icon; SKILLS, every one with its icon, its name and its three squares, the next one filling as a
+   *  thin line under them; his weapon at the foot. Returns where the file goes under it, as the old card does. */
+  function _drawCrewCardKit(ctx, crew, ship) {
+    const L = Renderer.CREW_LOOK, PX = Renderer.crewPanelX(), PW = L.cardW;
+    const PY = Renderer.crewListRect?.()?.y ?? 108;
+    const Y = (typeof ShipConsole !== 'undefined' && ship) ? ShipConsole.yard(ship) : null;
+    const skills = Object.entries(crew.skills ?? {}).filter(([k]) => SKILL_DEFS[k]);
+    const ranked = !crew.isPet && !crew.isRobot;
+    const lvl = (typeof rankLevelOf !== 'undefined') ? rankLevelOf(crew) : 0;
+    const arm = (typeof CrewArms !== 'undefined') ? CrewArms.def(crew.sidearm) : null;
+    const ARM_H = arm && !crew.isPet ? 24 : 0;
+    const hasAir = crew.isRobot || (typeof SUIT_AIR !== 'undefined' && crew.airMax && crew.airMax() > 0);
+    const hasFood = typeof HUNGER !== 'undefined' && !crew.isRobot;
+    const nBars = (hasAir ? 1 : 0) + (hasFood ? 1 : 0);
+    const HEAD = 52, ROW = 20, SKH = 16, SKR = 17;
+    const PH = 10 + HEAD + ROW + nBars * ROW + 4 + (skills.length ? SKH + skills.length * SKR : 0) + ARM_H + 8;
+    const F = (sz, b = false) => `${b ? 'bold ' : ''}${sz}px Share Tech Mono, monospace`;
+    const txt = (t, x, y, col, sz = 10, al = 'left', b = false) => { ctx.font = F(sz, b); ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(t, x, y); ctx.textAlign = 'left'; };
+    ctx.save();
+    if (Y) ShipConsole.drawFrame(ctx, PX, PY, PW, PH, { ...Y, label: 'CREW FILE' }, { alpha: 0.97 });
+    else { ctx.fillStyle = 'rgba(13,17,32,0.96)'; ctx.fillRect(PX, PY, PW, PH); ctx.strokeStyle = '#1a8cff'; ctx.strokeRect(PX + 0.5, PY + 0.5, PW - 1, PH - 1); }
+    const edge = Y?.edge ?? '#2a3d5c';
+
+    // ── his face, his name, his house, his rank ──
+    const fs = 44, fx = PX + 8, fy = PY + 10;
+    ctx.fillStyle = '#05080e'; ctx.fillRect(fx - 2, fy - 2, fs + 4, fs + 4);
+    ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, fs + 3, fs + 3);
+    Renderer.drawCrewPortrait?.(ctx, crew, fx, fy, fs);
+    const tx = fx + fs + 8;
+    const gx = Renderer.drawCorpGlyph?.(ctx, crew, tx, PY + 11, 10) ? 13 : 0;
+    txt(String(crew.name ?? '').slice(0, 13), tx + gx, PY + 20, crew.dead ? '#7a8298' : '#f2f6fa', 12, 'left', true);
+    txt(crew.corpLabel || '', tx, PY + 32, crewColor(crew), 9);
+    if (ranked) {
+      Renderer.drawRankInsignia(ctx, lvl, tx, PY + 37, 9);
+      Renderer.drawSpecialties(ctx, crew, tx + 22, PY + 37, 9, 3);
+      txt(`${(typeof rankName !== 'undefined') ? rankName(lvl) : ''} (${lvl})`, tx, PY + 57, '#c8d0dc', 9);
+    } else if (crew.isRobot) txt('ROBOT', tx, PY + 45, '#9fb4d0', 9);
+    let sy = PY + 10 + HEAD;
+
+    // ── his hit points, in pips ──
+    const f = crew.hp / Math.max(1, crew.maxHp);
+    const hpCol = f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44';
+    if (typeof ShipConsole !== 'undefined' && !crew.isRobot) ShipConsole.drawHeart(ctx, PX + 13, sy + 6, 2.6, crew.dead ? '#3a4252' : '#ff5a6e');
+    txt(crew.isRobot ? 'FRAME' : 'HP', PX + 22, sy + 9, '#8ba0b8', 10);
+    txt(`${Math.ceil(crew.hp)}/${crew.maxHp}`, PX + PW - 8, sy + 9, hpCol, 10, 'right');
+    Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, crew.hp, crew.maxHp, hpCol, L.hpPer);
+    sy += ROW;
+
+    // ── AIR and FOOD (a robot: its ENERGY), each with its icon ──
+    const icon = (k, col) => (typeof UIKit !== 'undefined') ? UIKit.icon(ctx, k, PX + 13, sy + 5, 12, col) : null;
+    const channel = (frac, col) => {
+      ctx.fillStyle = '#05080e'; ctx.fillRect(PX + 8, sy + 12, PW - 16, 6);
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1; ctx.strokeRect(PX + 8.5, sy + 12.5, PW - 17, 5);
+      ctx.fillStyle = col; ctx.fillRect(PX + 9, sy + 13, (PW - 18) * Utils.clamp(frac, 0, 1), 4);
+    };
+    if (crew.isRobot && typeof Robots !== 'undefined') {
+      const e = Robots.energyFrac(crew), col = e < 0.2 ? '#ff2d44' : e < 0.5 ? '#ffb020' : '#ffd84a';
+      icon('power', col); txt('ENERGY', PX + 22, sy + 9, '#8ba0b8');
+      txt(`${Math.round(e * 100)}%`, PX + PW - 8, sy + 9, col, 10, 'right');
+      Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, e * 100, 100, col, L.hpPer);
+      sy += ROW;
+    } else if (hasAir) {
+      const a = crew.airFrac(), col = a < SUIT_AIR.LOW_FRACTION ? '#ff2d44' : '#4db8ff';
+      icon('air', col); txt('AIR', PX + 22, sy + 9, '#8ba0b8');
+      txt(`${Math.ceil(crew.air ?? 0)}s / ${Math.round(crew.airMax())}s`, PX + PW - 8, sy + 9, col, 10, 'right');   // seconds — stays a bar
+      channel(a, col);
+      sy += ROW;
+    }
+    if (hasFood) {
+      const h = crew.hunger ?? 100;
+      const col = h <= HUNGER.STARVING ? '#ff2d44' : h < HUNGER.HUNGRY ? '#ffb020' : '#1aff8c';
+      icon('ration', col); txt('FOOD', PX + 22, sy + 9, '#8ba0b8');
+      txt(h <= HUNGER.STARVING ? 'STARVING' : h < HUNGER.HUNGRY ? 'hungry' : 'fed', PX + PW - 8, sy + 9, col, 10, 'right');
+      Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, Utils.clamp(h, 0, 100), 100, col, L.hpPer);
+      sy += ROW;
+    }
+    sy += 4;
+
+    // ── SKILLS: an icon, a name, three squares ──
+    if (skills.length) {
+      txt('SKILLS', PX + 8, sy + 9, '#4db8ff', 9, 'left', true);
+      ctx.fillStyle = Utils.rgba('#4db8ff', 0.35); ctx.fillRect(PX + 48, sy + 5, PW - 56, 1);
+      sy += SKH;
+      const SQ = { w: 14, h: 9, gap: 3 }, n = MAX_SKILL_LEVEL, sqW = n * SQ.w + (n - 1) * SQ.gap, qx = PX + PW - 8 - sqW;
+      skills.forEach(([key, sk]) => {
+        const def = SKILL_DEFS[key], lv = sk.level ?? 0, col = lv > 0 ? def.color : '#4a5a70';
+        const ik = Renderer.SKILL_ICON?.[key];
+        if (ik) Renderer.drawStatIcon(ctx, ik, PX + 8, sy + 1, 10, col);
+        txt(def.label.slice(0, 10), PX + 22, sy + 9, lv > 0 ? def.color : '#5a6a84', 10);
+        for (let l = 0; l < n; l++) {
+          const x = qx + l * (SQ.w + SQ.gap);
+          if (l < lv) {
+            ctx.fillStyle = def.color; ctx.fillRect(x, sy, SQ.w, SQ.h);
+            ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x, sy, SQ.w, 1);
+            ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, sy + SQ.h - 1, SQ.w, 1);
+          } else {
+            ctx.fillStyle = '#0c121e'; ctx.fillRect(x, sy, SQ.w, SQ.h);
+            ctx.strokeStyle = '#2a3a52'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, sy + 0.5, SQ.w - 1, SQ.h - 1);
+          }
+        }
+        if (lv < n) {                                   // the next square filling, as a line under the three
+          const xpMax = def.xpPerLevel?.[lv] ?? 150;
+          ctx.fillStyle = '#0a1010'; ctx.fillRect(qx, sy + SQ.h + 2, sqW, 2);
+          ctx.fillStyle = def.color; ctx.fillRect(qx, sy + SQ.h + 2, sqW * Utils.clamp((sk.xp ?? 0) / xpMax, 0, 1), 2);
+        }
+        sy += SKR;
+      });
+    }
+    // ── his weapon ──
+    if (ARM_H) {
+      ctx.fillStyle = Utils.rgba(arm.col, 0.14);
+      ctx.fillRect(PX + 6, sy - 2, PW - 12, 20);
+      CrewArms.icon(ctx, crew.sidearm, PX + 22, sy + 8, crew.sidearm === 'laser_rifle' ? 1 : 2);
+      txt(arm.label, PX + 44, sy + 7, arm.col, 10);
+      const nAm = arm.kind === 'ranged' ? `${CrewArms.ammo(crew)}/${arm.ammo}${crew._reloadT > 0 ? ' reload' : ''}` : `×${arm.mult}`;
+      txt(nAm, PX + 44, sy + 16, '#8ba0b8', 10);
+    }
+    ctx.restore();
+    _crewCardKitRect = { x: PX, y: PY, w: PW, h: PH };
+    return { x: PX, y: PY + PH };
+  }
+  let _crewCardKitRect = null;
+
   /** Compact skill readout under the crew list on the left */
-  function _drawSkillPanelLeft(ctx, crew) {
+  function _drawSkillPanelLeft(ctx, crew, ship = null) {
+    if (Renderer.CREW_LOOK?.on) return _drawCrewCardKit(ctx, crew, ship);   // in the console's dress (update354)
     // Read, not repeated: the roster's mark strip fills the gutter up
     // to exactly this edge (see Renderer.crewPanelX).
     const PX = Renderer.crewPanelX ? Renderer.crewPanelX() : 142;
@@ -2060,6 +2186,7 @@ const UI = (() => {
        every row fitted inside the box — and the moment update47 put
        two bars above the skills, the last two ran out of it. */
     _skillPanel: _drawSkillPanelLeft,
+    crewCardKitRect: () => _crewCardKitRect,          // update354
   };
 
 })();

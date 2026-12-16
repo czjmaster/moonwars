@@ -43076,7 +43076,7 @@ section('397. A man\'s weapon, seen (210, jj 6.11): its rarity\'s colour on the 
   ok(/Helium|labelOf\(key, rar\), R\.col\]/.test(bs) && /double-click: back to the warehouse/.test(bs), 'a weapon\'s hover: its name in its colour, what it does, how to take it off');
   /* ── 4. THE FIGHT'S ROSTER ── */
   const rd = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/renderer.js'), 'utf8');
-  ok(/_crewMarkZones\.push\(\{ x: wx, y: my - 1, w: ww, h: MARK_SIZE \+ 2, tip: CrewArms\.labelOf\(key, rar\), arm: key \}\);/.test(rd), 'in the fight: his weapon after his marks, its name on a hover');
+  ok(/_crewMarkZones\.push\(\{ x: wx, y: my - 1, w: ww, h: MS \+ 2, tip: CrewArms\.labelOf\(key, rar\), arm: key \}\);/.test(rd), 'in the fight: his weapon after his marks, its name on a hover');   // MS: the mark's size, either look (update354)
   {
     const { player } = makeCombat(sb);
     const c = player.crew.find(k => k.isPlayer); c.sidearm = 'laser_rifle'; c.sidearmRarity = 'jadeite';
@@ -48675,7 +48675,7 @@ section('461. jj list C18 stage 3 (275): his file under his card — the build a
   const ctx = { save() {}, restore() {}, font: '', measureText: (x) => ({ width: x.length * 6 }) };
   const L = RichText.layout(ctx, '[-]aaaa bbbb[/], cccc', 54, { size: 11 });
   ok(!L.lines.some(l => l.items[0]?.t === ','), 'a comma never starts a line');
-  ok(/_drawCrewFile\(ctx, hovered, _drawSkillPanelLeft\(ctx, hovered\)\);/.test(read('js/ui.js')) && /RichText\.drawTipAt\(ctx, spec, at\.x, at\.y \+ 6, RichText\.tipBox\(ctx, spec\)\);/.test(read('js/ui.js')), 'drawn under his card');
+  ok(/_drawCrewFile\(ctx, hovered, _drawSkillPanelLeft\(ctx, hovered, state\.playerShip\)\);/.test(read('js/ui.js')) && /RichText\.drawTipAt\(ctx, spec, at\.x, at\.y \+ 6, RichText\.tipBox\(ctx, spec\)\);/.test(read('js/ui.js')), 'drawn under his card');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.275), 'version 0.275 (or later)');
 })();
 
@@ -55765,6 +55765,104 @@ section('540. update353 (jj 16.12 17:21: „dodaję nagrobki"; „kontenery troc
     ok(V.layers.indexOf(w) === V.layers.indexOf(g) + 1, 'drawn with the back row, behind what stands in front');
   }
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.353), 'version 0.353');
+})();
+
+section('541. update354 (jj 16.12 15:33, his GPT battle screen — stage one: „lista załogi z portretami i paskami HP w pipach, karta członka załogi: AIR/FOOD, umiejętności po 3 kwadraty"): the crew list a plate in her yard\'s frame, a face on every row, HP in pips; his card beside it, level with its top');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Renderer, UI, Ship, CrewMember, SKILL_DEFS, Commander, UIKit } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  const L = Renderer.CREW_LOOK;
+  ok(/const CREW_LOOK = \{ on: true,/.test(R('js/renderer.js')), 'the new look is on in the game');
+  ok(/sandbox\.Renderer\.CREW_LOOK\.on = false/.test(R('tests/harness.js')), '…and off for the suites written before it');
+  /* what a frame paints, by kind */
+  const spy = (fn) => {
+    const out = { rects: [], round: [], text: [], strokes: [] };
+    const fr = ctx.fillRect, rr = ctx.roundRect, ft = ctx.fillText, sr = ctx.strokeRect;
+    ctx.fillRect = function (x, y, w, h) { out.rects.push({ x, y, w, h, c: ctx.fillStyle }); };
+    ctx.strokeRect = function (x, y, w, h) { out.strokes.push({ x, y, w, h }); };
+    ctx.roundRect = function (x, y, w, h) { out.round.push({ x, y, w, h }); };
+    ctx.fillText = function (t, x, y) { out.text.push({ t: String(t), x, y }); };
+    try { fn(); } finally { ctx.fillRect = fr; ctx.roundRect = rr; ctx.fillText = ft; ctx.strokeRect = sr; }
+    return out;
+  };
+  L.on = true;
+  try {
+    const ship = new Ship('frigate', true, 80, 120);
+    quiet(() => sb.makeStartingCrew().forEach(c => ship.addCrew(c)));
+    ship.crew.forEach(c => { c.hp = c.maxHp = 100; });
+    ship.assignStations?.();
+    /* ── 1. THE PLATE ── */
+    const P = spy(() => Renderer.drawHUD({ playerShip: ship }));
+    const plate = Renderer.crewListRect();
+    ok(!!plate && plate.x === L.x - 4 && plate.w === L.w + 8, `the list stands on a plate of its own (${JSON.stringify(plate)})`);
+    ok(P.text.some(o => o.t === 'CREW 3/3'), 'its tab says how many are aboard of how many listed');
+    const rows = Renderer.getPowerClickZones().filter(z => z.crewRef);
+    ok(rows.length === 3 && rows.every(z => z.x === L.x && z.w === L.w && z.y >= plate.y && z.y + z.h <= plate.y + plate.h),
+       'every row a well inside the plate, the whole row his button');
+    ok(plate.x + plate.w <= Renderer.crewPanelX() - 2 && Renderer.crewPanelX() === L.cardX, 'the plate ends before his card begins');
+    /* ── 2. A FACE ON EVERY ROW, HP IN PIPS ── */
+    ok(P.round.filter(r => r.w === L.face && r.h === L.face).length >= 3, 'his face in every row, big enough to know him by');
+    const pips = P.rects.filter(r => r.h === 7 && r.x >= L.x + L.textX - 1 && r.x < L.x + L.w);
+    ok(pips.length === 3 * Math.ceil(100 / L.hpPer), `his hit points in pips, one for every ${L.hpPer} (${pips.length})`);
+    ok(Renderer.getRankZones().length === 3 && Renderer.getRankZones().every(z => z.x + z.w <= L.x + L.w && z.x > L.x + L.textX),
+       'his insignia in the row\'s corner');
+    ship.crew[0].infected = true; ship.crew[0].hunger = 5;
+    Renderer.drawHUD({ playerShip: ship });
+    const marks = Renderer.getCrewMarkZones();
+    ok(marks.length >= 2 && marks.every(z => z.x >= L.x + L.textX - 1 && z.x + z.w <= L.x + L.w + 1 && z.h === L.mark + 2),
+       `what he is doing beside his face, inside the row (${marks.length})`);
+    ship.crew[1].dead = true; ship.crew[1].hp = 0;
+    const D = spy(() => Renderer.drawHUD({ playerShip: ship }));
+    ok(D.text.some(o => o.t === 'DEAD') && D.rects.some(r => r.c === 'rgba(10,12,18,0.62)' && r.w === L.face), 'the dead: the word, and his face dimmed');
+    ok(D.text.some(o => o.t === 'CREW 2/3'), 'and the tab counts the living aboard');
+    ship.crew[1].dead = false; ship.crew[1].hp = 100;
+    /* ── 3. A LONG LIST: THE LINE UNDER IT IS ON THE PLATE ── */
+    quiet(() => { for (let i = 0; i < 9; i++) ship.addCrew(new CrewMember({ name: 'Extra' + i })); });
+    const M = spy(() => Renderer.drawHUD({ playerShip: ship }));
+    const pl2 = Renderer.crewListRect(), wheel = M.text.find(o => /WHEEL/.test(o.t));
+    ok(!!wheel && wheel.y < pl2.y + pl2.h && wheel.y > pl2.y, 'those who did not fit are counted, on the plate');
+    ok(pl2.y + pl2.h <= Renderer.leftColumnFloor(ship), 'and the plate stops above the floor of the column');
+    ship.crew.splice(3);
+    /* ── 4. UNDER HIS COMMANDER'S BAR ── */
+    quiet(() => Commander.setActive(Commander.fromCrew({ id: 'c', name: 'Voss', race: 'terra', skills: {} })));
+    Renderer.drawHUD({ playerShip: ship });
+    const cb = Renderer.commanderBarRects().bar, pl3 = Renderer.crewListRect();
+    ok(!cb || !Renderer.commanderBarRects().compact || pl3.y - 5 >= cb.y + cb.h, `the plate's tab clear of the commander's bar (${cb && cb.y + cb.h} / ${pl3.y})`);
+    quiet(() => Commander.setActive(null));
+    Renderer.drawHUD({ playerShip: ship });
+    /* ── 5. HIS CARD ── */
+    const man = ship.crew[2];
+    man.skills.weapons = { level: 2, xp: 10 }; man.skills.repair = { level: 3, xp: 0 };
+    const icons = [], oi = UIKit.icon;
+    UIKit.icon = function (c2, k) { icons.push(k); return oi.apply(this, arguments); };
+    let at = null;
+    const C = spy(() => { try { at = UI._skillPanel(ctx, man, ship); } finally { UIKit.icon = oi; } });
+    const card = UI.crewCardKitRect(), top = Renderer.crewListRect().y;
+    ok(card && card.x === L.cardX && card.y === top && card.w === L.cardW, `his card beside the plate, level with its top (${JSON.stringify(card)})`);
+    ok(at && at.x === card.x && at.y === card.y + card.h, 'and his file goes under it, as before');
+    ok(['CREW FILE', 'HP', 'AIR', 'FOOD', 'SKILLS'].every(t => C.text.some(o => o.t === t)), 'CREW FILE: HP, AIR, FOOD, SKILLS');
+    ok(icons.includes('air') && icons.includes('ration'), 'AIR and FOOD each with its icon');
+    ok(C.round.some(r => r.w === 44 && r.h === 44), 'his face big at the top');
+    const nSk = Object.keys(man.skills).filter(k => SKILL_DEFS[k]).length;
+    const sq = C.rects.filter(r => r.w === 14 && r.h === 9);
+    ok(sq.length === nSk * 3, `every skill with its three squares (${sq.length} / ${nSk * 3})`);
+    ok(sq.filter(r => r.c === SKILL_DEFS.repair.color).length === 3 && sq.filter(r => r.c === SKILL_DEFS.weapons.color).length === 2,
+       'as many lit, in the skill\'s colour, as he has levels');
+    ok(Object.keys(man.skills).filter(k => SKILL_DEFS[k]).every(k => C.text.some(o => o.t === SKILL_DEFS[k].label.slice(0, 10))), 'every skill by its name');
+    const bot = quiet(() => sb.Robots.make('terra', 'operator', { serial: 3 }));
+    const ri = []; UIKit.icon = function (c2, k) { ri.push(k); return oi.apply(this, arguments); };
+    const RB = spy(() => { try { UI._skillPanel(ctx, bot, ship); } finally { UIKit.icon = oi; } });
+    ok(RB.text.some(o => o.t === 'ENERGY') && !RB.text.some(o => o.t === 'AIR' || o.t === 'FOOD') && ri.includes('power'), 'a robot: its ENERGY, no air, no food');
+    /* ── 6. OFF: AS IT WAS ── */
+    L.on = false;
+    Renderer.drawHUD({ playerShip: ship });
+    ok(Renderer.crewPanelX() === 142 && Renderer.crewListRect() === null, 'off: the old column and no plate');
+    ok(Renderer.getPowerClickZones().filter(z => z.crewRef).every(z => z.x === 14 && z.w === 100), 'off: the old rows');
+  } finally { L.on = false; }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.354), 'version 0.354');
 })();
 
 section('27. Engine boots and runs a frame');
