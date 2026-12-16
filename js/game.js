@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.352';
+const GAME_VERSION = '0.353';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -3583,7 +3583,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      line through the middle of the hull. A blast throws them: anywhere in
      a field a good way wider and taller than the wreck, never two on top
      of each other, and never under the HUD at the top or the bar below. */
-  const SALVAGE_SPREAD = { padX: 0.25, padY: 0.6, minGap: 70, top: 120, bottom: 455, side: 24 };   // bottom: above the log window
+  const SALVAGE_SPREAD = { padX: 0.25, padY: 0.6, minGap: 110, top: 120, bottom: 455, side: 24 };   // bottom: above the log window; minGap a container's length apart (update353, was 70)
   function _salvageSpot(b, taken) {
     const S = SALVAGE_SPREAD, W = Renderer.getWidth?.() ?? 1280;
     const x0 = Math.max(S.side, b.x - b.w * S.padX), x1 = Math.min(W - S.side, b.x + b.w * (1 + S.padX));

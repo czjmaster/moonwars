@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update351",
+  "version": "update353",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -730,7 +730,17 @@
     "ui_bar",
     "town55_crane",
     "town55_crane_trolley",
-    "town55_crane_magnet"
+    "town55_crane_magnet",
+    "grave_cross",
+    "grave_slab",
+    "grave_obelisk",
+    "grave_monument",
+    "grave_enemy",
+    "grave_cat_paw",
+    "grave_cat_fish",
+    "grave_cat_shape",
+    "grave_cat_statue",
+    "grave_robot"
   ],
   "webp": [
     "bg_combat_far",

@@ -1937,8 +1937,8 @@ const BaseScreen = (() => {
     const b = Base.get(), S = HANGAR.strip, T = HANGAR.TILE_W, G = HANGAR.GAP;
     const slots = Base.shipSlots(), berthsAll = slots + 1;           // + the locked one
     /* YOUR HOUSE'S YARD ONLY (update329): another house's hull is not on the strip at all */
-    const sale = (Base.catalog?.() ?? []).filter(d => !b.ships.some(s => s.key === d.key)
-      && !(typeof Moon !== 'undefined' && Moon.shipLock(d.key)?.house));
+    const sale = _yardOrder((Base.catalog?.() ?? []).filter(d => !b.ships.some(s => s.key === d.key)
+      && !(typeof Moon !== 'undefined' && Moon.shipLock(d.key)?.house)));
     const inner = S.w - 20 - 24;                                     // margins and the divider
     const perArrow = HANGAR.ARROW + 4;
     let bVis = Math.min(berthsAll, 4), yVis = Math.max(1, Math.floor((inner - bVis * (T + G) - 2 * perArrow) / (T + G)));
@@ -2304,6 +2304,15 @@ const BaseScreen = (() => {
     T('ESC — back to your own ship', C.x + C.w / 2, C.y + C.h - 12, '#5f7893', 9, 'center');
   }
 
+  /* THE YARD IN ITS ORDER (update353, jj 16.12: „jak odkrywamy statki z danych korporacji, to po kolei od lewej do prawej, od
+     najgorszych do najlepszych, tak samo odblokowujemy akt 1, 2 i 3 — teraz w Pegasus jest pierwszy od lewej ACT 2"): your
+     house's hulls left to right by the act that opens each (the starter first), then by price. */
+  function _yardOrder(list) {
+    let line = {}, start = null;
+    try { const y = HOUSE_YARDS[Base.corp?.()] ?? HOUSE_YARDS.terra; line = y.line ?? {}; start = y.start; } catch (e) { /* the catalog's order */ }
+    const actOf = (k) => k === start ? 0 : (line[k] ?? 99);
+    return list.slice().sort((a, b) => actOf(a.key) - actOf(b.key) || (a.cost ?? 0) - (b.cost ?? 0));
+  }
   /** BERTHS and the SHIPYARD, along the foot. */
   function _drawHangarStrip(ctx, R, b, T, box) {
     const S = R.strip, slots = Base.shipSlots(), cc = Base.cc(), kit = _kitOn();
@@ -3885,7 +3894,32 @@ const BaseScreen = (() => {
     ctx.restore();
   }
 
+  /* THE STONES FROM GPT (update353, jj 16.12 17:21: „dodaję nagrobki", prompts v56; tools/v56/cut_graves.py): each kind of
+     marker its picture, half its file's size on screen, its foot on the terrace. With no picture the drawn ones below. */
+  const GRAVE_ART = { cross: 'cross', slab: 'slab', obelisk: 'obelisk', monument: 'monument',
+                      paw: 'cat_paw', ratter: 'cat_fish', hunter: 'cat_shape', legend: 'cat_statue', enemy: 'enemy', robot: 'robot' };
+  function _graveArtKey(g) { return g?.enemy ? 'enemy' : g?.robot ? 'robot' : _graveTier(g).key; }
+  function _drawGraveArt(ctx, x, y, hot, g) {
+    const im = _art('grave_' + (GRAVE_ART[_graveArtKey(g)] ?? 'cross'));
+    if (!im) return false;
+    const k = 0.5 / GRAVE_SCALE, w = im.width * k, h = im.height * k;
+    ctx.save();
+    ctx.fillStyle = hot ? 'rgba(255,215,0,0.30)' : 'rgba(6,8,14,0.55)';
+    ctx.beginPath(); ctx.ellipse(x, y + 0.5, w * 0.5, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(im, x - w / 2, y - h + 1, w, h);
+    if (hot) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.drawImage(im, x - w / 2, y - h + 1, w, h); }
+    ctx.restore();
+    /* whose he was: a fleck of his house's colour at the foot (not an enemy's — nobody knew) */
+    if (!g?.enemy && typeof crewColor === 'function') {
+      ctx.fillStyle = hot ? '#ffd700' : crewColor(g);
+      ctx.fillRect(x - 2.5, y - 1.2, 5, 1.6);
+    }
+    return true;
+  }
+
   function _drawGrave(ctx, x, y, hot, g) {
+    if (_drawGraveArt(ctx, x, y, hot, g)) return;            // update353
     if (g && g.enemy) { _drawEnemyGrave(ctx, x, y, hot); return; }
     const tier = _graveTier(g);
     if (_isCatGrave(g)) { _drawCatGrave(ctx, x, y, hot, g, tier); return; }
@@ -6873,6 +6907,7 @@ const BaseScreen = (() => {
     notifBox,
     _storyKitten,                                    // update297 (tests)
     _crateView: () => _crateOpen, CRATE_VIEW,        // update352 (tests)
+    _yardOrder,                                      // update353 (tests)
     _briefingChecks,                                 // update316 (tests)
     _storyCarrier, _storyModule, _storyPoster, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],

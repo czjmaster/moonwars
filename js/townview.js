@@ -72,6 +72,9 @@ const TownView = (() => {
     K: 2 / 3,
     layers: [                                           // layout.json, in its order (terrain is the backdrop)
       { art: 'gate',            x: 806,  y: 12,  w: 637, h: 449, key: 'gate' },
+      /* the marshal's office and its cells up on the Gate's shelf, at its right foot (update353, jj 16.12: „przenieś
+         budynek więzienia koło bramy na górną półkę z dolnej") — was on the apron by the hangar (1417, 846) */
+      { art: 'wanted',          x: 1452, y: 356, w: 132, h: 104, key: 'wanted' },
       { art: 'lift',            x: 47,   y: 370, w: 91,  h: 453 },
       { art: 'connector_short', x: 120,  y: 599, w: 89,  h: 51 },
       { art: 'connector_short', x: 540,  y: 599, w: 118, h: 51 },
@@ -87,7 +90,6 @@ const TownView = (() => {
       { art: 'lighthouse',      x: 1786, y: 259, w: 128, h: 259, key: 'hill', top: true },
       { art: 'hangar',          x: 419,  y: 709, w: 998, h: 241, key: 'hangar' },
       { art: 'supply',          x: 12,   y: 757, w: 440, h: 193, key: 'supply' },
-      { art: 'wanted',          x: 1417, y: 846, w: 132, h: 104, key: 'wanted' },
     ],
     nox: { x: 1180, y: 666 },                           // on the walk beside the mess's door
   };
@@ -710,10 +712,10 @@ const TownView = (() => {
      down on two cables, takes the top crate, lifts it clear of the others, carries it to another stack and lets it go.
      In the painting's 1920 units; `crane()` gives the state (the tests read it), `craneStep(dt)` moves it. */
   const CRANE = {
-    x: 62, y: 836, w: 383, h: 166,                       // the gantry
+    x: 62, y: 804, w: 383, h: 198,                       // the gantry (update353: legs taller — the containers bigger)
     trolley: { w: 62, h: 41, under: 40 },                 // the trolley, its pads' underside under the gantry's top
     magnet: { w: 110, h: 22, rods: [49, 60], face: 16 },  // the magnet: its two rods, the face a crate sticks to
-    box: { w: 60, h: 34 }, ground: 1000,                  // a crate on the apron; the apron under the stacks
+    box: { w: 78, h: 44 }, ground: 1000,                  // a container on the apron (update353: 78×44, was 60×34); the apron under the stacks
     stacks: [90, 191, 292],                               // the stacks' middles, from the gantry's left
     rail: [62, 321],                                      // where the trolley's middle can go
     speed: { run: 70, hoist: 46 }, hold: 0.5, rest: 1.6,  // painting units a second; the pauses
@@ -791,7 +793,7 @@ const TownView = (() => {
   /* THE CRATES EARNED, ON THE APRON (update352): a row along the front of the apron, from the crane's right towards the
      wanted board — each in the colours of the house it was taken from, the act's bigger, all of them glowing until
      opened. Click one: BaseScreen opens it. Painting units; `_crateRects` gives where each stands. */
-  const YARD = { x: 470, step: 74, ground: 1042, box: { w: 60, h: 34 }, big: { w: 84, h: 48 }, max: 12 };
+  const YARD = { x: 470, step: 98, ground: 1042, box: { w: 78, h: 44 }, big: { w: 104, h: 58 }, max: 9 };   // update353: containers, bigger
   function _crateRects(list) {
     return (list ?? []).slice(0, YARD.max).map((c, i) => {
       const B = c.tier === 'act' ? YARD.big : YARD.box;

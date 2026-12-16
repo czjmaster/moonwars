@@ -34,7 +34,9 @@ const EVA = {
   GRAB_DIST:   20,    // px: close enough to a crate or a body to work it
   GRAB_SPEED:  70,    // px/s: and slow enough
   DOCK_DIST:   22,    // px from the hatch
-  CRATE_W:     56, CRATE_H: 32,      // drawn and hit (update187: bigger, was 22×16; update330: the painted crates, 36×26 before)
+  /* A CONTAINER, NOT A BOX (update353, jj 16.12: „kontenery trochę większe, szczególnie jak je lootujemy — powinny być
+     wielkości modułu mniej więcej; teraz wyglądają jak skrzynki, a mają być jak kontenery"): about a module (100×70) long */
+  CRATE_W:     96, CRATE_H: 55,      // drawn and hit (update187: 22×16 → bigger; update330: 56×32, the painted crates)
   BODY_CUT:    1.2,   // s to go through a body's pockets
   HURT_SPEED:  12,    // px/s into a plate: below this he only brushes it (update189)
   HURT_BASE:   3,     // a torn edge cuts the suit: hp…

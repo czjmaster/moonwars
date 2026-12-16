@@ -636,6 +636,7 @@ const Save = (() => {
          those who never came home should not read as if you lost four
          hands when one of them had whiskers. */
       pet:     !!crewMember.isPet,
+      robot:   !!crewMember.isRobot,           // the robot's post on the hill (update353)
       name:    crewMember.name,
       race:    crewMember.race,
       skills:  Utils.deepClone(crewMember.skills),

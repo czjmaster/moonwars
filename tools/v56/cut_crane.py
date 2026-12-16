@@ -21,7 +21,7 @@ FRAME = (23, 55, 1940, 566)          # the gantry on the picture
 TROLLEY = (825, 52, 1136, 256)       # the trolley block, cut out of the beam
 BEAM_PATCH = 455                     # where the beam's stretch that fills the trolley's hole starts (310 px of it)
 LEG_ROWS = (410, 490)                # a plain stretch of both legs (nothing else on those rows)
-LEG_TIMES = 4
+LEG_TIMES = 6                        # update353: the containers bigger (78x44 in the town) — two high and one over them
 MAGNET = (433, 543, 1528, 768)
 
 pic = Image.open(SRC).convert('RGBA')

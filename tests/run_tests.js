@@ -40782,7 +40782,7 @@ section('374. Out in the wreckage (187, jj 31.10): the jetpack on W/A/S/D and th
     const pistol = bodies.find(k => k.who === armed);
     ok(!pistol || pistol.grid.items.some(it => it.defKey === CrewArms.crateKey('plasma_pistol', 'gold')), 'a man who carried a gun carries it still — gold pistol in his pockets');
     ok(said.some(m => /W\/A\/S\/D/.test(m)), 'and the player is told the keys');
-    ok(EVA.CRATE_W === 56 && EVA.CRATE_H === 32 && T._salvageCrateAt(boxes[0].x + 27, boxes[0].y + 15) === boxes[0], 'the crates are bigger: 56×32 to the eye and to the click since the painted ones (update330; 36×26 from update187) — a click 27 px off still lands');
+    ok(EVA.CRATE_W === 96 && EVA.CRATE_H === 55 && T._salvageCrateAt(boxes[0].x + 45, boxes[0].y + 25) === boxes[0], 'the crates are containers: 96×55, about a module, to the eye and to the click (update353; 56×32 since update330) — a click 45 px off still lands');
     const drawn = captureText(ctx, () => T._drawSalvage(ctx)).map(x => x.t);
     ok(drawn.includes('BODY') && drawn.includes('SEALED'), 'drawn: a crate and a body, each with its label');
     CombatManager.salvage = null;
@@ -55718,7 +55718,53 @@ section('539. update352 (jj 16.12 15:33: „kontenery … będą też jako skrzy
   ok(BaseScreen._crateView()?.phase === 'sealed' && Base.crates().length === 1, 'NEXT CRATE: the next one');
   quiet(() => BaseScreen._act('yardCrateClose'));
   ok(BaseScreen._crateView() === null && Base.crates().length === 1, 'LATER: it waits in the yard');
-  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.352), 'version 0.352');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.352), 'version 0.352 (or later)');
+})();
+
+section('540. update353 (jj 16.12 17:21: „dodaję nagrobki"; „kontenery trochę większe … jak je lootujemy, wielkości modułu"; „statki po kolei od lewej do prawej, od najgorszych do najlepszych, tak samo akt 1, 2, 3"; „przenieś budynek więzienia koło bramy na górną półkę"): GPT\'s gravestones on the hill; containers, not boxes; the yard in the order its hulls open; the marshal\'s office up by the Gate');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Base, BaseScreen, TownView, EVA } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  const man = JSON.parse(R('art/manifest.json'));
+  /* ── 1. THE STONES ── */
+  const names = ['cross', 'slab', 'obelisk', 'monument', 'enemy', 'cat_paw', 'cat_fish', 'cat_shape', 'cat_statue', 'robot'];
+  ok(names.every(n => man.sprites.includes('grave_' + n) && fs.existsSync(path.join(__dirname, '..', 'art', `grave_${n}.png`))), 'the ten stones in the art');
+  {
+    const imgs = {}; names.forEach(n => { imgs['grave_' + n] = { width: 60, height: 80, n }; });
+    const oh = sb.Assets.has, og = sb.Assets.get;
+    sb.Assets.has = (k) => k in imgs || oh(k); sb.Assets.get = (k) => imgs[k] ?? og(k);
+    const seen = [], di = ctx.drawImage; ctx.drawImage = function (im) { if (im && im.n) seen.push(im.n); };
+    const raw = sb.Save.getRaw();
+    const mk = (n, o) => Object.assign({ name: n, race: 'terra', kills: 0, battles: 0, wins: 0, escapes: 0, skills: {}, buried: true }, o);
+    raw.graveyard = [mk('A', {}), mk('B', { kills: 2 }), mk('C', { kills: 4 }), mk('D', { kills: 8 }), mk('E', { enemy: true }), mk('F', { robot: true }),
+                     mk('G', { race: 'cat_black' }), mk('H', { race: 'cat_black', kills: 4 }), mk('I', { race: 'cat_black', kills: 9 }), mk('J', { race: 'cat_black', kills: 20 })];
+    try {
+      quiet(() => { BaseScreen.open(); BaseScreen._set({ town: false, tab: 'HANGAR', screen: null }); BaseScreen._act('building', 'MEMORIAL'); BaseScreen.draw(ctx); });
+    } finally { ctx.drawImage = di; sb.Assets.has = oh; sb.Assets.get = og; }
+    ok(names.every(n => seen.includes(n)), `every kind of the dead its own stone (${[...new Set(seen)].join(',')})`);
+  }
+  ok(/robot:   !!crewMember\.isRobot,/.test(R('js/save.js')), 'a robot\'s grave knows it was a robot');
+  /* ── 2. CONTAINERS ── */
+  ok(EVA.CRATE_W >= 90 && EVA.CRATE_W <= 110 && Math.abs(EVA.CRATE_W / EVA.CRATE_H - 150 / 86) < 0.1, `adrift, about a module long, a container's shape (${EVA.CRATE_W}×${EVA.CRATE_H})`);
+  ok(/minGap: 110,/.test(R('js/game.js')), 'and spread a container\'s length apart');
+  ok(TownView.CRANE.box.w === 78 && TownView.YARD.box.w === 78 && TownView.CRANE.h === 198, 'in the town too — the crane\'s legs taller for them');
+  /* ── 3. THE YARD IN ITS ORDER ── */
+  {
+    const order = (corp) => { quiet(() => Base.setCorp(corp)); return BaseScreen._yardOrder(Base.catalog().filter(d => d.key in sb.HOUSE_YARDS[corp].line)).map(d => sb.HOUSE_YARDS[corp].line[d.key]); };
+    ['pegasus', 'terra', 'aquarius', 'phoenix'].forEach(c => { const o = order(c); ok(o.every((v, i) => i === 0 || v >= o[i - 1]), `${c}: left to right by the act that opens each (${o.join(',')})`); });
+    quiet(() => Base.setCorp('pegasus'));
+    ok(BaseScreen._yardOrder(Base.catalog().filter(d => d.key in sb.HOUSE_YARDS.pegasus.line))[0].key === 'enemy_hathor', 'Pegasus: Hathor first, the weakest — ACT I');
+  }
+  /* ── 4. THE MARSHAL UP BY THE GATE ── */
+  {
+    const V = TownView.V55, w = V.layers.find(L => L.key === 'wanted'), g = V.layers.find(L => L.key === 'gate');
+    ok(w.y + w.h <= g.y + g.h && w.y + w.h > g.y + g.h - 20 && w.x >= g.x + g.w - 4, 'WANTED on the Gate\'s shelf, at its right foot');
+    ok(V.layers.indexOf(w) === V.layers.indexOf(g) + 1, 'drawn with the back row, behind what stands in front');
+  }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.353), 'version 0.353');
 })();
 
 section('27. Engine boots and runs a frame');
