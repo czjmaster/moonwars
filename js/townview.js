@@ -62,21 +62,32 @@ const TownView = (() => {
   const HIT_ORDER = ['armoury', 'mess', 'wanted', 'works', 'hangar', 'barracks', 'supply', 'hill', 'gate'];
   const byKey = (k) => BUILDINGS.find(b => b.key === k);
 
-  /* ══ THE PAINTED TOWN AND HILL (update336 — jj 15.12, v44c from GPT; the Gate jj's own broken ring) ══════════
-     `bg_town` / `bg_hill` (1920×1080 WebP) over the whole screen, each building its own sprite `town_<key>` fitted
-     bottom-centred into its rect from layout.json (1920 px, ×K on screen) — tools/v44/cut_v44.py. With them in art/
-     the generated painting, its moving parts and its glow stay out; the labels, the tips, the clicks, Mei's word and
-     Nox stay, at the painted places. Without them: everything as before. */
-  const V44 = {
+  /* ══ THE PAINTED TOWN (update349 — jj 16.12, Moon_Wars_v55: „daję nowe grafiki pod główne okno bazy”) ══════════════
+     `bg_town` (1920×1080 WebP: the old sky, v55's terraced ground) over the whole screen, then every layer of layout.json in
+     its order, each its own sprite `town55_<name>` at its layout size (1920 px, ×K on screen) — tools/v55/cut_v55.py. The
+     lift and the connectors are only the town's; the rest are the buildings, clicked on their pictures (THE HILL: the hill
+     and its lighthouse). With the art in art/ the generated painting, its moving parts and its glow stay out; the labels,
+     the tips, Mei's word and Nox stay, at the painted places. Without it: everything as before. */
+  const V55 = {
     K: 2 / 3,
-    rect: { hangar: [350, 504, 554, 240], armoury: [941, 584, 204, 139], barracks: [50, 512, 270, 178], mess: [1170, 582, 230, 141],
-            supply: [81, 782, 245, 159], works: [825, 294, 144, 226], wanted: [1236, 740, 240, 129], gate: [964, 267, 365, 250],
-            hill: [1772, 245, 95, 126] },
-    hillBody: [1468, 236, 452, 646],                   // the terraces at the right edge, the lighthouse on top
-    rows: [249, 317, 385, 455, 529, 601, 678, 753, 830, 906, 986],   // the hill's terraces, top to bottom: each front edge
-    stairs: [917, 992],
-    edgeTop: [570, 1335], edgeBottom: [165, 1770],     // the terraces' ends, at the top row and the bottom one
-    nox: { x: 958, y: 470 },                           // beside the mess, clear of WANTED's label
+    layers: [                                           // layout.json, in its order (terrain is the backdrop)
+      { art: 'gate',            x: 806,  y: 12,  w: 637, h: 449, key: 'gate' },
+      { art: 'lift',            x: 47,   y: 370, w: 91,  h: 453 },
+      { art: 'connector_short', x: 120,  y: 599, w: 89,  h: 51 },
+      { art: 'connector_short', x: 540,  y: 599, w: 118, h: 51 },
+      { art: 'connector_short', x: 742,  y: 599, w: 112, h: 51 },
+      { art: 'connector',       x: 1046, y: 599, w: 172, h: 51 },
+      { art: 'barracks',        x: 180,  y: 481, w: 376, h: 185, key: 'barracks' },
+      { art: 'dispatch',        x: 646,  y: 424, w: 110, h: 242, key: 'works' },
+      { art: 'armoury',         x: 837,  y: 539, w: 224, h: 127, key: 'armoury' },
+      { art: 'mess',            x: 1196, y: 530, w: 301, h: 136, key: 'mess' },
+      { art: 'hill',            x: 1540, y: 282, w: 380, h: 798, key: 'hill' },
+      { art: 'lighthouse',      x: 1710, y: 102, w: 128, h: 259, key: 'hill', top: true },
+      { art: 'hangar',          x: 419,  y: 709, w: 998, h: 241, key: 'hangar' },
+      { art: 'supply',          x: 12,   y: 757, w: 440, h: 193, key: 'supply' },
+      { art: 'wanted',          x: 1417, y: 846, w: 132, h: 104, key: 'wanted' },
+    ],
+    nox: { x: 1180, y: 666 },                           // on the walk beside the mess's door
   };
   const _artImg = (n) => {
     if (typeof Assets === 'undefined' || !Assets.has || !Assets.has(n)) return null;
@@ -85,14 +96,35 @@ const TownView = (() => {
   };
   const paintedTown = () => _artImg('bg_town');
   const paintedHill = () => _artImg('bg_hill');
-  const _px = (r) => ({ x: Math.round(r[0] * V44.K), y: Math.round(r[1] * V44.K), w: Math.round(r[2] * V44.K), h: Math.round(r[3] * V44.K) });
-  /** Where a building's sprite stands on screen: fitted, bottom-centred, in its rect. */
+  const _px = (r) => ({ x: Math.round(r[0] * V55.K), y: Math.round(r[1] * V55.K), w: Math.round(r[2] * V55.K), h: Math.round(r[3] * V55.K) });
+  const _layersOf = (key) => V55.layers.filter(L => L.key === key);
+  /** A building's picture on screen — THE HILL's the hill and its lighthouse together. */
   function spriteRect(key) {
-    const r = V44.rect[key], im = _artImg('town_' + key);
-    if (!r) return null;
-    const w = im ? im.width : r[2], h = im ? im.height : r[3];
-    return _px([r[0] + (r[2] - w) / 2, r[1] + r[3] - h, w, h]);
+    const Ls = _layersOf(key);
+    if (!Ls.length) return null;
+    const x0 = Math.min(...Ls.map(L => L.x)), y0 = Math.min(...Ls.map(L => L.y));
+    const x1 = Math.max(...Ls.map(L => L.x + L.w)), y1 = Math.max(...Ls.map(L => L.y + L.h));
+    return _px([x0, y0, x1 - x0, y1 - y0]);
   }
+  /** Where its label stands: over its roof (THE HILL's over the lighthouse). */
+  function labelAt(key) {
+    const Ls = _layersOf(key), L = Ls.find(l => l.top) ?? Ls[0];
+    return L ? { x: Math.round((L.x + L.w / 2) * V55.K), y: Math.round(L.y * V55.K) } : null;
+  }
+
+  /* ══ THE HILL OF GRAVES (update349 — jj's terraced hill, „lepsza skala cmentarza”) ══════════════════════════════
+     `bg_hill`: seven terraces and the ground at its foot, a stair zig-zagging up between lanterns. Each row (0 the
+     ground, 7 the top) its front edge, its two ends and the stretch the stair takes — measured on the baked backdrop. */
+  const HILL55 = [
+    { y: 955, x0: 430, x1: 1480, stair: [757, 860] },
+    { y: 852, x0: 595, x1: 1590, stair: [767, 1040] },
+    { y: 735, x0: 575, x1: 1600, stair: [767, 1035] },
+    { y: 652, x0: 580, x1: 1590, stair: [745, 1035] },
+    { y: 572, x0: 560, x1: 1500, stair: [745, 985] },
+    { y: 495, x0: 530, x1: 1460, stair: [685, 985] },
+    { y: 415, x0: 500, x1: 1310, stair: [685, 930] },
+    { y: 325, x0: 470, x1: 1030, stair: [750, 930] },
+  ];
 
   /* ── the painter's kit ─────────────────────────────────── */
   function _canvas(w, h) {
@@ -526,12 +558,12 @@ const TownView = (() => {
     ctx.font = LABEL_FONT(on);
     const tw = (ctx.measureText?.(b.name)?.width ?? b.name.length * 7) + 30;
     let x = b.at[0] * 2, y = b.at[1] * 2;
-    if (paintedTown() && V44.rect[b.key]) { const s = spriteRect(b.key); x = s.x + s.w / 2; y = Math.max(76, s.y - 2); }   // over its sprite (update336)
+    if (paintedTown() && labelAt(b.key)) { const a = labelAt(b.key); x = a.x; y = Math.max(76, a.y - 2); }   // over its picture (update336, update349)
     return { x: Math.round(x - tw / 2), y: y - 16, w: Math.round(tw), h: on ? 22 : 18 };
   }
   const _in = (mx, my, r) => mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
-  const bodyRect = (b) => paintedTown() && V44.rect[b.key]
-    ? (b.key === 'hill' ? _px(V44.hillBody) : spriteRect(b.key))
+  const bodyRect = (b) => paintedTown() && _layersOf(b.key).length
+    ? spriteRect(b.key)
     : { x: b.body[0] * 2, y: b.body[1] * 2, w: b.body[2] * 2, h: b.body[3] * 2 };
 
   /** Which place is at (mx, my) — a label first, then the buildings. */
@@ -669,20 +701,19 @@ const TownView = (() => {
     ctx.restore();
   }
 
-  /** The v44 town: the backdrop, the Sun, the night, the buildings back to front; the one under the pointer lit. */
+  /** The v55 town: the backdrop, the Sun, the layers in their order, the night; the building under the pointer lit. */
   function _drawPaintedTown(ctx, art, hot, t, n, sun) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(art, 0, 0, PW * 2, PH * 2);
     if (sun != null) _drawSun(ctx, sun);
-    const keys = Object.keys(V44.rect).filter(k => _artImg('town_' + k)).sort((a, b) => (V44.rect[a][1] + V44.rect[a][3]) - (V44.rect[b][1] + V44.rect[b][3]));
-    keys.forEach(k => { const s = spriteRect(k); ctx.drawImage(_artImg('town_' + k), s.x, s.y, s.w, s.h); });
+    const K = V55.K;
+    V55.layers.forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
     nightWash(ctx, n * PAINT_NIGHT);
-    if (hot && keys.includes(hot)) {
-      const s = spriteRect(hot), im = _artImg('town_' + hot);
+    if (hot) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.16 + 0.08 * Math.sin(t * 4);
-      ctx.drawImage(im, s.x, s.y, s.w, s.h);
+      _layersOf(hot).forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
       ctx.globalAlpha = 1;
     }
     ctx.restore();
@@ -712,7 +743,7 @@ const TownView = (() => {
       ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2);
     }
     if (!art) _live(ctx, hot, t, T);                         // the generated town's moving parts — not on the painting
-    _drawNox(ctx, T, n, art ? V44.nox : null);               // update295; in front of the painted mess (update336)
+    _drawNox(ctx, T, n, art ? { x: V55.nox.x * V55.K, y: V55.nox.y * V55.K } : null);   // update295; by the painted mess (update336, update349)
 
     // a soft outline round the hot place, so the click target reads
     const zones = [];
@@ -794,23 +825,21 @@ const TownView = (() => {
   ];
   const SLOT_STEP = 17;                // painting units between two markers
 
-  /** The painted hill's terrace `row` (0 the lowest), in screen pixels: its front edge's y and its two ends. */
+  /** The painted hill's terrace `row` (0 the ground at its foot), in screen pixels: its front edge's y, its two ends, its stair. */
   function paintedRow(row) {
-    const y = V44.rows[ROWS - 1 - row], f = (y - V44.rows[0]) / (V44.rows[ROWS - 1] - V44.rows[0]);
-    const x0 = V44.edgeTop[0] + (V44.edgeBottom[0] - V44.edgeTop[0]) * f, x1 = V44.edgeTop[1] + (V44.edgeBottom[1] - V44.edgeTop[1]) * f;
-    return { y: y * V44.K, x0: x0 * V44.K + 18, x1: x1 * V44.K - 18 };
+    const R = HILL55[Math.max(0, Math.min(HILL55.length - 1, row))], K = V55.K;
+    return { y: R.y * K, x0: R.x0 * K + 14, x1: R.x1 * K - 14, stair: [R.stair[0] * K - 10, R.stair[1] * K + 10] };
   }
-  const _paintedStair = () => [V44.stairs[0] * V44.K - 16, V44.stairs[1] * V44.K + 16];
   function _plotSlots(tier) {
     const P = PLOTS[tier], out = [];
-    if (paintedHill()) {                                  // the v44 hill (update336): the same plot, on its terraces
-      const STEP = SLOT_STEP * 2, [s0, s1] = _paintedStair();
+    if (paintedHill()) {                                  // the painted hill (update336; jj's terraces, update349): the same plot
+      const STEP = SLOT_STEP * 2;
       P.rows.forEach(row => {
-        const L = paintedRow(row), a = L.x0 + (L.x1 - L.x0) * P.f[0] + 16, b = L.x0 + (L.x1 - L.x0) * P.f[1] - 16;
+        const L = paintedRow(row), [s0, s1] = L.stair, a = L.x0 + (L.x1 - L.x0) * P.f[0] + 16, b = L.x0 + (L.x1 - L.x0) * P.f[1] - 16;
         const n = Math.floor((b - a) / STEP) + 1, off = (b - a - (n - 1) * STEP) / 2;
         for (let i = 0; i < n; i++) {
           const x = a + off + i * STEP;
-          if (x > s0 - 12 && x < s1 + 12) continue;      // the stair comes up here
+          if (x > s0 - 12 && x < s1 + 12) continue;      // the stair comes up here (its own stretch on every row)
           out.push({ x: Math.round(x), y: Math.round(L.y - 5), row });
         }
       });
@@ -1165,8 +1194,8 @@ const TownView = (() => {
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,
     nightWash, sunAt, NIGHT_WASH,                   // update294
     /** Where the stair crosses a terrace, in screen pixels: no marker there. */
-    stairSpan: (row) => paintedHill() ? _paintedStair() : [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
-    V44, paintedTown, paintedHill, spriteRect, paintedRow,      // update336: the v44 town and hill
+    stairSpan: (row) => paintedHill() ? paintedRow(row).stair : [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
+    V55, HILL55, paintedTown, paintedHill, spriteRect, labelAt, paintedRow,      // update336; update349: the v55 town, jj's hill
     BARRACK_WINDOWS,
     /** Inside a building (update152). */
     room, drawRoom, painted, ROOM_ART, keeper, KEEPERS, NOX, drawNox: _drawNox,

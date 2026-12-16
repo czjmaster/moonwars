@@ -3163,6 +3163,9 @@ const Renderer = (() => {
   /* update318b (jj 8.12: his GPT mock-up, „zmniejsz wielkość, jak się da… czytelne i dobrze wyglądało"): 132 tall (was 180,
      192 before update318; now 136), the columns narrower (26, gap 5), the pips 18 × 5, the icon 16 with its switch lamp under it */
   const SYS_PANEL = { x: 8, h: 136, colW: 26, gap: 5, pipW: 18, pipH: 5, pipGap: 2, maxPips: 8, icon: 16 };
+  /* NO SWITCH UNDER THE ICON (update350, jj 16.12: „dodałeś pipa nad ikonką modułów, po co — działa jako włącznik
+     i wyłącznik w konsoli, nie powinno tego być”): the lamp is gone; the icon itself still switches its module. */
+  const SWITCH_LAMP = { on: false };
   let _sysPanelRect = null;
   function sysPanelRect() { return _sysPanelRect; }
   /** Where the instruments sit on our console, and what they read (update196). */
@@ -3361,7 +3364,7 @@ const Renderer = (() => {
   function _sysColumn(ctx, ship, sys, cx, cTop, g, clickable, label) {
     const mid = cx + g.colW / 2;
     /* THE SWITCH UNDER THE ICON (update318b, jj's mock-up): ours only — a lamp the width of the bay, lit as the module runs */
-    const sw = clickable && typeof ShipConsole !== 'undefined';
+    const sw = SWITCH_LAMP.on && clickable && typeof ShipConsole !== 'undefined';
     const fTop = cTop + g.icon + (sw ? 13 : 4);
     const fH = g.maxPips * (g.pipH + g.pipGap) + 4;
     const fBot = fTop + fH;
@@ -3498,7 +3501,10 @@ const Renderer = (() => {
     drawSystemIcon(ctx, 'reactor', rx, ry - 2 + rr, rr * 1.9, off ? '#884444' : (ship.isPlayer ? '#ffd780' : '#ffb080'));
     if (clickable) _powerClickZones.push({ x: rx - rr, y: ry - 2, w: rr * 2, h: rr * 2, reactorToggle: true });
     const bx = rx + rr + 6;
-    const bar = _drawReactorHBar(ctx, ship, bx, ry, Math.max(80, barEnd - bx), clickable ? 8 : 6, clickable ? 3 : 2, !!ship.isPlayer);
+    /* THE CORE'S PIPS THE SIZE OF A MODULE'S (update350, jj 16.12: „pipy energii w reaktorze powinny być tej samej wielkości
+       wszędzie — moduły prostokątne, reaktor prawie kwadratowe… mylące”): the column's pip, in as many rows as they take */
+    const G = clickable ? SYS_PANEL : SYS_PANEL_FOE;
+    const bar = _drawReactorHBar(ctx, ship, bx, ry, Math.max(80, barEnd - bx), G.pipH, clickable ? 3 : 2, !!ship.isPlayer, { w: G.pipW, gap: G.pipGap });
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.textAlign = 'right';
     ctx.fillStyle = off ? '#ff5566' : (ship.isPlayer ? '#ffb020' : '#ff9040');
@@ -3566,7 +3572,7 @@ const Renderer = (() => {
     else _sysTankRow(ctx, ship, bx - 10, y0 + 40, BW + 20);      // the tanks (update191; gauges update194)
     const cTop = y0 + 10;
     const wsys = systems.filter(s => s.type === 'weapons');
-    let fBot = cTop + P.icon + 13 + P.maxPips * (P.pipH + P.pipGap) + 4;
+    let fBot = cTop + P.icon + (SWITCH_LAMP.on ? 13 : 4) + P.maxPips * (P.pipH + P.pipGap) + 4;
     systems.forEach((sys, k) => {
       fBot = _sysColumn(ctx, ship, sys, colX(k), cTop, P, true, _sysLabel(sys, wsys, ship));
     });
@@ -3650,26 +3656,30 @@ const Renderer = (() => {
 
   /* A horizontal run of the core's pips, left to right (update130), with
      the heat as a thin strip under it. Returns the rectangle it took. */
-  function _drawReactorHBar(ctx, ship, x, y, w, pipH, heatH, big) {
+  function _drawReactorHBar(ctx, ship, x, y, w, pipH, heatH, big, size = null) {
     const pips = reactorPips(ship);
-    const n = Math.max(1, pips.length), gap = big ? 3 : 2;
-    const pw = Math.min(big ? 24 : 12, Math.floor((w - gap * (n - 1)) / n));
+    const n = Math.max(1, pips.length), gap = size ? size.gap : big ? 3 : 2;
+    /* `size` (update350): a module's pip, as many to a row as fit, the rest in rows under them */
+    const pw = size ? size.w : Math.min(big ? 24 : 12, Math.floor((w - gap * (n - 1)) / n));
+    const fit = size ? Math.max(1, Math.min(n, Math.floor((w + gap) / (pw + gap)))) : n;
+    const rows = Math.ceil(n / fit), per = Math.ceil(n / rows);          // the rows evened out: 9 is 5 + 4, not 8 + 1
     const fills = [];
     pips.forEach((pp, p) => {
-      const px = x + p * (pw + gap);
+      const px = x + (p % per) * (pw + gap), py = y + Math.floor(p / per) * (pipH + gap);
       ctx.fillStyle = pp.kind === 'free' && !big ? '#ff9040' : pp.fill;
       fills.push(ctx.fillStyle);
-      ctx.fillRect(px, y, pw, pipH);
-      if (pp.repairing) repairFill(ctx, px, y, pw, pipH, ship.reactor?.sys?.repairProgress);
+      ctx.fillRect(px, py, pw, pipH);
+      if (pp.repairing) repairFill(ctx, px, py, pw, pipH, ship.reactor?.sys?.repairProgress);
       ctx.strokeStyle = pp.edge; ctx.lineWidth = big ? 1 : 0.5;
-      ctx.strokeRect(px, y, pw, pipH);
+      ctx.strokeRect(px, py, pw, pipH);
     });
-    const bw = n * (pw + gap) - gap;
+    const bw = per * (pw + gap) - gap;
+    const pipsH = rows * (pipH + gap) - gap;
     const H = (typeof REACTOR_HEAT_CONFIG !== 'undefined') ? REACTOR_HEAT_CONFIG : null;
     const heat = Utils.clamp(ship.reactorHeat ?? 0, 0, 100);
     const crit = H ? H.criticalHeat : 90, warn = H ? H.warnHeat : 70;
     const col = heat >= crit ? '#ff2d44' : heat >= 80 ? '#ff7c20' : heat >= warn ? '#ffb020' : '#4d8fbf';
-    const hy = y + pipH + 2;
+    const hy = y + pipsH + 2;
     ctx.fillStyle = 'rgba(20,24,36,0.95)';
     ctx.fillRect(x, hy, bw, heatH);
     ctx.fillStyle = col;
@@ -3678,7 +3688,7 @@ const Renderer = (() => {
     [warn, crit].forEach(v => ctx.fillRect(x + bw * v / 100, hy - 1, 1, heatH + 2));
     /* What was painted, for the tests to ask the picture: every pip's
        colour left to right, the heat track and how far it is filled. */
-    return { x, y, w: bw, h: pipH + 2 + heatH, heat, col, warn, pipW: pw, pipH, fills,
+    return { x, y, w: bw, h: pipsH + 2 + heatH, heat, col, warn, pipW: pw, pipH, rows, per, fills,
              track: { x, y: hy, w: bw, h: heatH }, filled: bw * heat / 100 };
   }
 
@@ -6384,7 +6394,7 @@ const Renderer = (() => {
     drawRetreatBar,
     drawEventPopup,
     drawOutcome,
-    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, switchLamp, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
+    drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, switchLamp, SWITCH_LAMP, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
     drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, drawMaatBoardBar, maatBoardX, maatWord, maatCol,
     drawLunarClock, lunarClockText,                 // update294

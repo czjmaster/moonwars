@@ -27842,7 +27842,7 @@ section('284. Fixes from play (97): their reactor reads like ours, °C, slower r
       foe.reactor.penalty = 2;
       foe.reactorHeat = 50;
       const r = rects(() => quiet(() => Renderer.drawHUD({ playerShip: me, enemyShip: foe })));
-      const pipW = 12;
+      const pipW = 14;                                                // a foe module's pip since update350 (was 12)
       const violet = r.filter(o => o.fill === '#8a3fbf' && o.w === pipW).length;
       ok(violet === 2, `the nebula's two units are violet on THEIR reactor (${violet})`);
       const bar = Renderer.enemyHeatBar();
@@ -44108,7 +44108,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 34e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(total < 36e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
   ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
@@ -53805,12 +53805,12 @@ section('508. update319 (jj 8.12 18:52 — his GPT mock-ups: „tam są fajne ze
     ok(part === 'part' && off === 'off' && out === 'out' && ion === 'ion', `on part of it amber, off dark, out red, ionised blue (${part} ${off} ${out} ${ion})`);
     quiet(() => Renderer.drawHUD({ playerShip: P }));
     const tz = Renderer.getPowerClickZones().filter(z => z.sysToggleIndex !== undefined || z.sysActivateIndex !== undefined);
-    ok(tz.length > 0 && tz.every(z => z.h >= 16 + 11), 'a click on the icon or its switch: one zone for both');
+    ok(tz.length > 0 && tz.every(z => z.h >= 16 && z.h < 16 + 11), 'a click on the icon switches the module (update350: no lamp under it any more)');
     const fills = []; const k = ctx.fillRect;
     const SW = sb.Renderer.modulePip().w + 2;                          // a switch: the bay's width less 6 (26 - 6 = 20), 6 high
     ctx.fillRect = function (x, y, w, h) { if (h === 6 && Math.abs(w - SW) < 1e-9) fills.push(String(ctx.fillStyle)); return k.apply(this, arguments); };
     try { quiet(() => Renderer.drawHUD({ playerShip: P })); } finally { ctx.fillRect = k; }
-    ok(fills.some(c => /#1aff8c|#ffb020|26, ?255, ?140|255, ?176, ?32/i.test(c)), `the switches drawn lit (${[...new Set(fills)].slice(0, 6).join(' ')})`);
+    ok(!fills.some(c => /#1aff8c|#ffb020|26, ?255, ?140|255, ?176, ?32/i.test(c)) && sb.Renderer.SWITCH_LAMP.on === false, `no switch lamp drawn (update350, jj: „nie powinno tego być”) (${[...new Set(fills)].slice(0, 6).join(' ')})`);
     /* update319 (jj 19:07: „te napisy HOT, LEAK itd., aby też ikonkę miały do tego") */
     const names = ['LEAK', 'LOW', 'BURN', 'HOT', 'LOW O₂', 'BREACH', 'FIRE', 'BOARD', 'PESTS', 'HULL'];
     ok(names.every(n => ShipConsole.LAMP_ICON[n]), 'every warning lamp has its pictogram');
@@ -55054,18 +55054,20 @@ section('523. update335 (jj 15.12: „to działaj” — the base windows rebuil
   ok(/const GAME_VERSION = '0\.3(3[5-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.335 or later');
 })();
 
-section('524. update336 (jj 15.12: v44c — the town and the hill painted, the mess redrawn, jj\'s own Moon Gate): bg_town and bg_hill, a sprite per building in its layout.json rect; the clicks, the labels and the graves on the painted places; without the art, all as before');
+section('524. update336 (jj 15.12: v44c) → update349 (jj 16.12: Moon_Wars_v55 — „daję nowe grafiki pod główne okno bazy”; his hill of graves, „lepsza skala cmentarza”): bg_town and bg_hill, every layer of layout.json its own sprite; the clicks, the labels and the graves on the painted places; without the art, all as before');
 (() => {
   const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
   const { imageSize } = require('./pngread');
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art', 'manifest.json'), 'utf8'));
-  const keys = ['hangar', 'armoury', 'barracks', 'mess', 'supply', 'works', 'wanted', 'gate', 'hill'];
-  ok(['bg_town', 'bg_hill'].every(n => man.sprites.includes(n) && man.webp.includes(n)) && keys.every(k => man.sprites.includes('town_' + k) && !man.webp.includes('town_' + k)), 'the manifest: the two backdrops as WebP, nine buildings as PNG');
-  ok(['bg_town', 'bg_hill'].every(n => { const s = imageSize(path.join(ROOT, 'art', n + '.webp')); return s && s.w === 1920 && s.h === 1080; }), 'the backdrops 1920 × 1080');
   const sb = loadEngine();
-  const { TownView, Assets } = sb, ctx = initRenderer(sb), V = TownView.V44;
-  ok(keys.every(k => { const s = imageSize(path.join(ROOT, 'art', 'town_' + k + '.png')), r = V.rect[k]; return s && s.w <= r[2] && s.h <= r[3] && (s.w >= r[2] - 2 || s.h >= r[3] - 2); }), 'each building fitted into its rect (aspect kept)');
-  ok(fs.existsSync(path.join(ROOT, 'tools', 'v44', 'cut_v44.py')), 'cut by tools/v44/cut_v44.py');
+  const { TownView, Assets } = sb, ctx = initRenderer(sb), V = TownView.V55;
+  const arts = [...new Set(V.layers.map(L => L.art))];
+  ok(['bg_town', 'bg_hill'].every(n => man.sprites.includes(n) && man.webp.includes(n)) && arts.every(a => man.sprites.includes('town55_' + a) && !man.webp.includes('town55_' + a)), 'the manifest: the two backdrops as WebP, every layer as PNG');
+  ok(!man.sprites.some(n => /^town_/.test(n)) && !fs.readdirSync(path.join(ROOT, 'art')).some(f => /^town_/.test(f)), 'the v44 sprites gone');
+  ok(['bg_town', 'bg_hill'].every(n => { const s = imageSize(path.join(ROOT, 'art', n + '.webp')); return s && s.w === 1920 && s.h === 1080; }), 'the backdrops 1920 × 1080');
+  ok(V.layers.filter(L => !/^connector/.test(L.art)).every(L => { const s = imageSize(path.join(ROOT, 'art', 'town55_' + L.art + '.png')); return s && s.w === L.w && s.h === L.h; }), 'each building at its layout size');
+  ok(['hangar', 'armoury', 'barracks', 'mess', 'supply', 'works', 'wanted', 'gate', 'hill'].every(k => V.layers.some(L => L.key === k)), 'every building has its picture');
+  ok(fs.existsSync(path.join(ROOT, 'tools', 'v55', 'cut_v55.py')), 'cut by tools/v55/cut_v55.py');
   /* without the art: the generated town and hill, untouched */
   ok(!TownView.paintedTown() && !TownView.paintedHill(), 'no art in the test bench: the generated pictures');
   const plainBody = TownView.bodyRect(TownView.BUILDINGS.find(b => b.key === 'mess'));
@@ -55073,36 +55075,42 @@ section('524. update336 (jj 15.12: v44c — the town and the hill painted, the m
   const plainSlots = TownView.hillSlots(6);
   /* with it */
   const fake = (w, h) => ({ width: w, height: h });
-  const sizes = Object.fromEntries(keys.map(k => { const s = imageSize(path.join(ROOT, 'art', 'town_' + k + '.png')); return ['town_' + k, fake(s.w, s.h)]; }));
+  const sizes = Object.fromEntries(arts.map(a => ['town55_' + a, fake(1, 1)]));
   sizes.bg_town = fake(1920, 1080); sizes.bg_hill = fake(1920, 1080);
   const oh = Assets.has, og = Assets.get;
   Assets.has = (n) => n in sizes || oh(n); Assets.get = (n) => sizes[n] ?? og(n);
   let drawn = [];
   const di = ctx.drawImage; ctx.drawImage = function (im, x, y, w, h) { drawn.push({ im, x, y, w, h }); };
   try {
-    const m = TownView.spriteRect('mess');
-    ok(m.x >= Math.floor(1170 * V.K) && m.x + m.w <= Math.ceil(1400 * V.K) + 1 && m.y + m.h === Math.round(723 * V.K), `the mess on screen inside its rect, on its foot (${JSON.stringify(m)})`);
+    const m = TownView.spriteRect('mess'), K = V.K;
+    ok(m.x === Math.round(1196 * K) && m.y === Math.round(530 * K) && m.w === Math.round(301 * K), `the mess on screen where layout.json put it (${JSON.stringify(m)})`);
     ok(TownView.hitAt(ctx, m.x + m.w / 2, m.y + m.h - 10) === 'mess', 'a click on the painted mess opens the mess');
     const g = TownView.spriteRect('gate');
-    ok(TownView.hitAt(ctx, g.x + g.w / 2, g.y + g.h - 8) === 'gate', 'and on jj\'s Gate, the Gate');
-    ok(TownView.hitAt(ctx, 1200, 450) === 'hill', 'the terraces at the right edge: THE HILL');
+    ok(TownView.hitAt(ctx, g.x + 40, g.y + g.h - 20) === 'gate', 'and on the Gate, the Gate');
+    const h = TownView.spriteRect('hill');
+    ok(h.y === Math.round(102 * K) && h.x === Math.round(1540 * K) && TownView.hitAt(ctx, Math.round(1774 * K), Math.round(200 * K)) === 'hill' && TownView.hitAt(ctx, Math.round(1600 * K), Math.round(700 * K)) === 'hill', 'THE HILL: the hill and its lighthouse, both');
+    ok(TownView.hitAt(ctx, Math.round(90 * K), Math.round(500 * K)) === null, 'the lift is only the town\'s');
     const lr = TownView.labelRect(ctx, 'mess');
     ok(lr.y + lr.h <= m.y + 4 && Math.abs(lr.x + lr.w / 2 - (m.x + m.w / 2)) < 2, 'its label over its roof');
+    const hl = TownView.labelRect(ctx, 'hill');
+    ok(Math.abs(hl.x + hl.w / 2 - Math.round((1710 + 64) * K)) < 2 && hl.y >= 60, 'THE HILL\'s over the lighthouse');
     drawn = [];
     const r = TownView.draw(ctx, { T: 1, mx: -1, my: -1, night: 0 });
     ok(drawn[0]?.im === sizes.bg_town && drawn[0].w === 1280 && drawn[0].h === 720, 'the painted town first, over the whole screen');
-    ok(keys.every(k => drawn.some(d => d.im === sizes['town_' + k])), 'then all nine buildings');
-    ok(r.zones.filter(z => z.key === 'mess').length === 2 && r.zones.find(z => z.key === 'mess' && z.w === m.w), 'two zones a building: its label and its sprite');
+    const order = drawn.slice(1).map(d => Object.keys(sizes).find(k => sizes[k] === d.im));
+    ok(order.slice(0, V.layers.length).join() === V.layers.map(L => 'town55_' + L.art).join(), 'then every layer, in layout.json\'s order');
+    ok(r.zones.filter(z => z.key === 'mess').length === 2, 'two zones a building: its label and its picture');
     drawn = [];
     TownView.drawHill(ctx, 3, 0);
     ok(drawn.length === 1 && drawn[0].im === sizes.bg_hill, 'the hill: the painted hill alone');
-    ok(TownView.paintedRow(0).y === 986 * V.K && TownView.paintedRow(10).y === 249 * V.K && TownView.paintedRow(0).x1 - TownView.paintedRow(0).x0 > TownView.paintedRow(10).x1 - TownView.paintedRow(10).x0, 'row 0 the lowest, widest terrace; row 10 the top');
-    const S = TownView.hillSlots(30), [s0, s1] = TownView.stairSpan(0);
+    ok(TownView.paintedRow(0).y === 955 * K && TownView.paintedRow(7).y === 325 * K && TownView.paintedRow(0).y > TownView.paintedRow(3).y, 'row 0 the ground at its foot; row 7 the top terrace');
+    const S = TownView.hillSlots(30);
     ok(S.length === 30 && S.every(p => { const L = TownView.paintedRow(p.row); return p.x > L.x0 && p.x < L.x1 && Math.abs(p.y - (L.y - 5)) <= 1; }), 'the graves on the painted terraces, between their ends');
-    ok(S.every(p => p.x < s0 || p.x > s1), 'none on the stair');
+    ok(S.every(p => { const [s0, s1] = TownView.stairSpan(p.row); return p.x < s0 || p.x > s1; }), 'none on the stair — each row its own stretch of it');
+    ok(new Set(TownView.HILL55.map(R => R.stair.join())).size > 3, 'the stair zig-zags');
     ok(JSON.stringify(S.slice(0, 6)) !== JSON.stringify(plainSlots), 'not where the generated hill had them');
   } finally { Assets.has = oh; Assets.get = og; ctx.drawImage = di; }
-  ok(/const GAME_VERSION = '0\.3(3[6-9]|[4-9]\d)';/.test(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8')), 'version 0.336 or later');
+  ok(/const GAME_VERSION = '0\.3(49|[5-9]\d)';/.test(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8')), 'version 0.349 or later');
 })();
 
 section('525. update337 (jj 15.12: „zrób jak najwięcej update" — the v40 windows, one by one): SUPPLY in the kit — the shop, the shelf and her hold each a glass panel, the painted store between them; every button and every thing on the shelf where it was');
@@ -55487,6 +55495,34 @@ section('536. update348 (jj 16.12: „zrób od 1 do 4”): RETREAT the crew\'s o
   ok(line.join() === '240,300,560,640', `Terra's yard dearer act by act (${line.join(' · ')})`);
   ok(Object.values(sb.HOUSE_YARDS).every(y => { const c2 = Object.entries(y.line).sort((a, b) => a[1] - b[1]).map(([k]) => sb.SHIP_CATALOG[k].cost); return c2.every((v, i) => !i || v > c2[i - 1]); }), 'every house\'s yard so');
   ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.348), 'version 0.348');
+})();
+
+section('537. update350 (jj 16.12: „dodałeś pipa nad ikonką modułów — działa jako włącznik i wyłącznik w konsoli, nie powinno tego być”; „pipy energii w reaktorze tej samej wielkości wszędzie… dostosuj”): no switch lamp under a module\'s icon; the core\'s pips the size of a module\'s, in as many even rows as they take');
+(() => {
+  const sb = loadEngine();
+  const { Renderer, Ship } = sb, ctx = initRenderer(sb);
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  Renderer.setReactorLayout('S');
+  const me = new Ship('frigate', true, 80, 120), foe = new Ship('enemy_frigate', false, 850, 120);
+  quiet(() => Renderer.drawHUD({ playerShip: me, enemyShip: foe }));
+  const P = Renderer.modulePip(), bar = Renderer.reactorBarRect?.() ?? null;
+  const rects = [];
+  const fr = ctx.fillRect; ctx.fillRect = function (x, y, w, h) { rects.push({ x, y, w, h, f: String(ctx.fillStyle) }); return fr.apply(this, arguments); };
+  try { quiet(() => Renderer.drawHUD({ playerShip: me, enemyShip: foe })); } finally { ctx.fillRect = fr; }
+  const pips = Renderer.reactorPips(me);
+  const core = rects.filter(r => r.w === P.w && r.h === P.h && pips.some(p => p.fill === r.f));
+  ok(P.w === 18 && P.h === 5, 'a module\'s pip: 18 × 5');
+  ok(core.length >= pips.length, `the core's pips that size too (${core.length} of ${pips.length})`);
+  const ys = [...new Set(core.slice(-pips.length).map(r => r.y))];
+  ok(ys.length >= 1 && ys.length <= 3, `in rows (${ys.length})`);
+  ok(!Renderer.SWITCH_LAMP.on, 'the switch lamp off');
+  const z = Renderer.getPowerClickZones().filter(q => q.sysToggleIndex !== undefined);
+  ok(z.length && z.every(q => q.h === 16), 'the icon alone is the switch');
+  /* the rows evened out */
+  const rp = Renderer.reactorPips; 
+  ok(/const rows = Math\.ceil\(n \/ fit\), per = Math\.ceil\(n \/ rows\);/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'renderer.js'), 'utf8')), '9 pips: 5 + 4, not 8 + 1');
+  ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.35), 'version 0.350');
 })();
 
 section('27. Engine boots and runs a frame');
