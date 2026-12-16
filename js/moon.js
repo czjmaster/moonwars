@@ -80,7 +80,7 @@ const Moon = (() => {
         { id: 'imbrium', name: 'MARE IMBRIUM', role: 'enemyA', act: 1, territories: [
           { id: 'imb_arch',  name: 'ARCHIMEDES',    type: 'INDUSTRY', lat: 29.7, lon: -4,    chapters: ['ch1', 'ch2'] },
           { id: 'imb_plato', name: 'PLATO RIM',     type: 'PORT',     lat: 51.6, lon: -9.3,  chapters: ['ch3', 'a1sh'] },
-          { id: 'imb_irid',  name: 'SINUS IRIDUM',  type: 'HARVEST',  lat: 44.1, lon: -31.5, chapters: ['ch4', 'ch5'] },
+          { id: 'imb_irid',  name: 'SINUS IRIDUM',  type: 'HARVEST',  lat: 44.1, lon: -31.5, chapters: ['ch4'] },
           { id: 'imb_lamb',  name: 'LAMBERT FIELD', type: 'HARVEST',  lat: 25.8, lon: -21,   chapters: ['ch6', 'ch8'] },
           { id: 'imb_timo',  name: 'TIMOCHARIS',    type: 'MINES',    lat: 26.7, lon: -13.1, chapters: ['a1ar', 'a1ck'] },
           { id: 'imb_cass',  name: 'CASSINI',       type: 'CITY',     lat: 40.2, lon: 4.6,   chapters: ['ch9'] },
@@ -94,8 +94,8 @@ const Moon = (() => {
           { id: 'pro_cope',  name: 'COPERNICUS',    type: 'PORT',     lat: 9.6,  lon: -20.1, chapters: ['a2c8', 'a2c9'] },
         ] },
         { id: 'nubium', name: 'MARE NUBIUM', role: 'enemyB', act: 3, territories: [
-          { id: 'nub_bull',  name: 'BULLIALDUS',    type: 'MINES',    lat: -20.7, lon: -22.2, chapters: ['a3c1', 'a3c2'] },
-          { id: 'nub_rupe',  name: 'RUPES RECTA',   type: 'INDUSTRY', lat: -22,   lon: -7.8,  chapters: ['a3c3'] },
+          { id: 'nub_bull',  name: 'BULLIALDUS',    type: 'MINES',    lat: -20.7, lon: -22.2, chapters: ['a3c1', 'ch5'] },   // BOARDING, after THE CHAIR (update345)
+          { id: 'nub_rupe',  name: 'RUPES RECTA',   type: 'INDUSTRY', lat: -22,   lon: -7.8,  chapters: ['a3c2', 'a3c3'] },
           { id: 'nub_ptol',  name: 'PTOLEMAEUS',    type: 'CITY',     lat: -9.3,  lon: -1.9,  chapters: ['a3c4'] },
           { id: 'nub_gass',  name: 'GASSENDI',      type: 'HARVEST',  lat: -17.5, lon: -40,   chapters: ['a3c5'] },
           { id: 'nub_camp',  name: 'CAMPANUS',      type: 'HARVEST',  lat: -28,   lon: -27.8, chapters: ['ch7'] },

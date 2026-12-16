@@ -51240,16 +51240,16 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
 
   /* THE CHAPTER */
   const ch5 = Story.chapterById('ch5');
-  ok(ch5 && ch5.n === 6 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'chapter 5, BOARDING, from Harold');
+  ok(ch5 && ch5.n === 2 && Story.actOf('ch5')?.n === 3 && ch5.giver === 'harold' && ch5.mission === 'courier' && ch5.boarders && ch5.teaches.includes('boarding') && Story.teacher('boarding')?.id === 'ch5', 'BOARDING, from Harold — Act III\'s second chapter since update345');
   ok(['THEIR STORM', 'BOARD', 'THE VOID', 'RECALL', 'PRISONERS'].every(k => ch5.hints.some(h => h.startsWith(k + ' —'))), 'what is new: their storm, BOARD, the void, RECALL, prisoners');
-  ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /own word/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, and the crew going on its own word (update310: no captain in Act I)');
+  ok(/Pegasus people and robots cross unhurt/.test(ch5.hints.join(' ')) && /carbonite bay/.test(ch5.hints.join(' ')) && /the captain's order: 5 knowledge/.test(ch5.hints.join(' ')), 'in the game\'s rules: Pegasus and robots need no air out there, the carbonite bay, and BOARD the captain\'s order (update345: flown with a captain)');
   ok(/regolith/.test(ch5.brief) && !/Lunara|crystal|mineral|evacuat/i.test([ch5.brief, ch5.line, ch5.done, ...ch5.hints].join(' ')), 'Harold the miner; no spoiler');
 
   /* NOT ACROSS BEFORE IT */
   {
     quiet(() => { fresh(before); T._startContract(launch(null)); });
     let said = heard(() => T._launchBoarders());
-    ok(said.some(m => /Harold teaches it: ACT I · CHAPTER 6, BOARDING/.test(m)) && !T.boardingParty, 'a new game, before chapter 5: BOARD says who teaches it');
+    ok(said.some(m => /Harold teaches it: ACT III · CHAPTER 2, BOARDING/.test(m)) && !T.boardingParty, 'a new game, before chapter 5: BOARD says who teaches it');
     quiet(() => { fresh([...before, 'ch5']); T._startContract(launch(null)); });
     said = heard(() => T._launchBoarders());
     ok(!said.some(m => /Harold teaches it/.test(m)), 'after it: the order is the order');
@@ -51261,8 +51261,9 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
     ok(/\(typeof Story === 'undefined' \|\| Story\.on\('boarding'\)\) &&          \/\/ not before chapter 5/.test(g), 'a refused surrender does not storm us before it');
   }
 
-  /* THEIR STORM, IN IT */
-  {
+  /* THEIR STORM, IN IT — the captain it needs since update345 left out: this is the storm, not the chair */
+  const _nc = ch5.needsCaptain; ch5.needsCaptain = false;
+  try {
     quiet(() => { fresh(before); T._startContract(launch('ch5')); });
     const E = fight();
     ok(!!E, 'a fight with two or more of them');
@@ -51284,7 +51285,7 @@ section('489. update300 (jj 5.12 20:09 — „ok załadowane co następne"; Act 
     quiet(() => { fresh([...before, 'ch5']); T._startContract(launch(null)); });
     const F2 = fight();
     if (F2) { F2.hull = 1; ok(T._storyBoarders() === null, 'no chapter, no promised storm'); CombatManager.end(); }
-  }
+  } finally { ch5.needsCaptain = _nc; }
   ok(/_storyBoarders\(\);                                       \/\/ chapter 5's assault team/.test(read('js/game.js')), 'checked every frame of a fight');
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.3), 'version 0.300');
 })();
@@ -51308,7 +51309,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* update310: PAPYRI AND SEALS went out of Act I with the captain — kept whole in Story.LATER, the rest numbered on */
   /* update314: …and Act III's sixth since update314 (its id kept) */
   const [c6, c8, c9] = ['ch6', 'ch8', 'ch9'].map(id => Story.chapterById(id)), c7 = Story.chapterById('ch7');
-  ok(Story.CHAPTERS.length === 11 && Story.CHAPTERS.every((c, i) => c.n === i + 1) && !Story.CHAPTERS.includes(c7) && Story.actOf(c7)?.n === 3 && c7.n === 6, 'Act I: eight chapters (PAPYRI AND SEALS is the captain\'s act\'s, its sixth)');
+  ok(Story.CHAPTERS.length === 10 && Story.CHAPTERS.every((c, i) => c.n === i + 1) && !Story.CHAPTERS.includes(c7) && Story.actOf(c7)?.n === 3 && c7.n === 7, 'Act I: eight chapters (PAPYRI AND SEALS is the captain\'s act\'s, its sixth)');
   ok(c6.giver === 'marshal' && c6.mission === 'patrol' && c6.teaches.includes('long') && Story.teacher('long') === c6, '6 BORDER PATROL: the marshal, two sectors — the long contracts are its');
   ok(quiet(() => { Save.reset(); Save.load(); return Story.giverName('marshal') === TownView.keeper('WANTED').name && Story.giverName('marshal').length > 0; }), `the marshal by his keeper's name (${quiet(() => Story.giverName('marshal'))})`);
   ok(c7.giver === 'mei' && c7.teaches.includes('records') && Chips.RECORDS[c7.record]?.kind === 'mercy' && Story.teacher('records') === c7, 'PAPYRI AND SEALS: Mei, with a seal (OPEN HAND) — teaching the records again (Act III)');
@@ -51323,7 +51324,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* 6 — TWO SECTORS AND MORE WAIT FOR IT */
   quiet(() => {
     fresh(upTo(5));
-    ok(/two sectors and more come with ACT I · CHAPTER 7/.test(sb.missionRefusal(MISSIONS.patrol) ?? '') && /CHAPTER 7/.test(sb.missionRefusal(MISSIONS.relief) ?? ''), 'a new game: no long contract before chapter 6');
+    ok(/two sectors and more come with ACT I · CHAPTER 6/.test(sb.missionRefusal(MISSIONS.patrol) ?? '') && /CHAPTER 6/.test(sb.missionRefusal(MISSIONS.relief) ?? ''), 'a new game: no long contract before chapter 6');
     ok(sb.missionRefusal(MISSIONS.patrol, null, 'ch6') == null && sb.missionRefusal(MISSIONS.courier) == null, 'but chapter 6 flies its own; one sector as ever');
     ok(launch('ch6', 'patrol').story === 'ch6', 'chapter 6 launched on a patrol');
     fresh(upTo(5));
@@ -51355,7 +51356,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* 8 — TERRA'S CARRIER */
   quiet(() => {
     fresh(upTo(6));
-    ok(/after ACT I · CHAPTER 8/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
+    ok(/after ACT I · CHAPTER 7/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
     fresh(upTo(7));
     const cc0 = Base.cc(), n0 = Base.get().ships.length, crew0 = Base.crew().length;
     BaseScreen.open(); BaseScreen._act('story', 'ch8');
@@ -51365,7 +51366,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
     ok(BaseScreen._storyCarrier() === 'picked' && Base.get().ships.length === n0 + 1, 'no second one');
     BaseScreen._act('ship', 0);
     const no = Base.launch({ shipIndex: 0, crewIds: [], mission: 'courier', story: 'ch8', hold: new CargoGrid(12, 12) });
-    ok(!no.ok && /CHAPTER 8 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
+    ok(!no.ok && /CHAPTER 7 flies a carrier/.test(no.message), 'the chapter flies a carrier or not at all');
     fresh(upTo(7));
     while (Base.get().ships.length < Base.shipSlots()) Base.get().ships.push({ key: Base.get().ships[0].key, data: null });
     ok(!Base.giftCarrier('enemy_geb').ok, 'no free berth: Terra waits');
@@ -51626,7 +51627,7 @@ section('491. update302 (jj 5.12 21:34 — „zrób co jeszcze możesz zrobić, 
     const tx = joined(() => BaseScreen.draw(ctx));
     ok(tx.includes('THE END OF ACT I') && tx.includes('PERFECT READINGS') && tx.includes('THE STONE') && tx.includes('logged, and left on its rock'), 'after the last chapter: THE END OF ACT I — and the stone, left');
     const info = BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null);
-    ok(info.rows[0].join() === 'CHAPTERS,11 of 11' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
+    ok(info.rows[0].join() === 'CHAPTERS,10 of 10' && info.rows.some(r => r[0] === 'THE CHRONICLE' && /^3 of \d+ pages$/.test(r[1])), `what was found (${info.rows.map(r => r.join(': ')).join(' · ')})`);
     quiet(() => { const g = Base.warehouseGrid(); g.add('lunar_crystal'); Base.commitWarehouse(g); });
     ok(BaseScreen._actEndInfo(Story.chapterById('ch9'), 'Marcus', null).rows.some(r => r[0] === 'THE STONE' && r[1] === 'on the shelf'), 'or on the shelf');
     ok(BaseScreen._zonesFor('newsClose').length === 1, 'nothing behind it answers, and a stray click does not end it: only CONTINUE');
@@ -52188,20 +52189,20 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
   {
     quiet(() => { Base.addCrew(sb.makeStartingCrew()[0].serialise()); T._startContract(launch()); });
     ok(!T.commander && T._chairEmpty() && sb.Game.ordersOpen() && !sb.Game.hasCommander(), 'out there with nobody in the chair: the orders are open');
-    /* update333 (jj 15.12: „rozkazy działają, mimo że nie mam kapitana”): the crew goes across and back on its own word; the doors are the captain's */
-    const n = heard(() => { ok(T._orderRefused('board') === false && T._orderRefused('recall') === false, 'BOARD, RECALL: not refused'); });
-    ok(!n.length && T._payOrder('board') === true, 'and free — nothing said, nothing paid (there is no knowledge to pay them from)');
+    /* update333 let the crew board and recall on its own word; update345 (jj 16.12: „rozkazy nie powinny działać bez kapitana”) took it back */
+    const n = heard(() => { ok(T._orderRefused('board') === true && T._orderRefused('recall') === true, 'BOARD, RECALL: refused with the chair empty (update345)'); });
+    ok(n.length === 2 && n.every(m => /is a captain's order\. The first captain comes with the end of ACT II\./.test(m)) && T._payOrder('board') === true, 'and said why — and nothing to pay from');
     ok(T._needCommander('RETREAT', true) === false && /_needCommander\('RETREAT', true\)/.test(G), 'RETREAT too');
     const s2 = heard(() => { ok(T._needCommander('EVASIVE PATTERN') === true, 'a special order is his: refused'); });
     ok(s2.some(m => /No commander in the chair/.test(m)), 'with the old words');
-    ok(/crewWord \? 'ORDERS · NO CAPTAIN — THE CREW: BOARD, RECALL, RETREAT'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · NO CAPTAIN'/.test(read('js/console.js')), 'the order panel and the MFD say whose word it is (update333: no captain — the crew boards, recalls, retreats)');
+    ok(/crewWord \? 'ORDERS · NO CAPTAIN YET — THEY WAIT FOR THE CHAIR'/.test(read('js/renderer.js')) && /crew \? 'ORDERS · NO CAPTAIN'/.test(read('js/console.js')), 'the order panel and the MFD say the orders wait for the chair (update345)');
     /* his board's things wait for him */
     ok(T._awardRecord('a test') === null && T._awardChip({ minLevel: 1, maxLevel: 2 }, 'a test') === null, 'no record and no tablet from a fight before him');
   }
 
   /* ── PAPYRI AND SEALS WAIT WITH HIM ── */
-  ok(Story.CHAPTERS.length === 11 && !Story.CHAPTERS.some(c => c.id === 'ch7') && Story.ACT3_CHAPTERS?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS out of it (the captain\'s act\'s since update314)');
-  ok(Story.chapterById('ch8').n === 8 && Story.chapterById('ch9').n === 11 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 8, PERFECT READINGS 11 (update315: SHIELDS, TWO KINDS OF GUN, THE CLOAK in among them)');
+  ok(Story.CHAPTERS.length === 10 && !Story.CHAPTERS.some(c => c.id === 'ch7') && Story.ACT3_CHAPTERS?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS out of it (the captain\'s act\'s since update314)');
+  ok(Story.chapterById('ch8').n === 7 && Story.chapterById('ch9').n === 10 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 7, PERFECT READINGS 10 (update345: BOARDING out to Act III) (update315: SHIELDS, TWO KINDS OF GUN, THE CLOAK in among them)');
   ok(/CHAPTER \$\{Story\.teacher\?\.\('carrier'\)\?\.n \?\? 7\}/.test(read('js/base.js')) && /ACT I · CHAPTER \$\{\(typeof Story !== 'undefined' && Story\.lastChapter\?\.\(\)\?\.n\) \|\| 8\}/.test(read('js/storyview.js')), 'the chapter numbers in the words come from the chapters');
   ok(/const CAPTAIN_MECHS = \['records', 'tablets'\];/.test(S) && /if \(CAPTAIN_MECHS\.includes\(mech\) && captainHeld\(\)\) return false;/.test(S), 'rule 4: what lives on his board waits for him');
   ok(!/the commander pays for it in knowledge/.test(Story.chapterById('ch5').hints.join(' ')), 'BOARDING no longer says the commander pays');
@@ -52263,7 +52264,7 @@ section('500. update311 (jj 7.12 05:19 — „ok działaj" on Act II): ACT II �
   ok(a1 && a2 && Story.actOf(a1).n === 2 && Story.actOf('ch3').n === 1 && Story.ALL.map(c => c.id).slice(0, act1.length + 2).join() === [...act1, 'a2c1', 'a2c2'].join(), 'Act II\'s chapters after Act I\'s, by ids of their own');
   ok(Story.kick(a1) === 'ACT II · CHAPTER 1' && Story.kick(Story.chapterById('ch4')) === 'ACT I · CHAPTER 5', 'named with their act: ACT II · CHAPTER 1');
   ok(Story.endsAct(Story.chapterById('ch9')) && !Story.endsAct(a2) && !Story.endsAct(a1), 'Act I\'s last ends it; Act II\'s last so far does not');
-  ok(Story.CHAPTERS.length === 11 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s (eleven since update315)');
+  ok(Story.CHAPTERS.length === 10 && Story.CHAPTERS.every(c => Story.actOf(c).n === 1), 'Story.CHAPTERS is still Act I\'s (ten since update345)');
   ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test([a1, a2].map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
   ok([a1, a2].every(c => c.hints.every(h => Story.hintIcon(h) && StoryView.CREATURE_ICONS[Story.hintIcon(h)])), 'every hint of theirs carries a picture: a face, a skill\'s squares, a coin');
   {
@@ -52672,12 +52673,12 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
 
   /* ── THE ACT ── */
   const C = Object.fromEntries(a3.map(id => [id, Story.chapterById(id)]));
-  ok(Story.ACTS.length >= 3 && Story.ACTS[2].roman === 'III' && Story.ACTS[2].complete && a3.join() === 'a3c1,a3c2,a3c3,a3c4,a3c5,ch7,a3c7' && Story.ACT3_CHAPTERS.every((c, i) => c.n === i + 1), 'Act III: seven chapters, PAPYRI AND SEALS its sixth (its old id kept)');
-  ok(Story.LATER.length === 0 && Story.kick(C.ch7) === 'ACT III · CHAPTER 6' && Story.teacher('records') === C.ch7 && Story.teacher('tablets') === C.a3c4, 'nothing waits any more: records and tablets each have their chapter');
+  ok(Story.ACTS.length >= 3 && Story.ACTS[2].roman === 'III' && Story.ACTS[2].complete && a3.join() === 'a3c1,ch5,a3c2,a3c3,a3c4,a3c5,ch7,a3c7' && Story.ACT3_CHAPTERS.every((c, i) => c.n === i + 1), 'Act III: eight chapters, BOARDING its second (update345), PAPYRI AND SEALS its seventh (old ids kept)');
+  ok(Story.LATER.length === 0 && Story.kick(C.ch7) === 'ACT III · CHAPTER 7' && Story.teacher('records') === C.ch7 && Story.teacher('tablets') === C.a3c4, 'nothing waits any more: records and tablets each have their chapter');
   ok(C.a3c1.needsCaptain && C.a3c1.needsOrder && C.a3c2.levelGift && C.a3c2.needsNoPoints && C.a3c3.needsSpecial && C.a3c3.needsSpecialOrder
      && C.a3c4.tabletGift?.key === 'tablet_golden_ratio_1' && C.a3c4.needsBoardTablet && C.a3c4.needsTabletUse && C.a3c5.mercy && C.a3c5.needsKarma
      && C.a3c7.mission === 'mothership' && C.a3c7.page && Story.endsAct(C.a3c7), 'what each asks — and THE SERPENT ends the act');
-  ok(['harold', 'marcus', 'harold', 'marcus', 'mei', 'mei', 'harold'].join() === a3.map(id => C[id].giver).join(), 'Harold, Marcus, Harold, Marcus, Mei, Mei, Harold');
+  ok(['harold', 'harold', 'marcus', 'harold', 'marcus', 'mei', 'mei', 'harold'].join() === a3.map(id => C[id].giver).join(), 'Harold, Harold (BOARDING), Marcus, Harold, Marcus, Mei, Mei, Harold');
   ok(Object.values(C).every(c => c.hints.every(h => { const k = Story.hintIcon(h); return k && (StoryView.CREATURE_ICONS[k] || (typeof sb.Renderer.systemGlyph === 'function' && sb.Renderer.systemGlyph(k) !== '?')); })), 'every hint carries a picture');
   ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
   ok(/a routine order costs 1, BOARD 5/.test(C.a3c1.hints.join(' ')) && Commander.ROUTINE.save.cost === 1 && Commander.ROUTINE.board.cost === 5
@@ -52825,7 +52826,7 @@ section('503. update314 (jj 7.12 07:31 — „załadowane"; 06:31 „całość o
     ok(Story.isDone('a3c7') && Story.actDone(3) && Story.actPaid(3) && said.some(m => /^ACT III · COMPLETE — the act pays: 4000 CC/.test(m)), 'closed: ACT III · COMPLETE, paid');
     ok(Save.getScrapBank() >= cc0 + 4000 && shelf.includes('tablet_absolute_zero_2') && shelf.includes('arm_plasma_pistol_gold') && Base.chronicleIds().length === p0 + 1, '4000 CC, Absolute Zero II, a Gold Plasma Pistol — and a page');
     const info = BaseScreen._actEndInfo(C.a3c7, 'Harold', null);
-    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,7 of 7' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'KARMA') && /^ACT IV · CHAPTER 1 — THE BOARD, from .+, waits on the DISPATCH board\./.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV next (update316: written — „${info.after}")`);
+    ok(info.roman === 'III' && info.title === 'THE SERPENT' && info.rows[0].join() === 'CHAPTERS,8 of 8' && info.rows.some(r => r[0] === 'THE CAPTAIN' && new RegExp(cap.name).test(r[1])) && info.rows.some(r => r[0] === 'KARMA') && /^ACT IV · CHAPTER 1 — THE BOARD, from .+, waits on the DISPATCH board\./.test(info.after), `its own rows (${info.rows.map(r => r.join(': ')).join(' · ')}); ACT IV next (update316: written — „${info.after}")`);
     const texts = [];
     const ctx = new Proxy({ measureText: (s) => ({ width: String(s).length * 7 }), fillText: (s) => texts.push(String(s)), drawImage: () => {},
       createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) },
@@ -52862,14 +52863,14 @@ section('504. update315 (jj 7.12 08:21 — „Nauka osłon, cloaka, broni"): ACT
   const story = BaseScreen._state;
 
   /* ── THE ACT ── */
-  ok(ids.join() === 'ch1,ch2,ch3,a1sh,ch4,ch5,ch6,ch8,a1ar,a1ck,ch9' && Story.CHAPTERS.every((c, i) => c.n === i + 1)
-     && Story.ACTS[0].of === 11 && Story.lastChapter().id === 'ch9',
-     'Act I: eleven chapters — SHIELDS 4th, TWO KINDS OF GUN 9th and THE CLOAK 10th, PERFECT READINGS still the last');
-  ok(Story.CHAPTERS.map(c => c.giver).join() === 'marcus,mei,marcus,marcus,harold,harold,marshal,marcus,marcus,marshal,marcus',
+  ok(ids.join() === 'ch1,ch2,ch3,a1sh,ch4,ch6,ch8,a1ar,a1ck,ch9' && Story.CHAPTERS.every((c, i) => c.n === i + 1)
+     && Story.ACTS[0].of === 10 && Story.lastChapter().id === 'ch9',
+     'Act I: ten chapters (BOARDING out to Act III, update345) — SHIELDS 4th, TWO KINDS OF GUN 8th and THE CLOAK 9th, PERFECT READINGS still the last');
+  ok(Story.CHAPTERS.map(c => c.giver).join() === 'marcus,mei,marcus,marcus,harold,marshal,marcus,marcus,marshal,marcus',
      'Marcus fits the shields and the launcher; the marshal hands over the cloak');
-  ok(Story.kick(Story.teacher('jobs')) === 'ACT I · CHAPTER 5' && Story.kick(Story.teacher('boarding')) === 'ACT I · CHAPTER 6'
-     && Story.kick(Story.teacher('long')) === 'ACT I · CHAPTER 7' && Story.kick(Story.teacher('carrier')) === 'ACT I · CHAPTER 8',
-     'the chapters that open something renumbered: THE PORT 5, BOARDING 6, BORDER PATROL 7, FIGHTERS 8');
+  ok(Story.kick(Story.teacher('jobs')) === 'ACT I · CHAPTER 5' && Story.kick(Story.teacher('boarding')) === 'ACT III · CHAPTER 2'
+     && Story.kick(Story.teacher('long')) === 'ACT I · CHAPTER 6' && Story.kick(Story.teacher('carrier')) === 'ACT I · CHAPTER 7',
+     'the chapters that open something renumbered: THE PORT 5, BORDER PATROL 6, FIGHTERS 7 — BOARDING Act III\'s 2nd (update345)');
   ok(C.sh.moduleGift?.type === 'shields' && C.sh.needsModule === 'shields' && C.sh.needsShieldBlock
      && C.ar.moduleGift?.type === 'artillery' && C.ar.moduleGift.gun === 'missile_basic' && C.ar.moduleGift.ammo === 'missile_rack' && C.ar.needsModule === 'artillery' && C.ar.needsLauncher
      && C.ck.moduleGift?.type === 'cloaking' && C.ck.needsModule === 'cloaking' && C.ck.needsCloak
@@ -53453,10 +53454,10 @@ section('506. update317 (jj 7.12 13:22 — „drzewko zrób"): THE CAPTAIN\'S PA
     const cap = fresh(A12);
     ok(!Story.on('tablets') && !Story.on('records'), 'test setup: ACT III not flown — no tablets, no records yet');
     const purse = { where: 'on the shelf', items: [new CargoItem('tablet_golden_ratio_1')], pay: () => true };
-    ok(C.specRefusal(cap, 'combat', purse) === `${C.ORDERS.combat.label} — costs a destiny tablet, and tablets come with ACT III · CHAPTER 4.`,
+    ok(C.specRefusal(cap, 'combat', purse) === `${C.ORDERS.combat.label} — costs a destiny tablet, and tablets come with ACT III · CHAPTER 5.`,
        `before DESTINY TABLETS a stone does not pay — its own gift is never spent („${C.specRefusal(cap, 'combat', purse)}")`);
     cap.attrs.leadership = 12; cap.tree = ['combat'];
-    ok(/costs a papyrus or a seal, and records come with ACT III · CHAPTER 6\.$/.test(C.specRefusal(cap, 'weapons', { where: 'on the shelf', items: [new CargoItem('record_open_hand')], pay: () => true }) ?? ''),
+    ok(/costs a papyrus or a seal, and records come with ACT III · CHAPTER 7\.$/.test(C.specRefusal(cap, 'weapons', { where: 'on the shelf', items: [new CargoItem('record_open_hand')], pay: () => true }) ?? ''),
        'before PAPYRI AND SEALS a record does not pay');
   }
 
@@ -53976,9 +53977,9 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
   /* ── 1. THE TABLE ── */
   {
     const act1 = Story.CHAPTERS.filter(c => !c.finale);
-    ok(act1.length === 10 && act1.every(c => c.goal || c.beat), 'every chapter of Act I but the finale has a place to reach or a call on the way');
+    ok(act1.length === 9 && act1.every(c => c.goal || c.beat), 'every chapter of Act I but the finale has a place to reach or a call on the way');
     const goals = act1.filter(c => c.goal);
-    ok(goals.length === 9 && !Story.chapterById('ch4').goal, 'nine places — THE PORT\'s place is the port itself (its crate)');
+    ok(goals.length === 8 && !Story.chapterById('ch4').goal, 'eight places (BOARDING\'s went with it to Act III) — THE PORT\'s place is the port itself (its crate)');
     ok(goals.every(c => c.goal.place && c.goal.who && c.goal.text && c.goal.choices.length === 2 && c.goal.choices.every(x => x.key && x.label)), 'each: a place, somebody there, words, two answers');
     ok(goals.every(c => c.goal.choices.every(x => c.doneBy?.[x.key])), 'every answer at a place has its closing words');
     ok(act1.filter(c => c.beat).every(c => c.beat.choices.every(x => x.key) && Object.keys(c.goal?.after ?? {}).every(k => c.beat.choices.some(x => x.key === k))),
@@ -54085,7 +54086,7 @@ section('511. update323 (jj 12.12 23:26 — „na razie róbmy następne"): Acts
   const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
   quiet(() => { Save.reset(); Save.load(); T._newGame(); });
   const later = Story.ALL.filter(c => !Story.CHAPTERS.includes(c));
-  ok(later.length === 22 && later.every(c => c.goal), `every chapter of Acts II–IV has a place and somebody there (${later.filter(c => !c.goal).map(c => c.id).join(',') || 'all'})`);
+  ok(later.length === 23 && later.every(c => c.goal), `every chapter of Acts II–IV has a place and somebody there (${later.filter(c => !c.goal).map(c => c.id).join(',') || 'all'})`);
   ok(later.every(c => c.goal.choices.length === 2 && c.goal.choices.every(x => x.key && x.label && c.doneBy?.[x.key])), 'two answers each, each with its closing words');
   ok(later.filter(c => c.beat).length >= 13, `calls on the way in most of them (${later.filter(c => c.beat).length})`);
   /* the long ones: the place before the end */
@@ -54916,10 +54917,10 @@ section('521. update333 (jj 15.12 — a list after a round of play): the title r
     const said = []; const n0 = sb.UI.notify; sb.UI.notify = (m) => said.push(m);
     try {
       ok(T._orderRefused('save') && T._orderRefused('return') && T._orderRefused('doorsOpen') && T._orderRefused('doorsClose'), 'SAVE POS, RETURN, OPEN ALL, CLOSE ALL: refused');
-      ok(!T._orderRefused('board') && !T._orderRefused('recall'), 'BOARD and RECALL: the crew\'s own (Act I teaches boarding with no captain)');
+      ok(T._orderRefused('board') && T._orderRefused('recall'), 'BOARD and RECALL: refused too since update345 (jj 16.12: „rozkazy nie powinny działać bez kapitana”)');
     } finally { sb.UI.notify = n0; }
-    ok(said.length === 4 && said.every(m => /captain's order/.test(m)), 'and says why');
-    ok(!sb.Game.ordersOpen('save') && sb.Game.ordersOpen('board') && sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen(), 'the panel asks the same, order by order');
+    ok(said.length === 6 && said.every(m => /captain's order/.test(m)), 'and says why');
+    ok(!sb.Game.ordersOpen('save') && !sb.Game.ordersOpen('board') && !sb.Game.ordersOpen('retreat') && sb.Game.ordersOpen(), 'the panel asks the same, order by order');
   }
 
   /* ── 13. COCKPIT, NOT HELM ── */
@@ -55341,6 +55342,43 @@ section('532. update344: the orrery and the moon in the kit — the contracts\' 
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z), `the clicks where they were (${JSON.stringify(kit.z)})`);
   } finally { BaseScreen.KIT.on = false; BaseScreen._set({ screen: null }); }
   ok(/const GAME_VERSION = '0\.3(4[4-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.344 or later');
+})();
+
+section('533. update345 (jj 16.12: „nie, rozkazy nie powinny działać bez kapitana, zrób abordaż tutorial dopiero jak mamy kapitana”): no order with the chair empty — BOARD, RECALL and RETREAT wait for the captain too (a wreck is still walked); BOARDING moved from Act I to Act III, right after THE CHAIR, flown with a captain');
+(() => {
+  const sb = loadEngine();
+  const { Story, Base, Save, UI, Moon } = sb, T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const heard = (fn) => { const n = UI.notify, said = []; UI.notify = (m) => said.push(String(m)); try { quiet(fn); } finally { UI.notify = n; } return said; };
+  /* THE ORDERS */
+  quiet(() => { T._newGame(); Base.setCorp('terra'); });
+  T.commander = null;
+  ok(T._chairEmpty(), 'a new game: the chair empty');
+  let said = heard(() => ok(['board', 'recall', 'save', 'return', 'doorsOpen', 'doorsClose'].every(k => T._orderRefused(k)), 'every routine order refused'));
+  ok(said.length === 6 && said.every(m => /is a captain's order\. The first captain comes with the end of ACT II\./.test(m)), 'each says why, and when the captain comes');
+  said = heard(() => ok(T._canRetreat() === false, 'RETREAT refused'));
+  ok(said.some(m => /RETREAT is a captain's order/.test(m)), 'RETREAT says why');
+  ok(!['board', 'recall', 'retreat', 'save'].some(k => sb.Game.ordersOpen(k)) && sb.Game.ordersOpen() === true, 'the panel: every order dark, the heading NO CAPTAIN YET');
+  T.wreckMode = true;
+  try {
+    said = heard(() => ok(!T._orderRefused('board') && !T._orderRefused('recall') && sb.Game.ordersOpen('board') && !sb.Game.ordersOpen('save'), 'a wreck: BOARD and RECALL walk her — no fight, no order'));
+  } finally { T.wreckMode = false; }
+  T.commander = { name: 'Drake' };
+  ok(!T._chairEmpty() && sb.Game.ordersOpen('board') && sb.Game.ordersOpen('retreat'), 'a captain in the chair: the orders are his');
+  T.commander = null;
+  /* BOARDING */
+  const ch5 = Story.chapterById('ch5');
+  ok(Story.actOf('ch5')?.n === 3 && ch5.n === 2 && Story.ACT3_CHAPTERS[0].id === 'a3c1' && Story.ACT3_CHAPTERS[1] === ch5, 'BOARDING: Act III, chapter 2, after THE CHAIR');
+  ok(ch5.needsCaptain && ch5.boarders && ch5.teaches.includes('boarding'), 'flown with a captain in the chair; their storm and the lesson as before');
+  ok(!Story.CHAPTERS.includes(ch5) && Story.CHAPTERS.every((c, i) => c.n === i + 1) && Story.ACT3_CHAPTERS.every((c, i) => c.n === i + 1), 'both acts numbered on');
+  ok(ch5.goal?.place === 'WATCH POST ARGUS' && ch5.beat?.title === 'A Syndicate Voice', 'its place and its call on the way came with it');
+  ok(!/own word|Nobody sits in the chair/.test(ch5.hints.join(' ')) && /the captain's order: 5 knowledge/.test(ch5.hints.join(' ')), 'its BOARD hint: the captain\'s order');
+  const site = (id) => Moon.get('luna').sectors.flatMap(r => r.territories ?? []).find(s => (s.chapters ?? []).includes(id));
+  ok(site('ch5')?.id === 'nub_bull' && site('a3c1')?.id === 'nub_bull' && site('a3c2')?.id === 'nub_rupe' && site('ch4')?.id === 'imb_irid', 'on the moon: BOARDING at BULLIALDUS beside THE CHAIR; SINUS IRIDUM keeps THE PORT');
+  /* a new game: nobody goes across in Acts I and II */
+  quiet(() => { T._newGame(); Base.setCorp('terra'); [...Story.CHAPTERS, ...Story.ACT2_CHAPTERS].forEach(c => Story.complete(c.id)); });
+  ok(!Story.on('boarding'), 'Acts I and II done: boarding still held back till its chapter');
+  ok((+(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.345), 'version 0.345');
 })();
 
 section('27. Engine boots and runs a frame');

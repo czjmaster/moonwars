@@ -516,68 +516,75 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. ZMIANY update344 (NAJNOWSZE — ORRERY I KSIĘŻYC W ZESTAWIE UI)
+## 5-0. ZMIANY update345 (NAJNOWSZE — BEZ KAPITANA ŻADNYCH ROZKAZÓW; ABORDAŻ W AKCIE III)
+jj 16.12 09:32: „nie rozkazy nie powinny działać bez kapitana, zrób abordaż tutorial dopiero jak mamy kapitana”.
+- `js/game.js`: `CREW_WORD = []` — z pustym fotelem (nowa gra, do końca aktu II) nie działa ŻADEN rozkaz: BOARD, RECALL, SAVE POS, RETURN, OPEN/CLOSE ALL i RETREAT (`_canRetreat` odmawia z komunikatem). Wyjątek `WRECK_WORD = ['board','recall']` tylko w trybie wraku (`_wreckMode`) — chodzenie po martwym kadłubie to nie rozkaz w walce. Komunikat: „No captain in the chair yet — X is a captain's order. The first captain comes with the end of ACT II.” Panel rozkazów: „ORDERS · NO CAPTAIN YET — THEY WAIT FOR THE CHAIR”.
+- `js/story.js`: rozdział BOARDING (`ch5`, id bez zmian dla zapisów) przeniesiony z aktu I (był 6.) do aktu III jako 2. — zaraz po THE CHAIR, `needsCaptain`; podpowiedź BOARD: „the captain's order: 5 knowledge”. Akt I ma 10 rozdziałów (BORDER PATROL 6, FIGHTERS 7, TWO KINDS OF GUN 8, THE CLOAK 9, PERFECT READINGS 10), akt III 8 (CAPTAIN'S PATH 3 … PAPYRI AND SEALS 7, THE SERPENT 8). Etap rozdziału (Syndicate Voice, WATCH POST ARGUS) poszedł z nim (`STAGES` dla rozdziałów spoza aktu I). Abordaż (`Story.on('boarding')`) — w nowej grze dopiero od tego rozdziału; ich szturm na nas też.
+- `js/moon.js`: BOARDING na mapie w BULLIALDUS obok THE CHAIR; THE CAPTAIN'S PATH przeszedł do RUPES RECTA (z SPECIAL ORDERS); SINUS IRIDUM ma tylko THE PORT.
+- Testy: sekcja 533; przepięte sekcje 489, 490+ (numery rozdziałów, liczby aktów, komunikaty), 521; kotwice #310/#333; rewerty #345 7/7. GAME_VERSION '0.345'.
+
+## 5-0a. ZMIANY update344 (ORRERY I KSIĘŻYC W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `DEST` — ekran wyboru celu (orrery) i księżyc z bliska rysowane z `_kit`: panel kontraktów w ramie zestawu (`_loPanel`), przyciski zestawu (MOON GATE, zoom, BACK, LAUNCH). `_btn` w zestawie: duże przyciski (czcionka ≥ 16 px — LAUNCH, START CONTRACT, LOADOUT ▶, BUY kadłuba) domyślnie podświetlone (`main`), chyba że wywołanie mówi inaczej.
 - Testy: sekcja 532; rewerty #344 3/3. GAME_VERSION '0.344'.
 
-## 5-0a. ZMIANY update343 (LOADOUT W ZESTAWIE UI)
+## 5-0b. ZMIANY update343 (LOADOUT W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `LOADOUT` (ekran, nie zakładka; `_drawLoadout` → `_drawLoadoutIn` z `_kit` włączonym). Za panelami przyciemniony malowany hangar (`room_bg_hangar`, 0.55) zamiast tła walki; `_loPanel` w zestawie rysuje ramę zestawu (pasek tytułu z akcentem jak był — tylko w ekranie loadout; mapa celów bez zmian), TANKS też; START CONTRACT podświetlony (`main`). `_loRects`, przeciąganie, filtry — bez zmian.
 - Testy: sekcja 531; rewerty #343 4/4. GAME_VERSION '0.343'.
 
-## 5-0b. ZMIANY update342 (WANTED I THE GATE W ZESTAWIE UI)
+## 5-0c. ZMIANY update342 (WANTED I THE GATE W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `WANTED` (akcent `#ff7c20`) i `GATE` (`#c06bff`). WANTED: bez ciemnej ściany `#0d0b0a` — malowane biuro marszała widać za celami i tablicą; HIS FILE / HIS FILE · YOU HUNT HIM / THE BOARD IS EMPTY na tabliczce panelu (ikona ostrzeżenia). THE GATE: jeden szklany panel z MOON GATE na tabliczce (pierścień, cele, części jak były). Teraz WSZYSTKIE okna budynków są w zestawie (poza wzgórzem — tam malowany obraz).
 - Testy: sekcja 530; kotwice #64 przepięte; rewerty #342 6/6. GAME_VERSION '0.342'.
 
-## 5-0c. ZMIANY update341 (MESS W ZESTAWIE UI)
+## 5-0d. ZMIANY update341 (MESS W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `MESS` (akcent `#ffb050`). THE COMMANDERS' OFFICE (licznik na tabliczce, ikona załogi) i THE PEN (licznik, ikona łapy) jako szklane panele — malowana mesa prześwituje; okno z gwiazdami rysowane NA szybie biura; READY FOR THE CHAIR panelem z prawej. Kawiarnia Mei, biurka, kosze — jak były. `messRects` bez zmian.
 - Testy: sekcja 529; rewerty #341 4/4. GAME_VERSION '0.341'.
 
-## 5-0d. ZMIANY update340 (DISPATCH W ZESTAWIE UI)
+## 5-0e. ZMIANY update340 (DISPATCH W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `DISPATCH` (akcent `#7ad0ff`). Bez ściany biura `#0a0e16` — malowane biuro widać; tytuł tablicy „DISPATCH · CONTRACTS OUT OF LUNA” na tabliczce (ikona pinezki) nad ofertami; każda oferta to panel z rodzajem na tabliczce (SEALED CARGO / PASSENGER / PRISONERS, ikony cargo / crew / padlock; wzięta — zielony akcent; wybrana — złota poświata), LOADING BAY i THE JOB na szklanych panelach. Zamknięte biuro (przed rozdziałem Harolda) — panel THE JOB z zestawu. `dispatchRects` bez zmian.
 - Testy: sekcja 528; rewerty #340 4/4. GAME_VERSION '0.340'.
 
-## 5-0e. ZMIANY update339 (ARMOURY W ZESTAWIE UI)
+## 5-0f. ZMIANY update339 (ARMOURY W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `ARMOURY` (akcent `#ff5566`). THE RACK (licznik skrzyń, ikona broni) na szklanym panelu przez całą lewą stronę (malowana zbrojownia prześwituje, półki i skrzynie jak były); po prawej dwa panele: FROM THE RACK (karta broni, FIT, SELL) i MOUNTS — <statek> (zamontowana broń na karcie zestawu, UNFIT z zestawu). `armouryRects` bez zmian.
 - Testy: sekcja 527; rewerty #339 4/4. GAME_VERSION '0.339'.
 
-## 5-0f. ZMIANY update338 (HANGAR W ZESTAWIE UI)
+## 5-0g. ZMIANY update338 (HANGAR W ZESTAWIE UI)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/uikit.js`: `panel(..., { glass: 0 })` — sama rama, bez szyby (wokół obrazu).
 - `js/basescreen.js`: `KIT_TABS` po jednej zakładce w linii (CREW 335, SUPPLY 337, HANGAR 338 — rewerty zdejmują po jednej linii); `_kitOn()`. HANGAR w zestawie: dok w ramie zestawu bez szyby (obraz doku nietknięty), karta statku (własnego, na sprzedaż, pusta) i pasek BERTHS | SHIPYARD na szklanych panelach, kafelki koi i stoczni jako karty zestawu (zaznaczona — złota poświata), przyciski z zestawu. `hangarRects` bez zmian.
 - Testy: sekcja 526; rewerty #338 5/5 (i #337 przepięty na linię SUPPLY). GAME_VERSION '0.338'.
 
-## 5-0g. ZMIANY update337 (SUPPLY W ZESTAWIE UI WG MAKIETY v40)
+## 5-0h. ZMIANY update337 (SUPPLY W ZESTAWIE UI WG MAKIETY v40)
 jj 15.12 („zrób jak najwięcej update”).
 - `js/basescreen.js`: `KIT_TABS` + `SUPPLY` (akcent `#ffd780`). W zestawie: bez ciemnej hali 0.92, pasów, lamp i napisu „SUPPLY · BAY 5” — malowany magazyn widać; THE SHOP, THE SHELF i HER HOLD jako osobne szklane panele z tabliczkami (ikony cart / shelf / cargo), linie sklepu jako karty, przyciski z zestawu (PACK THE HOLD główny z ikoną), podłoga z pasami tylko w panelu półki, COMBINE ALIKE w prawym górnym rogu panelu półki. `supplyRects` bez zmian — wszystkie kliknięcia, przeciąganie i wózek jak były.
 - `tests/break_check.js`: filtr przyjmuje kilka nazw naraz (`"#337|#338"`).
 - Testy: sekcja 525; rewerty #337 5/5. GAME_VERSION '0.337'.
 
-## 5-0h. ZMIANY update336 (MIASTO I WZGÓRZE Z GRAFIK v44c; NOWA MESA; BRAMA JJ)
+## 5-0i. ZMIANY update336 (MIASTO I WZGÓRZE Z GRAFIK v44c; NOWA MESA; BRAMA JJ)
 jj 15.12 19:18 (Moon_Wars_v44c.zip + własny obrazek Bramy: „chyba lepszy niż w paczce”; „zrób jak najwięcej update”).
 - `tools/v44/cut_v44.py` (NOWY): `bg_town.webp`, `bg_hill.webp` (1920×1080, bez zmian) i `town_<hangar|armoury|barracks|mess|supply|works|wanted|gate|hill>.png` — każdy budynek dopasowany (proporcje zachowane, od dołu, wyśrodkowany) do prostokąta z layout.json w skali 1920, alfa > 200 → pełna (GPT zostawił 250–253, prześwitywał grunt). `town_gate` = połamany pierścień jj zamiast 08_gate; `town_hill` = latarnia (09_lighthouse) na tarasach z tła. Manifest: version update336. Nieużyte z paczki: terrain.webp, hill/left|right|terraces.png, podglądy (tło wzgórza ma już wszystko).
 - `js/townview.js`: `V44` (prostokąty z layout.json, ciało WZGÓRZA = tarasy przy prawym brzegu, 11 linii tarasów, schody, końce tarasów góra/dół, miejsce Noxa), `paintedTown()/paintedHill()`, `spriteRect(key)`, `paintedRow(row)`. Z grafiką w art/: miasto = tło + Słońce + budynki od tyłu do przodu + pół nocnego „washa” (obraz już jest nocny), budynek pod kursorem rozjaśniony pulsująco; bez generowanego obrazu, jego ruchomych części i poświaty; etykiety nad dachami, strefy kliknięć = sprite (wzgórze: tarasy), dymek Mei i podpowiedzi jak były; Nox obok mesy. Wzgórze = obraz, groby (`hillSlots`) na liniach malowanych tarasów, między końcami, nie na schodach (`stairSpan`), te same działki PLOTS. Bez grafiki — wszystko po staremu.
 - Testy: sekcja 524; budżet sztuki 32 → 34 MB (+1,8 MB); test Noxa (484) i kotwica #295 przepięte; rewerty #336 10/10. GAME_VERSION '0.336'.
 
-## 5-0i. ZMIANY update335 (OKNA BAZY PRZEBUDOWANE WG MAKIET v40: ZESTAW UI + BARRACKS JAKO PIERWSZE)
+## 5-0j. ZMIANY update335 (OKNA BAZY PRZEBUDOWANE WG MAKIET v40: ZESTAW UI + BARRACKS JAKO PIERWSZE)
 jj 15.12 („to działaj” — po makietach v40, które mu się podobają; prompty v41 zestaw UI i v42 miasto/wzgórze wysłane do GPT).
 - `js/uikit.js` (NOWY, w index.html i LOAD_ORDER przed basescreen): `UIKit.panel` (ciemne szkło z gradientem, stalowa rama z fazą, miedzianą wkładką i narożnikami na nitach, linia akcentu, tabliczka tytułu z ikoną i licznikiem — zwraca prostokąt), `titlePlate`, `card` (sel = poświata akcentu, hot, locked = kreskowanie), `button` (normal/hover/pressed/disabled, on, main, sub, ikona), `bar` (segmenty), `icon` (32 ikony w kolejności arkusza v41 8×4 + fire, wrench, gear, fist, bed, skills; systemowe przez `Renderer.drawSystemIcon`), `text`, `nine`. Wszystko rysowane kodem; gdy w art/ pojawią się `ui_panel`, `ui_title`, `ui_cards`, `ui_buttons`, `ui_icons` (v41), `UIKit.ART` tnie je wg geometrii z prowadnic v41 — bez zmian w kodzie okien.
 - `js/basescreen.js`: `KIT_TABS` (na razie `CREW`), `KIT {on, tabs}` (wyeksportowane); okno z zestawu nie dostaje ciemnej płyty 0.6 ani ramy `base_ui_frame` — malowany pokój widać. `_btn` w oknie zestawu rysuje `UIKit.button` (strefy kliknięć te same). `_drawCrewKit` = BARRACKS wg v40_barracks: panel „SLEEPING PODS n/cap” z ikoną łóżka tylko tak wysoki jak rzędy kapsuł (przy jednym rzędzie pokój widoczny pod spodem), kapsuły jako karty (lampka, twarz: śpi gdy zostaje / ON BOARD gdy leci, „her bunk” dla kobiet), tabliczka z imieniem, ✓ i paskiem HP, pasek umiejętności, broń boczna; wolne kapsuły zamknięte; duch „+2 PODS” z ceną w monetach; teczka na osobnym szklanym panelu (karta, SKILLS z ikoną przy każdej umiejętności, przyciski zestawu: TAKE/FLIES ✓, RENAME ✎, HIRE zielony główny z ikoną załogi), SIDEARM jak było. `barracksRects` bez zmian — kliknięcia, przewijanie i podwójne kliknięcie jak przedtem.
 - Testy: sekcja 523; harness wyłącza `KIT.on` dla starych sekcji (czytają okna jak były; 523 włącza). Rewerty #335 8/8. GAME_VERSION '0.335'.
 - Dalej (kolejność): HANGAR, SUPPLY, DISPATCH, ARMOURY, LOADOUT, potem MESS/WANTED/GATE — każde dopisane do `KIT_TABS` z własnym `_drawXKit`. Grafiki v41 wejdą same (nazwy wyżej); v42 `town_bg`/`hill_bg` do wstawienia w TownView (miasto: bez rysowanych kodem budynków pod obrazem; wzgórze: tylko tło, tarasy i groby z kodu).
 
-## 5-0j. ZMIANY update334 (GRAFIKI v39 OKIEN BAZY OD GPT WSTAWIONE)
+## 5-0k. ZMIANY update334 (GRAFIKI v39 OKIEN BAZY OD GPT WSTAWIONE)
 jj 15.12 15:05 („załadowane, dodaję nowe img, ale nie wiem, czy będzie ok — zobaczymy”; MOON_WARS_v39_KOMPLET.zip).
 - `tools/v39/cut_v39.py` (NOWY): `base_ui_frame` i `base_ui_tabs` z magenty → przezroczystość (różowy brzeg zdjęty, 256 kolorów z alfą); `base_ui_header`, `base_ui_footer` (PNG) i `room_bg_<hangar|armoury|barracks|mess|supply|dispatch|wanted|gate>` (WebP 1920×1080) bez zmian; dopisuje do `art/manifest.json` (pokoje na liście `webp`, version update334). Przyciski budynków dokładnie w BASE_TAB_SLOTS (300×94 na y 81) — haki z update332 działają bez zmian.
 - `js/basescreen.js` `_drawRoomHeader`: na malowanym pasku nazwa budynku 18 px (y 25) i linia „HOME BASE — …” 9→7 px (y 36) w okienku tabliczki, od x 34 (śruby); bez paska `col` na y 49. Bez grafiki — jak było (`HP`).
 - Testy: sekcja 522; budżet sztuki 29 → 32 MB (+2,7 MB), lista webp dopuszcza `room_bg_`, test „smaller hand” i kotwica #152 przepięte; rewert #334 1/1. GAME_VERSION '0.334'.
 
-## 5-0k. ZMIANY update333 (LISTA JJ PO RUNDZIE: SKAŁY TYTUŁU, PODŁOGA AQUARIUSA, DRZWI, PEŁNE BAKI, 100 L, LAMPKI PHOENIXA, KOLEJNOŚĆ PEGASUSA, ORRERY Z ZOOMEM, TEREN STARTOWY I WYBÓR NA MAPIE, MAŁA KONSOLA WROGA, KOT, LEKCJA STRZELANIA + PRZEŁĄCZNIK, ROZKAZY KAPITANA, COCKPIT, RĘKAW OD ŚRODKA, NAGRODA NA PRZYCISKU)
+## 5-0l. ZMIANY update333 (LISTA JJ PO RUNDZIE: SKAŁY TYTUŁU, PODŁOGA AQUARIUSA, DRZWI, PEŁNE BAKI, 100 L, LAMPKI PHOENIXA, KOLEJNOŚĆ PEGASUSA, ORRERY Z ZOOMEM, TEREN STARTOWY I WYBÓR NA MAPIE, MAŁA KONSOLA WROGA, KOT, LEKCJA STRZELANIA + PRZEŁĄCZNIK, ROZKAZY KAPITANA, COCKPIT, RĘKAW OD ŚRODKA, NAGRODA NA PRZYCISKU)
 jj 15.12 13:22 (lista 17 punktów; grafiki v39 jeszcze u GPT).
 - `art/menu_bg_debris.png`: czarno-brązowe otoczki skał zdjęte (`tools/menu_v333/fix_debris.py`: obierane od zewnątrz ciemne-ciepłe piksele, otwarcie dyskiem r4, największa wyspa, 1 px miękkiej krawędzi). Test: < 3 % krawędzi „ciemne-ciepłe”.
 - `art/room_default_aquarius.png`: podłoga jak w innych modułach (krata osłon od wiersza 160, skrzynie zostają, stopa słupka zamalowana kratą) — `tools/aquarius_v333/floor_default.py`.
@@ -596,13 +603,13 @@ jj 15.12 13:22 (lista 17 punktów; grafiki v39 jeszcze u GPT).
 - Poddanie i QUARTER: przycisk „Let them go — pick one: <karty>” (było „Accept tribute — let them go”).
 - Testy: sekcja 521; przepięte: 50 L → 100 L (34557, 42902, 46293–6, 47054, smoke), etykiety orrery 800 → 940, He3 domu 0, karta lit, CAT_FEET, HELM → COCKPIT (5 miejsc), sleeve 72, rozkazy bez kapitana, hak ModuleTips.update, kolejność lampek/housing; browser: pierwszy kadłub pełny (osuszony do testu bramki), LAUNCH na księżycu po wyborze. Kotwice przepięte: #98 ×2, #113, #114, #122, #127, #196, #208, #249, #250, #280, #297, #304, #305, #310, #318. Rewerty #333: 34. GAME_VERSION '0.333'.
 
-## 5-0l. ZMIANY update332 (OKNA BAZY W GRAFICE: PRZYCISKI NA METALOWYCH PŁYTACH; HAKI NA GRAFIKĘ v39)
+## 5-0m. ZMIANY update332 (OKNA BAZY W GRAFICE: PRZYCISKI NA METALOWYCH PŁYTACH; HAKI NA GRAFIKĘ v39)
 jj 15.12 („zajmijmy się grafiką wszystkich okien w bazie”; Moon Gate otwiera księżyce po kolei od najbliższego — na później).
 - `js/basescreen.js`: `_btn(..., { plate: true })` rysuje przycisk z `menu_buttons` (sloty BASE_PLATE_SLOTS normal/hover/pressed, wyłączony = alfa 0.5) — LOADOUT i ◀ TOWN w pokojach, LOADOUT i CONTINUE w mieście, CONTINUE w stopce. `_art(name)` (Assets.has + width), `_nine(ctx, im, x, y, w, h)` (ramka 9 kawałków bez środka, src 48 z 512, dst 14).
 - Haki v39 (prompty `claude/prompty-v39-okna-bazy-2026-12-15.md`): `base_ui_header` (pas 0–62), `base_ui_footer` (592–720; z nim bez naszych prostokątów keeper/brief), `base_ui_frame` (wokół ROOM_RECT ±6), `base_ui_tabs` (BASE_TAB_SLOTS 300×94 na 1024×256: normal, hover, tu jesteś; strefy 'building' jak w _btn), `room_bg_<hangar|armoury|barracks|mess|supply|dispatch|wanted|gate>` — `TownView.painted(tab)` / `ROOM_ART`, `drawRoom` rysuje obraz zamiast generowanego; panel pokoju alfa 0.6 przy obrazie (0.78 bez). Pliki trzeba dopisać do `art/manifest.json` (magentę wyciąć).
 - Testy: sekcja 520; przepięte #149, #186, #218 i test C19 (stopa); rewerty #332 (9). GAME_VERSION '0.332'.
 
-## 5-0m. ZMIANY update331 (OSIEM KSIĘŻYCÓW Z BLISKA: DANE, ZAGROŻENIA, WŁASNE POWIERZCHNIE; ZA BRAMĄ — TYLKO DO OBEJRZENIA)
+## 5-0n. ZMIANY update331 (OSIEM KSIĘŻYCÓW Z BLISKA: DANE, ZAGROŻENIA, WŁASNE POWIERZCHNIE; ZA BRAMĄ — TYLKO DO OBEJRZENIA)
 jj 14.12 00:14 („zrób na razie tylko zbliżenie na księżyce wszystkie, bez misji, z info tak jak mamy na naszym 1 księżycu; na razie nieaktywne dla misji ze względu na gwiezdną bramę … nowe księżyce są zablokowane, tylko można na nie zerknąć, brak misji”); 00:09 różnice księżyców (zagrożenia na mapie, trudniejsi wrogowie dalej, lepsze łupy i He3 dalej) — „na przyszłość”. 00:05: odprawy jak komiks — NIE (próba wycofana, nie wysłana).
 - `js/moon.js`: `MOONS` + phobos, deimos, europa, io, ganymede, titan, enceladus, triton — `info` (prawdziwe liczby: grawitacja, temperatura, nasłonecznienie względem Luny, orbita, obrót, rozmiar, atmosfera, uwaga), `hazards` (każdy inny), `look` (kind: rock / ice / io / twotone / haze / stripes / cantaloupe), `sectors: []`, `locked: true`. `locked(key)` = za bramą (Save.regionUnlocked). `progress().locked`. `_shown` liczy zdobyte ze wszystkich księżyców.
 - `js/moonview.js`: `texture(key)` z pamięcią na księżyc: Luna jak dotąd (`_lunaTex`), reszta `_otherTex(look)` — kolor bazowy + szum, potem: kratery (głębsze na skałach, Stickney na Phobosie), pęknięcia po wielkich kołach (Europa), siarka z plamami wulkanów (Io), ciemny i jasny teren z bruzdami i czapami (Ganimedes), pomarańcz z wydmami bez rzeźby (Tytan), tygrysie pasy na południu (Enceladus), skórka kantalupa i różowa czapa (Tryton). Tekstura ma 3 kanały (r, g, b) — render mnoży kolor; klucz dysku z nazwą księżyca. Lewy panel księżyca za bramą: „BEHIND THE MOON GATE” zamiast domów i wojny.
@@ -610,7 +617,7 @@ jj 14.12 00:14 („zrób na razie tylko zbliżenie na księżyce wszystkie, bez 
 - Testy: sekcja 519; 517 (zamknięty księżyc: wejście do obejrzenia), 113-flow (Europa: tylko LOOK CLOSER), 236 „dwie skrzynie” — rozstawione i bez wraku (był rzadki flake od 330: 56-px skrzynie mogły na siebie wejść); browser: `texture().r`; przepięte #328, #329 ×2, #330; rewert #329 „a locked moon flies in” zastąpiony „#331 a locked moon's LAUNCH flies a contract”; rewerty #331 7/7.
 - GAME_VERSION '0.331'.
 
-## 5-0n. ZMIANY update330 (WRAK I KONTENERY STOCZNI WROGA Z GRAFIK JJ: DRYF, ISKRY, MIGAJĄCE ŚWIATŁA; DRZWI DO PODŁOGI; ZNACZNIK MISJI WYBIERA ROZDZIAŁ; ANIMACJA PRZEJĘCIA TERENU)
+## 5-0o. ZMIANY update330 (WRAK I KONTENERY STOCZNI WROGA Z GRAFIK JJ: DRYF, ISKRY, MIGAJĄCE ŚWIATŁA; DRZWI DO PODŁOGI; ZNACZNIK MISJI WYBIERA ROZDZIAŁ; ANIMACJA PRZEJĘCIA TERENU)
 jj 13.12 22:28 (4 arkusze wraków z Astry + arkusz kontenerów; „dodaję wraki i kontenery do lootu; do zniszczonych modułów dryfowanie delikatne i efekty iskier; kontener otwarty i zamknięty, aby było widać, jak otworzymy i zlutujemy; w kontenerach migające światełka; drzwi niżej, do samej podłogi — dolna część jest krótsza”) + 21:36 (lista: 6 klik w znacznik — tak, 7 animacja przejęcia — tak; 4: He3 sprzedaż + Moon Gate, kopalnie na razie bez; 8 ok).
 - `tools/wreck/cut_wreck.py` (NOWY): wyspy na magencie → `art/wreck_<dom>_<n>.png` (Terra/Aquarius/Phoenix 13, Pegasus 14; dłuższy bok 190) i `art/crate_<dom>_{sealed,cut,open}.png` (150; arkusz 4 wiersze TERRA/AQUARIUS/PHOENIX/PEGASUS, etykiety z lewej pominięte). Magenta odmieszana z krawędzi, fioletowa obwódka GPT zdjęta, 256 kolorów. Źródła (15 MB) NIE w repo. manifest: 65 nazw, version update330. Budżet sztuki (sekcja 410) 28 → 29 MB.
 - `js/eva.js`: `wreckArt(dom)`, `makeDebris(..., house)` — każda blacha kawałkiem wraku jej stoczni (bez powtórek), mały obrót; `drawDebris` rysuje obrazek (`wreckSize` = 2,7 × r) z dryfem (`driftAt`: ±3/±2,5 px, ułamek obrotu), żarem i iskrami (`sparksAt`: co 1,4–3,2 s seria 6 iskier z krawędzi, 0,45 s) — wszystko z zegara i ziarna, nic nie zapisane. Bez obrazka: stare wielokąty. `EVA.CRATE_W/H` 36×26 → 56×32.
@@ -621,7 +628,7 @@ jj 13.12 22:28 (4 arkusze wraków z Astry + arkusz kontenerów; „dodaję wraki
 - `js/basescreen.js`: `moonPick` na znaczniku aktywnej misji = `_act('story', następny rozdział)`. Po zamknięciu karty rozdziału (`newsClose`) z nowym terenem kula otwiera się sama nad miastem (`_moonFromTown`): BACK → baza, przycisk LOADOUT ▶ (ENTER) zamiast LAUNCH — statek, załoga i bramki najpierw.
 - Testy: sekcja 518; 410 (budżet), 40779 (skrzynia 56×32), drzwi (239, 241), 516 (`skipCapture` przed kartą); przepięte kotwice #187, #240, #253, #302, #328, #329; rewerty #330 18/18.
 
-## 5-0o. ZMIANY update329 (ENTER BASE TYLKO DO GRY, KTÓRA JEST; NEW GAME OD RAZU DO DOMU; STATEK STARTOWY I STOCZNIA TWOJEGO DOMU; KONTRAKTY NA KSIĘŻYCU, LAUNCH NA ORRERY = ZBLIŻENIE)
+## 5-0p. ZMIANY update329 (ENTER BASE TYLKO DO GRY, KTÓRA JEST; NEW GAME OD RAZU DO DOMU; STATEK STARTOWY I STOCZNIA TWOJEGO DOMU; KONTRAKTY NA KSIĘŻYCU, LAUNCH NA ORRERY = ZBLIŻENIE)
 jj 13.12 19:41 („ENTER BASE powinno tylko działać do kontynuacji, a NEW GAME — restart albo zaczynamy nową”; „zoom na księżyc jak klikniemy 2 razy albo damy LAUNCH; na mapie układu nie ma misji — są na księżycu, tam wybierasz i startujesz kontrakt”; „jeżeli wybieramy korporację, to statek z tej korporacji na start”) + karta pytań 20:27: starter = mały kadłub domu BEZ osłon; stocznia sprzedaje tylko statki twojego domu; kłódki i tereny z 328 zostają na razie.
 - `js/game.js`: `_menuHasGame()` (dom wybrany / rozdział zrobiony / kontrakt w locie / kadłub ze zmianami); ENTER BASE nic nie robi bez gry, linia pod nim „No game yet — NEW GAME to begin”, przycisk szary. NEW GAME: pytanie tylko gdy jest co stracić; `_startNewGame()` = `_newGame()` + od razu wybór domu → baza. Etykieta zostaje ENTER BASE (CONTINUE to kontrakt w bazie, update57). GAME_VERSION '0.329'.
 - `js/base.js`: `HOUSE_YARDS` { start, line: { hull: akt } } — Terra: Bastet; Hapi I, Khnum II, Geb III, Maat IV. Aquarius: Ra; Thoth I, Horus II, Nephthys III. Pegasus: Set; Hathor I, Tefnut II, Isis III. Phoenix: Anubis; Sobek I, Osiris III (bez Sopdet — długi lotniskowiec wchodzi na panel rozkazów). `SHIP_CATALOG` + 9 kadłubów (16). `houseOfHull`. `setCorp` podmienia nietknięty starter (Bastet bez danych albo `starter: true`, zero rozdziałów, nic w locie) na `starterEntry(dom)`: kadłub ze zdjętymi osłonami (`STARTER_STRIP`) — rozdział SHIELDS wstawia je w pusty bok.
@@ -631,7 +638,7 @@ jj 13.12 19:41 („ENTER BASE powinno tylko działać do kontynuacji, a NEW GAME
 - `js/moonview.js`: kula przesunięta między panele (`VIEW` cx 572, r 228), `PANELS` — etykiety znaczników ich omijają; lewy panel: dane, zagrożenia, domy i wojna (sektory); karta terenu pod kulą (`CARD`), przycisk ▸ misji.
 - Testy: sekcja 517; 310 i inne przepięte na ekran `moon`; browser: `enterGame()` (dom Terra przez evaluate, potem ENTER BASE — sesje testują bazę z bootu), LAUNCH przez `destZoom`; przepięte kotwice #moons, #68, #123, #154, #327 ×2, #328; rewerty #329 18/18.
 
-## 5-0p. ZMIANY update328 (WOJNA O KSIĘŻYC: SEKTORY I TERYTORIA ZA AKTY, JEDNA MISJA NARAZ, He3 Z PÓL, STOCZNIA ODBLOKOWANA AKTAMI, NIEBO LUNY NA MAPIE, KSIĘŻYC Z BLISKA)
+## 5-0q. ZMIANY update328 (WOJNA O KSIĘŻYC: SEKTORY I TERYTORIA ZA AKTY, JEDNA MISJA NARAZ, He3 Z PÓL, STOCZNIA ODBLOKOWANA AKTAMI, NIEBO LUNY NA MAPIE, KSIĘŻYC Z BLISKA)
 jj 13.12 02:11 („jak damy zbliżenie, mamy cały księżyc, możemy go rotować, i tam są misje … jedna misja aktywna”; „1 neutralny, 2 wrogie zawsze, wrogowie nie odbijają”; akty = misje sektorowe, cel = cały księżyc, później wiele księżyców; 3 screeny wzoru) + 02:20 („He3 zbiera się z powierzchni harvesterami — kopalnie nie mają He3, tylko inne minerały”; „statki za dokończenie aktu”; „cały księżyc liczymy bez neutralnego”; „info: grawitacja, temperatura, słońce, cień … mikrometeoryty częste, brak mgławicy, bardzo rzadkie asteroidy”). Plan: `claude/plan-2026-12-13-mapa-ksiezyca.md`.
 - `js/moon.js` (NOWY, `Moon`): NIC NIE ZAPISUJE — teren jest twój, gdy wszystkie jego rozdziały są `Story.isDone`; aktywna misja = teren z `Story.next()`; stary zapis widzi swój księżyc bez migracji. `MOONS.luna`: info (prawdziwe liczby), `hazards` { micro: frequent, nebula: none, asteroids: 'very rare' }, 6 sektorów: dom (Mare Tranquillitatis, 2 tereny, twój), Akt I Mare Imbrium / Akt II Oceanus Procellarum (wróg A), Akt III Mare Nubium / Akt IV South Pole (wróg B), The Far Side (neutralny, poza wojną) — 24 tereny do wzięcia, każdy rozdział wszystkich aktów w dokładnie jednym. `TERRAIN`: CITY, INDUSTRY, MINES (minerały — bez He3), HARVEST (He3 +2 za kontrakt), PORT. `houses()` (twój, `NEUTRAL_OF`, dwaj wrogowie), `captured/owner/active/visible/progress`, `he3PerCycle/harvest` (na półkę magazynu), `hazards/hazardLevel` (`HAZARD_LEVELS` factor), `shipLock(key)` wg `SHIP_UNLOCK_ACT` { hauler 1, thoth 2, frigate 2, isis 3, enemy_geb 3, osiris 4 } (Bastet nigdy; `MOONWARS_SHIPS_OPEN` = furtka testów ekonomii).
 - `js/moonview.js` (NOWY, `MoonView`): kula liczona piksel po pikselu z mapy equirectangular 1024×512 (proceduralnej, ziarno 1969: maria w prawdziwych miejscach, ~2600 kraterów z wysokością, promienie Tycho/Kopernika; spadki → relief przy terminatorze); Słońce stałe na księżycu (`SUN`), noc z blaskiem Ziemi, światła miast nocą w kolorze domu. Pierwsze otwarcie: klatka „CHARTING THE SURFACE…” (~0,7 s). Przeciąganie obraca (`update` zwraca klik, gdy wciśnięcie nie ruszyło się > 4 px), kółko zoom 190–330. Znaczniki jak na screenach (kółko + NAZWA + linia pod), etykiety nie nachodzą (pierwsze wolne miejsce), nazwy sektorów z aktem i domem. Panel lewy: dane księżyca, ZAGROŻENIA (pipsy), domy. Prawy: wojna (x / 24), sektory, karta terenu (rozdziały ✓/○). Przyciski ◀ THE SYSTEM i ▸ <misja>.
@@ -641,7 +648,7 @@ jj 13.12 02:11 („jak damy zbliżenie, mamy cały księżyc, możemy go rotowa�
 - `js/game.js` `_dockAtBase`: `Moon.harvest('luna')` → `rep.he3` / `rep.he3Lost` w meldunku; LATE_MODULES Moon + MoonView; GAME_VERSION '0.328'. `index.html` + `tests/harness.js` LOAD_ORDER: moon, moonview po base; `loadEngine({ lockedYard: true })`.
 - Testy: sekcja 516; smoke krok update328; browser: zoom, malowana kula, przeciąganie, ESC; przepięte kotwice #132, #154, #262; rewerty #328 (17).
 
-## 5-0q. ZMIANY update327 (TWÓJ DOM: WYBÓR KORPORACJI, KAPITAN TYLKO Z NIEJ, STATEK TWOJEGO DOMU HANDLUJE ZAMIAST WALCZYĆ)
+## 5-0r. ZMIANY update327 (TWÓJ DOM: WYBÓR KORPORACJI, KAPITAN TYLKO Z NIEJ, STATEK TWOJEGO DOMU HANDLUJE ZAMIAST WALCZYĆ)
 jj 12.12 23:26 (pomysł wojny korporacji, `claude/pomysl-2026-12-12-wojna-korporacji-ksiezyce.md`) — krok 1; 13.12 01:30 „działaj dalej”. Mapa księżyca à la Dune 2 — jeszcze nie.
 - `js/base.js` `corp()` / `setCorp(key)` (base.corp, jeden z CORP_KEYS; stare zapisy null), `chairRefusal(rec)` („Only a X hand can sit in your chair”); `giveStarterCaptain` (też kapitan z nagrody Aktu II) — rasa = twój dom; `promote` i `promotable` tylko twój dom; `launch` — kapitan innego domu zostaje w mesie (flying = null).
 - `js/basescreen.js` mesa: kapitan innego domu — „NOT OF YOUR HOUSE”, bez FLY HIM / KIT / PATH.
@@ -649,7 +656,7 @@ jj 12.12 23:26 (pomysł wojny korporacji, `claude/pomysl-2026-12-12-wojna-korpor
 - `tests/browser_test.js` `pickHouse(page)`: po ENTER BASE, gdy STATE 'corp' — klik TERRA (776,365).
 - Testy: sekcja 515; przepięte #156×2, #320 (sky w pickerze inaczej zapisany); rewerty #327 (9).
 
-## 5-0r. ZMIANY update326 (EKRAN TYTUŁOWY POPRAWIONY: SŁOŃCE OSOBNO, NOWY KSIĘŻYC, PŁYNNA PARALAKSA, LOGO PRZY ŁADOWANIU)
+## 5-0s. ZMIANY update326 (EKRAN TYTUŁOWY POPRAWIONY: SŁOŃCE OSOBNO, NOWY KSIĘŻYC, PŁYNNA PARALAKSA, LOGO PRZY ŁADOWANIU)
 jj 13.12 00:51: płonąca Ziemia w tle walki ZOSTAJE („gracze będą się zastanawiać, co się stało, a odpowiedzi nie będzie”); księżyc i baza słabe → dwa nowe obrazki księżyca (pasują lewo-prawo); tło bez słońca + słońce osobno; gwiazdy przed słońcem źle; paralaksa skacze; asteroidy z czarnymi otoczkami; księżyc w logo przezroczysty; otoczka NEW GAME przy hover zła; logo na ekranie ładowania.
 - `art/`: menu_bg_moon.webp = dwa obrazki jj sklejone A|B z przenikaniem 48 px na obu szwach (3248×941, alfa, bez szwu w kółko); menu_bg_far.webp = nowe tło bez słońca; menu_sun.webp (627×627, alfa) — nowe; menu_bg_debris.png — alfa przycięta (≥190 → pełna, ciemne piksele krawędzi zjedzone 3×); menu_logo.webp — półprzezroczystość wzmocniona i ciemna strona księżyca wypełniona (koło 1045,310 r 246, #0d121e). Manifest: menu_sun (sprites+webp), version update326.
 - `js/renderer.js` MENU_LAYERS: stars → dust → `menu_sun` (`sun: true`, d 0.42 wysokości, w miejscu SUN, lekki puls) → moon → debris; warstwy z `imageSmoothingEnabled` i na ułamku piksela (bez Math.round) — płynnie.
@@ -657,27 +664,27 @@ jj 13.12 00:51: płonąca Ziemia w tle walki ZOSTAJE („gracze będą się zast
 - `index.html` + `css/ui.css`: ekran ładowania — `<img class="loading-logo-img" src="art/menu_logo.webp">` (napis jako zapas przy błędzie), tło menu_bg_far; `js/gate.js` logo nad słowami.
 - Testy: sekcja 514; rewerty #326 (3).
 
-## 5-0s. ZMIANY update325 (EKRAN TYTUŁOWY W GRAFICE v37: PARALAKSA, PRZYCISKI JJ, NIEBIESKIE LOGO)
+## 5-0t. ZMIANY update325 (EKRAN TYTUŁOWY W GRAFICE v37: PARALAKSA, PRZYCISKI JJ, NIEBIESKIE LOGO)
 jj 13.12 00:21 (zip MOON_WARS_v37_tytul_warstwy_przyciski_logo + osobny obrazek przycisków): „logo użyj te niebieskie”; „dodałem nowe oddzielne przyciski, użyj je, tamte są słabe”.
 - `art/`: menu_bg_far.webp (1920×1080, Słońce w tle), menu_bg_stars.png i menu_bg_dust.png (czarne, 'lighter'), menu_bg_moon.webp (horyzont z kopułami, alfa), menu_bg_debris.png (alfa), menu_logo.webp (srebro/cyjan — wariant B miedziany NIE użyty), menu_buttons.png — arkusz 1024×512 RGBA wycięty z obrazka jj (magenta → alfa, 4 przyciski 400×80 w slotach MENU_BTN_SLOTS). Manifest: sprites + webp (far, moon, logo), version update325.
 - `js/game.js` na malowanych płytach jaśniejsze słowa (#e8f0ff, NEW GAME #e8946a, hover #9fe0ff), linia stanu pod przyciskami na ciemnej płytce (rgba 6,9,16,0.78), kolor #a8bcd4. GAME_VERSION '0.325'.
 - Testy: sekcja 513; test webp dopuszcza menu_, wersja manifestu ≥ update320; rewerty #325 (2).
 
-## 5-0t. ZMIANY update324 (WRAK NA RĘKAWIE: TO SAMO NIEBO, RĘKAW, PRZEJŚCIE PRZEZ RĘKAW; HAKI NA GRAFIKĘ EKRANU TYTUŁOWEGO v37)
+## 5-0u. ZMIANY update324 (WRAK NA RĘKAWIE: TO SAMO NIEBO, RĘKAW, PRZEJŚCIE PRZEZ RĘKAW; HAKI NA GRAFIKĘ EKRANU TYTUŁOWEGO v37)
 jj 12.12 23:26: „grafika i okno wraku i dokowania powinno być te same … z rękawem już umieszczonym i przejście do wraku poprzez rękaw”; 23:57: prompty GPT na przyciski, paralaksę, logo → `claude/prompty-v37-ekran-tytulowy-2026-12-12.md` (+ gpt_v37_tytul_refs.zip).
 - `js/game.js` `_dockSleeve(wreck, sector)`: para śluz najbardziej w linii (nasza / jej, `_sideLocks`), wrak przebudowany `makeDerelict(sector, x, y+dy, layoutKey)` na wysokość naszej śluzy (już w `_beginDocking`, więc na ekranie dokowania jest ten sam wrak), `wreck._sleeve = { ours, hers }`. `_makeParty`: przy `_sleeve` trasa to dwie śluzy rękawa, `party.sleeve`; `_updateParty`: w rękawie nikt się nie dusi, bez cząstek, 70 px/s, wejście od razu („Through the sleeve — we are aboard.”), jej śluza nie otwierana w próżnię. `_drawCombat`: zadokowany wrak → `Renderer.drawBackground(0)` (niebo dokowania), bez równiny (`_ground` false), `_drawSleeve` pod kadłubami (SLEEVE_TH 46). GAME_VERSION '0.324'.
 - `js/wreck.js` `_drawSleeve(..., thick = null)` eksportowany jako `DockingGame.drawSleeve` (jeden rękaw na obu ekranach).
 - Ekran tytułowy — haki na grafikę v37 (pliki jeszcze nie istnieją, manifest bez zmian): `Renderer.drawMenuPainted(t)` / `MENU_LAYERS` (menu_bg_far; menu_bg_stars i menu_bg_dust dodawane 'lighter'; menu_bg_moon; menu_bg_debris — przesuw 4/9/16/34 px/s), `menu_logo` zamiast napisu, `menu_buttons` (arkusz 1024×512, sloty `MENU_BTN_SLOTS`: normal, hover, pressed, danger dla NEW GAME). Sprawdzane przez `Assets.has` (bez ostrzeżenia co klatkę). Gdy jj przyśle pliki: dodać do art/ + manifest (sprites, webp dla dużych).
 - Testy: sekcja 512; poprawione #291 (kotwica), test sygnatury `_drawSleeve`; rewerty #324 (12).
 
-## 5-0u. ZMIANY update323 (AKTY II–IV JAKO MISJE; POSTACIE Z AKTU I WRACAJĄ I PAMIĘTAJĄ)
+## 5-0v. ZMIANY update323 (AKTY II–IV JAKO MISJE; POSTACIE Z AKTU I WRACAJĄ I PAMIĘTAJĄ)
 jj 12.12 23:26: pomysł wojny korporacji / mapy księżyca / doku = wraku — zapisany w `claude/pomysl-2026-12-12-wojna-korporacji-ksiezyce.md` („dopisz to, zmienimy”); „na razie róbmy następne”.
 - `js/story.js` `STAGES_LATER` (po `ALL`): wszystkie 22 rozdziały Aktów II–IV mają `goal`, 15 ma `beat`. Długie kontrakty (patrol, mothership) — miejsce w sektorze 1 (THE SERPENT: 2), boss zostaje na końcu. Nowe miejsca: Miners' Hall Hadley (Nell Kirov), Okon's Claim, Trade Cross Meridian (Odile Vance), Survey Post Albedo (Dr. Ansel Pike, Rada), Veterans' Dock Ridgeback (Oda Fenn), The Lantern Buoy (Brother Ilan), Archive Vault Callistra (Wen), Phoenix Forward Base Kite, Cold Store Frostline (Tamsin Vey), The Warden's Office (Corlis), Freeport Gravel (Mother Ysolde) + powroty Lotus, Argus, Zephyr, Deepcut, Slagpit, Halo, Last Light. Wezwania: Tobi Sarn (pasażer na gapę → `crew: true`, dołącza), Dess Halloran, Gil Toma, Ines Varga, Juno Reyes ×2, toll Rakha, Lt. Corwin Ash, Mara Quill ×2, dezerter Orlo, inspektor Hale, Silas Dunmore, Hob Tarrant (→ załoga).
 - Pamięć: klucz `after` `ch1.beat=okon` czyta odpowiedź innego rozdziału (`picks`), goły klucz — własne wezwanie; `_remembered(after, ownBeat)` → linie + pay dodawany do każdej odpowiedzi; działa też w `beat.after`. Twarz obcego z ziarna samego imienia (ta sama, gdy wraca).
 - `unmet`: miejsce sprawdzane NA KOŃCU (najpierw to, czego rozdział uczy). `_choice`: `crew` → result.crew 1; pay łączy liczby, reszta nadpisuje.
 - Testy: sekcja 511; w sekcjach 500–505 stare testy ustawiają `storyGoal: 'reached'` przed `_homeAgain`/`unmet` (miejsce osiągnięte); rewerty #323 (8), #322 „keeper forgets” przepięty. GAME_VERSION '0.323'.
 
-## 5-0v. ZMIANY update322 (ROZDZIAŁY AKTU I JAKO MISJE: MIEJSCE, WEZWANIE PO DRODZE, KONSEKWENCJE, CELE NA MAPIE)
+## 5-0w. ZMIANY update322 (ROZDZIAŁY AKTU I JAKO MISJE: MIEJSCE, WEZWANIE PO DRODZE, KONSEKWENCJE, CELE NA MAPIE)
 jj 12.12 20:30: „robiłem story i misje i mi brakuje odczucia, że coś robię faktycznie jakąś misję”; 22:15 wybór: „Story jako misje”, całość od razu.
 - `js/story.js` `STAGES` (scalane do `CHAPTERS`): dla ch1 ch2 ch3 a1sh ch5 ch6 ch8 a1ar a1ck `goal` { place, who, text, after{beatKey:{line,pay}}, choices[{key,label,pay,said}], sector? } — miejsce na końcu pasa z kimś (Kestrel Relay/Ines Varga Pegasus, Seed Barge Lotus/Ruth Abara Aquarius, Air Station Zephyr/Teodor Lind, Halo Yard/Sana Morrow, Watch Post Argus/Ilka Brandt Phoenix, Outpost Last Light/Kade Moreno (sektor 1), Deepcut Mine Head/Bram Kessler Terra, Slagpit Arsenal/Ada Penn Terra, Picket Blindspot/marszałek); `beat` (wezwanie po drodze: Pell Okon, kapsuła z nasionami, holownik Bellows, sonda bez transpondera, celnik Phoenix Hale (ch4), głos Syndykatu, konwój Mary Quill, rajder z osłonami, przemytnik Silas Dunmore); `doneBy` (słowa zamknięcia wg odpowiedzi). `goalSector`, `picks`/`notePick` (base story.picks[id] = { beat, goal }), `speakerOf` (strażnik bazy z twarzą / nasz / obcy z twarzą z ziarna), `beatEvent`, `arrivalEvent` (nie goalEvent — stary test „side objectives”), `doneText`, `tasks` (cele ✓/○ dla wszystkich needs* + goal). `unmet`: rozdział z celem zamyka się dopiero po dotarciu.
 - `js/map.js` `_storyGoalHere()`: w sektorze celu ostatnia kolumna to JEDNA latarnia (środkowy pas) z `storyGoal` { place, chapter } — złota gwiazda, nazwa miejsca, napis OBJECTIVE, widoczna od startu; `storyGoalNode()`.
@@ -685,13 +692,13 @@ jj 12.12 20:30: „robiłem story i misje i mi brakuje odczucia, że coś robię
 - `js/storyview.js` `drawObjectives(ctx, ch, list, x, y, { compact, w })`, `OBJ`; `drawDone` mówi `info.doneText` (basescreen podaje `Story.doneText(ch)`).
 - Testy: sekcja 510; stare testy rozdziałów ustawiają `storyGoal` (miejsce osiągnięte); rewerty #322, przepięte #66×2.
 
-## 5-0w. ZMIANY update321 (MNIEJSZE BONUSY STATKU; HANDOFF PRZYWRÓCONY)
+## 5-0x. ZMIANY update321 (MNIEJSZE BONUSY STATKU; HANDOFF PRZYWRÓCONY)
 jj 12.12 21:58: „mniejsze bym dał, ogólnie wszystkie % powinny być mniejsze, bo jak je skumulujemy, może się okazać, że kapitan i jego statek, załoga jest zbyt silna”; „wiedza zostaje” (nazwa i pula — pomysł z INT jako limitem użyć tabletów odrzucony).
 - `js/commander.js` `SHIP_STEPS`: LEADERSHIP −5% / −10% powietrza, INTELLIGENCE −5% / −10% He2, ENDURANCE −8% / −15% grzania rdzenia, KNOWLEDGE +1 moc reaktora dopiero przy 10 pkt (było +1 przy 3, +2 przy 10).
 - HANDOFF.md: w origin po update320 zniknął (push skasował plik) — wraca w tej paczce.
 - Testy: sekcja 509 na nowe wartości + górne granice kroków; rewerty #321 (2), #320 „no air saved” przepięty. GAME_VERSION '0.321'.
 
-## 5-0x. ZMIANY update320 (KAPITAN PROŚCIEJ: KARMA/KNOWLEDGE, ZASADY TABLETU, BONUSY STATKU; EKRAN TYTUŁOWY ZE SŁOŃCEM; OBRAZY KRONIKI)
+## 5-0y. ZMIANY update320 (KAPITAN PROŚCIEJ: KARMA/KNOWLEDGE, ZASADY TABLETU, BONUSY STATKU; EKRAN TYTUŁOWY ZE SŁOŃCEM; OBRAZY KRONIKI)
 jj 12.12 20:30 (Kronika v35 zaakceptowana; open hand sprzeczny z nagrodą; „za dużo połączone z Kapitanem”; ekran tytułowy: statki centralnie, słońce) + 20:55 („w skillach brakuje dodatków dla statku”, „Maat słabe”, „Egipt na czerwono, Sumer na niebiesko”, „B. tablet poziomu I czyta każdy kapitan”, „info na tablecie, jakie zasady spełnia”, „następną paczkę rób według swoich wskazań”).
 - `js/game.js` poddanie i OPEN HAND: karty wybierane w chwili oferty — `_offerCards(result)` (≤ PICK_MAX, załogant i broń pierwsi, reszta losowo, nadmiar usunięty z wyniku), `_offerWords(result, keys, gunLabel)` (te same karty słowami: „120 CC or one of their crew…”); tekst prośby i opuszczonej bandery mówi dokładnie to, co na kartach. `MENU_LAYOUT` { row, bottom 112, gap 28, w 200, h 40, flyY 0.56, flyScale 0.72 }, `MENU_CHASE.foeScale` 0.72: przyciski w jednym rzędzie u dołu, pościg przez środek, logo u góry (MMHe3: y 72, MOON WARS y 138). Skok: He2 × `Tanks.capMult`. GAME_VERSION '0.320'.
 - `js/renderer.js` `drawMenuSky(t)` (gwiazdy bez Księżyca — `drawBackground(..., { noMoon })`, trzy mgławice, `drawSun`: poświata na ekran, 14 promieni, korona, tarcza; `SUN` { fx .84, fy .2, r 54 }); kartoteka kapitana: linia SHIP (+power / −heat / −air / −He2); `head('KARMA')`; polski napis na przycisku moralnym → 'the tablet wall moves'; kolory paska karmy: czerwony (Egipt) → niebieski (Sumer).
@@ -702,14 +709,14 @@ jj 12.12 20:30 (Kronika v35 zaakceptowana; open hand sprzeczny z nagrodą; „za
 - Kronika: 10 obrazów v35 → `art/chron_<id>.webp` (1280×720, ~1,7 MB razem; manifest sprites+webp, version update320). `storyview.js` `CHAPTER_ART`, `chapterArt(ch)`, `cover()`: obraz za kartą tytułową rozdziału (powolny najazd) i za panelem „COMPLETE” (panel zjeżdża na dół); bez obrazu — stary świt.
 - Testy: sekcja 509; poprawione stare (Ma'at → karma, kolory, tabletCap 0, menu w rzędzie, browser_test klika ENTER BASE w 412,628, waga grafiki < 28 MB); rewerty #320, przepięte #70 #87 #92 #99 #101 #123×4 #125 #183 #191×2 #216 #288 #305.
 
-## 5-0y. ZMIANY update319 (KOKPIT Z MOCKUPU JJ, MNIEJSZY; IKONKI LAMPEK)
+## 5-0z. ZMIANY update319 (KOKPIT Z MOCKUPU JJ, MNIEJSZY; IKONKI LAMPEK)
 jj 8.12 18:52 (mockupy GPT: „tam są fajne zegary i połączone jest to fajnie”), decyzja: wygląd 2 + funkcje 1, kod teraz + prompty GPT; 18:57 „zmniejsz wielkość, jak się da… czytelne i dobrze wyglądało”; 19:07 „te napisy HOT, LEAK itd., aby też ikonkę miały”.
 - `js/renderer.js` `SYS_PANEL` { h 136 (było 180), colW 26, gap 5, pipW 18, pipH 5, icon 16 }. `_drawSystemsPanel` (nasz): lewo kolumny modułów od góry płyty (`cTop = y0+10`), prawo kadłub (`_sysHullRow(..., bh 6)`) i statystyki (`_sysStatsRow(..., { noGrav })`) nad instrumentami (`bx = x0+LW+4`, y0+33); rdzeń pod kolumnami (`fBot+14`); `C.drawFrame(..., { pipe, split, flanges, lit, lamps })`; `_sysGravLine` (ikona napędu + GRAV ON / ⚠ ZERO-G) w miejscu `R.gravAt` z konsoli. `_sysColumn` (nasz, `sw`): zagłębienie zatoki, lampa-przełącznik pod ikoną (`switchLamp`: full zielony, part bursztyn, ion niebieski, hurt czerwono-pomarańczowy, out pulsujący czerwony, off ciemny), jedna strefa kliknięcia ikona+przełącznik (h icon+11), etykieta zmniejszana, gdy szersza niż zatoka.
 - `js/console.js` `YARDS.*.pipe` (ciemny, średni, jasny metal rury), `drawPipe` (rura z kołnierzami i lampkami), `drawFrame` opcje pipe/split/lamps, `drawArcGauge` (obudowa, ciemna tarcza, neonowy łuk z poświatą i czubkiem, strefa czerwona, wartość w środku, nazwa w szczelinie); `BLOCK` 266×86, `GAUGE` { r 20, cy 23, xs [25, 78, 131] }: AIR i He2 (litry, dźwignia TANK obok, LEAK/LOW pod spodem), CORE (°C), SPD pod rdzeniem (w pościgu ▲/▼ ich prędkość), MFD jak było (106×72), osiem ostrzeżeń w jednym rzędzie (32 px). `LAMP_ICON` + `drawLampIcon`: każda lampka ma piktogram przed słowem (kropla, spadający poziom, termometr, szewrony spalania; z gry: air, breach, fire, fight, plague, hull), gdy lampka ≥ 22 px.
 - GPT: `claude/prompty-v36-hud-kokpit-2026-12-08.md` + `gpt_v36_hud_refs.zip` (szablony: płyta 9-slice, rury, obudowa zegara, przełącznik/lampka; mockup jj; zrzuty).
 - Testy: sekcja 508 (konsola z mockupu, przełączniki, ikonki lampek), blok konsoli z 507 przeniesiony; rewerty #319 (6), przepięte #134 #191 #196×5 #197 #263 #318×3. GAME_VERSION '0.319'.
 
-## 5-0z. ZMIANY update318 (POPRAWKI Z LISTY JJ 8.12: MA'AT POD PLANSZĄ, MYŚLIWIEC PO POKOJU, SABOTAŻ, PODŁOGI, HANGAR, DZIAŁA, ŻYWE MODUŁY, SMUKLEJSZY KOKPIT)
+## 5-0aa. ZMIANY update318 (POPRAWKI Z LISTY JJ 8.12: MA'AT POD PLANSZĄ, MYŚLIWIEC PO POKOJU, SABOTAŻ, PODŁOGI, HANGAR, DZIAŁA, ŻYWE MODUŁY, SMUKLEJSZY KOKPIT)
 jj 8.12 16:47 (długa lista, „dobra, na razie na tyle — popraw, napraw, update go”).
 - MA'AT: `js/renderer.js` `maatBoardX`, `drawMaatBoardBar` — skala pod planszą tabletów kolumna w kolumnę (lewo od ściany kolor Sumeru, prawo Egiptu, kawałek ściany kreskowany, piórko nad kolumną ściany = `Chips.wallColumn`); w aktach kapitana pod DESTINY (+ linia „N Sumerian columns · M Egyptian”, „read-only…” u dołu po lewej), w KIT (`lootscreen.js`) pod planszą. `drawMaatBar`/`drawMaatMini` odwrócone: Sumer z lewej, Egipt z prawej.
 - MYŚLIWIEC: `js/game.js` `_fightersHome()` — RECALL dla każdego, który jest poza statkiem (nie lost); wołane w `_leaveFight` (pokój, trybut, odlot) i w `_onWin`. `_fighterJumpOk`: jeśli może wylądować (winda działa, ktoś przy konsoli) — skok czeka (RECALL sam, komunikat), stara reguła dwóch wciśnięć tylko gdy nie może.
@@ -724,7 +731,7 @@ jj 8.12 16:47 (długa lista, „dobra, na razie na tyle — popraw, napraw, upda
 - GPT: `claude/prompty-v35-kronika-wraki-skrzynie-2026-12-08.md` (projekt) + `gpt_v35_refs.zip` — Kronika (33 rozdziały + 4 okładki + arkusz postaci), moduł po zniszczeniu, dziury w kadłubie, odłamki, skrzynie (3 stany).
 - Testy: sekcja 507; poprawione stare (Ma'at mini skala, zegar konsoli, piętra szybu DECK_DOOR, podłoga Terry 243 → 318, hangar, klip windy, _leaveFight); smoke (SUMER/EGYPT). Rewerty #318 (30), przepięte #191 #196 #253 #250 #249 #288. GAME_VERSION '0.318'.
 
-## 5-0aa. ZMIANY update317 (DRZEWKO KAPITANA: POZIOM 25 I CENA SPECJALNOŚCI)
+## 5-0ab. ZMIANY update317 (DRZEWKO KAPITANA: POZIOM 25 I CENA SPECJALNOŚCI)
 jj 7.12 13:22: „drzewko zrób” (reszta propozycji v3 z 6.12: poziom 25; specjalności za papirusy / pieczęcie / kamienie).
 - `js/commander.js` `COMMANDER_MAX_LEVEL = 25` (już nie MAX_RANK — krok ponad drabinę załogi); XP 24→25 = LEVEL_XP[23]; 25 punktów; 25. komórka planszy CPU (chips.js `cellsFor`). `TREE_SPEC_COST`: pierwsza pieczęć ścieżki = kamień (tablet przeznaczenia, najniższy poziom idzie pierwszy), druga = zapis (papirus albo pieczęć; najpierw ta strona, której karma kapitana nie używa: karma ≥ 50 → papirus, < 50 → pieczęć). `specCost`, `payItem`, `costRefusal` (bez Story.on 'tablets' / 'records' — Akt III rozdz. 4 i 6 — nie płaci, żeby prezent rozdziału nie poszedł), `specRefusal(cap, spec, purse)`, `takeSpec(cap, spec, purse)`, `specsOpen(cap, purse)`; bez `purse` (same reguły, testy) za darmo. Specjalności z załogi dalej bez ceny.
 - `js/crew.js` `CAPTAIN_TOP_RANK` 'Lord Commander' — `rankName(25)`. `js/renderer.js` insygnium 25 (gwiazda nad dwiema belkami, złote), `drawRankInsignia` do 25.
@@ -733,7 +740,7 @@ jj 7.12 13:22: „drzewko zrób” (reszta propozycji v3 z 6.12: poziom 25; spec
 - `js/story.js` Akt III: THE CAPTAIN'S PATH (25 na szczycie; ceny), DESTINY TABLETS (+ A STONE FOR A SEAL), PAPYRI AND SEALS (+ A RECORD FOR A SEAL).
 - Testy: stare asercje 24 → 25 (sufit, PROMOTION „of 25”, akta „/ 25”, insygnia 26, połowa drzewka +1); sekcja 506. Rewerty #317 (+ przepięty #96). GAME_VERSION '0.317'.
 
-## 5-0ab. ZMIANY update316 (AKT IV „WANTED I PIRACI”, CAŁY: 6 ROZDZIAŁÓW)
+## 5-0ac. ZMIANY update316 (AKT IV „WANTED I PIRACI”, CAŁY: 6 ROZDZIAŁÓW)
 jj 7.12 08:21: Akt IV = „Wanted i piraci”; 10:07 „działaj dalej”. Wszystkie rozdziały na Border Patrol (Courier Run nie ma plakatów).
 - `js/story.js` `ACT4_CHAPTERS`: 1 THE BOARD (Pax; plakat Jory Venn, `needsHunt` — start dopiero z HUNT HIM, `needsMet` — spotkany), 2 COLD SLABS (Marcus; `moduleGift` carbonite, `needsModule`, plakat Mags Orlo, `needsTakenAlive`), 3 THE PENAL BLOCK (Harold; `job` kind 'convict' — Dag Morrow w slabie do Penal Block, `needsJob`), 4 A CROOK'S BARGAIN (Mei; plakat Cass Dorrin, `parley` — kanał niezależnie od karmy, `needsCaptain`, `needsParley`), 5 HE GOT OUT (Harold; Hollis Krane `escapes: 1` — lvl +2, ×1.5, trudna walka; `needsBroughtIn` — żywy albo worek), 6 THE WARLORD (Pax; Rakh `boss: true` — dowódca carriera na końcu patrolu, 800 CC / 400 za ciało; `page`). `ACT4_REWARDS` 5000 CC, Helium Laser Rifle, Seal: WHITE FLAG. `posterId(ch)` = `ws_<id>`, `posterOf(ch)`, `storyPoster()`. HINT_ICON: plakat i worek (StoryView.drawHintIcon 'poster', 'bag'). ROMAN do VI.
 - `js/save.js` `pinStoryPoster(rec)` (jeden na rozdział; pełna tablica: zdejmuje najstarszy nieścigany spoza otwartego rozdziału, potem ścigany); `deliverWanted` liczy `stats.wantedIn` / `stats.bountyCC`.
@@ -743,7 +750,7 @@ jj 7.12 08:21: Akt IV = „Wanted i piraci”; 10:07 „działaj dalej”. Wszys
 - `js/basescreen.js` `_storyPoster()` przy wyborze i starcie („Pax: Jory Venn is on the WANTED board — 140 CC alive…”); kartoteka bossa: „400 CC for the body”, „a warlord never strikes”, „the carrier at the end of the Border Patrol”, „ALIVE · never”; THE END OF ACT IV: BROUGHT IN, BOUNTIES; `_briefingChecks` w eksporcie testowym. `js/renderer.js` plakat bossa „400 CC · DEAD”.
 - Testy: sekcja 505 (cały akt end-to-end, w tym Rakh pobity → worek → 400 CC w bazie → rozdział i akt zamknięte), sekcja 503 po Akcie III pokazuje ACT IV · CHAPTER 1. Rewerty #316 (+ przepięte #64 ×3, #66, #70, #141, #299 deposit, #311 no apprentice, #315 fits nothing). GAME_VERSION '0.316'.
 
-## 5-0ac. ZMIANY update315 (AKT I UCZY OSŁON, DWÓCH RODZAJÓW BRONI I CLOAKA; AKT I MA 11 ROZDZIAŁÓW)
+## 5-0ad. ZMIANY update315 (AKT I UCZY OSŁON, DWÓCH RODZAJÓW BRONI I CLOAKA; AKT I MA 11 ROZDZIAŁÓW)
 jj 7.12 08:21 (AskUserQuestion): następna paczka = „Nauka osłon, cloaka, broni”; Akt IV później = „Wanted i piraci”.
 - `js/story.js` `CHAPTERS` (Akt I, 11): ch1, ch2, ch3, **`a1sh` SHIELDS (n4, Marcus)**, ch4 THE PORT (n5), ch5 BOARDING (n6), ch6 BORDER PATROL (n7), ch8 FIGHTERS (n8), **`a1ar` TWO KINDS OF GUN (n9, Marcus)**, **`a1ck` THE CLOAK (n10, marszałek Pax)**, ch9 PERFECT READINGS (n11). Nowe pola: `moduleGift {type, gun?, ammo?, hull}` (hull 'hauler' = zapasowy kadłub ze złomowiska), `needsModule` (bramka startu), `needsShieldBlock` / `needsLauncher` / `needsCloak` (Story.unmet → run.shieldBlocks / launcherShots / cloaks). HINT_ICON: ikonki modułów (shields, weapons, artillery, cloaking). Kolejność celowo: TWO KINDS OF GUN po FIGHTERS — scout wydał swój jedyny wolny przedział na SHIELDS, a Geb z FIGHTERS ma dwa wolne (artyleria + cloak); bez tego hauler z TWO KINDS OF GUN zajmował ostatnie miejsce w hangarze i Geb nie miał gdzie stanąć.
 - `js/base.js` `shipHas(i,type)`, `canFitModule(i,type)` (próba na kopii), `fitModule(i,type,gun)` (addModule + installWeapon w wolnym gnieździe, zapis kadłuba; „with an Artemis Missile”), `giftHull(key)` (wolne miejsce w hangarze albo odmowa). `launch`: `needsModule` → „X flies a hull with shields — pick her in the HANGAR.”. Numery rozdziałów w komunikatach z `Story.kick(Story.teacher(...))` (long, jobs; fallbacki CHAPTER 7 / 5).
@@ -752,7 +759,7 @@ jj 7.12 08:21 (AskUserQuestion): następna paczka = „Nauka osłon, cloaka, bro
 - Stare zapisy: trzy nowe rozdziały są niezrobione, więc DISPATCH pokaże SHIELDS jako następny (nawet po Akcie II/III); Akt I nie płaci drugi raz (actPaid).
 - Testy: przenumerowanie (ch4 n5, ch5 n6, ch6 n7, ch8 n8, walkthrough Aktu I liczy shieldBlocks/launcherShots/cloaks), sekcja 503 wrak 8 rzutów, nowa sekcja 504. Rewerty #315 (+ przepięte #311 no apprentice, #299 office/town tip). GAME_VERSION '0.315'.
 
-## 5-0ad. ZMIANY update314 (AKT III KAPITAN, CAŁY: 7 ROZDZIAŁÓW, KONIEC AKTU III)
+## 5-0ae. ZMIANY update314 (AKT III KAPITAN, CAŁY: 7 ROZDZIAŁÓW, KONIEC AKTU III)
 jj 7.12 07:31: „załadowane” (06:31: „całość od razu”).
 - `js/story.js` `ACT3_CHAPTERS`: `a3c1` THE CHAIR (Harold; `needsCaptain`, `needsOrder`), `a3c2` THE CAPTAIN'S PATH (Marcus; `levelGift`, `needsNoPoints`), `a3c3` SPECIAL ORDERS (Harold; `needsSpecial`, `needsSpecialOrder`), `a3c4` DESTINY TABLETS (Marcus; `tabletGift` tablet_golden_ratio_1, teaches 'tablets', `needsBoardTablet`, `needsTabletUse`), `a3c5` MA'AT (Mei; `mercy`, `needsKarma`), `ch7` PAPYRI AND SEALS (Mei; z `LATER` z powrotem, n 6, id zostaje; `needsCaptain`), `a3c7` THE SERPENT (Harold; mothership/Apophis, `page`). `ACTS[2]` (III, complete, of 7). `LATER = []`. MECH `tablets`; `CAPTAIN_MECHS = ['records','tablets']`. `ACT3_REWARDS` (4000 CC, tablet_absolute_zero_2, arm_plasma_pistol_gold). `unmet`: needsOrder/needsSpecialOrder/needsTabletUse/needsKarma. HINT_ICON + 'tablet', 'scale', 'scroll' (StoryView.drawHintIcon, rysowane).
 - `js/base.js` `crewRefusal(ch, crewIds, commanderId)` — kapitan w fotelu, bez niewydanych punktów, ze specjalnym rozkazem, z tabletem na tablicy; `launch` podaje `commanderId`; `giftLevel(capId)` (XP do następnego poziomu przez Commander.addXP).
@@ -760,7 +767,7 @@ jj 7.12 07:31: „załadowane” (06:31: „całość od razu”).
 - `js/game.js` `_runCount(key)`: `orders` (`_payOrder`), `specialOrders` (`_giveOrder`), `tabletsUsed` (`_useTablet`); `_awardChip` i tablet z wraku (`_spawnSalvage`) bramka 'tablets', rekord z wraku bramka 'records'; po zamknięciu rozdziału `Base.giveRecordGift()` (papirus i pieczęć nowej gry przychodzą z PAPYRI AND SEALS). `js/cargo.js` makeWreckGrid: tablet 'tablets', rekord 'records'. `js/commander.js` shift → `run.karmaMoved` (tylko aktywny kapitan). `js/combat.js` `mercy`: w rozdziale MA'AT poddają się przy 1/3 kadłuba raz, bez względu na szanse.
 - Testy 490/499/500/501/502 przepięte (ch7 w Akcie III, rekordy z ch7, ostatni akt), test 503. 23 rewerty #314 (+8 przepiętych). GAME_VERSION '0.314'.
 
-## 5-0ae. ZMIANY update313 (CAŁA RESZTA AKTU II: ROZDZIAŁY 5–9, KONIEC AKTU II Z KAPITANEM, KARTY „PIERWSZYCH RAZÓW”)
+## 5-0af. ZMIANY update313 (CAŁA RESZTA AKTU II: ROZDZIAŁY 5–9, KONIEC AKTU II Z KAPITANEM, KARTY „PIERWSZYCH RAZÓW”)
 jj 7.12 06:31: „zrób większe paczki, nie po kolei … całość od razu”.
 - `js/story.js` ACT2_CHAPTERS 5–9: `a2c5` BREAD AND BANDAGES (Mei; `itemGift` medkit, `wounds` — pierwsze trafienie w kadłub rani kogoś do 1/3 HP, `needsHeal` — wyleczony do 2/3, `HEAL_MENDED`), `a2c6` THE PASSENGER (marszałek; `job` kind 'vip' — Surveyor Adaeze Kim, port science, `needsJob`), `a2c7` OLD HANDS (Harold; `veteran: 4` = Corporal na pokładzie, `needsAllHome`), `a2c8` THE WALL (Mei; `boarders`, `mortal`, `needsDeath`), `a2c9` A NAME FOR THE CHAIR (Marcus; patrol, `page`). `ACTS[1].complete = true`. `unmet(ch, run, { crew })`.
 - NAGRODY PER AKT: `ACT_REWARDS` (Akt I: 1500 CC, Burst Laser II, posiłki — BEZ kapitana), `ACT2_REWARDS` (A CAPTAIN, 2500 CC, Silver Laser Rifle `arm_laser_rifle_silver`, Medical Supplies `medkit`), `ACTS[i].rewards`, `actRewards(n)`, `actRewardsLine(n)`, `actPaid(n)`, `actPaidList(n)`, `payAct(n)` (Akt I w `story.actPaid`, Akt II w `story.actPaid2`), `CAPTAIN_LABEL`, `captainAct()`, `nextRoman(n)`. Gry z kapitanem z Aktu I (310–312) nie dostają drugiego.
@@ -771,14 +778,14 @@ jj 7.12 06:31: „zrób większe paczki, nie po kolei … całość od razu”.
 - `js/basescreen.js` `_storyItem`, `_capRoman()`, DISPATCH „ACT n PAYS”, pasek „ACT II · COMPLETE / ACT III — being written”, `_actEndInfo` per akt (Akt II: THE CREW, THE HILL; bez kamienia; `inBase`, `after`, `roman`, `title`, `stone`). `js/storyview.js` drawActEnd z info (roman/title/stone/inBase).
 - Testy 491/49x/498/499/500/501 przepięte (kapitan na końcu Aktu II), test 502. 22 rewerty #313 (+10 przepiętych). GAME_VERSION '0.313'.
 
-## 5-0af. ZMIANY update312 (AKT II ROZDZIAŁY 3 FOUR HOUSES I 4 STEEL IN EVERY HAND)
+## 5-0ag. ZMIANY update312 (AKT II ROZDZIAŁY 3 FOUR HOUSES I 4 STEEL IN EVERY HAND)
 jj 7.12 06:05: „załadowane, dalej”.
 - `js/story.js` ACT2_CHAPTERS + `a2c3` FOUR HOUSES (Mei, courier, `houses: 3`) i `a2c4` STEEL IN EVERY HAND (Harold + inspektor Phoenix, courier, `armed: 2`, `boarders: true`, `sidearmGift: { key: 'plasma_pistol', rarity: 'jadeite' }`). W planie „STEEL AND SUITS” — gra nie ma kombinezonów do zakładania, więc tylko broń. Wskazówki = reguły gry: CORP_PERK_TEXT, CORP_DEFS.xpBonus, robots.js; CREW_ARMS, CREW_RARITY, perLvl. HINT_ICON: house_* (Renderer.drawCorpGlyph), robot (głowa robota), arm_* (CrewArms.icon), RARITY → squares.
 - `js/base.js` `crewRefusal(ch, crewIds)`: trzy domy wśród wybranych (robot liczy się za producenta), dwie ręce z bronią (robot nie nosi). `launch` pyta przed czymkolwiek, co opuszcza bazę. `giftSidearm(key, rarity)` → półka magazynu.
 - `js/basescreen.js` `_storySidearm()` przy wyborze rozdziału (raz na zapis, `Story.noteGift`); `_briefingChecks` — czerwona linia z odmową rozdziału w LOADOUT. Pasek NEXT CONTRACT: „II.CH.3 · FOUR HOUSES”.
 - Test 501; test 500 uogólniony (ostatni napisany rozdział Aktu II, nie a2c2). **9 rewertów #312** (+1 przepięty). GAME_VERSION '0.312'.
 
-## 5-0ag. ZMIANY update311 (AKT II ZAŁOGA: STRUKTURA AKTÓW, ROZDZIAŁY 1–2)
+## 5-0ah. ZMIANY update311 (AKT II ZAŁOGA: STRUKTURA AKTÓW, ROZDZIAŁY 1–2)
 jj 7.12 05:19: „ok działaj” (na plan `claude/plan-akt2-zaloga-2026-12-07.md`, szkielet + rozdziały 1–2).
 - `js/story.js` AKTY: `ACT2_CHAPTERS` (id `a2c1`, `a2c2`, n 1–2), `ACTS` [{n 1, roman I, chapters: CHAPTERS, complete: true}, {n 2, roman II, chapters: ACT2_CHAPTERS, complete: false, of: 9}], `ALL`. `CHAPTERS` zostaje Aktem I. `chapterById`/`teacher`/`next` po ALL; `actOf(ch)`, `kick(ch)` = „ACT II · CHAPTER 1”, `endsAct(ch)` (tylko ostatni rozdział aktu complete), `actDone(n = 1)`, `progress()` (ostatni zaczęty akt: flown/written/of), `unmet(ch, run)` (needsJob/needsHire/needsSkillUp → słowa zleceniodawcy), `gifted`/`noteGift` (`story.gifts`). HINT_ICON: crew/squares/cc (StoryView.drawHintIcon: twarz, trzy kwadraty, moneta; CREATURE_ICONS).
 - 1 NEW FACES (Harold, courier): `needsHire` — zamyka się po zaciągnięciu kogoś w barze portu (`Station.buyCrew` liczy `run.hired`); `purse: 60` — `game.js _storyPurse()` raz na kontrakt dokłada 60 CC do sakiewki; `station.js` przy tym rozdziale min. 2 ludzi w każdym barze.
@@ -787,7 +794,7 @@ jj 7.12 05:19: „ok działaj” (na plan `claude/plan-akt2-zaloga-2026-12-07.md
 - Kapitan dalej jako nagroda za Akt I — na koniec Aktu II przejdzie, gdy akt będzie napisany do końca (`complete`).
 - Test 500; stare testy nazw (CH.1 → ACT I · CHAPTER 1), tablicy po Akcie I, ikon przepięte; 6 starych rewertów przepiętych. **19 rewertów #311**. GAME_VERSION '0.311'.
 
-## 5-0ah. ZMIANY update310 (KAPITAN JAKO NAGRODA ZA AKT; AWANS = DRZEWKO)
+## 5-0ai. ZMIANY update310 (KAPITAN JAKO NAGRODA ZA AKT; AWANS = DRZEWKO)
 jj 7.12 04:27: „kapitan powinien być dopiero w akcie, kiedy jest o nim mowa, i gracz powinien go dostać jako nagrodę w poprzednim akcie … na pewno trzeba zlikwidować okno umiejętności starego kapitana, teraz tylko mamy skile”.
 - STARY EKRAN AWANSU (4 rzędy atrybutów) USUNIĘTY. `game.js` `_openPromo` → STATE 'promo' + `_openTree(cap)`; `_drawPromo` = drzewko + pasek „PROMOTION — imię: stopień → stopień / LEVEL n of 24”; `_updatePromo` zamyka po wydaniu ostatniego punktu (i bez otwartej specjalności). Kartoteka (renderer dossier): bez [+], przycisk „✦ n POINT(S) — THE CAPTAIN'S PATH [T]” (`out.path`), w bazie → akcja `levelUp`; mesa: karta ma „◆ KIT” i „✦ LEVEL UP (n)”/„✦ PATH”.
 - NOWA GRA BEZ KAPITANA. `story.js` `captainHeld()` = świeża gra (`story.fresh`), `!story.captain`, `Base.starterCaptain === false` (stare zapisy i nowe gry sprzed 310: nigdy). `ACT_REWARDS[0]` = `{ kind: 'captain', label: 'A CAPTAIN' }` — `actRewards()` pokazuje go tylko, gdy należny/wypłacony; `payAct` ustawia `story.captain = true`, woła `Base.giveStarterCaptain()` i `Base.giveRecordGift()`. NA RAZIE KONIEC AKTU I (ostatni napisany); po napisaniu Aktu II → koniec Aktu II (rozdz. 9 A NAME FOR THE CHAIR).
@@ -796,14 +803,14 @@ jj 7.12 04:27: „kapitan powinien być dopiero w akcie, kiedy jest o nim mowa, 
 - `_newGame`: najpierw `Story.beginFresh()`, potem prezenty. Koniec aktu: 4 karty, pierwsza — twarz kapitana (`_actEndInfo` pic.rec), „Your captain waits in the MESS.”
 - tests/harness.js: GAME_EXPORT z `ordersOpen`; `_orderRefused`, `_payOrder`, `_chairEmpty` w __test. Test 499; testy 301/309/promo/browser przepięte. **19 rewertów #310** (+5 przepiętych). GAME_VERSION '0.310'.
 
-## 5-0ai. ZMIANY update309 (DOKOWANIE RĘCZNE Z RĘKAWEM; KONIEC AKTU ANIMOWANY Z NAGRODAMI)
+## 5-0aj. ZMIANY update309 (DOKOWANIE RĘCZNE Z RĘKAWEM; KONIEC AKTU ANIMOWANY Z NAGRODAMI)
 jj 7.12 03:40: „zrób od razu 1 i 2” (1 = dokowanie z listy 02:32, 2 = animacja końca aktu + nagrody: info przed, pokazanie na końcu).
 - `js/wreck.js` DockingGame NAPISANY OD NOWA (pasek z zielonym polem usunięty). DOCK: SCALE_MAX 0.62, WRECK {905,470}, START {330, dy 70}, THRUST 46, DAMP 0.10, VMAX 90, TOL_Y 4.5 (−0.3/sektor, min 2.5), TOL_Y_PERFECT 2, GAP [6,30], V_OK 14, V_PERFECT 7, BUMP_V 9, SCRAPE 1, HARD_V 40 → 2, EXT 1.25, HOLD 0.8, MISS 0.9. Oba kadłuby w jednej skali (`_geometry`): śluzy naprzeciw siebie (nasza najdalej w prawo, jej najdalej w lewo — z `ship.doors` isAirlock), fronty z `DockArt.hullFrame`. Ster: WASD/strzałki + pad myszą (lewy dół), bezwładność. `readout()` ALIGN/RANGE/SPEED. `dock()` (SPACE/ENTER/przycisk): w tolerancji → rękaw (`_drawSleeve`, jb_tube/jb_collar z bazy, malowany bez obrazków) i wynik perfect/ok/scraped; poza → CLAMPS MISSED, rękaw uderza, −1 kadłuba, próba od nowa. Zderzenie > BUMP_V → otarcie i odbicie. AUTO-DOCK (10 L He2) szybki, BREAK OFF/ESC. `DOCK_OUTCOMES.scraped` (−8 s, kadłub już zapłacony). Dźwięki `thrusterPuff`, `dockSleeve`, `dockClunk`.
 - `js/story.js` ACT_REWARDS (1500 CC, Burst Laser II, Field Meals ×8 gold = `field_meal_l`), `actRewardsLine`, `actPaid`, `actPaidList`, `payAct()` (raz, po ostatnim rozdziale, z `game.js` przy zamknięciu rozdziału; CC → bank, działo → `Base.storeWeapon`, jedzenie → półka). Odprawa: pasek „THE WHOLE ACT PAYS: …”; DISPATCH: „ACT I PAYS: …” pod kartą rozdziału (do wypłaty).
 - `js/storyview.js` drawActEnd: zmierzch (`dawn` przy pełnym świetle), statek gracza przelatuje (`_shipX0` 0.38 W), cień pod napisami, kamień w rogu; „THE ACT PAYS” — 3 karty RewardView z błyskiem co 0.6 s od 2.4 s, podpisy, linia „In the base already…”. `basescreen._actEndInfo` → `rewards` (z `got`). `rewardview.js`: karta działa pokazuje jego grafikę (Weapon.hullArt).
 - Test 50 przepisany (ręczne dokowanie), test 498; 4 stare rewerty dokowania przepięte. **12 rewertów #309**. GAME_VERSION '0.309'.
 
-## 5-0aj. ZMIANY update308 (UWAGI jj Z GRANIA 7.12 + 8 DZIAŁ GPT v34 + RAKIETY/TORPEDY ZOSTAJĄ ZAŁADOWANE + ROZRUCH SILNIKA I DŹWIĘKI MODUŁÓW)
+## 5-0ak. ZMIANY update308 (UWAGI jj Z GRANIA 7.12 + 8 DZIAŁ GPT v34 + RAKIETY/TORPEDY ZOSTAJĄ ZAŁADOWANE + ROZRUCH SILNIKA I DŹWIĘKI MODUŁÓW)
 jj 7.12 02:32 (lista: claude/lista-jj-2026-12-07-0232.md), 02:49 zip dział, 03:04 (beam ucięty → nowy obrazek; rakiety w lufie tylko załadowane; załadowane rakiety/torpedy przeżywają utratę mocy; dźwięki on/off modułów; silnik rusza 2–3 s „zi, zi zi ziuu”).
 - DOUBLE: `ship.js` wrak modułu z NIEOBSADZONEGO działa też liczy się do serii (`|| proj.fromPlayer`); `crewtalk.js noteKill(null, v, 'weapons')` → cios w serii bez zabójcy.
 - `finish.js canChoose()` (eksport): CHOOSE HER FATE tylko, gdy kapitan ma rekord, który może teraz odpalić.
@@ -820,14 +827,14 @@ jj 7.12 02:32 (lista: claude/lista-jj-2026-12-07-0232.md), 02:49 zip dział, 03:
 - Silnik: `systems.js` engines `spinUp` = `ShipSystem.ENGINE_SPIN` 2.5 s po powrocie z 0 mocy (`_wasOn`), `Ship.evasion` bez udziału silnika i mechanika w tym czasie; dźwięk `Audio.sfx.engineSpinUp` (3 próby + długi wzrost). `setPowerAt`: `moduleOff` / `moduleOn` / dawny blip przy zmianie poziomu.
 - Test 497; poprawione stare (chód, fate, KIT hint, fryzury, okulary pod włosami, tytuł). **29 rewertów #308**. GAME_VERSION '0.308'.
 
-## 5-0ak. ZMIANY update307 (TYTUŁ ROZDZIAŁU JAK W DUNE 1: ŚWIT NAD KSIĘŻYCEM)
+## 5-0al. ZMIANY update307 (TYTUŁ ROZDZIAŁU JAK W DUNE 1: ŚWIT NAD KSIĘŻYCEM)
 jj 7.12 00:10: „animacje coś w stylu jak miał Dune 1”; grafika modułów zostaje (wszystkie takie same, kolory pod statek — później).
 - `js/storyview.js`: OPEN.HOLD 6.2 (VEIL 0.6, TITLE 1.2, SET 1.4, RULE 1.9, LINE 2.4, OUT 0.5); `SERIF` (Georgia). Nowa `dawn(ctx,W,H,t,g,O)`: niebo od nocy do ciepłej łuny (gradient), gwiazdy gasną, Słońce wschodzi zza horyzontu (radial, sy rośnie w górę), flara wzdłuż horyzontu, ciemny grunt pod łukiem (R 2600) z kraterami podświetlonymi od krawędzi, kamera powoli „wznosi się” (drift 14 px). Pasy kinowe rysowane po scenie. „ACT I” 64 px serif z poświatą nad nazwą, kicker tylko „CHAPTER N”, nazwa 48 px serif.
 - Docs: `claude/plan-akt2-zaloga-2026-12-07.md` (plan Aktu II, 9 rozdziałów, do akceptacji). Makiety (kit/mock): `supply_v2.html` (jeden ekran: SKLEP → PÓŁKA ⇄ ŁADOWNIA, przeciąganie z przyciąganiem, AUTO-PACK, FILL FOR THE RUN, paski „czego potrzebuje kontrakt”), `armoury_v2.html` (działa przeciągane na pierścienie dachu, kolory pierścieni: zielony pasuje / czerwony brak mocy / szary brak gniazda / złoty zajęte — zamiana).
 - Drzewko: bez zmian — 24 poziomy = 24 punkty = dokładnie 2 pełne ścieżki (połowa z 48).
 - Test 496; test 494 (font 46/48, ORB/SERIF). Rewerty #305 przepięte na nową scenę; **3 rewerty #307**. GAME_VERSION '0.307'.
 
-## 5-0al. ZMIANY update306 (DROGA KAPITANA: DRZEWKO 4 ŚCIEŻKI, 2 SPECJALNOŚCI NA ŚCIEŻKĘ, MAKS. 2 ŚCIEŻKI; KRATKA KANAŁU PHOENIXA)
+## 5-0am. ZMIANY update306 (DROGA KAPITANA: DRZEWKO 4 ŚCIEŻKI, 2 SPECJALNOŚCI NA ŚCIEŻKĘ, MAKS. 2 ŚCIEŻKI; KRATKA KANAŁU PHOENIXA)
 jj 6.12 23:16: „po 2 na każdą gałąź, ale tak, że nie zrobisz wszystkich drzewek — max 2; na 25 lev tylko połowę odkryjesz; nie zapomnij o wentylacji w Phoenix”; 23:39: „nie zmieniaj designu, ten był dobry” (makieta v2, kit/mock/drzewko.html).
 - `js/commander.js`: TREE_PATHS (leadership żółta: combat, weapons; intelligence niebieska: piloting, engines; endurance czerwona: repair, crafting; maat zielona = atrybut knowledge: firefight, shields), TREE_PATH_MAX 12 (spendPoint odmawia 13.), TREE_SPEC_AT [6,12], TREE_MAX_PATHS 2, TREE_MAX_SPECS 4. `cap.tree` (migrate dodaje []). knownSpecs = specialties (z załogi) ∪ tree; ordersFor czyta knownSpecs. specRefusal/takeSpec/specsOpen/pathsTaken/pathOf/fromCrewSpec. Umiejętność opanowana w załodze = specjalność od pierwszego dnia, liczy się do 4 i 2 ścieżek; stary mistrz z >4 zachowuje, nic nie dobiera. 24 pkt z 48 = połowa drzewka.
 - `js/captaintree.js` (nowy): okno w układzie makiety v2 — kotwica na dole (640,640), LEADERSHIP w górę-lewo, INTELLIGENCE w górę-prawo, MA'AT w lewo, ENDURANCE w prawo; na ścieżkę 5 małych węzłów (3+3 → pieczęć 1, 2+2+2 → pieczęć 2), pieczęcie = rozkazy; n/m pod węzłami, aureola, nazwy pieczęci; okienko opisu w prawym dolnym rogu (lewym, gdy węzeł pod nim). click → spendPoint / takeSpec / close / refused.
@@ -835,7 +842,7 @@ jj 6.12 23:16: „po 2 na każdą gałąź, ale tak, że nie zrobisz wszystkich 
 - Phoenix: commit d1999ba z drugiej paczki 304 nigdy nie trafił do repo — dołożony (duct_front_phoenix = kratka Terry, from_terra.py).
 - Testy 495; poziom kapitana nadal 24 (plansza CPU 5×5). **13 rewertów #306**, wszystkie złapane. GAME_VERSION '0.306'.
 
-## 5-0am. ZMIANY update305 (TYTUŁ ROZDZIAŁU DŁUŻEJ I WIĘKSZY; IKONY MODUŁÓW W ODPRAWIE I KARTACH; BEZ OSŁON W ROZDZIALE 1)
+## 5-0an. ZMIANY update305 (TYTUŁ ROZDZIAŁU DŁUŻEJ I WIĘKSZY; IKONY MODUŁÓW W ODPRAWIE I KARTACH; BEZ OSŁON W ROZDZIALE 1)
 jj 6.12 22:41: „info o akcie — tekst za szybko znika… przydałaby się duża animacja; info w tekście powinny zawierać ikony shield czy innych; w 1 akcie info o shield zbędne; akt I moduły, II załoga, III kapitan”.
 - `js/storyview.js` OPEN: HOLD 5.2 s (było 2.9), wolniejsze KICK/TITLE/SET/RULE/LINE, BAR_H 72, BIG 0.15. W `drawOpening` za nazwą: „ACT I” 150 px (obrys GOLD + słabe wypełnienie), skaluje 130%→100%, gwiazdy, jedna smuga światła (gradient) w poprzek. Nazwa 46 px (było 38).
 - `js/moduletips.js` CARD.LIFE 18 (było 11); ikona modułu (`Renderer.drawSystemIcon`, save/restore — ikona zmienia textAlign!) przed nazwą, nazwa x+90.
@@ -844,7 +851,7 @@ jj 6.12 22:41: „info o akcie — tekst za szybko znika… przydałaby się du�
 - Docs projektu: `sciezka-fabularna-akt1` (3 akty: moduły / załoga / kapitan), `propozycja-kapitan-drzewko` v3 (maks. 4 specjalności, rozkazy w drzewku, start ścieżki z umiejętności załogowej).
 - Test 494; test 491 czas linii z O.LINE. **7 rewertów #305**, wszystkie złapane.
 
-## 5-0an. ZMIANY update304 (PHOENIX Z CZĘŚCI TERRY W SWOICH KOLORACH; MARCUS O KAŻDYM MODULE)
+## 5-0ao. ZMIANY update304 (PHOENIX Z CZĘŚCI TERRY W SWOICH KOLORACH; MARCUS O KAŻDYM MODULE)
 
 jj 6.12 02:12: „1. kapitańskie 2. drzewko rozwoju osobne okno… na razie użyj grafiki modułów z Terra, tylko zamień kolory na
 odpowiednie, zobaczymy jak to będzie wyglądało; drzwi Terry — później dołożymy nowe; działa później, działaj".
@@ -865,7 +872,7 @@ odpowiednie, zobaczymy jak to będzie wyglądało; drzwi Terry — później do�
 - Testy: **sekcja 493**; 492 wersja „≥", `partYard` Phoenixa null|phoenix; stary test „a phoenix hull keeps the code" → ma części;
   **11 rewertów #304**. `GAME_VERSION` '0.304', manifest update304.
 
-## 5-0ao. ZMIANY update303 (PO PIERWSZEJ RUNDZIE JJ: DUBEL, SKAŁA W PORCIE, MOTTO, NOX, DZIAŁA W KOLORACH KADŁUBA, ŚCIANA I WENTYLACJA PHOENIXA)
+## 5-0ap. ZMIANY update303 (PO PIERWSZEJ RUNDZIE JJ: DUBEL, SKAŁA W PORCIE, MOTTO, NOX, DZIAŁA W KOLORACH KADŁUBA, ŚCIANA I WENTYLACJA PHOENIXA)
 
 jj 5.12 23:29 po zagraniu („reszta po 1 rundzie wygląda spoko, fajnie się grało") i 6.12 01:02 („zrób wszystkie update, co mamy").
 - **Dubel**: pocisk w locie po zniszczeniu wroga trafiał „w coś, czego już nie ma". combat.js `_updateProjectiles`: cel
@@ -889,7 +896,7 @@ jj 5.12 23:29 po zagraniu („reszta po 1 rundzie wygląda spoko, fajnie się gr
 - Testy: **sekcja 492**; 491 wersja „≥"; motto (stary test) liczy `mottoHold`; kotwica #294 przestawiona; **12 rewertów #303**.
   `GAME_VERSION` '0.303'.
 
-## 5-0ap. ZMIANY update302 (AKT I OD NOWEJ GRY DO KOŃCA; JAK WYGLĄDAJĄ ROZDZIAŁY: js/storyview.js)
+## 5-0aq. ZMIANY update302 (AKT I OD NOWEJ GRY DO KOŃCA; JAK WYGLĄDAJĄ ROZDZIAŁY: js/storyview.js)
 
 jj 5.12 21:34: „zrób co jeszcze możesz zrobić, ja będę musiał trochę pograć i potestować"; „do story trzeba zrobić jakieś
 animacje, musi to dobrze wyglądać".
@@ -920,7 +927,7 @@ animacje, musi to dobrze wyglądać".
 - Grafika na później: paczka GPT `gpt_v33_phoenix_wnetrza.zip` (doc `claude/prompty-v33-phoenix-wnetrza-2026-12-05.md`):
   wnętrza Phoenixa warstwami jak Terra (szablony tools/interior_v2/guides.py g1–g7, g9; wzory Terry z art/).
 
-## 5-0aq. ZMIANY update301 (RESZTA AKTU I: ROZDZIAŁY 6–9, PIERWSZY MINERAŁ, KRONIKA ETAP B)
+## 5-0ar. ZMIANY update301 (RESZTA AKTU I: ROZDZIAŁY 6–9, PIERWSZY MINERAŁ, KRONIKA ETAP B)
 
 jj 5.12 20:37 „zrób większy update wszystko co masz" → rozdziały 6–9 wg `claude/sciezka-fabularna-akt1-2026-12-04.md`.
 Kto daje rozdział 6 — jj nie odpowiedział; wybrany **marszałek z WANTED** (`GIVERS.marshal`, imię = `TownView.keeper('WANTED')`).
@@ -945,7 +952,7 @@ Kto daje rozdział 6 — jj nie odpowiedział; wybrany **marszałek z WANTED** (
 - Testy: **sekcja 490**; 489 wersja „≥"; stare testy: bramka sektorów z `story = null`, 485 filtruje etap A, 296 karty 'page';
   harness: `_storyRecord`, `_storyFinale`, `_storyFinishPending`; **31 rewertów #301**. `GAME_VERSION` '0.301'.
 
-## 5-0ar. ZMIANY update300 (AKT I, ROZDZIAŁ 5 „BOARDING" (HAROLD): ICH SZTURM RAZ W ROZDZIALE; ABORDAŻ W WALCE DOPIERO OD NIEGO)
+## 5-0as. ZMIANY update300 (AKT I, ROZDZIAŁ 5 „BOARDING" (HAROLD): ICH SZTURM RAZ W ROZDZIALE; ABORDAŻ W WALCE DOPIERO OD NIEGO)
 
 jj 5.12 20:09 „ok załadowane co następne" → rozdział 5 wg `claude/sciezka-fabularna-akt1-2026-12-04.md`.
 - **Bramka 'boarding'** (`Story.MECH.boarding`, nauczyciel ch5): `_launchBoarders` w walce odmawia w nowej grze przed
@@ -958,7 +965,7 @@ jj 5.12 20:09 „ok załadowane co następne" → rozdział 5 wg `claude/sciezka
   traci zdrowie), RECALL, jeńcy (łaska → cele, carbonite bay zasilony).
 - Testy: **sekcja 489**; 488 wersja „≥"; harness `_storyBoarders`; **10 rewertów #300** (uczciwie 10/10; „leave her empty" złapany po teście z dwójką załogi). `GAME_VERSION` '0.300'.
 
-## 5-0as. ZMIANY update299 (AKT I, ROZDZIAŁ 4 „THE PORT" (HAROLD): JEGO SKRZYNKA DO PORTU HANDLOWEGO; BIURO ZLECEŃ ZAMKNIĘTE DO TEGO CZASU)
+## 5-0at. ZMIANY update299 (AKT I, ROZDZIAŁ 4 „THE PORT" (HAROLD): JEGO SKRZYNKA DO PORTU HANDLOWEGO; BIURO ZLECEŃ ZAMKNIĘTE DO TEGO CZASU)
 
 jj 4.12 22:25 „załadowane" (+ CCGS z GitHuba: nie wgrywamy całości; **launch-checklist (część Steam) weźmiemy przy demie**).
 - **Bramka 'jobs'** (`Story.MECH.jobs`, nauczyciel ch4): `Base.jobsOpen()` = `Story.on('jobs')`; `takeJob` odmawia
@@ -975,7 +982,7 @@ jj 4.12 22:25 „załadowane" (+ CCGS z GitHuba: nie wgrywamy całości; **launc
 - Testy: **sekcja 488**; 487 wersja „≥"; stary test bramki sektora dostał `b.story = null`; kotwice #161, #162, #297
   przestawione; **15 rewertów #299** (uczciwie 15/15). `GAME_VERSION` '0.299'.
 
-## 5-0at. ZMIANY update298 (AKT I, ROZDZIAŁ 3 „FIRE AND AIR" (MARCUS): OGIEŃ I WYRWY CZEKAJĄ NA SWÓJ ROZDZIAŁ)
+## 5-0au. ZMIANY update298 (AKT I, ROZDZIAŁ 3 „FIRE AND AIR" (MARCUS): OGIEŃ I WYRWY CZEKAJĄ NA SWÓJ ROZDZIAŁ)
 
 jj 4.12 18:34 „ok załadowane" → dalej wg `claude/sciezka-fabularna-akt1-2026-12-04.md`.
 - **Bramka 'hazards'** (`Story.MECH.hazards`): `FireManager.start` i `BreachManager.open` pytają `this.held?.()`;
@@ -989,7 +996,7 @@ jj 4.12 18:34 „ok załadowane" → dalej wg `claude/sciezka-fabularna-akt1-202
   nie płonie; wyrwa — łata człowiek w module; O₂ z butli, bez modułu powietrze rzednie wszędzie; naprawy pasek po pasku.
 - Testy: **sekcja 487**; 486 wersja „≥"; **13 rewertów #298** (uczciwie 13/13). `GAME_VERSION` '0.298'.
 
-## 5-0au. ZMIANY update297 (AKT I W ROZDZIAŁACH: SZKIELET + ROZDZIAŁ 1 „FIRST RUN" (MARCUS) I 2 „A CAT FOR THE DUCTS" (MEI))
+## 5-0av. ZMIANY update297 (AKT I W ROZDZIAŁACH: SZKIELET + ROZDZIAŁ 1 „FIRST RUN" (MARCUS) I 2 „A CAT FOR THE DUCTS" (MEI))
 
 jj 4.12 17:20: „nie mieszałbym za bardzo mechaniki w grze, i tak dużo jest dla gracza do poznania … bardziej pokazywać
 lore — jakie życie jest tam, jaki sprzęt, jedzenie, zwierzęta — przy okazji; story progress, aby powoli w misjach poznawać
@@ -1017,7 +1024,7 @@ mechaniki i story"; 17:40 „zróbmy tak, będziemy powoli dopracowywać". Plan:
 - Testy: **sekcja 486**; 485 wersja „≥"; kotwica #89 przestawiona; **27 rewertów #297** (uczciwie 27/27; „launch drops the chapter" złapany po dodaniu testu LAUNCH z tablicy). `GAME_VERSION` '0.297'.
 - UWAGA do zrzutów: scenariusz look.js musi poczekać na koniec `init` (`await wait(2500)`), inaczej init ustawia STATE 'menu'.
 
-## 5-0av. ZMIANY update296 (FABUŁA KROK 3: KRONIKA (ETAP A, 8 STRON), MEI TYLKO W BAZIE — JEJ SŁOWO W KAWIARNI)
+## 5-0aw. ZMIANY update296 (FABUŁA KROK 3: KRONIKA (ETAP A, 8 STRON), MEI TYLKO W BAZIE — JEJ SŁOWO W KAWIARNI)
 
 jj 3.12 18:23: „1. tak jak napisałeś, Mei tylko w bazę Central Dome; 2. na razie ten 1 A [kryształy]; 3. na razie ok [teksty]".
 Plan `claude/fabula-kroniki-lunary-w-grze-2026-12-03.md` v3.3 (pkt 14–16, 7, 15 ustaleń). 18:34 jj przysłał grafikę kryształów
@@ -1047,7 +1054,7 @@ wariantu A — leży w `tools/crystals_A/src/krysztaly_A_gpt.png` (RGBA, przezro
   smoke krok update184 → 296 (bar bez Mei, CHRONICLE w Księdze, panel w bazie). Harness: bez `_askMei`, z `_chroniclePage`.
   break_check: 8 rewertów #184 portowej Mei usuniętych; **25 rewertów #296**. `GAME_VERSION` '0.296'.
 
-## 5-0aw. ZMIANY update295 (FABUŁA KROK 2: HAROLD NA CHECKPOINCIE, MARCUS W DOKU, MEI W MESIE, NOX, KOT, KTÓRY WIE)
+## 5-0ax. ZMIANY update295 (FABUŁA KROK 2: HAROLD NA CHECKPOINCIE, MARCUS W DOKU, MEI W MESIE, NOX, KOT, KTÓRY WIE)
 
 jj 3.12: „ok załadowane co dalej" → plan `claude/fabula-kroniki-lunary-w-grze-2026-12-03.md` (v3.2), krok 2.
 UWAGA: css/ui.css z update294 nie doszedł do origin (styl `#loading-motto`) — jest w paczce 295 jeszcze raz.
@@ -1074,7 +1081,7 @@ UWAGA: css/ui.css z update294 nie doszedł do origin (styl `#loading-motto`) —
 - Testy: **sekcja 484**; 483 wersja „≥"; harness eksportuje `_haroldCount`, `_drawHaroldRadio`. break_check: kotwice #83 (4)
   i #294 „Mei says the same twice" przestawione; **29 rewertów #295**. `GAME_VERSION` '0.295'.
 
-## 5-0ax. ZMIANY update294 (FABUŁA KROK 1: ZEGAR KSIĘŻYCOWY, NOC NAD BAZĄ I SŁOŃCE, MOTTA, MEI W MOON DUST CAFÉ)
+## 5-0ay. ZMIANY update294 (FABUŁA KROK 1: ZEGAR KSIĘŻYCOWY, NOC NAD BAZĄ I SŁOŃCE, MOTTA, MEI W MOON DUST CAFÉ)
 
 jj 3.12 14:41: „pod steam jeszcze poczekamy, musimy demo dokończyć, musi wyglądać zajebiście — zróbmy B fabułę".
 Plan: `claude/fabula-kroniki-lunary-w-grze-2026-12-03.md` (v3.2), punkty 4, 5, 7. Teksty do akceptacji jj:
@@ -1105,7 +1112,7 @@ Plan: `claude/fabula-kroniki-lunary-w-grze-2026-12-03.md` (v3.2), punkty 4, 5, 7
   eksportuje `_jumpMotto`, `_homeAgain`, `mottoGap`. break_check: kotwica #118 przestawiona; **18 rewertów #294**.
   `GAME_VERSION` '0.294'.
 
-## 5-0ay. ZMIANY update293 (DUST HOPPER ZAMIAST SZCZURA; IMIONA Z KSIĄŻKI POZA PULĄ; PEŁNE NAZWY KORPORACJI)
+## 5-0az. ZMIANY update293 (DUST HOPPER ZAMIAST SZCZURA; IMIONA Z KSIĄŻKI POZA PULĄ; PEŁNE NAZWY KORPORACJI)
 
 jj 3.12 12:11–13:24 (po lekturze MASTER_BIBLE v1.1 i planie fabuły `claude/fabula-kroniki-lunary-w-grze-2026-12-03.md`):
 „co do szczurów zgadzam się i zmień je na hoppera i aby odpowiadał grafika do książki"; „hoppery mają policzki z powietrzem
@@ -1132,7 +1139,7 @@ Phoenix czerwony (pomarańcz w książce to błąd); Pegasus: tlen, atmosfera, t
   Liczby: run_tests 12233/0, smoke 120, browser 137/0, kotwice 3428/3428.
 - Bez grafiki od GPT — hopper z kodu; prompt na arkusz 4 póz w planie fabuły (sekcja 4). Gdy przyjdzie, wejdzie jak v32.
 
-## 5-0az. ZMIANY update292 (GRAFIKI GPT v30–v32 W GRZE; ROBOT WE WNĘCE MYŚLIWCA)
+## 5-0ba. ZMIANY update292 (GRAFIKI GPT v30–v32 W GRZE; ROBOT WE WNĘCE MYŚLIWCA)
 
 jj 3.12 11:06: przysłał trzy arkusze (v30 Ma'at, v31 ikony, v32 poszycie myśliwca): „myśliwiec ma wnękę na robota —
 dopasuj, on tam powinien siedzieć, a w razie naprawy i użycia zjeżdża do modułów i naprawia, jak trzeba".
@@ -1149,7 +1156,7 @@ dopasuj, on tam powinien siedzieć, a w razie naprawy i użycia zjeżdża do mod
 - Testy: **sekcja 481**, 477 wersja „≥"; stary test gniazda i wersji grafiki — „≥". `GAME_VERSION` '0.292'.
   break_check: **5 rewertów #292**, uczciwie: 5/5 łapanych.
 
-## 5-0ba. ZMIANY update291 (LISTA JJ 3.12 9:20: ROBOTY, DOK, MYŚLIWIEC, OGIEŃ W 4 CZĘŚCIACH, IKONKI, JEDNO NIEBO W PORCIE, HAKOWANIE)
+## 5-0bb. ZMIANY update291 (LISTA JJ 3.12 9:20: ROBOTY, DOK, MYŚLIWIEC, OGIEŃ W 4 CZĘŚCIACH, IKONKI, JEDNO NIEBO W PORCIE, HAKOWANIE)
 
 Lista jj (`claude/lista-jj-2026-12-03-0920.md`, 26 punktów). Zrobione wszystko poza wrakiem (pkt 26 — obrazek przyszedł pusty).
 Jedna paczka, cztery części — sekcje testów **477–480**, rewerty **#291, #291b, #291c, #291d**.
@@ -1216,7 +1223,7 @@ myśliwiec, eject), v32 (poszycie myśliwca) — paczki i prompty w `claude/prom
   i OUT (po kolei), czas wspinania, liczba płomieni (1–2 na część), testy rozprzestrzeniania ognia (`fillModule`), Sumerian
   w aktach (RichText), He2/CC w podpowiedzi z kwotą, `_thud` zamiast `_clank`.
 
-## 5-0bb. ZMIANY update290 (UCZCIWY BREAK_CHECK 270–285: 7 DZIUR W TESTACH ZATKANYCH)
+## 5-0bc. ZMIANY update290 (UCZCIWY BREAK_CHECK 270–285: 7 DZIUR W TESTACH ZATKANYCH)
 
 Tylko testy (i wersja). Wszystkie 86 rewertów update270–285 puszczone uczciwie (revrun, run_tests bez sekcji kotwic,
 dwa drzewa, ~1,5 h): 79 łapanych, 7 przechodziło przez testy — kod był, test go nie pilnował. Zatkane w **sekcji 476**:
@@ -1232,7 +1239,7 @@ dwa drzewa, ~1,5 h): 79 łapanych, 7 przechodziło przez testy — kod był, tes
 - Każdy z 7 rewertów sprawdzony na sekcji 476: łapany. Starsze (244–269) dalej nie sprawdzone uczciwie.
 - Testy: **sekcja 476**, 475 wersja „≥”. `GAME_VERSION` '0.290'. break_check: 0 nowych rewertów (7 starych łapanych).
 
-## 5-0bc. ZMIANY update289 (AUTOPLAY PRZEZ WRAKI I ABORDAŻE: MYŚLIWIEC PO WYGRANEJ, FINISH NA ICH POKŁADZIE, CAST OFF Z WRAKU, PODPOWIEDZI)
+## 5-0bd. ZMIANY update289 (AUTOPLAY PRZEZ WRAKI I ABORDAŻE: MYŚLIWIEC PO WYGRANEJ, FINISH NA ICH POKŁADZIE, CAST OFF Z WRAKU, PODPOWIEDZI)
 
 jj 2.12 18:27: „przeszukaj grę i zrób jakieś ulepszenia odpowiednie i poprawki”. Bot (tools/autoplay.js) dostał wraki,
 abordaże i długą sesję w jednym silniku; ~300 kontraktów, 0 wyjątków, 0 NaN, sterta stała (~30 MB po 12 kontraktach).
@@ -1266,7 +1273,7 @@ zero-G, dokowanie, cały wrak z matką roju — bez błędów strony.
 - Testy: **sekcja 475**, 474 wersja „≥”; kotwica #68 przeniesiona (`_menuRefusal`). `GAME_VERSION` '0.289'.
   break_check: **11 rewertów #289** — sprawdzone uczciwie (patrz START-NOWY-CZAT-po-update289).
 
-## 5-0bd. ZMIANY update288 (FIZYKA ZERO-G, KARMA → MA'AT Z PASKIEM)
+## 5-0be. ZMIANY update288 (FIZYKA ZERO-G, KARMA → MA'AT Z PASKIEM)
 
 jj 2.12: react-three-rapier odrzucony (React + three.js + R3F, 3D; Rapier 2D to ~3,4 MB JS z WASM, asynchroniczny
 start) — własna mała fizyka. Karma: „pasek jak w RDR2, żeby od razu było wiadomo; słowo karma słabe — Egipt albo Sumer”.
@@ -1299,7 +1306,7 @@ start) — własna mała fizyka. Karma: „pasek jak w RDR2, żeby od razu było
 - Testy: **sekcja 474**, 473 wersja „≥”; teksty KARMA w 8 testach (+5 w smoke_draw) → MA'AT; test 25685 (zero-G) przez ZeroG;
   kotwice #70, #91 przeniesione. `GAME_VERSION` '0.288'. break_check: **11 rewertów #288**.
 
-## 5-0be. ZMIANY update287 (LISTA JJ 2.12 13:15: WRAK PO ABORDAŻU, DOKOWANIE, POWALONY ABORDAŻYSTA, AI NAPRAW, IKONKI W TEKSTACH, PRZESZUKIWANIE, PAJĄKI, HI-HAT)
+## 5-0bf. ZMIANY update287 (LISTA JJ 2.12 13:15: WRAK PO ABORDAŻU, DOKOWANIE, POWALONY ABORDAŻYSTA, AI NAPRAW, IKONKI W TEKSTACH, PRZESZUKIWANIE, PAJĄKI, HI-HAT)
 
 - **Statek zestrzelony w trakcie skoku** (combat.js `update`): jeśli kadłub padnie podczas `JUMP_OUT` (pociski w locie),
   skok jest anulowany (`_jumpOutT = null`), a dalej zwykła ścieżka `enemyDown`: wrak, skrzynki, abordażyści do wybicia.
@@ -1338,7 +1345,7 @@ start) — własna mała fizyka. Karma: „pasek jak w RDR2, żeby od razu było
 - Testy: **sekcja 473**, 472 wersja „≥”; kotwice #72, #273 ×2, #277 przeniesione. `GAME_VERSION` '0.287'.
   break_check: **16 rewertów #287**.
 
-## 5-0bf. ZMIANY update286 (EFEKTY W PIKSELACH: TRAFIENIA, WYBUCH STATKU, UCIECZKA, POŻARY, ISKRY)
+## 5-0bg. ZMIANY update286 (EFEKTY W PIKSELACH: TRAFIENIA, WYBUCH STATKU, UCIECZKA, POŻARY, ISKRY)
 
 jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update” (bez teleportu — nie mamy go).
 
@@ -1370,7 +1377,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - Testy: **sekcja 472**, 471 wersja „≥”; kotwice #126 (`lifeOf`), #186 (`_shipBoom`) przeniesione.
   `GAME_VERSION` '0.286'. break_check: **18 rewertów #286**.
 
-## 5-0bg. ZMIANY update285 (LISTA JJ 1.12 14:11: ROBOT, KIT, STOPKI, LOTNISKOWIEC, DŹWIĘKI, JEDNO NIEBO, UCIECZKA)
+## 5-0bh. ZMIANY update285 (LISTA JJ 1.12 14:11: ROBOT, KIT, STOPKI, LOTNISKOWIEC, DŹWIĘKI, JEDNO NIEBO, UCIECZKA)
 
 - **Robot bez stopnia**: bez insygniów w liście załogi (renderer, ui.js), bez wiersza rangi na karcie (`RANK_H` 0),
   karta „ROBOT · korporacja” (`crewCardSpec.rank`, `_rankLine`), dymek „A robot — no rank”; `Commander.eligible`
@@ -1396,7 +1403,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
   przesunięcia. Kotwice #96, #97, #154, #250, #260, #278 przeniesione. `GAME_VERSION` '0.285'. break_check:
   **9 rewertów #285**.
 
-## 5-0bh. ZMIANY update284 (KAPITAN STARTOWY Z ROZDANYMI PUNKTAMI)
+## 5-0bi. ZMIANY update284 (KAPITAN STARTOWY Z ROZDANYMI PUNKTAMI)
 
 - jj 1.12: „rozdaj losowo”. `Base.giveStarterCaptain` po `Commander.fromCrew` rozdaje wszystkie należne punkty
   losowo po `Commander.ATTRS` przez `Commander.spendPoint` (pętla z limitem 20), pula wiedzy pełna, `cap.starter = true`.
@@ -1405,7 +1412,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - Stare zapisy bez zmian (kapitan z update278 z nierozdanymi punktami — gracz rozdaje w MESS jak dotąd).
 - Testy: **sekcja 470** (+7), 469 wersja „≥”. `GAME_VERSION` '0.284'. break_check: **1 rewert #284**.
 
-## 5-0bi. ZMIANY update283 (IKONY WIEDZY, XP I ŁADOWNI W UŻYCIU)
+## 5-0bj. ZMIANY update283 (IKONY WIEDZY, XP I ŁADOWNI W UŻYCIU)
 
 - **RichText.TERMS**: `knowledge` (#b98cff, ikona knowledge, słowo „knowledge”), `xp` (#ffd700, „XP”), `cargo`
   (#d8b47a, „cargo”) — `auto` zaznacza je w zwykłym tekście (dymki, powiadomienia, karty mapy). nodeview `BLURB_MARK`
@@ -1417,7 +1424,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - Testy: **sekcja 469** (+7), 468 wersja „≥” (manifest „update282 lub później”); 4 testy Księgi/rozkazów czytają linie
   (`linesOf`), test karty stacji — nowa forma. `GAME_VERSION` '0.283'. break_check: **3 rewerty #283**.
 
-## 5-0bj. ZMIANY update282 (NOWY ZESTAW IKON Z GPT v29)
+## 5-0bk. ZMIANY update282 (NOWY ZESTAW IKON Z GPT v29)
 
 - **30 ikon** `art/stat_<nazwa>.png` (128 px, białe sylwetki z jasnoszarym cieniowaniem, już wycięte przez jj):
   he3, fuel, credits, ore, ration, air, power, ammo, shots, dmg, charge, shield, hull, repair, fire, breach, fight,
@@ -1429,7 +1436,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
   przeglądarka mogła trzymać stare obrazki; teraz pobierze nowe).
 - Testy: **sekcja 468** (+5), 467 wersja „≥”. `GAME_VERSION` '0.282'. break_check: **1 rewert #282**.
 
-## 5-0bk. ZMIANY update281 (MĄDRZEJSZY WRÓG OD SEKTORA 2)
+## 5-0bl. ZMIANY update281 (MĄDRZEJSZY WRÓG OD SEKTORA 2)
 
 - Sprawdzone autoplayem: walki w sektorach 1–2 to `easy` (game.js `_difficulty`: easy do sektora 2, normal od 3,
   hard od 6), więc „mądry kapitan” z update279 (`targetRandom < 0.5`) włączał się dopiero w sektorze 3 i w walkach
@@ -1454,7 +1461,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - Testy: **sekcja 466** (+8), 465 wersja „≥”. Kotwica #204 przeniesiona. `GAME_VERSION` '0.280'. break_check:
   **5 rewertów #280**.
 
-## 5-0am. ZMIANY update279 (LISTA JJ 30.11 10:00: MĄDRZEJSZY WRÓG, B17, DŹWIĘKI, TWARZE/IMIONA, GWIAZDY, HIS FILE, BROŃ, WIĘZIENIE)
+## 5-0an. ZMIANY update279 (LISTA JJ 30.11 10:00: MĄDRZEJSZY WRÓG, B17, DŹWIĘKI, TWARZE/IMIONA, GWIAZDY, HIS FILE, BROŃ, WIĘZIENIE)
 
 - **Mądrzejszy wróg** (combat.js; `normal` i wyżej, NIE w sektorze 1 — tam zostaje rozrzut z update218):
   `_smartRoom(w, player)` — każde działo w to, do czego służy: rakieta/torpeda (przez osłony) w nasze działo z
@@ -1481,7 +1488,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
   Kotwice #124, #180, #250, #278 przeniesione.
 - `GAME_VERSION` '0.279'. break_check: **13 rewertów #279**.
 
-## 5-0bn. ZMIANY update278 (LISTA JJ 30.11: DZIAŁA NA SWOICH MODUŁACH, STOCZNIA, UCIECZKA, TWARZE, ALARM POWIETRZA, KAPITAN, B13)
+## 5-0bo. ZMIANY update278 (LISTA JJ 30.11: DZIAŁA NA SWOICH MODUŁACH, STOCZNIA, UCIECZKA, TWARZE, ALARM POWIETRZA, KAPITAN, B13)
 
 - **Broń — dwa działa na jednym module** (ship.js): nowy moduł broni w pokoju, który sortuje się PRZED starym,
   przesuwał slot starego działa; następne kupione szło do wolnego slotu, ale było przypinane do STAREGO modułu (dwa
@@ -1513,7 +1520,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
   płynnego przesunięcia wroga (nowy kształt rysowania), konsola reaktora, monokl, awans z nożem (mesa II); browser_test: awans bez kapitana startowego.
 - `GAME_VERSION` '0.278'. break_check: **14 rewertów #278**, kotwice #228 i #250 przeniesione.
 
-## 5-0bo. ZMIANY update277 (C18 RESZTA: BROŃ, MAPA, PORT, KSIĘGA, POWIADOMIENIA, LOG)
+## 5-0bp. ZMIANY update277 (C18 RESZTA: BROŃ, MAPA, PORT, KSIĘGA, POWIADOMIENIA, LOG)
 
 - **richtext.js `drawPlain(ctx, text, x, y, base)`** — jedna ZWYKŁA linia w ustawionym foncie: zakresy `spans` w swoich
   kolorach, reszta w `base`; szerokość jak zwykłego tekstu (dla tekstu zawijanego własnym kodem).
@@ -1535,7 +1542,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
   1 kratkę; poziom 1 = 1 kratka). Tablet 2×1 nie zmieściłby się na starcie, a ściana karmy dzieli kolumny. Do decyzji jj.
 - `GAME_VERSION` '0.277'. break_check: **4 rewerty #277**. Liczby: run_tests **11772**, kotwice **3252/3252**.
 
-## 5-0bp. ZMIANY update276 (C18 ETAP 4: OKNO WYDARZEŃ)
+## 5-0bq. ZMIANY update276 (C18 ETAP 4: OKNO WYDARZEŃ)
 
 - **richtext.js `spans(text)`**: kolory, które `auto` dałby ZWYKŁEMU tekstowi, jako zakresy `[{from, to, col}]` — bez
   zmiany tekstu (dla tekstu pisanego litera po literze).
@@ -1550,7 +1557,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - `GAME_VERSION` '0.276'. Testy: **sekcja 462** (+15); 461 wersja „≥”. break_check: **4 rewerty #276**.
   Liczby: run_tests **11757**, kotwice **3248/3248**.
 
-## 5-0bq. ZMIANY update275 (C18 ETAP 3: „HIS FILE” POD KARTĄ ZAŁOGANTA)
+## 5-0br. ZMIANY update275 (C18 ETAP 3: „HIS FILE” POD KARTĄ ZAŁOGANTA)
 
 - **ui.js `crewFileSpec(crew)`** + `_drawCrewFile(ctx, crew, at)`: pod panelem po najechaniu na załoganta
   (`_drawSkillPanelLeft` zwraca teraz `{x, y}` swojego dołu — sam panel bez zmian, smoke „wszystko w ramce” dalej
@@ -1565,7 +1572,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - `GAME_VERSION` '0.275'. Testy: **sekcja 461** (+10); 460 wersja „≥”. break_check: **4 rewerty #275**; kotwica
   #273 „no wrapping” przestawiona. Liczby: run_tests **11742**, kotwice **3244/3244**.
 
-## 5-0br. ZMIANY update274 (C18 ETAP 2: DYMEK MODUŁU STATKU W RICH TEXT)
+## 5-0bs. ZMIANY update274 (C18 ETAP 2: DYMEK MODUŁU STATKU W RICH TEXT)
 
 - **ui.js `moduleTipSpec(ship, sys)` + `drawModuleTip`** (najechanie na plakietkę modułu, nasz i wroga): tytuł w kolorze
   (nasz niebieski, wroga czerwony „ENEMY · …”) z obrazkiem modułu (`spec.drawIcon` → `Renderer.drawSystemIcon`), linia
@@ -1579,7 +1586,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - **Niestabilny test „at 75° it sheds…” naprawiony**: `hotEnemy` bierze tylko statek, który NA PRÓBĘ schodzi do 70%
   (kadłub z „podłogami” > 70% losował się ~1 na 5 i blokował break_check); próba cofana (desiredPower, ciepło, `_aiShed`).
 
-## 5-0bs. ZMIANY update273 (LISTA JJ C18, ETAP 1: RICH TEXT — KOLORY, IKONY, JEDEN DYMEK; PIERWSZY: PRZEDMIOTY)
+## 5-0bt. ZMIANY update273 (LISTA JJ C18, ETAP 1: RICH TEXT — KOLORY, IKONY, JEDEN DYMEK; PIERWSZY: PRZEDMIOTY)
 
 - **Nowy plik `js/richtext.js`** (`RichText`; w index.html po palette.js, w harness LOAD_ORDER, w game.js liście modułów):
   - `COL` — kolory ze znaczeniem: text, dim, **plus** zielony (zysk), **minus** czerwony (koszt/strata), **warn**
@@ -1602,7 +1609,7 @@ jj 2.12: „pixelfx … zajebiste animacje w pikselach” → „zrób update”
 - `GAME_VERSION` '0.273'. Testy: **sekcja 459** (+~45); 458 wersja „≥”. break_check: **7 rewertów #273**.
   Liczby: run_tests **11722**, kotwice **3236/3236**.
 
-## 5-0bt. ZMIANY update272 (JJ 28.11: JEDZENIE WEDŁUG RARITY, TUBKI W LODÓWKACH 1×1 / 2×1 / 2×2)
+## 5-0bu. ZMIANY update272 (JJ 28.11: JEDZENIE WEDŁUG RARITY, TUBKI W LODÓWKACH 1×1 / 2×1 / 2×2)
 
 jj 28.11 02:27/02:42: „jedzenie tak jak rarity — metal czarna pasta, jadeite zielenina, silver srebrna normalna, złoto
 mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika od jj: 3 lodówki (puste, z wnękami) i 5 tubek.
@@ -1632,7 +1639,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
   test 446 (waga) — Gus z `diet: 'gold'`.
 - `GAME_VERSION` '0.272'. Liczby: run_tests **11684**, smoke_draw 120, kotwice **3229/3229**.
 
-## 5-0bu. ZMIANY update271 (LISTA JJ 27.11 21:50, CZĘŚĆ 4: B14/B15 — JEDZENIE W SKRZYNKACH, GRAFIKA GPT v27)
+## 5-0bv. ZMIANY update271 (LISTA JJ 27.11 21:50, CZĘŚĆ 4: B14/B15 — JEDZENIE W SKRZYNKACH, GRAFIKA GPT v27)
 
 - **Obrazki od jj (GPT v27)**: `art/item_{ration,green,field_meal}_{case,one}.png` — skrzynka z pustymi wnękami i jedna
   sztuka, wycięte nowym `tools/cut_box.py <nazwa> <case.png> <one.png> <kratki> [<wnęki>]` (magenta → przezroczystość,
@@ -1652,7 +1659,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
 - `GAME_VERSION` '0.271'. Testy: **sekcja 457** (+25). break_check: **5 rewertów #271**. Liczby: run_tests **11642**,
   smoke_draw 120, kotwice **3226/3226**.
 
-## 5-0bv. ZMIANY update270 (LISTA JJ 27.11 21:50, CZĘŚĆ 3: A8 — SZYBKA MYŚLIWCA; PROMPTY JEDZENIA v27)
+## 5-0bw. ZMIANY update270 (LISTA JJ 27.11 21:50, CZĘŚĆ 3: A8 — SZYBKA MYŚLIWCA; PROMPTY JEDZENIA v27)
 
 - **Wsiadanie** (fighters.js, jj: „podchodzi do kokpitu, szybka odsuwa się do tyłu, wchodzi, szybka się zasuwa”): człowiek
   wysłany BOARD (`_boardFighter`) po dojściu do hangaru nie wsiada od razu — `f.climb = { dir: 'in', phase }`:
@@ -1675,7 +1682,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
 - `GAME_VERSION` '0.270'. Testy: **sekcja 456** (+16); 453–455 — wersje do 0.270. break_check: **8 rewertów #270**.
   Liczby: run_tests **11617**, smoke_draw 120, kotwice **3221/3221**.
 
-## 5-0bw. ZMIANY update269 (LISTA JJ 27.11 21:50, CZĘŚĆ 2: A6 — AI NAPRAW WROGA)
+## 5-0bx. ZMIANY update269 (LISTA JJ 27.11 21:50, CZĘŚĆ 2: A6 — AI NAPRAW WROGA)
 
 - **Jak szukałem**: autoplay z obserwatorem załogi wroga (kto zostawia naprawę z niedokończonym modułem i dlaczego —
   pułapka na `task`; moduł zepsuty > 6 s, a ktoś stoi bezczynnie) + scenariusze w harness (abordażysta w ich pokoju,
@@ -1703,7 +1710,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
   Liczby: run_tests **11598**, browser_test 135, smoke_draw 120, kotwice **3213/3213**.
 - Narzędzie zostaje w repo? NIE — obserwator był w `tools/_ap_a6.js` (skasowany po pracy); przepis wyżej.
 
-## 5-0bx. ZMIANY update268 (LISTA JJ 27.11 21:50, CZĘŚĆ 1: BŁĘDY — claude/lista-jj-2026-11-27-2150.md)
+## 5-0by. ZMIANY update268 (LISTA JJ 27.11 21:50, CZĘŚĆ 1: BŁĘDY — claude/lista-jj-2026-11-27-2150.md)
 
 - **Podwozie** (A1, „po schowaniu przeskakuje na starą grafikę — stopka jakby wylądowała z przodu na kadłubie”): w
   wnęce mocowanie zostaje narysowane także przy schowanym podwoziu (`if (p > 0.002 || bay)`), bez powrotu do stopki z
@@ -1731,7 +1738,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
 - `GAME_VERSION` '0.268'. Testy: **sekcja 454** (+16); 453 — wersja 0.267 lub nowsza, schowane = same mocowania.
   Kotwice #194 i #263 przestawione. run_tests 11582. break_check: **9 rewertów #268**.
 
-## 5-0by. ZMIANY update267 (JJ 26.11 22:06: AQUARIUS — DRZWI, ŚLUZA I TŁOKI OD GPT; PODWOZIE — STOPKA I TŁOK ZA KADŁUBEM)
+## 5-0bz. ZMIANY update267 (JJ 26.11 22:06: AQUARIUS — DRZWI, ŚLUZA I TŁOKI OD GPT; PODWOZIE — STOPKA I TŁOK ZA KADŁUBEM)
 
 - **Aquarius od GPT** (prompty z update266): `python3 tools/aquarius_v23/cut.py --doors … --air … --tubes …` →
   `door_{head,sill,leaf_top,leaf_bot}_aquarius`, `door_air_*_aquarius` (4 px/u, rozmiary jak Terra),
@@ -1749,7 +1756,7 @@ mięsna, helium extra 100% HP i sytości; w danej lodówce 1 rodzaj”. Grafika 
   sekcja 385 (schowane: nic nad nią), 452 (wersja 0.266 lub nowsza). Kotwice #199 i #235 przestawione (`top`/`bay`
   liczone przed `if (p > 0.002)`). run_tests 11566. break_check: **5 rewertów #267**.
 
-## 5-0bz. ZMIANY update266 (JJ 26.11 21:19: PHOENIX — SILNIKI; AQUARIUS — KOLOR TŁOKA I PROMPTY GPT NA DRZWI, ŚLUZĘ, TŁOKI)
+## 5-0ca. ZMIANY update266 (JJ 26.11 21:19: PHOENIX — SILNIKI; AQUARIUS — KOLOR TŁOKA I PROMPTY GPT NA DRZWI, ŚLUZĘ, TŁOKI)
 
 jj: „Phoenix — kadłuby źle wycięte przy silnikach” · „Aquarius — tłoki (kolor), drzwi z małymi ramkami góra/dół jak w
 modułach Aqua; kratki wentylacji Aquy zostają” · start Bastet z 1 Laser Mk I i odmowa Lunar Patrol — **zostają jak są**.
@@ -1771,7 +1778,7 @@ modułach Aqua; kratki wentylacji Aquy zostają” · start Bastet z 1 Laser Mk 
   pola szablonów = drzwi gry, nazwy i gęstość cięcia, przejęcie przez grę; run_tests 11551. break_check: **4 rewerty
   #266** (łatanie grafik nie ma tekstu do odwrócenia — pilnuje go test pikseli).
 
-## 5-0ca. ZMIANY update265 (LISTA JJ 26.11 16:52, CZĘŚĆ 4: TWARZE)
+## 5-0cb. ZMIANY update265 (LISTA JJ 26.11 16:52, CZĘŚĆ 4: TWARZE)
 
 Wszystko w kodzie (js/crewlayers.js), pliki art/crew2p_*.png nietknięte (generuje je tools/crew_portrait/export.py).
 Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, raz, kopia na canvasie):
@@ -1791,7 +1798,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - `GAME_VERSION` '0.265'. Testy: **sekcja 451**, browser_test +5 (prawdziwe arkusze: brak różu, brak brzegu, usta w
   masce, obręcz w obrazku) — browser 135; break_check: **6 rewertów #265**.
 
-## 5-0cb. ZMIANY update264 (LISTA JJ 26.11 16:52, CZĘŚĆ 3: MEDBAY, DRZWI, MRÓZ, REAKTOR, DOKOWANIE, KOT)
+## 5-0cc. ZMIANY update264 (LISTA JJ 26.11 16:52, CZĘŚĆ 3: MEDBAY, DRZWI, MRÓZ, REAKTOR, DOKOWANIE, KOT)
 
 - **Medbay = łóżko na środku** (ship.js `_medbayBed`, crew.js): leczy się **jeden na raz** — ten, kto stoi na środkowym
   miejscu (slot 0). Gdy łóżko jest wolne, pierwszeństwo ma ranny leżący na podłodze; gdy ten na łóżku jest zdrowy,
@@ -1810,7 +1817,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - `GAME_VERSION` '0.264'. Testy: **sekcja 450**; test medbaya w walce (12253) stawia pacjenta na łóżku; break_check:
   **11 rewertów #264**, kotwica #250 przestawiona.
 
-## 5-0cc. ZMIANY update263 (LISTA JJ 26.11 16:52, CZĘŚĆ 2: STEROWANIE MYŚLIWCEM)
+## 5-0cd. ZMIANY update263 (LISTA JJ 26.11 16:52, CZĘŚĆ 2: STEROWANIE MYŚLIWCEM)
 
 - **Dlaczego jj nie mógł wystartować** (miał pilota i operatora): lotniskowiec z bazy (Geb) dostaje domyślnie **0 mocy w
   hangarze** — reaktor 10, inne moduły biorą 9, a zatoka potrzebuje 2. Winda nie działała, a jedyną wskazówką był szary
@@ -1833,7 +1840,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - `GAME_VERSION` '0.263'. Testy: **sekcja 449**; 442 (przyciski → ikona) poprawione; break_check: **14 rewertów #263**,
   kotwice #68, #252 ×3, #256 ×2 przestawione.
 
-## 5-0cd. ZMIANY update262 (LISTA JJ 26.11 16:52, CZĘŚĆ 1: STOCZNIA, NAPRAWY, KOT, SLOTY BRONI, WALKA, ABORDAŻ, REAKTOR)
+## 5-0ce. ZMIANY update262 (LISTA JJ 26.11 16:52, CZĘŚĆ 1: STOCZNIA, NAPRAWY, KOT, SLOTY BRONI, WALKA, ABORDAŻ, REAKTOR)
 
 - **Stocznia** (basescreen.js): kliknięty kadłub zostaje na podglądzie (drugi klik nie wraca do twojego — ESC wraca);
   przycisk ceny mówi „BUY · 200 CC”.
@@ -1859,7 +1866,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - `GAME_VERSION` '0.262'. Testy: **sekcja 448**; sekcja 21 (cloak w sektorze 1) i 414 (artyleria — teraz hauler/thoth,
   bo frigate ma 1 gniazdo) poprawione; break_check: **13 rewertów #262**, kotwice #92, #105, #151, #194 przestawione.
 
-## 5-0ce. ZMIANY update261 (JJ 25.11: WIĘCEJ MUZYKI, SZCZEGÓLNIE W BAZIE)
+## 5-0cf. ZMIANY update261 (JJ 25.11: WIĘCEJ MUZYKI, SZCZEGÓLNIE W BAZIE)
 
 - **8 nowych utworów** w `SONGS` (audio.js), ten sam zespół i te same reguły (test 359 sprawdza każdą piosenkę: tonacja,
   bas na akordzie, melodia bez półtonów od akordu, powrót „do domu” w taktach 7 i 15):
@@ -1875,7 +1882,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   przestawione. run_tests 11452, browser 130, smoke 120.
 - 259 i 260 są już na origin (e2236b7); paczka 261 to tylko muzyka.
 
-## 5-0cf. ZMIANY update260 (JJ 20.11 I 25.11: WAGA ZAŁOGI — CHUDY, ŚREDNI, GRUBY)
+## 5-0cg. ZMIANY update260 (JJ 20.11 I 25.11: WAGA ZAŁOGI — CHUDY, ŚREDNI, GRUBY)
 
 - **`WEIGHT`** (crew.js): `c.weight` 0–100 (50 środek), zapisywane z człowiekiem. Nowy załogant: z `faceSeed` (bez
   losowania — ten sam człowiek zawsze), ~12% chudych (22–28), ~12% grubych (72–78), reszta 40–60. Kot i robot: brak.
@@ -1890,7 +1897,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   break_check: **8 rewertów #260**, kotwica #91 przestawiona. run_tests 11439, browser 130, smoke 120.
 - Paczka 260 zawiera też 259 (jeśli 259 nie było pushowane).
 
-## 5-0cg. ZMIANY update259 (JJ 25.11: MERCY ZA DARMO; AUTOPLAY — BOT GRA CAŁE KONTRAKTY I ŁAPIE BŁĘDY)
+## 5-0ch. ZMIANY update259 (JJ 25.11: MERCY ZA DARMO; AUTOPLAY — BOT GRA CAŁE KONTRAKTY I ŁAPIE BŁĘDY)
 
 - **MERCY bez wiedzy** (`Finish.recordCost` zawsze 0 — pieczęć jest ceną, jak papirus FATALITY).
 - **`tools/autoplay.js`** (nowy): bot gra całe kontrakty przez prawdziwą grę w node (harness): baza (nowa gra, 4 rekrutów,
@@ -1923,7 +1930,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   #259**, kotwice #10/#78 (medbay), #90b, #93b ×2, #162, #208, #253 (winda), #254 (fatality), #68 (ster) przestawione.
   run_tests 11422, browser 130, smoke 120.
 
-## 5-0ch. ZMIANY update258 (LISTA JJ 22.11 22:27, CZĘŚĆ 4: BOSS SEKTORA 2 — ŁATWY LOTNISKOWIEC Z ROBOTEM)
+## 5-0ci. ZMIANY update258 (LISTA JJ 22.11 22:27, CZĘŚĆ 4: BOSS SEKTORA 2 — ŁATWY LOTNISKOWIEC Z ROBOTEM)
 
 - **`BOSS_VARIANTS.carrier`** (boss.js): „Rakh’s Carrier” na kadłubie `enemy_geb` (Terra): kadłub 22 (Apophis 40),
   1 działo `laser_basic`, 1 hangar z myśliwcem (automatyka wroga), kapitan (`_seatCommander`), 4 ludzi + robot
@@ -1938,7 +1945,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - Lista jj z 22.11 22:27 zrobiona w całości (253–258). Dalej: grafika (myśliwce, hangary/lotniskowiec Aquariusa,
   wnętrza modułów, roboty), UI, waga, Steam; GDD po demie.
 
-## 5-0ci. ZMIANY update257 (LISTA JJ 22.11 22:27, CZĘŚĆ 3: ROBOTY; BOSS-LOTNISKOWIEC → 258)
+## 5-0cj. ZMIANY update257 (LISTA JJ 22.11 22:27, CZĘŚĆ 3: ROBOTY; BOSS-LOTNISKOWIEC → 258)
 
 - **`js/robots.js`** (nowy, ładowany po crew.js; index.html i harness LOAD_ORDER). Robot = `CrewMember` z `isRobot`,
   `robotKind` ('repair' | 'operator' | 'combat') i `energy` — ten sam kod chodzenia, konsol, naprawy, walki i lotu.
@@ -1961,7 +1968,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   run_tests 11384, browser 130, smoke 120.
 - Dalej: update258 boss sektora 2 (łatwy lotniskowiec). Do dopracowania wg gry jj: grafika robotów z GPT.
 
-## 5-0cj. ZMIANY update256 (LISTA JJ 22.11 22:27, CZĘŚĆ 2: MYŚLIWIEC NA ROZKAZY; ROBOTY → 257, BOSS-LOTNISKOWIEC → 258)
+## 5-0ck. ZMIANY update256 (LISTA JJ 22.11 22:27, CZĘŚĆ 2: MYŚLIWIEC NA ROZKAZY; ROBOTY → 257, BOSS-LOTNISKOWIEC → 258)
 
 - **Hangar jak osłony** (`SYSTEM_DEFS.hangar`: maxLevel 6, powerPerLayer 2, startLevel 2): 2 pipsy = 1 poziom (tier),
   `Fighters.tierOf` = floor(level/2), `poweredTier` = floor(moc/2) — z 1 kreską hangar ciemny („the bay needs 2 power”).
@@ -1990,7 +1997,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   run_tests 11352, browser 130, smoke 120.
 - Dalej: update257 roboty (4 na korporację), update258 boss sektora 2 (lotniskowiec).
 
-## 5-0ck. ZMIANY update255 (JJ 23.11 01:32: OSTRE PORTRETY Z ARKUSZY T1–T5; HANDOFF.md WRACA — W COMMICIE update254 ZOSTAŁ USUNIĘTY)
+## 5-0cl. ZMIANY update255 (JJ 23.11 01:32: OSTRE PORTRETY Z ARKUSZY T1–T5; HANDOFF.md WRACA — W COMMICIE update254 ZOSTAŁ USUNIĘTY)
 
 - **HANDOFF.md** zniknął z repo w commicie update254 (260fa11: „HANDOFF.md | 15006 ------”) — paczka go przywraca, z sekcjami
   253 i 254. Przy rozpakowywaniu sprawdzać, czy plik jest w C:\MoonWars\.
@@ -2013,7 +2020,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
 - Testy: **sekcja 441**; test 440 (numer wersji) ogólny; break_check: **7 rewertów #255**, kotwica #254 (numer wersji)
   przestawiona. run_tests 11309, browser 130, smoke 120.
 
-## 5-0bz. ZMIANY update254 (JJ 23.11 00:06 I 00:32: WRAK W DOKOWANIU, PATROL NA „?” 50/50, NUMER WERSJI, DYMKI W LOADOUT I SUPPLY, ODZNAKA KIT, MAKS. 2 KARTY NAGRÓD, He-3 I GAZ W MERCY, FATALITY BEZ WIEDZY; MYŚLIWCE → 255, ROBOTY → 256, BOSS → 257)
+## 5-0ca. ZMIANY update254 (JJ 23.11 00:06 I 00:32: WRAK W DOKOWANIU, PATROL NA „?” 50/50, NUMER WERSJI, DYMKI W LOADOUT I SUPPLY, ODZNAKA KIT, MAKS. 2 KARTY NAGRÓD, He-3 I GAZ W MERCY, FATALITY BEZ WIEDZY; MYŚLIWCE → 255, ROBOTY → 256, BOSS → 257)
 
 - **Wrak w dokowaniu** (zrzut jj: wrak wyglądał jak walczący statek z ekranu tytułowego): `DockingGame._drawShips` — wrak
   przechylony i powoli się obraca, ciemniejszy (filtr), `_drawWreckDamage`: osmalenia, 3 postrzępione dziury do czerni, iskry;
@@ -2037,7 +2044,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   (jedna rzecz więcej, 2 karty), patrol (tylko „?”, 0,49/0,51), karty nagród (2 karty; 3 nagrody → 2), KIT (odznaka);
   break_check: **12 rewertów #254**, kotwice #176, #182 ×2, #253 (KIT) przestawione. run_tests 11296, browser 130, smoke 120.
 
-## 5-0cn. ZMIANY update253 (LISTA JJ 22.11 22:27, CZĘŚĆ 1: BŁĘDY I SZYBKIE POPRAWKI; MYŚLIWCE → 254, ROBOTY → 255, BOSS-LOTNISKOWIEC → 256; PLAN W `claude/lista-jj-2026-11-22-2227.md`)
+## 5-0co. ZMIANY update253 (LISTA JJ 22.11 22:27, CZĘŚĆ 1: BŁĘDY I SZYBKIE POPRAWKI; MYŚLIWCE → 254, ROBOTY → 255, BOSS-LOTNISKOWIEC → 256; PLAN W `claude/lista-jj-2026-11-22-2227.md`)
 
 - **Wyjście do menu**: w mieście bazy przycisk `◂ MAIN MENU [ESC]` (obok „click a place”); ESC w mieście → menu
   (`_act('mainMenu')` → game.js `STATE = 'menu'`, muzyka stop). W locie dalej tylko F5 (zapis jest).
@@ -2086,7 +2093,7 @@ Arkusze portretów są **czyszczone przy wczytaniu** (`CrewLayers.cleanSheets`, 
   na mapie); „dok do wraku — w animacji ekran startowy z 2 statkami” — zrzut ekranu (u mnie dokowanie rysuje nasz statek
   i wrak, bez menu).
 
-## 5-0co. ZMIANY update252 (JJ 22.11: MYŚLIWIEC Z MINI MODUŁÓW WG PLANU 13.11 — ENG · O₂ · WPN · HELM, PILOT Z ZAŁOGI W KOKPICIE, DROID NAPRAWCZY; DZIAŁA CELUJĄ W MYŚLIWCE)
+## 5-0cp. ZMIANY update252 (JJ 22.11: MYŚLIWIEC Z MINI MODUŁÓW WG PLANU 13.11 — ENG · O₂ · WPN · HELM, PILOT Z ZAŁOGI W KOKPICIE, DROID NAPRAWCZY; DZIAŁA CELUJĄ W MYŚLIWCE)
 
 jj 22.11 18:39: „myśliwce trzeba zrobić podobnie z modułami i pilotem, jak już mieliśmy plan, czyli mini moduły w szkielecie
 i robot do naprawy” → „tak, śmiało” (projekt: `claude/mysliwiec-lotniskowce-2026-11-13.md`, `claude/mysliwce-przyklady-2026-11-13.md`,
@@ -2133,7 +2140,7 @@ ranny; wrogi myśliwiec strzela w moduły statku jak dotąd. Działa celują w m
   ciężki) — kod liczy moduły z `FIGHTER.MODS`; LAUNCH PREP z dwoma ludźmi (obsługa + pilot); nasz myśliwiec celuje tam,
   gdzie gracz wskaże (teraz losowy pokój); rysowane myśliwce od GPT (koperta 180 × 36, moduł 24 × 23).
 
-## 5-0cp. ZMIANY update251 (LISTA JJ 21.11 15:17: WRAK OD RAZU MIMO ABORDAŻU, TWARZE NA LIŚCIE, NAGRODA JAKO KARTY (HoMM2), HEŁM BEZ NIEBIESKIEGO, He2 I POWIETRZE Z GRAFIKI W „CO SIĘ STAŁO”, CIAŁO NA PODŁODZE)
+## 5-0cq. ZMIANY update251 (LISTA JJ 21.11 15:17: WRAK OD RAZU MIMO ABORDAŻU, TWARZE NA LIŚCIE, NAGRODA JAKO KARTY (HoMM2), HEŁM BEZ NIEBIESKIEGO, He2 I POWIETRZE Z GRAFIKI W „CO SIĘ STAŁO”, CIAŁO NA PODŁODZE)
 
 - **Wrak od razu**: gdy kadłub wroga pada, a jego abordażyści dalej są u nas, skrzynki, ciała i blachy pojawiają się od
   razu (`_updateCombat`: `CombatManager.enemyDown && !isVictory()` → `_spawnSalvage` raz, `_updateSalvage`); wygrana
@@ -2157,7 +2164,7 @@ ranny; wrogi myśliwiec strzela w moduły statku jak dotąd. Działa celują w m
 - **Na później (jj 21.11 11:43)**: zamknięte oczy (śpiący), oczy cybernetyczne, okulary — nowy arkusz warstw; decyzja jj,
   czy działa celują w myśliwce.
 
-## 5-0cq. ZMIANY update250 (LISTA JJ 21.11 08:56: PŁYNNY POŚCIG I FULL BURN Z ROZPĘDEM, KOT NA POKŁADZIE, DZIAŁA GŁĘBIEJ, NAPRAWA NA MIEJSCU ZE SPAWANIEM, DZIURY NA LINII PODŁOGI, CISZA W MENU, 50 L W SUPPLY, HEŁM RAZ, MARTWA KONSOLA, ZERO-G WOLNIEJ, BROŃ Z GRAFIKI, NOWE TWARZE WSZĘDZIE, GRUBSZY DRON; MYŚLIWCE I HANGAR JAKO MODUŁ; GEB W SKLEPIE)
+## 5-0cr. ZMIANY update250 (LISTA JJ 21.11 08:56: PŁYNNY POŚCIG I FULL BURN Z ROZPĘDEM, KOT NA POKŁADZIE, DZIAŁA GŁĘBIEJ, NAPRAWA NA MIEJSCU ZE SPAWANIEM, DZIURY NA LINII PODŁOGI, CISZA W MENU, 50 L W SUPPLY, HEŁM RAZ, MARTWA KONSOLA, ZERO-G WOLNIEJ, BROŃ Z GRAFIKI, NOWE TWARZE WSZĘDZIE, GRUBSZY DRON; MYŚLIWCE I HANGAR JAKO MODUŁ; GEB W SKLEPIE)
 
 jj 21.11 08:56: lista poprawek, „następnie zabierzemy się za myśliwce i hangarem mechanika … pamiętaj, że mają być w nim
 moduły i załogant, plus dron … zrób go grubszy”, „do tego dodaj zakup jednego z lotniskowców w sklepie w bazie”. Chudy/gruby,
@@ -2222,7 +2229,7 @@ Steam (ikona, Steamworks, zapisy do pliku) — na później (przed prawie gotowy
   rysowane myśliwce (teraz najprostsze z kodu) i hangary Aquariusa/Pegasusa/Phoenixa; lotniskowiec Aquariusa (grafika u jj);
   zamknięte oczy w portretach śpiących; wnętrza reszty modułów; chudy/gruby z wagą; Steam.
 
-## 5-0cr. ZMIANY update249 (PEGASUS I PHOENIX OD GPT v17 NA STANDARDZIE; LOTNISKOWCE GEB, TEFNUT, SOPDET Z HANGAREM MYŚLIWCÓW; NOWA ŚCIANA TERRY Z JEDNEJ ŚCIANY)
+## 5-0cs. ZMIANY update249 (PEGASUS I PHOENIX OD GPT v17 NA STANDARDZIE; LOTNISKOWCE GEB, TEFNUT, SOPDET Z HANGAREM MYŚLIWCÓW; NOWA ŚCIANA TERRY Z JEDNEJ ŚCIANY)
 
 jj 21.11 02:41–07:03 (czat po update248): „lecimy kadłuby pegasus" → wszystkie kadłuby Pegasusa i Phoenixa z GPT v17, płyty,
 podwozie, boss, lotniskowce, hangar Terry i ściany; „masz dużo pracy i update możesz zaczynać". Decyzje jj z tej sesji:
@@ -2266,7 +2273,7 @@ jak Terra; słupy windy 20 u od końców platformy, za myśliwcem (myśliwiec do
   Pegasusa, Phoenixa (szablony `g7a/g7b`, `g_lift_hangar` w `tools/terra_v22/src`); lotniskowiec Aquariusa; wariant B ściany Terry
   na zmianę; wnętrza Aquariusa od nowa (v17 D); poprawa wnętrz Terry (podłoga, kanał).
 
-## 5-0cs. ZMIANY update248 (PTAH NA GĄSIENICACH I BUNKIER SEKHMET OD GPT; GENERATOR BLUEPRINTÓW V2 I SZABLONÓW WNĘTRZ DLA KOLEJNEJ RUNDY GPT)
+## 5-0ct. ZMIANY update248 (PTAH NA GĄSIENICACH I BUNKIER SEKHMET OD GPT; GENERATOR BLUEPRINTÓW V2 I SZABLONÓW WNĘTRZ DLA KOLEJNEJ RUNDY GPT)
 
 jj 21.11 00:56–01:08: „następny krok to dokończenie statków grafiki”; przysłał Ptaha, Sekhmet, Maata (już w grze), Geba
 (lotniskowiec Terry) i płyty Terry z płytą hangaru. Decyzja jj: **bez mechaniki** (hangar/myśliwce później) — teraz kadłuby
@@ -2291,7 +2298,7 @@ i wnętrza: prompty na Pegasusa, Phoenixa, bossa, po lotniskowcu, hangar w środ
   działo, na ziemi bez płomieni; generatory w tools/). break_check **2 rewerty #248**. run_tests 10786, browser 129,
   smoke 120, kotwice 2951/2951.
 
-## 5-0ct. ZMIANY update247 (PRÓBNE OPAKOWANIE ELECTRON POD STEAM: TA SAMA GRA W OKNIE, app://game/, BEZ HASŁA; CZCIONKI W GRZE ZAMIAST Z GOOGLE)
+## 5-0cu. ZMIANY update247 (PRÓBNE OPAKOWANIE ELECTRON POD STEAM: TA SAMA GRA W OKNIE, app://game/, BEZ HASŁA; CZCIONKI W GRZE ZAMIAST Z GOOGLE)
 
 jj 21.11 00:09: „próbne opakowanie Electron — zrób, zobaczymy”. Plan wydania (rozmowa 20/21.11): najpierw gameplay,
 Steam bez blockchaina (Steam zakazuje gier z NFT/krypto), wersja web = demo z przyciskiem „lista życzeń na Steam”,
@@ -2315,7 +2322,7 @@ web3 później jako osobna edycja (zamiana przedmiot ↔ NFT na życzenie, tylko
 - **Na później (Steam)**: ikona exe, Steamworks (steamworks.js: osiągnięcia, nakładka), zapisy do pliku + Steam Cloud,
   ograniczenie `locales` (rozmiar), wyłączenie F12 w wydaniu, latin-ext czcionek jeśli kiedyś polskie napisy w UI.
 
-## 5-0cu. ZMIANY update246 (ZAŁOGA WARSTWAMI W STYLU RIMWORLD: GŁOWA, WŁOSY, OCZY, BRODA, CIAŁO W KOLORZE KORPORACJI, HOLOGRAFICZNA TARCZA ZAMIAST SZKLANEGO HEŁMU)
+## 5-0cv. ZMIANY update246 (ZAŁOGA WARSTWAMI W STYLU RIMWORLD: GŁOWA, WŁOSY, OCZY, BRODA, CIAŁO W KOLORZE KORPORACJI, HOLOGRAFICZNA TARCZA ZAMIAST SZKLANEGO HEŁMU)
 
 jj 20.11 03:35 (idzie spać): „szczupłego i puszystego zrobimy później, zobaczmy jak w grze będzie wyglądało … zrób
 wszystko co możesz”. **Paczka zawiera też update245** (jj go nie wypchnął) — jeden commit na oba.
@@ -2346,7 +2353,7 @@ wszystko co możesz”. **Paczka zawiera też update245** (jj go nie wypchnął)
   (mechanika wagi: karmienie, grawitacja wolniej, zero-g pęd, trudniej przewrócić, więcej je) — później; broń nadal
   z naszej grafiki na starych offsetach.
 
-## 5-0cv. ZMIANY update245 (FLAKY CARBONITE NAPRAWIONY: CYBORG PRZECHODZĄCY PRZEZ KOMORĘ ZERUJE ZEGAR ROZTAPIANIA)
+## 5-0cw. ZMIANY update245 (FLAKY CARBONITE NAPRAWIONY: CYBORG PRZECHODZĄCY PRZEZ KOMORĘ ZERUJE ZEGAR ROZTAPIANIA)
 
 jj 18.11 21:33: „mamy coś jeszcze, co możesz zrobić”. Kod gry bez zmian — tylko test.
 - **„no power for the bay — they thaw, in the bay”** (sekcja 277, flaky opisany w update244): odtworzony w izolacji
@@ -2358,7 +2365,7 @@ jj 18.11 21:33: „mamy coś jeszcze, co możesz zrobić”. Kod gry bez zmian �
   w 150 przebiegach, potem 0 na 300 z sondą — nie złapany; test ma już własną diagnostykę w komunikacie. Zostaje.
 - Testy: 277 poprawiona. break_check bez nowych rewertów (zmiana tylko w teście); kotwice 2936/2936.
 
-## 5-0cw. ZMIANY update244 (PORZĄDKI W TESTACH: TRZY FLAKY NAPRAWIONE, 122 MARTWE KOTWICE BREAK_CHECK PRZESTAWIONE/USUNIĘTE, `--anchors` I STRAŻNIK W RUN_TESTS)
+## 5-0cx. ZMIANY update244 (PORZĄDKI W TESTACH: TRZY FLAKY NAPRAWIONE, 122 MARTWE KOTWICE BREAK_CHECK PRZESTAWIONE/USUNIĘTE, `--anchors` I STRAŻNIK W RUN_TESTS)
 
 jj 18.11 20:14: „użyjmy reszty tokenów do poprawek lub zmian, które ty możesz zrobić i uważasz, że się przydadzą”. Kod gry
 bez zmian — tylko testy i break_check.
@@ -2390,7 +2397,7 @@ bez zmian — tylko testy i break_check.
   sekcje z `update<N>`/`testUpdate<N>` + wszystkie funkcje pomocnicze z najwyższego poziomu (1–2 s zamiast 51 s).
 - Testy: 430 (nowa), 355 i 419 poprawione. break_check #244 (1/1); kotwice 2936/2936.
 
-## 5-0cx. ZMIANY update243 (PODŁOGA I ŚCIANA MODUŁU TERRY: KRATKA RYSOWANA PIKSEL W PIKSEL, LISTWA PRZYPODŁOGOWA, TA SAMA PODŁOGA W SZYBIE)
+## 5-0cy. ZMIANY update243 (PODŁOGA I ŚCIANA MODUŁU TERRY: KRATKA RYSOWANA PIKSEL W PIKSEL, LISTWA PRZYPODŁOGOWA, TA SAMA PODŁOGA W SZYBIE)
 
 jj 18.11: „poprawmy grafikę podłogi i ścian terra w module”.
 - Czemu: podłogę GPT narysował na 9 u, a `cut_interior.py` rozciągał ją do 12 u (LANCZOS) — rozmyta, a ukośne listwy
@@ -2408,7 +2415,7 @@ jj 18.11: „poprawmy grafikę podłogi i ścian terra w module”.
 - Testy: 429 (okres kratki 16 px, pionowe szczeliny, kontrast szczelina/pręt, krawędź pokładu, listwa, podest windy
   = podłoga modułu piksel w piksel, wersja grafiki); test wersji z 428 teraz „≥ update242”. break_check #243 (1).
 
-## 5-0cy. ZMIANY update242 (LISTA JJ 17.11 14:37: MASZYNY SIĘ RUSZAJĄ, NIŻSZY PŁOMIEŃ, NOWE DRZWI WSZĘDZIE, UCIEKAJĄCY WRÓG W CAŁOŚCI, KARTY MODUŁÓW WROGA, WŁAZY PO WALCE, BEZ OKNA „NIC", JEDNA NAGRODA Z DWÓCH, DŹWIGNIE TANK, CAŁY MAGAZYN W LOADOUT, LASER MK I Z GRAFIKI)
+## 5-0cz. ZMIANY update242 (LISTA JJ 17.11 14:37: MASZYNY SIĘ RUSZAJĄ, NIŻSZY PŁOMIEŃ, NOWE DRZWI WSZĘDZIE, UCIEKAJĄCY WRÓG W CAŁOŚCI, KARTY MODUŁÓW WROGA, WŁAZY PO WALCE, BEZ OKNA „NIC", JEDNA NAGRODA Z DWÓCH, DŹWIGNIE TANK, CAŁY MAGAZYN W LOADOUT, LASER MK I Z GRAFIKI)
 
 - **Animacje modułów** (`drawModuleMotion` w systems.js, punkty w `MODULE_WALL_EQ`): `fan` (O₂ — tarcza wiatraka obraca się
   z mocą modułu), `turbine` (silnik — trzy światełka He2 krążą w ciemnym pierścieniu szczelin), `cells` + `port` (broń —
@@ -2441,7 +2448,7 @@ jj 18.11: „poprawmy grafikę podłogi i ścian terra w module”.
 - `art/manifest.json` `version` → `update242`.
 - Testy: 428 (+ dostosowane stare: obrazek wyniku zdarzenia, łaska/kapitulacja z wyborem nagrody, okno dwóch nagród, nakładanie tekstów w loadout przez skalę, pościg w całych pikselach, drzwi Terry bez rysowanej ściany, wersja grafiki). break_check #242 (9).
 
-## 5-0cz. ZMIANY update241 (KANAŁ Z ARKUSZA JJ 13:29, SZCZELINA DRZWI ZNACZY GRANICĘ MODUŁÓW, WERSJA GRAFIKI W ADRESIE)
+## 5-0da. ZMIANY update241 (KANAŁ Z ARKUSZA JJ 13:29, SZCZELINA DRZWI ZNACZY GRANICĘ MODUŁÓW, WERSJA GRAFIKI W ADRESIE)
 
 jj 17.11 13:29: „wentylacja coś nie działa, jest stara w grze… wrzuć nową”; 13:34: „brakuje małej kreski, co odznacza na
 ścianie i podłodze miejsce modułów, jak kratka — z otwartymi drzwiami wygląda jak jeden długi moduł”.
@@ -2457,7 +2464,7 @@ jj 17.11 13:29: „wentylacja coś nie działa, jest stara w grze… wrzuć now�
   zamknięte ją zakrywają. Na ścianie z kodu (Aquarius itd.) bez zmian.
 - Testy: 427 (+ 426: kratka ≥ 35% otworów — ta, którą jj zatwierdził, ma 44%). break_check #241 (4).
 
-## 5-0da. ZMIANY update240 (DRZWI W STALI KADŁUBA, PASY DOLNEGO SKRZYDŁA NAD PROGIEM, PRÓG PRZED ZAŁOGĄ, MASYWNIEJSZA ŚLUZA, KANAŁ V2; PRZYWRÓCONE TESTY I NARZĘDZIA)
+## 5-0db. ZMIANY update240 (DRZWI W STALI KADŁUBA, PASY DOLNEGO SKRZYDŁA NAD PROGIEM, PRÓG PRZED ZAŁOGĄ, MASYWNIEJSZA ŚLUZA, KANAŁ V2; PRZYWRÓCONE TESTY I NARZĘDZIA)
 
 jj 17.11 12:18 i 12:36. UWAGA: commit update239 u jj USUNĄŁ `tests/run_tests.js`, `tests/break_check.js` i
 `tools/terra_v19/cut_equipment.py` (a `cut_doors.py` nie wszedł) — ta paczka przywraca je w całości (sekcje do 426).
@@ -2473,7 +2480,7 @@ jj 17.11 12:18 i 12:36. UWAGA: commit update239 u jj USUNĄŁ `tests/run_tests.j
 - Pas pod szczeliną okna 2 j. na boki (czarne szpary przy kanale).
 - Testy: 426. break_check #240 (3).
 
-## 5-0db. ZMIANY update239 (RYSOWANE DRZWI TERRY NA CAŁĄ WYSOKOŚĆ PRZEDZIAŁU: OBUDOWA Z LAMPKĄ, SKRZYDŁA Z PASAMI, PRÓG; STER V3: DWÓCH PILOTÓW I KAPITAN)
+## 5-0dc. ZMIANY update239 (RYSOWANE DRZWI TERRY NA CAŁĄ WYSOKOŚĆ PRZEDZIAŁU: OBUDOWA Z LAMPKĄ, SKRZYDŁA Z PASAMI, PRÓG; STER V3: DWÓCH PILOTÓW I KAPITAN)
 
 jj 17.11 11:37: „drzwi muszą oddzielać cały przedział, bez ramki… próg na dole, w który chowa się część drzwi; góra
 zabudowana do belki na górze modułu, miejsce na światełko obudowane”; 11:30: „ster jak aqua — po bokach piloci, na środku
@@ -2487,7 +2494,7 @@ mostek kapitana”. Prompty: `terra-drzwi/PROMPT_drzwi_v2.txt`, `terra-moduly/01
   kapitana na środku, duży ekran na ścianie (`MODULE_WALL_EQ.piloting_terra`).
 - Testy: 425. break_check #239 (2).
 
-## 5-0dc. ZMIANY update238 (PRZEGLĄD JJ TERRY W HANGARZE: JEDEN NIEBIESKI PŁOMIEŃ He2, BEZ POMARAŃCZOWYCH SŁUPKÓW, DRZWI NA RYSOWANEJ ŚCIANIE, SZPARY, JAŚNIEJSZY KANAŁ, STOPA Z GRAFIKI, RĘKAW)
+## 5-0dd. ZMIANY update238 (PRZEGLĄD JJ TERRY W HANGARZE: JEDEN NIEBIESKI PŁOMIEŃ He2, BEZ POMARAŃCZOWYCH SŁUPKÓW, DRZWI NA RYSOWANEJ ŚCIANIE, SZPARY, JAŚNIEJSZY KANAŁ, STOPA Z GRAFIKI, RĘKAW)
 
 jj 17.11 10:58 (zrzut hangaru z Hapi).
 - **Płomień**: `HE2_FLAME` — ten sam bladoniebieski dla wszystkich stoczni (jj: „przy spalaniu He2 w kosmosie”).
@@ -2504,7 +2511,7 @@ jj 17.11 10:58 (zrzut hangaru z Hapi).
 - **Rękaw**: `JB.DROP` 8 → 2 (wyżej), `JB.REACH` 12 (kołnierz 12 px na statek, było 6).
 - Testy: 424 (nowa); poprawione 364/366 (kolory płomieni), 384 (kołnierz), 412 (szerokość szybu). break_check #238 (4).
 
-## 5-0dd. ZMIANY update237 (WYPOSAŻENIE 12 MODUŁÓW TERRY OD GPT NA WSPÓLNEJ ŚCIANIE; PIPY REAKTORA W JEGO OKNIE; DRONY W KOŁYSKACH; PISTON TERRY Z GRAFIKI)
+## 5-0de. ZMIANY update237 (WYPOSAŻENIE 12 MODUŁÓW TERRY OD GPT NA WSPÓLNEJ ŚCIANIE; PIPY REAKTORA W JEGO OKNIE; DRONY W KOŁYSKACH; PISTON TERRY Z GRAFIKI)
 
 jj 17.11 07:29–09:39: „daj następnie wnętrza do modułów po kolei po jednym” — GPT narysował wyposażenie każdego modułu na
 magencie (prompty i szablony: `terra-moduly/NN_<moduł>/`, szerokie pole wokół płytki, lampek i drzwi, ekran na środku u góry,
@@ -2524,7 +2531,7 @@ krótkie nóżki bez podstawy). Reaktor: wersja 1 (jj: „środek powinien być 
 - Testy: 423 (nowa). break_check #237 (4).
 - DALEJ: ewentualne poprawki pojedynczych modułów (ster jest wąski — 61 u), Ptah/Sekhmet/Geb, inne stocznie.
 
-## 5-0de. ZMIANY update236 (TERRA OD GPT NA STANDARDZIE: BASTET, HAPI, MAAT, KHNUM, MONTU — MOSTEK NA GÓRZE Z TYŁU, GNIAZDA, WNĘKI Z MOCOWANIEM TERRY; WNĘTRZA WARSTWAMI: JEDNA ŚCIANA, PODŁOGA, KANAŁ, SZYB, KLATKA)
+## 5-0df. ZMIANY update236 (TERRA OD GPT NA STANDARDZIE: BASTET, HAPI, MAAT, KHNUM, MONTU — MOSTEK NA GÓRZE Z TYŁU, GNIAZDA, WNĘKI Z MOCOWANIEM TERRY; WNĘTRZA WARSTWAMI: JEDNA ŚCIANA, PODŁOGA, KANAŁ, SZYB, KLATKA)
 
 jj 17.11 05:54: „lampki mają być 4, przecież mamy 4 na powietrze, ok załaduj wszystko do gry i zrób update na bazie tej
 grafiki co zrobiliśmy, dodaję podwozie”; 05:55: „użyj kratki pionowej w wentylacji, nie poziomych dziurek”. Decyzje
@@ -2559,7 +2566,7 @@ i wymiary: projekt `claude/decyzje-grafika-terra-2026-11-17.md`; prompty wnętrz
 - NIE weszło: Ptah (gąsienice), Sekhmet (bunkier), Geb (lotniskowiec — brak layoutu i mechaniki), pistony GPT, korekty
   szyby/gniazd Bastet i Hapi (pierścienie w grafice 2–8 u obok gniazd w grze).
 
-## 5-0df. ZMIANY update235 (NOWE KADŁUBY AQUARIUSA OD GPT: HORUS, THOTH, RA, NEPHTHYS NA STANDARDZIE — MOSTEK NA GÓRZE Z TYŁU, GNIAZDA BRONI, WNĘKI PODWOZIA)
+## 5-0dg. ZMIANY update235 (NOWE KADŁUBY AQUARIUSA OD GPT: HORUS, THOTH, RA, NEPHTHYS NA STANDARDZIE — MOSTEK NA GÓRZE Z TYŁU, GNIAZDA BRONI, WNĘKI PODWOZIA)
 
 jj 13.11: „no dobra trzymaj i zadziałaj” (zip `Aquarius_grafiki_statkow`: 4 kadłuby otwarte na blueprintach, płyty pancerza,
 podwozie). Standard kadłubów: projekt `claude/standard-kadlubow-podwozie-2026-11-13.md`.
@@ -2596,7 +2603,7 @@ podwozie). Standard kadłubów: projekt `claude/standard-kadlubow-podwozie-2026-
 - DALEJ: opisy mitologii w stoczni/hangarze; pistony grubsze (z 3 rur); lotniskowce (gotowe grafiki, brak mechaniki
   myśliwców); inne stocznie na ten sam standard.
 
-## 5-0dg. ZMIANY update234 (DROBNE UI Z PRZEGLĄDU DEMA 2: BAZA MÓWI RAZ, DOKOWANIE Z OBU STATKAMI I ESC, LOG TAK WYSOKI JAK JEGO WPISY, WIĘKSZE ORDERS)
+## 5-0dh. ZMIANY update234 (DROBNE UI Z PRZEGLĄDU DEMA 2: BAZA MÓWI RAZ, DOKOWANIE Z OBU STATKAMI I ESC, LOG TAK WYSOKI JAK JEGO WPISY, WIĘKSZE ORDERS)
 
 Przegląd dema 2 (10.11), pkt 6–9; jj 13.11: „w pierwszej kolejności zrób balans i poprawki”.
 
@@ -2620,7 +2627,7 @@ Przegląd dema 2 (10.11), pkt 6–9; jj 13.11: „w pierwszej kolejności zrób 
 - DALEJ: grafika — włazy v16 (prompt GPT), Phoenix bez narysowanych modułów (dziś malowane kodem), Pegasus pożycza moduły
   Aquariusa; 3 moduły Aquariusa wciśnięte (`MODULE_V16.tall`) — podmienić, jeśli jj ma poprawione pliki.
 
-## 5-0dh. ZMIANY update233 (DRON ŁATA DZIURY, CENA MODUŁU NAPRAWCZEGO, WRÓG STRZELA RAKIETAMI Z ARTYLERII, PIERWSZA WALKA ŁAGODNA, 140 L He2 NA START)
+## 5-0di. ZMIANY update233 (DRON ŁATA DZIURY, CENA MODUŁU NAPRAWCZEGO, WRÓG STRZELA RAKIETAMI Z ARTYLERII, PIERWSZA WALKA ŁAGODNA, 140 L He2 NA START)
 
 jj 13.11: „czy dron ma też łatać dziury — tak; czy kraftowanie ma coś robić — na razie nic; cena ulepszenia modułu naprawczego
 do lev 8 — zrób, jaką uważasz; czy wróg potrzebuje modułu artylerii do rakiet i torped — tak; czy magazyn artylerii zabiera
@@ -2651,7 +2658,7 @@ miejsce w ładowni — tak… w pierwszej kolejności zrób balans i poprawki, n
 - DALEJ: drobne UI z przeglądu dema 2 (LOADOUT podwójny komunikat, dokowanie: Esc i pusty ekran, pusty log na mapie, drobne
   ORDERS); potem grafika (włazy v16 — prompt GPT; Phoenix bez narysowanych modułów; Pegasus pożycza Aquariusa).
 
-## 5-0di. ZMIANY update232 (ŁAPÓWKA DLA PATROLU: NIE KAŻDY BIERZE, ODMOWA = KONTROLA OD RAZU)
+## 5-0dj. ZMIANY update232 (ŁAPÓWKA DLA PATROLU: NIE KAŻDY BIERZE, ODMOWA = KONTROLA OD RAZU)
 
 jj 13.11 o update231: szanse patrolu 30% / 50% — „na razie tak”; list gończy za ucieczkę/pokonanie patrolu — „ciekawy pomysł na
 przyszłość”; łapówka jako trzecia odpowiedź — „tak, ale nie każdy przyjmie, co będzie powodem kontroli automatycznie”.
@@ -2670,7 +2677,7 @@ przyszłość”; łapówka jako trzecia odpowiedź — „tak, ale nie każdy p
 - Liczby: run_tests **10542**, smoke_draw **120**, browser_test **128**.
 - Na przyszłość (jj): list gończy za ucieczkę przed patrolem / jego pokonanie.
 
-## 5-0dj. ZMIANY update231 (PATROL KSIĘŻYCOWY POD KONIEC SEKTORA: ROZMOWA, SKAN, PRZESZUKANIE, MANDAT; PROMIEŃ TRZYMA 2 LEV SILNIKA NA 1 LEV)
+## 5-0dk. ZMIANY update231 (PATROL KSIĘŻYCOWY POD KONIEC SEKTORA: ROZMOWA, SKAN, PRZESZUKANIE, MANDAT; PROMIEŃ TRZYMA 2 LEV SILNIKA NA 1 LEV)
 
 jj 12.11: „bardziej interesuje mnie ten moduł, co trzyma statek przed ucieczką, i gdzie jest ten statek — jeszcze go nie spotkałem;
 ma skanować i trzymać; jeden lev modułu trzymający statek 1 lev — 2 lev trzymania silnika, czyli jak mam 3 lev silnika, mogę uciec,
@@ -2725,7 +2732,7 @@ dobry, załoga dobra, broń srebrna, gold”. (Hangar z myśliwcem — patrz ni�
 - Do decyzji jj: szanse (30% / 50% z kontrabandą, raz na sektor, dwie ostatnie kolumny); czy ucieczka przed patrolem (moc
   silników) ma coś kosztować (np. karma / list gończy); czy pokonanie patrolu ma konsekwencje; łapówka jako trzecia opcja.
 
-## 5-0dk. ZMIANY update230 (POŻAR PRZED WSZYSTKIM: DRON GASI, WRÓG GASI NAJPIERW; DZIURY NA UMIEJĘTNOŚĆ „NAPRAWA”, NOWA UMIEJĘTNOŚĆ „KRAFTOWANIE”)
+## 5-0dl. ZMIANY update230 (POŻAR PRZED WSZYSTKIM: DRON GASI, WRÓG GASI NAJPIERW; DZIURY NA UMIEJĘTNOŚĆ „NAPRAWA”, NOWA UMIEJĘTNOŚĆ „KRAFTOWANIE”)
 
 jj 12.11, na pytania po update229: „[czy dron ma gasić pożary] tak, również wróg ma priority gasić pożary — teraz nieraz zostawia,
 nie ugasza; mało tego, naprawianie dziur robimy jako naprawa, w ramach umiejętności dziury naprawy wstawimy nową umiejętność,
@@ -2753,7 +2760,7 @@ mianowicie kraftowanie — w przyszłości dołożymy moduły kuchni do jedzenia
 - Do decyzji jj: czy dron ma też łatać dziury (dziś nie — tylko ogień i moduły); czy `crafting` ma coś robić, zanim przyjdą
   moduły kuchni i warsztatu.
 
-## 5-0cz. ZMIANY update229 (MODUŁ NAPRAWCZY LATA DRONAMI: 1 NA POZIOM, MAX 8, SAM LECI DO ZEPSUTEGO MODUŁU)
+## 5-0da. ZMIANY update229 (MODUŁ NAPRAWCZY LATA DRONAMI: 1 NA POZIOM, MAX 8, SAM LECI DO ZEPSUTEGO MODUŁU)
 
 jj 10.11: „moduł naprawczy zmienimy na: każdy 1 lev będzie 1 dron naprawczy; jak coś zepsute, to dron automatycznie leci do modułu,
 aby go naprawiać; 1 dron jest słabszy niż załogant normalny, dopiero 2 drony dają podobną skuteczność, czyli lev 2 modułu — i trzeba
@@ -2779,7 +2786,7 @@ mieć energię oczywiście, i moduł musi działać tak jak mamy; max 8 lev tego
 - DALEJ: poprawione 3 moduły Aquariusa (default, artillery, carbonite → skasować `MODULE_V16.tall`), włazy v16, inne stocznie;
   z przeglądu dema 2: paliwo na start, pierwsza walka, drobne UI.
 
-## 5-0dn. ZMIANY update228 (ARTYLERIA = WNĘKA WYRZUTNI: RAKIETY I TORPEDY TYLKO TAM; MAGAZYN W MODULE)
+## 5-0do. ZMIANY update228 (ARTYLERIA = WNĘKA WYRZUTNI: RAKIETY I TORPEDY TYLKO TAM; MAGAZYN W MODULE)
 
 jj 10.11: „broń laserowa to będzie normalny moduł broni — to, co było, z wyjątkiem: nie będzie można instalować rakiety i torpedy;
 broń do tego — trzeba będzie mieć moduł artyleria… moduł artylerii ma gotowe miejsca na torpedy i rakiety, 4 torpedy max, 8 rakiet
@@ -2802,7 +2809,7 @@ max… gracz będzie widział, czy ma pełny magazynek albo ile sztuk”.
 - Do decyzji jj: wróg dalej strzela torpedami z modułu broni (bez zmian); magazyn pokazuje sztuki, nie ogranicza ładowni.
 - DALEJ: (229) autonaprawa = drony (1/poziom, max 8, sam leci do zepsutego modułu, 2 drony ≈ załogant).
 
-## 5-0do. ZMIANY update227 (GPT v16: KOMPLET AQUARIUS OD NOWA — 12 MODUŁÓW, KANAŁ 2 WARSTWY, SZYB Z POKŁADÓW, OTWARTA PLATFORMA; OKRĄGŁE LAMPKI POWIETRZA; TEŻ W PEGASUSIE; DRZWI v15 PRECZ)
+## 5-0dp. ZMIANY update227 (GPT v16: KOMPLET AQUARIUS OD NOWA — 12 MODUŁÓW, KANAŁ 2 WARSTWY, SZYB Z POKŁADÓW, OTWARTA PLATFORMA; OKRĄGŁE LAMPKI POWIETRZA; TEŻ W PEGASUSIE; DRZWI v15 PRECZ)
 
 jj 10.11: drzwi v15 „lipa — cała grafika wchodzi na grafikę”; nowy komplet rysowany na jednym szablonie ×12 (moduł 1200×600
 na płótnie 1536×1024 w x 168–1368, y 92–692; kanał y 692–932; szyb pokład 30×70) — `moon_wars_aquarius_approved_complete.zip`.
@@ -2829,7 +2836,7 @@ na płótnie 1536×1024 w x 168–1368, y 92–692; kanał y 692–932; szyb pok
   poziom (max 8), leci sam do zepsutego modułu, 1 dron słabszy od załoganta, 2 ≈ załogant; wymaga prądu i sprawnego modułu.
   Także: włazy v16 (cienkie, w słupkach modułów), poprawione 2 moduły, reszta stoczni.
 
-## 5-0dp. ZMIANY update226 (GPT v15: NARYSOWANE DRZWI, ŚLUZY, KANAŁ, SZYB I KABINA WINDY — TERRA I AQUARIUS)
+## 5-0dq. ZMIANY update226 (GPT v15: NARYSOWANE DRZWI, ŚLUZY, KANAŁ, SZYB I KABINA WINDY — TERRA I AQUARIUS)
 
 jj 10.11 12:56: „dodaję plik drzwi i wind” (najpierw przyszła paczka z szablonami — nie ta; potem
 `MMHe3_v15_doors_ducts_lifts_terra_aquarius_1.zip`, 10 obrazków 1536×1024). update225 (deb13a4) już na origin.
@@ -2855,7 +2862,7 @@ jj 10.11 12:56: „dodaję plik drzwi i wind” (najpierw przyszła paczka z sza
   „merely unpowered: the reactor”, „no power for the bay — they thaw”.
 - Liczby: run_tests **10325**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dq. ZMIANY update225 (PRZEGLĄD DEMA 2: He2 NA PASKU JAK NA ZEGARZE, ZAŁOGA OD RAZU NA STANOWISKACH)
+## 5-0dr. ZMIANY update225 (PRZEGLĄD DEMA 2: He2 NA PASKU JAK NA ZEGARZE, ZAŁOGA OD RAZU NA STANOWISKACH)
 
 jj 10.11 03:05: „224 poszło, działaj dalej”. 224 sprawdzone cmp (b7300ad), publikacja Pages 40 s. Przegląd dema 2: Playwright
 na kopii z hookiem (`window.__T`), baza → LOADOUT → start → 8 skoków (zdarzenia, wrak, port, walka). Raport w projekcie:
@@ -2868,7 +2875,7 @@ na kopii z hookiem (`window.__T`), baza → LOADOUT → start → 8 skoków (zda
 - Testy: 411 (5), poprawiony test „He2 in litres” (sekcja ~400). break_check #225 2/2.
 - Liczby: run_tests **10270**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dr. ZMIANY update224 (GRAFIKI LŻEJSZE: 87 → 14,6 MB)
+## 5-0ds. ZMIANY update224 (GRAFIKI LŻEJSZE: 87 → 14,6 MB)
 
 jj 10.11 02:12: publikacja GitHub Pages dla 223 przekroczyła czas na „syncing_files”, ponowienie stało w kolejce, a pusty commit
 skończył się „Deployment failed, try again later” (deployment_queued) — po stronie GitHuba. Gra przy starcie ściągała ~90 MB grafik.
@@ -2883,7 +2890,7 @@ skończył się „Deployment failed, try again later” (deployment_queued) —
 - Liczby: run_tests **10266**, smoke_draw **119**, browser_test **128**. Start w przeglądarce: 17,8 MB zamiast 90,6 MB.
 - Stare art/bg_*.png i art/port_*.png trzeba u jj usunąć (`git rm`) — zip ich nie skasuje.
 
-## 5-0ds. ZMIANY update223 (OPEN HAND: FAJERWERKI I SALUT; WINDA DOJEŻDŻA; KONSOLA: IKONY, MFD Z ROZKAZAMI, BEZ °C, KADŁUB ZAMIAST SERCA)
+## 5-0dt. ZMIANY update223 (OPEN HAND: FAJERWERKI I SALUT; WINDA DOJEŻDŻA; KONSOLA: IKONY, MFD Z ROZKAZAMI, BEZ °C, KADŁUB ZAMIAST SERCA)
 
 jj 10.11 01:07 (zrzut konsoli Aquariusa z czerwonymi kwadratami). update222 jeszcze nie wypchnięty w chwili pracy — paczka 223 zawiera też pliki 222.
 
@@ -2908,7 +2915,7 @@ jj 10.11 01:07 (zrzut konsoli Aquariusa z czerwonymi kwadratami). update222 jesz
 - Grafik drzwi/wind jj nie dotarło (brak pliku w załącznikach) — do ponownego wysłania.
 - Liczby: run_tests **10257**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dt. ZMIANY update222 (ZBIORNIKI CHODZĄ NA MAPIE, SUPPLY: SKLEP Z LEWEJ, WCIĘCIE „C” ZNÓW OTWARTE)
+## 5-0du. ZMIANY update222 (ZBIORNIKI CHODZĄ NA MAPIE, SUPPLY: SKLEP Z LEWEJ, WCIĘCIE „C” ZNÓW OTWARTE)
 
 jj 10.11 00:36. Przed tym: update221 załadowany.
 
@@ -2924,7 +2931,7 @@ jj 10.11 00:36. Przed tym: update221 załadowany.
 - Testy: 408 (8) + sekcja 405 C14 przepisana (4: nic z dachu pod obrazkiem). break_check: #219 „notch” ×2 usunięte, 4 rewerty #222 — 4/4.
 - Liczby: run_tests **10232**, smoke_draw **119**, browser_test **128**.
 
-## 5-0du. ZMIANY update221 (IKONA MODUŁU NA TABLICZCE NARYSOWANYCH POKOI)
+## 5-0dv. ZMIANY update221 (IKONA MODUŁU NA TABLICZCE NARYSOWANYCH POKOI)
 
 jj 9.11 23:40 wybrał z listy „ikony na tabliczkach modułów”. Przed tym: update220 (8780b61) sprawdzony cmp; pierwszy lot po 220
 w przeglądarce bez błędów w konsoli.
@@ -2938,7 +2945,7 @@ w przeglądarce bez błędów w konsoli.
 - Testy: 407 (10). break_check: 4 rewerty #221 — 4/4.
 - Liczby: run_tests **10224**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dv. ZMIANY update220 (LISTA jj 9.11: PASEK 1–9, SUPPLY NA NOWO, JEDEN START I SONDA Z MAPY, STER NA DZIOBIE, BURN TYLKO W WALCE, PRZESZUKANIE PRZY CIELE, JEDEN KOLOR MOCY, ŁAGODNIEJSZE POWIETRZE; PROMPTY v15)
+## 5-0dw. ZMIANY update220 (LISTA jj 9.11: PASEK 1–9, SUPPLY NA NOWO, JEDEN START I SONDA Z MAPY, STER NA DZIOBIE, BURN TYLKO W WALCE, PRZESZUKANIE PRZY CIELE, JEDEN KOLOR MOCY, ŁAGODNIEJSZE POWIETRZE; PROMPTY v15)
 
 jj 9.11 21:26 (lista) i 22:02 („te przyciski na górze są OK, zmniejsz je tylko i dodaj wszystkie od 1–9”).
 
@@ -2973,7 +2980,7 @@ jj 9.11 21:26 (lista) i 22:02 („te przyciski na górze są OK, zmniejsz je tyl
   peleryna — wyścig czasu, smoke „sector 1, one start”). break_check: 20 rewertów #220 — 20/20.
 - Liczby: run_tests **10214**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dw. ZMIANY update219 (NARYSOWANE MODUŁY GPT v14: TERRA I AQUARIUS CAŁE, STER PEGASUSA NA PRÓBĘ; EKRANY, SZYBKI O₂/He2 I OKNA KRIO WG OBRAZKÓW; WCIĘCIE „C” ZAŚLEPIONE POSZYCIEM)
+## 5-0dx. ZMIANY update219 (NARYSOWANE MODUŁY GPT v14: TERRA I AQUARIUS CAŁE, STER PEGASUSA NA PRÓBĘ; EKRANY, SZYBKI O₂/He2 I OKNA KRIO WG OBRAZKÓW; WCIĘCIE „C” ZAŚLEPIONE POSZYCIEM)
 
 jj 8.11 01:02: „c14 zaślep poszyciem, czyli pod grafikę daj … dodaję terra moduły, jeden moduł pilota dla pegasus dla testu
 … aquarius full zestaw, wiem że podłoga i kąty podłóg mogą być niepoprawne, ale testujemy wygląd … w o2 i engine module jest
@@ -3000,7 +3007,7 @@ trochę inaczej wskaźniki powietrza i wodoru, dopasuj to, również miejsca na 
 - Testy: 405 (17). break_check: 10 rewertów #219 — 10/10. 2 stare poprawione (kolejność rysowania dachu — ostatnie użycie; „hot enemy” 150 prób w sektorze 2).
 - Liczby: run_tests **10174**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dx. ZMIANY update218 (1. SEKTOR TROCHĘ ŁATWIEJSZY: WRÓG ZMIENIA CEL CO STRZAŁ, SILNIKI −1; Z PRZEGLĄDU: STER I DZIAŁO SAME, NIEBO NAD DACHEM HANGARU, PEŁNE PASY W BUDYNKACH, FAVICONA)
+## 5-0dy. ZMIANY update218 (1. SEKTOR TROCHĘ ŁATWIEJSZY: WRÓG ZMIENIA CEL CO STRZAŁ, SILNIKI −1; Z PRZEGLĄDU: STER I DZIAŁO SAME, NIEBO NAD DACHEM HANGARU, PEŁNE PASY W BUDYNKACH, FAVICONA)
 
 jj 7.11 23:26: „zmniejsz trochę trudność w 1 sektorze, ale nie za mocno … większość strzałów przeciwnika nie jest w ten sam
 moduł, zmienia się co strzał, i zmniejszyłbym o jeden lev moc silników, jeżeli jakiś statek ma 3 lub 2 lev silników”;
@@ -3030,7 +3037,7 @@ moduł, zmienia się co strzał, i zmniejszyłbym o jeden lev moc silników, je�
   Pułapka: break_check odmawia startu, gdy browser_test jest czerwony na czystym drzewie — powtórzyć (obciążenie).
 - Liczby: run_tests **10157**, smoke_draw **119**, browser_test **128**.
 
-## 5-0dy. ZMIANY update217 (DOMKNIĘTY TEST RĘKAWA: break_check #216 ZNÓW 7/7)
+## 5-0dz. ZMIANY update217 (DOMKNIĘTY TEST RĘKAWA: break_check #216 ZNÓW 7/7)
 
 Nowy czat 7.11: update216 (83e6423) na origin/master, 15 plików; run_tests 10139, smoke 119, browser 128 — zgodne.
 break_check `"#216"` na kopii dał **6/7**: przeciekł „#216 the bridge's end left hanging” — test w sekcji 403 sprawdzał
@@ -3042,7 +3049,7 @@ tylko deklarację `xcHome`/`gxHome` i klip na licu wieży, a nie to, że `xc` i 
 - Liczby bez zmian: run_tests **10139**, smoke_draw **119**, browser_test **128**; break_check #216 **7/7**.
 - Następna sekcja testów nadal 404, rewerty `#217` (tu żadnych nowych — tylko ostrzejszy test).
 
-## 5-0dz. ZMIANY update216 (RESZTKI Z PRZEGLĄDU DEMA: PEŁNY TYTUŁ, TEKSTY W RAMKACH, „HER” DLA KOBIET, POWIADOMIENIA Z DALA OD PRZYCISKÓW, POLEGLI RAZ, CŁO NA PRZYCISKU, He2 W LITRACH, STATEK NA PODWOZIU, RĘKAW CHOWA SIĘ W WIEŻĘ)
+## 5-0ea. ZMIANY update216 (RESZTKI Z PRZEGLĄDU DEMA: PEŁNY TYTUŁ, TEKSTY W RAMKACH, „HER” DLA KOBIET, POWIADOMIENIA Z DALA OD PRZYCISKÓW, POLEGLI RAZ, CŁO NA PRZYCISKU, He2 W LITRACH, STATEK NA PODWOZIU, RĘKAW CHOWA SIĘ W WIEŻĘ)
 
 jj 7.11 („ciachnij te 216”), z `claude/przeglad-dema-2026-11-06.md` (C13, C15–C18, C20, C22–C24, B9, B11, D27).
 
@@ -3066,7 +3073,7 @@ GPT v14 (moduły Terry, `claude/prompty-v14-moduly-terra-2026-11-07.md`, `gpt_v1
 (pole pokoju 1536×768 od y=128, ×15,36 względem 100×50). Gdy przyjdą: wyciąć magentę, pole → 400×200 (×4), `moduleArt` musi przyjąć
 wielokrotność 100×50 i rysować skalowane (dziś wymaga dokładnie 100×50).
 
-## 5-0ea. ZMIANY update215 (ONI UCIEKAJĄ, MY GONIMY: WRÓG RUFĄ DO NAS, DZIOBEM W PRAWO; ABORDAŻ, WRAKI I SZCZĄTKI NAJKRÓTSZĄ DROGĄ — KAŻDY SWOIM WŁAZEM)
+## 5-0eb. ZMIANY update215 (ONI UCIEKAJĄ, MY GONIMY: WRÓG RUFĄ DO NAS, DZIOBEM W PRAWO; ABORDAŻ, WRAKI I SZCZĄTKI NAJKRÓTSZĄ DROGĄ — KAŻDY SWOIM WŁAZEM)
 
 jj 6.11 (plan, punkt „walka”).
 
@@ -3088,7 +3095,7 @@ jj 6.11 (plan, punkt „walka”).
   wejście z najmniejszą sumą, drużyna dolatuje, powrót, szczątki, wrak). break_check: 9 rewertów #215 — 9/9.
 - Liczby: run_tests **10115**, smoke_draw **119**, browser_test **128**.
 
-## 5-0eb. ZMIANY update214 (START I LĄDOWANIE WSZĘDZIE: WROTA W DACHU ROZSUWAJĄ SIĘ, STATEK PRZEZ NIE WLATUJE I ZWALNIA / WYLATUJE CAŁY; HANGAR BAZY = HANGAR TERRY; START Z BAZY W HANGARZE NA CAŁY EKRAN; PO STARCIE WIDOK STATKU; POWRÓT: LĄDOWANIE → RAPORT → ŁADOWNIA)
+## 5-0ec. ZMIANY update214 (START I LĄDOWANIE WSZĘDZIE: WROTA W DACHU ROZSUWAJĄ SIĘ, STATEK PRZEZ NIE WLATUJE I ZWALNIA / WYLATUJE CAŁY; HANGAR BAZY = HANGAR TERRY; START Z BAZY W HANGARZE NA CAŁY EKRAN; PO STARCIE WIDOK STATKU; POWRÓT: LĄDOWANIE → RAPORT → ŁADOWNIA)
 
 jj 6.11 (plan, punkt „start i lądowanie wszędzie”).
 
@@ -3121,7 +3128,7 @@ jj 6.11 (plan, punkt „start i lądowanie wszędzie”).
   poprawione 387/391 (przesunięcie o HATCH, `fp`), drawOver w regexie 391. break_check: 10 rewertów #214.
 - Liczby: run_tests **10096**, smoke_draw **119**, browser_test **128**; break_check #214 10/10.
 
-## 5-0ec. ZMIANY update213 (KAUCJA ZA ZLECENIE; PORT ZLECENIA ZAWSZE NA MAPIE; WIĘZIENIE W PRZEDOSTATNIM SEKTORZE, TAJEMNICA W OSTATNIM)
+## 5-0ed. ZMIANY update213 (KAUCJA ZA ZLECENIE; PORT ZLECENIA ZAWSZE NA MAPIE; WIĘZIENIE W PRZEDOSTATNIM SEKTORZE, TAJEMNICA W OSTATNIM)
 
 jj 6.11 (plan, punkt „kontrakty i więzienie”).
 
@@ -3138,7 +3145,7 @@ jj 6.11 (plan, punkt „kontrakty i więzienie”).
   Courier Run (1 sektor) ich nie zabiera — czekają na tablicy.
 - Testy: 400; poprawione 349/351/352 (kaucja zamiast kary, więzienie i sekret wg kontraktu, naczelnik w sektorze 2 z 3). break_check: 6 rewertów #213.
 
-## 5-0ed. ZMIANY update212 (SKRZYNKI v13: RAKIETY 8, TORPEDY 4, APTECZKA 4 — OTWARTA SKRZYNKA I TYLE SZTUK, ILE JEST)
+## 5-0ee. ZMIANY update212 (SKRZYNKI v13: RAKIETY 8, TORPEDY 4, APTECZKA 4 — OTWARTA SKRZYNKA I TYLE SZTUK, ILE JEST)
 
 jj 6.11 („ok zaladowane mamy grafiki dzialaj dalej”, zip MMHe3_v13_boxes_complete).
 
@@ -3155,7 +3162,7 @@ jj 6.11 („ok zaladowane mamy grafiki dzialaj dalej”, zip MMHe3_v13_boxes_com
 - Testy: 399; poprawione 2301–2338 (8 w stojaku, 11 = 8+3, 25 → 17 zostaje), 2568 (scalanie przy 4), 2663 (zepsute oba stojaki),
   23435 i 26584 (4 dawki, 24 CC). break_check: 5 rewertów #212 (na kopii, 5/5).
 
-## 5-0ee. ZMIANY update211 (BAZA: JEDEN PASEK PIĘCIU BUDYNKÓW; SUPPLY = PÓŁKA | WĄSKI SKLEP | ŁADOWNIA STATKU, DWUKLIK PRZENOSI; ROBOT ZAMIAST WÓZKA)
+## 5-0ef. ZMIANY update211 (BAZA: JEDEN PASEK PIĘCIU BUDYNKÓW; SUPPLY = PÓŁKA | WĄSKI SKLEP | ŁADOWNIA STATKU, DWUKLIK PRZENOSI; ROBOT ZAMIAST WÓZKA)
 
 jj 6.11 18:54 (plan, punkt „baza”).
 
@@ -3172,7 +3179,7 @@ jj 6.11 18:54 (plan, punkt „baza”).
 - Testy: 398; poprawione 92/327/345 (PACK pod ładownią, druga pojedyncza klik), test strip (5 w kolejności), smoke SUPPLY.
   break_check: 4 rewerty #211.
 
-## 5-0ef. ZMIANY update210 (BROŃ ZAŁOGI WIDOCZNA: KOLORY RZADKOŚCI W MAGAZYNIE I W STRZAŁACH; LOADOUT: IKONKA BRONI, PODPOWIEDZI, PRZECIĄGANIE NA ZAŁOGANTA; IKONKA W WALCE)
+## 5-0eg. ZMIANY update210 (BROŃ ZAŁOGI WIDOCZNA: KOLORY RZADKOŚCI W MAGAZYNIE I W STRZAŁACH; LOADOUT: IKONKA BRONI, PODPOWIEDZI, PRZECIĄGANIE NA ZAŁOGANTA; IKONKA W WALCE)
 
 jj 6.11 18:54 (plan, punkt „broń i załoga”).
 
@@ -3189,7 +3196,7 @@ jj 6.11 18:54 (plan, punkt „broń i załoga”).
   znacznikach (ramka w kolorze rzadkości, podpowiedź z nazwą, `_crewMarkZones` z `arm`).
 - Testy: 397. break_check: 6 rewertów #210.
 
-## 5-0eg. ZMIANY update209 (PORTY v12: HANGARY ZE SZYBEM I PŁYTY PEGASUSA/PHOENIXA/AQUARIUSA, FLEET YARD I SCIENCE POST Z POSZYCIEM; WIĘZIENIE PRZY TEJ SAMEJ KEJI; POCISK UCIEKINIERA DOLATUJE)
+## 5-0eh. ZMIANY update209 (PORTY v12: HANGARY ZE SZYBEM I PŁYTY PEGASUSA/PHOENIXA/AQUARIUSA, FLEET YARD I SCIENCE POST Z POSZYCIEM; WIĘZIENIE PRZY TEJ SAMEJ KEJI; POCISK UCIEKINIERA DOLATUJE)
 
 jj 6.11 19:44: MMHe3_Ports_v12_Approved.zip (15 obrazków) + „pocisk uciekającego wroga — na odwrót: wróg znika, a jego pocisk
 dalej leci do celu” (update208 zrobił odwrotnie).
@@ -3212,7 +3219,7 @@ dalej leci do celu” (update208 zrobił odwrotnie).
 - Testy: 396; poprawione 364 (struktury nie są „twoim” kadłubem), 366 (23 kształty), 392 (wszystkie 4 porty z poszyciem),
   394 (SHAFT v12), 395 (pocisk). break_check: 5 rewertów #209 (rewert #208 „their shot outlives them” usunięty).
 
-## 5-0eh. ZMIANY update208 (POPRAWKI Z PRZEGLĄDU DEMA: He2 ZE ZBIORNIKA, REAKTOR 70% NA PIERWSZY LOT, BEZ STERNIKA BEZ STARTU, TANKOWANIE +10 L / FULL / ASK, AIR W SUPPLY I +/−, APTECZKA 2×2, DROBNE)
+## 5-0ei. ZMIANY update208 (POPRAWKI Z PRZEGLĄDU DEMA: He2 ZE ZBIORNIKA, REAKTOR 70% NA PIERWSZY LOT, BEZ STERNIKA BEZ STARTU, TANKOWANIE +10 L / FULL / ASK, AIR W SUPPLY I +/−, APTECZKA 2×2, DROBNE)
 
 jj 6.11 18:54, decyzje do `claude/przeglad-dema-2026-11-06.md` (1a „tylko na starcie raz”, 2b) i lista; plan dalszych
 update'ów: `claude/plan-2026-11-06-lista-jj-po-przegladzie.md` (209 broń/załoga, 210 baza/SUPPLY, 211 kontrakty/więzienie,
@@ -3243,7 +3250,7 @@ update'ów: `claude/plan-2026-11-06-lista-jj-po-przegladzie.md` (209 broń/zało
 - Testy: 395 (+ poprawione stare: 92/232/325/327/338/345/387, 28/65/152 pod apteczkę 2×2, smoke SUPPLY).
   break_check: 16 rewertów #208. Test 279 („both cut open in one trip”) bywa losowy — raz padł, dwa razy przeszedł.
 
-## 5-0ei. ZMIANY update207 (BRAMA STACJI NA WYSOKOŚCI RĘKAWA; SZYB WINDY MOŻE BYĆ CZĘŚCIĄ HANGARU; PROMPTY v12)
+## 5-0ej. ZMIANY update207 (BRAMA STACJI NA WYSOKOŚCI RĘKAWA; SZYB WINDY MOŻE BYĆ CZĘŚCIĄ HANGARU; PROMPTY v12)
 
 jj 6.11 15:49 (po update206): „troszkę obniżyć stację tak, aby pasowała idealnie z rękawem na tej samej wysokości;
 góra szybu wind powinna się pokrywać graficznie z hangarem; prompty na resztę stacji”.
@@ -3267,7 +3274,7 @@ góra szybu wind powinna się pokrywać graficznie z hangarem; prompty na reszt�
 - UWAGA proces: rewerty dopisywać do tablicy `BREAKS` (kończy się przed komentarzem „WHAT EACH REVERT COSTS”), NIE
   przez `rindex('];')`, bo to trafia w `const leaks = [];`.
 
-## 5-0ej. ZMIANY update206 (RELIKWIA; TRADE PORT (v10) I OUTPOST (v11) Z POSZYCIEM; PORT TO JEDEN BUDYNEK: HANGAR TERRY ZE ŚLUZĄ W DACHU, PŁYTA, STACJA NA NIEJ, BRAMA PRZY WIEŻY)
+## 5-0ek. ZMIANY update206 (RELIKWIA; TRADE PORT (v10) I OUTPOST (v11) Z POSZYCIEM; PORT TO JEDEN BUDYNEK: HANGAR TERRY ZE ŚLUZĄ W DACHU, PŁYTA, STACJA NA NIEJ, BRAMA PRZY WIEŻY)
 
 jj 6.11: obrazki v9 (MMHe3_v9_Ports_and_Relic.zip) — relikwia + 8 plików poszycia portów.
 
@@ -3310,7 +3317,7 @@ jj 6.11: obrazki v9 (MMHe3_v9_Ports_and_Relic.zip) — relikwia + 8 plików posz
   Poprawione: 303/362/364 (porty z STRUCTURE_LAYOUTS), 366 (20 kształtów), 387 (`hangar` w wywołaniu DockArt).
   break_check: 9 rewertów #206.
 
-## 5-0ek. ZMIANY update205 (LĄDOWANIE I START W PORCIE: OBNIŻENIE, PODWOZIE, SILNIKI, RĘKAW; PROMPTY v9: PORTY I RELIKWIA)
+## 5-0el. ZMIANY update205 (LĄDOWANIE I START W PORCIE: OBNIŻENIE, PODWOZIE, SILNIKI, RĘKAW; PROMPTY v9: PORTY I RELIKWIA)
 
 jj 5.11 / 6.11 02:10: „jak zatrzymujemy się na stacji, statek powoli się obniża, wysuwają się pistony, silniki się
 wyłączają; to samo odwrotnie przy starcie; rękaw podjeżdża lub odjeżdża” — „zrób 1”.
@@ -3330,7 +3337,7 @@ wyłączają; to samo odwrotnie przy starcie; rękaw podjeżdża lub odjeżdża�
   i sprawić, żeby `station_*` rysowały się z art (dziś goły schemat modułów).
 - Testy: sekcja 391; stary test cumowania stacji na nowy warunek. break_check: 5 rewertów #205.
 
-## 5-0dz. ZMIANY update204 (TANKOWANIE Z ŁADOWNI STATKU, TAKŻE W LOADOUT; 25 NOWYCH/POPRAWIONYCH OBRAZKÓW; KAŻDE CIAŁO DO PRZESZUKANIA, NASI TEŻ, TAKŻE NA STATKU WROGA)
+## 5-0ea. ZMIANY update204 (TANKOWANIE Z ŁADOWNI STATKU, TAKŻE W LOADOUT; 25 NOWYCH/POPRAWIONYCH OBRAZKÓW; KAŻDE CIAŁO DO PRZESZUKANIA, NASI TEŻ, TAKŻE NA STATKU WROGA)
 
 jj 6.11 01:21: „załadowałem wodór i tlen do magazynu statku i nie mogę zatankować; tankowanie powinno być możliwe
 również w loadout; ciała zabitych zostają na statku i każde można przeszukać; nasz zginie — przeszukać i podnieść,
@@ -3356,7 +3363,7 @@ co miał; to działa również na wrogim statku”.
 - Testy: sekcja 390; stare testy menu ciała zmienione na `search,eject,bag`. break_check: 8 rewertów #204.
 - Wciąż do zrobienia: lądowanie/start na stacji (port).
 
-## 5-0en. ZMIANY update203 (He2 SPALANE CAŁY CZAS WG MOCY SILNIKÓW; PUSTY ZBIORNIK = MARTWY NAPĘD)
+## 5-0eo. ZMIANY update203 (He2 SPALANE CAŁY CZAS WG MOCY SILNIKÓW; PUSTY ZBIORNIK = MARTWY NAPĘD)
 
 jj 6.11 00:30: „paliwo cały czas się zużywa zależnie od levelu włączonego silnika; skok kosztuje swoje kilka litrów,
 jak było; za wyjątkiem stacji albo bazy”.
@@ -3370,7 +3377,7 @@ jak było; za wyjątkiem stacji albo bazy”.
 - Testy: sekcja 389. break_check `#203` — 5/5.
 - Liczby: run_tests **9865**, smoke_draw **119**, browser_test **128**.
 
-## 5-0eo. ZMIANY update202 (23 OBRAZKI PRZEDMIOTÓW OD GPT; OBRAZEK WYPEŁNIA KRATKI, BEZ LITER, ILOŚĆ MAŁA W PRAWYM GÓRNYM ROGU; TABLICZKA I ZAPISY: JEDEN OBRAZEK NA RODZAJ)
+## 5-0ep. ZMIANY update202 (23 OBRAZKI PRZEDMIOTÓW OD GPT; OBRAZEK WYPEŁNIA KRATKI, BEZ LITER, ILOŚĆ MAŁA W PRAWYM GÓRNYM ROGU; TABLICZKA I ZAPISY: JEDEN OBRAZEK NA RODZAJ)
 
 jj 6.11: „grafiki przedmiotów są w środku małe — dopasowane lepiej; litery, tekst zlikwiduj; ilość cyfrę zmniejsz
 i przenieś w górę, prawy róg; 1 img szczególnie słabo dopasowane”.
@@ -3389,7 +3396,7 @@ i przenieś w górę, prawy róg; 1 img szczególnie słabo dopasowane”.
 - Testy: sekcja 388. break_check `#202` — 6/6.
 - Liczby: run_tests **9854**, smoke_draw **119**, browser_test **128**.
 
-## 5-0ep. ZMIANY update201 (TŁO WALKI OD GPT; KONSOLA WROGA SZERSZA, NIŻSZA; PRZELEWANIE GAZU MIĘDZY POJEMNIKAMI; ZBIORNIKI TANKOWANE W HANGARZE, PUSTY STATEK NIE WYLATUJE; LĄDOWANIE I START (OPUSZCZANIE, PODWOZIE, SILNIKI, RĘKAW); NOGI TELESKOPOWE; LOADOUT JAK HANGAR)
+## 5-0eq. ZMIANY update201 (TŁO WALKI OD GPT; KONSOLA WROGA SZERSZA, NIŻSZA; PRZELEWANIE GAZU MIĘDZY POJEMNIKAMI; ZBIORNIKI TANKOWANE W HANGARZE, PUSTY STATEK NIE WYLATUJE; LĄDOWANIE I START (OPUSZCZANIE, PODWOZIE, SILNIKI, RĘKAW); NOGI TELESKOPOWE; LOADOUT JAK HANGAR)
 
 jj 5.11 23:00.
 
@@ -3438,7 +3445,7 @@ jj 5.11 23:00.
   przed startem, czekanie na start (12 s). break_check `#201` — 18/18.
 - Liczby: run_tests **9845**, smoke_draw **119**, browser_test **128**.
 
-## 5-0eq. ZMIANY update200 (POJEMNIKI WG ROZMIARU: He2 I POWIETRZE 1/2/4 KRATKI, NOWA BECZKA POWIETRZA; KAŻDY PRZEDMIOT W ŁADOWNI Z WŁASNYM OBRAZKIEM item_<klucz>)
+## 5-0er. ZMIANY update200 (POJEMNIKI WG ROZMIARU: He2 I POWIETRZE 1/2/4 KRATKI, NOWA BECZKA POWIETRZA; KAŻDY PRZEDMIOT W ŁADOWNI Z WŁASNYM OBRAZKIEM item_<klucz>)
 
 jj 5.11 22:30: „zbiorniki wodoru i powietrza — jest jeden img do wodoru, zostaw go jako 2 kratki; mały i duży na 4,
 tak samo powietrze — 5 img nowych; dołóż kilka promptów na inne przedmioty”.
@@ -3455,7 +3462,7 @@ tak samo powietrze — 5 img nowych; dołóż kilka promptów na inne przedmioty
 - Testy: sekcja 386; 361 (kanister: przez itemArtName). break_check `#200` — 4/4.
 - Liczby: run_tests **9805**, smoke_draw **119**, browser_test **126**.
 
-## 5-0er. ZMIANY update199 (PODWOZIE TO PODKŁADKI Z KADŁUBA: OPUSZCZANE NA GOLENI, WNĘKA W KILU; STOPY I KOŁA RĘKAWA NA JEDNEJ LINII ZIEMI; TŁO WALKI W PARALAKSIE WG PRĘDKOŚCI, Z MIEJSCEM NA WARSTWY OD GPT)
+## 5-0es. ZMIANY update199 (PODWOZIE TO PODKŁADKI Z KADŁUBA: OPUSZCZANE NA GOLENI, WNĘKA W KILU; STOPY I KOŁA RĘKAWA NA JEDNEJ LINII ZIEMI; TŁO WALKI W PARALAKSIE WG PRĘDKOŚCI, Z MIEJSCEM NA WARSTWY OD GPT)
 
 jj 5.11 21:30: „źle to wygląda, tylko Pegasus ok, reszta wchodzi na siebie” · „nogi statku, pistony i kółka od
 rękawa na tej samej wysokości, ułożone na ziemi” · „background podczas walki i tło plus ziemia w paralaksie,
@@ -3488,7 +3495,7 @@ zsynchronizowane z prędkością silników — jak szybciej lecimy, tło też pr
 - run_tests sekcja 385; poprawione 361 (drawPads), 384 (nogi = podkładki). break_check `#199` — 16/16 rewertów.
 - Liczby: run_tests **9796**, smoke_draw **119**, browser_test **126**.
 
-## 5-0es. ZMIANY update198 (GRAFIKA OD GPT: BROŃ ZAŁOGI W 5 RZADKOŚCIACH I CZERWONY KANISTER He2; PODWOZIE KAŻDEJ STOCZNI OPUSZCZANE Z KILA W HANGARZE; RĘKAW Z ARKUSZA; SEKHMET, PTAH I APOPHIS NARYSOWANE, PTAH NA WŁASNYCH GĄSIENICACH)
+## 5-0et. ZMIANY update198 (GRAFIKA OD GPT: BROŃ ZAŁOGI W 5 RZADKOŚCIACH I CZERWONY KANISTER He2; PODWOZIE KAŻDEJ STOCZNI OPUSZCZANE Z KILA W HANGARZE; RĘKAW Z ARKUSZA; SEKHMET, PTAH I APOPHIS NARYSOWANE, PTAH NA WŁASNYCH GĄSIENICACH)
 
 jj 5.11: „podwozie ma statek, nie stacja; w stacji hangar ze stanowiskiem; na każdym kadłubie jest już podwozie —
 chodzi o to, aby się opuściło; w Pegasus brakuje całkiem”. Prompty v5 (`claude/prompty-v5-2026-11-05.md`), paczka
@@ -3529,7 +3536,7 @@ załączników `gpt_v5.zip` (guide_gear_*, skeletons, style_*, guide_jet_bridge,
   break_check `#198` — 14/14 rewertów.
 - Liczby: run_tests **9762**, smoke_draw **119**, browser_test **126**.
 
-## 5-0et. ZMIANY update197 (KARTY BRONI MIESZCZĄ SIĘ NA PÓŁCE: OD KONSOLI DO LOGU, PRZY WIELU BRONIACH RÓWNE KARTY W NAJWYŻEJ DWÓCH RZĘDACH; NAZWA NIE WCHODZI NA KOSZT ⚡, OSTRZEŻENIE NIGDY UCIĘTE; MAŁY KADŁUB BEZ PUSTEJ PŁYTY W KONSOLI)
+## 5-0eu. ZMIANY update197 (KARTY BRONI MIESZCZĄ SIĘ NA PÓŁCE: OD KONSOLI DO LOGU, PRZY WIELU BRONIACH RÓWNE KARTY W NAJWYŻEJ DWÓCH RZĘDACH; NAZWA NIE WCHODZI NA KOSZT ⚡, OSTRZEŻENIE NIGDY UCIĘTE; MAŁY KADŁUB BEZ PUSTEJ PŁYTY W KONSOLI)
 
 jj 5.11: „skupiamy się na demie” → punkt 2 z planu (poprawki konsol po update196).
 Zrzuty (Playwright, DPR 2): przy 2 broniach na osiris „Heavy Lase⚡2” — nazwa (14 znaków) wchodziła na koszt; trzecia
@@ -3555,7 +3562,7 @@ karta trafiała pod log (x 866); scout miał ~85 px pustej płyty między kolumn
 - run_tests sekcja 383 (21 asercji). break_check `#197` — 11 rewertów.
 - Liczby: run_tests **9726**, smoke_draw **119**, browser_test **126**.
 
-## 5-0eu. ZMIANY update196 (KONSOLA WG STOCZNI: RAMA, LICZNIKI W KOLORACH STOCZNI, CIENKIE ZBIORNIKI Z LICZNIKIEM OBOK, LAMPKI OSTRZEGAWCZE, ANIMOWANY MOTYW; PAIPY W KOLORZE MODUŁU, MED BIAŁY; SERCE NA KARCIE ZAŁOGANTA)
+## 5-0ev. ZMIANY update196 (KONSOLA WG STOCZNI: RAMA, LICZNIKI W KOLORACH STOCZNI, CIENKIE ZBIORNIKI Z LICZNIKIEM OBOK, LAMPKI OSTRZEGAWCZE, ANIMOWANY MOTYW; PAIPY W KOLORZE MODUŁU, MED BIAŁY; SERCE NA KARCIE ZAŁOGANTA)
 
 jj 4.11 19:09–20:06: „każdy inny panel do każdego rodzaju korporacyjnego statku; medyczne białe” · „paipy i info
 najlepiej jak u Terry” · „liczniki pod korpo, nie białe; mniejsze odległości poziome; lampki ostrzegawcze (ogień,
@@ -3600,7 +3607,7 @@ załogantów, mała ikonka” · makieta 3 → „nom fajne, dobra robota, lets 
 - UWAGA: nigdy `require('tests/break_check.js')` w katalogu roboczym — odpala rewerty na plikach (raz zostawiło
   oxygen.js zmieniony; przywrócone `git checkout`). break_check tylko na kopii `/root/bcw1`.
 
-## 5-0ev. ZMIANY update195 (POJEMNIKI NA GAZ: ROZMIAR = POJEMNOŚĆ, BEZ STAKOWANIA I ŁĄCZENIA; DARMOWE TANKOWANIE Z ŁADOWNI PRZYCISKIEM NA PROMENADZIE)
+## 5-0ew. ZMIANY update195 (POJEMNIKI NA GAZ: ROZMIAR = POJEMNOŚĆ, BEZ STAKOWANIA I ŁĄCZENIA; DARMOWE TANKOWANIE Z ŁADOWNI PRZYCISKIEM NA PROMENADZIE)
 
 jj 4.11 19:09: „jak tankujemy paliwo w stacji, teraz trzeba kupić, nawet jak mamy butle — jeżeli mamy w inventory
 wodór lub powietrze, to powinien być przycisk uzupełniający to, co mamy, za darmo” · „od wielkości butli/pojemnika
@@ -3636,7 +3643,7 @@ nie stakujemy ich, jeden mały to jeden mały; to samo powietrze”. Tytuł: **�
 - Konsola wg korporacji: Terra = przemysłowa (A), Pegasus = szklany kokpit (B), Aquarius i Phoenix — nowe style
   (makieta najpierw); kolor medyczny **biały** zamiast różowo-czerwonego; panel wroga w stylu jego korporacji.
 
-## 5-0ew. ZMIANY update194 (POŚCIG WOLNIEJ I BEZ ZNIKANIA (FULL BURN); UCIECZKA Z WALKI; BROŃ: TYLKO KARABIN PRZEZ DRZWI, W ZWARCIU PIĘŚCI, NÓŻ PODCHODZI; ZBIORNIKI JAKO WSKAŹNIKI)
+## 5-0ex. ZMIANY update194 (POŚCIG WOLNIEJ I BEZ ZNIKANIA (FULL BURN); UCIECZKA Z WALKI; BROŃ: TYLKO KARABIN PRZEZ DRZWI, W ZWARCIU PIĘŚCI, NÓŻ PODCHODZI; ZBIORNIKI JAKO WSKAŹNIKI)
 
 jj 4.11 17:26: „statek znika nieraz na starej zasadzie, nie powinien — tylko jak się oddali mocno; zwolnij
 zbliżanie/oddalanie, za szybko” · „załogant zaznaczony podczas walki — można go skierować do innego modułu, może
@@ -3677,7 +3684,7 @@ wskazówka jak w samochodach; panel konsoli kiedyś na wzór konsoli statku”.
 ### Do zaproponowania
 - Panel konsoli „na wzór konsoli statku” (jj): przebudowa całego panelu energii — makieta do akceptacji.
 
-## 5-0ex. ZMIANY update193 (ECLIPSE I QUARTER JAK FILM: ZWOLNIONY CZAS, KAMERA BLIŻEJ, CZARNE PASY, ZAĆMIENIE I FALA UDERZENIOWA; NASTĘPNE OKNO DOPIERO PO SCENIE)
+## 5-0ey. ZMIANY update193 (ECLIPSE I QUARTER JAK FILM: ZWOLNIONY CZAS, KAMERA BLIŻEJ, CZARNE PASY, ZAĆMIENIE I FALA UDERZENIOWA; NASTĘPNE OKNO DOPIERO PO SCENIE)
 
 jj 1.11 01:38: „animacja za krótka — jest i zaraz pojawia się następne okno; animacja powinna trwać trochę i być
 efektowna” (zapisane wtedy na później; 4.11 „działaj dalej”).
@@ -3713,7 +3720,7 @@ efektowna” (zapisane wtedy na później; 4.11 „działaj dalej”).
 - run_tests sekcja 379 + poprawione pętle czasu w 369/370 (dłuższe sceny); test „więcej skrzyń z dużego statku” liczy
   tylko skrzynie, nie dryfujące ciała (losowo od update187); break_check `#193` — 19 rewertów.
 
-## 5-0ey. ZMIANY update192 (PORT: OKNO NA WIĘKSZOŚĆ EKRANU, CAŁY NASZ STATEK, PODGLĄD WNĘTRZA; STRAGANY RZĘDEM POD NIM)
+## 5-0ez. ZMIANY update192 (PORT: OKNO NA WIĘKSZOŚĆ EKRANU, CAŁY NASZ STATEK, PODGLĄD WNĘTRZA; STRAGANY RZĘDEM POD NIM)
 
 jj 31.10: „port: grafiki sprzedawców mniejsze, post i statek zajmują większość ekranu, statek widoczny w całości;
 hangar dla statku i post dobrze połączone graficznie” · „przycisk podglądu wnętrza naszego statku (jak w bazie)”.
@@ -3742,7 +3749,7 @@ hangar dla statku i post dobrze połączone graficznie” · „przycisk podglą
   stacja też, statek nie wchodzi na bramę; nasz statek = ten sam obiekt; dach on/off, oddany po rysowaniu, klawisz I,
   nowa wizyta z zewnątrz; He2 w litrach zbiornika); test „moored” stacji poprawiony; break_check `#192` — 11 rewertów.
 
-## 5-0ez. ZMIANY update191 (ZBIORNIKI: POWIETRZE PRZY O₂, He2 PRZY SILNIKACH; TANKOWANIE TYLKO W PORCIE I BAZIE; WYCIEKI I POŻAR)
+## 5-0fa. ZMIANY update191 (ZBIORNIKI: POWIETRZE PRZY O₂, He2 PRZY SILNIKACH; TANKOWANIE TYLKO W PORCIE I BAZIE; WYCIEKI I POŻAR)
 
 jj 31.10 23:54 (zbiorniki w modułach, pipsy, info na panelu, litry od wielkości, tankowanie w bazie/portach, wyciek
 z uszkodzonego modułu → szansa pożaru) · 1.11 19:29: „zbiornik to zbiornik — tankowany tylko na stacjach, w bazach,
@@ -3790,7 +3797,7 @@ ale zdarzenia dają paliwo do inventory, jak było — również teraz zbiorniki
   ucieczka, ujemne He2 ze zdarzeń, odmowa skoku, minimum po wygranej; test AI-naprawy silników ma pusty zbiornik
   wroga, żeby wyciek nie mieszał); break_check `#191` — 29 rewertów.
 
-## 5-0fa. ZMIANY update190 (NASZE NAZWY ZAMIAST MORTAL KOMBAT: CHOOSE HER FATE! / ECLIPSE / QUARTER)
+## 5-0fb. ZMIANY update190 (NASZE NAZWY ZAMIAST MORTAL KOMBAT: CHOOSE HER FATE! / ECLIPSE / QUARTER)
 
 jj 1.11 18:08: „tak, 2 — krótkie rozwiązanie: nasze nazwy, aby pasowały do klimatu” (po notatce
 `claude/mmhe3-wiedza-prawo-autorskie-gry.md`: hasła FINISH HER! / FATALITY / MERCY to zestaw z Mortal Kombat — możliwe
@@ -3806,7 +3813,7 @@ znaki towarowe Warner Bros; mechanika dobijania jest wolna, słowa — nie nasze
 - „FINISH” jako nazwa stanu (kadłub ≤ 5 pkt) zostaje — to zwykłe słowo, nie hasło z MK.
 - Testy: sekcje FINISH (369–370) i smoke zaktualizowane (sprawdzają też, że starych słów nie ma); break_check `#190` — 5 rewertów.
 
-## 5-0fb. ZMIANY update189 (POPRAWKI Z GRANIA: SZCZĄTKI RANIĄ, KANAŁY MALOWANE RAZ, BANER Z POPRZEDNIEJ WALKI, DRZEMKA TYLKO W KOSZARACH, NIEBIESKI OGIEŃ W KANALE, KONSOLA O₂ +1 LEV, CHÓD PO DRZWIACH, STOI W WINDZIE)
+## 5-0fc. ZMIANY update189 (POPRAWKI Z GRANIA: SZCZĄTKI RANIĄ, KANAŁY MALOWANE RAZ, BANER Z POPRZEDNIEJ WALKI, DRZEMKA TYLKO W KOSZARACH, NIEBIESKI OGIEŃ W KANALE, KONSOLA O₂ +1 LEV, CHÓD PO DRZWIACH, STOI W WINDZIE)
 
 jj 1.11 02:22: „szczątki jak dotykają załoganta, to ranią” · „przycinki jak zacząłem walczyć, dużo szczurów” · „info
 fatality/mercy z ostatniej bitwy pojawia się w kolejnej walce na początku” · „drzemka tylko dla tych, którzy nie są w
@@ -3838,7 +3845,7 @@ przesuwa; w windzie stoi, nie macha nogami”.
 - run_tests sekcja 376 (+ 341: kto leci nie śpi, ON BOARD; FATALITY: następna walka bez banera); break_check `#189` —
   16 rewertów.
 
-## 5-0fc. ZMIANY update188 (WALKA TO POŚCIG: SZYBSZY SIĘ ZBLIŻA, WOLNIEJSZY ODDALA, OSTATNI MODUŁ ZA EKRANEM = UCIEKŁ, SPD NA PANELU, KSIĘŻYC I GWIAZDY W TEMPIE PRĘDKOŚCI)
+## 5-0fd. ZMIANY update188 (WALKA TO POŚCIG: SZYBSZY SIĘ ZBLIŻA, WOLNIEJSZY ODDALA, OSTATNI MODUŁ ZA EKRANEM = UCIEKŁ, SPD NA PANELU, KSIĘŻYC I GWIAZDY W TEMPIE PRĘDKOŚCI)
 
 jj 31.10: „statek ściga statek… jeżeli prędkość nasza większa — zbliżamy się, przeciwnika — oddala się; za ekranem
 tracimy moduły; ostatni zniknie — uciekł; na panelu energii prędkość; księżyc w tempie prędkości, gwiazdy wolniej;
@@ -3875,7 +3882,7 @@ bunkry 0 prędkości (silniki dalej działają)” · 23:54: „uwzględnij ilo�
 - FINISH / FATALITY / MERCY: animacja za krótka — „jest i zaraz pojawia się następne okno”; ma trwać dłużej i być
   efektowna, następne okno dopiero po scenie.
 
-## 5-0fd. ZMIANY update187 (W SZCZĄTKACH: PLECAK ODRZUTOWY NA W/A/S/D I STRZAŁKACH, PŁYTY DO OMIJANIA, WIĘKSZE SKRZYNIE, CIAŁA DO PRZESZUKANIA)
+## 5-0fe. ZMIANY update187 (W SZCZĄTKACH: PLECAK ODRZUTOWY NA W/A/S/D I STRZAŁKACH, PŁYTY DO OMIJANIA, WIĘKSZE SKRZYNIE, CIAŁA DO PRZESZUKANIA)
 
 jj 31.10: „sterowanie załogantem podczas lotu poza statkiem… w miarę realne, W/S/A/D i strzałki, nie za trudne, nie
 za łatwe” (23:54: W/A/S/D — tak) · „po rozwalonym statku grafiki rozwalonych części, które trzeba omijać” · „skrzynie
@@ -3912,7 +3919,7 @@ kliknięcia, przeszukanie naszego zmarłego; dołatane: 5 pól płyt na ziarnach
 SEARCH — 20/20); przekotwiczone #78, #93b ×2 — złapane. Liczby: run_tests **9465**, smoke **119**, browser **126**,
 break_check **2463** (0 złych kotwic).
 
-## 5-0fe. ZMIANY update186 (POPRAWKI: POŚWIATA BRONI ZAWSZE, OGIEŃ SZYBCIEJ, ZEPSUTE POWIETRZE, SYK PO WALCE, ASTEROIDY ZNIKAJĄ, NAWIGACJA MIĘDZY POKOJAMI BAZY)
+## 5-0ff. ZMIANY update186 (POPRAWKI: POŚWIATA BRONI ZAWSZE, OGIEŃ SZYBCIEJ, ZEPSUTE POWIETRZE, SYK PO WALCE, ASTEROIDY ZNIKAJĄ, NAWIGACJA MIĘDZY POKOJAMI BAZY)
 
 jj 31.10, 23:54 — odpowiedzi (plecak W/A/S/D + strzałki; prędkość z silników „uwzględnij ilość silników”) i nowa lista.
 Plan (projekt `claude/plan-2026-10-31-lista-jj.md`): 187 ciała/skrzynie/wrak/plecak, 188 pościg, 189 zbiorniki
@@ -3942,7 +3949,7 @@ otwartego przejścia przez szyb windy i dwoma rzutami, tak żeby wybór padł na
 #87 (teraz „reckless pace”, 11 s), #98 — złapane. Liczby: run_tests **9431**, smoke **119**, browser **126**,
 break_check **2443** (0 złych kotwic).
 
-## 5-0ff. ZMIANY update185 (POPRAWKI Z GRANIA: FINISH NA 5 PIPSÓW, WSZYSTKIE NAGRODY NA OBRAZKU, POWIETRZE ×2, CIAŁA ZOSTAJĄ, MENU NA LIŚCIE ZAŁOGI, DRYDOCK = MODUŁY, LOADOUT CAŁY STATEK)
+## 5-0fg. ZMIANY update185 (POPRAWKI Z GRANIA: FINISH NA 5 PIPSÓW, WSZYSTKIE NAGRODY NA OBRAZKU, POWIETRZE ×2, CIAŁA ZOSTAJĄ, MENU NA LIŚCIE ZAŁOGI, DRYDOCK = MODUŁY, LOADOUT CAŁY STATEK)
 
 jj 31.10, 22:40 — lista z grania (cała w `claude/plan-2026-10-31-lista-jj.md`). Ten update: szybkie poprawki; dalej 186
 (ciało, skrzynie, wrak, plecak odrzutowy), 187 (walka w pościgu), 188 (port i wnętrze statku).
@@ -3975,7 +3982,7 @@ a `openPlans` i tak czyści wybraną ofertę). Liczby: run_tests **9407**, smoke
 break_check **2431** (0 złych kotwic).
 Zrzuty: loadout (scout cały z rękawem), drydock z panelem naprawy.
 
-## 5-0fg. ZMIANY update184 (SKĄD SIĘ BIORĄ ZAPISY: WRAKI, SZCZĄTKI, BOSS, OPUSZCZONA STACJA BADAWCZA, MEI W BARZE)
+## 5-0fh. ZMIANY update184 (SKĄD SIĘ BIORĄ ZAPISY: WRAKI, SZCZĄTKI, BOSS, OPUSZCZONA STACJA BADAWCZA, MEI W BARZE)
 
 jj 31.10, 00:09: „zrób jeszcze jeden update”. Plan z propozycji: 184 = źródła zapisów.
 
@@ -4012,7 +4019,7 @@ Liczby: run_tests **9383**, smoke **119**, browser **126**, break_check **2416**
 ### Do sprawdzenia w grze
 Czy 6% / 5% to nie za rzadko (zapisy mają być rzadkie — źródłem pewnym jest boss i Mei); cena Mei.
 
-## 5-0fh. ZMIANY update183 (SCENY FINISH: 4 ZNISZCZENIA I 4 KAPITULACJE NARYSOWANE W KODZIE; JEŃCY PRZY MERCY)
+## 5-0fi. ZMIANY update183 (SCENY FINISH: 4 ZNISZCZENIA I 4 KAPITULACJE NARYSOWANE W KODZIE; JEŃCY PRZY MERCY)
 
 jj 30.10, 18:29: „działaj dalej” — plan z propozycji: 183 = sceny.
 
@@ -4056,7 +4063,7 @@ Liczby: run_tests **9347**, smoke **118**, browser **126**, break_check **2396**
 Czy 2,4 s sceny to nie za długo (walka stoi dla wroga); czy CLIPPED WINGS nie gryzie się z celownikiem na przechylonym
 kadłubie; ceny jeńców (25/35/45 CC).
 
-## 5-0fi. ZMIANY update182a (PORZĄDKI W break_check: 4 KOTWICE #174, CZERWONY BASELINE MÓWI DLACZEGO)
+## 5-0fj. ZMIANY update182a (PORZĄDKI W break_check: 4 KOTWICE #174, CZERWONY BASELINE MÓWI DLACZEGO)
 
 jj 30.10, 17:07: „ostatni update przysporzył kłopoty małe — może zanim next update zerkniesz na te break_check”.
 
@@ -4075,7 +4082,7 @@ jj 30.10, 17:07: „ostatni update przysporzył kłopoty małe — może zanim n
   (`performance.now`), więc biegnie też w pauzie (Księga, pauza) — do przeniesienia na czas gry przy okazji.
 - Liczby bez zmian: run_tests 9293, smoke 117, browser 126, break_check 2378 (#182 41/41; przekotwiczone #174 4/4).
 
-## 5-0fj. ZMIANY update182 (FINISH HER!: FATALITY I MERCY JAKO ZAPISY W KSIĘDZE KAPITANA — PAPIRUS I PIECZĘĆ; NOWA EKONOMIA WIEDZY)
+## 5-0fk. ZMIANY update182 (FINISH HER!: FATALITY I MERCY JAKO ZAPISY W KSIĘDZE KAPITANA — PAPIRUS I PIECZĘĆ; NOWA EKONOMIA WIEDZY)
 
 jj 30.10, 15:00 — odpowiedzi na 4 pytania z `claude/propozycja-2026-10-30-fatality.md`: „Papirus super pomysł, Pieczęć
 też super, pasuje wszystko”; FATALITY karma −2 i wrak, MERCY karma +2, ładunek i ludzie — „tak”; liczby wiedzy —
@@ -4155,7 +4162,7 @@ powtórzenia przy ręcznym puszczeniu (4 × 9293/0) — możliwy stary flake (po
 Czy +1 na skok nie głodzi kapitana bez komb (rozkazy 1 / BOARD 5 / specjalne 5–12); czy 15% to nie za wąsko na
 przepisy z 2–3 działami (statek wroga może paść, zanim się uda); czy głos przeglądarki da się słuchać.
 
-## 5-0fk. ZMIANY update181 (BROŃ HELIUM NA START: NÓŻ, PISTOLET, KARABIN)
+## 5-0fl. ZMIANY update181 (BROŃ HELIUM NA START: NÓŻ, PISTOLET, KARABIN)
 
 jj 30.10, 14:25: „dodaj na start gry po 1 przedmiocie dla załogantów w odmianie helium”.
 - `Base.giveHeliumGift()` — raz na zapis (`base.heliumGift`): Helium nóż, pistolet i karabin na półkę magazynu.
@@ -4166,7 +4173,7 @@ jj 30.10, 14:25: „dodaj na start gry po 1 przedmiocie dla załogantów w odmia
   4+4 przepisy, nowa ekonomia wiedzy, głos): `claude/propozycja-2026-10-30-fatality.md` — czeka na 4 odpowiedzi jj.
 - Testy: sekcja 368. Liczby: run_tests 9179, smoke 116, browser 126, break_check 2339 (#181 4/4).
 
-## 5-0ez. ZMIANY update180 (PODSUMOWANIE RAJDU; NOWE KOMBA: CHOKE, BURN, TAP; RZADKOŚĆ WIDAĆ W RĘKU)
+## 5-0fa. ZMIANY update180 (PODSUMOWANIE RAJDU; NOWE KOMBA: CHOKE, BURN, TAP; RZADKOŚĆ WIDAĆ W RĘKU)
 
 jj 30.10, 13:10: „na końcu rajdu okno podsumowania — jakie kombo, jakie misje wykonane, poległych, uratowanych, ile
 expa”; „dodaj podwójne i potrójne uduszenie załogantów, również spalenie przez ogień 2 i 3, zabicie 3 abordażystów
@@ -4200,7 +4207,7 @@ kolejność), 2 na korporację (8), nagrody, MERCY w tym samym oknie, kodeks; ~2
 ### TESTY
 Sekcja 367. Liczby: run_tests 9172, smoke 116, browser 126, break_check 2335 (#180 15/15).
 
-## 5-0fn. ZMIANY update179 (AQUARIUS I PHOENIX JAK NARYSOWAŁ JE GPT: HORUS, THOTH, RA, NEPHTHYS; SOBEK, ANUBIS, OSIRIS)
+## 5-0fo. ZMIANY update179 (AQUARIUS I PHOENIX JAK NARYSOWAŁ JE GPT: HORUS, THOTH, RA, NEPHTHYS; SOBEK, ANUBIS, OSIRIS)
 
 jj 30.10, 01:48: paczki `AQUARIUS_Approved_Ships.zip` i `PHOENIX_Approved_Ships.zip` (prompty v4, szkielety 2,18 px/jedn.).
 Pliki: `<NAZWA>_open.png` / `_closed.png` (Aquarius), `<NAZWA>_open_modules.png` / `_closed_exterior.png` (Phoenix).
@@ -4217,7 +4224,7 @@ Pliki: `<NAZWA>_open.png` / `_closed.png` (Aquarius), `<NAZWA>_open_modules.png`
   własną paletę GPT (wyjęte z reguły). 362: „cztery stocznie”. 364: nieznana stocznia = cyjan.
   Liczby: run_tests 9140, smoke 116, browser 126, break_check 2320 (#179 2/2).
 
-## 5-0fo. ZMIANY update178 (PIĘĆ RZADKOŚCI BRONI ZAŁOGI: METAL, JADEITE, SILVER, GOLD, HELIUM; HEL ZAMRAŻA, RAZI PRĄDEM, CZASEM ZABIERA 100 HP; SZKIELETY DLA AQUARIUSA, PHOENIXA I STACJI)
+## 5-0fp. ZMIANY update178 (PIĘĆ RZADKOŚCI BRONI ZAŁOGI: METAL, JADEITE, SILVER, GOLD, HELIUM; HEL ZAMRAŻA, RAZI PRĄDEM, CZASEM ZABIERA 100 HP; SZKIELETY DLA AQUARIUSA, PHOENIXA I STACJI)
 
 jj 29.10, 23:34: „zróbmy 5 rarity tak jak mamy — metal, jadeite, silver, gold, helium, oczywiście fioletowe; im lepsze
 tym mocniejsze; rozmiary zostają; w przyszłości podobny podział dla broni statku”. jj 30.10, 00:05: „helium ten sam dmg
@@ -4267,7 +4274,7 @@ break_check 2318 (#178 17/17; kotwice #175–#178 75/75).
 po tej paczce, 0 na 32 na czystym 177. Przyczyny nie znalazłem (277 nie daje nikomu broni) — może to rzadki
 flake, który był już wcześniej. Jeśli wróci: sprawdzić, czy to nie zmiana zużycia `Math.random` (rollEnemyRarity).
 
-## 5-0fp. ZMIANY update177 (TERRA JAK NARYSOWAŁ JĄ GPT: BASTET, HAPI, MAAT, KHNUM, MONTU; ZNACZNIKI MAGENTA, ŚCIŚNIĘTA RUFA I DZIÓB, BURSZTYNOWE PŁOMIENIE; STATEK W STOCZNI I PORCIE BEZ SILNIKÓW I OSŁONY; 4 PRZEDMIOTY OD jj)
+## 5-0fq. ZMIANY update177 (TERRA JAK NARYSOWAŁ JĄ GPT: BASTET, HAPI, MAAT, KHNUM, MONTU; ZNACZNIKI MAGENTA, ŚCIŚNIĘTA RUFA I DZIÓB, BURSZTYNOWE PŁOMIENIE; STATEK W STOCZNI I PORCIE BEZ SILNIKÓW I OSŁONY; 4 PRZEDMIOTY OD jj)
 
 jj 29.10, 22:12: „ok lets go terra” — paczka `TERRA_Approved_Ships.zip` (10 PNG z GPT, prompty v3 na szkieletach
 `tools/gen_gpt_skeleton.py`) + 4 obrazy przedmiotów (karabin laserowy, pistolet plazmowy, nóż laserowy, kanister).
@@ -4313,7 +4320,7 @@ zacumowany bez płomieni i osłony, menu nie, 4 przedmioty, kanister pionowo, na
 305 (kolor dachu: Terra z GPT ma stalowe płyty w miedzianych ramach — sprawdzana w 364), 362 („tylko Pegasus i Terra”).
 Liczby: run_tests 9091, smoke 116, browser 126, break_check 2301 (#177 15/15; przestawiona kotwica #176 „a shaped hull's thrusters never burn” — złapana).
 
-## 5-0fq. ZMIANY update176 (PEGASUS DOKOŃCZONY: OPIS MODUŁU W WENTYLACJI, ZAŁATANE WCIĘCIE, RĘKAW PRZED STATKIEM, NÓŻKI, NOWE IKONY NA KARTACH, SILNIKI Z ANIMACJĄ, BROŃ NA GRZBIECIE)
+## 5-0fr. ZMIANY update176 (PEGASUS DOKOŃCZONY: OPIS MODUŁU W WENTYLACJI, ZAŁATANE WCIĘCIE, RĘKAW PRZED STATKIEM, NÓŻKI, NOWE IKONY NA KARTACH, SILNIKI Z ANIMACJĄ, BROŃ NA GRZBIECIE)
 
 jj (29.10, 18:30, zrzut hangaru z Isis): czerwone strzałki — info z karty (ikona, nazwa, poziom) także w wentylacji pod
 modułami; różowe — brak kadłuba we wcięciu Isis, słabo wygląda; żółte — styk statku i rękawa (rękaw ma zasłaniać statek,
@@ -4362,7 +4369,7 @@ Liczby: run_tests 9062, smoke 116, browser 126, break_check 2286 / 0 złych kotw
 Wygląd płomieni (długość, kolor), łata we wcięciu Isis, wysokość nóżek, rękaw przed statkiem (dla wszystkich statków),
 etykiety w wentylacji, działo na grzbiecie.
 
-## 5-0fr. ZMIANY update175 (PEGASUS JAK NARYSOWAŁ GO GPT: ISIS, SET, HATHOR; KADŁUB Z KSZTAŁTEM, ODBITY WRÓG, WŁASNE MIEJSCE NA EKRANIE)
+## 5-0fs. ZMIANY update175 (PEGASUS JAK NARYSOWAŁ GO GPT: ISIS, SET, HATHOR; KADŁUB Z KSZTAŁTEM, ODBITY WRÓG, WŁASNE MIEJSCE NA EKRANIE)
 
 jj (29.10): „statki muszą wyglądać bardzo dobrze”, „super szczególnie styl Pegasusa”; decyzja: cały statek od GPT
 (nie kit z części), najpierw Pegasus do końca i do gry. Kierunek: `claude/kierunek-2026-10-29-wyglad-statkow.md`.
@@ -4421,7 +4428,7 @@ pikseli na szwach). Liczby: run_tests 9033, smoke 116, browser 126, break_check 
 - Działa na pokładzie: siedzą na górnym pokładzie w obrębie grzbietów GPT — do oceny.
 - Dalej: Terra / Aquarius / Phoenix tymi samymi promptami i narzędziami (po akceptacji Pegasusa).
 
-## 5-0fs. ZMIANY update174 (BROŃ ZAŁOGI: NÓŻ LASEROWY, PISTOLET PLAZMOWY, KARABIN; STRZAŁ PRZEZ OTWARTE DRZWI; PÓŁKA U RUSZNIKARZA, ARM ▸, BROŃ W KOSZARACH)
+## 5-0ft. ZMIANY update174 (BROŃ ZAŁOGI: NÓŻ LASEROWY, PISTOLET PLAZMOWY, KARABIN; STRZAŁ PRZEZ OTWARTE DRZWI; PÓŁKA U RUSZNIKARZA, ARM ▸, BROŃ W KOSZARACH)
 
 jj (25.10): slot broni dla każdego załoganta: nóż laserowy, pistolet plazmowy, karabin; stragan w porcie, zbrojownia w bazie;
 obrażenia rosną z COMBAT. Makiety mk_174_bron_walka / _rusznikarz / _koszary → jj (26.10): „wygląda ciekawie go”.
@@ -4481,7 +4488,7 @@ Propozycja: `claude/propozycja-2026-10-26-update174-bron-zalogi.md`. Pytania z p
 - Sekcja 331: fixture `st.stock.sidearms = []` (tam tylko działa). Przestawiona kotwica „#79 the pairing stops being mutual”.
 - break_check **+45 `#174`** (45/45 złapane; trzy pierwsze przecieki naprawione w testach i rewercie „half of them armed”). **2242 / 0 złych kotwic.** run_tests **8997**, smoke **116**, browser **126**.
 
-## 5-0ft. ZMIANY update173 (ZAŁOGA MÓWI; CRIT; MIAZGA: DOUBLE → OVERKILL → MASSACRE)
+## 5-0fu. ZMIANY update173 (ZAŁOGA MÓWI; CRIT; MIAZGA: DOUBLE → OVERKILL → MASSACRE)
 
 jj (25.10): krótkie dymki nad głową z radiowym blipem, rzadko, jeden naraz, ważniejsze pierwsze, wszystko do logu.
 jj (26.10): „walka musi być ciekawa… jak ktoś wejdzie z dobrą bronią i ma specjalizację plus bonusy, to robi miazgę —
@@ -4527,7 +4534,7 @@ Decyzje (jj: „ok, możesz działać”): CRIT jako mechanika (umiarkowana), pr
   nowa walka czyści; podpięcie w game.js; dymek mieści się w module i się zawija; rysowanie bez błędów.
 - break_check **+29 `#173`** (29/29 złapane). **2197 / 0 złych kotwic.** run_tests **8911**, smoke **116**, browser **126**.
 
-## 5-0fu. ZMIANY update172 (MUZYKA I EFEKTY: ZESPÓŁ W KODZIE, NAPIĘCIE, STINGERY, KAŻDA BROŃ SWÓJ GŁOS)
+## 5-0fv. ZMIANY update172 (MUZYKA I EFEKTY: ZESPÓŁ W KODZIE, NAPIĘCIE, STINGERY, KAŻDA BROŃ SWÓJ GŁOS)
 
 jj (25.10): muzyka „zrób co możesz, aby było dobrze” — synteza warstwowa, bez plików i licencji
 (`claude/propozycja-2026-10-25-muzyka-grunt-promien-mysliwce-bron.md`, pkt 3).
@@ -4593,7 +4600,7 @@ jj (25.10): muzyka „zrób co możesz, aby było dobrze” — synteza warstwow
 - break_check **+31 `#172`** (31/31 złapane). **2168 / 0 złych kotwic.** run_tests **8850**, smoke **116**, browser **126**.
 - Odsłuch offline (headless Chromium, OfflineAudioContext): szczyt muzyki 0,19–0,42, broni do 0,81, brak NaN.
 
-## 5-0fv. ZMIANY update171a (HASŁO PRZED GRĄ)
+## 5-0fw. ZMIANY update171a (HASŁO PRZED GRĄ)
 
 jj (26.10): „żeby nie było, że każdy wchodzi do gry — trzeba tam hasło wprowadzić”; „zróbmy 1 hasło na razie”, a
 właściwe zamknięcie (repo prywatne + Cloudflare Pages + Access) jako priorytet w HQ (`z-cloudflare-access`).
@@ -4618,7 +4625,7 @@ właściwe zamknięcie (repo prywatne + Cloudflare Pages + Access) jako prioryte
   automatyczna bez kurtyny; zablokowany localStorage.
 - break_check **+10 `#171a`** (10/10 złapane). **2137 / 0 złych kotwic.** run_tests **8793**, smoke **116**, browser **126**.
 
-## 5-0fw. ZMIANY update171 (PROMIEŃ ŚCIĄGAJĄCY: CŁO KSIĘŻYCOWE TRZYMA STATEK)
+## 5-0fx. ZMIANY update171 (PROMIEŃ ŚCIĄGAJĄCY: CŁO KSIĘŻYCOWE TRZYMA STATEK)
 
 jj (25.10, makieta mk_tractor — „mk tracktor chyba ok”; promień także do kupienia — w osobnej paczce): ciężki krążownik
 celny łapie nas w promień jak na Endorze; skok i ucieczka zablokowane; licznik do kontroli; wyrwać się = zniszczyć
@@ -4678,7 +4685,7 @@ TRACTOR; wygrana się nie opłaca (dużo kadłuba, pancerz).
   _terra}.png, art/manifest.json. (gen_room_art.js przemalował też pokoje stacji/więzienia z innymi bajtami — te
   zmiany cofnięte, nie wchodzą do paczki.)
 
-## 5-0fx. ZMIANY update170 (KSIĘŻYC POD KAŻDĄ WALKĄ; BUNKIER NISKO, WKOPANY; MODUŁY CZYSTE)
+## 5-0fy. ZMIANY update170 (KSIĘŻYC POD KAŻDĄ WALKĄ; BUNKIER NISKO, WKOPANY; MODUŁY CZYSTE)
 
 jj (25.10, makiety mk_ground_bunker / mk_ground_bunker2 — „dobry kierunek”): walka ma być NAD Księżycem; bunkier
 „niżej … żeby statek atakował z góry”, „bardziej zintegrowany” (wkopany, wał regolitu, leje, maszt); log zwija [L].
@@ -4719,7 +4726,7 @@ w środku był pył” — więc cały grunt jest ZA kadłubem, z przodu tylko n
 - break_check **+9 `#170`** (9/9 złapane), przestawiony „#118 the fight screen draws the hulls in place…” (złapany).
   **2112 / 0 złych kotwic.** run_tests **8666**, smoke **116**, browser **126**.
 
-## 5-0fy. ZMIANY update169 (NAPĘD, KTÓRY NIE RUSZA, MÓWI CO JEST NIE TAK I CO ZROBIĆ)
+## 5-0fz. ZMIANY update169 (NAPĘD, KTÓRY NIE RUSZA, MÓWI CO JEST NIE TAK I CO ZROBIĆ)
 
 jj (25.10): „zrób wszystko według uznania”. Autoplay (scratchpad/ap/autoplay.js — całe kontrakty przez prawdziwą grę,
 courier/patrol/mothership/smuggle, każdy stan, każda klatka rysowana): 20 kontraktów bez błędów; w jednym przebiegu
@@ -4739,7 +4746,7 @@ rację (naprawa ręką działa: 12 s), ale komunikat nie mówił, że trzeba kog
 - break_check **+4 `#169`** (4/4 złapane), przestawiony „#68 a dead cockpit no longer stops a jump” (złapany).
   **2103 / 0 złych kotwic.** run_tests **8645**, smoke **116**, browser **125**.
 
-## 5-0fz. ZMIANY update168 (PORT JAKO KADŁUB: CZTERY RODZAJE, CZTERY KSZTAŁTY, STRAGANY TO POKOJE)
+## 5-0ga. ZMIANY update168 (PORT JAKO KADŁUB: CZTERY RODZAJE, CZTERY KSZTAŁTY, STRAGANY TO POKOJE)
 
 jj (24–25.10, makieta mk_station): 1. własne grafiki pokojów — tak; 2. „inne kształty, więcej/mniej modułów, może być
 więcej dział”; 3. Ziemia — „jak uważasz”.
@@ -4769,7 +4776,7 @@ więcej dział”; 3. Ziemia — „jak uważasz”.
   wpis DockArt). Sprawdzone też wszystkie wpisy portview.js i dockart.js: **43/44 w pierwszym przebiegu**; przeciek „#168 the bar's patrons in helmets” zamknięty asercją (każdy gość baru bez hełmu) i sprawdzony ręcznie. **2099 / 0 złych kotwic.**
   run_tests **8638**, smoke **116**, browser **125**.
 
-## 5-0ga. ZMIANY update167 (MAPA SEKTORA JAKO MAPA KSIĘŻYCA: WIĘKSZA, TEREN Z KRATERAMI, SPOKOJNE ZNACZNIKI)
+## 5-0gb. ZMIANY update167 (MAPA SEKTORA JAKO MAPA KSIĘŻYCA: WIĘKSZA, TEREN Z KRATERAMI, SPOKOJNE ZNACZNIKI)
 
 jj (24.10, makiety mk_moon i mk_moon2): „coś à la mapa księżyca, kratery”; „natłok ikonek … większa mapa albo fajniej
 poukładać”; „szarość się gryzie z mocno kolorowymi ikonami”; tak dla śladów miejsc na terenie (mgławica, asteroidy)
@@ -4806,7 +4813,7 @@ i dla koloru terenu zależnego od sektora; v2: „fajnie, spoko, podoba mi się�
 - break_check **+9 `#167`**, przestawione #region, #ore, #132, #138, #160 — **14/14 złapane, 2094 / 0 złych kotwic.**
   run_tests **8623**, smoke **115**, browser **122**.
 
-## 5-0gb. ZMIANY update166 (SEKRET NACZELNIKA: UKRYTY WĘZEŁ, KTÓREGO ŻADNA SONDA NIE POKAŻE)
+## 5-0gc. ZMIANY update166 (SEKRET NACZELNIKA: UKRYTY WĘZEŁ, KTÓREGO ŻADNA SONDA NIE POKAŻE)
 
 jj (24.10, makieta mk_warden): „naczelnik da info, gdzie jest ukryty sektor, a sonda tego nie daje … mechanika ok”.
 Przy okazji (do zrobienia osobno): „mapa sektora jest do ulepszenia, teraz słabo wygląda — coś à la mapa księżyca,
@@ -4839,7 +4846,7 @@ kratery itd.”; „po angielsku wszystko, języki dołączymy później”.
   — 16/17 w pierwszym przebiegu; przeciek „the quiet berth turns you away” zamknięty asercją (port, który
   odmawia każdemu, a berth nie) i sprawdzony ręcznie. **2085 / 0 złych kotwic.** run_tests **8608**, smoke **114**, browser **118**.
 
-## 5-0gc. ZMIANY update165 (BALANS ZLECEŃ: WIĘŹNIOWIE TYLKO PRZY SLABACH, TAŃSZY NACZELNIK, LEPIEJ PŁATNY PASAŻER)
+## 5-0gd. ZMIANY update165 (BALANS ZLECEŃ: WIĘŹNIOWIE TYLKO PRZY SLABACH, TAŃSZY NACZELNIK, LEPIEJ PŁATNY PASAŻER)
 
 jj (24.10, na tabeli `claude/propozycja-2026-10-24-balans-zlecen.md`): „dodaj A”, naczelnik „mniej ok” (on wie, czego
 sonda nie pokaże), pasażer „zwiększ wynagrodzenie … dokładanie C też”.
@@ -4852,7 +4859,7 @@ sonda nie pokaże), pasażer „zwiększ wynagrodzenie … dokładanie C też”
   (marker „rewritten for update165”). break_check **+3 `#165`**, przestawione #163 ×2: **5/5 złapane, 2073 / 0 złych kotwic.**
   run_tests **8590**, smoke **113**, browser **118**.
 
-## 5-0gd. ZMIANY update164 (PASAŻER W KREMIE ZE ZNACZKIEM; KOMUNIKATY W NAGŁÓWKU, PO JEDNYM)
+## 5-0ge. ZMIANY update164 (PASAŻER W KREMIE ZE ZNACZKIEM; KOMUNIKATY W NAGŁÓWKU, PO JEDNYM)
 
 jj (23.10, makieta mk_vip): „kremowy z hełmem i znaczkiem, reszta git”.
 
@@ -4873,7 +4880,7 @@ jj (23.10, makieta mk_vip): „kremowy z hełmem i znaczkiem, reszta git”.
   (marker „rewritten for update164”). Smoke: krok update164 (113).
 - break_check: **+8 `#164`**: **8/8 złapane.** **2070 / 0 złych kotwic.** run_tests **8585**, smoke **113**, browser **118**.
 
-## 5-0ge. ZMIANY update163 (WIĘZIENIE: WĘZEŁ, KADŁUB Z MODUŁÓW, TRANSPORT WIĘŹNIÓW, PRZESŁUCHANIE, NACZELNIK; DROGA DO CELU ZLECENIA NA MAPIE)
+## 5-0gf. ZMIANY update163 (WIĘZIENIE: WĘZEŁ, KADŁUB Z MODUŁÓW, TRANSPORT WIĘŹNIÓW, PRZESŁUCHANIE, NACZELNIK; DROGA DO CELU ZLECENIA NA MAPIE)
 
 jj (22–23.10, sześć makiet, ostatnia: „zajebiste gg lecimy”): węzeł WIĘZIENIE — INTAKE / INTERROGATION / THE WARDEN;
 „więzienie na podstawie modułów statków, ta sama wielkość, plus winda … tlen, broń, security, generator grawitacji,
@@ -4941,7 +4948,7 @@ odsłoniętą drogę do tego więzienia lub stacji, jeżeli znajduje się w dany
 - break_check: **+31 `#163`**, przestawione #119, #161 ×2, #162 ×2 — nowe i przestawione: **35/36 złapane w pierwszym przebiegu**; przeciek „#163 a convict forgets his job” (pole `jobId` w `takePrisoner` sprawdzane tylko pośrednio) zamknięty asercją „walked back into his slab, he is still the court's man” i potwierdzony ręcznie. **2062 / 0 złych kotwic.** run_tests **8573**, smoke **112**,
   browser **118**.
 
-## 5-0gf. ZMIANY update162 (PASAŻER: NA MOSTKU, BIERNY, Z HP I GŁODEM; DOWIEŹĆ ŻYWEGO)
+## 5-0gg. ZMIANY update162 (PASAŻER: NA MOSTKU, BIERNY, Z HP I GŁODEM; DOWIEŹĆ ŻYWEGO)
 
 jj (20.10): „transport pasażera — dodatkowy członek załogi, jakiś kapitan albo ktoś ważny: siedzi na mostku (w module),
 bierna postać, ale ma HP, głód itd. — trzeba go dowieźć żywego”; (22.10): „pasażer je normalnie” (jak załoga).
@@ -4982,7 +4989,7 @@ bierna postać, ale ma HP, głód itd. — trzeba go dowieźć żywego”; (22.1
   Harness: `_boardPassenger`, `_watchPassengers`, `_deliverJobs`, `_settleJobs`, `_menuActsFor`. Smoke: krok update162.
 - break_check: **+18 `#162`**, przestawione #72, #78, #161 ×2; nowe i przestawione: **22/22 złapane** (jeden przeciek — karta pasażera ze skrzynią — zamknięty asercją „no crate for a man”). **2031 / 0 złych kotwic.** run_tests **8521**, smoke **111**, browser **113**.
 
-## 5-0gg. ZMIANY update161 (DISPATCH: ZLECENIA ZAMIAST CELÓW, ZAPLOMBOWANY ŁADUNEK, GRZYWNA; OBJ USUNIĘTE)
+## 5-0gh. ZMIANY update161 (DISPATCH: ZLECENIA ZAMIAST CELÓW, ZAPLOMBOWANY ŁADUNEK, GRZYWNA; OBJ USUNIĘTE)
 
 jj (20.10): „okno celów — powinniśmy je brać jak misje do wyboru … trzeba pobrać”; (22.10): nie na ekranie wyboru
 celu („grafika i okno duże naszego układu jest ważne”) — nowy budynek; 3 rodzaje (ładunek, pasażer, więźniowie);
@@ -5041,7 +5048,7 @@ więźniowie + WIĘZIENIE. Makieta DISPATCH w miejscu zamkniętego warsztatu →
   przestawione #66 (etykieta węzła), #149 (komentarz przy klawiszach), #154 (DISPATCH obok SUPPLY); nowe i przestawione: **21/21 złapane**.
   **2013 / 0 złych kotwic.** run_tests **8495** (sekcja 244 miała ~60 asercji o celach), smoke **110**, browser **113**.
 
-## 5-0gh. ZMIANY update160 (WANTED: BIURO SZERYFA, POŚCIGI NA GŁOWĘ, IKONA POŚCIGU NA MAPIE I W WALCE)
+## 5-0gi. ZMIANY update160 (WANTED: BIURO SZERYFA, POŚCIGI NA GŁOWĘ, IKONA POŚCIGU NA MAPIE I W WALCE)
 
 jj (22.10) o makiecie: „1. tak; 2. to jest potwierdzenie, że bierzesz kontrakt na niego — w grze, na mapie itd.
 powinna być ikonka, że go ścigasz, i jak najedziesz na ikonkę, to reszta info, poster i gdzie go widziano; można
@@ -5095,7 +5102,7 @@ wziąć 2 max kontrakty, można je też zrezygnować; 3. dekoracja, ewentualnie 
 - break_check: **+12 wpisów `#160`**, przestawione na nowy list / biuro: #64 ×4, #70, #141 ×3; nowe i przestawione: **20/20 złapane**. **2013 / 0 złych
   kotwic.** run_tests **8513**, smoke **109**, browser **113**.
 
-## 5-0gi. ZMIANY update159 (MAGAZYN: REGAŁ W STANDARDZIE ŁADOWNI, IKONY PRZY KUPOWANIU, WÓZEK WIDŁOWY)
+## 5-0gj. ZMIANY update159 (MAGAZYN: REGAŁ W STANDARDZIE ŁADOWNI, IKONY PRZY KUPOWANIU, WÓZEK WIDŁOWY)
 
 jj (22.10) o pierwszej makiecie (duże malowane pojemniki): „za duże — wielkość itemów musi być zachowana, tu byłyby
 większe niż w magazynie statku; musimy mieć standard; wszędzie ikony rzeczy, przy kupowaniu też — ludzie to
@@ -5135,7 +5142,7 @@ z podjeżdżaniem fajny pomysł” → druga makieta → „jest ok”.
   i „#141 the shop's rows on top of each other”. **2001 / 0 złych kotwic.** run_tests **8481**, smoke **108**,
   browser **113**.
 
-## 5-0gj. ZMIANY update158 (BRAMA: PIERŚCIEŃ ZE ZNAKAMI ZODIAKU I PLANET, KTÓRY BUDZI SIĘ Z CZĘŚCIAMI)
+## 5-0gk. ZMIANY update158 (BRAMA: PIERŚCIEŃ ZE ZNAKAMI ZODIAKU I PLANET, KTÓRY BUDZI SIĘ Z CZĘŚCIAMI)
 
 jj (21.10): „menu gate okno do ulepszenia — lepsza grafika, fajne efekty” → makieta → „dodaj ikony w ringu: znaki
 zodiaku i oryginalne znaki planet” → „tak”.
@@ -5159,7 +5166,7 @@ zodiaku i oryginalne znaki planet” → „tak”.
 - break_check: **+6 wpisów `#158`**, przestawiony „#moons the Gate stops listing them” (DESTINATIONS); nowe
   i przestawione: **7/7 złapane**. **1992 / 0 złych kotwic.** run_tests **8457**, smoke **107**, browser **113**.
 
-## 5-0gk. ZMIANY update157 (ZBROJOWNIA: KAŻDA BROŃ W SWOJEJ SKRZYNI)
+## 5-0gl. ZMIANY update157 (ZBROJOWNIA: KAŻDA BROŃ W SWOJEJ SKRZYNI)
 
 jj (21.10): „armory podobny schemat — skrzynie, a w skrzyniach broń” → makieta → „tak”.
 
@@ -5183,7 +5190,7 @@ jj (21.10): „armory podobny schemat — skrzynie, a w skrzyniach broń” → 
 - break_check: **+11 wpisów `#157`**, przestawiony #112 (karta broni); nowe i przestawione: **12/12 złapane**.
   **1986 / 0 złych kotwic.** run_tests **8445**, smoke **106**, browser **113**.
 
-## 5-0fz. ZMIANY update156 (MESA: BIURO DOWÓDCÓW Z OKNEM NA KSIĘŻYC I KOJEC DLA KOTÓW)
+## 5-0ga. ZMIANY update156 (MESA: BIURO DOWÓDCÓW Z OKNEM NA KSIĘŻYC I KOJEC DLA KOTÓW)
 
 jj (21.10): „kapitan powinien być za biurkiem, nie stać na biurku; biurko bardziej futurystyczne, tak aby wyglądało
 na office na księżycu — duże okno z tyłu i ruch gwiazd, czasem spadnie kometa, mała przeleci mikro”; kojec: „coś
@@ -5215,7 +5222,7 @@ dla kota”. Makieta → „tak”.
   zastąpiona biurkiem, pilnuje „#156 nobody sits at the desks”); nowe i przestawione: **12/12 złapane**.
   **1975 / 0 złych kotwic.** run_tests **8431**, smoke **106**, browser **113**.
 
-## 5-0gn. ZMIANY update155 (KOSZARY: PIONOWE KAPSUŁY DO SPANIA, TWARZE BEZ HEŁMÓW)
+## 5-0go. ZMIANY update155 (KOSZARY: PIONOWE KAPSUŁY DO SPANIA, TWARZE BEZ HEŁMÓW)
 
 jj (21.10, o makietach): „łóżka modułowo, załoganci leżą w nich, ilość łóżek = ilość miejsc” → „twarze bez hełmów,
 dziwnie wygląda łóżko poziomo a twarz pionowo — łóżka pionowe, jak na stacjach orbitalnych … może to ma sens” →
@@ -5246,7 +5253,7 @@ makieta z kapsułami → „tak”; kolejność wdrażania: koszary → mesa →
   sen), #141 (wolne kapsuły); nowe i przestawione: **16/16 złapane** (malarz dostaje `bare`/`asleep` przez publiczną
   nazwę `CrewArt.portrait`, test to widzi). **1965 / 0 złych kotwic.** run_tests **8412**, smoke **105**, browser **113**.
 
-## 5-0go. ZMIANY update154 (HANGAR Z MAKIETY; ULEPSZENIA W BUDYNKACH, WORKSHOP ZAMKNIĘTY; BROŃ ZDEJMOWANA PODWÓJNYM KLIKIEM; UMIEJĘTNOŚCI NA KAŻDEJ KARCIE; 500 CC NA START)
+## 5-0gp. ZMIANY update154 (HANGAR Z MAKIETY; ULEPSZENIA W BUDYNKACH, WORKSHOP ZAMKNIĘTY; BROŃ ZDEJMOWANA PODWÓJNYM KLIKIEM; UMIEJĘTNOŚCI NA KAŻDEJ KARCIE; 500 CC NA START)
 
 jj (21.10, po update153): makieta hangaru „ciekawa” → odpowiedzi: 1 — „sprecyzuj” (zdecydowane: kadłub na sprzedaż
 oglądany w kołysce), 2 — skróty tak („aby gracz mógł łatwo się poruszać po bazie”), 3 — „coś w stylu potwierdzenia”.
@@ -5332,7 +5339,7 @@ Makieta hangaru (krok 2): `claude/propozycja-2026-10-21-hangar.md` — czeka na 
 - break_check: **+13 wpisów `#153`**, przestawiony `#148 the tube to her stern` (kotwica `hatch(ship, F)`); nowe i przestawione: **14/14 złapane**. **1935 / 0 złych kotwic.**
   run_tests **8334**, smoke **104**, browser **111**.
 
-## 5-0gp. ZMIANY update152 (KAŻDY BUDYNEK BAZY TO POMIESZCZENIE; BEZ PASKA ZAKŁADEK)
+## 5-0gq. ZMIANY update152 (KAŻDY BUDYNEK BAZY TO POMIESZCZENIE; BEZ PASKA ZAKŁADEK)
 
 jj (20.10): „trzeba teraz zrobić resztę okien w bazie na podobny wzór — klikamy w hangar, to idziemy do hangaru,
 i exit — do wszystkich” → prototyp (`claude/propozycja-2026-10-20-budynki-bazy.md`) → „dobra, zrób dziś jeszcze jeden update”.
@@ -5365,7 +5372,7 @@ To KROK 1 (wspólna rama). Krok 2 — nowa zawartość budynek po budynku (makie
   #launch, #113 (pasek miasta), #138 (gałąź briefingu), #149 ×2 (◀ TOWN w stopce, stopka na wzgórzu); **+9 wpisów `#152`**; nowe i przestawione: **17/17 złapane**.
   **1922 / 0 złych kotwic.** run_tests **8298**, smoke **103**, browser **111**.
 
-## 5-0gq. ZMIANY update151 (THE PLANS: NOWE OKNO MODUŁÓW W DOKU)
+## 5-0gr. ZMIANY update151 (THE PLANS: NOWE OKNO MODUŁÓW W DOKU)
 
 jj (20.10): „okno upgrade modułów na stacji jest stare, przydałoby się coś fajnego, aby to dobrze wyglądało i łatwo
 czytelne” → makieta (`claude/propozycja-2026-10-20-stocznia-moduly.md`) → „tak”.
@@ -5404,7 +5411,7 @@ czytelne” → makieta (`claude/propozycja-2026-10-20-stocznia-moduly.md`) → 
 - `HANDOFF.md` w katalogu głównym wraca (w commicie update150 zniknął; gra go nie używa).
 
 
-## 5-0gr. ZMIANY update150 (Z LADY DA SIĘ WYJŚĆ, DO PORTU DA SIĘ WRÓCIĆ, TEŻ PO F5)
+## 5-0gs. ZMIANY update150 (Z LADY DA SIĘ WYJŚĆ, DO PORTU DA SIĘ WRÓCIĆ, TEŻ PO F5)
 
 jj (20.10, po update149): „wchodzę w jakiś handel i nie mogę wyjść, daję F5, do portu wrócić nie mogę; przydałoby się,
 żeby do portu można było wejść, jeżeli dalej jesteśmy w tym samym miejscu w sektorze”.
@@ -5440,7 +5447,7 @@ jj (20.10, po update149): „wchodzę w jakiś handel i nie mogę wyjść, daję
 - break_check: **+16 wpisów `#150`, wszystkie 16 złapane**, **1899 / 0 złych kotwic.**
 
 
-## 5-0gs. ZMIANY update149 (BAZA JAKO MIASTO (HoMM) I THE HILL NA SKARPIE)
+## 5-0gt. ZMIANY update149 (BAZA JAKO MIASTO (HoMM) I THE HILL NA SKARPIE)
 
 jj (20.10): „Base powinno wyglądać coś na wzór zamku w Heroes”, „cmentarz na skarpie”; po makietach v1–v3: „Ziemia mniejsza
 i zniszczona, pokryta chmurą”, „na cmentarzu stary system nagrobków + latarnia”, „małe animacje jak najedziemy na budynek”
@@ -5493,7 +5500,7 @@ i zniszczona, pokryta chmurą”, „na cmentarzu stary system nagrobków + lata
 - „Okno celów / lista księżyców”.
 
 
-## 5-0gt. ZMIANY update148 (STATEK ZACUMOWANY W DOKU NA KSIĘŻYCU: TŁO HANGARU I LOADOUTU)
+## 5-0gu. ZMIANY update148 (STATEK ZACUMOWANY W DOKU NA KSIĘŻYCU: TŁO HANGARU I LOADOUTU)
 
 jj (20.10): „fajnie by było jak mamy menu SHIP i LOADOUT miało grafikę w tle tak, jakby statek był zadokowany do stacji
 na księżycu”.
@@ -5524,7 +5531,7 @@ na księżycu”.
 - Baza jako miasto (HoMM) — makieta do akceptacji; MEMORIAL jako cmentarz na skarpie (obrazek jj).
 
 
-## 5-0gu. ZMIANY update147 (CLINIC I DRYDOCK JAKO POMIESZCZENIA: KAŻDY STRAGAN MA SWOJE MIEJSCE)
+## 5-0gv. ZMIANY update147 (CLINIC I DRYDOCK JAKO POMIESZCZENIA: KAŻDY STRAGAN MA SWOJE MIEJSCE)
 
 Ostatnie dwa stragany przestają otwierać stary panel. Port jest teraz cały: promenada, trzy lady (QUARTERMASTER, BROKER,
 GUNSMITH) i trzy pomieszczenia (THE CRATER, CLINIC, DRYDOCK). Stary panel zostaje tylko dla mocowań (MOUNTS ▶ u GUNSMITHa),
@@ -5565,7 +5572,7 @@ planu modułów (MODULES ▶ w DRYDOCKu) i czarnego rynku.
 - Tło SHIP/LOADOUT (statek przy stacji na księżycu — malarz okna z `portview.js`), baza jako miasto (makieta), MEMORIAL na skarpie.
 
 
-## 5-0gv. ZMIANY update146 (THE CRATER: BAR, CHĘTNI PRZY STOLIKACH, SIGN ON; JEDNA ZASADA WOLNEJ KOI)
+## 5-0gw. ZMIANY update146 (THE CRATER: BAR, CHĘTNI PRZY STOLIKACH, SIGN ON; JEDNA ZASADA WOLNEJ KOI)
 
 Czwarty stragan jako własne miejsce. THE CRATER nie otwiera już listy „HIRING HALL” — to bar.
 
@@ -5597,7 +5604,7 @@ Czwarty stragan jako własne miejsce. THE CRATER nie otwiera już listy „HIRIN
 - Tło SHIP/LOADOUT, baza jako miasto.
 
 
-## 5-0gw. ZMIANY update145 (GUNSMITH: DZIAŁA NA REGALE, Z REGAŁU DO ŁADOWNI, UNBOX & FIT NA MOCOWANIE)
+## 5-0gx. ZMIANY update145 (GUNSMITH: DZIAŁA NA REGALE, Z REGAŁU DO ŁADOWNI, UNBOX & FIT NA MOCOWANIE)
 
 Trzecia lada w porcie. GUNSMITH nie otwiera już listy broni — jego regał to skrzynie z działami.
 
@@ -5630,7 +5637,7 @@ Trzecia lada w porcie. GUNSMITH nie otwiera już listy broni — jego regał to 
 - Tło SHIP/LOADOUT, baza jako miasto.
 
 
-## 5-0gx. ZMIANY update144 (PRZY LADZIE: SPRZEDAWCA I RACHUNEK; BROKER TEŻ JEST LADĄ)
+## 5-0gy. ZMIANY update144 (PRZY LADZIE: SPRZEDAWCA I RACHUNEK; BROKER TEŻ JEST LADĄ)
 
 Ciąg dalszy stacji (makieta `mk_stall.png`, zaakceptowana). Lada kwatermistrza dostaje to, co było na makiecie, a BROKER
 przestaje być listą — też jest ladą z przeciąganiem.
@@ -5670,7 +5677,7 @@ przestaje być listą — też jest ladą z przeciąganiem.
 - Tło SHIP/LOADOUT (malarz okna z `portview.js`), baza jako miasto — makieta.
 
 
-## 5-0gy. ZMIANY update143 (PORT JAKO PROMENADA: SZEŚĆ STRAGANÓW, LADA KWATERMISTRZA Z PRZECIĄGANIEM)
+## 5-0gz. ZMIANY update143 (PORT JAKO PROMENADA: SZEŚĆ STRAGANÓW, LADA KWATERMISTRZA Z PRZECIĄGANIEM)
 
 jj (20.10): „zajmijmy się stacją, tam dużo do poprawki, teraz jest słabo … fajne może coś na wzór jak jest w Arc Raiders
 menu sklep i stragany typu bar”. Makiety `mk_port.png` / `mk_stall.png` — „reszta chyba ok”. Pierwsze przejście: promenada
@@ -5735,7 +5742,7 @@ i lada QUARTERMASTER; pozostałe stragany otwierają dotychczasowy panel stacji,
   chętnych, DRYDOCK z planem statku), potem tło SHIP/LOADOUT, baza jako miasto.
 
 
-## 5-0gz. ZMIANY update142 (OSŁONA WZDŁUŻ KADŁUBA: JEDEN RZĄD NA WARSTWĘ, NAD DZIAŁAMI)
+## 5-0ha. ZMIANY update142 (OSŁONA WZDŁUŻ KADŁUBA: JEDEN RZĄD NA WARSTWĘ, NAD DZIAŁAMI)
 
 jj (20.10): „osłona statku teraz jest jajowata, da się zrobić, aby obejmowała bryłę statku”; po makiecie (`mk_shield.png`,
 warianty A/B) wybrał **A — wzdłuż kadłuba**: „1 warstwa to 1 lev, aby nie była za gruba, weź pod uwagę broń na
@@ -5782,7 +5789,7 @@ statku, która jest na górze, aby osłona nie zasłaniała broni”.
 - Potem tło SHIP/LOADOUT (statek przy stacji na księżycu), baza jako „miasto” (HoMM), MEMORIAL na skarpie.
 
 
-## 5-0ha. ZMIANY update141 (BAZA, PIERWSZE PRZEJŚCIE: SKLEP BEZ NAKŁADEK, CAŁE NAZWY UMIEJĘTNOŚCI, PLAKATY Z TWARZAMI, CO DAJE ULEPSZENIE, WOLNE KOJE)
+## 5-0hb. ZMIANY update141 (BAZA, PIERWSZE PRZEJŚCIE: SKLEP BEZ NAKŁADEK, CAŁE NAZWY UMIEJĘTNOŚCI, PLAKATY Z TWARZAMI, CO DAJE ULEPSZENIE, WOLNE KOJE)
 
 Punkt 4 planu z 13.10 (ekran bazy). Najpierw przejrzane wszystkie zakładki na zrzutach; poprawione błędy i puste miejsca.
 Większa przebudowa wyglądu bazy — dopiero po akceptacji makiety przez jj.
@@ -5821,7 +5828,7 @@ Większa przebudowa wyglądu bazy — dopiero po akceptacji makiety przez jj.
   plakat. run_tests **7958**, smoke 99, browser 106.
 - break_check: +10 wpisów `#141` (10/10); przepięte `#64` ×2 i `#70` (plakaty). **1776 / 0 złych kotwic.**
 
-## 5-0hb. ZMIANY update140 (OBRAZEK TEGO, CO SIĘ STAŁO: NAGRODY I SKUTKI W OKNIE ZDARZENIA)
+## 5-0hc. ZMIANY update140 (OBRAZEK TEGO, CO SIĘ STAŁO: NAGRODY I SKUTKI W OKNIE ZDARZENIA)
 
 jj (20.10): „te img animacje nagród tam dalej brakuje, jest puste”. Okno „co się stało” (update106) miało ramkę
 160 × 160 z napisem „— image —”.
@@ -5848,7 +5855,7 @@ jj (20.10): „te img animacje nagród tam dalej brakuje, jest puste”. Okno �
   „— image —”. Harness: `T.eventResult`. run_tests **7934**, smoke 99, browser 106.
 - break_check: +9 wpisów `#140` (9/9); `#106 no window for what an event did` przepięty. **1766 / 0 złych kotwic.**
 
-## 5-0hc. ZMIANY update139 (KARTA WĘZŁA NA MAPIE: ŻYWY OBRAZEK, CO PRZYNIESIE SKOK, ILE KOSZTUJE)
+## 5-0hd. ZMIANY update139 (KARTA WĘZŁA NA MAPIE: ŻYWY OBRAZEK, CO PRZYNIESIE SKOK, ILE KOSZTUJE)
 
 Punkt 3 planu z 13.10, druga połowa: „mini animacje / obrazki w panelu info węzła (dziś pusty placeholder)”.
 Placeholder to była ramka 120 × 48 z nazwą i „Click to travel”.
@@ -5880,7 +5887,7 @@ Placeholder to była ramka 120 × 48 z nazwą i „Click to travel”.
 - Sekcja **325**. run_tests **7907**, smoke 99, browser 106.
 - break_check: +11 wpisów `#139` (11/11). **1757 / 0 złych kotwic.**
 
-## 5-0hd. ZMIANY update138 (LISTA jj Z 19.10: CISZA PRZED STARTEM, WŁAZ, ZNAKI KORPORACJI, ŁADOWANIE W DZIALE, SKOK TO SKOK, PANEL DOWÓDCY NAD ZAŁOGĄ)
+## 5-0he. ZMIANY update138 (LISTA jj Z 19.10: CISZA PRZED STARTEM, WŁAZ, ZNAKI KORPORACJI, ŁADOWANIE W DZIALE, SKOK TO SKOK, PANEL DOWÓDCY NAD ZAŁOGĄ)
 
 ### 1. Dźwięki przed startem (jj: „powtarzają się jakby się zacinały… strasznie wyje ta osłona… jak dokładam 4 załoganta”)
 - Przyczyna zmierzona w przeglądarce: na ekranie LOADOUT podgląd statku budował się **dwa razy na klatkę**
@@ -5947,7 +5954,7 @@ jak nie ma tabletu lub specjalności, to nie ma powodu, aby była pusta przestrz
   `#133 two houses share one sign`; usunięte `#98 the objective line stays under the bar` i dwa `#137` od
   przełącznika. **1746 / 0 złych kotwic.**
 
-## 5-0he. ZMIANY update137 (REGOLIT: SZARY KSIĘŻYC I CZTERY KOLORY STANU, PRZEŁĄCZNIK W OPCJACH)
+## 5-0hf. ZMIANY update137 (REGOLIT: SZARY KSIĘŻYC I CZTERY KOLORY STANU, PRZEŁĄCZNIK W OPCJACH)
 
 jj (15.10, późno): „z tymi kolorami to dobry pomysł”. Brief §2.3 jako PRÓBA na całej grze naraz, za przełącznikiem —
 CLASSIC (domyślnie, gra jak była) / REGOLITH.
@@ -5985,7 +5992,7 @@ CLASSIC (domyślnie, gra jak była) / REGOLITH.
 - break_check: +11 wpisów `#137` (11/11; dwa `browser: true`); `#122 BACK and MUTE left on the film row` przepięty na
   nowe położenie BACK. **1730 / 0 złych kotwic.**
 
-## 5-0hf. ZMIANY update136 (OKNO ZDARZENIA: TWARZE, KTÓRE MÓWIĄ, TEKST, KTÓRY SIĘ PISZE)
+## 5-0hg. ZMIANY update136 (OKNO ZDARZENIA: TWARZE, KTÓRE MÓWIĄ, TEKST, KTÓRY SIĘ PISZE)
 
 jj (15.10): „zrób je fajnie, tak że dana osoba niby rusza ustami a tekst się pisze tak jakby gadała, nie od razu cały
 tekst; podrasuj to okno”. Punkt 3 planu („okna zdarzeń z twarzami”). Panel info węzła — jeszcze nie.
@@ -6033,7 +6040,7 @@ tekst; podrasuj to okno”. Punkt 3 planu („okna zdarzeń z twarzami”). Pane
   Dziś gra ma kilkanaście kolorów (niebieskie ramki, fiolet mgławicy, złoto stacji, pomarańcz wroga). Okno zdarzenia
   z 136 jest jeszcze w obecnej palecie. Czeka na decyzję jj, który ekran przemalować na próbę.
 
-## 5-0hg. ZMIANY update135 (PANEL SYSTEMÓW WROGA; ZDRADA PIRATA DAJE KARMĘ)
+## 5-0hh. ZMIANY update135 (PANEL SYSTEMÓW WROGA; ZDRADA PIRATA DAJE KARMĘ)
 
 ### Panel wroga jak nasz (jj: „taki panel teraz trzeba też zrobić dla przeciwnika”)
 - Panel z update134 rozłożony na wspólne wiersze: `_sysHullRow`, `_sysStatsRow` (EVD / O₂ / SHD w blokach / grawitacja),
@@ -6058,7 +6065,7 @@ tekst; podrasuj to okno”. Punkt 3 planu („okna zdarzeń z twarzami”). Pane
   blasts”) — przegrywała, gdy każdy strzał trafił w osłonę; osłona też jest efektem walki. run_tests **7724**, smoke 98, browser 105. break_check: +8 wpisów `#135`; 8 wpisów `#134` przepiętych
   na wspólne wiersze; `#70 the parley loses a door` / `#70 treachery is free` przepięte na `conned`. 1704 / 0 złych kotwic.
 
-## 5-0hh. ZMIANY update134 (PANEL SYSTEMÓW JAK W STARFIELDZIE: KOLUMNY, REAKTOR POD SPODEM, HP / EVADE / O₂ / OSŁONY NA GÓRZE)
+## 5-0hi. ZMIANY update134 (PANEL SYSTEMÓW JAK W STARFIELDZIE: KOLUMNY, REAKTOR POD SPODEM, HP / EVADE / O₂ / OSŁONY NA GÓRZE)
 
 jj przysłał dwa zrzuty „SHIP SYSTEMS” ze Starfielda („czytelne i mało zajmuje miejsca”), potem: „a jakbyśmy do tego
 panelu dodali HP statku, evade i oxygen — dużo miejsca byśmy zaoszczędzili”. Nowy układ `'S'` jest domyślny
@@ -6088,7 +6095,7 @@ panelu dodali HP statku, evade i oxygen — dużo miejsca byśmy zaoszczędzili�
 ### Dalej
 - Panel wroga w tym samym stylu (mini-kolumny) — do decyzji jj po obejrzeniu.
 
-## 5-0hi. ZMIANY update133 (ODPOWIEDZI jj: HP PRZY KONSOLI, SUROWICA NA WIRUSA, ZNAKI KORPORACJI)
+## 5-0hj. ZMIANY update133 (ODPOWIEDZI jj: HP PRZY KONSOLI, SUROWICA NA WIRUSA, ZNAKI KORPORACJI)
 
 Odpowiedzi jj z 15.10 wieczorem na listę decyzji (`claude/plan-2026-10-15-co-zostalo.md`).
 
@@ -6117,7 +6124,7 @@ Odpowiedzi jj z 15.10 wieczorem na listę decyzji (`claude/plan-2026-10-15-co-zo
 ### Testy i break_check
 - Sekcja **319**. run_tests **7685**, smoke 98, browser 105. break_check: +12 wpisów `#133`, 1685 / 0 złych kotwic.
 
-## 5-0hj. ZMIANY update132 (DŁUŻSZY I SZERSZY SEKTOR: 9 × 5, OSIEM SKOKÓW, PIĘĆ TORÓW)
+## 5-0hk. ZMIANY update132 (DŁUŻSZY I SZERSZY SEKTOR: 9 × 5, OSIEM SKOKÓW, PIĘĆ TORÓW)
 
 Punkt 2 planu `claude/plan-2026-10-13-grafika-mapa-stacje.md`. Decyzje jj (15.10): skok dalej 1 He2, **żadnych
 dodatkowych stacji**, sektorów na kontrakt tyle samo.
@@ -6146,7 +6153,7 @@ dodatkowych stacji**, sektorów na kontrakt tyle samo.
   prostokącie, nazwa toru w komunikacie, nowy sektor w środkowym torze.
 - run_tests **7668**, smoke 98, browser 105. break_check: +8 wpisów `#132`, 1673 wpisów / 0 złych kotwic.
 
-## 5-0hk. ZMIANY update131 (PACZKA D: POŚCIG W MENU TO PRAWDZIWA WALKA, DACH ZDEJMUJE SIĘ POD KURSOREM)
+## 5-0hl. ZMIANY update131 (PACZKA D: POŚCIG W MENU TO PRAWDZIWA WALKA, DACH ZDEJMUJE SIĘ POD KURSOREM)
 
 Paczka D z `claude/zgloszenia-2026-10-14-po-update126.md` (punkt 22, jj: „menu-pościg: prawdziwa walka — nowe bronie
 i osłony; po najechaniu na statek widać wnętrze”).
@@ -6185,7 +6192,7 @@ i osłony; po najechaniu na statek widać wnętrze”).
   cache'u menu w `_newGame` skasowany: cache po rekordzie przebudowuje się sam po wyczyszczeniu zapisu (test 123
   „built again after a wipe” dalej przechodzi; dwa sposoby na to samo = dwa rejestry). 1665 wpisów / 0 złych kotwic.
 
-## 5-0gz. ZMIANY update130 (PACZKA C: PANELE WALKI — REAKTOR POZIOMO, PANEL WROGA, ŁADOWANIE OSŁON, PŁYTA SUROWCÓW)
+## 5-0ha. ZMIANY update130 (PACZKA C: PANELE WALKI — REAKTOR POZIOMO, PANEL WROGA, ŁADOWANIE OSŁON, PŁYTA SUROWCÓW)
 
 Paczka C z `claude/zgloszenia-2026-10-14-po-update126.md` (punkty 19–21). jj obejrzał zrzut trzech wariantów
 reaktora i odpisał „chyba ok, działaj” — wzięty **A (jego szkic)**. Zrzuty sprawdzane w Chromium.
@@ -6232,7 +6239,7 @@ reaktora i odpisał „chyba ok, działaj” — wzięty **A (jego szkic)**. Zrz
 ### Do decyzji jj
 - Wariant B lub kolumna to jedna linia (`_reactorLayout`). Nazwy modułów pod kursorem w B — niezrobione.
 
-## 5-0hn. ZMIANY update129 (DWA PRZECIEKI #68 Z BREAK_CHECK ZAŁATANE TESTAMI)
+## 5-0ho. ZMIANY update129 (DWA PRZECIEKI #68 Z BREAK_CHECK ZAŁATANE TESTAMI)
 
 Pełny break_check na update126 (zatrzymany przy 268/1595) zgłosił dwa wpisy #68, których testy nie łapały.
 Kod gry bez zmian — tylko `tests/run_tests.js` (7594 → 7598).
@@ -6252,7 +6259,7 @@ Kod gry bez zmian — tylko `tests/run_tests.js` (7594 → 7598).
 - `node tests/break_check.js "#68 the hangar"` i `"#68 the crew bonus"` na kopii: oba **caught**.
 - run_tests 7598 / 0 błędów.
 
-## 5-0ho. ZMIANY update128 (PACZKA B: GRAFIKA NA STATKU)
+## 5-0hp. ZMIANY update128 (PACZKA B: GRAFIKA NA STATKU)
 
 Paczka B z `claude/zgloszenia-2026-10-14-po-update126.md` (punkty 10–18), cała. Zrzuty sprawdzane w Chromium.
 
@@ -6392,7 +6399,7 @@ kotwic.**
 suicie ~50 s na rewers → **~15–20 h**; tabela „~35 min” wyżej jest nieaktualna. Do 20:30 (204/1595) przecieki:
 `#gate the tab is gone`, `#64 the WANTED tab is gone` — oba naprawione tutaj. Reszta → następna paczka.
 
-## 5-0hp. ZMIANY update126 (BROŃ I EFEKTY WALKI: DZIAŁA, POCISKI, TRAFIENIA)
+## 5-0hq. ZMIANY update126 (BROŃ I EFEKTY WALKI: DZIAŁA, POCISKI, TRAFIENIA)
 
 jj (13.10): „przydałyby się lepsze grafiki broni” + efekty walki; szkic (działa 3×, pociski, klatki trafień,
 makieta 1:1) zaakceptowany: „podoba mi się, go”. Plan dalej: `claude/plan-2026-10-13-grafika-mapa-stacje.md`.
@@ -6448,7 +6455,7 @@ run_tests **7516**, smoke **98**, browser **105**. break_check: **39 rewertów `
 `#125` załatane (rewert „the shots are dice” przepisany — „+1 okres” był no-op, teraz „−1” gubi strzały w locie);
 `#94` ARMOUR i `#121` onHull przepięte na nowe kotwice. 1595 wpisów, 0 złych kotwic.
 
-## 5-0hq. ZMIANY update125 (POŚCIG W MENU, NOWE NASZYWKI RANG)
+## 5-0hr. ZMIANY update125 (POŚCIG W MENU, NOWE NASZYWKI RANG)
 
 ### Pościg w menu — `game.js` `MENU_CHASE`, `_menuChaserKey`, `_menuFoeShip`, `_menuFlyby(t, ship, foe)`, `_menuShots`
 - jj: „powinien ścigać jakiś jeden duży mniejszego i powinni strzelać do siebie”, potem: „tej samej wielkości …
@@ -6475,7 +6482,7 @@ rozmiary). Harness: `_menuFoeShip`, `_menuShots`, `_menuChaseCfg`, `_menuChaserK
 run_tests **7465**, smoke **97**, browser **105**. break_check: **15 rewertów `#125`**; `#96` ×3 przepisane na nowe
 naszywki; `#123` ×3 przepięte (skala, czyszczenie przy wipe).
 
-## 5-0hr. ZMIANY update124 (ZAŁOGA: WIĘKSI, BUTLE NA PLECACH, TYŁEM PRZY KONSOLI, TWARZE)
+## 5-0hs. ZMIANY update124 (ZAŁOGA: WIĘKSI, BUTLE NA PLECACH, TYŁEM PRZY KONSOLI, TWARZE)
 jj (13.10, dwa szkice — `claude/propozycja-2026-10-13-zaloga-szkic.md`): „troszkę większe postacie”, „na plecach małe
 zbiorniki z powietrzem” (potem: „bardziej płasko, 2 butle, nie 4”), „różne twarze … kolor włosów, oczy, usta, nos”,
 okulary i kolory oczu, portret też w walce, i „przy konsoli obrócony plecami do nas, przodem kiedy je, leczy się”.
@@ -6521,7 +6528,7 @@ run_tests **7450**, smoke **96**, browser **105**. break_check: **32 rewerty `#1
 Uwagi jj po zobaczeniu w grze (rozmiar, pasek życia przy konsoli). Potem: twarz w oknie skoku/zdarzeń, wróg z własnymi
 twarzami w raportach.
 
-## 5-0hs. ZMIANY update123 (MENU GŁÓWNE: STATEK PRZELATUJE, LINIJKA STANU, NEW GAME)
+## 5-0ht. ZMIANY update123 (MENU GŁÓWNE: STATEK PRZELATUJE, LINIJKA STANU, NEW GAME)
 jj: „co do menu zrób to, co napisałeś”.
 
 ### Przelot — `game.js` `_menuShipFor`, `_menuHullKey`, `_menuFlyby`, `_drawMenuShip`, `MENU_LAYOUT`
@@ -6553,7 +6560,7 @@ run_tests **7401**, smoke **95**, browser **103**. break_check: **18 rewertów `
 ### Dalej
 Załoga: ilustracja do akceptacji (większe postacie, butle z powietrzem, twarze w karcie załoganta).
 
-## 5-0ht. ZMIANY update122 (PIPY REAKTORA NA RDZENIU, LAMPKA NAD DRZWIAMI, FILMY W OPCJACH)
+## 5-0hu. ZMIANY update122 (PIPY REAKTORA NA RDZENIU, LAMPKA NAD DRZWIAMI, FILMY W OPCJACH)
 jj wybrał z trzech propozycji: (1) poziom we wnętrzu, (2) przełącznik filmów, (3) załoga + menu.
 
 ### Pipy reaktora na rdzeniu — `Renderer.reactorPips(ship)`, `Ship#reactorCoreRects`, `Ship#_drawReactorCore`, `Ship.REACTOR_CORE`
@@ -6605,7 +6612,7 @@ update123: menu główne (statek przelatuje na tle księżyca, linijka stanu pod
 Potem załoga: najpierw ilustracja do akceptacji (większe postacie, butle z powietrzem na plecach, twarze w karcie
 załoganta: włosy, oczy, usta, nos).
 
-## 5-0hu. ZMIANY update121 (SILNIKI NA GÓRZE I POD SPODEM, DZIAŁA NA KADŁUBIE, WIĘCEJ MIEJSCA MIĘDZY STATKAMI)
+## 5-0hv. ZMIANY update121 (SILNIKI NA GÓRZE I POD SPODEM, DZIAŁA NA KADŁUBIE, WIĘCEJ MIEJSCA MIĘDZY STATKAMI)
 
 Druga połowa listy jj z 12.10 (szkic zatwierdzony: „chyba jest ok go”). Geometria kadłuba, painter, dachy, film skoku.
 
@@ -6642,7 +6649,7 @@ przepięte — razem **1467 wpisów, 0 złych kotwic**; puszczone `#121`, `#116`
 ### Dalej
 Do wyboru: poziom modułu widoczny w środku, przełącznik filmów skoku w OPCJACH, arkusz sprite'ów załogi, menu główne.
 
-## 5-0hv. ZMIANY update120 (WNĘTRZE W KOLORACH STATKU, WENTYLACJA POD POKŁADEM, GRODZIE, LAMPKI POWIETRZA, NAPRAWA W PIPIE)
+## 5-0hw. ZMIANY update120 (WNĘTRZE W KOLORACH STATKU, WENTYLACJA POD POKŁADEM, GRODZIE, LAMPKI POWIETRZA, NAPRAWA W PIPIE)
 
 Lista jj z 12.10 wieczór (zrzut z zaznaczeniami) + trzy rundy uwag do szkiców. Część WEWNĘTRZNA tutaj; silniki na
 górę/dół kadłuba i nowe działa przyczepione do kadłuba — następny update (zmiana geometrii kadłubów).
@@ -6731,7 +6738,7 @@ jest obserwowany co klatkę (`dropped`), nie tylko na końcu. Wszystkie trzy ła
 Silniki na górę i dół kadłuba (mniej miejsca w poziomie, więcej przestrzeni między statkami) i nowe działa
 przyczepione do kadłuba — geometria `hullArtGeometry`, painter, dachy, poświata, scenka skoku.
 
-## 5-0hw. ZMIANY update119 (WNĘTRZA MODUŁÓW: KONSOLA, KAPSUŁA, KOMORY)
+## 5-0hx. ZMIANY update119 (WNĘTRZA MODUŁÓW: KONSOLA, KAPSUŁA, KOMORY)
 
 Plan grafiki: kadłuby → **moduły** → załoga. Trzy wersje ilustracji z jj (12.10, `claude/propozycja-2026-10-12-moduly-wnetrza.md`):
 bez kolorowego paska między kanałem a modułem; **konsola na środku każdego modułu, w którym się pracuje, dokładnie
@@ -6768,7 +6775,7 @@ obrazkami modułów zapalonych i zgaszonych. Browser: 12/12 obrazków ładuje si
 Załoga (sprite-sheet klatek zamiast `Animation.crewByColor`), menu główne. Odłożone: poziom modułu widoczny we wnętrzu
 (więcej sprzętu na wyższym poziomie), opcja OPTIONS „filmy skoku”.
 
-## 5-0hx. ZMIANY update118 (KADŁUB ZAMKNIĘTY, SKOK NA FILMIE, PRZYLOT WROGA)
+## 5-0hy. ZMIANY update118 (KADŁUB ZAMKNIĘTY, SKOK NA FILMIE, PRZYLOT WROGA)
 
 Prośba jj z 12.10: „jak w FTL — w bazie i przy skoku między punktami mapy widać zamknięty kadłub;
 przekrój tylko w walce”. Zrobione według propozycji z ilustracją (`claude/propozycja-2026-10-12-…`).
@@ -6829,7 +6836,7 @@ bez rewertu — gra czyta PNG). Razem **1413 wpisów, 0 złych kotwic**.
 ### Dalej
 Moduły (kafle `room_*`), załoga, menu główne. Do rozważenia: opcja w OPTIONS „filmy skoku wł./wył.”.
 
-## 5-0hy. ZMIANY update117 (STOCZNIE KORPORACJI: KOLOR KADŁUBA I CECHY)
+## 5-0hz. ZMIANY update117 (STOCZNIE KORPORACJI: KOLOR KADŁUBA I CECHY)
 
 Prośba jj z 12.10: kadłub w kolorze korporacji, która go zbudowała, i cecha stoczni: Phoenix dobra broń,
 Terra większy reaktor, Pegasus osłony, Aquarius statki szpitalne z medbayem.
@@ -6876,7 +6883,7 @@ celowo bez rewertu — gra czyta PNG, nie painter; komentarz w pliku). Razem **1
 ### Dalej
 Kadłub zamknięty (dach) w bazie i scenka skoku na mapie oraz przylot wroga — propozycja z ilustracją z 12.10.
 
-## 5-0hz. ZMIANY update116 (KADŁUBY JAKO OBRAZKI PNG)
+## 5-0ia. ZMIANY update116 (KADŁUBY JAKO OBRAZKI PNG)
 
 Plan z 12.10: grafika zaczyna się od kadłubów (jj: „PNG jako sprite'y, później podmienimy”; PNG robi
 skrypt, kolejność: kadłuby → moduły → załoga).
@@ -6924,7 +6931,7 @@ wpisów, 0 złych kotwic**.
 Moduły (kafle `room_*` i obrazki modułów w pokojach), potem załoga (sprite-sheet klatek) — tym samym
 torem: generator w tools/, plik w art/, fallback z kodu. Potem oprawa menu głównego.
 
-## 5-0ia. ZMIANY update115 (PIĘĆ ZAKŁADEK BAZY ZAMIAST DZIEWIĘCIU)
+## 5-0ib. ZMIANY update115 (PIĘĆ ZAKŁADEK BAZY ZAMIAST DZIEWIĘCIU)
 
 Plan z 09.10 (jj: „za dużo zakładek, wszystko rozrzucone”; podział „na razie ok”).
 
@@ -6950,7 +6957,7 @@ zagród w kolumnie). Sekcje 193 (GATE) i 217 (WANTED) otwierają ARCHIVE; smoke 
 ### Dalej
 Grafika (PNG-sprite'y statków, modułów, załogi) i oprawa menu głównego.
 
-## 5-0ib. ZMIANY update114 (UKŁAD SŁONECZNY W REALNYM CZASIE, WSZYSTKIE PLANETY + PLUTON, FOBOS I DEIMOS)
+## 5-0ic. ZMIANY update114 (UKŁAD SŁONECZNY W REALNYM CZASIE, WSZYSTKIE PLANETY + PLUTON, FOBOS I DEIMOS)
 
 **jj 11.10:** „dodać resztę planet układu łącznie z Plutonem, dołożyć księżyc na Marsie, i żeby
 odzwierciedlało ułożenie planet i księżyców w realnym czasie”. Mars ma dwa księżyce — są oba.
@@ -6993,7 +7000,7 @@ kotwic**.
 ### Dalej
 Porządek zakładek bazy (9 → 5), potem grafika (PNG-sprite'y statków, modułów, załogi).
 
-## 5-0ic. ZMIANY update113 (LOADOUT JAK W DIABLO / ARC RAIDERS + WYBÓR KSIĘŻYCA I KONTRAKTU)
+## 5-0id. ZMIANY update113 (LOADOUT JAK W DIABLO / ARC RAIDERS + WYBÓR KSIĘŻYCA I KONTRAKTU)
 
 **jj 11.10** (makiety zaakceptowane): magazyn | statek | ładownia, wszystko przeciągane, broń widoczna i
 dodawana, załogant upuszczony na pokój = jego stanowisko („tak, dobry pomysł”); START CONTRACT → mapa
@@ -7059,7 +7066,7 @@ Razem **1345 wpisów, 0 złych kotwic**.
 Porządek zakładek bazy (z 9 do 5; CREW/MESS mogą zostać tylko do zarządzania, wybór lotu jest w
 LOADOUT), potem grafika (PNG-sprite'y statków, modułów, załogi).
 
-## 5-0id. ZMIANY update112 (JEDNA KARTA ZAŁOGANTA, JEDNA KARTA BRONI, JEDNA KRATKA CARGO)
+## 5-0ie. ZMIANY update112 (JEDNA KARTA ZAŁOGANTA, JEDNA KARTA BRONI, JEDNA KRATKA CARGO)
 
 **jj 11.10** (po makietach `propozycja-2026-10-11-loadout-karty-ksiezyce.md`, zaakceptowane):
 „info załogantów — na mapie, w bazie, w mesie, przy dowódcy — różne, mają być jednolite wszędzie; broń
@@ -7123,7 +7130,7 @@ Ekran z makiety: magazyn bazy (filtry) + stojak zbrojowni | mounty + statek 1:1 
 + koszary; przeciąganie skrzyń (siatki z LootScreen), broni na mounty, ludzi na pokład i na pokój
 (stanowisko startowe); START CONTRACT → (114) mapa Układu.
 
-## 5-0ie. ZMIANY update111 (ODPRAWA PRZED KONTRAKTEM W JEDNYM OKNIE; RAMKA WROGA USUNIĘTA)
+## 5-0if. ZMIANY update111 (ODPRAWA PRZED KONTRAKTEM W JEDNYM OKNIE; RAMKA WROGA USUNIĘTA)
 
 **jj 09.10:** „UI nie jest user friendly, wszystko rozrzucone — zanim polecimy na kontrakt, w jednym miejscu,
 w jednym oknie wybrać ładownię, czy zabiera kapitana, załogantów… na pewno zlikwidować ramkę przeciwnika
@@ -7174,7 +7181,7 @@ Zakładki bazy z 9 do 5: STATEK (hangar + zbrojownia), ZAŁOGA (koszary + mesa +
 BAZA (ulepszenia), ARCHIWUM (memoriał + wanted); GATE do ARCHIWUM/BAZA; wybór załogi/dowódcy z CREW/MESS
 można wtedy zostawić tylko w odprawie. Menu główne czytelniej.
 
-## 5-0if. ZMIANY update110 (1920×1080, CZĘŚĆ 2: OSTRY PIXEL-ART, WRÓG W OSOBNYM OKNIE — OKNO WYCOFANE W 111)
+## 5-0ig. ZMIANY update110 (1920×1080, CZĘŚĆ 2: OSTRY PIXEL-ART, WRÓG W OSOBNYM OKNIE — OKNO WYCOFANE W 111)
 
 **Decyzja jj 08.10 (po analizie):** pełny refaktor współrzędnych na 1920 nic by nie zmienił na ekranie
 (płótno od 109 ma prawdziwe piksele, więc grafika robiona pod 1920 i tak jest ostra), a oba statki
@@ -7206,7 +7213,7 @@ poprawiony na async); przecelowany `#94 no ARMOUR pill on the enemy panel`. Raze
 Wąskie kadłuby (330) stoją w lewej części okna — wyśrodkowanie wymagałoby przesunięcia statku wroga
 (punkt `Ship.ENEMY_STATION`); dalsze kroki 1920 (mapa/baza) — do ustalenia z jj, bo rachunek jest ten sam.
 
-## 5-0ig. ZMIANY update109 (1920×1080, CZĘŚĆ 1: FUNDAMENT)
+## 5-0ih. ZMIANY update109 (1920×1080, CZĘŚĆ 1: FUNDAMENT)
 
 Decyzja jj 07.10: pełne 1920×1080 od razu, w paczkach: **1 fundament** · 2 walka · 3 mapa + zdarzenia +
 stacja · 4 baza · 5 sprzątanie.
@@ -7235,7 +7242,7 @@ Zrzuty sprawdzone: 1920×1080 (ostro), 1500×1000 (pasy, klik trafia), DPR 2 (ba
 Ekran walki rysowany w 1920×1080 (DESIGN = LOGICAL dla stanu walki): HUD, pasek dowódcy, panele, statki,
 Księga — bez skali 1,5; mysz przez ten sam `toCanvas` (przestrzeń zależna od stanu ekranu).
 
-## 5-0ih. ZMIANY update108 (LISTA JJ Z GRANIA, CZĘŚĆ 5: PIERWSZY KONTRAKT ŁATWIEJSZY)
+## 5-0ii. ZMIANY update108 (LISTA JJ Z GRANIA, CZĘŚĆ 5: PIERWSZY KONTRAKT ŁATWIEJSZY)
 
 Lista jj z 08.10 (19 punktów, paczki 104–108) **jest zamknięta**. Następne: 1920×1080 (plan w
 `claude/START-NOWY-CZAT-po-update103.md`, 5 paczek).
@@ -7255,7 +7262,7 @@ Sekcja **295**. run_tests **6976**, smoke **91**, browser **90** (czysty checkou
 **5 rewertów `#108`**, dwa przebiegi 5/5 + 5/5; przecelowany `#68 a wanted man gets a one-bay hull` (`let`).
 Razem **1309 wpisów, 0 złych kotwic**.
 
-## 5-0ii. ZMIANY update107 (LISTA JJ Z GRANIA, CZĘŚĆ 4: LUDZIE I SKRZYNIE)
+## 5-0ij. ZMIANY update107 (LISTA JJ Z GRANIA, CZĘŚĆ 4: LUDZIE I SKRZYNIE)
 
 ### 1. Skafander leci, gdy skrzynia jest otwarta — `game.js` `_salvageBreathe`, `_salvageLootTick`, `_openCrate`
 Sprostowanie jj (08.10 13:31): nie samo otwarcie zużywa powietrze — chodzi o to, że okno łupu (STATE 'loot')
@@ -7291,7 +7298,7 @@ is not announced`, `#93b` ×2. Dwa przebiegi: 11/11 (pierwszy 9/12 — testy roz
 Czy 8 s butli (domyślna rasa) to nie za mało na przerzucanie; czy jeniec dochodzi do śluzy na dużych
 kadłubach wroga.
 
-## 5-0ij. ZMIANY update106 (LISTA JJ Z GRANIA, CZĘŚĆ 3: OKNA DECYZJI)
+## 5-0ik. ZMIANY update106 (LISTA JJ Z GRANIA, CZĘŚĆ 3: OKNA DECYZJI)
 
 ### 1. Broń od poddającego się, pełna ładownia — `game.js` `_resolveEventCore` (`weaponReward`)
 Było: „would not fit — they kept it” i broń przepadała. Teraz `_queueWeaponLocker` — po oknie „co się
@@ -7322,7 +7329,7 @@ Razem **1293 wpisy, 0 złych kotwic**.
 Czy okno po każdym zdarzeniu nie męczy (można dodać „nie pokazuj przy samym +CC”); układ listy koszar przy
 większej liczbie ludzi (2 kolumny, do ~28 osób).
 
-## 5-0ik. ZMIANY update105 (LISTA JJ Z GRANIA, CZĘŚĆ 2: WALKA I ABORDAŻ)
+## 5-0il. ZMIANY update105 (LISTA JJ Z GRANIA, CZĘŚĆ 2: WALKA I ABORDAŻ)
 
 ### 1. Otwarte drzwi nie są zamkiem — `crew.js` `_updateMovement`
 Intruz (ich abordażysta u nas i nasz u nich) przechodzi przez drzwi z `mode === 'open'` i w pełni otwarte
@@ -7365,7 +7372,7 @@ przecelowane `#93b`/`#93c` 2/2. Razem **1282 wpisy, 0 złych kotwic**.
 Czy 0,1/s przy konsoli jest odczuwalne; czy przeszukanie (~1,7× skrzyń) nie jest za hojne; czy otwarte drzwi
 nie robią abordażu za łatwym (wróg sam drzwi nie zamyka — tylko dowódca „CLOSE ALL”).
 
-## 5-0il. ZMIANY update104 (LISTA JJ Z GRANIA, CZĘŚĆ 1: DROBNE I UI)
+## 5-0im. ZMIANY update104 (LISTA JJ Z GRANIA, CZĘŚĆ 1: DROBNE I UI)
 
 Lista jj z 08.10 (19 punktów) rozpisana na paczki **104–108**: 104 drobne i UI · 105 walka i abordaż ·
 106 okna decyzji (broń do cargo, zwalnianie przy powrocie, okno zdarzenia) · 107 jeniec ucieka, apteczka
@@ -7425,7 +7432,7 @@ poprawiony, drugi przebieg w shardach 1/2 i 2/2 na świeżych kopiach 10/10 + 10
 Czy prawy górny róg na mapie (SHOW SHIP / CARGO) dobrze się klika; czy 0,25 s łaski przy naprawie nie jest
 za mało przy chodzeniu po module (człowiek przestawiany o jedno miejsce).
 
-## 5-0im. ZMIANY update103 (KAPITAN, PACZKA F: PEŁNY RATUNEK RE-ATUM)
+## 5-0in. ZMIANY update103 (KAPITAN, PACZKA F: PEŁNY RATUNEK RE-ATUM)
 
 Karta jj (dokument „Kapitan i Starożytne Tabliczki”) + **decyzje jj 07.10: przy kadłubie 0 wyprawa się KOŃCZY**
 (nie leci dalej Bastetem); Lv IV „+1 losowa posiadana tabliczka” = **kopia jednej z jego innych tabliczek**.
@@ -7451,7 +7458,7 @@ run_tests **6847**, smoke **91**, browser **90**. `break_check.js`: **16 rewert�
 ### Do sprawdzenia w grze
 Czy 20–30 Wiedzy na ratunek nie jest za drogo przy puli 10 + 5/pkt; balans (koszty, %, boss, łup) — po graniu.
 
-## 5-0in. ZMIANY update102 (KAPITAN, PACZKA E: TABLICA PRZEZNACZEŃ, STOŻEK FUNDACYJNY, PIECZĘĆ VA 243)
+## 5-0io. ZMIANY update102 (KAPITAN, PACZKA E: TABLICA PRZEZNACZEŃ, STOŻEK FUNDACYJNY, PIECZĘĆ VA 243)
 
 Plan: `claude/projekt-kapitan-wiedza-tabliczki.md`, paczka E (ME weszło już w 99). Wszystkie trzy `live: true`
 (liczby z tabeli jj), efekt w `_useTablet` (game.js). **Od teraz każda tabliczka w `TABLET_DEFS` jest podłączona**
@@ -7514,7 +7521,7 @@ paczka E). run_tests **6777**, smoke **89**, browser **90**. `break_check.js`: *
 ### Do sprawdzenia w grze
 Dżed przy gorącym rdzeniu (czy +30 ciepła nie jest za ostre); Oko Horusa — czy celownik jest czytelny.
 
-## 5-0io. ZMIANY update100 (KAPITAN, PACZKA C: POLA ASTEROID)
+## 5-0ip. ZMIANY update100 (KAPITAN, PACZKA C: POLA ASTEROID)
 
 Plan: `claude/projekt-kapitan-wiedza-tabliczki.md`, paczka C. jj: „warunek walki na węźle jak mgławica;
 co jakiś czas lecą asteroidy, mogą trafić w moduł i zadać obrażenia”.
@@ -7555,7 +7562,7 @@ celem” (test sprawdzał jedno losowanie 50/50 → teraz 40 losowań). Przebieg
 ### Do sprawdzenia w grze
 Częstość kamieni (7–12 s) i 70% walk w polu; czy 1 kadłub + 1 poziom modułu to nie za dużo.
 
-## 5-0ip. ZMIANY update99 (KAPITAN, PACZKA B: TABLICZKI NA PŁYTCE CPU, KSIĘGA, SZYBKI PASEK, ŁUP)
+## 5-0iq. ZMIANY update99 (KAPITAN, PACZKA B: TABLICZKI NA PŁYTCE CPU, KSIĘGA, SZYBKI PASEK, ŁUP)
 
 Plan: `claude/projekt-kapitan-wiedza-tabliczki.md`, paczka B; karty tabliczek: dokument Claude Docs
 „Moon Wars — Kapitan i Starożytne Tabliczki” (liczby z tabeli zbiorczej, 1:1).
@@ -7634,7 +7641,7 @@ skrzyni też bywa apteczką → w pętli `rollCargoKey` podmieniony na racje. Bl
 Karma 50 na starcie = tylko neutralne działają (progi jj); koszty tabliczek przy puli 10+; szansa
 15–20% na tabliczkę w skrzyniach; czy 4 sloty szybkiego paska wystarczą.
 
-## 5-0iq. ZMIANY update98 (KAPITAN, PACZKA A: ATRYBUTY, WIEDZA, ROZKAZY ZA WIEDZĘ, PASEK DOWÓDCY)
+## 5-0ir. ZMIANY update98 (KAPITAN, PACZKA A: ATRYBUTY, WIEDZA, ROZKAZY ZA WIEDZĘ, PASEK DOWÓDCY)
 
 Plan: `claude/projekt-kapitan-wiedza-tabliczki.md`, paczka A. Tabliczek jeszcze nie ma (paczka B) —
 INTELLIGENCE już się liczy (`Commander.tabletCap`), ale nic go jeszcze nie czyta. Chipy zostają do B.
@@ -7718,7 +7725,7 @@ migającą 248. **Maszyna ma 2 rdzenie — break_check najwyżej 2 procesy naraz
 Koszty (1 / BOARD 5 / specjalne 5–12) przy puli 10 na start — czy dowódca bez punktów w KNOWLEDGE
 nie jest za biedny; +30% po walce; czy pasek nie zasłania niczego na mniejszych kadłubach wroga.
 
-## 5-0ir. ZMIANY update97 (POPRAWKI Z GRANIA 94–96)
+## 5-0is. ZMIANY update97 (POPRAWKI Z GRANIA 94–96)
 
 Lista jj z 06.10 (15 punktów). Dwa o tabliczkach (skąd się biorą w sektorach, Re-Atum
 jednorazowy) poszły do planu `claude/projekt-kapitan-wiedza-tabliczki.md` — tabliczek
@@ -7802,7 +7809,7 @@ browser **90**. `break_check.js`: **26 rewertów `#97`** + 8 przekotwiczonych (#
 Czy co piąta walka „zaskoczona" to dobra częstość; czy wróg z zapasowym człowiekiem nie jest za
 mocny w abordażu; tempo naprawy 10 s/poziom; HEAL za 1 dawkę (+25 HP).
 
-## 5-0is. ZMIANY update96 (25 INSYGNIÓW RANG ZAMIAST GWIAZDKI, IKONY SPECJALIZACJI)
+## 5-0it. ZMIANY update96 (25 INSYGNIÓW RANG ZAMIAST GWIAZDKI, IKONY SPECJALIZACJI)
 
 Pkt 14 z listy 29 punktów (30.09): „lista załogi z 25 odznakami (rysowane w kodzie) i
 ikonami specjalności; stare gwiazdki precz". jj 03.10: grafika — **tylko skóra** (bez
@@ -7854,7 +7861,7 @@ sprawdzają teraz, co namalowano. Przebieg 2: **16/16**.
 Czytelność insygniów w 9 px na liście w walce (szeregowi 4–8 blisko siebie — pełna nazwa
 w dymku), czy dymek nie zasłania czegoś ważnego.
 
-## 5-0it. ZMIANY update95 (OSIEM KADŁUBÓW Z RYSUNKÓW JJ, TORPEDY U WROGA)
+## 5-0iu. ZMIANY update95 (OSIEM KADŁUBÓW Z RYSUNKÓW JJ, TORPEDY U WROGA)
 
 jj, 03.10: osiem planów (niebieskie moduły, zielona winda). Odpowiedzi: część do kupienia,
 reszta wróg; goły bok windy = zwykła ściana; moduły rozstawia Claude. Wróg „czasem"
@@ -7914,7 +7921,7 @@ Przebieg 1: 20/20, przebieg 2: 20/20 (+ kontrola `#94` 24/24).
 Czy hangar dobrze pokazuje 6 kadłubów (lista przewijana po 3), czy 3-pokładowe kadłuby
 wroga mieszczą się obok 3-pokładowych gracza, ceny 280/380/420.
 
-## 5-0iu. ZMIANY update94 (BUNKRY I MECH)
+## 5-0iv. ZMIANY update94 (BUNKRY I MECH)
 
 Plan dema (01.10) + odpowiedzi jj z 02.10, 21:52.
 
@@ -7957,7 +7964,7 @@ starczało na 9 pipsów) i osłony Apophisa (rewert przeniesiony na typ pokoju `
 to on tworzy moduł); przekotwiczone 4/4. Drugi przebieg: **24/24**.
 Czarny rynek też filtruje `minSector` (wyrzutnia nie trafi tam w sektorze 1).
 
-## 5-0iv. ZMIANY update93c (POPRAWKI Z GRANIA 93b)
+## 5-0iw. ZMIANY update93c (POPRAWKI Z GRANIA 93b)
 
 Cztery uwagi jj z 02.10 wieczorem.
 
@@ -7995,7 +8002,7 @@ run_tests **5586**, smoke **86**, browser **90**. `break_check.js`: **15 rewert�
 + 2 przekotwiczone (`#89` zwarcie, `#90a` ikona). Razem **992 wpisy, 0 złych kotwic**.
 Pierwszy przebieg 15/15, przekotwiczone 2/2; drugi: **15/15**.
 
-## 5-0iw. ZMIANY update93b (LUTOWANIE WRAKU, NIKT NIE ZOSTAJE PRZYPADKIEM)
+## 5-0ix. ZMIANY update93b (LUTOWANIE WRAKU, NIKT NIE ZOSTAJE PRZYPADKIEM)
 
 Pomysł jj z 02.10 + jego liczby (18:33): lutowanie 2–3 s, 1–4 skrzynie (większy wróg =
 więcej i lepiej), niektóre puste, otwarcie = okno dwóch ładowni, tlen jak przy
@@ -8048,7 +8055,7 @@ którego tabela nie losuje). Drugi: **24/24**.
 Duży zbiornik ma **Pegasus** (26 s), nie Terra (8 s jak wszyscy) — Terra daje +1 prądu.
 Jeśli Terra też ma mieć większy zapas, to jedna liczba w `SUIT_AIR.TANK`.
 
-## 5-0ix. ZMIANY update93a (POPRAWKI Z GRANIA + DECYZJE JJ)
+## 5-0iy. ZMIANY update93a (POPRAWKI Z GRANIA + DECYZJE JJ)
 
 Lista jj z 02.10 (testy grane na 90–90b, przed 91) + jego decyzje do 93.
 Z listy już załatwione wcześniej: ucieczka wroga po 60 s (93), walka w parach (93).
@@ -8146,7 +8153,7 @@ Czwarty przebieg na ostatecznym drzewie: **30/30**; 9 przekotwiczonych: 9/9.
 - obrazków z wiadomości jj (abordażysta w pustym pokoju, zamrożony przy windzie) nie było
   — poprawki zrobione z opisu
 
-## 5-0iy. ZMIANY update93 (WRÓG NA TYCH SAMYCH ZASADACH)
+## 5-0iz. ZMIANY update93 (WRÓG NA TYCH SAMYCH ZASADACH)
 
 Punkty gracza 18, 19, 20, 27, 29 z listy 30.09 (`claude/ustalenia-2026-09-30-lista-29-punktow.md`)
 + AI ciepła z planu dema. Zasada: **wróg dostaje tylko ROZKAZY**, które gracz
@@ -8223,7 +8230,7 @@ czytany z konfigu (rewert konfigu przesuwał też test).
 - ucieczka po 60 s także gdy wróg nie ma już broni — to właśnie ten przypadek
 - stare: łatanie dziur do kwadratu; noszenie 50% w grawitacji
 
-## 5-0iz. ZMIANY update92 (GRZANIE REAKTORA)
+## 5-0ja. ZMIANY update92 (GRZANIE REAKTORA)
 
 Spec GPT (plik jj z 01.10) z łagodniejszymi liczbami jj. Decyzje: te same
 zasady w walce i poza nią; grzanie od 80% obciążenia (10 / 6 / 3 min do
@@ -8286,7 +8293,7 @@ Drugi przebieg na ostatecznym drzewie: **27/27**.
 **Dalej:** 93 wróg na tych samych zasadach (+ AI ciepła: zdejmowanie prądu
 przy wysokim cieple) → 94 bunkry i mech.
 
-## 5-0ja. ZMIANY update91 (GRAWITACJA POD SILNIKAMI, KOT GŁODNY NA START)
+## 5-0jb. ZMIANY update91 (GRAWITACJA POD SILNIKAMI, KOT GŁODNY NA START)
 
 Decyzje jj z 01.10 wieczór: **zapis gry odpada** (demo i tak nie będzie w
 przeglądarce), więc numeracja się przesuwa: 91 = grawitacja (dawne 92),
@@ -8383,7 +8390,7 @@ sprawdzone diffem). break_check uruchamiać skryptem, który sam sprawdza,
 **Dalej:** 92 grzanie reaktora → 93 wróg na tych samych zasadach →
 94 bunkry i mech.
 
-## 5-0jb. ZMIANY update90b (POPRAWKI Z GRANIA 90 + KOT, ODSZCZURZANIE, ROZBITEK)
+## 5-0jc. ZMIANY update90b (POPRAWKI Z GRANIA 90 + KOT, ODSZCZURZANIE, ROZBITEK)
 
 Decyzje jj z 01.10 wieczór (`claude/ustalenia-2026-10-01-plan-dema.md`, pkt 1b).
 
@@ -8487,7 +8494,7 @@ Dwa przebiegi końcowe na ostatecznym drzewie: **#90b 28/28 i 28/28**,
 **Dalej:** 91 zapis → 92 grawitacja → 93 grzanie reaktora → 94 wróg →
 95 bunkry i mech.
 
-## 5-0jc. ZMIANY update90a (POPRAWKI Z GRANIA 87–90)
+## 5-0jd. ZMIANY update90a (POPRAWKI Z GRANIA 87–90)
 
 Uwagi jj z 01.10 (lista w `claude/ustalenia-2026-10-01-plan-dema.md`, pkt 1).
 Bez nowych mechanik; grawitacja i grzanie reaktora to 92 i 93.
@@ -8586,7 +8593,7 @@ w trakcie jazdy (dalej jedzie); nowy test 273 §7b. Drugi przebieg:
 **Dalej:** 91 zapis → 92 grawitacja → 93 grzanie reaktora → 94 wróg →
 95 bunkry i mech (`claude/ustalenia-2026-10-01-plan-dema.md`).
 
-## 5-0jd. ZMIANY update90 (SIEĆ WENTYLACJI, WINDY NA WOLNYM PRĄDZIE)
+## 5-0je. ZMIANY update90 (SIEĆ WENTYLACJI, WINDY NA WOLNYM PRĄDZIE)
 
 Punkty 9 i 10 z listy z 30.09. Decyzje jj z 01.10: windy po **1 jednostce**,
 pełny statek przez jedną śluzę pusty w **~2 min** przy wyłączonym O2,
@@ -8694,7 +8701,7 @@ równoległych przebiegach.
 **Dalej:** 89a/90a z uwag jj z grania 87–90; potem update91 (wróg na tych
 samych zasadach + walka w parach), później 14 i 28.
 
-## 5-0je. ZMIANY update89 (SZKODNIKI: WŁASNE ZEGARY, WRAKI ZE SZCZURAMI, 2 BŁĘDY Z GRY)
+## 5-0jf. ZMIANY update89 (SZKODNIKI: WŁASNE ZEGARY, WRAKI ZE SZCZURAMI, 2 BŁĘDY Z GRY)
 
 Punkty 3, 4, 5 z listy z 30.09 plus dwa błędy zgłoszone w trakcie (powietrze
 nie wraca po szczurach, jajo w porcie).
@@ -8790,7 +8797,7 @@ z `git archive`.
 update91 (wróg na tych samych zasadach + walka w parach), później 14 i 28.
 
 
-## 5-0jf. ZMIANY update88 (CZYTELNOŚĆ EKRANU)
+## 5-0jg. ZMIANY update88 (CZYTELNOŚĆ EKRANU)
 
 Punkty 1, 7, 11, 15, 16, 21, 25 z listy z 30.09.
 
@@ -8881,7 +8888,7 @@ stałą ze stałą). Drugi przebieg 29/29.
 Razem **5059 asercji + 83 kroki rysowania + 90 w przeglądarce**, zielone
 także na czystym checkoucie.
 
-## 5-0jg. ZMIANY update87 (BALANS I SZYBKIE POPRAWKI)
+## 5-0jh. ZMIANY update87 (BALANS I SZYBKIE POPRAWKI)
 
 Pierwsza paczka z listy 29 punktów gracza z 30.09 (podział na 87–91 w projekcie:
 `ustalenia-2026-09-30-lista-29-punktow.md`). Punkty 2, 6, 8, 12, 13, 17, 22, 23,
@@ -8971,7 +8978,7 @@ wycelować). Drugi przebieg 28/28 + 5/5.
 Razem **5023 asercje + 83 kroki rysowania + 90 w przeglądarce**, zielone także
 na czystym checkoucie.
 
-## 5-0jh. ZMIANY update86b (POPRAWKI PO GRANIU: POWIETRZE I SZCZURY)
+## 5-0ji. ZMIANY update86b (POPRAWKI PO GRANIU: POWIETRZE I SZCZURY)
 
 Pierwsze granie w 84–86a, zgłoszenia gracza z 29.09 wieczorem:
 *„teraz jest za łatwo — brak powietrza, niewystarczająca ilość i szczury
@@ -9040,7 +9047,7 @@ przebieg przepuścił dwa:
 Drugi przebieg 8/8 + 4/4. Razem **4988 asercji + 83 kroki rysowania + 90
 w przeglądarce**, zielone także na czystym checkoucie.
 
-## 5-0ji. ZMIANY update86a (SZYB WINDY, KIERUNEK, WIDOCZNOŚĆ)
+## 5-0jj. ZMIANY update86a (SZYB WINDY, KIERUNEK, WIDOCZNOŚĆ)
 
 Trzy zgłoszenia gracza z 29.09, wydzielone z 86, żeby ekonomię szczurów dało
 się wyważać osobno.
@@ -9113,7 +9120,7 @@ grafiki sprawdza tylko prawdziwa przeglądarka), 1 stary przecelowany (#84
 Razem **4976 asercji + 83 kroki rysowania + 90 w przeglądarce**, zielone także
 na czystym checkoucie.
 
-## 5-0jj. ZMIANY update86 (EKONOMIA SZCZURÓW)
+## 5-0jk. ZMIANY update86 (EKONOMIA SZCZURÓW)
 
 U10B, plus dopisek gracza z 29.09: **szczury rzadko atakują załogantów** —
 decyzja: **tylko dorosły i głodny**. Szyb windy, animacja w obie strony
@@ -9187,7 +9194,7 @@ w przeglądarce**, zielone także na czystym checkoucie.
 
 **Zauważone na zrzucie:** szczur chodził ogonem naprzód — poprawione w 86a.
 
-## 5-0jk. ZMIANY update85 (OGIEŃ I POWIETRZE W KANALE)
+## 5-0jl. ZMIANY update85 (OGIEŃ I POWIETRZE W KANALE)
 
 > **⚠️ Kolejność przy niedoborze z tej sekcji jest NIEAKTUALNA — poprawiona
 > w update86b (§5-0).** Za mała produkcja: najpierw moduł; O2 wyłączony: równo.
@@ -9268,7 +9275,7 @@ i sprzątanie przez `git checkout js/` **cofa też niezacommitowaną pracę**.
 Zdarzyło się; odtworzone z tych samych edycji. Od teraz lokalny commit przed
 każdym ręcznym rewertem, a break_check na kopii z `git archive`.
 
-## 5-0jl. ZMIANY update84 (SZKODNIKI DO WENTYLACJI)
+## 5-0jm. ZMIANY update84 (SZKODNIKI DO WENTYLACJI)
 
 > **⚠️ „Stocznia robi dezynsekcję" z tej sekcji jest NIEAKTUALNE — w update86b
 > szczury zostają na statku do następnej wyprawy (§5-0).**
@@ -9384,7 +9391,7 @@ reguła była prawdziwa, brakowało testu.
 `timeout 7000` uciął je na 538/584. Resztę dokończyło się w świeżych
 kopiach z listą nazw wyciętą z logów. Następnym razem `timeout 9000`.
 
-## 5-0jm. ZMIANY update83 (KOT NA ROZKAZ)
+## 5-0jn. ZMIANY update83 (KOT NA ROZKAZ)
 
 Mała paczka z dwóch części, i dopiero druga sprawia, że pierwsza ma sens.
 
@@ -9633,7 +9640,7 @@ najuczciwsza możliwa kolejność. Teraz schodzi do jednego pipsa.
 - **szkodniki do wentylacji** — update84; dopiero wtedy szczur zacznie realnie
   kosztować powietrze, bo dziś rzadko jest ich wielu naraz
 
-## 5-0jn. ZMIANY update81 (JEDZENIE)
+## 5-0jo. ZMIANY update81 (JEDZENIE)
 
 **To jest ODWRÓCENIE update69** i warto napisać dlaczego, bo update69 skasował
 automatyczne jedzenie z dobrego powodu.
@@ -9746,7 +9753,7 @@ w §4. Naprawiony, z własnym testem.
   prawdziwa niezależnie od tego, czy człowiek pracował. Mierzalny jest
   `repairProgress`
 
-## 5-0jo. ZMIANY update80 (CO WIDAĆ NA EKRANIE)
+## 5-0jp. ZMIANY update80 (CO WIDAĆ NA EKRANIE)
 
 **Cała paczka to jedno zdanie gracza:** *„wtedy gracz spojzy na zaloganta na
 liscie i wie wszytko co sie dzieje w danym momecie"*. Do tego dwa liczniki na
@@ -9902,7 +9909,7 @@ trzeba potem prowadzić SAMO, bo `update` wystrzeliwuje pocisk i **w tej samej
 klatce go przesuwa** — pierwsza wersja testu czytała pocisk już w locie
 i porównywała go z lufą.
 
-## 5-0jp. ZMIANY update79 (WALKA W MODULE)
+## 5-0jq. ZMIANY update79 (WALKA W MODULE)
 
 **Cztery zgłoszenia z żywej gry, jeden bug i jedno stare ustalenie, które
 nigdy nie weszło.** Wszystko dotyka jednej rzeczy: bijatyka w module była zbyt
@@ -10094,7 +10101,7 @@ druga nie) naprawdę łamie wzajemność.
   łamiący przebieg mówi „nie złapane", pierwsze pytanie brzmi: czy ten rewert
   naprawdę coś psuje?
 
-## 5-0jq. ZMIANY update78 (OPATRUNEK ≠ MEDBAY)
+## 5-0jr. ZMIANY update78 (OPATRUNEK ≠ MEDBAY)
 
 **U1 z ustaleń 15.09, klasa bug.** Zgłoszenie gracza brzmiało: *medbay wydaje się
 bez sensu, bo opatrunek robi dokładnie to samo*. Robił. Opatrunek polowy kończył
@@ -10240,7 +10247,7 @@ Cztery pułapki dołożone do listy:
 - `sh.cargo.add('medical_supplies')` nie istnieje — przedmiot nazywa się
   `medkit`. Zrzut ekranu pokazał `doses: 0` i to był mój błąd w scenie, nie w grze
 
-## 5-0jr. ZMIANY update77 (KARBONIT)
+## 5-0js. ZMIANY update77 (KARBONIT)
 
 **Bryg został karbonitem.** Ten sam sprzęt, inna robota (spec gracza, 22.09):
 **nie zamyka ludzi, tylko zatrzymuje im czas.** Wchodzi każdy — skazaniec, którego
@@ -10335,7 +10342,7 @@ przez klatkę — a strażniki mieszkają właśnie w klatce. Test „zamrożony
 w pokoju" przechodził, bo nigdy nie uruchomił pętli, która ludzi do pokojów
 wstawia. Teraz jadą przez `ship.update`.
 
-## 5-0js. ZMIANY update76 (PAUZA I PASEK ZNACZNIKÓW)
+## 5-0jt. ZMIANY update76 (PAUZA I PASEK ZNACZNIKÓW)
 
 ### 1. Pauza zatrzymuje świat, nie gracza
 
@@ -10428,7 +10435,7 @@ Razem **4468 asercji + 79 kroków rysowania + 89 w przeglądarce**.
 odczytu zegara wirusa z update74 celował w `markX`, które znikło razem ze starym
 rysowaniem znacznika).
 
-## 5-0jt. ZMIANY update75 (BROŃ JAKO SKRZYNIA)
+## 5-0ju. ZMIANY update75 (BROŃ JAKO SKRZYNIA)
 
 **Skasowany `weaponCargo`.** Goła lista kluczy broni, która nic nie ważyła,
 nie zajmowała ani jednej kratki i nie była rysowana w żadnym miejscu, w które
@@ -10563,7 +10570,7 @@ przechodził z niewłaściwego powodu:**
   poziomem trudności. Test **nigdy nie wchodził w kod, którego pilnował**, i
   przechodził. Teraz prawdziwy plakat na prawdziwym węźle.
 
-## 5-0ju. ZMIANY update74 (ZGŁOSZENIA Z ŻYWEJ GRY)
+## 5-0jv. ZMIANY update74 (ZGŁOSZENIA Z ŻYWEJ GRY)
 
 Sześć rzeczy zgłoszonych po testach 22.09, wszystkie drobne, **cztery z nich
 okazały się kolejnymi kopiami jednej liczby**.
@@ -10735,7 +10742,7 @@ dlatego, że update74 ruszył kod pod nimi:
 `art/icon_*.png` — **jedenaście ikon gracza**. Plus `art/manifest.json` z
 wypełnioną listą.
 
-## 5-0jv. ZMIANY update73a (KANAŁ NA DWA KAFLE I RYSOWANA GRAFIKA)
+## 5-0jw. ZMIANY update73a (KANAŁ NA DWA KAFLE I RYSOWANA GRAFIKA)
 
 Dwie rzeczy, obie fundamentowe. Zero nowej mechaniki.
 
@@ -10832,7 +10839,7 @@ Nowa sekcja **248**, nowa sesja **6** w przeglądarce, nowy mechanizm
 `art/manifest.json` — **musi trafić do repo**, inaczej przy starcie leci 404
 (nieszkodliwe, ale brudzi konsolę i wywala asercję „no page errors").
 
-## 5-0jw. ZMIANY update73 (KAFELKI, KANAŁ I KADŁUB Z PROFILEM)
+## 5-0jx. ZMIANY update73 (KAFELKI, KANAŁ I KADŁUB Z PROFILEM)
 
 Paczka geometryczna. **Żadnej nowej mechaniki** — to fundament pod grafikę (74),
 szkodniki w wentylacji (77) i grawitację (81). Po niej gra działa tak samo,
@@ -10998,7 +11005,7 @@ Nowa sekcja **247**, przepisane **96** i **124**. Razem **4293 asercje + 79
 kroków rysowania + 80 w przeglądarce**. `tests/break_check.js`: **411 rewersów**
 (16 nowych).
 
-## 5-0jx. ZMIANY update72 (LUDZIE, KTÓRZY NIE SĄ ZAŁOGĄ)
+## 5-0jy. ZMIANY update72 (LUDZIE, KTÓRZY NIE SĄ ZAŁOGĄ)
 
 Jedna flaga, `isPrisoner`, i dwóch jej odbiorców — bo to jest dwa razy ta sama
 rzecz widziana z dwóch stron: ktoś trzymany w celi na wrogim kadłubie i ktoś,
@@ -11126,7 +11133,7 @@ przebiegów, wylatywał razem z ciałem, i reszta sekcji nie miała już kogo wy
 potrafi udusić człowieka, który go wykonuje. Nie ruszam tego bez Twojej decyzji —
 dopisane do §6.3 jako pytanie balansowe.
 
-## 5-0jy. ZMIANY update71 (CELE DODATKOWE I DWA KONTRAKTY)
+## 5-0jz. ZMIANY update71 (CELE DODATKOWE I DWA KONTRAKTY)
 
 Dwie pozycje z kolejki, obie zaprojektowane dawno i obie zrobione bez nowego
 silnika.
@@ -11204,7 +11211,7 @@ ma 26 s powietrza, zwykły 8 s). Uduszony i wyssany w kosmos zostawiał sekcję 
 nikogo do wysłania. Chwiejny test jest gorszy niż żaden: w przebiegu łamiącym
 zamienia „złapane" w rzut monetą.
 
-## 5-0jz. ZMIANY update70 (CZARNY RYNEK, ADRES NA PLAKACIE, GŁÓD)
+## 5-0ka. ZMIANY update70 (CZARNY RYNEK, ADRES NA PLAKACIE, GŁÓD)
 
 Pierwsza paczka od update67, która **nie jest listą bugów** — trzy rzeczy
 uzgodnione z graczem 2026-09-10 i domknięcie update69.
@@ -11288,7 +11295,7 @@ w przeglądarce**. `tests/break_check.js`: **335 rewersów**.
 Harness dostał `insertBefore` w atrapie DOM — bez tego sklepu nie dało się
 w ogóle otworzyć z testu, więc czarny rynek byłby sprawdzalny tylko z ręki.
 
-## 5-0ka. ZMIANY update69 (DRZWI, JAJO I ZEGAR)
+## 5-0kb. ZMIANY update69 (DRZWI, JAJO I ZEGAR)
 
 Druga lista z żywej gry po update68. Dziesięć zgłoszeń, w tym jedno
 przeprojektowanie: wirus pająków przestał być licznikiem walk.
@@ -11414,7 +11421,7 @@ gdzie medyk STOI po skończonej robocie (czyli wymagała błędu, który naprawi
 druga liczyła walki. Test, który trzeba było zmienić razem z kodem, jest w obu
 wypadkach opisany w komentarzu — co kodował wcześniej i dlaczego to było złe.
 
-## 5-0kb. ZMIANY update68 (DZIESIĘĆ ZGŁOSZEŃ Z ŻYWEJ GRY)
+## 5-0kc. ZMIANY update68 (DZIESIĘĆ ZGŁOSZEŃ Z ŻYWEJ GRY)
 
 Cała lista gracza po przelocie na update67. **Zero nowych mechanik** — dziesięć
 rzeczy naprawionych, w tym duch, który chodził za nami od update58.
@@ -11564,7 +11571,7 @@ walkę, traci statek i klika wiersz, i sprawdza to, co zobaczyłby gracz.
 w kilkadziesiąt sekund zamiast czterdziestu minut. Bez argumentu leci komplet
 jak dotąd.
 
-## 5-0kc. ZMIANY update67 (SPŁATA DŁUGÓW)
+## 5-0kd. ZMIANY update67 (SPŁATA DŁUGÓW)
 
 Bez nowej mechaniki. Trzy długi zamknięte, jeden bug zamknięty inaczej niż
 naprawą, i jedna decyzja balansowa gracza zapisana.
@@ -11660,7 +11667,7 @@ sama co poprzednio: testowałem regułę, a nie drogę, którą gra do niej doch
   jest porównywany w dwóch wariantach — po ucieczce i bez — i kadłub musi być
   cięższy.
 
-## 5-0kd. ZMIANY update66 (POLOWANIE NA MAPIE + CZTERY RACJE)
+## 5-0ke. ZMIANY update66 (POLOWANIE NA MAPIE + CZTERY RACJE)
 
 Dwie rzeczy: reszta `projekt-zwloki-racje.md` (§2) i naprawa dziury, którą
 gracz znalazł pytaniem *„jak zeskanuję sektor i będzie pirat na mapie, to go
@@ -11784,7 +11791,7 @@ przejściu, a jedna zdążyła w pierwszym przejściu przejść PRZYPADKIEM:
   powrotem na `null`, a pudełko racji to STOS pięciu — zjedzenie jednej zostawia
   pudełko na półce z czterema. Teraz test czyta **głód kota i liczbę w stosie**.
 
-## 5-0ke. ZMIANY update65 (CIAŁO TO DECYZJA, NIE SPRZĄTANIE)
+## 5-0kf. ZMIANY update65 (CIAŁO TO DECYZJA, NIE SPRZĄTANIE)
 
 `projekt-zwloki-racje.md` §1 w całości. Druga połowa tego projektu (cztery
 racje) idzie osobno — w jednej paczce nie dałoby się uczciwie przetestować ani
@@ -11907,7 +11914,7 @@ wpisy sprzeczne z rzeczywistością, zadania zamknięte trzy paczki temu. Teraz 
 **jedna aktualna lista** z tabelą liczb do wyważenia i miejscem w kodzie dla
 każdej. Historia zmian była i zostaje w §5-0*.
 
-## 5-0kf. ZMIANY update64 (LISTA GOŃCZA)
+## 5-0kg. ZMIANY update64 (LISTA GOŃCZA)
 
 `projekt-lista-goncza.md` §1 w całości. update62 postawił wrogiego dowódcę w
 drzwiach, update63 dał celę — ta paczka daje **powód, żeby go szukać**.
@@ -12028,7 +12035,7 @@ przed chwilą wpisał.*
   zwraca `null` — strażnik na stan, którego nic nie ustawia, był kodem nie do
   złamania. Rewers, który nic nie cofa, wygląda w logu jak sukces.
 
-## 5-0kg. ZMIANY update63 (CELA, JENIEC I CIAŁO W WORKU)
+## 5-0kh. ZMIANY update63 (CELA, JENIEC I CIAŁO W WORKU)
 
 Paczka z `projekt-jeniec-cela.md` §2.2–2.4, wszystkie cztery pytania zamknięte
 przez gracza. update62 postawił wrogiego dowódcę w drzwiach; ta paczka daje
@@ -12143,7 +12150,7 @@ przejście:
   na loaderze przepisującym pole wprost. Teraz jeniec jest zapisywany **dwie
   sekundy przed ucieczką** i po wczytaniu musi być z powrotem w celi.
 
-## 5-0kh. ZMIANY update62 (NIKT SIĘ NIE PODDAJE RZEŹNIKOWI)
+## 5-0ki. ZMIANY update62 (NIKT SIĘ NIE PODDAJE RZEŹNIKOWI)
 
 §3.2 pkt 3 projektu karmy: **wróg czyta, kim jesteś, zanim opuści banderę.**
 Plus wrogi dowódca przestaje znikać razem ze swoją załogą.
@@ -12229,7 +12236,7 @@ dowódcy **nie miała żadnego testu** — skasowanie jej niczego nie psuło, a 
 jedyne miejsce w grze, gdzie gracz może się dowiedzieć, że jego nazwisko jest
 powodem, dla którego nikt nie opuszcza bandery. Dopisane do sekcji 206.
 
-## 5-0ki. ZMIANY update61 (ŚWIAT CZYTA KARMĘ)
+## 5-0kj. ZMIANY update61 (ŚWIAT CZYTA KARMĘ)
 
 Karma miała do tej pory **jednego czytelnika w całej grze** — `Chips.wallColumn`,
 czyli pozycję ściany na planszy chipów. Bezwzględny dowódca i święty mieli te
@@ -12344,7 +12351,7 @@ usunięty (ostatni pas i tak sięga 100, więc był martwy), przez co clamp sta�
 się jedynym zabezpieczeniem — i teraz jego usunięcie naprawdę wywraca cenę.
 Trzecie przejście: 112/112.
 
-## 5-0kj. ZMIANY update60 (DZIAŁO PAMIĘTA SWOJĄ KOMORĘ)
+## 5-0kk. ZMIANY update60 (DZIAŁO PAMIĘTA SWOJĄ KOMORĘ)
 
 Spłacony dług wypisany na końcu update59. Nie ma tu żadnej nowej mechaniki —
 jest skasowanie sposobu, w jaki działo mogło po cichu zacząć czerpać moc i
@@ -12397,7 +12404,7 @@ Dwie luki w pierwszym przejściu, obie znajome:
   wyrzucającego zapisaną wartość. Doszedł kadłub, w którym te dwie odpowiedzi
   się różnią.
 
-## 5-0kk. ZMIANY update59 (DZIAŁO, KTÓRE NIE STRZELA, MÓWI DLACZEGO)
+## 5-0kl. ZMIANY update59 (DZIAŁO, KTÓRE NIE STRZELA, MÓWI DLACZEGO)
 
 ### Co się stało graczowi
 Przed bossem dołożył moduł broni, podniósł go na poziom 3, wstawił **Hull
@@ -12472,7 +12479,7 @@ luki z pierwszego przejścia znowu tej samej rodziny:
   przechodzi wewnętrznego testu. Przecelowany na „naładowane działo nadal pisze
   NO AMMO", co sekcja łapie.
 
-## 5-0kl. ZMIANY update58 (He-3 WIDOCZNY, KSIĘŻYCE DO ODKRYCIA)
+## 5-0km. ZMIANY update58 (He-3 WIDOCZNY, KSIĘŻYCE DO ODKRYCIA)
 
 Dwie rzeczy, obie z tego samego zarzutu: update56 dodał He-3 i regiony, ale
 **nie dało się ich zobaczyć w grze**. Rzecz, której gracz nie widzi, w praktyce
@@ -12601,7 +12608,7 @@ zabicie procesu w trakcie (timeout) zostawia jeden plik zepsuty. Jeśli po
 przerwanym przebiegu testy padają, sprawdź `git diff` — to nie jest regresja,
 tylko niedokończone sprzątanie.
 
-## 5-0km. ZMIANY update56 (He-3, MOON GATE, REGIONY)
+## 5-0kn. ZMIANY update56 (He-3, MOON GATE, REGIONY)
 
 Pierwsza paczka „przygotowawcza": wszystko poniżej ma w demie być WIDOCZNE i
 w większości NIECZYNNE. Chodzi o zajęcie miejsca w kodzie, dopóki jest tanio.
@@ -12674,7 +12681,7 @@ kadłub. Razem **2995 asercji + 79 kroków rysowania + 66 w przeglądarce**.
 * jeden rewers był **samym komentarzem** i niczego nie cofał. Skrypt zgłosił go
   jako lukę i miał rację: rewers, który nic nie psuje, jest gorszy niż jego brak.
 
-## 5-0kn. ZMIANY update55 (DRUGA TURA POPRAWEK Z TESTÓW NA ŻYWO)
+## 5-0ko. ZMIANY update55 (DRUGA TURA POPRAWEK Z TESTÓW NA ŻYWO)
 
 Osiem pozycji z listy gracza po update54. Jedna została NIEODTWORZONA — patrz na
 końcu, to jest uczciwie zapisane, a nie po cichu zamiecione.
@@ -12779,7 +12786,7 @@ w `draw()` przechodziło; a kolizja przycisku była zwykłym przecięciem
 prostokątów, więc układ „piksel obok" przechodził. Oba mierzą teraz to, co widzi
 gracz.
 
-## 5-0ko. ZMIANY update54 (15 POPRAWEK Z TESTÓW GRACZA NA ŻYWO)
+## 5-0kp. ZMIANY update54 (15 POPRAWEK Z TESTÓW GRACZA NA ŻYWO)
 
 Lista gracza po pierwszym prawdziwym przelocie z update53. Piętnaście pozycji,
 jedna paczka. Kolejność niżej jest kolejnością z jego listy.
@@ -12925,7 +12932,7 @@ Przebiegi: **20/21 → 21/21 → 26/28 (po dołożeniu subtelniejszych) → 27/2
 7 razy na 10), medyk leczący w trakcie bijatyki, i flaga chipu bossa — ta
 ostatnia zniknęła razem z flagą.
 
-## 5-0kp. ZMIANY update53 (8 ROZKAZÓW SPECJALNYCH, WSZYSTKIE ROZKAZY W JEDNYM MIEJSCU)
+## 5-0kq. ZMIANY update53 (8 ROZKAZÓW SPECJALNYCH, WSZYSTKIE ROZKAZY W JEDNYM MIEJSCU)
 
 ### 1. OSIEM ROZKAZÓW SPECJALNYCH, po jednym na umiejętność
 Zalogant, który przed awansem **opanował umiejętność na 3/3**, wnosi ten fach na
@@ -13041,7 +13048,7 @@ sprawdzony ponownie. Dwa z nich były ciekawe:
   brak kodu, więc przechowywanie przeniosłem na klucz ROZKAZU, a rozjemstwo do
   `orderBonus` — jedno miejsce, osiągalne i sprawdzone.
 
-## 5-0kq. ZMIANY update52a (SPECJALIZACJE WYJAŚNIONE, TECZKA DOWÓDCY, UI MESY)
+## 5-0kr. ZMIANY update52a (SPECJALIZACJE WYJAŚNIONE, TECZKA DOWÓDCY, UI MESY)
 
 Mała paczka poprawek do update52. Bez nowych mechanik poza teczką.
 
@@ -13132,7 +13139,7 @@ Nowe sekcje **166** (reguła 3/3 i co mówi karta), **167** (przewijanie kolejki
 **168** (teczka z obu drzwi, modalność, zamykanie).
 Łamanie na złość: **21/28 → 25/28 → 6/6**. Każdy wyciek załatany i sprawdzony.
 
-## 5-0kr. ZMIANY update52 (25 RANG, DOWÓDCA 1–24, PLANSZA PO KWADRACIE, GRA PO ANGIELSKU)
+## 5-0ks. ZMIANY update52 (25 RANG, DOWÓDCA 1–24, PLANSZA PO KWADRACIE, GRA PO ANGIELSKU)
 
 **UWAGA — dwie rzeczy z update51 zostały SKASOWANE, nie rozbudowane:**
 system tierów awansu (`maxRows` / `maxChipLevel` / ceny 100–400) i automatyczny
@@ -13256,7 +13263,7 @@ bezbarwnie przez zapomnienie flagi.
 załogancie ze 100 HP; dopiero drugi rusza pasek. Przy 24 poziomach to się zbiera,
 ale pierwszy wybór daje graczowi zerowy feedback. Do rozważenia przy balansie.
 
-## 5-0ks. ZMIANY update51 (2× XP, ROZKAZY POD KAPITANEM, AWANS ZE SUFITEM)
+## 5-0kt. ZMIANY update51 (2× XP, ROZKAZY POD KAPITANEM, AWANS ZE SUFITEM)
 
 **Stół testowy z update49a NIE ISTNIEJE.** `Base.devCaptain/devChips/devKarma`,
 przycisk `TEST: KAPITAN + CHIPY` w mesie i przyciski `TEST karma ±10` na planszy
@@ -13355,7 +13362,7 @@ zwierzęciu (`isBeast`, `catKind`, pet/spider/vermin) i trupowi.
   ponownie. Pierwsze przejście — jak zawsze — coś przepuściło; drugie i trzecie
   domknęły.
 
-## 5-0kt. ZMIANY update50 (KARMA MA ŹRÓDŁA, KAPSUŁA LATA, WRÓG MA KAPITANA)
+## 5-0ku. ZMIANY update50 (KARMA MA ŹRÓDŁA, KAPSUŁA LATA, WRÓG MA KAPITANA)
 
 Druga połowa specyfikacji. Plansza CPU z update49 przestaje być
 dekoracją: karma wreszcie się rusza od tego, co robisz.
@@ -13439,7 +13446,7 @@ nikt nie sprawdzał. Teraz test przepycha prawdziwe `_updateCombat` i prawdziwe
 nie canvas, więc to osobna robota — a chipy i tak mają dwa działające źródła
 (wraki i bossowie). Jedyna niezrobiona pozycja z całego dokumentu.
 
-## 5-0ku. ZMIANY update49a (STÓŁ TESTOWY DO PLANSZY CPU)
+## 5-0kv. ZMIANY update49a (STÓŁ TESTOWY DO PLANSZY CPU)
 
 Zgłoszenie gracza: *„nie mogę sprawdzić, bo nie mam kapitana"*. I słusznie —
 kapitan wymaga załoganta z OPANOWANĄ umiejętnością, czyli ośmiu do dziesięciu
@@ -13494,7 +13501,7 @@ Trzy funkcje `dev*` w `base.js` i dwa przyciski. Zostawione świadomie, bo
 potrzebne — kapitan z benchu może zostać dłużej, dopóki demo nie ma innego
 sposobu na szybkie sprawdzenie mostka.
 
-## 5-0kv. ZMIANY update49 (PLANSZA CPU, CHIPY, KARMA JAKO GEOMETRIA)
+## 5-0kw. ZMIANY update49 (PLANSZA CPU, CHIPY, KARMA JAKO GEOMETRIA)
 
 Pierwsza połowa ostatniej dużej rzeczy ze specyfikacji
 (`Moon_Wars_Mechaniki_Kapitan_CPU_Karma_Koty.md`, §6–§9). Druga połowa —
@@ -13612,7 +13619,7 @@ ekranu nie był sprawdzany end-to-endem. Piąty raz z rzędu.
 zero razy i **każdy chip raportował się jako sprawny** — plansza płaciłaby
 premie, których nie ma.
 
-## 5-0kw. ZMIANY update48 (EKRAN ŁADOWNI: KLIK, PODZIAŁ STOSU, NIC NIE ZNIKA)
+## 5-0kx. ZMIANY update48 (EKRAN ŁADOWNI: KLIK, PODZIAŁ STOSU, NIC NIE ZNIKA)
 
 Trzy rzeczy z jednego zgłoszenia gracza, wszystkie o tym samym ekranie.
 
@@ -13720,7 +13727,7 @@ skrzynię, więc była w ręce, a stara pętla hovera siedziała pod `if (!_carr
 i nie miała jak zadziałać. Trzeba było dopisać przypadek z **pustymi rękami**.
 To już czwarty raz z rzędu; drugie przejście jest obowiązkowe.
 
-## 5-0kx. ZMIANY update47 (SKAFANDRY, POWIETRZE, GŁÓD, KOTY)
+## 5-0ky. ZMIANY update47 (SKAFANDRY, POWIETRZE, GŁÓD, KOTY)
 
 Lista gracza po pierwszym locie z kotem. Punkt o ekranie sortowania łupów
 (*„jak nie ma miejsca w magazynie, przedmioty nie mogą znikać"*) gracz odłożył
@@ -13830,7 +13837,7 @@ przycisk względem **panelu** (524 px), a stary rozstaw stawiał go dokładnie n
 mierzy teraz kartę. To już trzeci raz z rzędu, gdy pierwsze przejście coś
 przepuszcza; drugie podejście jest obowiązkowe.
 
-## 5-0ky. ZMIANY update46 (CARGO RETROFIT SKASOWANY)
+## 5-0kz. ZMIANY update46 (CARGO RETROFIT SKASOWANY)
 
 Mała paczka z jednym pytaniem gracza i jedną odpowiedzią.
 
@@ -13879,7 +13886,7 @@ polecieć drugi raz. Nikt nie ma być stratny za coś, co usunęliśmy.
 bo pierwsza wersja usuwała pole, którego już nie ma, więc niczego nie psuła.
 Prawdziwy test to rozjechanie szerokości o jeden: łapane natychmiast.
 
-## 5-0kz. ZMIANY update45 (KOTY KSIĘŻYCOWE)
+## 5-0la. ZMIANY update45 (KOTY KSIĘŻYCOWE)
 
 Trzecia część uzgodnionej trójki (43 kapitan → 44 poprawki → 45 koty).
 Zagrody stanęły puste w update44; teraz mają lokatorów.
@@ -13950,7 +13957,7 @@ dopisany.
 **2063 / 64 / 61** zielone (nowe sekcje 143–145).
 **18 celowych złamań, wszystkie wykryte** (jedno dopiero po dopisaniu testu).
 
-## 5-0la. ZMIANY update44 (raport gracza: exploit z osłonami, mesa jako budynek)
+## 5-0lb. ZMIANY update44 (raport gracza: exploit z osłonami, mesa jako budynek)
 
 Pierwsza partia po zagraniu w update43. Gracz: *„na pewno to, że exp jest za
 załadowanie osłon a nie za stracenie — teraz podczas postoju pomiędzy walkami
@@ -14018,7 +14025,7 @@ wypuścił trzy:
   bo migracja podnosi zero przy pierwszym odczycie. Wyrzucone ze skryptu
   jako bezsensowne, nie odpuszczone jako dziura.
 
-## 5-0lb. ZMIANY update43 (KAPITAN, mesa, XP z konsoli, korporacje wrogów)
+## 5-0lc. ZMIANY update43 (KAPITAN, mesa, XP z konsoli, korporacje wrogów)
 
 Pierwsza część dużej trójki uzgodnionej z graczem (43 kapitan → 44 plansza CPU
 i karma → 45 koty). Poza kapitanem paczka naprawia dwie rzeczy, które wyszły
@@ -14160,7 +14167,7 @@ wypuścił pięć i wymusił poprawki:
 - dwa złamania były źle napisane (jedno nie zmieniało zachowania, drugie
   celowało w zły zestaw) — poprawione, nie odpuszczone.
 
-## 5-0lc. ZMIANY update42 (raport z testów gracza: zaraza, ranni, dźwięk, abordaż)
+## 5-0ld. ZMIANY update42 (raport z testów gracza: zaraza, ranni, dźwięk, abordaż)
 
 Gracz przeszedł 37-punktową listę kontrolną: **29 działa, 8 błędów**. Ta paczka
 zamyka wszystkie osiem plus balans i decyzje projektowe, które przy okazji podał.
@@ -14412,7 +14419,7 @@ niezauważone i wymagały wzmocnienia testów:
   modułu → teraz startuje dokładnie na płaszczyźnie drzwi.
 
 
-## 5-0ld. ZMIANY update41 (JEDNA SIATKA KADŁUBOWA, kafle silnika i dziobu)
+## 5-0le. ZMIANY update41 (JEDNA SIATKA KADŁUBOWA, kafle silnika i dziobu)
 
 Przygotowanie pod grafikę. Użytkownik zaczął robić assety i natychmiast trafił
 w sedno: **„wszystkie moduły na wszystkich statkach powinny mieć te same
@@ -14469,7 +14476,7 @@ wizualnie: frigate (3 pokłady, 2 szyby) i Apophis (5 pokładów) rysują się z
 identycznych modułów, a sloty kafli lądują dokładnie na pokładach — również
 odbite dla wroga.
 
-## 5-0le. ZMIANY update40 (AUDYT: ekran opcji, martwe mechaniki, wycieki stanu, UI)
+## 5-0lf. ZMIANY update40 (AUDYT: ekran opcji, martwe mechaniki, wycieki stanu, UI)
 
 Ten update nie pochodzi ze zgłoszeń gracza — to **samodzielny przegląd kodu**
 o który poprosił użytkownik („przefiltruj wszytko i zobacz czy nie znajdziesz
@@ -14620,7 +14627,7 @@ siedzącego w ARGUMENCIE przycisku) i wymusiło nowy accessor `BaseScreen._zones
 Ekran opcji przeklikany na żywo w przeglądarce: przeciągnięcie MUSIC ustawiło
 0.20 i w save'ie, i w węźle wzmocnienia; MUTE wyzerował master w obu.
 
-## 5-0lf. ZMIANY update39 (He2 jako ładunek, mgła na mapie, szczury księżycowe, HP w koszarach)
+## 5-0lg. ZMIANY update39 (He2 jako ładunek, mgła na mapie, szczury księżycowe, HP w koszarach)
 
 **1. HP ZAŁOGANTA W BAZIE.** Karta w koszarach ma teraz pasek HP i liczby
 (`22/100`), a człowiek poniżej 30% dostaje napis **WOUNDED**. Rana wraca z
@@ -14706,7 +14713,7 @@ przeszły za pierwszym razem i wymusiły wzmocnienie testów (rzut 35% „ranny
 zamiast martwy" trzeba było powtórzyć 40 razy, a pożar na wraku łapie się
 dopiero, gdy test idzie przez `_startWreckBoarding`, a nie przez `makeDerelict`).
 
-## 5-0lg. ZMIANY update38 (zapis postępu sektora, sloty w modułach, combat tylko wręcz, jaja w różnych pokojach)
+## 5-0lh. ZMIANY update38 (zapis postępu sektora, sloty w modułach, combat tylko wręcz, jaja w różnych pokojach)
 
 **1. EVENTY SPRAWDZAJĄ, CO MASZ NA POKŁADZIE.** Zgłoszone: „chce mi ulepszyć
 medical module a takiego nie mam". Okazało się gorzej niż wyglądało: pola
@@ -14807,7 +14814,7 @@ jajo nim jest) — test tego pilnuje, bo to była druga połowa prośby.
 **Testy:** `run_tests.js` **1378** (nowe sekcje 97–105, poprawiona 83),
 `smoke_draw.js` 30, `browser_test.js` 45. **20 celowych psuć, wszystkie złapane.**
 
-## 5-0lh. ZMIANY update37 (chodzenie po podłodze, wraki z powietrzem, ukryte jaja, mniej chromu)
+## 5-0li. ZMIANY update37 (chodzenie po podłodze, wraki z powietrzem, ukryte jaja, mniej chromu)
 
 **1. ZAŁOGA CHODZI PO PODŁODZE.** Zgłoszone: „od razu ida w gore przez wszystkie
 moduly". Miejsce przy konsoli leży `OPERATOR_LIFT` pikseli NAD linią chodzenia,
@@ -14865,7 +14872,7 @@ jest teraz odczytem.
 **Testy:** `run_tests.js` **1285** (nowe sekcje 93–96, przepisane 17, 55, 62),
 `smoke_draw.js` 30, `browser_test.js` 45. 11 celowych psuć, wszystkie złapane.
 
-## 5-0li. ZMIANY update36 (hakowanie drzwi, sporne moduły, cmentarz z historią służby, kontrakt startowy)
+## 5-0lj. ZMIANY update36 (hakowanie drzwi, sporne moduły, cmentarz z historią służby, kontrakt startowy)
 
 **1. GRAVEYARD znika z menu głównego.** `MENU_ITEMS` to teraz `['ENTER BASE','CONTINUE']`.
 Polegli mieszkają na zakładce MEMORIAL („THE HILL") w bazie. DOM-owy modal
@@ -14949,7 +14956,7 @@ w evencie „oddaj załoganta jako trybut" przekazywało STRING zamiast obiektu 
 **Testy:** `run_tests.js` **1226** (nowe sekcje 86–92, przepisane 3 i 55),
 `smoke_draw.js` 30, `browser_test.js` 45. 19 celowych psuć, wszystkie złapane.
 
-## 5-0lj. ZMIANY update35 (JEDEN MAGAZYN, klasy broni, cmentarz, 6 bugów załogi)
+## 5-0lk. ZMIANY update35 (JEDEN MAGAZYN, klasy broni, cmentarz, 6 bugów załogi)
 
 **1. JEDEN MAGAZYN NA WSZYSTKO.** Użytkownik: „sa 2 oddzielne magazyny na bron
 i rakiety i 2 na inne, zlikwiduj salvage i zrob jeden glowny magazyn".
@@ -15064,7 +15071,7 @@ kadłubie bossa, znikał z baraków za wygranie walki. Dodane.
 `smoke_draw.js` 30, `browser_test.js` 45. Każda nowa sekcja zweryfikowana celowym
 psuciem kodu (17 psuć, wszystkie złapane).
 
-## 5-0lk. ZMIANY update34 (WAREHOUSE wchłonięty przez SUPPLY, UI bazy, załoga przy konsolach, 3 realne bugi)
+## 5-0ll. ZMIANY update34 (WAREHOUSE wchłonięty przez SUPPLY, UI bazy, załoga przy konsolach, 3 realne bugi)
 
 Duża partia z listy użytkownika. Kolejność niżej = kolejność w jego wiadomości.
 
@@ -15292,7 +15299,7 @@ sekcje logiki sprawdzone celowym psuciem kodu (wyłączona gałąź „shelf" �
 2 błędy w sekcji 65; wyłączony fallback sprzedaży przy pełnej półce →
 1 błąd w sekcji 66).
 
-## 5-0ll. ZMIANY update32 (kolory ładowania, reaktor jako moduł, przebudowa UI bazy)
+## 5-0lm. ZMIANY update32 (kolory ładowania, reaktor jako moduł, przebudowa UI bazy)
 
 **1. Kwadraciki ładowania w kolorze broni.** `Renderer.weaponStyleColor(key, type)` zwraca
 kolor ze stylu danej broni; `Weapon.draw` i karty w HUD używają go zamiast stałej czerwieni.
@@ -15332,7 +15339,7 @@ CIENKI pierścień wokół postaci — linia 1px plus druga, słabsza obwódka t
 (jeden kolor dla wszystkich broni → 1, reaktor bez scramu → 2, powrót skalowania → 1,
 powrót elipsy → 1).
 
-## 5-0lm. ZMIANY update31 (jaja we wrakach, sprite'y pająków, grafika broni, nazwy egipskie)
+## 5-0ln. ZMIANY update31 (jaja we wrakach, sprite'y pająków, grafika broni, nazwy egipskie)
 
 **1. ZGŁOSZONY BUG: „widzę ludzi we wrakach".** `CrewMember` w konstruktorze robił
 `this.anim = Animation.crewIdle(!isPlayer)` BEZPOŚREDNIO, więc `_animState` zostawało
@@ -15382,7 +15389,7 @@ z listy i że się nie powtarzają.
 (sprite pająka z konstruktora → 2 błędy, jaja od razu wyklute → 4, śluzy natychmiastowe → 3,
 identyczne lasery → 1, ściśnięte pudełka ładowania → 1).
 
-## 5-0ln. ZMIANY update30 (bilans modułów, drzwi na czas, grafika broni, naprawa w bazie)
+## 5-0lo. ZMIANY update30 (bilans modułów, drzwi na czas, grafika broni, naprawa w bazie)
 
 **1. Osłony startują z 2 pipsami.** `SYSTEM_DEFS.shields.startLevel = 2`, a `addModule`/
 `addModuleAt` czytają `startLevel ?? 1`. Poziom osłon liczy PIPSY (2 = jedna warstwa),
@@ -15437,7 +15444,7 @@ w hangarze. Fabrycznie nowy wpis (`data: null`) jest materializowany przed napra
 (osłony na lvl 1 → 2 błędy, liniowe ceny → 3, drzwi natychmiastowe → 2, pająki naprawiające
 → 1, wąski odstęp salwy → 2).
 
-## 5-0lo. ZMIANY update29 (broń tylko w mount albo w skrzyni, kolory korporacji, martwe wraki, hangar)
+## 5-0lp. ZMIANY update29 (broń tylko w mount albo w skrzyni, kolory korporacji, martwe wraki, hangar)
 
 **1. Broń: BOLTED ON albo BOXED, nic pomiędzy.** Był bug — dało się zrobić UNBOX i mieć broń
 "w powietrzu", bez zajmowania miejsca.
@@ -15483,7 +15490,7 @@ Pod statkiem `_moduleStrip()` — ikona, nazwa i pipsy poziomu każdego modułu.
 (fallback koloru → 2 błędy, repair bez koloru → 1, sprite pająka = sprite załogi → 1,
 zdejmowanie broni na rack → 3).
 
-## 5-0lp. ZMIANY update28 (dokowanie, wraki po których się chodzi, pająki i wirus)
+## 5-0lq. ZMIANY update28 (dokowanie, wraki po których się chodzi, pająki i wirus)
 
 **NOWY PLIK `js/wreck.js`** — dokowanie i derelikty. Ładowany PO `lootscreen.js`,
 dopisany do `LATE_MODULES` (samonaprawa starego index.html) i do `LOAD_ORDER` w harness.
@@ -15544,7 +15551,7 @@ Nowe sekcje 47-51 sprawdzone celowym psuciem (brak zarażania → 2, klinika lec
 `Save.addToGraveyard` leciało na null) — dlatego `grep FAIL` nic nie pokazał.
 Przy deliberate-break check zawsze patrzeć na OGON wyjścia, nie tylko na FAIL.
 
-## 5-0lq. ZMIANY update27 (łączenie stosów, skrytka na broń, winda po abordażu)
+## 5-0lr. ZMIANY update27 (łączenie stosów, skrytka na broń, winda po abordażu)
 
 **1. ŁĄCZENIE STOSÓW.** `CargoGrid.canMerge(src,dst)` / `CargoGrid.merge(src,dst)` (statyczne) —
 ten sam `defKey`, oba stosy, oba nieuszkodzone, cel ma miejsce. `merge` przelewa
@@ -15584,7 +15591,7 @@ celowym psuciem (brak merge przy dropie → 1, liczenie uszkodzonych → 2, brak
 Testy klikają teraz przyciski ekranu łupu **po nazwie** (`LootScreen._zoneFor('takeAll')`),
 bo dodanie TIDY przesunęło cały rząd i stare współrzędne trafiały w zły przycisk.
 
-## 5-0lr. ZMIANY update26 (STOSY: ilość JEST przedmiotem)
+## 5-0ls. ZMIANY update26 (STOSY: ilość JEST przedmiotem)
 
 **1. Przedmioty mają ILOŚĆ, nie są tokenami do sprzedania.**
 `CargoItem` ma `qty`, def ma `stackMax`. Nowe defy:
@@ -15630,7 +15637,7 @@ CZĘŚCIOWO ZUŻYTE (1..70% pojemności) — test pilnuje, że większość jest
 **Testy:** 569 asercji w 42 sekcjach. Nowe sekcje 38-42 sprawdzone celowym psuciem
 (brak dopełniania stosów → 1 błąd, medkit zawsze zużywany → 1, brak `_syncStore` → 1).
 
-## 5-0ls. ZMIANY update25 (amunicja i broń w ładowni, salwy, więcej wraków)
+## 5-0lt. ZMIANY update25 (amunicja i broń w ładowni, salwy, więcej wraków)
 
 **1. Rakiety i broń zajmują miejsce w ładowni.**
 - `cargo.js`: trzy tiery skrzyń z bronią — `gun_crate_s` 2x2 (≤50 CC), `gun_crate` 3x2 (≤75 CC),
@@ -15672,7 +15679,7 @@ w tubie NIE porusza się i NIE jest rysowany, a w momencie startu dostaje własn
 celowym psuciem kodu (brak stagger → 2 błędy, jeden rozmiar skrzyni → 2, brak odejmowania
 z magazynu → 1, brak auto-rozpakowania → 2).
 
-## 5-0lt. ZMIANY update24 (ładownia siatkowa + ekran łupu)
+## 5-0lu. ZMIANY update24 (ładownia siatkowa + ekran łupu)
 
 Pierwszy etap planu z `claude/roadmap-inventory-dokowanie.md`: łup przestał być rzutem kostką,
 a stał się układanką.
@@ -15723,7 +15730,7 @@ Pułapka złapana przy okazji: pierwszy test chłodziarki przechodził nawet po 
 chłodzenia (apteczka leżała poza zasięgiem rdzenia) — test bez deliberate-break check jest wart tyle,
 co jego brak.
 
-## 5-0lu. ZMIANY update23 (UI portów + oprawa graficzna)
+## 5-0lv. ZMIANY update23 (UI portów + oprawa graficzna)
 - **STACJA / REPAIR przepisana**: lewa kolumna = STAN STATKU (pasek kadłuba, He2, rakiety, CC,
   lista uszkodzonych modułów, kondycja KAŻDEGO załoganta) — bez tego gracz kupował naprawę
   nie wiedząc ile jej trzeba. Prawa = usługi z WYBOREM ILOŚCI (+1 / +5 / ALL, każdy przycisk
@@ -15753,7 +15760,7 @@ co jego brak.
   Test sekcji 24 to wykrywa — ale UWAGA: Proxy-ctx z harnessu ma save/restore jako no-op,
   więc test buduje własny ctx MODELUJĄCY stos stanu. Inaczej testowałby atrapę.
 
-## 5-0lv. ZMIANY update22
+## 5-0lw. ZMIANY update22
 - **STATKI**: `scout` STRACIŁ moduł osłon — ma teraz `r_hold` typu `empty` (pierwszy realny wybór
   gracza: co tam wstawić). Nowy kupny `hauler` ("Freighter Mule", 240 CC): 2 pokłady, **8 pokoi**
   (3 puste), reaktor 8. Geometria jak scout (szyb 114, kolumny 20|100 · 128|208 · 208|288 · 288|368).
@@ -15782,7 +15789,7 @@ co jego brak.
   **PUŁAPKA CSS**: `.station-content` to GRID (`auto-fill minmax(200px,1fr)`) — własny kontener
   musi mieć `grid-column:1/-1`, inaczej ląduje w jednej 200-px kolumnie i wszystko się zgniata.
 
-## 5-0lw. ZMIANY update21 (hotfix + nowy typ testów)
+## 5-0lx. ZMIANY update21 (hotfix + nowy typ testów)
 - **BUG KRYTYCZNY (zgłoszony): "ENTER BASE tylko dźwięk i nic"** — użytkownik rozpakował paczkę,
   ale `index.html` NIE został nadpisany, więc `js/base.js` i `js/basescreen.js` nigdy się nie
   ładowały. Klik → `Audio.sfx.uiClick()` → `BaseScreen is not defined` → wyjątek i cisza.
@@ -15808,7 +15815,7 @@ co jego brak.
   `ctx.save()/restore()`. Przycisk LAUNCH zakotwiczony do prawej krawędzi panelu (nachodził na
   manifest). Przycisk w stoczni wyższy (podpis nie wchodził na ramkę).
 
-## 5-0lx. ZMIANY update20 (DUŻA: meta-progresja)
+## 5-0ly. ZMIANY update20 (DUŻA: meta-progresja)
 - **NOWE PLIKI**: `js/base.js` (model bazy) + `js/basescreen.js` (ekran bazy).
   W index.html ładowane PO station.js, PRZED renderer.js. base.js potrzebuje Save + CrewMember.
 - **BAZA DOMOWA** — stan trzymany w zwykłym save'ie pod `_data.base` (jeden rekord localStorage;
@@ -15841,7 +15848,7 @@ co jego brak.
   CC zielone / He2 czerwone (czerwień jaśnieje przy ≤2); Laser Mk I chargeTime 5→6 i
   `fireChance: 0.10` (NOWE pole w WEAPON_DEFS — `receiveHit` czyta `def.fireChance ?? 0.25`).
 
-## 5-0ly. ZMIANY update19
+## 5-0lz. ZMIANY update19
 - **KRYTYCZNE: `W is not defined` w `_drawCombat`** — blok "Enemy escape progress" czytał `W`,
   które jest zadeklarowane w INNYM (zagnieżdżonym) bloku wyżej. Każda klatka, w której wróg
   spoolował FTL, rzucała ReferenceError z całego `_drawCombat` → czarny/zamrożony ekran.
@@ -15874,7 +15881,7 @@ co jego brak.
 - **Ikona ostrzeżenia o ucieczce wroga** — do paska postępu doszedł pulsujący trójkąt `!` nad
   kadłubem wroga z licznikiem `FTL SPOOLING — Xs`.
 
-## 5-0lz. ZMIANY update18
+## 5-0ma. ZMIANY update18
 - **WALUTA/PALIWO — tylko etykiety!** złom → **CC** (Corporation Credits), fuel → **He2**.
   Pola w SAVE nadal nazywają się `scrap` i `fuel` (kompatybilność) — NIE zmieniać.
   `Utils.scrapStr/fuelStr/CURRENCY/FUEL_LABEL` = jedyne miejsce definicji. Symbol ⬡ usunięty

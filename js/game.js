@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.344';
+const GAME_VERSION = '0.345';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1144,7 +1144,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_cap0) UI.notify?.(`${_cap0.name} waits in the MESS — your first commander, a ${(_cap0.specialties ?? []).map(k => SKILL_DEFS[k]?.label ?? k).join(', ')} specialist`
                          + ` (${(Commander.ATTRS ?? []).filter(k => Commander.attr(_cap0, k) > 0).map(k => `${k} ${Commander.attr(_cap0, k)}`).join(', ')}).`, 'good');
     else if (typeof Story !== 'undefined' && Story.captainHeld?.())
-      UI.notify?.(`Nobody sits in the chair yet — your crew flies her on its own word. The first captain comes with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}.`, 'info');
+      UI.notify?.(`Nobody sits in the chair yet — no orders till the first captain comes, with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}. The crew mans its posts on its own.`, 'info');
   }
   function _drawMenuConfirm(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), R = _menuConfirmRects();
@@ -2125,12 +2125,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      the crew still goes across, comes back and runs (BOARD, RECALL, RETREAT — Act I's BOARDING chapter teaches the first
      two without a captain); SAVE POS, RETURN, OPEN ALL and CLOSE ALL are orders, and wait for him. A door clicked by hand
      is not an order (it never was). `CREW_WORD` — what the crew does on its own word. */
-  const CREW_WORD = ['board', 'recall', 'retreat'];
+  /* …AND THEN NONE AT ALL (update345, jj 16.12: „nie, rozkazy nie powinny działać bez kapitana, zrób abordaż tutorial
+     dopiero jak mamy kapitana"): with the chair empty no order goes — BOARD, RECALL and RETREAT wait for the captain too,
+     and BOARDING is Act III's chapter now. Walking a dead hulk is no order in a fight: on a wreck the crew still goes
+     across and comes back (`WRECK_WORD`). */
+  const CREW_WORD = [];
+  const WRECK_WORD = ['board', 'recall'];
+  const _crewWord = (key) => CREW_WORD.includes(key) || (_wreckMode && WRECK_WORD.includes(key));
   /** Is this order open now (`key`), or — with no key — is any? */
   function _ordersOpen(key = null) {
     if (_hasCommander()) return true;
     if (!_chairEmpty()) return false;
-    return key == null ? true : CREW_WORD.includes(key);
+    return key == null ? true : _crewWord(key);
   }
 
   /** Refuse an order and say why. Returns TRUE when it refused. */
@@ -2155,8 +2161,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    */
   function _orderRefused(key) {
     const label = Commander?.ROUTINE?.[key]?.label ?? key;
-    if (_chairEmpty() && !CREW_WORD.includes(key)) {                    // the captain's, not the crew's (update333)
-      UI.notify(`No captain in the chair yet — ${label} is a captain's order. On their own the crew only BOARDS, RECALLS and RETREATS.`, 'warn');
+    if (_chairEmpty() && !_crewWord(key)) {                             // the captain's, not the crew's (update333, update345)
+      UI.notify(`No captain in the chair yet — ${label} is a captain's order. The first captain comes with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}.`, 'warn');
       return true;
     }
     if (_needCommander(label, true)) return true;
@@ -2245,6 +2251,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _canRetreat() {
+    if (_chairEmpty()) {                                       // a captain's order too (update345)
+      UI.notify(`No captain in the chair yet — RETREAT is a captain's order. The first captain comes with the end of ACT ${Story.captainAct?.()?.roman ?? 'II'}.`, 'warn');
+      return false;
+    }
     if (_needCommander('RETREAT', true)) return false;
     /* her hull is gone (update287): nothing to run from — and a jump now would leave her crates behind */
     if (CombatManager.enemyDown) { UI.notify('Their ship is gone — clear the decks, then JUMP.', 'info'); return false; }

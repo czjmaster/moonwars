@@ -1893,7 +1893,7 @@ const Renderer = (() => {
     ctx.textAlign = 'left';
     /* EVERY ORDER COSTS KNOWLEDGE (update98), so the heading says how
        much — a button that greys out with no word why is a riddle. */
-    if (!mfd) ctx.fillText(crewWord ? 'ORDERS · NO CAPTAIN — THE CREW: BOARD, RECALL, RETREAT' : has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);
+    if (!mfd) ctx.fillText(crewWord ? 'ORDERS · NO CAPTAIN YET — THEY WAIT FOR THE CHAIR' : has ? 'ORDERS · 1 KN (BOARD 5)' : 'ORDERS — NO COMMANDER', ORDER_X, top + 8);   // update345
 
     /* Can he PAY for it? The same question game.js asks on the click. */
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;

@@ -129,32 +129,12 @@ const Story = (() => {
         'THE STALLS — QUARTERMASTER: He2, ammo, food. BROKER: buys cargo and ore. GUNSMITH and DRYDOCK: guns, hull and modules. CLINIC: wounds and pests.',
       ],
       done: 'Signed for, and the count is right. The jobs office in DISPATCH is open to you now — pick your own.' },
-    /* update300 — BOARDING: once in the chapter their assault team comes for our airlock when the first enemy's
-       hull is down to 70% (`boarders`, game.js `_storyBoarders`). Till then a new game cannot go across in a fight
-       (BOARD refused; a wreck can always be walked) and a refused surrender does not storm us. The hints are the
-       game's: BOARD is an order (commander, knowledge), the void has no air but for Pegasus, RECALL, the mercy
-       prisoners in the carbonite cells. */
-    { id: 'ch5', n: 6, title: 'BOARDING', giver: 'harold', mission: 'courier',
-      teaches: ['boarding'], off: [], boarders: true,
-      line: 'Somebody always comes through a pressure door. Meet them.',
-      brief: 'I dug regolith before I stood at this gate, and every miner knows one thing about a pressure door: '
-           + 'sooner or later somebody comes through it. This run somebody will — their people, onto your deck. '
-           + 'Meet them at the lock. Then, if you have the stomach for it, go over and knock on theirs. Phoenix '
-           + 'does this for a living. You only have to come back.',
-      hints: [
-        'THEIR STORM — their assault team crosses to our airlock and breaks in. Put your fighters in the module behind it before they do.',
-        'BOARD — select your people, then BOARD: they walk to our airlock, cross the void and smash into theirs. Nobody sits in the chair yet: the crew goes on its own word.',
-        'THE VOID — no air between the hulls: Pegasus people and robots cross unhurt; anybody else loses health every second out there.',
-        'RECALL — select the ones on their deck and RECALL: they come home the way they went.',
-        'PRISONERS — a beaten crew may beg for mercy. Take some of them into your cells, and keep the carbonite bay powered or they thaw.',
-      ],
-      done: 'You went over and you came back. Phoenix would hire you for that. Don\'t let them.' },
     /* update301 — the rest of Act I, four at once (jj 5.12 20:37: „zrób większy update, wszystko co masz").
        BORDER PATROL: the first contract of two sectors and a warlord at the end of it (MISSIONS.patrol, Rakh's
        carrier). Till then a new game flies one-sector contracts only ('long', base.js missionRefusal). The hints:
        the exit beacon, fuel for two, the posters and the bounty, their fighters (fighters.js: a gun and a click on
        one of her little modules). */
-    { id: 'ch6', n: 7, title: 'BORDER PATROL', giver: 'marshal', mission: 'patrol',
+    { id: 'ch6', n: 6, title: 'BORDER PATROL', giver: 'marshal', mission: 'patrol',
       teaches: ['long'], off: [],
       line: 'Two sectors, and a warlord\'s carrier at the end of them.',
       brief: 'Two sectors out, and at the end of the second a warlord called Rakh sits on a carrier and calls the lane '
@@ -170,7 +150,7 @@ const Story = (() => {
     /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
        (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
        Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
-    { id: 'ch8', n: 8, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
+    { id: 'ch8', n: 7, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
       teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
       line: 'Terra sends you a carrier. Fly her and bring her fighter home.',
       brief: 'Terra has a carrier for you — a Geb, out of their yard, with a fighter in her bay and a robot to launch '
@@ -189,7 +169,7 @@ const Story = (() => {
        (`moduleGift` gun/ammo/hull); a rack of missiles packed for her. The contract flies a hull with an artillery bay
        (`needsModule`) and closes when the launcher fired (`needsLauncher`, combat.js counts `launcherShots`). The hints:
        systems.js artillery (the launcher bay), weaponAmmo and the racks, Ship.piercesShields, update308's loaded tubes. */
-    { id: 'a1ar', n: 9, title: 'TWO KINDS OF GUN', giver: 'marcus', mission: 'courier',
+    { id: 'a1ar', n: 8, title: 'TWO KINDS OF GUN', giver: 'marcus', mission: 'courier',
       teaches: [], off: [], moduleGift: { type: 'artillery', gun: 'missile_basic', ammo: 'missile_rack', hull: 'hauler' },
       needsModule: 'artillery', needsLauncher: true,
       line: 'One gun eats power. The other eats warheads. Learn both.',
@@ -209,7 +189,7 @@ const Story = (() => {
        another in the hangar — after TWO KINDS OF GUN the Geb has one left — or the yard's rebuilt hauler (`moduleGift`); the contract flies a hull with a cloak (`needsModule`) and closes when it was
        engaged (`needsCloak`, game.js `_activateCloak` counts `cloaks`). The hints: systems.js cloaking (cloakLevels I 6 s /
        22 s, II 10 s / 30 s), game.js KeyC and the power bar's icon, receiveHit (CLOAKED: every shot misses). */
-    { id: 'a1ck', n: 10, title: 'THE CLOAK', giver: 'marshal', mission: 'courier',
+    { id: 'a1ck', n: 9, title: 'THE CLOAK', giver: 'marshal', mission: 'courier',
       teaches: [], off: [], moduleGift: { type: 'cloaking', hull: 'hauler' }, needsModule: 'cloaking', needsCloak: true,
       line: 'For a few seconds they cannot see you. Pick the seconds.',
       brief: 'The yard took a cloak off a smuggler last month, and the marshal\'s office has no use for it. Your ship does. For '
@@ -226,7 +206,7 @@ const Story = (() => {
        perfect, and between them a clear stone (game.js `_storyFinale`, `finale`). Cut a piece loose — the first
        Unidentified Mineral (cargo.js, jj's art variant A) — or log it; either way a page for the Chronicle, and
        the contract ends. Plan pkt 11: the phenomenon, then the connection; the name stays unsaid. */
-    { id: 'ch9', n: 11, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
+    { id: 'ch9', n: 10, title: 'PERFECT READINGS', giver: 'marcus', mission: 'courier',
       teaches: [], off: [], finale: true,
       line: 'Wrecks that read perfect. Go and look. Bring something back.',
       brief: 'Out past the last beacon there are wrecks that read perfect. Full air, full power, not a scratch — on '
@@ -752,11 +732,34 @@ const Story = (() => {
         'THE BOOK — B opens it: what they know, the tablets, the records and the Chronicle.',
       ],
       done: 'The crew listened. That is the whole of the chair — the rest is knowing what to say.' },
+    /* update345 (jj 16.12: „rozkazy nie powinny działać bez kapitana, zrób abordaż tutorial dopiero jak mamy kapitana"):
+       BOARDING left Act I for Act III, right after THE CHAIR — BOARD and RECALL are the captain's orders, so the chapter
+       flies with a captain in the chair (`needsCaptain`). Its id stays `ch5`, as the saves know it.
+       update300 — BOARDING: once in the chapter their assault team comes for our airlock when the first enemy's
+       hull is down to 70% (`boarders`, game.js `_storyBoarders`). Till then a new game cannot go across in a fight
+       (BOARD refused; a wreck can always be walked) and a refused surrender does not storm us. The hints are the
+       game's: BOARD is an order (commander, knowledge), the void has no air but for Pegasus, RECALL, the mercy
+       prisoners in the carbonite cells. */
+    { id: 'ch5', n: 2, title: 'BOARDING', giver: 'harold', mission: 'courier',
+      teaches: ['boarding'], off: [], boarders: true, needsCaptain: true,
+      line: 'Somebody always comes through a pressure door. Meet them.',
+      brief: 'I dug regolith before I stood at this gate, and every miner knows one thing about a pressure door: '
+           + 'sooner or later somebody comes through it. This run somebody will — their people, onto your deck. '
+           + 'Meet them at the lock. Then, if you have the stomach for it, go over and knock on theirs. Phoenix '
+           + 'does this for a living. You only have to come back.',
+      hints: [
+        'THEIR STORM — their assault team crosses to our airlock and breaks in. Put your fighters in the module behind it before they do.',
+        'BOARD — select your people, then BOARD: they walk to our airlock, cross the void and smash into theirs. It is the captain\'s order: 5 knowledge.',
+        'THE VOID — no air between the hulls: Pegasus people and robots cross unhurt; anybody else loses health every second out there.',
+        'RECALL — select the ones on their deck and RECALL: they come home the way they went.',
+        'PRISONERS — a beaten crew may beg for mercy. Take some of them into your cells, and keep the carbonite bay powered or they thaw.',
+      ],
+      done: 'You went over and you came back. Phoenix would hire you for that. Don\'t let them.' },
     /* THE CAPTAIN'S PATH: Marcus's word with the dock — a level more for the captain when the chapter is picked (`levelGift`,
        basescreen `_storyLevel`, Base.giftLevel); the contract flies with no point left unspent (`needsNoPoints`). The hints:
        commander.js mirror (crew XP → his), TREE_PATHS (their blurbs), TREE_SPEC_AT 6/12, TREE_MAX_PATHS 2, TREE_MAX_SPECS 4,
        knownSpecs (a crew 3/3 lit from day one). */
-    { id: 'a3c2', n: 2, title: 'THE CAPTAIN\'S PATH', giver: 'marcus', mission: 'courier',
+    { id: 'a3c2', n: 3, title: 'THE CAPTAIN\'S PATH', giver: 'marcus', mission: 'courier',
       teaches: [], off: [], needsCaptain: true, needsNoPoints: true, levelGift: true,
       line: 'A level up for your captain. Spend it before you leave.',
       brief: 'I put in a word at the dock for your captain, and the dock listened: they come back to you one level up. A level '
@@ -772,7 +775,7 @@ const Story = (() => {
       done: 'A captain who knows where they are going. Most of them never decide — they just get older.' },
     /* SPECIAL ORDERS: a captain who knows one (`needsSpecial`), and one given in a fight (`needsSpecialOrder`, game.js
        `_giveOrder` counts `specialOrders`). The hints: commander.js COMMANDER_ORDERS (once a fight, its cost, what each does). */
-    { id: 'a3c3', n: 3, title: 'SPECIAL ORDERS', giver: 'harold', mission: 'courier',
+    { id: 'a3c3', n: 4, title: 'SPECIAL ORDERS', giver: 'harold', mission: 'courier',
       teaches: [], off: [], needsCaptain: true, needsSpecial: true, needsSpecialOrder: true,
       line: 'An order only a captain can give. Give it when it counts.',
       brief: 'Any fool in the chair can say open the doors. A captain worth the chair has an order of their own — the one '
@@ -790,7 +793,7 @@ const Story = (() => {
        (`tabletGift`, Base.giftItem); the contract flies with a tablet on the captain's board (`needsBoardTablet`) and closes
        when one was used in a fight (`needsTabletUse`, game.js `_useTablet` counts `tabletsUsed`). Till then a new game finds
        no tablet anywhere ('tablets'). The hints: chips.js (the board, the wall, the families, the quick bar, knowledge). */
-    { id: 'a3c4', n: 4, title: 'DESTINY TABLETS', giver: 'marcus', mission: 'courier',
+    { id: 'a3c4', n: 5, title: 'DESTINY TABLETS', giver: 'marcus', mission: 'courier',
       teaches: ['tablets'], off: [], needsCaptain: true, needsBoardTablet: true, needsTabletUse: true,
       tabletGift: { key: 'tablet_golden_ratio_1', label: 'Golden Ratio I' },
       line: 'An old stone out of the salvage. Put it on the board and use it.',
@@ -810,7 +813,7 @@ const Story = (() => {
     /* MA'AT: their crew begs for mercy in the chapter's first fight at a third of their hull (`mercy`, combat.js — whatever the
        odds), and the chapter closes when the captain's Ma'at moved (`needsKarma`, Commander.shift counts `karmaMoved`). The
        hints: commander.js KARMA, chips.js (the wall), Commander.recruitInterest, CombatManager.noQuarter. */
-    { id: 'a3c5', n: 5, title: 'KARMA', giver: 'mei', mission: 'courier',
+    { id: 'a3c5', n: 6, title: 'KARMA', giver: 'mei', mission: 'courier',
       teaches: [], off: [], needsCaptain: true, mercy: true, needsKarma: true,
       line: 'They will beg. What your captain does then is written down.',
       brief: 'In Egypt they weighed a heart against a feather — Ma\'at, the order of things — karma, we say. Out there nobody weighs anything, '
@@ -830,7 +833,7 @@ const Story = (() => {
        commander's board when there is a cell for it, else in the hold (game.js `_storyRecord`), its recipe heard. Till then
        a new game finds no records: no drop, and no record or recipe at her café ('records'). The hints: chips.js
        RECORD_KINDS and finish.js. */
-    { id: 'ch7', n: 6, title: 'PAPYRI AND SEALS', giver: 'mei', mission: 'courier',
+    { id: 'ch7', n: 7, title: 'PAPYRI AND SEALS', giver: 'mei', mission: 'courier',
       teaches: ['records'], off: [], record: 'open_hand', needsCaptain: true,
       line: 'What the dead wrote down. She kept one for you.',
       brief: 'Papyri and seals — what the dead wrote down, and they wrote it to be used. A papyrus ends a fight in '
@@ -848,7 +851,7 @@ const Story = (() => {
       done: 'You used it, or you did not. Either way it is yours now — and the dead have more to say.' },
     /* THE SERPENT — the end of Act III: Apophis (MISSIONS.mothership, three sectors), a page of the Chronicle (`page`),
        and the act's pay. Apophis is Ma'at's old enemy, the serpent of chaos — the name is the game's own. */
-    { id: 'a3c7', n: 7, title: 'THE SERPENT', giver: 'harold', mission: 'mothership',
+    { id: 'a3c7', n: 8, title: 'THE SERPENT', giver: 'harold', mission: 'mothership',
       teaches: [], off: [], needsCaptain: true, page: true,
       line: 'Three sectors, and Apophis at the end of them.',
       brief: 'In old Egypt, Apophis was the serpent who tried to swallow the sun every night — chaos itself, the thing Ma\'at '
@@ -994,7 +997,7 @@ const Story = (() => {
   const ACTS = [
     { n: 1, roman: 'I',  chapters: CHAPTERS,      complete: true,  of: CHAPTERS.length },
     { n: 2, roman: 'II', chapters: ACT2_CHAPTERS, complete: true,  of: 9 },     // written to its end (update313)
-    { n: 3, roman: 'III', chapters: ACT3_CHAPTERS, complete: true, of: 7 },     // the captain's act (update314)
+    { n: 3, roman: 'III', chapters: ACT3_CHAPTERS, complete: true, of: 8 },     // the captain's act (update314); BOARDING its 2nd (update345)
     { n: 4, roman: 'IV', chapters: ACT4_CHAPTERS, complete: true, of: 6 },      // wanted and pirates (update316)
   ];
   /** Every chapter written, in the order they are flown. */
@@ -1358,6 +1361,7 @@ const Story = (() => {
     },
   };
   Object.entries(STAGES_LATER).forEach(([id, st]) => { const c = ALL.find(x => x.id === id); if (c) Object.assign(c, st); });
+  ALL.forEach(c => { if (STAGES[c.id] && !CHAPTERS.includes(c)) Object.assign(c, STAGES[c.id]); });   // BOARDING kept its Act I stage in Act III (update345)
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
   /** The act after the last one begun, by its numeral — what is being written next (update313). */
   function nextRoman(n) { return ROMAN[n + 1] ?? String(n + 1); }
