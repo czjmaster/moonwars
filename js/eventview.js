@@ -366,6 +366,107 @@ const EventView = (() => {
     ctx.textAlign = 'left';
   }
 
+  /* ══ IN THE v57 KIT (update357, jj's GPT mock-ups `v57_rozmowa` and `v57_zdarzenie`) ═════════════════════════
+     The same layout and the same rectangles — only the paint changes: the kit's steel panel; a channel's header with
+     its accent bar and a red LIVE, the ship's log on a gold plate; every face in a card frame with its name on a plate,
+     its role in the side's colour and a row of pips (ours: his hit points; theirs: the voice); the words in a sunk box
+     with a waveform at its foot while somebody talks; the choices as steel rows with a key box, the one under the
+     pointer glowing gold (or in its karma's colour). */
+  const KIT_ON = () => typeof UIKit !== 'undefined' && UIKit.V57 && UIKit.V57.event;
+
+  function _portraitKit(ctx, who, sp, at) {
+    const v = _v, K = UIKit;
+    const accent = _accentOf(who, sp);
+    const talking = speaking() === who;
+    const fx = at.x + (COL_W - PORTRAIT - 12) / 2 + 6, fy = at.y + 6;
+    K.portraitFrame(ctx, fx, fy, PORTRAIT, PORTRAIT, { accent, lit: talking });
+    const seed = v.seeds[who];
+    ctx.fillStyle = '#0a1220'; ctx.fillRect(fx, fy, PORTRAIT, PORTRAIT);
+    if (typeof CrewArt !== 'undefined') {
+      const colour = sp.colour ?? (sp.rec && typeof crewColor === 'function' ? crewColor(sp.rec) : '#8a8d93');
+      const face = { ...CrewArt.faceOf(seed, sp.rec?.race ?? sp.race ?? null) };
+      face.talk = v.mouth[who].shape;
+      face.blink = blinking(seed, v.t);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const paint = () => CrewArt.portrait(ctx, fx, fy, colour, face, PORTRAIT);
+      if (typeof Palette === 'undefined') paint(); else Palette.raw(paint);
+      ctx.restore();
+    }
+    if (who === 'them') {                                       // a transmission: scan lines and a roll
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let yy = fy; yy < fy + PORTRAIT; yy += 3) ctx.fillRect(fx, yy, PORTRAIT, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillRect(fx, fy + (v.t * 40) % PORTRAIT, PORTRAIT, 6);
+    }
+    const cx = at.x + COL_W / 2, ny = fy + PORTRAIT + 8;
+    K.namePlate(ctx, cx, ny, COL_W - 6, (sp.name || sp.role || '—').toUpperCase(), { size: 12 });
+    ctx.textAlign = 'center';
+    if (sp.name && sp.role) {
+      ctx.fillStyle = accent; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(_fit(ctx, sp.role, COL_W), cx, ny + 36);
+    }
+    ctx.textAlign = 'left';
+    /* the pips: ours his hit points, theirs the voice while it speaks */
+    const N = 7;
+    let lit;
+    if (who === 'us' && sp.rec && sp.rec.maxHp) lit = Math.max(0, Math.round(N * Math.max(0, sp.rec.hp) / sp.rec.maxHp));
+    else lit = talking ? 2 + Math.round(Math.abs(Math.sin(v.t * 7 + seed % 5)) * (N - 2)) : 0;
+    const pw = N * 10 - 2;
+    K.pips(ctx, Math.round(cx - pw / 2), ny + 44, N, lit, accent, 8, 2);
+  }
+
+  function _drawKit(ctx, ev, v, L, opts) {
+    const K = UIKit, P = L.panel, them = v.them, hostile = !!them?.hostile;
+    const W = opts.W ?? 1280, H = opts.H ?? 720;
+    ctx.fillStyle = 'rgba(3,5,10,0.62)';
+    ctx.fillRect(0, 0, W, H);
+    const accent = them ? _accentOf('them', them) : COL.ours;
+    K.panel(ctx, P.x, P.y, P.w, P.h, { accent, glass: 0.95 });
+    // the header
+    ctx.textAlign = 'left';
+    if (them) {
+      ctx.fillStyle = accent; ctx.fillRect(P.x + 22, P.y + 14, 3, 36);
+      ctx.fillStyle = accent; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(hostile ? 'HOSTILE CHANNEL' : 'OPEN CHANNEL', P.x + 34, P.y + 25);
+      ctx.fillStyle = COL.speech; ctx.font = '18px Orbitron, monospace';
+      ctx.fillText(_fit(ctx, ev.title, P.w - 190), P.x + 34, P.y + 48);
+      const on = Math.floor(v.t * 2) % 2 === 0;
+      ctx.save();
+      if (on) { ctx.shadowColor = '#ff3a4a'; ctx.shadowBlur = 8; }
+      ctx.fillStyle = on ? '#ff3a4a' : '#4a1a20';
+      ctx.beginPath(); ctx.arc(P.x + P.w - 78, P.y + 30, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#ff5566'; ctx.font = 'bold 13px Share Tech Mono, monospace';
+      ctx.fillText('LIVE', P.x + P.w - 66, P.y + 35);
+    } else {
+      K.titlePlate(ctx, P.x + 20, P.y - 15, "SHIP'S LOG", { accent: '#ffd27a', size: 14 });
+      ctx.fillStyle = COL.speech; ctx.font = '18px Orbitron, monospace';
+      ctx.fillText(_fit(ctx, ev.title, P.w - 60), P.x + 26, P.y + 44);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(P.x + 20, P.y + 58, P.w - 40, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(P.x + 20, P.y + 59, P.w - 40, 1);
+    // the faces
+    if (L.us) _portraitKit(ctx, 'us', v.us, L.us);
+    if (L.them) _portraitKit(ctx, 'them', them, L.them);
+    // the box the words go in, sunk, and its waveform while somebody talks
+    const T = L.text;
+    ctx.fillStyle = 'rgba(4,8,16,0.82)'; ctx.fillRect(T.x, T.y, T.w, T.h);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(T.x, T.y, T.w, 1); ctx.fillRect(T.x, T.y, 1, T.h);
+    ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(T.x + 0.75, T.y + 0.75, T.w - 1.5, T.h - 1.5);
+    ctx.fillStyle = K.rgba(accent, 0.5); ctx.fillRect(T.x + 4, T.y + T.h - 2, T.w - 8, 1);
+    const talker = speaking();
+    if (talker && T.h > 90) {
+      const wc = talker === 'us' ? COL.ours : accent, cxw = T.x + T.w / 2, wy = T.y + T.h - 22, span = Math.min(260, T.w * 0.42);
+      ctx.fillStyle = K.rgba(wc, 0.35); ctx.fillRect(cxw - span, wy, span * 2, 1);
+      for (let i = -16; i <= 16; i++) {
+        const k = 1 - Math.abs(i) / 17, hh = 2 + k * k * 12 * Math.abs(Math.sin(v.t * 11 + i * 0.9));
+        ctx.fillStyle = K.rgba(wc, 0.5 + 0.5 * k);
+        ctx.fillRect(Math.round(cxw + i * 5 - 1), Math.round(wy - hh), 2, Math.round(hh * 2));
+      }
+    }
+  }
+
   /**
    * Paint the event. `opts`: { reporter, hasCommander, mouse, W, H }.
    * Returns the layout, choice rectangles included, for the hit test.
@@ -380,6 +481,9 @@ const EventView = (() => {
     const { panel: P } = L;
     const them = v.them;
     const hostile = !!them?.hostile;
+    const kit = KIT_ON();
+    if (kit) _drawKit(ctx, ev, v, L, opts);
+    else {
 
     // the room goes dark around it
     ctx.fillStyle = 'rgba(3,5,10,0.62)';
@@ -421,13 +525,17 @@ const EventView = (() => {
     // the faces
     if (L.us) _portrait(ctx, 'us', v.us, L.us);
     if (L.them) _portrait(ctx, 'them', them, L.them);
+    }
 
     // the words, as far as they have been said
     const T = L.text;
+    if (!kit) {
     ctx.fillStyle = 'rgba(6,10,20,0.6)';
     ctx.fillRect(T.x, T.y, T.w, T.h);
     ctx.strokeStyle = COL.line; ctx.lineWidth = 1;
     ctx.strokeRect(T.x + 0.5, T.y + 0.5, T.w - 1, T.h - 1);
+    }
+    const accent0 = them ? _accentOf('them', them) : COL.ours;
     ctx.font = '14px Share Tech Mono, monospace';
     /* THE WORDS THAT MATTER IN COLOUR (update276, C18 stage 4): the signed numbers, the resources, the rarities —
        RichText's own spans over the plain text, so the letters still type out one by one. */
@@ -460,7 +568,7 @@ const EventView = (() => {
       if (v.idx >= ln.from && v.idx <= ln.to && v.doneAt === null) caret = { x: lx, y: ly };
     });
     if (caret && Math.floor(v.t * 3) % 2 === 0) {
-      ctx.fillStyle = v.own[Math.max(0, v.idx - 1)] === 'them' ? accent : COL.ours;
+      ctx.fillStyle = v.own[Math.max(0, v.idx - 1)] === 'them' ? accent0 : COL.ours;
       ctx.fillRect(caret.x + 1, caret.y - 12, 8, 14);
     }
 
@@ -481,6 +589,14 @@ const EventView = (() => {
                  : km < 0 ? { line: COL.bad,  fill: 'rgba(255,85,102,0.16)' }
                  :          { line: COL.ours, fill: 'rgba(26,140,255,0.22)' };
       ctx.globalAlpha = 0.35 + 0.65 * lit;
+      let labelX = r.x + 42;
+      if (kit) {                                  // a steel row, its key in a box, gold under the pointer (update357)
+        labelX = UIKit.choiceRow(ctx, r.x, r.y, r.w, r.h, i + 1, { state: on ? 'hover' : 'normal', tone: km ? tone.line : undefined });
+        ctx.textAlign = 'left';
+        ctx.fillStyle = km ? tone.line : (on ? '#ffe2a8' : COL.speech);
+        ctx.font = '14px Share Tech Mono, monospace';
+        ctx.fillText(c.label, labelX, r.y + 24);
+      } else {
       ctx.fillStyle = on ? tone.fill : 'rgba(16,24,42,0.95)';
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
       ctx.strokeStyle = km ? tone.line : (on ? COL.ours : COL.line);
@@ -497,6 +613,7 @@ const EventView = (() => {
       ctx.fillStyle = km ? tone.line : (on ? COL.ours : COL.text);
       ctx.font = '13px Share Tech Mono, monospace';
       ctx.fillText(c.label, r.x + 42, r.y + 24);
+      }
       let right = r.x + r.w - 14;
       if (km) {
         ctx.textAlign = 'right';
@@ -508,8 +625,8 @@ const EventView = (() => {
       /* WHAT IT COSTS AND WHAT IT BRINGS, AT A GLANCE (update276): right-aligned, in RichText */
       const hint = choiceHint(c);
       if (hint && typeof RichText !== 'undefined') {
-        ctx.font = '13px Share Tech Mono, monospace';
-        const left = r.x + 42 + ctx.measureText(c.label).width + 16;
+        ctx.font = kit ? '14px Share Tech Mono, monospace' : '13px Share Tech Mono, monospace';
+        const left = labelX + ctx.measureText(c.label).width + 16;
         const HL = RichText.layout(ctx, hint, Math.max(40, right - left), { size: 11 });
         if (HL.lines.length === 1) RichText.drawLayout(ctx, HL, right - HL.w, r.y + 11);
       }
@@ -518,10 +635,11 @@ const EventView = (() => {
 
     // what the keys do
     ctx.textAlign = 'center';
-    ctx.fillStyle = COL.faint; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillStyle = kit ? '#8a9ab0' : COL.faint; ctx.font = kit ? '12px Share Tech Mono, monospace' : '10px Share Tech Mono, monospace';
     const n = ev.choices.length;
-    ctx.fillText(ready ? (n > 1 ? `1–${n} OR CLICK — CHOOSE` : '1 OR CLICK — CONTINUE')
-                       : 'CLICK OR SPACE — SKIP', P.x + P.w / 2, L.hintY);
+    const sep = kit ? ' · ' : ' — ';
+    ctx.fillText(ready ? (n > 1 ? `1–${n} OR CLICK${sep}CHOOSE` : `1 OR CLICK${sep}CONTINUE`)
+                       : `CLICK OR SPACE${sep}SKIP`, P.x + P.w / 2, L.hintY);
     ctx.textAlign = 'left';
 
     L.hover = hover ? hover.i : -1;

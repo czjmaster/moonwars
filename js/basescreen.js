@@ -1304,6 +1304,21 @@ const BaseScreen = (() => {
        name (already taken, or empty) leaves the box open with the
        reason on the flash line, because closing it would throw away
        what he typed. */
+    if (_rename && _v57('confirm')) {
+      /* IN THE v57 KIT (update357, jj's GPT `v57_pytania`): RENAME on a plate, the old name, the kit's field, OK / CANCEL */
+      _zones = [];
+      const r = _renameRects(W, H);
+      ctx.fillStyle = 'rgba(3,5,10,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      UIKit.modal(ctx, r.panel.x, r.panel.y, r.panel.w, r.panel.h, { title: 'RENAME', titleCol: '#e2ecf8', accent: '#4db8ff' });
+      UIKit.text(ctx, `was ${_rename.from ?? ''}`, r.panel.x + r.panel.w / 2, r.panel.y + 46, { size: 13, col: '#9fb4cc', align: 'center' });
+      UIKit.field(ctx, r.field.x, r.field.y, r.field.w, r.field.h, _rename.buffer, { t: _blink, accent: '#4db8ff' });
+      _kitBtn(ctx, r.ok, 'OK', 'renameOk', '#4db8ff', true);
+      _kitBtn(ctx, r.cancel, 'CANCEL', 'renameCancel', '#9fb4cc', false);
+      _zones.push({ ...r.panel, act: 'noop' });
+      _zones.push({ x: 0, y: 0, w: W, h: H, act: 'renameCancel' });
+      return;
+    }
     if (_rename) {
       _zones = [];
       const r = _renameRects(W, H);
@@ -1344,6 +1359,22 @@ const BaseScreen = (() => {
        in this screen with no undo, so it is the one that asks.
        Same modal contract as the dossier above: drawn last, clears the
        zones, and the only live buttons are its own. */
+    if (_confirm && _v57('confirm')) {
+      /* IN THE v57 KIT (update357): ARE YOU SURE? on a plate, the question with its money in green, what changes under
+         it, the answer lit in its own colour and CANCEL in steel */
+      _zones = [];
+      const r = _confirmRects(W, H), cx = r.panel.x + r.panel.w / 2;
+      ctx.fillStyle = 'rgba(3,5,10,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      UIKit.modal(ctx, r.panel.x, r.panel.y, r.panel.w, r.panel.h, { title: 'ARE YOU SURE?', titleCol: '#e2ecf8', accent: '#ffb020' });
+      _moneyLine(ctx, _confirm.text, cx, r.panel.y + 48, 15);
+      if (_confirm.detail) UIKit.text(ctx, _confirm.detail, cx, r.panel.y + 72, { size: 13, col: '#9fb4cc', align: 'center' });
+      _kitBtn(ctx, r.yes, _confirm.yes ?? 'SELL', 'confirmYes', _confirm.yesCol ?? '#ffb020', true);
+      _kitBtn(ctx, r.no, 'CANCEL', 'confirmNo', '#9fb4cc', false);
+      _zones.push({ ...r.panel, act: 'noop' });
+      _zones.push({ x: 0, y: 0, w: W, h: H, act: 'confirmNo' });
+      return;
+    }
     if (_confirm) {
       _zones = [];
       const r = _confirmRects(W, H);
@@ -1376,6 +1407,29 @@ const BaseScreen = (() => {
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'confirmNo' });
     }
+  }
+
+  /* THE v57 KIT'S HELPERS (update357) */
+  const _v57 = (k) => typeof UIKit !== 'undefined' && !!UIKit.V57?.[k];
+  /** A kit button on `r` that is also its zone. */
+  function _kitBtn(ctx, r, label, act, col, main, arg = null) {
+    const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, main, size: 14,
+      state: hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal' });
+    if (hot) Audio.hoverCue?.(`k:${act}:${arg}`);
+    _zones.push({ ...r, act, arg });
+  }
+  /** One centred line with every „N CC” in green (the kit's money colour). */
+  function _moneyLine(ctx, s, cx, y, size = 14) {
+    const parts = String(s ?? '').split(/(\d[\d,]* CC)/);
+    ctx.font = `${size}px Share Tech Mono, monospace`;
+    const w = parts.reduce((a, p) => a + (ctx.measureText?.(p)?.width ?? p.length * size * 0.6), 0);
+    let x = cx - w / 2;
+    parts.forEach(p => {
+      if (!p) return;
+      UIKit.text(ctx, p, x, y, { size, col: /\d CC$/.test(p) ? '#1aff8c' : '#e2ecf8' });
+      x += ctx.measureText?.(p)?.width ?? p.length * size * 0.6;
+    });
   }
 
   /* ONE SOURCE FOR THE CONFIRM GEOMETRY — the drawing and the hit test
@@ -6733,7 +6787,128 @@ const BaseScreen = (() => {
     return g.kind === 'cc' ? 'money' : g.kind === 'gun' ? 'weapon' : g.kind === 'lost' ? 'cross'
          : { fuel: 'he2', air: 'air', missiles: 'missile', food: 'ration', scan: 'pin' }[g.key] ?? 'cargo';
   }
+  /* THE CRATE IN THE v57 KIT (update358, jj's GPT `v57_skrzynka`): its name on a plate with three slashes either side,
+     the house's sign and seal, the crate on a lit plinth (light pouring out of it once open), what was in it as big cards
+     fanned out under it — the icon, the amount in its colour, where it went — and TAKE / NEXT CRATE in the kit. */
+  const CRATE_KIT = { dy: 38, card: { w: 146, h: 150, gap: 12, y: 404 }, plinth: { rx: 0.64, ry: 30 } };   // dy: clear of the town's notice under its title band
+  function _drawCrateViewKit(ctx, W, H) {
+    const O = _crateOpen, V = CRATE_VIEW, DY = CRATE_KIT.dy, P = { ...V.panel, y: V.panel.y + DY }, c = O.crate, act = c.tier === 'act', K = UIKit;
+    const T = Base.CRATE_TIERS?.[c.tier] ?? { label: 'CRATE' };
+    const house = typeof Moon !== 'undefined' ? Moon.houseLabel(c.house).toUpperCase() : c.house.toUpperCase();
+    const hcol = typeof Moon !== 'undefined' ? Moon.houseColor(c.house) : '#ffb020';
+    const tone = act ? '#ffd27a' : '#1aff8c';
+    const t = _blink - O.t0;
+    if (O.phase === 'opening' && t >= V.shake) { O.phase = 'open'; O.t0 = _blink; Audio.sfx.levelUp?.(); }
+    ctx.fillStyle = 'rgba(2,4,10,0.86)'; ctx.fillRect(0, 0, W, H);
+    K.panel(ctx, P.x, P.y, P.w, P.h, { accent: tone, glass: 0.93 });
+    // the name on its plate, three slashes either side
+    ctx.font = '20px Orbitron, monospace';
+    const tw = (ctx.measureText?.(T.label)?.width ?? T.label.length * 14) + 40;
+    const plate = K.titlePlate(ctx, Math.round(W / 2 - tw / 2), P.y - 16, T.label, { accent: '#eef4ff', size: 20 });
+    ctx.fillStyle = tone;
+    [-1, 1].forEach(sd => {
+      for (let i = 0; i < 3; i++) {
+        const x0 = sd < 0 ? plate.x - 22 - i * 9 : plate.x + plate.w + 10 + i * 9, y0 = P.y - 4;
+        ctx.beginPath(); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x0 + 8, y0); ctx.lineTo(x0 + 4, y0 + 8); ctx.lineTo(x0, y0 + 8); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillRect(sd < 0 ? P.x + 20 : plate.x + plate.w + 40, P.y, sd < 0 ? plate.x - 50 - P.x - 20 : P.x + P.w - 20 - (plate.x + plate.w + 40), 1);
+    });
+    // the house's sign and what it was for
+    let why = '';
+    try {
+      if (c.tier === 'act') why = `for ACT ${['', 'I', 'II', 'III', 'IV', 'V'][c.from] ?? c.from}, flown to its end`;
+      else { const ch = Story.chapterById(c.from); why = ch ? `for ${Story.kick(ch)} — ${ch.title}` : ''; }
+    } catch (e) { why = ''; }
+    ctx.font = '13px Share Tech Mono, monospace';
+    const seal = `${house}'S SEAL  ·  ${why}`, sw = ctx.measureText?.(seal)?.width ?? seal.length * 8;
+    const sx = W / 2 - sw / 2 + 14;
+    if (Renderer.STAT_ICONS?.[`corp_${c.house}`]) Renderer.drawStatIcon(ctx, `corp_${c.house}`, sx - 30, P.y + 26, 18, hcol);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(sx - 8, P.y + 25, 1, 20);
+    ctx.textAlign = 'left'; ctx.fillStyle = hcol; ctx.fillText(seal, sx, P.y + 40);
+    // the plinth, its rim lit; light out of the crate once it is open
+    const C = { ...V.crate, cy: V.crate.cy + DY }, k = act ? 1.08 : 1, cw = C.w * k, ch = C.h * k;
+    const open = O.phase === 'open';
+    const px = C.cx, py = C.cy + ch / 2 - 8, prx = cw * CRATE_KIT.plinth.rx, pry = CRATE_KIT.plinth.ry;
+    ctx.save();
+    const pg = ctx.createLinearGradient ? ctx.createLinearGradient(0, py - pry, 0, py + pry) : null;
+    if (pg) { pg.addColorStop(0, '#2a3242'); pg.addColorStop(1, '#0c1018'); ctx.fillStyle = pg; } else ctx.fillStyle = '#1a2030';
+    ctx.beginPath(); ctx.ellipse(px, py + 8, prx, pry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = K.STEEL.hi; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(px, py, prx, pry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowColor = tone; ctx.shadowBlur = 12; ctx.strokeStyle = K.rgba(tone, 0.85); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(px, py, prx * 0.82, pry * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 14; i++) {                                   // the lamps round its rim
+      const a = (i / 14) * Math.PI * 2, on = (Math.floor(_blink * 4) + i) % 3 === 0;
+      ctx.fillStyle = on ? tone : K.rgba(tone, 0.35);
+      ctx.fillRect(Math.round(px + Math.cos(a) * prx * 0.92 - 2), Math.round(py + Math.sin(a) * pry * 0.92 - 1), 4, 2);
+    }
+    ctx.restore();
+    const glow = O.phase === 'opening' ? t / V.shake : open ? Math.max(0.35, 1 - t * 0.6) : 0.15 + 0.1 * Math.sin(_blink * 3);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (open) {                                                       // rays, slowly turning
+      ctx.translate(C.cx, C.cy);
+      ctx.rotate(_blink * 0.15);
+      for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6);
+        const rg = ctx.createLinearGradient ? ctx.createLinearGradient(0, 0, cw * 0.9, 0) : null;
+        if (rg) { rg.addColorStop(0, `rgba(255,210,120,${0.30 * glow})`); rg.addColorStop(1, 'rgba(255,210,120,0)'); ctx.fillStyle = rg; }
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cw * 0.9, -18); ctx.lineTo(cw * 0.9, 18); ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(C.cx, C.cy, 10, C.cx, C.cy, cw * 0.75) : null;
+    if (g) { g.addColorStop(0, `rgba(255,210,120,${0.55 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(C.cx - cw, C.cy - ch * 1.2, cw * 2, ch * 2.4); }
+    ctx.restore();
+    const im = _art(`crate_${c.house}_${open ? 'open' : 'sealed'}`) ?? _art(`crate_terra_${open ? 'open' : 'sealed'}`);
+    const shake = O.phase === 'opening' ? Math.sin(t * 60) * 5 * (t / V.shake) : 0;
+    if (im) ctx.drawImage(im, C.cx - cw / 2 + shake, C.cy - ch / 2 - 10, cw, ch);
+    else { ctx.fillStyle = hcol; ctx.fillRect(C.cx - cw / 2 + shake, C.cy - ch / 2 - 10, cw, ch); }
+    // what was in it: big cards, fanned
+    _crateCards = [];
+    if (open && O.res) {
+      const got = O.res.got, n = got.length;
+      /* as wide as they can be and still all fit the panel: a big act crate brings six */
+      const cw0 = Math.min(CRATE_KIT.card.w, Math.floor((P.w - 40 - (n - 1) * CRATE_KIT.card.gap) / Math.max(1, n)));
+      const CD = { ...CRATE_KIT.card, w: cw0 }, sc = cw0 / CRATE_KIT.card.w;
+      const tw2 = n * CD.w + (n - 1) * CD.gap, x0 = W / 2 - tw2 / 2, mid = (n - 1) / 2;
+      got.forEach((q, i) => {
+        const a = Utils.clamp((t - i * V.deal) / 0.25, 0, 1);
+        if (a <= 0) return;
+        const x = x0 + i * (CD.w + CD.gap), y = CD.y + DY + (1 - a) * 30 + Math.abs(i - mid) * 6, ang = (i - mid) * 0.05;
+        const col = q.kind === 'gun' ? '#d58bff' : q.kind === 'cc' ? '#ffd27a' : q.kind === 'lost' ? '#ff5566' : '#7fe0ff';
+        ctx.save(); ctx.globalAlpha = a;
+        ctx.translate(x + CD.w / 2, y + CD.h / 2); ctx.rotate(ang); ctx.translate(-CD.w / 2, -CD.h / 2);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 16;
+        ctx.strokeStyle = 'rgba(255,190,90,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(2, 2, CD.w - 4, CD.h - 4); ctx.restore();
+        K.card(ctx, 0, 0, CD.w, CD.h, { accent: col, sel: q.kind === 'gun' });
+        if (q.kind === 'gun') Renderer.drawWeaponIcon(ctx, q.key, 10, 22, CD.w - 20, 50, {});
+        else K.icon(ctx, _crateIcon(q), CD.w / 2, 52, Math.round(56 * Math.max(0.7, sc)), col);
+        const name = q.kind === 'gun' && typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[q.key]?.label ? WEAPON_DEFS[q.key].label : q.label;
+        ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = `bold ${sc < 0.8 ? 13 : 15}px Share Tech Mono, monospace`;
+        ctx.fillText(_clip(ctx, name, CD.w - 12), CD.w / 2, 108);
+        ctx.fillStyle = '#c8d4e4'; ctx.font = `${sc < 0.8 ? 9 : 11}px Share Tech Mono, monospace`;
+        ctx.fillText(_clip(ctx, q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : 'on the SUPPLY shelf', CD.w - 8), CD.w / 2, 130);
+        ctx.restore();
+        _crateCards.push({ x, y, w: CD.w, h: CD.h, kind: q.kind, label: q.label, key: q.key, name });
+      });
+    }
+    ctx.textAlign = 'left';
+    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).length;
+    if (O.phase === 'sealed') {
+      _kitBtn(ctx, { x: W / 2 - 150, y: by, w: 190, h: 46 }, 'OPEN  ▶', 'yardCrateOpen', tone, true);
+      _kitBtn(ctx, { x: W / 2 + 52, y: by, w: 98, h: 46 }, 'LATER', 'yardCrateClose', '#9fb4cc', false);
+    } else if (open) {
+      _kitBtn(ctx, { x: W / 2 - (more ? 200 : 95), y: by, w: 190, h: 46 }, 'TAKE', 'yardCrateClose', '#1aff8c', true);
+      if (more) _kitBtn(ctx, { x: W / 2 + 10, y: by, w: 190, h: 46 }, `NEXT CRATE  (${more})`, 'yardCrateNext', '#7fe0ff', false);
+    }
+  }
+  let _crateCards = [];
   function _drawCrateView(ctx, W, H) {
+    if (_v57('crate')) return _drawCrateViewKit(ctx, W, H);         // update358
     const O = _crateOpen, V = CRATE_VIEW, P = V.panel, c = O.crate, act = c.tier === 'act';
     const T = Base.CRATE_TIERS?.[c.tier] ?? { label: 'CRATE' };
     const house = typeof Moon !== 'undefined' ? Moon.houseLabel(c.house).toUpperCase() : c.house.toUpperCase();
@@ -6996,6 +7171,7 @@ const BaseScreen = (() => {
        read this, so the tests can press the very rectangle the player
        sees (the rule from update53). */
     confirmRects: _confirmRects,
+    crateCards: () => _crateCards.map(c => ({ ...c })),     // update358
     renameRects: _renameRects,
     /* The click zones the last draw() produced, so a test can assert
        what a button will actually DO — not just that _act does the

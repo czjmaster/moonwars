@@ -55996,6 +55996,230 @@ section('543. update356 (jj 16.12 21:20 — stage three of his GPT battle screen
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.356), 'version 0.356');
 })();
 
+section('544. update357 (jj 16.12 21:56, Moon_Wars_v57.zip: „masz img od gpt … zrób ile dasz radę" — the dialog kit, the conversation, the event, its result, the questions, the name): the windows that talk and ask in the v57 kit');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, EventView, Renderer, Ship, Game, BaseScreen, Base, Input } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
+  const V = UIKit.V57;
+  ok(/const V57 = \{ event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true \};/.test(R('js/uikit.js')), 'every v57 window on in the game');
+  ok(Object.values(V).every(v => v === false), '…and off for the suites written before them');
+  ok(['modal', 'keyBox', 'choiceRow', 'portraitFrame', 'namePlate', 'pips', 'bubble', 'field'].every(k => typeof UIKit[k] === 'function'), 'the kit has its new pieces');
+  /* spies on the kit */
+  const calls = [];
+  const spyKit = (fn) => {
+    calls.length = 0;
+    const keep = {};
+    ['modal', 'choiceRow', 'portraitFrame', 'namePlate', 'pips', 'titlePlate', 'button', 'field', 'panel', 'card'].forEach(k => {
+      keep[k] = UIKit[k];
+      UIKit[k] = function (...a) { calls.push({ k, a }); return keep[k].apply(this, a); };
+    });
+    const texts = [];
+    const ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); };
+    try { fn(); } finally { Object.assign(UIKit, keep); ctx.fillText = ft; }
+    return texts;
+  };
+  const T = Game.__test;
+  const player = new Ship('frigate', true, 80, 120);
+  quiet(() => { player._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => player.addCrew(c)); player.assignStations?.(); });
+  T.playerShip = player;
+  /* ── 1. THE CONVERSATION ── */
+  const ev = { title: 'A Beacon', text: 'We hear a voice. "Anyone on this band?"', speaker: { seed: 5, name: 'Pell Okon', role: 'Terra prospector' },
+               choices: [{ label: 'Pass him a cell', result: {} }, { label: 'Fly on', result: {} }] };
+  EventView.reset(); T.event = ev; T.STATE = 'event';
+  const opts = (m) => ({ reporter: T._eventReporter(), hasCommander: false, mouse: m ?? { x: -1, y: -1 }, W: Renderer.getWidth(), H: Renderer.getHeight() });
+  const Lold = quiet(() => EventView.draw(ctx, ev, opts()));
+  V.event = true;
+  try {
+    EventView.skip();
+    let L = null;
+    const tx = spyKit(() => { L = quiet(() => EventView.draw(ctx, ev, opts())); });
+    ok(JSON.stringify(L.choices) === JSON.stringify(Lold.choices) && JSON.stringify(L.panel) === JSON.stringify(Lold.panel), 'the same rectangles as before — the clicks do not move');
+    ok(calls.filter(c => c.k === 'portraitFrame').length === 2 && calls.filter(c => c.k === 'namePlate').length === 2, 'both faces in card frames, their names on plates');
+    ok(calls.filter(c => c.k === 'choiceRow').length === 2, 'the choices as the kit\'s rows');
+    ok(tx.some(o => o.t === 'OPEN CHANNEL') && tx.some(o => o.t === 'LIVE'), 'a channel: OPEN CHANNEL and LIVE');
+    ok(calls.filter(c => c.k === 'pips').length === 2, 'a row of pips under each face');
+    ok(tx.some(o => o.t === '1–2 OR CLICK · CHOOSE'), 'what the keys do, with the kit\'s dot');
+    const c0 = L.choices[0];
+    spyKit(() => quiet(() => EventView.draw(ctx, ev, opts({ x: c0.x + 30, y: c0.y + 10 }))));
+    const rows = calls.filter(c => c.k === 'choiceRow');
+    ok(rows[0].a[6]?.state === 'hover' && rows[1].a[6]?.state === 'normal', 'the one under the pointer glows');
+    /* the ship's log: nobody on the other end */
+    const log = { title: 'Supply Cache', text: 'A pod tumbles in the debris.', choices: [{ label: 'Retrieve', result: {} }] };
+    EventView.reset(); T.event = log;
+    const tl = spyKit(() => quiet(() => EventView.draw(ctx, log, opts())));
+    ok(calls.some(c => c.k === 'titlePlate' && c.a[3] === "SHIP'S LOG") && !tl.some(o => o.t === 'LIVE'), 'the ship\'s log on its gold plate, no LIVE');
+    ok(calls.filter(c => c.k === 'portraitFrame').length === 1, 'one face: ours');
+  } finally { V.event = false; }
+  /* ── 2. THE RESULT ── */
+  T.eventResult = { title: 'Energy Anomaly', choice: 'Investigate', lines: [{ m: '+9 CC', t: 'good' }, { m: 'O2 burned out a level!', t: 'alert' }] };
+  V.result = true;
+  try {
+    const tr = spyKit(() => T._drawEventResult(ctx));
+    const RR = T._eventResultRects();
+    ok(calls.some(c => c.k === 'modal' && c.a[5]?.title === 'RESULT'), 'RESULT on its plate');
+    const btn = calls.find(c => c.k === 'button');
+    ok(btn && btn.a[5] === 'CONTINUE [ENTER]' && btn.a[1] <= RR.close.x && btn.a[1] + btn.a[3] >= RR.close.x + RR.close.w, 'CONTINUE [ENTER] over the same click');
+    ok(tr.some(o => o.t === '+9 CC') && tr.some(o => /burned out/.test(o.t)), 'every line of it');
+  } finally { V.result = false; T.eventResult = null; }
+  /* ── 3. THE QUESTIONS ── */
+  quiet(() => { BaseScreen.open(); BaseScreen._set({ town: false, tab: 'HANGAR', screen: null }); });
+  V.confirm = true;
+  try {
+    BaseScreen._set({ confirm: { act: 'upgrade', arg: 'barracks', yes: 'BUILD', yesCol: '#1aff8c', text: '+2 BUNKS for 150 CC?', detail: '5 bunks  →  7 bunks' } });
+    const tq = spyKit(() => quiet(() => BaseScreen.draw(ctx)));
+    const r = BaseScreen.confirmRects();
+    ok(calls.some(c => c.k === 'modal' && c.a[5]?.title === 'ARE YOU SURE?'), 'ARE YOU SURE? on its plate');
+    ok(tq.some(o => o.t === '150 CC' ) && tq.some(o => o.t === '5 bunks  →  7 bunks'), 'the money said apart (green), what changes under it');
+    const zy = BaseScreen._zonesFor('confirmYes')[0], zn = BaseScreen._zonesFor('confirmNo')[0];
+    ok(zy && zy.x === r.yes.x && zy.w === r.yes.w && zn && zn.x === r.no.x, 'BUILD and CANCEL where they always were');
+    ok(calls.some(c => c.k === 'button' && c.a[5] === 'BUILD' && c.a[6]?.accent === '#1aff8c'), 'the answer lit in its colour');
+    BaseScreen._set({ confirm: null, rename: { id: 'x', from: 'Jace', buffer: 'Jacey' } });
+    const tn = spyKit(() => quiet(() => BaseScreen.draw(ctx)));
+    const rr = BaseScreen.renameRects();
+    ok(calls.some(c => c.k === 'modal' && c.a[5]?.title === 'RENAME') && calls.some(c => c.k === 'field' && c.a[5] === 'Jacey'), 'RENAME: the plate and the kit\'s field with what he typed');
+    ok(tn.some(o => o.t === 'was Jace') && BaseScreen._zonesFor('renameOk')[0]?.x === rr.ok.x, 'the old name, OK where it was');
+    BaseScreen._set({ rename: null });
+    const tm = spyKit(() => T._drawMenuConfirm(ctx));
+    ok(calls.some(c => c.k === 'modal' && c.a[5]?.title === 'START A NEW GAME?') && calls.some(c => c.k === 'button' && c.a[5] === 'WIPE AND START' && c.a[6]?.accent === '#ff5566'), 'a new game: the danger question, WIPE AND START in red');
+    ok(tm.some(o => /cannot be undone/.test(o.t)), 'and what it wipes');
+  } finally { V.confirm = false; }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.357), 'version 0.357');
+})();
+
+section('545. update358 (jj 16.12 21:56, v57: `v57_skrzynka`, `v57_miasto_dymki`, `v57_radio_kronika`): the crate on its plinth with its rewards fanned, Mei\'s word and a building\'s tip as the kit\'s bubbles, Harold\'s line as a steel strip');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, BaseScreen, Base, TownView, Game } = sb, ctx = initRenderer(sb);
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); Base.setCorp('pegasus'); });
+  const V = UIKit.V57;
+  const calls = [];
+  const spyKit = (fn) => {
+    calls.length = 0;
+    const keep = {};
+    ['bubble', 'portraitFrame', 'namePlate', 'titlePlate', 'button', 'card', 'panel', 'icon'].forEach(k => {
+      keep[k] = UIKit[k]; UIKit[k] = function (...a) { calls.push({ k, a }); return keep[k].apply(this, a); };
+    });
+    const texts = [], ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); };
+    try { fn(); } finally { Object.assign(UIKit, keep); ctx.fillText = ft; }
+    return texts;
+  };
+  /* ── 1. THE CRATE ── */
+  quiet(() => { BaseScreen.open(); BaseScreen._set({ town: true }); });
+  const cr = quiet(() => Base.awardCrate('act', 1));
+  V.crate = true;
+  try {
+    quiet(() => BaseScreen._act('yardCrate', cr.id));
+    const t1 = spyKit(() => quiet(() => BaseScreen.draw(ctx)));
+    ok(calls.some(c => c.k === 'titlePlate' && c.a[3] === 'ACT CRATE'), 'its name on the kit\'s plate');
+    ok(t1.some(o => /S SEAL/.test(o.t)), 'the house\'s seal and what it was for');
+    const zo = BaseScreen._zonesFor('yardCrateOpen')[0], zl = BaseScreen._zonesFor('yardCrateClose')[0];
+    ok(zo && zl && calls.some(c => c.k === 'button' && c.a[5] === 'OPEN  ▶'), 'OPEN and LATER, as the kit\'s buttons with their zones');
+    quiet(() => BaseScreen._act('yardCrateOpen'));
+    BaseScreen._set({ blink: 50 });                          // past the shake: it opens on this frame
+    quiet(() => BaseScreen.draw(ctx));
+    BaseScreen._set({ blink: 60 });                          // …and every card has been dealt
+    const t2 = spyKit(() => quiet(() => BaseScreen.draw(ctx)));
+    const cards = BaseScreen.crateCards();
+    ok(cards.length >= 4, `what was in it as cards (${cards.length})`);
+    ok(cards.every(c => c.x >= 300 && c.x + c.w <= 980), 'all of them inside the window, however many');
+    ok(cards.some(c => c.kind === 'cc') && t2.some(o => o.t === 'in the purse'), 'the money, in the purse');
+    const gun = cards.find(c => c.kind === 'gun');
+    ok(!gun || (gun.name && gun.name !== gun.key && (!sb.WEAPON_DEFS?.[gun.key] || gun.name === sb.WEAPON_DEFS[gun.key].label)), `a gun by its name, not its key (${gun && gun.key} → ${gun && gun.name})`);
+    ok(BaseScreen._zonesFor('yardCrateClose')[0] && calls.some(c => c.k === 'button' && c.a[5] === 'TAKE'), 'TAKE');
+  } finally { V.crate = false; quiet(() => BaseScreen._act('yardCrateClose')); }
+  /* ── 2. THE TOWN'S BUBBLES ── */
+  V.town = true;
+  try {
+    const said = spyKit(() => { const r = TownView.draw(ctx, { T: 1, mx: -1, my: -1, say: { who: 'MEI', where: 'mess', text: 'Coffee is three Metal CC.', a: 1 } }); calls.r = r; });
+    const r = calls.r;
+    ok(r && r.said && r.said.kit, 'Mei\'s word in the kit');
+    ok(calls.some(c => c.k === 'bubble' && c.a[5]?.tail === 'down') && calls.some(c => c.k === 'portraitFrame'), 'a steel bubble pointing down, her face in a frame');
+    ok(said.some(o => o.t === 'MEI') && said.some(o => /Coffee is three Metal CC/.test(o.t)), 'her name and her words');
+    const hb = TownView.bodyRect(TownView.BUILDINGS ? TownView.BUILDINGS.find(b => b.key === 'hangar') : { body: [300, 300, 40, 40], key: 'hangar' });
+    const tips = spyKit(() => TownView.draw(ctx, { T: 1, mx: hb.x + hb.w / 2, my: hb.y + hb.h / 2, info: { hangar: { status: '1/2 berths · Bastet', quote: 'Marcus: "A fire."' } } }));
+    const tk = TownView.tipKit();
+    ok(tk && calls.some(c => c.k === 'bubble'), 'a building\'s tip as the same bubble');
+    ok(tips.some(o => o.t === '1/2 berths · Bastet') && tips.some(o => /A fire/.test(o.t)), 'its numbers and its keeper\'s word');
+  } finally { V.town = false; }
+  /* ── 3. THE RADIO ── */
+  V.radio = true;
+  try {
+    const T = Game.__test;
+    let box = null;
+    const tr = spyKit(() => { box = T._drawHaroldRadio(ctx, 1280, { text: 'First landing? Badge to the reader, Commander.' }, 3); });
+    ok(box && box.kit && calls.some(c => c.k === 'panel') && calls.some(c => c.k === 'portraitFrame') && calls.some(c => c.k === 'namePlate' && c.a[4] === 'HAROLD'),
+       'Harold\'s line: a steel strip, his face in a frame, HAROLD on a plate');
+    ok(tr.some(o => /checkpoint, Central Dome/.test(o.t)) && tr.some(o => /Badge to the reader/.test(o.t)), 'the channel and his words');
+    ok(T._drawHaroldRadio(ctx, 1280, { text: 'x' }, 0.1) === null, 'not before his beat');
+  } finally { V.radio = false; }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.358), 'version 0.358');
+})();
+
+section('546. update359 (jj 16.12 21:56, v57: `v57_raport`, `v57_odprawa`, `v57_radio_kronika`): the contract report in the kit, the briefing as a strip over the chapter\'s painting, the Chronicle\'s window');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, Renderer, RunTally, Save, Story, Game } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  const V = UIKit.V57;
+  const calls = [];
+  const spyKit = (fn) => {
+    calls.length = 0;
+    const keep = {};
+    ['panel', 'titlePlate', 'button', 'card', 'portraitFrame', 'choiceRow', 'icon'].forEach(k => {
+      keep[k] = UIKit[k]; UIKit[k] = function (...a) { calls.push({ k, a }); return keep[k].apply(this, a); };
+    });
+    const texts = [], ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); };
+    try { fn(); } finally { Object.assign(UIKit, keep); ctx.fillText = ft; }
+    return texts;
+  };
+  /* ── 1. THE REPORT ── */
+  quiet(() => { RunTally.begin?.({ missionLabel: 'Courier Run', sector: 1 }); });
+  const T = quiet(() => RunTally.close({ victory: true, banked: 92, rescued: 0, crewHome: 3, missionLabel: 'Courier Run' }))
+         ?? { missionLabel: 'Courier Run', sector: 1, banked: 92, wins: 1, kills: 0, wrecked: 0, prisoners: 0, bounty: 0, combos: {}, jobs: [], xp: 0, rescued: 0, crewHome: 3, fallen: [], lostWith: [] };
+  V.report = true;
+  try {
+    const w = spyKit(() => Renderer.drawOutcome('victory', 92, T, 5));
+    ok(['CONTRACT COMPLETE', 'COMBAT', 'COMBOS', 'JOBS', 'CREW', 'XP earned', 'rescued'].every(s => w.some(o => o.t === s)), 'the same report: the title, the four cards, their rows');
+    ok(calls.filter(c => c.k === 'panel').length >= 6, 'its title, its line and the four cards on the kit\'s panels');
+    ok(['weapon', 'power', 'cargo', 'crew'].every(k => calls.some(c => c.k === 'icon' && c.a[1] === k)), 'each card with its icon');
+    ok(calls.some(c => c.k === 'button' && c.a[5] === 'CONTINUE [ENTER]'), 'CONTINUE [ENTER] in the kit');
+    const title = w.find(o => o.t === 'CONTRACT COMPLETE');
+    ok(title && title.y >= 80, 'the title clear of the notices along the top');
+    if (T.score || (RunTally.score && RunTally.score(T))) ok(w.some(o => o.t === 'SCORE') && w.some(o => o.t === 'GRADE') && calls.some(c => c.k === 'card'), 'SCORE, and the GRADE in its own box');
+    const lost = spyKit(() => Renderer.drawOutcome('defeat', 0, { ...T, victory: false, lostWith: ['Vera'], lostShip: 'Bastet' }, 5));
+    ok(lost.some(o => o.t === 'SHIP DESTROYED') && lost.some(o => /Vera — with the ship/.test(o.t)), 'lost: the same words in the kit');
+  } finally { V.report = false; }
+  /* ── 2. THE BRIEFING ── */
+  quiet(() => { Story.beginFresh?.(); });
+  const ch = Story.chapterById('ch1');
+  V.chapter = true;
+  try {
+    let box = null;
+    const b = spyKit(() => { box = Game.__test._drawStoryCard(ctx, { ch, t: 99 }); });
+    ok(box && box.kit && box.y + box.h <= Renderer.getHeight() - 20 && box.y > Renderer.getHeight() / 3, `a strip over the lower part of the painting (${box && box.y}..${box && box.y + box.h})`);
+    ok(b.some(o => o.t === ch.title) && b.some(o => /^from /.test(o.t)) && b.some(o => /CHAPTER 1/.test(o.t)), 'who hands it over, the act and chapter, the title');
+    ok(calls.some(c => c.k === 'portraitFrame') && b.some(o => o.t === 'NEW IN THIS CHAPTER'), 'the giver\'s face in a frame, what is new');
+    if (ch.goal) ok(box.goal && calls.some(c => c.k === 'choiceRow') && b.some(o => o.t === 'GOAL:') && b.some(o => o.t === ch.goal.place), 'the goal on its own row, the place by name');
+    ok(b.some(o => o.t === 'click to begin'), 'click to begin');
+  } finally { V.chapter = false; }
+  /* ── 3. THE CHRONICLE ── */
+  V.chronicle = true;
+  try {
+    let r = null;
+    const c = spyKit(() => { r = Renderer.drawChronicle(ctx, {}); });
+    ok(r && r.kit && calls.some(k => k.k === 'titlePlate' && k.a[3] === 'THE CHRONICLE') && calls.some(k => k.k === 'button' && k.a[5] === 'CLOSE'), 'the Chronicle in the kit\'s window, CLOSE in the kit');
+    ok(r.close && r.close.w === 80, 'CLOSE where it was');
+  } finally { V.chronicle = false; }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.359), 'version 0.359');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.356';
+const GAME_VERSION = '0.359';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1154,6 +1154,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   function _drawMenuConfirm(ctx) {
     const W = Renderer.getWidth(), H = Renderer.getHeight(), R = _menuConfirmRects();
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.confirm) {
+      /* IN THE v57 KIT (update357, jj's GPT `v57_pytania`): the question on a plate, the warning in three lines,
+         WIPE AND START in red, KEEP MY GAME [ESC] in blue — the same rectangles */
+      ctx.save();
+      ctx.fillStyle = 'rgba(3,5,10,0.72)';
+      ctx.fillRect(0, 0, W, H);
+      UIKit.modal(ctx, R.box.x, R.box.y, R.box.w, R.box.h, { title: 'START A NEW GAME?', titleCol: '#e2ecf8', accent: '#ff5566' });
+      ['This wipes the base, the hangar, the barracks,', 'the money and any contract in the air.', 'It cannot be undone.']
+        .forEach((l, i) => UIKit.text(ctx, l, W / 2, R.box.y + 42 + i * 19, { size: 13, col: '#d8e2f0', align: 'center' }));
+      UIKit.button(ctx, R.wipe.x, R.wipe.y, R.wipe.w, R.wipe.h, 'WIPE AND START', { accent: '#ff5566', main: true, size: 14, state: _menuConfirmHover === 'wipe' ? 'hover' : 'normal' });
+      UIKit.button(ctx, R.keep.x, R.keep.y, R.keep.w, R.keep.h, 'KEEP MY GAME [ESC]', { accent: '#4db8ff', main: true, size: 14, state: _menuConfirmHover === 'keep' ? 'hover' : 'normal' });
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.fillStyle = 'rgba(3,5,10,0.72)';
     ctx.fillRect(0, 0, W, H);
@@ -1904,6 +1918,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
     }
     if (SV && (sc.t ?? 0) < SV.OPEN.HOLD) return { opening: true, x: 0, y: 0, w: W, h: H, brief: [], hints: [] };
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.chapter) return _drawStoryCardKit(ctx, sc, ch, giver, kp, W, H);   // update359
     const rise = SV ? SV.cardIn(sc.t ?? 0) : { k: Math.min(1, (sc.t ?? 1) / 0.3), dy: 0 };
     ctx.save();
     ctx.font = '12px Share Tech Mono, monospace';
@@ -1963,6 +1978,93 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillText('click to begin', px + pw / 2, py + ph - 16);
     ctx.restore();
     return { x: px, y: py - rise.dy, w: pw, h: ph, brief, hints };
+  }
+  /* THE BRIEFING IN THE v57 KIT (update359, jj's GPT `v57_odprawa`): the chapter's painting stays on the whole screen and
+     the card is a steel strip over its lower third — the giver's face in a frame; „from Marcus · his trade” and the act
+     and chapter in gold; the title big; the brief; on the right what is new in it, each with its icon; under it all the
+     goal on a row of its own, the place in green; what the act pays; „click to begin”. Returns the strip for tests. */
+  function _drawStoryCardKit(ctx, sc, ch, giver, kp, W, H) {
+    const SV = typeof StoryView !== 'undefined' ? StoryView : null, K = UIKit;
+    const rise = SV ? SV.cardIn(sc.t ?? 0) : { k: Math.min(1, (sc.t ?? 1) / 0.3), dy: 0 };
+    ctx.save();
+    const art = SV?.chapterArt?.(ch);
+    if (art) { SV.cover(ctx, art, W, H, 1.09, 1); ctx.fillStyle = 'rgba(2,4,10,0.18)'; ctx.fillRect(0, 0, W, H); }
+    else { ctx.fillStyle = 'rgba(4,7,14,0.72)'; ctx.fillRect(0, 0, W, H); }
+    ctx.globalAlpha = rise.k;
+    const x = 40, w = W - 80, FACE = 108, P = 18;
+    const midX = x + P + FACE + 22, rightX = x + Math.round(w * 0.62), midW = rightX - midX - 24, rightW = x + w - P - rightX;
+    ctx.font = '14px Share Tech Mono, monospace';
+    const brief = _wrapLines(ctx, ch.brief, midW).slice(0, 4);
+    ctx.font = '12px Share Tech Mono, monospace';
+    const hints = (ch.hints ?? []).map(h => _wrapLines(ctx, h, rightW - 26));
+    const hintsH = hints.reduce((a, l) => a + l.length * 15 + 8, 0) + 22;
+    const bodyH = Math.max(FACE + 8, 74 + brief.length * 18, hintsH);
+    const _an = (typeof Story === 'undefined' || !Story.actOf) ? 1 : (Story.actOf(ch)?.n ?? 1);
+    const payLine = (typeof Story !== 'undefined' && Story.actRewardsLine && !Story.actPaid?.(_an) && Story.actRewardsLine(_an)) ? `THE WHOLE ACT PAYS: ${Story.actRewardsLine(_an)}` : null;
+    const h = P + bodyH + 14 + (ch.goal ? 40 : 0) + (payLine ? 22 : 0) + 10;
+    const y = H - h - 34 + rise.dy;
+    K.panel(ctx, x, y, w, h, { accent: '#ffd27a', glass: 0.9 });
+    // the giver
+    const fx = x + P, fy = y + P;
+    K.portraitFrame(ctx, fx, fy, FACE, FACE, { accent: '#ffd27a', lit: true });
+    ctx.fillStyle = '#1a2436'; ctx.fillRect(fx, fy, FACE, FACE);
+    const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    if (pc) { ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, fx, fy, FACE, FACE); }
+    if (SV) { SV.radioIn(ctx, fx, fy, FACE, FACE, (sc.t ?? 0) - SV.OPEN.HOLD - 0.15); ctx.globalAlpha = rise.k; }
+    // who, the act, the title, the brief
+    const gname = Story.giverName?.(ch.giver) || giver.name || '';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#c8d4e4'; ctx.font = '13px Share Tech Mono, monospace';
+    const from = `from ${gname}${giver.role ? '  ·  ' + giver.role : ''}`;
+    ctx.fillText(from, midX, y + P + 12);
+    const kick = Story.kick ? Story.kick(ch) : `ACT I \u00B7 CHAPTER ${ch.n}`;
+    const fw = ctx.measureText(from).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(midX + fw + 16, y + P, 1, 16);
+    ctx.fillStyle = '#ffd27a'; ctx.font = '14px Share Tech Mono, monospace';
+    ctx.fillText(kick, midX + fw + 30, y + P + 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(midX, y + P + 22, midW, 1);
+    ctx.fillStyle = '#fff2d0'; ctx.font = '30px Orbitron, monospace';
+    ctx.fillText(ch.title, midX, y + P + 58);
+    ctx.fillStyle = '#e2ecf8'; ctx.font = '14px Share Tech Mono, monospace';
+    brief.forEach((l, i) => ctx.fillText(l, midX, y + P + 84 + i * 18));
+    // what is new in it
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(rightX - 14, y + P, 1, bodyH - 6);
+    ctx.fillStyle = '#ffd27a'; ctx.font = '11px Share Tech Mono, monospace';
+    ctx.fillText('NEW IN THIS CHAPTER', rightX, y + P + 10);
+    let hy = y + P + 32;
+    hints.forEach((lines, hi) => {
+      const ic = Story.hintIcon?.(ch.hints?.[hi]);
+      if (!(ic && StoryView.drawHintIcon?.(ctx, ic, rightX + 7, hy - 5, 15, '#ffd27a'))) { ctx.fillStyle = '#ffd27a'; ctx.fillRect(rightX + 3, hy - 8, 5, 5); }
+      ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
+      lines.forEach((l, i) => ctx.fillText(l, rightX + 22, hy + i * 15));
+      hy += lines.length * 15 + 8;
+    });
+    // the goal, the act's pay
+    let gy = y + P + bodyH + 8;
+    let goal = null;
+    if (ch.goal) {
+      goal = { x: x + P, y: gy, w: w - 2 * P, h: 32 };
+      K.choiceRow(ctx, goal.x, goal.y, goal.w, goal.h, '★', { tone: '#ffd27a' });
+      ctx.fillStyle = '#ffd27a'; ctx.font = 'bold 14px Share Tech Mono, monospace';
+      ctx.fillText('GOAL:', goal.x + 46, gy + 21);
+      const gw = ctx.measureText('GOAL:  ').width;
+      ctx.fillStyle = '#e8f0ff'; ctx.font = '14px Share Tech Mono, monospace';
+      const lead = 'Reach ';
+      ctx.fillText(lead, goal.x + 46 + gw, gy + 21);
+      ctx.fillStyle = '#1aff8c'; ctx.fillText(ch.goal.place, goal.x + 46 + gw + ctx.measureText(lead).width, gy + 21);
+      const after = ` — the star at the end of the lane${ch.goal.sector ? ` of sector ${ch.goal.sector}` : ''}`;
+      ctx.fillStyle = '#9fb4cc'; ctx.fillText(after, goal.x + 46 + gw + ctx.measureText(lead + ch.goal.place).width, gy + 21);
+      gy += 40;
+    }
+    if (payLine) { ctx.fillStyle = '#ffd27a'; ctx.font = '12px Share Tech Mono, monospace'; ctx.fillText(payLine, x + P + 4, gy + 12); }
+    // click to begin, under the strip
+    ctx.textAlign = 'center';
+    ctx.globalAlpha = rise.k * (Math.floor((sc.t ?? 0) * 2) % 2 === 0 ? 1 : 0.6);
+    ctx.fillStyle = '#ffd27a'; ctx.font = '14px Share Tech Mono, monospace';
+    ctx.fillText('click to begin', W / 2, H - 12);
+    ctx.fillStyle = 'rgba(255,210,122,0.5)'; ctx.fillRect(W / 2 - 200, H - 17, 110, 1); ctx.fillRect(W / 2 + 90, H - 17, 110, 1);
+    ctx.restore();
+    return { x, y: y - rise.dy, w, h, brief, hints, goal, kit: true };
   }
   /** Words to lines that fit `maxW` in the current font. */
   function _wrapLines(ctx, text, maxW) {
@@ -7504,8 +7606,59 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return true;
   }
 
+  /** THE RESULT IN THE v57 KIT (update357, jj's GPT `v57_zdarzenie`): a modal with RESULT on a gold plate, the event's
+   *  title, the picture in a card frame, every line on a rail in its colour, CONTINUE [ENTER] in the kit's button —
+   *  the same rectangles as before, so the click and the keys are unchanged. */
+  function _drawEventResultKit(ctx) {
+    const R = _eventResultRects(), P = R.panel, A = R.art, K = UIKit;
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,6,12,0.62)';
+    ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
+    K.modal(ctx, P.x, P.y, P.w, P.h, { title: 'RESULT', titleCol: '#ffd27a', accent: '#ffb020' });
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#eef4ff'; ctx.font = '16px Orbitron, monospace';
+    ctx.fillText(String(_eventResult.title).slice(0, 40), P.x + 22, P.y + 38);
+    K.card(ctx, A.x - 4, A.y - 4, A.w + 8, A.h + 8, { accent: '#ffb020' });
+    const img = _eventResult.art && typeof Assets !== 'undefined' ? Assets.get?.(_eventResult.art) : null;
+    ctx.fillStyle = 'rgba(8,12,22,0.95)'; ctx.fillRect(A.x, A.y, A.w, A.h);
+    if (img) ctx.drawImage(img, A.x, A.y, A.w, A.h);
+    else if (_eventResult.pic && typeof RewardView !== 'undefined') {
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      if (RewardView.drawAll && _eventResult.pics) RewardView.drawAll(ctx, _eventResult.pics, A, t);
+      else RewardView.draw(ctx, _eventResult.pic, A, t);
+    }
+    const tx = A.x + A.w + 22, tw = P.x + P.w - 22 - tx;
+    let y = A.y + 12;
+    if (_eventResult.choice) {
+      ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(('You chose: ' + _eventResult.choice).slice(0, 60), tx, y);
+      y += 22;
+    }
+    const COL = { good: '#1aff8c', warn: '#ffb020', alert: '#ff5566', info: '#c8d8f0' };
+    ctx.font = '13px Share Tech Mono, monospace';
+    for (const { m, t } of _eventResult.lines) {
+      const col = COL[t] || '#c8d8f0';
+      const lines = [];
+      let line = '';
+      for (const w of m.split(' ')) {
+        const test = line ? line + ' ' + w : w;
+        if (line && ctx.measureText(test).width > tw - 12) { lines.push(line); line = w; } else line = test;
+      }
+      if (line) lines.push(line);
+      const shown = lines.filter((_, k) => y + k * 16 < A.y + A.h + 10);
+      if (!shown.length) break;
+      ctx.fillStyle = col; ctx.fillRect(tx, y - 11, 3, shown.length * 16 - 2);
+      shown.forEach((l, k) => { ctx.fillStyle = col; ctx.fillText(l, tx + 10, y + k * 16); });
+      y += shown.length * 16 + 8;
+    }
+    const c = R.close;
+    const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
+    K.button(ctx, c.x - 20, c.y - 4, c.w + 40, c.h + 8, 'CONTINUE [ENTER]', { accent: '#ffb020', state: hot ? 'hover' : 'normal', main: true, size: 13 });
+    ctx.restore();
+  }
   function _drawEventResult(ctx) {
     if (!_eventResult) return;
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.result) return _drawEventResultKit(ctx);   // update357
     const R = _eventResultRects(), P = R.panel, A = R.art;
     ctx.save();
     ctx.fillStyle = 'rgba(4,6,12,0.6)';
@@ -11146,11 +11299,45 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       return said;
     } catch (e) { console.warn('[Game] Harold:', e); return null; }
   }
+  /** HIS LINE IN THE v57 KIT (update358, jj's GPT `v57_radio_kronika`): a steel strip across the top — his face in a
+   *  card frame, HAROLD on a gold plate, the channel, a bar, his words — in after a beat, as before. */
+  function _drawHaroldRadioKit(ctx, W, said, a) {
+    const K = UIKit;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = '13px Share Tech Mono, monospace';
+    const lines = [];
+    let cur = '';
+    `\u201C${said.text}\u201D`.split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 470) { lines.push(cur); cur = w; } else cur = t2; });
+    if (cur) lines.push(cur);
+    const L = lines.slice(0, 3), FACE = 54;
+    const w = Math.min(W - 40, 1010), h = Math.max(FACE + 16, 22 + L.length * 18), x = Math.round(W / 2 - w / 2), y = 12;
+    K.panel(ctx, x, y, w, h, { accent: '#ffb84a', glass: 0.9 });
+    const kp = typeof TownView !== 'undefined' ? TownView.keeper('GATE') : null;
+    const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    const fx = x + 10, fy = y + Math.round((h - FACE) / 2);
+    K.portraitFrame(ctx, fx + 3, fy + 3, FACE - 6, FACE - 6, { accent: '#ffb84a' });
+    if (pc) { ctx.imageSmoothingEnabled = (pc.width || 48) > 48; ctx.drawImage(pc, fx + 3, fy + 3, FACE - 6, FACE - 6); ctx.imageSmoothingEnabled = true; }
+    const nx = fx + FACE + 12, ny = y + h / 2 - 12;
+    K.namePlate(ctx, nx + 44, ny, 88, 'HAROLD', { col: '#ffb84a', h: 24, size: 14 });
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9fb0c4'; ctx.font = '12px Share Tech Mono, monospace';
+    const chan = '\u00B7 checkpoint, Central Dome \u00B7 on the pad channel';
+    ctx.fillText(chan, nx + 98, ny + 17);
+    const bx = nx + 98 + ctx.measureText(chan).width + 14;
+    ctx.fillStyle = '#ffb84a'; ctx.fillRect(bx, y + 10, 2, h - 20);
+    ctx.fillStyle = '#eef4ff'; ctx.font = '13px Share Tech Mono, monospace';
+    const ty = y + h / 2 - (L.length - 1) * 9 + 4;
+    L.forEach((l, i) => ctx.fillText(l, bx + 14, ty + i * 18));
+    ctx.restore();
+    return { x, y, w, h, lines: L, kit: true };
+  }
   /** His line over the landing, as a radio caption at the top of the sky: in after a beat, held. */
   function _drawHaroldRadio(ctx, W, said, t) {
     if (!said?.text) return null;
     const a = Math.max(0, Math.min(1, (t - 0.7) / 0.5));
     if (a <= 0) return null;
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.radio) return _drawHaroldRadioKit(ctx, W, said, a);   // update358
     ctx.save();
     ctx.globalAlpha = a;
     ctx.font = '13px Share Tech Mono, monospace';

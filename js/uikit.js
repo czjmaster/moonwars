@@ -333,5 +333,117 @@ const UIKit = (() => {
     return false;
   }
 
-  return { STEEL, FONT, ART, ICONS, panel, titlePlate, card, button, bar, icon, text, nine, rgba };
+  /* ══ THE v57 DIALOG KIT (update357, jj's GPT sheet `v57_dialog_kit.png`) ═══════════════════════════════════
+     The windows that talk, ask and pay — the conversation, the event and its result, the questions, the name field,
+     the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
+     only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
+     window as it was (the suites written before it switch them all off). */
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true };
+  const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
+
+  /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).
+   *  Returns { x, y, w, h, close } — close is the box's rectangle when asked for. */
+  function modal(ctx, x, y, w, h, o = {}) {
+    panel(ctx, x, y, w, h, { accent: o.accent, glass: o.glass ?? 0.93 });
+    let close = null;
+    if (o.title) {
+      const size = o.titleSize ?? 15;
+      ctx.font = `${size}px ${FONT.title}`;
+      const tw = (ctx.measureText?.(o.title)?.width ?? o.title.length * size * 0.7) + (o.icon ? 34 : 18) + 22;
+      titlePlate(ctx, Math.round(x + w / 2 - tw / 2), y - 15, o.title, { accent: o.titleCol ?? o.accent ?? '#d8e2f0', size, icon: o.icon });
+    }
+    if (o.close) {
+      close = { x: x + w - 30, y: y + 6, w: 24, h: 24 };
+      R(ctx, close.x, close.y, close.w, close.h, '#141a26');
+      ctx.strokeStyle = o.closeHot ? '#ff5566' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(close.x + 1, close.y + 1, close.w - 2, close.h - 2);
+      icon(ctx, 'cross', close.x + close.w / 2, close.y + close.h / 2, 14, '#ff5566');
+    }
+    return { x, y, w, h, close };
+  }
+
+  /** The number key of a choice: a small framed square with its digit. */
+  function keyBox(ctx, x, y, s, n, col = '#c8d4e4') {
+    R(ctx, x, y, s, s, '#0a0e16');
+    ctx.strokeStyle = col; ctx.globalAlpha *= 0.9; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, s - 1.5, s - 1.5); ctx.globalAlpha = Math.min(1, ctx.globalAlpha / 0.9);
+    text(ctx, String(n), x + s / 2, y + s / 2 + 4.5, { size: 13, col, align: 'center' });
+  }
+
+  /** A choice row: steel edge, dark glass; under the pointer its edge glows (gold, or the row's own `tone`);
+   *  `disabled` greys it. The words are the caller's; this draws the row and its key and returns the text's x. */
+  function choiceRow(ctx, x, y, w, h, n, o = {}) {
+    const st = o.state ?? 'normal', hot = st === 'hover', dis = st === 'disabled';
+    const tone = o.tone ?? TONE.gold;
+    R(ctx, x, y, w, h, dis ? '#0c1018' : hot ? rgba(tone, 0.12) : 'rgba(14,20,34,0.96)');
+    R(ctx, x, y, w, 1, 'rgba(255,255,255,0.06)');
+    ctx.strokeStyle = dis ? '#252c38' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    if (hot) { ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 10; ctx.strokeStyle = tone; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); }
+    else if (o.tone && !dis) { ctx.strokeStyle = rgba(o.tone, 0.6); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
+    const ks = Math.min(22, h - 12);
+    keyBox(ctx, x + 10, y + (h - ks) / 2, ks, n, dis ? '#4a5568' : hot ? tone : '#c8d4e4');
+    return x + 10 + ks + 12;
+  }
+
+  /** A portrait's frame: the kit's card round it, lit in `accent` while that one speaks. */
+  function portraitFrame(ctx, x, y, w, h, o = {}) {
+    card(ctx, x - 6, y - 6, w + 12, h + 12, { accent: o.accent, sel: !!o.lit });
+  }
+
+  /** The dark plate a name stands on under a portrait. */
+  function namePlate(ctx, cx, y, w, name, o = {}) {
+    const h = o.h ?? 20, x = Math.round(cx - w / 2);
+    R(ctx, x, y, w, h, '#0e1422');
+    ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+    R(ctx, x + 2, y + 1, w - 4, 1, STEEL.hi);
+    R(ctx, x + 3, y + h / 2 - 1, 2, 2, STEEL.rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, STEEL.rivet);
+    ctx.font = `bold ${o.size ?? 13}px ${FONT.data}`;
+    let s = String(name ?? '');
+    while (s.length > 1 && (ctx.measureText?.(s)?.width ?? s.length * 7) > w - 14) s = s.slice(0, -1);
+    text(ctx, s, cx, y + h / 2 + 4.5, { size: o.size ?? 13, col: o.col ?? '#f2f6fa', align: 'center', bold: true });
+  }
+
+  /** A row of square pips, `lit` of `n` in `col`. */
+  function pips(ctx, x, y, n, lit, col, s = 8, gap = 2) {
+    for (let i = 0; i < n; i++) {
+      R(ctx, x + i * (s + gap), y, s, s, i < lit ? col : '#0c1018');
+      if (i < lit) R(ctx, x + i * (s + gap), y, s, 1, 'rgba(255,255,255,0.45)');
+      else { ctx.strokeStyle = '#2a3442'; ctx.lineWidth = 1; ctx.strokeRect(x + i * (s + gap) + 0.5, y + 0.5, s - 1, s - 1); }
+    }
+    return n * (s + gap) - gap;
+  }
+
+  /** A speech bubble of dark glass in steel; `tail` 'down' points at (tx, bottom), 'left' at (left, ty). */
+  function bubble(ctx, x, y, w, h, o = {}) {
+    const acc = o.accent ?? '#4db8ff', tail = o.tail ?? 'down';
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,16,28,0.95)'; ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (tail === 'none') {
+      ctx.rect(x, y, w, h);
+    } else if (tail === 'down') {
+      const tx = Math.max(x + 18, Math.min(x + w - 18, o.tx ?? x + w / 2));
+      ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(tx + 10, y + h); ctx.lineTo(tx, y + h + 12); ctx.lineTo(tx - 10, y + h); ctx.lineTo(x, y + h);
+    } else {
+      const ty = Math.max(y + 14, Math.min(y + h - 14, o.ty ?? y + h / 2));
+      ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, ty + 9); ctx.lineTo(x - 12, ty); ctx.lineTo(x, ty - 9);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = STEEL.dark; ctx.lineWidth = 1; ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+    R(ctx, x + 4, y + 2, w - 8, 1, rgba(acc, 0.35));
+    [[x + 4, y + 4], [x + w - 6, y + 4], [x + 4, y + h - 6], [x + w - 6, y + h - 6]].forEach(([a, b]) => R(ctx, a, b, 2, 2, STEEL.rivet));
+    ctx.restore();
+  }
+
+  /** A name field: a sunk box, its text, a caret blinking with `t`. */
+  function field(ctx, x, y, w, h, value, o = {}) {
+    R(ctx, x, y, w, h, '#060a12');
+    ctx.save(); ctx.shadowColor = o.accent ?? '#4db8ff'; ctx.shadowBlur = 6;
+    ctx.strokeStyle = o.accent ?? '#4db8ff'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5); ctx.restore();
+    ctx.font = `${o.size ?? 15}px ${FONT.data}`;
+    const s = String(value ?? '');
+    text(ctx, s, x + 12, y + h / 2 + 5, { size: o.size ?? 15, col: '#eef4ff' });
+    if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
+  }
+
+  return { STEEL, FONT, ART, ICONS, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+           V57, TONE, modal, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

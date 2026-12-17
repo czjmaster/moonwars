@@ -580,6 +580,7 @@ const TownView = (() => {
   }
 
   let _hotKey = null, _hotSince = 0;
+  let _tipKit = null;                                    // the building's tip this frame, in the v57 kit (update358)
 
   /**
    * The town, full screen. `o.info[key] = { status }` is the line under
@@ -628,10 +629,70 @@ const TownView = (() => {
     ctx.restore();
   }
 
+  /* ── IN THE v57 KIT (update358, jj's GPT `v57_miasto_dymki`) ─────────────────────────────────────────────────
+     A word over a building: the kit's steel bubble with the speaker's face in a frame on its left, her name and her
+     place on the first line, the words in quotes under them, the tail down to the building. A building's tip: the
+     same bubble over its label — what it is in white, its numbers in its own colour, its keeper's last word. */
+  const _v57town = () => typeof UIKit !== 'undefined' && UIKit.V57 && UIKit.V57.town;
+  function _wrapW(ctx, text, maxW, n) {
+    const out = []; let cur = '';
+    String(text ?? '').split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > maxW) { out.push(cur); cur = w; } else cur = t2; });
+    if (cur) out.push(cur);
+    return out.slice(0, n);
+  }
+  function _drawSayKit(ctx, s, b) {
+    const a = Math.max(0, Math.min(1, s.a ?? 1));
+    if (a <= 0) return null;
+    const r = _labelRect(ctx, b, false), K = UIKit, ACC = '#ff9ad8';
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = '13px Share Tech Mono, monospace';
+    const L = _wrapW(ctx, `\u201C${s.text}\u201D`, 330, 3);
+    const FACE = 58, w = Math.max(...L.map(l => ctx.measureText(l).width), 200) + FACE + 40, h = Math.max(FACE + 18, 34 + L.length * 17);
+    const bx = Math.round(Math.max(8, Math.min(PW * 2 - w - 8, r.x + r.w / 2 - w / 2 - 40))), by = r.y - h - 18;
+    K.bubble(ctx, bx, by, w, h, { tail: 'down', tx: r.x + r.w / 2, accent: ACC });
+    const kp = keeper(b.tab);
+    const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    const fx = bx + 10, fy = by + Math.round((h - FACE) / 2);
+    K.portraitFrame(ctx, fx + 3, fy + 3, FACE - 6, FACE - 6, { accent: ACC });
+    if (pc) { ctx.imageSmoothingEnabled = (pc.width || 48) > 48; ctx.drawImage(pc, fx + 3, fy + 3, FACE - 6, FACE - 6); ctx.imageSmoothingEnabled = true; }
+    const tx = fx + FACE + 10;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = ACC; ctx.font = 'bold 13px Share Tech Mono, monospace';
+    const who = s.who ?? 'MEI';
+    ctx.fillText(who, tx, by + 22);
+    ctx.fillStyle = '#e8d0e8'; ctx.font = '12px Share Tech Mono, monospace';
+    ctx.fillText(s.place ?? '· Moon Dust Café', tx + ctx.measureText(who + ' ').width + 10, by + 22);
+    ctx.fillStyle = '#f4f8ff'; ctx.font = '13px Share Tech Mono, monospace';
+    L.forEach((l, i) => ctx.fillText(l, tx, by + 42 + i * 17));
+    ctx.restore();
+    return { x: bx, y: by, w, h, lines: L, kit: true };
+  }
+  function _drawTipKit(ctx, b, r, status, quote) {
+    const K = UIKit;
+    ctx.save();
+    ctx.font = '12px Share Tech Mono, monospace';
+    const QL = quote ? _wrapW(ctx, quote, 380, 2) : [];
+    const TW = Math.max(300, Math.min(440, Math.max(ctx.measureText(b.blurb).width, ...QL.map(l => ctx.measureText(l).width)) + 40));
+    const TH = 30 + (status ? 20 : 0) + QL.length * 16 + 4;
+    const tx = Math.max(8, Math.min(PW * 2 - TW - 8, r.x + r.w / 2 - TW / 2));
+    const ty = r.y - TH - 16 >= 58 ? r.y - TH - 16 : r.y + r.h + 18;
+    const below = ty > r.y;
+    K.bubble(ctx, tx, ty, TW, TH, { tail: below ? 'none' : 'down', tx: r.x + r.w / 2, accent: b.col });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#eef4ff'; ctx.font = '13px Share Tech Mono, monospace';
+    ctx.fillText(b.blurb, tx + TW / 2, ty + 22);
+    if (status) { ctx.fillStyle = b.col; ctx.font = '12px Share Tech Mono, monospace'; ctx.fillText(status, tx + TW / 2, ty + 42); }
+    if (QL.length) { ctx.fillStyle = '#ff9ad8'; ctx.font = '12px Share Tech Mono, monospace'; QL.forEach((l, i) => ctx.fillText(l, tx + TW / 2, ty + (status ? 62 : 42) + i * 16)); }
+    ctx.restore();
+    return { x: tx, y: ty, w: TW, h: TH };
+  }
+
   /* ── SOMEBODY SAYS SOMETHING OVER A BUILDING (update294): Mei, over the mess, when the base opens ── */
   function _drawSay(ctx, s) {
     const b = byKey(s.where ?? 'mess');
     if (!b || !s.text) return null;
+    if (_v57town()) return _drawSayKit(ctx, s, b);                  // update358
     const a = Math.max(0, Math.min(1, s.a ?? 1));
     if (a <= 0) return null;
     const r = _labelRect(ctx, b, false);
@@ -901,7 +962,11 @@ const TownView = (() => {
     });
     HIT_ORDER.forEach(k => { const b = byKey(k); if (!b.closed) zones.push({ ...bodyRect(b), key: k, tab: b.tab }); });
 
-    if (hot) {
+    _tipKit = null;
+    if (hot && _v57town()) {
+      const b = byKey(hot);
+      _tipKit = _drawTipKit(ctx, b, _labelRect(ctx, b, true), o.info?.[hot]?.status || '', o.info?.[hot]?.quote || '');   // update358
+    } else if (hot) {
       const b = byKey(hot), r = _labelRect(ctx, b, true);
       const status = o.info?.[hot]?.status || '';
       /* A QUOTE UNDER THE STATUS (update294): what Mei last said, on the mess's tip — two lines at most. */
@@ -1318,7 +1383,7 @@ const TownView = (() => {
 
   return {
     BUILDINGS, HIT_ORDER, PLOTS,
-    town, draw, hitAt, bodyRect,
+    town, draw, hitAt, bodyRect, tipKit: () => _tipKit,
     labelRect: (ctx, key, on = false) => _labelRect(ctx, byKey(key), on),
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,
     nightWash, sunAt, NIGHT_WASH,                   // update294

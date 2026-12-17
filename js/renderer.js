@@ -1583,6 +1583,28 @@ const Renderer = (() => {
   function drawChronicle(ctx, st = {}) {
     const PW = 860, PH = 470;
     const px = Math.round(_W / 2 - PW / 2), py = Math.round(_H / 2 - PH / 2);
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.chronicle) {
+      /* IN THE v57 KIT (update359, jj's GPT `v57_radio_kronika`): the kit's window, THE CHRONICLE on its plate and the
+         line beside it, an amber lamp on the top edge, the pages as before inside, CLOSE in the kit — same rectangles */
+      const K = UIKit;
+      ctx.fillStyle = 'rgba(4,7,14,0.74)'; ctx.fillRect(0, 0, _W, _H);
+      K.panel(ctx, px, py, PW, PH, { accent: '#b9a6e8', glass: 0.94 });
+      ctx.fillStyle = '#05070a'; ctx.fillRect(px + PW / 2 - 50, py - 3, 100, 6);
+      ctx.save(); ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 10; ctx.fillStyle = '#ffb020'; ctx.fillRect(px + PW / 2 - 46, py - 2, 92, 4); ctx.restore();
+      const plate = K.titlePlate(ctx, px + 18, py + 8, 'THE CHRONICLE', { accent: '#eef0ff', size: 16 });
+      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(plate.x + plate.w + 12, py + 12, 1, 20);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = '12px Share Tech Mono, monospace';
+      ctx.fillText('pages of what the moon was, kept at the Moon Dust Caf\u00E9', plate.x + plate.w + 24, py + 27);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(px + 16, py + 44, PW - 32, 1);
+      const body = _drawChronicleBody(ctx, { x: px + 20, y: py + 50, w: PW - 40, h: PH - 50 - 48 }, st);
+      const close = { x: px + PW - 92, y: py + PH - 36, w: 80, h: 24 };
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, close.x, close.y, close.w, close.h);
+      K.button(ctx, close.x - 10, close.y - 4, close.w + 20, close.h + 8, 'CLOSE', { accent: '#b9a6e8', state: hot ? 'hover' : 'normal', size: 13 });
+      ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
+      return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
+               stages: body.back ? [] : body.stages.filter(s => s.open), kit: true };
+    }
     ctx.fillStyle = 'rgba(4,7,14,0.72)'; ctx.fillRect(0, 0, _W, _H);
     ctx.fillStyle = 'rgba(16,14,26,0.98)'; ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
     ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.stroke();
@@ -5233,7 +5255,129 @@ const Renderer = (() => {
      podsumowania — jakie kombo, jakie misje wykonane, poległych,
      uratowanych, ile expa") ── Four cards: the fighting, the combos, the
      jobs, the crew; the numbers count up as it opens. */
+  /* ══ THE REPORT IN THE v57 KIT (update359, jj's GPT `v57_raport`) ═══════════════════════════════════════════
+     CONTRACT COMPLETE on a long plate, the mission and the money on a thin one under it; the four cards as the kit's
+     panels, each with its icon and its colour, the numbers on ruled rows; the crew who came home as small faces, the
+     fallen under them; SCORE and the GRADE in its own framed box; the biggest parts on a strip; the motto; CONTINUE. */
+  function _drawRunSummaryKit(ctx, won, scrap, T, t) {
+    const W = _W, H = _H, cx = W / 2, K = UIKit;
+    const up = (v) => Math.round((v ?? 0) * Math.min(1, Math.max(0, (t - 0.3) / 1.2)));
+    const F = (s, b) => `${b ? 'bold ' : ''}${s}px Share Tech Mono, monospace`;
+    const tone = won ? '#1aff8c' : '#ff2d44';
+    ctx.save();
+    ctx.fillStyle = 'rgba(7,8,15,0.84)'; ctx.fillRect(0, 0, W, H);
+    // the title on its long plate, and the line under it
+    K.panel(ctx, cx - 330, 50, 660, 52, { accent: tone, glass: 0.92 });   // clear of the notices along the top
+    ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 14;
+    ctx.textAlign = 'center'; ctx.fillStyle = tone; ctx.font = '36px Orbitron, monospace';
+    ctx.fillText(won ? 'CONTRACT COMPLETE' : 'SHIP DESTROYED', cx, 90);
+    ctx.restore();
+    const sub = [T.missionLabel, `sector ${T.sector}`, won ? `${T.banked ?? 0} CC banked` : (T.lostShip ? `${T.lostShip} lost` : null)].filter(Boolean).join('  ·  ');
+    K.panel(ctx, cx - 240, 110, 480, 28, { accent: '#ffb020', glass: 0.9 });
+    ctx.fillStyle = '#ffb020'; ctx.fillRect(cx - 222, 123, 22, 2); ctx.fillRect(cx + 200, 123, 22, 2);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#e8f0ff'; ctx.font = F(14); ctx.fillText(sub, cx, 129);
+
+    const cw = 286, ch = 306, gap = 14, x0 = cx - (cw * 4 + gap * 3) / 2, y0 = 150;
+    const card = (i, title, col, icon) => {
+      const x = x0 + i * (cw + gap);
+      K.panel(ctx, x, y0, cw, ch, { accent: col, glass: 0.92 });
+      K.icon(ctx, icon, x + 26, y0 + 24, 22, col);
+      ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.font = '17px Orbitron, monospace';
+      ctx.fillText(title, x + 46, y0 + 31);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 10, y0 + 44, cw - 20, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x + 10, y0 + 45, cw - 20, 1);
+      return x;
+    };
+    const row = (x, y, label, val, col = '#e8f0ff') => {
+      ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = F(13); ctx.fillText(label, x + 16, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = F(16, true); ctx.fillText(String(val), x + cw - 16, y);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 12, y + 12, cw - 24, 1);
+    };
+    const list = (x, y, items, max, empty) => {
+      ctx.textAlign = 'left'; ctx.font = F(12);
+      if (!items.length) { ctx.fillStyle = '#6a7e98'; ctx.fillText(empty, x + 16, y); return y + 20; }
+      items.slice(0, max).forEach(([txt, col, right], i) => {
+        ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(txt, x + 16, y + i * 20);
+        if (right != null) { ctx.textAlign = 'right'; ctx.font = F(12, true); ctx.fillText(String(right), x + cw - 16, y + i * 20); ctx.font = F(12); }
+      });
+      if (items.length > max) { ctx.textAlign = 'left'; ctx.fillStyle = '#6a7e98'; ctx.fillText(`+${items.length - max} more`, x + 16, y + max * 20); }
+      return y + Math.min(items.length, max + 1) * 20;
+    };
+    let x = card(0, 'COMBAT', '#ff7a1a', 'weapon');
+    row(x, y0 + 72, 'fights won', up(T.wins));
+    row(x, y0 + 104, 'enemies killed', up(T.kills));
+    row(x, y0 + 136, 'modules wrecked', up(T.wrecked));
+    if (won) {
+      row(x, y0 + 168, 'prisoners handed over', up(T.prisoners));
+      row(x, y0 + 200, 'bounties', `${up(T.bounty)} CC`, '#ffd700');
+    }
+    x = card(1, 'COMBOS', '#ff3048', 'power');
+    const combos = Object.entries(T.combos ?? {}).sort((a, b) => b[1] - a[1]);
+    row(x, y0 + 72, 'combos landed', up(combos.reduce((a, c) => a + c[1], 0)), '#ffd0d0');
+    const hot = (k) => /MASSACRE|TRIPLE/.test(k) ? '#ff5a6a' : /OVERKILL/.test(k) ? '#ffa040' : '#9fd8ff';
+    list(x, y0 + 106, combos.map(([k, n]) => [k, hot(k), `×${n}`]), 10, 'none this time');
+    x = card(2, 'JOBS', '#4db8ff', 'cargo');
+    const jobs = T.jobs ?? [];
+    const done = jobs.filter(j => j.state === 'delivered'), failed = jobs.filter(j => j.state === 'failed');
+    row(x, y0 + 72, 'delivered', `${done.length} / ${jobs.length}`, done.length === jobs.length && jobs.length ? '#1aff8c' : '#e8f0ff');
+    list(x, y0 + 106, [
+      ...done.map(j => [`✓ ${j.client}`, '#5dff9e', `${j.pay} CC`]),
+      ...failed.map(j => [`✗ ${j.client}`, '#ff6a6a', j.why ? String(j.why).slice(0, 14) : 'failed']),
+    ], 10, 'no jobs taken');
+    x = card(3, 'CREW', '#1aff8c', 'crew');
+    row(x, y0 + 72, 'XP earned', `+${up(T.xp)}`, '#1aff8c');
+    row(x, y0 + 104, 'rescued', up(T.rescued), '#9fd8ff');
+    if (won) row(x, y0 + 136, 'came home', up(T.crewHome));
+    /* the ones who came home, as faces (the ship the HUD last showed) */
+    const home = won ? ((_hudShip?.crew ?? []).filter(c => c && c.isPlayer && !c.dead && !c.isPet && !c.isPrisoner && !c.isPassenger)).slice(0, 4) : [];
+    _reportFaces = [];
+    home.forEach((c, i) => {
+      const fx = x + 16 + i * 64, fy = y0 + 158;
+      K.portraitFrame(ctx, fx + 4, fy + 4, 48, 48, { accent: '#1aff8c' });
+      drawCrewPortrait(ctx, c, fx + 4, fy + 4, 48);
+      _reportFaces.push(c);
+    });
+    const dead = [...new Set(T.fallen ?? [])];
+    const fallen = [...dead.map(n => [`✝ ${n}`, '#ff6a6a', null]),
+                    ...[...new Set(T.lostWith ?? [])].filter(n => dead.indexOf(n) < 0).map(n => [`✝ ${n} — with the ship`, '#ff6a6a', null])];
+    const fy0 = home.length ? y0 + 240 : y0 + 176;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ff6a6a'; ctx.font = F(14, true);
+    ctx.fillText(`FALLEN  ${fallen.length}`, x + 16, fy0);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 12, fy0 + 10, cw - 24, 1);
+    list(x, fy0 + 30, fallen, 2, 'nobody — all came back');
+    // the score, the grade in its box
+    const S = T.score ?? (typeof RunTally !== 'undefined' && RunTally.score ? RunTally.score(T) : null);
+    let by = y0 + ch + 18;
+    if (S) {
+      const gc = { S: '#ffd700', A: '#1aff8c', B: '#4db8ff', C: '#c8d8f0', D: '#ff7a6a' }[S.grade] ?? '#c8d8f0';
+      K.panel(ctx, cx - 190, by, 380, 58, { accent: gc, glass: 0.92 });
+      ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = F(16); ctx.fillText('SCORE', cx - 166, by + 36);
+      ctx.fillStyle = '#ffffff'; ctx.font = '30px Orbitron, monospace'; ctx.fillText(up(S.total).toLocaleString('en'), cx - 96, by + 42);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(cx + 52, by + 12, 1, 34);
+      ctx.fillStyle = '#ffb020'; ctx.font = F(16); ctx.fillText('GRADE', cx + 66, by + 36);
+      K.card(ctx, cx + 130, by + 5, 48, 48, { accent: gc, sel: true });
+      ctx.save(); ctx.shadowColor = gc; ctx.shadowBlur = 10; ctx.textAlign = 'center'; ctx.fillStyle = gc; ctx.font = 'bold 32px Orbitron, monospace'; ctx.fillText(S.grade, cx + 154, by + 42); ctx.restore();
+      const top = S.parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6)
+        .map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join('   ·   ');
+      by += 68;
+      K.panel(ctx, cx - 420, by, 840, 28, { accent: '#9fb4cc', glass: 0.88 });
+      ctx.textAlign = 'center'; ctx.fillStyle = '#d8e2f0'; ctx.font = F(13); ctx.fillText(top, cx, by + 19);
+      by += 38;
+    }
+    if (T.motto && T.motto.text) {
+      const a = Math.min(1, Math.max(0, (t - 1.2) / 0.8));
+      ctx.globalAlpha = a;
+      ctx.textAlign = 'center'; ctx.fillStyle = '#c8d4e4'; ctx.font = F(13);
+      ctx.fillText(`\u201C${T.motto.text}\u201D${T.motto.by ? `  \u2014 ${T.motto.by}` : ''}`, cx, by + 14);
+      ctx.globalAlpha = 1;
+      by += 24;
+    }
+    K.button(ctx, cx - 120, Math.min(H - 52, by + 4), 240, 40, 'CONTINUE [ENTER]', { accent: '#ffb020', main: true, size: 15 });
+    ctx.restore();
+  }
+  let _reportFaces = [];
   function _drawRunSummary(ctx, won, scrap, T, t) {
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.report) return _drawRunSummaryKit(ctx, won, scrap, T, t);   // update359
     const W = _W, H = _H, cx = W / 2;
     const up = (v) => Math.round((v ?? 0) * Math.min(1, Math.max(0, (t - 0.3) / 1.2)));
     const F = (s, b) => `${b ? 'bold ' : ''}${s}px Share Tech Mono, monospace`;
@@ -6578,7 +6722,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect,
+    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
     drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,
