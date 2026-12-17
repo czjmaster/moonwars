@@ -1498,6 +1498,20 @@ const BaseScreen = (() => {
   let _posterSel = 0;
   function wantedRects() {
     const area = { x: 16, y: 62, w: 870, h: 530 }, card = { x: 894, y: 62, w: 370, h: 530 };
+    if (_v59on('wanted')) {
+      /* THE BOARD OF THE PAINTING (update362, jj's GPT `v59_wanted_makieta`): six places on the cork in two rows of three
+         (the yard pins up to Save.WANTED_MAX of them), the holding cells painted at both sides */
+      const posters = SLOTS59.posters.map((s, i) => ({ i, ..._s59(s), v59: true }));
+      const x0 = Math.min(...posters.map(q => q.x)), y0 = Math.min(...posters.map(q => q.y));
+      const x1 = Math.max(...posters.map(q => q.x + q.w)), y1 = Math.max(...posters.map(q => q.y + q.h));
+      return { area, card, board: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, posters, v59: true,
+               cells: [{ x: 22, y: 140, w: 96, h: 380 }, { x: 790, y: 140, w: 96, h: 380 }],
+               face: { x: card.x + 14, y: card.y + 36, w: 120, h: 120 },
+               how:  [{ x: card.x + 14, y: card.y + 262, w: 166, h: 120 }, { x: card.x + 190, y: card.y + 262, w: 166, h: 120 }],
+               hunt: { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 66 },
+               fly:  { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 40 },
+               drop: { x: card.x + 14, y: card.y + 494, w: card.w - 28, h: 22 } };
+    }
     const PW = Renderer.POSTER?.W ?? 250, PH = Renderer.POSTER?.H ?? 172;
     const board = { x: area.x + 146, y: area.y + 40, w: area.w - 292, h: 418 };
     const posters = [0, 1, 2, 3].map(i => ({ i, x: board.x + 24 + (i % 2) * (PW + 24), y: board.y + 40 + Math.floor(i / 2) * (PH + 18),
@@ -1512,6 +1526,70 @@ const BaseScreen = (() => {
              drop: { x: card.x + 14, y: card.y + 494, w: card.w - 28, h: 22 } };
   }
 
+  /** A poster of the v59 board (update362, the mock-up): yellowed paper, a red pin, ★ WANTED ★, his face in a frame,
+   *  his name, the price ALIVE in green and BODY in tan (a warlord: the body only); hunted — a crosshair on his face. */
+  function _poster59(ctx, w, s, T, F, sel, hot) {
+    const { x, y, w: W, h: H } = s;
+    ctx.save();
+    if (sel || hot) { ctx.shadowColor = sel ? '#ffd700' : '#ffb050'; ctx.shadowBlur = sel ? 16 : 8; }
+    F(x + 3, y + 3, W - 6, H - 6, '#e6d2a4');
+    ctx.restore();
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(x + W / 2, y + H / 2, W * 0.2, x + W / 2, y + H / 2, W * 0.75) : null;
+    if (g) { g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(120,80,30,0.35)'); ctx.fillStyle = g; ctx.fillRect(x + 3, y + 3, W - 6, H - 6); }
+    ctx.strokeStyle = sel ? '#ffd700' : '#8a6a40'; ctx.lineWidth = sel ? 3 : 1; ctx.strokeRect(x + 3.5, y + 3.5, W - 7, H - 7);
+    ctx.fillStyle = '#c0302a'; ctx.beginPath(); ctx.arc(x + W / 2, y + 7, 5, 0, Math.PI * 2); ctx.fill();   // the pin
+    ctx.fillStyle = '#ff8a7a'; ctx.fillRect(x + W / 2 - 2, y + 4, 2, 2);
+    T('\u2605 WANTED \u2605', x + W / 2, y + 32, '#a8241c', 17, 'center', true, 'Orbitron');
+    const fs = Math.min(W - 60, H - 112), fx = x + W / 2 - fs / 2, fy = y + 40;
+    F(fx - 3, fy - 3, fs + 6, fs + 6, '#5a4028'); F(fx, fy, fs, fs, '#b8a47c');
+    const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
+    if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
+    if (Save.isHunted?.(w.id) && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, fx + fs / 2, fy + fs / 2, fs / 2 - 6, 'rgba(200,40,30,0.9)');
+    ctx.font = 'bold 13px Share Tech Mono, monospace';
+    T(_clip(ctx, String(w.name).toUpperCase(), W - 20), x + W / 2, fy + fs + 18, '#2a1a10', 13, 'center', true);
+    const bw = Math.floor((W - 26) / 2), by = y + H - 30;
+    if (w.boss) {
+      F(x + 12, by, W - 24, 20, '#c8a860'); T(`${Math.round(w.bounty / 2)} CC BODY`, x + W / 2, by + 14, '#3a2810', 11, 'center', true);
+    } else {
+      F(x + 12, by, bw, 20, '#2e7a3a'); T(`${w.bounty} CC ALIVE`, x + 12 + bw / 2, by + 14, '#e8ffe8', 10, 'center', true);
+      F(x + 14 + bw, by, bw, 20, '#c8a860'); T(`${Math.round(w.bounty / 2)} BODY`, x + 14 + bw + bw / 2, by + 14, '#3a2810', 10, 'center', true);
+    }
+  }
+  /** The v59 board (update362): the posters on the painted cork, the prisoners pacing in the painted cells. */
+  function _drawBoard59(ctx, R, list, held, T, F) {
+    const B = R.board;
+    R.cells.forEach((c, ci) => {
+      held.filter((_, k) => k % 2 === ci).forEach((p, k) => {
+        const t = _blink * 0.5 + ci * 1.7 + k * 2.3, sway = Math.sin(t) * (c.w / 2 - 26);
+        const fx = c.x + c.w / 2 - 18 + sway, fy = c.y + c.h - 150 - k * 8;
+        const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: p.name, race: p.race }, { bare: true }) : null;
+        F(fx - 2, fy + 40, 40, 58, '#c8742a'); F(fx - 2, fy + 40, 40, 4, '#e09040');
+        F(fx + 4, fy + 98, 11, 16, '#5a3a1a'); F(fx + 21, fy + 98, 11, 16, '#5a3a1a');
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx - 4, fy - 4, 44, 44); ctx.restore(); }
+        ctx.fillStyle = 'rgba(4,6,10,0.8)'; ctx.fillRect(c.x, c.y + c.h + 2 + k * 12, c.w, 12);
+        T(_clip(ctx, p.name, c.w - 8), c.x + c.w / 2, c.y + c.h + 12 + k * 12, '#e8c090', 9, 'center');
+      });
+    });
+    const hs = Save.hunts?.() ?? [], max = Save.WANTED_MAX ?? 4;
+    R.posters.forEach(s => {
+      const w = list[s.i];
+      if (!w) {
+        if (s.i < max) {
+          ctx.fillStyle = 'rgba(20,12,6,0.55)'; ctx.fillRect(s.x + s.w / 2 - 84, s.y + s.h / 2 - 12, 168, 18);
+          T('a name goes up after a contract', s.x + s.w / 2, s.y + s.h / 2, '#e8c898', 10, 'center');
+        }
+        return;
+      }
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, s.x, s.y, s.w, s.h);
+      _poster59(ctx, w, s, T, F, s.i === _posterSel, hot);
+      _zones.push({ x: s.x, y: s.y, w: s.w, h: s.h, act: 'poster', arg: s.i });
+    });
+    const line = `${list.length} of ${max} posters \u00B7 hunting ${hs.length} of ${Save.HUNT_MAX} \u00B7 click a poster: the file`;
+    ctx.font = '10px Share Tech Mono, monospace';
+    const lw = (ctx.measureText?.(line)?.width ?? line.length * 6) + 20;
+    ctx.fillStyle = 'rgba(4,6,10,0.8)'; ctx.fillRect(B.x + B.w / 2 - lw / 2, B.y + B.h + 6, lw, 16);
+    T(line, B.x + B.w / 2, B.y + B.h + 18, '#e8c898', 10, 'center');
+  }
   function _drawWanted(ctx, px, py, pw, ph) {
     const R = wantedRects(), A = R.area, C = R.card, B = R.board;
     const list = (typeof Save !== 'undefined' && Save.wanted) ? Save.wanted() : [];
@@ -1527,6 +1605,9 @@ const BaseScreen = (() => {
       for (let x = A.x; x < A.x + A.w; x += 60) F(x, A.y, 1, A.h, 'rgba(255,124,32,0.05)');
     }
     const held = Base.holding?.() ?? [];
+    const hs = Save.hunts?.() ?? [];
+    if (R.v59) _drawBoard59(ctx, R, list, held, T, F);
+    else {
     R.cells.forEach((c, ci) => {
       F(c.x, c.y, c.w, c.h, '#06070a'); F(c.x, c.y, c.w, 6, '#3a2e26');
       // whoever was handed over last time, pacing behind the bars
@@ -1570,9 +1651,9 @@ const BaseScreen = (() => {
       if (s.i === _posterSel) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3; ctx.strokeRect(s.x - 3, s.y - 3, s.w + 6, s.h + 6); }
       _zones.push({ x: s.x, y: s.y, w: s.w, h: s.h, act: 'poster', arg: s.i });
     });
-    const hs = Save.hunts?.() ?? [];
     T(`${list.length} of ${Save.WANTED_MAX} posters · hunting ${hs.length} of ${Save.HUNT_MAX} · click a poster: the file`,
       B.x + B.w / 2, B.y + B.h + 30, '#9a8a70', 10, 'center');
+    }
     ctx.textAlign = 'left';
 
     // ── HIS FILE ──
@@ -2406,7 +2487,7 @@ const BaseScreen = (() => {
     else box(S, 'rgba(8,12,22,0.9)', '#1e2d4a');
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
     const bi = kit ? 18 : 0;                                  // its icon before it (update361)
-    if (kit) UIKit.icon(ctx, 'cockpit', S.x + 20, S.y + 15, 14, '#4db8ff');
+    if (kit) UIKit.icon(ctx, 'berth', S.x + 20, S.y + 15, 16, '#4db8ff');
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
     ctx.fillText(`BERTHS  ${b.ships.length}/${slots}`, S.x + 12 + bi, S.y + 19);
     const hot = r => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
@@ -2446,7 +2527,7 @@ const BaseScreen = (() => {
       }
     });
     ctx.fillStyle = '#1e2d4a'; ctx.fillRect(R.divX, S.y + 10, 1, S.h - 20);
-    if (kit) UIKit.icon(ctx, 'cart', R.yardX + 7, S.y + 15, 14, '#1aff8c');      // update361
+    if (kit) UIKit.icon(ctx, 'ship', R.yardX + 7, S.y + 15, 16, '#1aff8c');      // update361; its own icon (update362)
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#1aff8c'; ctx.textAlign = 'left';
     ctx.fillText('SHIPYARD — FOR SALE', R.yardX + (kit ? 18 : 0), S.y + 19);
     T(R.sale.length ? `${R.sale.length} hull${R.sale.length === 1 ? '' : 's'} · click one to look her over` : 'you own every hull the yard builds', S.x + S.w - 12, S.y + 19, '#5f7893', 9, 'right');
@@ -2497,18 +2578,21 @@ const BaseScreen = (() => {
   function armouryRects() {
     const rack = Base.armoury?.() ?? [];
     const area = { x: 16, y: 62, w: 870, h: 530 }, card = { x: 894, y: 62, w: 370, h: 530 };
-    const rows = Math.max(1, Math.ceil((rack.length + 1) / CRATE.PER));          // + the empty crate waiting
+    /* THE GUN WALL OF THE PAINTING (update362): four cradles to a row, three rows; it scrolls a row at a time */
+    const v59 = _v59on('armoury'), PER = v59 ? 4 : CRATE.PER;
+    const rows = Math.max(1, Math.ceil((rack.length + 1) / PER));          // + the empty crate waiting
     _crateRow = Utils.clamp(_crateRow, 0, Math.max(0, rows - CRATE.ROWS));
     const crates = [];
-    for (let v = 0; v < CRATE.PER * CRATE.ROWS; v++) {
-      const i = _crateRow * CRATE.PER + v;
+    for (let v = 0; v < PER * CRATE.ROWS; v++) {
+      const i = _crateRow * PER + v;
       if (i > rack.length) break;
+      if (v59) { crates.push({ i, ..._s59(SLOTS59.cradles[v]), key: rack[i] ?? null, v59: true }); continue; }
       crates.push({ i, x: area.x + 20 + (v % CRATE.PER) * (CRATE.W + CRATE.GAP), y: area.y + 40 + Math.floor(v / CRATE.PER) * CRATE.PITCH,
                     w: CRATE.W, h: CRATE.H - 16, key: rack[i] ?? null });
     }
     const slots = Base.shipSlotCount?.(_shipIdx) ?? 0;
     const mounts = Array.from({ length: slots }, (_, s) => ({ slot: s, x: card.x + 14, y: card.y + 318 + s * 58, w: card.w - 28, h: 52 }));
-    return { area, card, crates, rows, visRows: CRATE.ROWS, mounts,
+    return { area, card, crates, rows, visRows: CRATE.ROWS, mounts, v59,
              gun:  { x: card.x + 14, y: card.y + 40, w: card.w - 28, h: 84 },
              fit:  { x: card.x + 14, y: card.y + 134, w: card.w - 28, h: 38 },
              sell: { x: card.x + 14, y: card.y + 180, w: card.w - 28, h: 28 },
@@ -2516,12 +2600,40 @@ const BaseScreen = (() => {
              down: { x: area.x + area.w - 30, y: area.y + area.h - 70, w: 18, h: 60 } };
   }
 
+  /** The v59 gun wall (update362): each spare gun in its cradle — its picture held in the clamps, its name and numbers on
+   *  a plate along the sill; the picked one lit; the first empty cradle says where guns land. */
+  function _drawGunWall59(ctx, R, rack, acc, T, F) {
+    const K = UIKit, A = R.area;
+    K.titlePlate(ctx, A.x + 14, A.y + 4, 'THE RACK', { icon: 'weapon', accent: acc, count: `${rack.length} gun${rack.length === 1 ? '' : 's'}`, size: 14 });
+    _hint59(ctx, 'click a gun: its card on the right · double-click: onto the first free mount', A.x + A.w - 14, A.y + 22);
+    R.crates.forEach(c => {
+      const { x, y, w, h } = c, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
+      if (!c.key) {
+        T('guns you bring home', x + w / 2, y + h / 2 - 2, '#8a9ab0', 10, 'center');
+        T('land here', x + w / 2, y + h / 2 + 12, '#8a9ab0', 10, 'center');
+        return;
+      }
+      const def = getWeaponDef(c.key), sel = c.i === _crateSel;
+      const gw = w - 24, gh = h - 40;
+      Renderer.drawWeaponIcon?.(ctx, c.key, x + 12, y + 10, gw, gh, {});
+      F(x + 6, y + h - 28, w - 12, 24, 'rgba(6,8,12,0.82)'); F(x + 6, y + h - 28, w - 12, 1, acc + '99');
+      T(_clip(ctx, (def?.label ?? c.key).toUpperCase(), w - 24), x + w / 2, y + h - 17, '#ffcf8a', 10, 'center', true);
+      T(`DMG ${def?.damage ?? '?'} · ⚡${def?.powerCost ?? '?'} · ${def?.chargeTime ?? '?'}s`, x + w / 2, y + h - 7, '#c8b090', 8, 'center');
+      if (sel || hot) {
+        ctx.save(); ctx.shadowColor = sel ? '#ffd700' : acc; ctx.shadowBlur = 10; ctx.strokeStyle = sel ? '#ffd700' : acc; ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore();
+      }
+      _zones.push({ x, y, w, h, act: 'crate', arg: c.i });
+    });
+  }
   function _drawArmoury(ctx, px, py, pw, ph, b) {
     const R = armouryRects(), rack = Base.armoury?.() ?? [];
     const T = (s, x, y, col, size, al = 'left', bold = false) => { ctx.font = `${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
     const F = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     if (_crateSel >= rack.length) _crateSel = Math.max(0, rack.length - 1);
     const A = R.area, kit = _kitOn(), acc = KIT_ACC.ARMOURY;
+    if (R.v59) _drawGunWall59(ctx, R, rack, acc, T, F);
+    else {
     /* THE KIT'S ARMOURY (update339, v40_armoury): the rack, the gun and her mounts on three panels of their own */
     if (kit) UIKit.panel(ctx, A.x, A.y + 12, A.w, A.h - 12, { title: 'THE RACK', count: `${rack.length} crate${rack.length === 1 ? '' : 's'}`, icon: 'weapon', accent: acc, glass: 0.55 });
     else {
@@ -2561,6 +2673,7 @@ const BaseScreen = (() => {
       if (sel) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(x - 3, y + 6, w + 6, c.h - 4); }
       _zones.push({ x, y, w, h: c.h, act: 'crate', arg: c.i });
     });
+    }
     if (R.rows > R.visRows) {
       _btn(ctx, R.up.x, R.up.y, R.up.w, R.up.h, '▲', { act: _crateRow > 0 ? 'scrollCrates' : null, arg: -1, enabled: _crateRow > 0 });
       _btn(ctx, R.down.x, R.down.y, R.down.w, R.down.h, '▼', { act: _crateRow < R.rows - R.visRows ? 'scrollCrates' : null, arg: 1, enabled: _crateRow < R.rows - R.visRows });
@@ -2698,10 +2811,49 @@ const BaseScreen = (() => {
                        weapons: 'weapon', repair: 'wrench', crafting: 'gear', combat: 'fist' };
   let _bunkSel = null, _bunkClick = { id: null, t: -9 };
 
+  /* ══ THE ROOMS WITH THEIR PLACES (update362, jj 17.12 — GPT v59 `Moon_Wars_v59`: „armoury bez broni, sloty puste i
+     równo rozstawione, żeby wrzucić nasze grafiki; baraki — pody; mess — miejsce na kapitana i kota; wanted wg makiety”).
+     The four backgrounds have their places painted in; the game puts its own pictures into them. The places are jj's
+     `slots_v59.json` (tools/v59/), 1920 × 1080 px — on screen × 2/3. `V59[room]` false: the room as it was (the old
+     suites switch them all off). ══ */
+  const V59 = { barracks: true, armoury: true, mess: true, wanted: true };
+  const SLOTS59 = {
+    pods:     [[70, 177], [325, 177], [580, 177], [835, 177], [1090, 177], [70, 522], [325, 522], [580, 522], [835, 522], [1090, 522]].map(([x, y]) => [x, y, 220, 300]),
+    cradles:  [242, 457, 672].flatMap(y => [108, 411, 714, 1017].map(x => [x, y, 260, 150])),
+    chairs:   [251, 468, 685, 902, 1119].map(x => [x, 268, 168, 202]),
+    baskets:  [234, 462, 690, 918, 1146].map(x => [x, 612, 140, 96]),
+    posters:  [121, 465].flatMap(y => [205, 515, 825].map(x => [x, y, 296, 330])),
+  };
+  const _s59 = ([x, y, w, h]) => ({ x: Math.round(x * 2 / 3), y: Math.round(y * 2 / 3), w: Math.round(w * 2 / 3), h: Math.round(h * 2 / 3) });
+  const _v59on = (room) => !!V59[room] && KIT.on;
+  /** A line of help over the painting, on a dark strip so the lamps do not eat it (update362). */
+  function _hint59(ctx, s, xr, y) {
+    ctx.font = '10px Share Tech Mono, monospace';
+    const w = (ctx.measureText?.(s)?.width ?? s.length * 6) + 16;
+    ctx.fillStyle = 'rgba(4,6,10,0.78)'; ctx.fillRect(xr - w + 6, y - 11, w, 15);
+    UIKit.text(ctx, s, xr, y, { size: 10, col: '#b8c8dc', align: 'right' });
+  }
+
   function barracksRects() {
     const b = Base.get(), cap = Base.barracksCap(), crew = b.barracks ?? [];
     const area = { x: 16, y: 62, w: 870, h: 530 }, card = { x: 894, y: 62, w: 370, h: 530 };
     const total = cap + 2;                                       // the pods, and the next two (ghosts)
+    if (_v59on('barracks')) {
+      /* THE PODS OF THE PAINTING (update362): ten to a page, in the capsules of the wall; the next two dark */
+      const N = SLOTS59.pods.length, first = _crewScroll * N, pods = [];
+      for (let i = first; i < Math.min(total, first + N); i++) {
+        const r = _s59(SLOTS59.pods[i - first]);
+        pods.push({ i, ...r, module: Math.floor(i / 2), kind: (i < crew.length && 'man') || (i < cap && 'free') || 'ghost', id: crew[i]?.id ?? null, v59: true });
+      }
+      const pages = Math.ceil(total / N);
+      return { area, card, pods, modules: [], rows: pages, visRows: 1, scrollMax: Math.max(0, pages - 1), v59: true,
+               take: { x: card.x + 18, w: card.w - 36, y: card.y + 228, h: 40 },      // his file as in the kit's barracks
+               rename: { x: card.x + 18, w: card.w - 36, y: card.y + 278, h: 28 },
+               arm: { x: card.x + 18, w: 120, y: card.y + 334, h: 52 },
+               disarm: { x: card.x + 150, w: 100, y: card.y + 366, h: 20 },
+               shelf: _armShelfRects(card),
+               hire: { x: card.x + 18, w: card.w - 36, y: card.y + card.h - 56, h: 40 } };
+    }
     const modW = 2 * POD.W + POD.GAP, rowH = POD.H + POD.PLATE + 22;
     const firstMod = _crewScroll * POD.PER_ROW;
     const pods = [];
@@ -2911,6 +3063,67 @@ const BaseScreen = (() => {
      The same places and clicks as before (`barracksRects`), dressed in the kit: the pods on a panel of dark glass only as
      tall as its rows (the room below shows), each pod a card — his face, ON BOARD or STAYS HOME, his name on the plate with
      his HP under it; the file a glass panel of its own — his card, the skills each with its picture, the kit's buttons. */
+  /** The pods of the v59 wall (update362): a man asleep (or awake, ON BOARD) in his capsule, his plate on its foot;
+   *  a free pod as painted, its name faint; a pod not built yet dark, the first of them with the sergeant's price. */
+  function _drawPods59(ctx, R, crew, cap, acc, T, P) {
+    const K = UIKit, A = R.area, t = _blink;
+    K.titlePlate(ctx, A.x + 14, A.y + 4, 'SLEEPING PODS', { icon: 'pod', accent: acc, count: `${crew.length}/${cap}`, size: 14 });
+    _hint59(ctx, 'click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, A.y + 22);
+    if (!crew.length) T('Nobody in the pods — you will launch with fresh recruits.', A.x + 24, A.y + A.h - 10, '#ffd700', 12);
+    const ghosts = R.pods.filter(p => p.kind === 'ghost');
+    for (let k = R.pods.length; k < SLOTS59.pods.length; k++) {   // the capsules past the next build: shut and dark
+      const r = _s59(SLOTS59.pods[k]);
+      ctx.fillStyle = 'rgba(2,4,8,0.8)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      K.icon(ctx, 'padlock', r.x + r.w / 2, r.y + r.h / 2, 18, '#4a5568');
+    }
+    R.pods.forEach(p => {
+      const { x, y, w, h } = p;
+      const rec = p.kind === 'man' ? crew[p.i] : null;
+      const sel = !!rec && rec.id === _bunkSel, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
+      if (p.kind === 'ghost') {
+        ctx.fillStyle = 'rgba(2,4,8,0.72)'; ctx.fillRect(x, y, w, h);
+        ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.setLineDash([]);
+        if (p === ghosts[0]) {
+          const o = upgradeOffer('barracks'), cx = x + w / 2;
+          K.icon(ctx, 'plus', cx, y + 70, 24, '#ffb020');
+          T('+2 PODS', cx, y + 104, '#ffb020', 14, 'center', true);
+          if (o) { K.icon(ctx, 'money', cx - 26, y + 120, 13, '#ffd27a'); T(`${o.cost} CC`, cx - 16, y + 124, '#ffd27a', 12); }
+          T('the sergeant', cx, y + 142, '#a8946a', 10, 'center');
+        }
+        return;
+      }
+      if (sel || (hot && rec)) {                              // the picked pod lit along its rim
+        ctx.save(); ctx.shadowColor = sel ? '#ffd700' : acc; ctx.shadowBlur = 10; ctx.strokeStyle = sel ? '#ffd700' : acc; ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore();
+      }
+      const plateH = 46, py = y + h - plateH - 4;
+      if (rec) {
+        const aboard = _picked.has(rec.id);
+        const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: !aboard }) : null;
+        const fs = 64, fx = x + w / 2 - fs / 2, fy = y + 28;
+        P(fx - 2, fy - 2, fs + 4, fs + 4, 'rgba(6,10,18,0.75)');
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
+        ctx.strokeStyle = aboard ? '#1aff8c88' : '#3a4a64'; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, fs + 3, fs + 3);
+        T(aboard ? 'ON BOARD' : 'STAYS HOME', x + w / 2, fy + fs + 16, aboard ? '#1aff8c' : '#7ad0ff', 11, 'center', true);
+        if (!aboard) {
+          const zp = (t * 0.6 + String(rec.name).length * 0.37) % 1;
+          T('z', x + w - 26 + zp * 8, fy + 8 - zp * 14, `rgba(200,220,255,${(0.9 - zp * 0.9).toFixed(2)})`, Math.round(10 + zp * 5), 'left', true);
+        }
+        if (rec.virus) T('☣', x + 10, y + 24, '#7dff4a', 14, 'left', true);
+        P(x + 4, py, w - 8, plateH, 'rgba(6,10,18,0.88)'); P(x + 4, py, w - 8, 1, K.STEEL.mid);
+        const hp = _crewHp(rec);
+        T(_clip(ctx, rec.name, w - 30), x + 10, py + 15, aboard ? '#1aff8c' : '#e2ecf8', 12, 'left', true);
+        if (aboard) K.icon(ctx, 'check', x + w - 17, py + 10, 12, '#1aff8c');
+        K.bar(ctx, x + 10, py + 20, w - 20, 7, hp.pct, { col: hp.pct > 0.6 ? '#1aff8c' : hp.pct > 0.3 ? '#ffb020' : '#ff5566', segments: 5 });
+        Renderer.drawSkillStrip?.(ctx, rec, x + 10, py + 33, w - 36);
+        if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 18, py + 36, 1);
+        _zones.push({ x, y, w, h, act: 'bunk', arg: rec.id });
+      } else {
+        P(x + 4, py + plateH - 20, w - 8, 18, 'rgba(6,10,18,0.6)');
+        T('free pod', x + w / 2, py + plateH - 7, '#7a90a8', 11, 'center');
+      }
+    });
+  }
   function _drawCrewKit(ctx, b) {
     _clampScroll();
     const R = barracksRects(), crew = b.barracks ?? [], cap = Base.barracksCap(), acc = KIT_ACC.CREW, K = UIKit;
@@ -2918,6 +3131,8 @@ const BaseScreen = (() => {
     const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     if (!crew.some(c => c.id === _bunkSel)) _bunkSel = crew[0]?.id ?? null;
     const A = R.area;
+    if (R.v59) _drawPods59(ctx, R, crew, cap, acc, T, P);
+    else {
     /* the pods' panel: as tall as the rows it shows */
     const low = R.modules.length ? Math.max(...R.modules.map(M => M.y + M.h)) : A.y + 120;
     const pTop = A.y + 12, pBot = Math.min(A.y + A.h, low + (crew.length ? 14 : 44));
@@ -2985,6 +3200,7 @@ const BaseScreen = (() => {
         _zones.push({ x, y, w, h: p.h, act: 'bunk', arg: rec.id });   // the pod is the button
       } else T('free pod', x + w / 2, y + h + 20, '#5f7893', 11, 'center');
     });
+    }
     if (R.scrollMax > 0) _scrollBar(ctx, A.x + A.w - 18, A.y + 40, A.h - 60, _crewScroll, R.visRows, R.rows, 'scrollCrew');
 
     // ── HIS FILE: a glass panel of its own ──
@@ -3048,9 +3264,119 @@ const BaseScreen = (() => {
     const desks = Array.from({ length: n }, (_, i) => ({ i, x: office.x + 16 + i * (DW + 14), y: office.y + 96, w: DW, h: 214, ghost: i >= cap }));
     const m = pens + 1, BW = Math.min(150, Math.floor((pen.w - 250 - (m - 1) * 12) / m));
     const baskets = Array.from({ length: m }, (_, i) => ({ i, x: pen.x + 16 + i * (BW + 12), y: pen.y + 34, w: BW, h: 156, ghost: i >= pens }));
+    if (_v59on('mess')) {
+      /* THE MESS OF THE PAINTING (update362): five chairs at the window, five baskets on the café floor; Mei's counter
+         and ADOPT along the foot under the baskets */
+      const chairs = SLOTS59.chairs.slice(0, 5).map((s, i) => ({ i, ..._s59(s), ghost: i >= cap, shut: i > cap, v59: true }));
+      const bks = SLOTS59.baskets.slice(0, 5).map((s, i) => ({ i, ..._s59(s), ghost: i >= pens, shut: i > pens, v59: true }));
+      return { office, pen, card, window: null, desks: chairs, baskets: bks, v59: true,
+               cafe: { x: 150, y: 520, w: 440, h: 68 }, adopt: { x: 606, y: 526, w: 266, h: 40 } };
+    }
     return { office, pen, card, window: window_, desks, baskets,
              adopt: { x: pen.x + pen.w - 214, y: pen.y + pen.h - 48, w: 200, h: 36 },
              cafe: { x: pen.x + pen.w - 214, y: pen.y + 34, w: 200, h: 112 } };    // Mei's counter (update296)
+  }
+
+  /** A commander standing by his chair (the layered man when loaded, else the pixel man), feet at `feetY`. */
+  function _drawCommanderFigure(ctx, c, cx, feetY, sc, t) {
+    if (typeof CrewArt === 'undefined') return;
+    const col = (typeof crewColor === 'function') ? crewColor(c) : '#ffd060';
+    const L = (typeof CrewLayers !== 'undefined' && CrewLayers.ready?.()) ? CrewLayers.frames(CrewArt.seedOf(c), c.race ?? null, col, 'idle') : null;
+    if (L && L.list.length) {
+      const img = L.list[Math.floor(t * 2) % L.list.length], F0 = CrewLayers.FRAME;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(img, cx - F0.ax * sc, feetY - F0.ay * sc, F0.w * sc, F0.h * sc); ctx.restore();
+    } else {
+      const fr = CrewArt.frames(CrewArt.seedOf(c), c.race ?? null, col, 'idle'), img = fr[Math.floor(t * 2) % Math.max(1, fr.length)], F1 = CrewArt.FRAME;
+      if (img) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, cx - F1.ax * sc, feetY - F1.ay * sc, img.width * sc, img.height * sc); ctx.restore(); }
+    }
+  }
+  /** The v59 mess (update362): the commanders by their chairs, the cats in their baskets, Mei's counter and ADOPT. */
+  function _drawMess59(ctx, R, crews, cap, pets, pens, T, F, t) {
+    const K = UIKit, acc = KIT_ACC.MESS;
+    K.titlePlate(ctx, R.office.x + 14, R.office.y + 4, "THE COMMANDERS' OFFICE", { icon: 'commander', accent: acc, count: `${crews.length}/${cap}`, size: 13 });
+    _hint59(ctx, 'one flies a contract; lost with the ship · click a commander: the file', R.office.x + R.office.w - 14, R.office.y + 22);
+    const shut = (r) => { ctx.fillStyle = 'rgba(2,4,8,0.78)'; ctx.fillRect(r.x, r.y, r.w, r.h); K.icon(ctx, 'padlock', r.x + r.w / 2, r.y + r.h / 2, 16, '#4a5568'); };
+    const ghostAt = (r, label, off) => {
+      ctx.fillStyle = 'rgba(2,4,8,0.62)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash([]);
+      const cx = r.x + r.w / 2, o = upgradeOffer(off);
+      K.icon(ctx, 'plus', cx, r.y + r.h / 2 - 14, 18, '#ffb020');
+      T(label, cx, r.y + r.h / 2 + 8, '#ffb020', 11, 'center', true);
+      if (o) T(`${o.cost} CC`, cx, r.y + r.h / 2 + 22, '#ffd27a', 10, 'center');
+    };
+    R.desks.forEach(D => {
+      const { x, y, w, h } = D, c = crews[D.i];
+      if (D.shut) return shut(D);
+      if (D.ghost) return ghostAt(D, '+1 DESK', 'mess');
+      const py = y + h + 4;                                   // his plate on the desk under the chair
+      if (!c) {
+        F(x + 4, py, w - 8, 30, 'rgba(6,8,12,0.8)');
+        T('empty chair', x + w / 2, py + 12, '#9fb4cc', 10, 'center');
+        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? `end of ACT ${_capRoman()}` : 'promote a veteran →', x + w / 2, py + 25, '#7a8aa0', 9, 'center');
+        return;
+      }
+      if (!c.away) _drawCommanderFigure(ctx, c, x + w / 2, y + h - 8, 3.4, t);
+      F(x + 2, py, w - 4, 76, 'rgba(6,8,12,0.86)'); F(x + 2, py, w - 4, 1, acc + '99');
+      T(_clip(ctx, `★ ${c.name}`, w - 10), x + w / 2, py + 13, '#ffe9a8', 11, 'center', true);
+      const lvl = c.level ?? 1;
+      T(c.away ? 'ON CONTRACT' : `CMDR ${lvl} · ${typeof rankName === 'function' ? rankName(lvl) : ''}`, x + w / 2, py + 25, c.away ? '#ff7c20' : '#9fb4d0', 8, 'center');
+      if (typeof Commander !== 'undefined' && Commander.xpToNext) {
+        const need = Commander.xpToNext(c) || 1, maxL = Commander.MAX_LEVEL ?? 24;
+        const frac = lvl >= maxL ? 1 : Utils.clamp((c.xp || 0) / need, 0, 1);
+        F(x + 10, py + 29, w - 20, 3, '#1a1405'); F(x + 10, py + 29, (w - 20) * frac, 3, '#ffd060');
+      }
+      const _other = !c.away && Base.chairRefusal?.(c);
+      if (_other) T('NOT OF YOUR HOUSE', x + w / 2, py + 48, '#ff7c60', 9, 'center', true);
+      if (!_other && !c.away) {
+        const picked = _commanderId === c.id;
+        _btn(ctx, x + 6, py + 35, w - 12, 20, picked ? 'FLYING' : 'FLY HIM', { act: 'pickCommander', arg: c.id, on: picked, col: '#1aff8c', icon: picked ? 'check' : 'launch', font: '10px Share Tech Mono, monospace' });
+        const owed = (typeof Commander !== 'undefined') ? Commander.pointsOwed(c) : 0, hw = Math.floor((w - 16) / 2);
+        _btn(ctx, x + 6, py + 57, hw, 17, 'KIT', { act: 'cpu', arg: c.id, col: '#b8c4d4', icon: false, font: '9px Share Tech Mono, monospace' });
+        _btn(ctx, x + 10 + hw, py + 57, hw, 17, owed > 0 ? `UP (${owed})` : 'PATH', { act: 'levelUp', arg: c.id, col: owed > 0 ? '#ffd700' : '#ffd27a', icon: false, font: '9px Share Tech Mono, monospace' });
+      }
+      _zones.push({ x, y, w, h, act: 'dossier', arg: c.id });
+    });
+    // ── THE PEN: the cats in their baskets ──
+    K.titlePlate(ctx, R.office.x + 4, R.baskets[0].y + 6, 'THE PEN', { icon: 'cat', accent: acc, count: `${pets.length}/${pens}`, size: 11 });   // left, over the café's floor
+    R.baskets.forEach(B => {
+      const { x, y, w, h } = B, p = pets[B.i];
+      if (B.shut) return shut(B);
+      if (B.ghost) return ghostAt(B, '+1 PEN', 'pets');
+      if (!p) { T('empty basket', x + w / 2, y + h + 12, '#9fb4cc', 9, 'center'); return; }
+      const picked = _petId === p.id;
+      try {                                                   // curled in its basket, twice its deck size
+        const a = Animation.catAnim('idle', p.color ?? '#3a3a42'); a.update?.(t % 2);
+        ctx.save(); ctx.translate(x + w / 2, y + h * 0.62); ctx.scale(3, 3); a.draw(ctx, 0, 0, 40, 40); ctx.restore();
+      } catch (e) { /* a picture only */ }
+      F(x, y + h + 2, w, 26, 'rgba(6,8,12,0.82)');
+      T(_clip(ctx, p.name ?? 'cat', w - 8), x + w / 2, y + h + 13, picked ? '#1aff8c' : '#e2ecf8', 10, 'center', true);
+      const hun = Utils.clamp((p.hunger ?? 100) / 100, 0, 1);
+      F(x + 8, y + h + 19, w - 16, 4, '#0a1018'); F(x + 8, y + h + 19, (w - 16) * hun, 4, hun > 0.4 ? '#1aff8c' : hun > 0.12 ? '#ffb020' : '#ff2d44');
+      if (picked) { ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h + 27); }
+      _zones.push({ x, y, w, h: h + 28, act: 'pickPet', arg: p.id });
+    });
+    // ── ADOPT, and MEI'S COUNTER along the foot ──
+    const catPrice = Base.PRICE?.cat ?? 60, canCat = pets.length < pens && Base.cc() >= catPrice;
+    _btn(ctx, R.adopt.x, R.adopt.y, R.adopt.w, R.adopt.h, `ADOPT A CAT — ${catPrice} CC`,
+         { act: canCat ? 'adoptCat' : null, enabled: canCat, col: '#ffc861', icon: 'cat', sub: pets.length >= pens ? 'every basket taken' : 'the station keeps cats' });
+    const Cf = R.cafe, L = (typeof Lore !== 'undefined') ? Lore : null;
+    ctx.fillStyle = 'rgba(14,8,20,0.92)'; ctx.fillRect(Cf.x, Cf.y, Cf.w, Cf.h);
+    ctx.strokeStyle = '#ff9ad866'; ctx.lineWidth = 1; ctx.strokeRect(Cf.x + 0.5, Cf.y + 0.5, Cf.w - 1, Cf.h - 1);
+    F(Cf.x, Cf.y, 3, Cf.h, '#ff9ad8');
+    K.icon(ctx, 'coffee', Cf.x + 16, Cf.y + 12, 14, '#ff9ad8');
+    T('MOON DUST CAF\u00C9', Cf.x + 28, Cf.y + 16, '#ff9ad8', 10, 'left', true);
+    T('Mei', Cf.x + Cf.w - 10, Cf.y + 16, '#9a80b0', 10, 'right');
+    const asked = !!Base.meiAsked?.(), price = Base.MEI_PRICE ?? 60;
+    const said = asked ? (Base.get().meiAsk?.said ?? '') : String(L?.MEI_ASK?.idle ?? '').replace('{price}', price);
+    ctx.font = '9px Share Tech Mono, monospace';
+    T(_clip(ctx, `\u201C${said}\u201D`, Cf.w - 20), Cf.x + 10, Cf.y + 30, asked ? '#ffd8f0' : '#c8b8d8', 9);
+    const why = Base.meiAskBlock?.() ?? null, bw = Math.floor((Cf.w - 26) / 2);
+    _btn(ctx, Cf.x + 10, Cf.y + 40, bw, 22, why ? why : `A WORD WITH MEI \u2014 ${price} CC`,
+         { act: why ? null : 'askMei', enabled: !why, col: '#ff9ad8', icon: 'coffee', font: '10px Share Tech Mono, monospace' });
+    const ids = Base.chronicleIds?.() ?? [], fresh = Base.unreadPages?.().length ?? 0;
+    const all = (L?.chronicleStages?.(ids) ?? []).filter(s => s.open).reduce((n, s) => n + s.of, 0) || (L?.PAGES?.length ?? 0);
+    _btn(ctx, Cf.x + 16 + bw, Cf.y + 40, bw, 22, `THE CHRONICLE ${ids.length}/${all}${fresh ? ` \u00B7 ${fresh} NEW` : ''}`,
+         { act: 'chronicle', col: '#d8c4ff', icon: 'chronicle', font: '10px Share Tech Mono, monospace' });
   }
 
   /** The window onto the sky over the moon: drifting stars, the ruined Earth, a comet now and then. */
@@ -3107,6 +3433,8 @@ const BaseScreen = (() => {
       ctx.fillText(`${title}  ${count}`, r.x + 14, r.y + 20);
     };
 
+    if (R.v59) _drawMess59(ctx, R, crews, cap, pets, pens, T, F, t);   // update362
+    else {
     // ── THE OFFICE ──
     area(R.office, "THE COMMANDERS' OFFICE", `${crews.length}/${cap}`, 'crew');
     _messWindow(ctx, R.window, t);
@@ -3240,6 +3568,7 @@ const BaseScreen = (() => {
            { act: 'chronicle', col: '#d8c4ff', font: '10px Share Tech Mono, monospace' });
     }
 
+    }
     // ── READY FOR THE CHAIR ──
     const C = R.card;
     if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'READY FOR THE CHAIR', icon: 'crew', accent: KIT_ACC.MESS, glass: 0.9, titleSize: 13 });
@@ -7227,7 +7556,7 @@ const BaseScreen = (() => {
     /* ONE SOURCE for the confirm dialog geometry — drawing and hit test
        read this, so the tests can press the very rectangle the player
        sees (the rule from update53). */
-    confirmRects: _confirmRects,
+    confirmRects: _confirmRects, V59, SLOTS59,
     crateCards: () => _crateCards.map(c => ({ ...c })),     // update358
     renameRects: _renameRects,
     /* The click zones the last draw() produced, so a test can assert

@@ -38,7 +38,18 @@ const UIKit = (() => {
        channel's frame `[seamL..chan[0]]` when there is no icon), the even middle `mid` stretched, the right end. */
     bar:     { name: 'ui_bar', W: 1024, H: 122, sock: [39.5, 28.5, 111.5, 92], chan: [134.2, 38.2, 983.2, 81], capL: 38, seamL: 122, mid: [420, 620] },
     icons:   { name: 'ui_icons', cell: 64, cols: 8 },
+    iconsB:  { name: 'ui_icons_b', cell: 64, cols: 8 },      // update362: jj's GPT v59 second sheet (tools/v59/cut_v59.py)
   };
+  /* THE SECOND SHEET (update362) — its order, row by row; without its file each draws as the nearest of the first */
+  const ICONS_B = ['berth', 'hangar', 'ship', 'pod', 'commander', 'cat', 'wanted', 'handcuffs',
+                   'carbonite', 'bodybag', 'town', 'launch', 'interior', 'sell', 'repair', 'upgrade',
+                   'level', 'shelflevel', 'tankfill', 'bribe', 'contract', 'chronicle', 'coffee', 'skull',
+                   'star', 'shieldplus', 'speed', 'heart', 'info', 'settings', 'back', 'trash'];
+  const ICONS_B_FALLBACK = { berth: 'cockpit', hangar: 'cockpit', ship: 'engines', pod: 'crew', commander: 'crew', cat: 'paw',
+    wanted: 'pin', handcuffs: 'padlock', carbonite: 'shield', bodybag: 'cargo', town: 'pin', launch: 'engines', interior: 'cockpit',
+    sell: 'money', repair: 'hull', upgrade: 'plus', level: 'shelf', shelflevel: 'shelf', tankfill: 'he2', bribe: 'money',
+    contract: 'pin', chronicle: 'pencil', coffee: 'ration', skull: 'warning', star: 'check', shieldplus: 'shield',
+    speed: 'arrow', heart: 'medbay', info: 'warning', settings: 'reactor', back: 'arrow', trash: 'cross' };
   /* THE ICONS — the order of the v41 sheet (row by row) */
   const ICONS = ['power', 'crew', 'weapon', 'shield', 'cockpit', 'engines', 'oxygen', 'medbay',
                  'money', 'padlock', 'warning', 'cargo', 'passenger', 'pin', 'clock', 'damage',
@@ -286,6 +297,16 @@ const UIKit = (() => {
 
   /* ── THE ICONS, drawn in code (the v41 sheet replaces them) ── */
   function icon(ctx, key, cx, cy, size, col = '#d8e2f0') {
+    const j = ICONS_B.indexOf(key);
+    if (j >= 0) {                                            // the second sheet (update362)
+      const B = _img(ART.iconsB.name);
+      if (!B) return icon(ctx, ICONS_B_FALLBACK[key] ?? 'pin', cx, cy, size, col);
+      const c = ART.iconsB.cell, k = B.width / (c * ART.iconsB.cols);
+      ctx.save(); ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(B, (j % ART.iconsB.cols) * c * k, Math.floor(j / ART.iconsB.cols) * c * k, c * k, c * k, cx - size / 2, cy - size / 2, size, size);
+      ctx.restore();
+      return true;
+    }
     const A = _img(ART.icons.name), i = ICONS.indexOf(key);
     if (A && i >= 0) {
       const c = ART.icons.cell, k = A.width / (c * ART.icons.cols);
@@ -349,7 +370,10 @@ const UIKit = (() => {
   /* ICONS ON THE BUTTONS (update361, jj 17.12: „każdy albo większość przycisków powinny mieć ikonki”): the icon a
      button's words call for — BUY a cart, BUILD a plus, CANCEL a cross, SELL money… null when nothing fits. */
   const ICON_FOR = [
-    [/LOCKED/, 'padlock'], [/^CANCEL|^NO\b|^KEEP MY|^LATER|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
+    [/LOCKED/, 'padlock'], [/^◀?\s*TOWN|^BACK/, 'town'], [/^LAUNCH|^FLY\b/, 'launch'], [/^REPAIR|^PATCH|^WELD/, 'repair'],
+    [/^SELL/, 'sell'], [/^UPGRADE|^LEVEL UP/, 'upgrade'], [/^INTERIOR/, 'interior'], [/^HUNT/, 'wanted'], [/CHRONICLE/, 'chronicle'],
+    [/WORD WITH|COFFEE/, 'coffee'], [/ADOPT|\bCAT\b/, 'cat'], [/^HIRE|RECRUIT/, 'crew'], [/BERTH/, 'berth'], [/BUNK|\bPODS?\b/, 'pod'],
+    [/COMMANDER|CHAIR|DESK/, 'commander'], [/SHELF LEVEL|\+1 LEVEL/, 'shelflevel'], [/BRIBE/, 'bribe'], [/CONTRACT/, 'contract'], [/^CANCEL|^NO\b|^KEEP MY|^LATER|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
     [/^BUILD|^\+\d|UPGRADE|^ADD\b/, 'plus'], [/^WIPE|^SCRAP|^DISMISS|^FIRE\b|^DROP/, 'warning'], [/^RENAME/, 'pencil'],
     [/^HIRE|RECRUIT/, 'crew'], [/^REPAIR|^PATCH/, 'hull'], [/^LAUNCH|^FLY\b/, 'engines'], [/^PACK|LOADOUT|^HOLD/, 'cargo'],
     [/^TAKE|^OK$|^YES|^CONFIRM|^ACCEPT|^OPEN|^CONTINUE/, 'check'], [/He2|^FUEL/, 'he2'], [/\bAIR\b/, 'air'],
@@ -472,6 +496,6 @@ const UIKit = (() => {
     if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
   }
 
-  return { STEEL, FONT, ART, ICONS, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+  return { STEEL, FONT, ART, ICONS, ICONS_B, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
            V57, TONE, iconFor, modal, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

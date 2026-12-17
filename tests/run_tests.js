@@ -56326,7 +56326,7 @@ section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar 
   ok(pages.every(n => man.sprites.includes(n) && man.webp.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.webp'))),
      `every page its picture, and both stages their covers, in art/ and the manifest (${pages.length})`);
   ok(pages.every(n => fs.statSync(path.join(__dirname, '..', 'art', n + '.webp')).size < 200e3), 'each one light — 600 × 450, not the 1200 × 900 that came');
-  ok(man.version === 'update361', 'the art\'s version bumped, so a browser fetches them');
+  ok(+man.version.replace('update', '') >= 361, 'the art\'s version bumped, so a browser fetches them');
   ok(Renderer.chronPic('a1_frame') === null, 'no file loaded: no picture, the page as before');
   ['a1_frame', 'a2_water', 'a3_perfect', 'b1_core'].forEach(id => sb.Base.notePage?.(id));
   withArt(['chronp_'], () => {
@@ -56393,7 +56393,7 @@ section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar 
   ok(SR.lines.every(L => L.minus.x >= L.x + 8 + 90), 'clear of the thing\'s picture');
 
   /* ── 6. BUTTONS WITH ICONS, WORDS THAT FIT ── */
-  ok(UIKit.iconFor('BUILD') === 'plus' && UIKit.iconFor('CANCEL') === 'cross' && UIKit.iconFor('BUY — 80 CC') === 'cart' && UIKit.iconFor('SELL') === 'money'
+  ok(UIKit.iconFor('BUILD') === 'plus' && UIKit.iconFor('CANCEL') === 'cross' && UIKit.iconFor('BUY — 80 CC') === 'cart' && UIKit.iconFor('SELL') === 'sell'
      && UIKit.iconFor('WIPE AND START') === 'warning' && UIKit.iconFor('LOCKED · ACT I') === 'padlock' && UIKit.iconFor('xyz') === null, 'each button the icon its words call for');
   const C = BaseScreen.confirmRects();
   ok(C.yes.h >= 40 && C.yes.w >= 170 && C.panel.h >= 170, 'ARE YOU SURE?: bigger answers');
@@ -56404,6 +56404,85 @@ section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar 
   ok(/UIKit\.icon\(ctx, 'money', W - 24 - cw - 14/.test(R('js/basescreen.js')), 'the coin before the purse');
   ok(/in stock · hold \+ shelf/.test(R('js/basescreen.js')), 'the stock is a line to read, not a dead button');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.361), 'version 0.361');
+})();
+
+section('549. update362 (jj 17.12 17:33 — Moon_Wars_v59: „załadowane i mamy grafikę"): the four rooms with their places — guns in the cradles, men in the pods, commanders at the chairs and cats in the baskets, the posters on the board — and the second icon sheet');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, BaseScreen, Base, Save } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  const art = (n) => path.join(__dirname, '..', 'art', n);
+  const man = JSON.parse(R('art/manifest.json'));
+  ok(['armoury', 'barracks', 'mess', 'wanted'].every(r => fs.existsSync(art(`room_bg_${r}.webp`)) && man.webp.includes(`room_bg_${r}`)), 'the four new rooms in their old names');
+  ok(fs.existsSync(art('ui_icons_b.png')) && man.sprites.includes('ui_icons_b') && +man.version.replace('update', '') >= 362, 'the second icon sheet, listed; the art\'s version bumped');
+  /* the places in the game are jj's file's */
+  const J = JSON.parse(R('tools/v59/slots_v59.json')).rooms, S = BaseScreen.SLOTS59;
+  const same = (a, b) => a.length === b.length && a.every((q, i) => q[0] === b[i].x && q[1] === b[i].y && q[2] === b[i].w && q[3] === b[i].h);
+  ok(same(S.pods, J.barracks.pods) && same(S.cradles, J.armoury.cradles) && same(S.chairs, J.mess.commanders) && same(S.baskets, J.mess.cats) && same(S.posters, J.wanted.posters),
+     'every place — 10 pods, 12 cradles, 5 chairs, 5 baskets, 6 posters — as slots_v59.json has it');
+  ok(Object.values(S).flat().every(q => q[0] >= 24 && q[1] >= 100 && q[0] + q[2] <= 1328 && q[1] + q[3] <= 882), 'all inside the visible stage');
+
+  /* ── the second sheet ── */
+  ok(UIKit.ICONS_B.length === 32 && UIKit.ICONS_B[5] === 'cat' && UIKit.ICONS_B[31] === 'trash', 'its 32 names in the sheet\'s order');
+  ok(UIKit.ICONS_B.every(k => { try { UIKit.icon(ctx, k, 10, 10, 16); return true; } catch (e) { return false; } }), 'without its file each draws as the nearest of the first');
+  ok(UIKit.iconFor('◀ TOWN [ESC]') === 'town' && UIKit.iconFor('LAUNCH ▶') === 'launch' && UIKit.iconFor('ADOPT A CAT — 60 CC') === 'cat'
+     && UIKit.iconFor('A WORD WITH MEI — 60 CC') === 'coffee' && UIKit.iconFor('THE CHRONICLE 0/8') === 'chronicle' && UIKit.iconFor('HUNT HIM — X ▶') === 'wanted'
+     && UIKit.iconFor('+1 HANGAR BERTH — 400 CC') === 'berth' && UIKit.iconFor('BUILD') === 'plus', 'the buttons\' new icons');
+
+  const V = BaseScreen.V59, KIT = BaseScreen.KIT;
+  ok(Object.values(V).every(v => v === false) && BaseScreen.barracksRects().v59 === undefined, 'off for the old suites: the rooms as they were');
+  const on = (fn) => { KIT.on = true; Object.keys(V).forEach(k => V[k] = true); try { return quiet(fn); } finally { KIT.on = false; Object.keys(V).forEach(k => V[k] = false); } };
+  quiet(() => { Base.earn(2000); BaseScreen.open(); for (let i = 0; i < 3; i++) BaseScreen._act('hire'); });
+  ok(Base.get().barracks.length === 3, 'three hands hired for the look');
+
+  /* ── BARRACKS ── */
+  on(() => {
+    const Rb = BaseScreen.barracksRects(), cap = Base.barracksCap(), crew = Base.get().barracks;
+    ok(Rb.v59 && Rb.pods.length === Math.min(10, cap + 2) && Rb.pods.every((p, i) => p.x === Math.round(S.pods[i][0] * 2 / 3) && p.y === Math.round(S.pods[i][1] * 2 / 3)),
+       `the pods in the painted capsules (${Rb.pods.length})`);
+    ok(Rb.pods.filter(p => p.kind === 'man').length === crew.length && Rb.pods.filter(p => p.kind === 'ghost').length === 2, 'the men, the free ones, the next two dark');
+    BaseScreen._set({ town: false, tab: 'CREW', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('bunk').length === crew.length && tx.some(o => o.t === '+2 PODS'), 'each man\'s pod is his button; the sergeant\'s price on the first dark one');
+    ok(tx.some(o => o.t === 'SLEEPING PODS'), 'the title on its plate');
+  });
+  /* ── ARMOURY ── */
+  ['laser_basic', 'missile_basic', 'ion_basic', 'cannon_basic', 'laser_burst'].forEach(k => Base.storeWeapon(k));
+  on(() => {
+    const Ra = BaseScreen.armouryRects(), n = Base.armoury().length;
+    ok(Ra.v59 && Ra.crates.length === Math.min(12, n + 1) && Ra.crates.every((c, v) => c.x === Math.round(S.cradles[v][0] * 2 / 3) && c.y === Math.round(S.cradles[v][1] * 2 / 3)),
+       `each gun in its cradle, one cradle waiting (${Ra.crates.length})`);
+    BaseScreen._set({ town: false, tab: 'ARMOURY', screen: null });
+    quiet(() => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('crate').length === n, 'each gun clicks');
+  });
+  /* ── MESS ── */
+  on(() => {
+    const Rm = BaseScreen.messRects(), cap = Base.messCap(), pens = Base.petCap();
+    ok(Rm.v59 && Rm.desks.length === 5 && Rm.baskets.length === 5, 'five chairs, five baskets');
+    ok(Rm.desks.every((d, i) => d.ghost === (i >= cap) && d.shut === (i > cap)) && Rm.baskets.every((d, i) => d.ghost === (i >= pens) && d.shut === (i > pens)),
+       'the ones not built: the next with its price, the rest shut');
+    const under = Math.max(...Rm.baskets.map(q => q.y + q.h));
+    ok(Rm.cafe.y > under && Rm.adopt.y > under && Rm.cafe.x + Rm.cafe.w < Rm.adopt.x, 'Mei\'s counter and ADOPT along the foot, under the baskets, side by side');
+    quiet(() => Base.adoptCat(null, true));
+    BaseScreen._set({ town: false, tab: 'MESS', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('pickPet').length === Base.pets().length && tx.some(o => o.t === 'MOON DUST CAF\u00C9'), 'the cat in its basket clicks; the café under it');
+  });
+  /* ── WANTED ── */
+  quiet(() => { Save.addWanted(2); Save.addWanted(2); });
+  on(() => {
+    const Rw = BaseScreen.wantedRects();
+    ok(Rw.v59 && Rw.posters.length === 6 && Rw.board.w > 0, 'six places on the painted cork');
+    BaseScreen._set({ town: false, tab: 'WANTED', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    const n = Save.wanted().length;
+    ok(BaseScreen._zonesFor('poster').length === n && tx.filter(o => /WANTED/.test(o.t)).length >= n, `each poster: ★ WANTED ★, clickable (${n})`);
+    ok(tx.some(o => /CC ALIVE$/.test(o.t)) && tx.some(o => /BODY$/.test(o.t)), 'the price alive and for the body on it');
+  });
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.362), 'version 0.362');
 })();
 
 section('27. Engine boots and runs a frame');

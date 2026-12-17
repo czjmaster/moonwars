@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update353",
+  "version": "update362",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -714,6 +714,7 @@
     "ui_cards",
     "ui_buttons",
     "ui_icons",
+    "ui_icons_b",
     "town55_gate",
     "town55_lift",
     "town55_connector_short",
@@ -740,7 +741,23 @@
     "grave_cat_fish",
     "grave_cat_shape",
     "grave_cat_statue",
-    "grave_robot"
+    "grave_robot",
+    "chronp_a1_frame",
+    "chronp_a2_water",
+    "chronp_a3_perfect",
+    "chronp_a4_glove",
+    "chronp_a5_rim",
+    "chronp_a6_quiet",
+    "chronp_a7_notice",
+    "chronp_a8_rollcall",
+    "chronp_b1_core",
+    "chronp_b2_corr",
+    "chronp_b3_seam",
+    "chronp_b4_notice",
+    "chronp_b5_spec",
+    "chronp_b6_box",
+    "chronp_stage_a",
+    "chronp_stage_b"
   ],
   "webp": [
     "bg_combat_far",
@@ -782,6 +799,22 @@
     "room_bg_wanted",
     "room_bg_gate",
     "bg_town",
-    "bg_hill"
+    "bg_hill",
+    "chronp_a1_frame",
+    "chronp_a2_water",
+    "chronp_a3_perfect",
+    "chronp_a4_glove",
+    "chronp_a5_rim",
+    "chronp_a6_quiet",
+    "chronp_a7_notice",
+    "chronp_a8_rollcall",
+    "chronp_b1_core",
+    "chronp_b2_corr",
+    "chronp_b3_seam",
+    "chronp_b4_notice",
+    "chronp_b5_spec",
+    "chronp_b6_box",
+    "chronp_stage_a",
+    "chronp_stage_b"
   ]
 }
