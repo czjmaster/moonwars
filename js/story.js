@@ -886,7 +886,7 @@ const Story = (() => {
            + 'file. Take the bounty on him — the board calls it a hunt — and your map will put a crosshair over him. Then go '
            + 'out there and look him in the eye.',
       hints: [
-        'THE WANTED BOARD — ARCHIVE → WANTED: four posters at most. Click one for his file: his house, his level, his price, his contract.',
+        'THE WANTED BOARD — ARCHIVE → WANTED: six posters at most. Click one for his file: his house, his level, his price, his contract.',
         'THE HUNT — HUNT HIM takes the bounty on him. Two hunts at once at most; GIVE UP THE HUNT lets one go.',
         'THE CROSSHAIR — on his contract\'s map a man you hunt takes the poster\'s node first, and wears the crosshair.',
         'HIS SHIP — a wanted man flies two different guns, a laser and a missile launcher, and a bubble if he had none.',

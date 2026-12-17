@@ -2260,7 +2260,9 @@ const BaseScreen = (() => {
        sequence — coming down, the gear out, the engines off, the bridge on;
        the hulls for sale just stand. */
     const seq = sh && !_yardPick && typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
-    if (typeof DockArt !== 'undefined') DockArt.draw(ctx, R.dock, sh, seq);
+    /* NO HULL IN THE CRADLE (update364): with the v60 hangar the painting's own empty cradle shows instead of the dock */
+    const bareCradle = !sh && !!R.v60;
+    if (typeof DockArt !== 'undefined' && !bareCradle) DockArt.draw(ctx, R.dock, sh, seq);
     _hangarStage = { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND };
     if (sh) {
       const onStage = Utils.pointInRect(Input.mouse.x, Input.mouse.y, _hangarStage.x, _hangarStage.y, _hangarStage.w, _hangarStage.h);
@@ -2296,6 +2298,7 @@ const BaseScreen = (() => {
         for (let p = 0; p < mx; p++) { ctx.fillStyle = p < lv ? col : 'rgba(255,255,255,0.10)'; ctx.fillRect(room.x + 23 + p * (pw + 1), vy + 12, pw, 3); }
       });
     } else {
+      if (bareCradle) { ctx.fillStyle = 'rgba(4,6,10,0.82)'; ctx.fillRect(cx0 - 230, S.y + S.h / 2 - 16, 460, 24); }
       T('No hull in the hangar — buy one from the SHIPYARD below.', cx0, S.y + S.h / 2, '#ff5566', 13, 'center');
     }
     // the title band: her name, her yard; the INTERIOR switch at its end, clear of the picture
@@ -3441,7 +3444,7 @@ const BaseScreen = (() => {
       const picked = _petId === p.id;
       try {                                                   // curled in its basket, twice its deck size
         const a = Animation.catAnim('idle', p.color ?? '#3a3a42'); a.update?.(t % 2);
-        ctx.save(); ctx.translate(x + w / 2, y + h * 0.62); ctx.scale(3, 3); a.draw(ctx, 0, 0, 40, 40); ctx.restore();
+        ctx.save(); ctx.translate(x + w / 2, y + h * 0.7); ctx.scale(4.2, 4.2); a.draw(ctx, 0, 0, 40, 40); ctx.restore();   // bigger (update364, jj)
       } catch (e) { /* a picture only */ }
       F(x, y + h + 2, w, 26, 'rgba(6,8,12,0.82)');
       T(_clip(ctx, p.name ?? 'cat', w - 8), x + w / 2, y + h + 13, picked ? '#1aff8c' : '#e2ecf8', 10, 'center', true);

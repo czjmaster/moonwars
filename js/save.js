@@ -80,7 +80,7 @@ const Save = (() => {
    * the oldest rule in this project and the risk the design document
    * names first.
    */
-  const WANTED_MAX = 4;
+  const WANTED_MAX = 6;           // six places on the painted board (update364, jj 17.12 — was 4)
   /* HOW MANY BOUNTIES AT ONCE (update160, jj: "można wziąć 2 max kontrakty,
      można je też zrezygnować"). */
   const HUNT_MAX = 2;

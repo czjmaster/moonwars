@@ -17877,11 +17877,12 @@ section('241. Every poster has an address');
   const board = Save.wanted();
   ok(board.length === Save.WANTED_MAX, `a full board (${board.length})`);
   const per = {};
-  keys.forEach(k => { per[k] = 0; });
+  const wk = keys.filter(k => !MISSIONS[k]?.noWanted);              // the Courier Run takes no posters (update108)
+  wk.forEach(k => { per[k] = 0; });
   board.forEach(w => { per[w.mission] = (per[w.mission] ?? 0) + 1; });
-  const counts = keys.map(k => per[k]);
+  const counts = wk.map(k => per[k]);
   ok(Math.max(...counts) - Math.min(...counts) <= 1,
-     `four names spread evenly over three contracts (${keys.map(k => `${k}:${per[k]}`).join(' ')})`);
+     `the names spread evenly over the contracts that take posters (${wk.map(k => `${k}:${per[k]}`).join(' ')})`);
   ok(counts.filter(n => n > 0).length >= 2,
      'and never all of them on one job');
 
@@ -53090,7 +53091,7 @@ section('505. update316 (jj 7.12 08:21 — „Wanted i piraci"; 10:07 „działa
   ok(!/Lunara|crystal|Fomalhaut|evacuat|catastroph|survivor|Atlant/i.test(Object.values(C).map(c => [c.brief, c.line, c.done, ...c.hints].join(' ')).join(' ')), 'no spoiler');
   {
     const H = (id) => C[id].hints.join(' ');
-    ok(/four posters at most/.test(H('a4c1')) && Save.WANTED_MAX === 4 && /Two hunts at once at most/.test(H('a4c1')) && Save.HUNT_MAX === 2, 'four posters, two hunts — save.js');
+    ok(/six posters at most/.test(H('a4c1')) && Save.WANTED_MAX === 6 && /Two hunts at once at most/.test(H('a4c1')) && Save.HUNT_MAX === 2, 'six posters (update364), two hunts — save.js');
     ok(/25 seconds later/.test(H('a4c2')) && Ship.ESCAPE_SECONDS === 25 && /two levels more/.test(H('a4c2')) && Save.ESCAPE_LEVEL_GAIN === 2 && /×1\.5/.test(H('a4c2')) && Save.ESCAPE_BOUNTY_RAISE === 1.5,
        'the slab\'s 25 seconds, the escape\'s two levels and ×1.5 — ship.js, save.js');
     ok(/one slab a level, one unit of power a slab/i.test(H('a4c2')) && /one slab per level, and one unit of power each/.test(sb.SYSTEM_DEFS.carbonite.description), 'a slab a level, a unit a slab — systems.js');
@@ -56553,6 +56554,42 @@ section('550. update363 (jj 17.12 19:00 — Moon_Wars_v60): SUPPLY\'s goods in t
     ok(tx.filter(o => /^\d+\/\d+$/.test(o.t)).length >= 10 && tx.some(o => o.t === 'DESTINATIONS'), 'each socket its count, the list, the moons on the screen');
   });
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.363), 'version 0.363');
+})();
+
+section('551. update364 (jj 17.12 19:59 — „2 go”): six posters on the painted board, the cats bigger in their baskets, the painting\'s empty cradle when the hangar has no hull');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { BaseScreen, Base, Save } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); BaseScreen.open(); });
+  ok(Save.WANTED_MAX === 6 && BaseScreen.SLOTS59.posters.length === Save.WANTED_MAX, 'the board holds six — one for every place on the cork');
+  const V = BaseScreen.V59, KIT = BaseScreen.KIT;
+  const on = (fn) => { KIT.on = true; Object.keys(V).forEach(k => V[k] = true); try { return quiet(fn); } finally { KIT.on = false; Object.keys(V).forEach(k => V[k] = false); } };
+  quiet(() => { while (Save.addWanted(2)); });
+  on(() => {
+    BaseScreen._set({ town: false, tab: 'WANTED', screen: null });
+    BaseScreen.draw(ctx);
+    ok(Save.wanted().length === 6 && BaseScreen._zonesFor('poster').length === 6, 'a full board: six posters, each clickable');
+  });
+  ok(/ctx\.scale\(4\.2, 4\.2\); a\.draw\(ctx, 0, 0, 40, 40\)/.test(R('js/basescreen.js')), 'the cat curled in its basket at 4.2 × its deck size');
+  /* no hull: the painted cradle, not the dock */
+  const ships = Base.get().ships.splice(0);
+  on(() => {
+    let docked = 0; const D = sb.DockArt, dr = D.draw; D.draw = function () { docked++; return dr.apply(this, arguments); };
+    try {
+      BaseScreen._set({ town: false, tab: 'HANGAR', screen: null, yardPick: null });
+      const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+      ok(docked === 0 && tx.some(o => /No hull in the hangar/.test(o.t)), 'no hull: the painting\'s empty cradle shows, the dock is not drawn over it');
+    } finally { D.draw = dr; }
+  });
+  Base.get().ships.push(...ships);
+  on(() => {
+    let docked = 0; const D = sb.DockArt, dr = D.draw; D.draw = function () { docked++; return dr.apply(this, arguments); };
+    try { BaseScreen._set({ town: false, tab: 'HANGAR', screen: null }); BaseScreen.draw(ctx); } finally { D.draw = dr; }
+    ok(docked === 1, 'her in it: the dock as before, with its landing');
+  });
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.364), 'version 0.364');
 })();
 
 section('27. Engine boots and runs a frame');
