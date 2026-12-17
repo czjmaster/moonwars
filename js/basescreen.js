@@ -1742,6 +1742,17 @@ const BaseScreen = (() => {
 
   function gateRects() {
     const area = { x: 16, y: 62, w: 1248, h: 530 };
+    if (_v59on('gate')) {
+      /* THE PAINTED GATE (update363, jj's GPT v60): its ring, its five sockets, its glass screen; the parts' list right of it */
+      const RG = _s59(SLOTS59.ring), SC = _s59(SLOTS59.screen);
+      return {
+        area, v60: true, ring: { cx: RG.x + RG.w / 2, cy: RG.y + RG.h / 2, r: RG.w / 2, inner: Math.round(RG.w * 0.34), seg: 24 },
+        dest: { x: SC.x + 20, y: SC.y + 34, w: SC.w - 40, h: SC.h - 50 }, screen: SC,
+        sockets: SLOTS59.sockets.map((s, i) => ({ i, ..._s59(s), part: GATE_PARTS[i] })),
+        parts: GATE_PARTS.map((p, i) => ({ part: p, x: 884, y: area.y + 84 + i * 72, w: 368, h: 64 })),
+        note: { x: 884, y: area.y + 452, w: 368, h: 36 },
+      };
+    }
     return {
       area, ring: { cx: area.x + 300, cy: area.y + 280, r: 186, seg: 24 },
       dest: { x: area.x + 548, y: area.y + 90, w: 230, h: 300 },
@@ -1754,6 +1765,11 @@ const BaseScreen = (() => {
     const G = gateRects(), A = G.area, t = _blink;
     const { cx, cy, r: RR, seg: SEG } = G.ring;
     const T = (s, x, y, col, size, al = 'left', bold = false) => { ctx.font = `${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    if (G.v60 && _kitOn()) {
+      UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'MOON GATE', { icon: 'reactor', accent: KIT_ACC.GATE, size: 14 });
+      UIKit.panel(ctx, G.parts[0].x - 10, A.y + 52, G.parts[0].w + 20, A.h - 52, { accent: KIT_ACC.GATE, glass: 0.82 });
+      ctx.fillStyle = 'rgba(4,4,10,0.78)'; ctx.fillRect(A.x + 18, A.y + 42, 640, 18);
+    } else
     if (_kitOn()) UIKit.panel(ctx, A.x, A.y + 12, A.w, A.h - 12, { title: 'MOON GATE', icon: 'reactor', accent: KIT_ACC.GATE, glass: 0.7 });   // update342
     else {
       ctx.fillStyle = 'rgba(4,4,12,0.72)'; ctx.fillRect(A.x, A.y, A.w, A.h);
@@ -1769,7 +1785,8 @@ const BaseScreen = (() => {
     const lit = Math.round(done * SEG);
 
     // inside: the stars through it, swirling; arcs of energy turning
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, RR - 16, 0, Math.PI * 2); ctx.clip();
+    const IN = G.v60 ? G.ring.inner : RR - 16;                // the painted ring: only its dark heart (update363)
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, IN, 0, Math.PI * 2); ctx.clip();
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(cx, cy, 10, cx, cy, RR) : null;
     if (g) { g.addColorStop(0, `rgba(120,60,200,${(0.18 + 0.3 * done).toFixed(2)})`); g.addColorStop(0.6, 'rgba(40,10,80,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); }
     ctx.fillStyle = g || 'rgba(40,10,80,0.3)'; ctx.fillRect(cx - RR, cy - RR, RR * 2, RR * 2);
@@ -1784,6 +1801,14 @@ const BaseScreen = (() => {
     }
     ctx.restore();
 
+    if (G.v60) {
+      /* the painted ring wakes as the parts come: a band of light round its heart, as far round as the job is done */
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(90,60,140,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, IN + 6, 0, Math.PI * 2); ctx.stroke();
+      if (done > 0) { ctx.shadowColor = '#c06bff'; ctx.shadowBlur = 12; ctx.strokeStyle = `rgba(220,170,255,${(0.7 + 0.3 * Math.sin(t * 3)).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(cx, cy, IN + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done); ctx.stroke(); }
+      ctx.restore();
+    } else
     // the ring: its segments, the lit ones glowing, a sign on each
     for (let s = 0; s < SEG; s++) {
       const a0 = s / SEG * Math.PI * 2 - Math.PI / 2, a1 = a0 + Math.PI * 2 / SEG - 0.03, on = s < lit;
@@ -1798,7 +1823,7 @@ const BaseScreen = (() => {
       ctx.fillText(GATE_SIGNS[s], Math.round(cx + Math.cos(am) * RR), Math.round(cy + Math.sin(am) * RR + 5));
     }
     // sparks jumping the gap where the ring is unfinished
-    if (lit < SEG) for (let k = 0; k < 3; k++) {
+    if (!G.v60 && lit < SEG) for (let k = 0; k < 3; k++) {
       const a = -Math.PI / 2 + Math.PI * 2 * (lit / SEG) + 0.05, ph = (t * 5 + k * 1.7) % 1;
       if (ph >= 0.4) continue;
       ctx.strokeStyle = 'rgba(230,200,255,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -1807,7 +1832,7 @@ const BaseScreen = (() => {
       ctx.stroke();
     }
     // the cradle under it, the share in the middle
-    ctx.fillStyle = '#2a2438'; ctx.fillRect(cx - 120, cy + RR + 16, 240, 12); ctx.fillStyle = '#1a1628'; ctx.fillRect(cx - 140, cy + RR + 28, 280, 6);
+    if (!G.v60) { ctx.fillStyle = '#2a2438'; ctx.fillRect(cx - 120, cy + RR + 16, 240, 12); ctx.fillStyle = '#1a1628'; ctx.fillRect(cx - 140, cy + RR + 28, 280, 6); }
     ctx.textAlign = 'center'; ctx.fillStyle = '#e0c8ff'; ctx.font = '22px Orbitron, monospace';
     ctx.fillText(`${Math.round(done * 100)}%`, cx, cy + 8);
     T('ASSEMBLED', cx, cy + 26, '#9a88b8', 9, 'center');
@@ -1826,6 +1851,21 @@ const BaseScreen = (() => {
       });
     }
 
+    /* ── THE PAINTED SOCKETS (update363): each part's socket fills with light as the shelf does, its count under it ── */
+    if (G.v60) G.sockets.forEach(S => {
+      const part = S.part; if (!part) return;
+      const have = _gateHave(part), full = have >= part.need, f = Math.min(1, have / part.need);
+      const sx = S.x + S.w / 2, sy = S.y + S.h / 2, rr = S.w * 0.3;
+      ctx.save(); ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } ctx.closePath(); ctx.clip();
+      ctx.fillStyle = full ? `rgba(26,255,140,${(0.45 + 0.2 * Math.sin(t * 3 + S.i)).toFixed(2)})` : `rgba(192,107,255,${(0.5 + 0.3 * Math.sin(t * 3 + S.i)).toFixed(2)})`;
+      ctx.fillRect(sx - rr, sy + rr - 2 * rr * f, 2 * rr, 2 * rr * f);
+      ctx.restore();
+      T(`${have}/${part.need}`, sx, sy + 4, full ? '#1aff8c' : '#f0d8ff', 11, 'center', true);
+      ctx.font = '9px Share Tech Mono, monospace';
+      const lw = (ctx.measureText?.(part.label)?.width ?? 60) + 10;
+      ctx.fillStyle = 'rgba(4,4,10,0.8)'; ctx.fillRect(sx - lw / 2, S.y + S.h - 2, lw, 13);
+      T(part.label, sx, S.y + S.h + 8, full ? '#1aff8c' : '#c8b8e0', 9, 'center');
+    });
     /* ── THE SOCKETS: one per part, filling as the shelf does ── */
     ctx.textAlign = 'left'; ctx.fillStyle = '#c06bff'; ctx.font = '11px Orbitron, monospace';
     ctx.fillText('COMPONENTS — from the warehouse shelf', G.parts[0].x, G.parts[0].y - 12);
@@ -2091,6 +2131,32 @@ const BaseScreen = (() => {
     const perArrow = HANGAR.ARROW + 4;
     let bVis = Math.min(berthsAll, 4), yVis = Math.max(1, Math.floor((inner - bVis * (T + G) - 2 * perArrow) / (T + G)));
     yVis = Math.min(yVis, Math.max(1, sale.length));
+    if (_v59on('hangar')) {
+      /* THE SEVEN PLATES OF THE PAINTING (update363, jj's GPT v60): the berths on the first, the yard's hulls on the rest */
+      const PL = SLOTS59.berths.map(_s59), n = PL.length;
+      bVis = Math.min(berthsAll, 3); yVis = Math.min(n - bVis, Math.max(1, sale.length));
+      const bt = [], yt = [];
+      for (let vi = 0; vi < bVis; vi++) {
+        const i = _berthScroll + vi; if (i >= berthsAll) break;
+        bt.push({ ...PL[vi], i, kind: i < b.ships.length ? 'ship' : i < slots ? 'empty' : 'lock', v60: true });
+      }
+      sale.slice(_yardScroll, _yardScroll + yVis).forEach((d, vi) => yt.push({ ...PL[bVis + vi], key: d.key, def: d, v60: true }));
+      const ar = [];
+      if (berthsAll > bVis) ar.push({ x: 6, y: PL[0].y + 34, w: HANGAR.ARROW, h: 56, act: 'scrollBerth', arg: _berthScroll + bVis >= berthsAll ? -1 : 1 });
+      if (sale.length > yVis) ar.push({ x: PL[n - 1].x + PL[n - 1].w + 3, y: PL[0].y + 34, w: HANGAR.ARROW, h: 56, act: 'scrollYard', arg: _yardScroll + yVis >= sale.length ? -1 : 1 });
+      const C = HANGAR.card, St = HANGAR.stage, dX = Math.round((PL[bVis - 1].x + PL[bVis - 1].w + PL[bVis].x) / 2);
+      return {
+        stage: { ...St }, card: { ...C }, strip: { ...S }, band: { x: St.x, y: St.y, w: St.w, h: HANGAR.BAND }, v60: true,
+        interior: { x: St.x + St.w - 130, w: 118, y: St.y + 7, h: 21 },
+        dock: { x: St.x + 1, y: St.y + 1, w: St.w - 2, h: St.h - 2 },
+        berthTiles: bt, yardTiles: yt, arrows: ar, divX: dX, yardX: PL[bVis].x, sale, berthVis: bVis, yardVis: yVis, berthsAll,
+        weld:  { x: C.x + 18, y: C.y + 106, w: C.w - 36, h: 30 },
+        links: NAV_LINKS.filter(L => L[1] !== 'HANGAR').map(([what, tab, nn], i, a) => ({
+          x: C.x + 18 + i * Math.floor((C.w - 36) / a.length), y: C.y + C.h - 86, w: Math.floor((C.w - 36) / a.length) - 6, h: 32, what, tab, n: nn })),
+        sell:  { x: C.x + 18, y: C.y + C.h - 46, w: C.w - 36, h: 30 },
+        buy:   { x: C.x + 18, y: C.y + C.h - 80, w: C.w - 36, h: 50 },
+      };
+    }
     const berthX = S.x + 10, divX = berthX + bVis * (T + G) + (berthsAll > bVis ? perArrow : 0) + 4;
     const yardX = divX + 12;
     const tileY = S.y + 28;
@@ -2481,8 +2547,23 @@ const BaseScreen = (() => {
     return list.slice().sort((a, b) => actOf(a.key) - actOf(b.key) || (a.cost ?? 0) - (b.cost ?? 0));
   }
   /** BERTHS and the SHIPYARD, along the foot. */
+  /** A plate of the v60 hangar floor (update363): dark glass over the painted plate, its rim lit when picked or under the
+   *  pointer — the plate's steel shows round the picture. */
+  function _plate60(ctx, r, sel, hot) {
+    ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
+    if (sel || hot) { ctx.save(); ctx.shadowColor = sel ? '#ffd700' : '#4db8ff'; ctx.shadowBlur = 10; ctx.strokeStyle = sel ? '#ffd700' : '#4db8ff'; ctx.lineWidth = 2;
+      ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); ctx.restore(); }
+  }
   function _drawHangarStrip(ctx, R, b, T, box) {
-    const S = R.strip, slots = Base.shipSlots(), cc = Base.cc(), kit = _kitOn();
+    const S = R.strip, slots = Base.shipSlots(), cc = Base.cc(), kit = _kitOn(), v60 = !!R.v60 && kit;
+    if (v60) {                                                // the painted plates: their names on pills over them (update363)
+      const p0 = R.berthTiles[0] ?? R.yardTiles[0];
+      const pill = (x, s, col, ic) => { ctx.font = '11px Orbitron, monospace'; const w = (ctx.measureText?.(s)?.width ?? s.length * 8) + 30;
+        ctx.fillStyle = 'rgba(4,6,10,0.85)'; ctx.fillRect(x, p0.y - 14, w, 16); UIKit.icon(ctx, ic, x + 10, p0.y - 6, 13, col);
+        ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(s, x + 20, p0.y - 2); };
+      pill(R.berthTiles[0]?.x ?? S.x, `BERTHS ${b.ships.length}/${slots}`, '#4db8ff', 'berth');
+      if (R.yardTiles[0]) pill(R.yardX, 'SHIPYARD — FOR SALE', '#1aff8c', 'ship');
+    } else {
     if (kit) UIKit.panel(ctx, S.x, S.y, S.w, S.h, { accent: KIT_ACC.HANGAR, glass: 0.86 });   // update338
     else box(S, 'rgba(8,12,22,0.9)', '#1e2d4a');
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
@@ -2490,8 +2571,9 @@ const BaseScreen = (() => {
     if (kit) UIKit.icon(ctx, 'berth', S.x + 20, S.y + 15, 16, '#4db8ff');
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
     ctx.fillText(`BERTHS  ${b.ships.length}/${slots}`, S.x + 12 + bi, S.y + 19);
+    }
     const hot = r => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
-    const tileBox = (r, sel, line) => kit ? UIKit.card(ctx, r.x, r.y, r.w, r.h, { accent: sel ? '#ffd700' : KIT_ACC.HANGAR, sel, hot: hot(r) })
+    const tileBox = (r, sel, line) => v60 ? _plate60(ctx, r, sel, hot(r)) : kit ? UIKit.card(ctx, r.x, r.y, r.w, r.h, { accent: sel ? '#ffd700' : KIT_ACC.HANGAR, sel, hot: hot(r) })
       : box(r, sel ? 'rgba(255,215,0,0.10)' : hot(r) ? 'rgba(20,32,52,0.98)' : 'rgba(14,20,34,0.96)', sel ? '#ffd700' : line, sel ? 2 : 1);
     R.berthTiles.forEach(t => {
       if (t.kind === 'ship') {
@@ -2526,11 +2608,13 @@ const BaseScreen = (() => {
         if (can) _zones.push({ ...t, act: 'upgradeAsk', arg: 'slot' });
       }
     });
+    if (!v60) {
     ctx.fillStyle = '#1e2d4a'; ctx.fillRect(R.divX, S.y + 10, 1, S.h - 20);
     if (kit) UIKit.icon(ctx, 'ship', R.yardX + 7, S.y + 15, 16, '#1aff8c');      // update361; its own icon (update362)
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#1aff8c'; ctx.textAlign = 'left';
     ctx.fillText('SHIPYARD — FOR SALE', R.yardX + (kit ? 18 : 0), S.y + 19);
     T(R.sale.length ? `${R.sale.length} hull${R.sale.length === 1 ? '' : 's'} · click one to look her over` : 'you own every hull the yard builds', S.x + S.w - 12, S.y + 19, '#5f7893', 9, 'right');
+    }
     R.yardTiles.forEach(t => {
       const sel = _yardPick === t.key, can = cc >= t.def.cost, yard = typeof hullBuilder === 'function' ? hullBuilder(t.key) : null;
       tileBox(t, sel, '#2a3a52');
@@ -2816,13 +2900,24 @@ const BaseScreen = (() => {
      The four backgrounds have their places painted in; the game puts its own pictures into them. The places are jj's
      `slots_v59.json` (tools/v59/), 1920 × 1080 px — on screen × 2/3. `V59[room]` false: the room as it was (the old
      suites switch them all off). ══ */
-  const V59 = { barracks: true, armoury: true, mess: true, wanted: true };
+  const V59 = { barracks: true, armoury: true, mess: true, wanted: true,
+                supply: true, dispatch: true, hangar: true, gate: true };   // update363: jj's GPT v60 (tools/v60/slots_v60.json)
   const SLOTS59 = {
     pods:     [[70, 177], [325, 177], [580, 177], [835, 177], [1090, 177], [70, 522], [325, 522], [580, 522], [835, 522], [1090, 522]].map(([x, y]) => [x, y, 220, 300]),
     cradles:  [242, 457, 672].flatMap(y => [108, 411, 714, 1017].map(x => [x, y, 260, 150])),
     chairs:   [251, 468, 685, 902, 1119].map(x => [x, 268, 168, 202]),
     baskets:  [234, 462, 690, 918, 1146].map(x => [x, 612, 140, 96]),
     posters:  [121, 465].flatMap(y => [205, 515, 825].map(x => [x, y, 296, 330])),
+    /* v60 (update363) */
+    rack:     [642, 205, 600, 600],                       // 10 × 10 cells of 60, the bottom level on the floor at y 805
+    door:     [1262, 610, 143, 195],
+    jobs:     [54, 470, 886].map(x => [x, 135, 410, 420]),
+    pallets:  [59, 475, 891].map(x => [x, 615, 400, 230]),
+    cradle:   [70, 140, 1200, 420],
+    berths:   [40, 225, 410, 595, 780, 965, 1150].map(x => [x, 650, 150, 190]),
+    ring:     [150, 160, 640, 640],
+    sockets:  [[80, 621], [226, 707], [405, 737], [584, 707], [730, 621]].map(([x, y]) => [x, y, 130, 130]),
+    screen:   [870, 160, 430, 600],
   };
   const _s59 = ([x, y, w, h]) => ({ x: Math.round(x * 2 / 3), y: Math.round(y * 2 / 3), w: Math.round(w * 2 / 3), h: Math.round(h * 2 / 3) });
   const _v59on = (room) => !!V59[room] && KIT.on;
@@ -3668,7 +3763,7 @@ const BaseScreen = (() => {
                    w: vis * P - SHELF_GAP, h: rows * P - SHELF_GAP };
     // the next level: a dashed row over the top one (update220: the shelf grows up)
     const ghost = { x: rack.x, y: rack.y - P - 2, w: rack.w, h: CELL + 1 };
-    const door = { x: rack.x + rack.w + 18, y: floor - 130, w: 96, h: 130 };
+    const door = _v59on('supply') ? _s59(SLOTS59.door) : { x: rack.x + rack.w + 18, y: floor - 130, w: 96, h: 130 };   // the painted one (update363)
     const holdPanel = { x: door.x + door.w + 14, y: area.y, w: area.x + area.w - (door.x + door.w + 14), h: area.h };
     const lines = SUPPLY_LINES.map(([kind, label], i) => {
       const x = card.x + 12, y = card.y + 150 + i * 62, w = card.w - 24;
@@ -3728,6 +3823,13 @@ const BaseScreen = (() => {
     /* THE KIT'S SUPPLY (update337, v40_supply): the painted store shows; the shelf, the shop and her hold each a
        glass panel of their own, the same places and clicks as before */
     const kit = _kit && typeof UIKit !== 'undefined', SH = R.holdPanel.x - 14 - A.x;   // the shelf's panel: up to her hold
+    /* THE PAINTED RACK (update363, jj's GPT v60): 10 × 10 cells of 60 px, exactly the shelf's pitch — the goods go into
+       its cells; the levels not built yet are dark, the next one carries its price; the door is the painting's */
+    const v60 = kit && _v59on('supply');
+    if (v60) {
+      UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'THE SHELF', { icon: 'shelf', accent: KIT_ACC.SUPPLY, size: 14 });
+      F(A.x + 8, A.y + 28, 300, 32, 'rgba(4,6,10,0.78)');
+    } else
     if (kit) UIKit.panel(ctx, A.x, A.y + 12, SH, A.h - 12, { title: 'THE SHELF', icon: 'shelf', accent: KIT_ACC.SUPPLY, glass: 0.62 });
     // ── the hall: corrugated wall, lamps, the bay's number painted on ──
     if (!kit) {
@@ -3751,6 +3853,18 @@ const BaseScreen = (() => {
       _btn(ctx, kit ? A.x + SH - B.w - 34 : B.x, B.y + (kit ? 20 : 0), B.w + (kit ? 20 : 0), B.h + (kit ? 6 : 0), n ? `⇄ COMBINE ALIKE (${n})` : '⇄ COMBINE ALIKE',
            { act: n ? 'supplyCombine' : null, enabled: n > 0, col: '#ffd780', font: '10px Share Tech Mono, monospace' }); }
 
+    if (v60) {
+      const RK = _s59(SLOTS59.rack), PITCH = RK.h / 10, built = K.rows;
+      for (let lv = 0; lv < 10 - built; lv++) {                    // the painted levels over the built ones
+        const y = RK.y + lv * PITCH;
+        if (lv === 10 - built - 1 && upgradeOffer('warehouse')) continue;   // the next: the dashed offer, below
+        F(RK.x, y, RK.w, PITCH, 'rgba(2,4,8,0.74)');
+      }
+      for (let cy = 0; cy < K.rows; cy++) {
+        F(K.x - 28, K.y + cy * P + 10, 16, 16, 'rgba(4,6,10,0.8)');
+        T(String.fromCharCode(65 + cy), K.x - 20, K.y + cy * P + 23, '#a8b8cc', 10, 'center', true);
+      }
+    } else {
     // ── the rack: uprights every two bays, a beam under every level, both in the gaps ──
     for (let v = 0; v <= K.vis; v += 2) {
       const edge = v === 0 || v >= K.vis, x = K.x + Math.min(v, K.vis) * P - SHELF_GAP - (v === 0 ? 4 : 0);
@@ -3765,16 +3879,18 @@ const BaseScreen = (() => {
       for (let v = 0; v < K.vis; v++) F(K.x + v * P, K.y + cy * P, CELL, CELL, 'rgba(18,22,36,0.95)');
       T(String.fromCharCode(65 + cy), K.x - 20, K.y + cy * P + 23, '#4a6080', 10, 'center', true);
     }
+    }
     // the next level: a dashed row over the top one, its price; the quartermaster asks before he builds it (update220)
     const G = R.ghost, offer = upgradeOffer('warehouse');
     if (offer) {
-      ctx.setLineDash([5, 4]); ctx.strokeStyle = offer.can ? '#8a7448' : '#4a4232'; ctx.lineWidth = 1;
+      if (v60) F(G.x, G.y, G.w, G.h, 'rgba(10,8,2,0.62)');
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = offer.can ? (v60 ? '#ffd780' : '#8a7448') : '#4a4232'; ctx.lineWidth = 1;
       ctx.strokeRect(G.x + 0.5, G.y + 0.5, G.w - 1, G.h - 1); ctx.setLineDash([]);
       T(`+1 LEVEL · ${offer.cost} CC`, G.x + G.w / 2, G.y + G.h / 2 + 4, offer.can ? '#ffd780' : '#6a5a38', 11, 'center', true);
       if (offer.can) _zones.push({ x: G.x, y: G.y, w: G.w, h: G.h, act: 'upgradeAsk', arg: 'warehouse' });   // poor: nothing to press
     }
     const numY = (offer ? G.y : K.y) - 8;
-    for (let v = 0; v < K.vis; v++) T(`${K.first + v + 1}`, K.x + v * P + CELL / 2, numY, '#4a6080', 9, 'center');
+    if (!v60) for (let v = 0; v < K.vis; v++) T(`${K.first + v + 1}`, K.x + v * P + CELL / 2, numY, '#4a6080', 9, 'center');
 
     // the goods — drawn exactly as they are drawn in a ship's hold
     if (!g.items.some(it => _placeOf(it) === _shelfSel)) _shelfSel = null;
@@ -3798,6 +3914,11 @@ const BaseScreen = (() => {
 
     // ── the floor, the DELIVERIES door, the forklift ──
     const FW = kit ? SH : A.w;                                          // the kit: the floor inside the shelf's panel
+    if (v60) {                                                          // the painting's floor and door; the door's name over it
+      const D = R.door;
+      F(D.x + D.w / 2 - 42, D.y - 24, 84, 16, 'rgba(4,6,10,0.8)');
+      T('DELIVERIES', D.x + D.w / 2, D.y - 12, '#ffd780', 10, 'center', true);
+    } else {
     F(A.x + (kit ? 3 : 0), R.floor, FW - (kit ? 6 : 0), A.y + A.h - R.floor - (kit ? 3 : 0), kit ? 'rgba(20,24,32,0.75)' : '#141820');
     for (let x = A.x + (kit ? 6 : 0); x < A.x + FW - (kit ? 12 : 0); x += 24) {
       ctx.fillStyle = (x / 24) % 2 ? '#ffd700' : '#141820';
@@ -3808,6 +3929,7 @@ const BaseScreen = (() => {
     for (let y = D.y; y < D.y + D.h * 0.35; y += 10) F(D.x, y, D.w, 8, '#4a5468');
     F(D.x, D.y + D.h * 0.35, D.w, D.h * 0.65, '#0a0d14');
     T('DELIVERIES', D.x + D.w / 2, D.y - 12, '#ffd780', 10, 'center', true);
+    }
     _drawSupplyHold(ctx, R, b, F, T);                                   // her hold on the floor, then the robot in front (update220)
     _drawForklift(ctx, R, F);
     T(_lift.length ? `delivering — ${_lift.length} run${_lift.length > 1 ? 's' : ''} to go` : 'what you buy comes in at the door and goes up onto the rack',
@@ -4639,6 +4761,16 @@ const BaseScreen = (() => {
   function dispatchRects() {
     const area = { x: 16, y: 62, w: 870, h: 530 }, card = { x: 894, y: 62, w: 370, h: 530 };
     const n = Math.max(1, Base.JOB_OFFERS ?? 3);
+    if (_v59on('dispatch') && n <= SLOTS59.jobs.length) {
+      /* THE PAINTED BOARD (update363, jj's GPT v60): each offer in its frame (8 px in, so the frame shows), the taken
+         jobs on the pallets of the bay under it */
+      const cards = SLOTS59.jobs.slice(0, n).map((s, i) => { const r = _s59(s), x = r.x + 8, y = r.y + 8, w = r.w - 16, h = r.h - 16;
+        return { i, x, y, w, h, btn: { x: x + 12, y: y + h - 36, w: w - 24, h: 26 } }; });
+      const pallets = SLOTS59.pallets.map((s, i) => ({ i, ..._s59(s) }));
+      const x0 = pallets[0].x, x1 = pallets[pallets.length - 1].x + pallets[pallets.length - 1].w;
+      return { area, card, cards, pallets, v60: true, bay: { x: x0, y: pallets[0].y, w: x1 - x0, h: pallets[0].h },
+               act: { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 66 } };
+    }
     const cw = Math.floor((area.w - 32 - (n - 1) * 14) / n);
     const cards = Array.from({ length: n }, (_, i) => {
       const x = area.x + 16 + i * (cw + 14), y = area.y + 40;
@@ -4675,6 +4807,42 @@ const BaseScreen = (() => {
   /** Slabs the convicts on the board need, on the hull picked in the hangar. */
   function _jobSlabs() { return Base.slabsOf?.(Base.get().ships[_shipIdx]) ?? 0; }
 
+  /** The v60 bay (update363): each taken job on a pallet of its own — its crates stacked, the passenger with his bag, the
+   *  convicts in their slabs — its client and its port on a plate along the pallet's front. */
+  function _drawPallets60(ctx, R, taken, max, T, F, crate, P) {
+    const B = R.bay, cells = taken.reduce((n, j) => n + j.crates * 2, 0);
+    UIKit.titlePlate(ctx, B.x, B.y - 34, 'LOADING BAY — GOES ABOARD AT LAUNCH', { icon: 'cargo', accent: '#ffd780', size: 12 });
+    _hint59(ctx, `${taken.length} of ${max} jobs · ${cells} hold cells`, B.x + B.w, B.y - 14);
+    R.pallets.forEach((pl, k) => {
+      const j = taken[k];
+      if (!j) { if (k === taken.length) { F(pl.x + pl.w / 2 - 90, pl.y + pl.h / 2 - 12, 180, 18, 'rgba(4,6,10,0.7)'); T('a taken job waits here', pl.x + pl.w / 2, pl.y + pl.h / 2, '#c8b890', 10, 'center'); } return; }
+      const cx = pl.x + pl.w / 2, by = pl.y + pl.h - 40;            // the stack stands on the pallet's floor
+      if (j.kind === 'vip') {
+        _vipFace(ctx, j, cx - 30, by - 70, 60);
+        F(cx - 26, by - 10, 52, 22, '#3a5a8a'); F(cx - 26, by - 10, 52, 3, '#5a8aba');
+        F(cx + 32, by, 20, 14, '#5a4630'); F(cx + 37, by - 4, 10, 4, '#3e2e1e');
+      } else if (j.kind === 'convict') {
+        const men = j.convicts ?? [], n = Math.max(1, men.length), sw = 50, x0 = cx - (n * (sw + 8) - 8) / 2;
+        men.forEach((m, i) => {
+          const sx = x0 + i * (sw + 8);
+          F(sx, by - 74, sw, 76, '#5a6478'); F(sx + 4, by - 70, sw - 8, 68, 'rgba(127,212,255,0.25)');
+          const f = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: m.name, race: m.race ?? 'terra' }, { bare: true, asleep: true }) : null;
+          if (f) { ctx.save(); ctx.globalAlpha = 0.7; ctx.imageSmoothingEnabled = false; ctx.drawImage(f, sx + 5, by - 66, 40, 40); ctx.restore(); }
+        });
+      } else {
+        const cw = 2 * P - 4, ch = P - 4, per = Math.max(1, Math.floor((pl.w - 20) / (cw + 4)));
+        for (let i = 0; i < j.crates; i++) {
+          const col = i % per, row = Math.floor(i / per), inRow = Math.min(per, j.crates - row * per);
+          crate(cx - (inRow * (cw + 4) - 4) / 2 + col * (cw + 4), by - ch - row * (ch + 3), j);
+        }
+      }
+      F(pl.x + 8, pl.y + pl.h - 34, pl.w - 16, 30, 'rgba(6,8,12,0.85)');
+      ctx.font = 'bold 10px Share Tech Mono, monospace';
+      T(_clip(ctx, j.client, pl.w - 28), pl.x + 14, pl.y + pl.h - 21, '#e8f4ff', 10, 'left', true);
+      ctx.font = '10px Share Tech Mono, monospace';
+      T(_clip(ctx, `→ ${Base.jobWhere(j)}`, pl.w - 28), pl.x + 14, pl.y + pl.h - 9, '#a8b8cc', 10);
+    });
+  }
   function _drawDispatch(ctx) {
     const R = dispatchRects(), A = R.area, C = R.card, COL = '#7ad0ff';
     const jobs = Base.jobs?.() ?? [];
@@ -4711,7 +4879,8 @@ const BaseScreen = (() => {
       ctx.textAlign = 'left';
       return;
     }
-    T(`${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 23, '#5f7893', 10, 'right');
+    if (R.v60) _hint59(ctx, `${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 18);
+    else T(`${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 23, '#5f7893', 10, 'right');
     R.cards.forEach(c => {
       const j = jobs[c.i];
       if (!j) {
@@ -4775,6 +4944,8 @@ const BaseScreen = (() => {
 
     // ── the loading bay: what goes aboard at launch ──
     const L = R.bay;
+    if (R.v60) _drawPallets60(ctx, R, taken, max, T, F, crate, P);
+    else {
     if (kit) UIKit.panel(ctx, L.x, L.y + 12, L.w, L.h - 12, { title: 'LOADING BAY — GOES ABOARD AT LAUNCH', icon: 'cargo', accent: '#ffd780', glass: 0.8, titleSize: 13 });
     else {
       F(L.x, L.y, L.w, L.h, '#10141c'); F(L.x, L.y, L.w, 3, '#ffd700');
@@ -4806,6 +4977,7 @@ const BaseScreen = (() => {
       T(_clip(ctx, `→ ${Base.jobWhere(j)}`, w), bx, L.y + 130, '#a8b8cc', 10);
       bx += w + 20;
     });
+    }
 
     // ── THE SHEET ──
     if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });

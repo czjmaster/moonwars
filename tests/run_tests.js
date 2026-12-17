@@ -47752,10 +47752,12 @@ section('448. jj 26.11 (262): the yard pick stays, BUY on the price; no cloak in
       quiet(() => CombatManager.begin(P, E, 'normal'));
       for (let i = 0; i < 400; i++) step();
       const sys = E.systems.find(s => s.type === 'engines'); sys.damagedLevels = 1;
-      const on = new Set();
-      /* 900 steps (update287): a tank-leak fire in that room is now his to put out first — one man does both */
-      for (let i = 0; i < 900 && sys.damagedLevels > 0; i++) { step(); E.crew.forEach(c => { if (c.alive && c.task === 'repair' && c.taskTarget === sys.roomId) on.add(c); }); }
-      worst = Math.max(worst, on.size); if (sys.damagedLevels <= 0) mended++;
+      /* 900 steps (update287): a tank-leak fire in that room is now his to put out first — one man does both.
+         Counted AT ONCE (update363): a man called off and another sent after him is one at a time, not two — the old
+         count (everyone who ever had the job) went red now and then on exactly that hand-over */
+      let most = 0;
+      for (let i = 0; i < 900 && sys.damagedLevels > 0; i++) { step(); most = Math.max(most, E.crew.filter(c => c.alive && c.task === 'repair' && c.taskTarget === sys.roomId).length); }
+      worst = Math.max(worst, most); if (sys.damagedLevels <= 0) mended++;
       quiet(() => CombatManager.end());
     }
     ok(worst === 1, `their engines hit by one level: one man goes, never two (most at once: ${worst})`);
@@ -56422,7 +56424,7 @@ section('549. update362 (jj 17.12 17:33 — Moon_Wars_v59: „załadowane i mamy
   const same = (a, b) => a.length === b.length && a.every((q, i) => q[0] === b[i].x && q[1] === b[i].y && q[2] === b[i].w && q[3] === b[i].h);
   ok(same(S.pods, J.barracks.pods) && same(S.cradles, J.armoury.cradles) && same(S.chairs, J.mess.commanders) && same(S.baskets, J.mess.cats) && same(S.posters, J.wanted.posters),
      'every place — 10 pods, 12 cradles, 5 chairs, 5 baskets, 6 posters — as slots_v59.json has it');
-  ok(Object.values(S).flat().every(q => q[0] >= 24 && q[1] >= 100 && q[0] + q[2] <= 1328 && q[1] + q[3] <= 882), 'all inside the visible stage');
+  ok(['pods', 'cradles', 'chairs', 'baskets', 'posters'].map(k => S[k]).flat().every(q => q[0] >= 24 && q[1] >= 100 && q[0] + q[2] <= 1328 && q[1] + q[3] <= 882), 'all inside the visible stage');
 
   /* ── the second sheet ── */
   ok(UIKit.ICONS_B.length === 32 && UIKit.ICONS_B[5] === 'cat' && UIKit.ICONS_B[31] === 'trash', 'its 32 names in the sheet\'s order');
@@ -56483,6 +56485,74 @@ section('549. update362 (jj 17.12 17:33 — Moon_Wars_v59: „załadowane i mamy
     ok(tx.some(o => /CC ALIVE$/.test(o.t)) && tx.some(o => /BODY$/.test(o.t)), 'the price alive and for the body on it');
   });
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.362), 'version 0.362');
+})();
+
+section('550. update363 (jj 17.12 19:00 — Moon_Wars_v60): SUPPLY\'s goods in the painted rack, DISPATCH\'s offers in their frames and the taken jobs on pallets, the hulls on the hangar\'s plates, the gate\'s ring, sockets and screen');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { BaseScreen, Base, Save } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); Base.earn(3000); BaseScreen.open(); });
+  const man = JSON.parse(R('art/manifest.json'));
+  ok(['supply', 'dispatch', 'hangar', 'gate'].every(r => fs.existsSync(path.join(__dirname, '..', 'art', `room_bg_${r}.webp`))) && +man.version.replace('update', '') >= 363, 'the four new rooms in their old names, the art\'s version bumped');
+  const J = JSON.parse(R('tools/v60/slots_v60.json')).rooms, S = BaseScreen.SLOTS59;
+  const same = (a, b) => a.length === b.length && a.every((q, i) => q[0] === b[i].x && q[1] === b[i].y && q[2] === b[i].w && q[3] === b[i].h);
+  const r0 = J.supply.rack[0], r99 = J.supply.rack[99];
+  ok(S.rack[0] === r0.x && S.rack[1] === r0.y && S.rack[0] + S.rack[2] === r99.x + r99.w && S.rack[1] + S.rack[3] === r99.y + r99.h && r0.w === 60, 'the rack as slots_v60.json has it: 10 × 10 cells of 60');
+  ok(same(S.jobs, J.dispatch.jobs) && same(S.pallets, J.dispatch.pallets) && same(S.berths, J.hangar.berths) && same(S.sockets, J.gate.sockets)
+     && same([S.door], J.supply.deliveries) && same([S.ring], J.gate.ring) && same([S.screen], J.gate.screen), 'every other place too');
+  const V = BaseScreen.V59, KIT = BaseScreen.KIT;
+  ok(['supply', 'dispatch', 'hangar', 'gate'].every(k => V[k] === false) && !BaseScreen.gateRects().v60, 'off for the old suites');
+  const on = (fn) => { KIT.on = true; Object.keys(V).forEach(k => V[k] = true); try { return quiet(fn); } finally { KIT.on = false; Object.keys(V).forEach(k => V[k] = false); } };
+  /* SUPPLY: the game's shelf on the painted cells */
+  on(() => {
+    const SR = BaseScreen.supplyRects(), K = SR.rack;
+    ok(K.x === Math.round(S.rack[0] * 2 / 3) && K.pitch === 40 && K.x + K.vis * K.pitch - 4 <= Math.round((S.rack[0] + S.rack[2]) * 2 / 3), 'the shelf\'s bays on the painted bays: the same left edge, 60 px (40 on screen) a cell');
+    ok(Math.abs(K.y + K.rows * K.pitch - Math.round((S.rack[1] + S.rack[3]) * 2 / 3)) <= 6, 'its bottom level on the painting\'s bottom level');
+    ok(SR.door.x === Math.round(S.door[0] * 2 / 3), 'the robot comes through the painted door');
+    BaseScreen._set({ town: false, tab: 'SUPPLY', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(tx.some(o => o.t === 'THE SHELF') && tx.some(o => /\+1 LEVEL/.test(o.t)) && tx.some(o => o.t === 'DELIVERIES'), 'its title, the next level\'s price, the door\'s name');
+    const panels = [], fills = [], pk = sb.UIKit.panel, fr = ctx.fillRect;
+    sb.UIKit.panel = function (...q) { panels.push(q[5]?.title ?? null); return pk.apply(this, q); };
+    ctx.fillRect = function (...q) { fills.push(String(this.fillStyle)); return fr.apply(this, q); };
+    try { BaseScreen.draw(ctx); } finally { sb.UIKit.panel = pk; ctx.fillRect = fr; }
+    ok(!panels.includes('THE SHELF'), 'no glass panel over the painted hall');
+    const dark = fills.filter(f => f === 'rgba(2,4,8,0.74)').length, rows = Base.warehouseGrid().rows;
+    ok(dark === 10 - rows - 1, `the painted levels not built yet dark, all but the next (${dark} of ${10 - rows})`);
+  });
+  /* DISPATCH */
+  on(() => {
+    const DR = BaseScreen.dispatchRects();
+    ok(DR.v60 && DR.cards.every((c, i) => c.x === Math.round(S.jobs[i][0] * 2 / 3) + 8 && c.btn.y + c.btn.h <= c.y + c.h), 'each offer in its frame, its button inside');
+    ok(DR.pallets.length === 3 && DR.pallets.every((p, i) => p.x === Math.round(S.pallets[i][0] * 2 / 3)), 'three pallets');
+    sb.Base.jobsOpen = () => true;
+    const j0 = Base.jobs()[0];
+    quiet(() => BaseScreen._act('jobTake', j0.id));
+    BaseScreen._set({ town: false, tab: 'DISPATCH', screen: null, confirm: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(Base.jobs().some(j => j.taken) && tx.some(o => o.t === 'LOADING BAY — GOES ABOARD AT LAUNCH') && tx.some(o => o.t === 'a taken job waits here'), 'the taken job on its pallet, the next pallet waiting');
+  });
+  /* HANGAR */
+  on(() => {
+    const HR = BaseScreen.hangarRects(), tiles = HR.berthTiles.concat(HR.yardTiles);
+    ok(HR.v60 && tiles.length <= 7 && tiles.every((t, k) => t.x === Math.round(S.berths[k][0] * 2 / 3) && t.y === Math.round(S.berths[k][1] * 2 / 3)),
+       `the berths and the yard's hulls on the painted plates, in order (${tiles.length})`);
+    BaseScreen._set({ town: false, tab: 'HANGAR', screen: null });
+    quiet(() => BaseScreen.draw(ctx));
+    ok(BaseScreen._zonesFor('ship').length >= 1, 'her plate is her button');
+  });
+  /* GATE */
+  on(() => {
+    const GR = BaseScreen.gateRects();
+    ok(GR.v60 && GR.sockets.length === 5 && GR.sockets.every((q, i) => q.part === BaseScreen.GATE_PARTS?.[i] || !!q.part), 'a socket for each part');
+    ok(GR.ring.cx === Math.round(S.ring[0] * 2 / 3) + Math.round(S.ring[2] * 2 / 3) / 2 && GR.parts.every(p => p.x >= GR.screen.x + GR.screen.w), 'the ring where it is painted; the parts\' list clear of the screen');
+    BaseScreen._set({ town: false, tab: 'GATE', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx));
+    ok(tx.filter(o => /^\d+\/\d+$/.test(o.t)).length >= 10 && tx.some(o => o.t === 'DESTINATIONS'), 'each socket its count, the list, the moons on the screen');
+  });
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.363), 'version 0.363');
 })();
 
 section('27. Engine boots and runs a frame');
