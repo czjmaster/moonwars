@@ -5273,7 +5273,7 @@ section('92. Small mercies: the missile icon, one PACK HOLD, a longer virus');
   ok(/drawStatIcon\(ctx, 'ammo'/.test(rend),
      'and the HUD missile readout draws it — it used to be bare text');
   const bs = fs2.readFileSync(path2.join(__dirname, '..', 'js', 'basescreen.js'), 'utf8');
-  ok(/new CargoItem\(SUPPLY_KEYS\[L\.kind\]\)/.test(bs) && /LootScreen\.drawCargoItem\(ctx, it, L\.x/.test(bs),
+  ok(/new CargoItem\(SUPPLY_KEYS\[L\.kind\]\)/.test(bs) && /LootScreen\.drawCargoItem\(ctx, it, (L\.x|ix \/ sc)/.test(bs),
      'the shop draws each stock line\'s own container, warheads included (rewritten for update159)');
 })();
 
@@ -44111,7 +44111,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 36e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -56275,12 +56275,12 @@ section('547. update360 (jj 17.12 13:31: „tak rób jak masz co" — the rest o
     const tk = TownView.tipKit();
     ok(tk && tk.card && calls.some(c => c.k === 'bubble'), 'the building card in the kit\'s bubble');
     ok(calls.some(c => c.k === 'namePlate' && /1 · HANGAR/.test(c.a[4])), 'its number and name on a plate');
-    ok(calls.some(c => c.k === 'card' && c.a[3] === 148 && c.a[4] === 100), 'a framed box for its picture, wider than tall — the buildings are');
-    ok(tk.pic === false && calls.some(c => c.k === 'icon' && c.a[1] === 'cockpit' && c.a[4] === 40), 'no picture loaded: its icon, big, in the box');
+    ok(calls.some(c => c.k === 'card' && c.a[3] === 100 && c.a[4] === 100), 'a framed square box for the keeper\'s face (update361)');
+    ok(typeof tk.pic === 'boolean', 'the face drawn, or the building\'s icon in its place');
     ok(calls.some(c => c.k === 'icon' && c.a[1] === 'cockpit' && c.a[4] === 16) && tx.some(o => o.t === '1/2 berths · Bastet'), 'its numbers after its icon');
     ok(tx.some(o => /A fire/.test(o.t)) && !tx.some(o => /\u201C\u201C|\u201D\u201D/.test(o.t)), 'the keeper\'s word, quoted once');
     ok(tk.x >= 0 && tk.x + tk.w <= 1280 && tk.y >= 0, 'inside the screen');
-    ok(/_layersOf\(key\)\.filter\(L => _artImg\('town55_' \+ L\.art\)\)/.test(R('js/townview.js')), 'with the art: the building\'s own town55 sprites');
+    ok(/const kp = keeper\(b\.tab\);\n    const pc = \(kp && typeof CrewArt/.test(R('js/townview.js')), 'the box holds the keeper\'s face, not the building (update361)');
   } finally { V.town = false; }
   /* ── 3. MARCUS'S CARD ── */
   quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); ModuleTips._reset(); });
@@ -56298,6 +56298,112 @@ section('547. update360 (jj 17.12 13:31: „tak rób jak masz co" — the rest o
   } finally { V.tips = false; }
   ok((R('js/moduletips.js').match(/\n    _frame\(ctx, x, y, w, h, /g) ?? []).length === 3, 'the lesson, the module and a crew\'s first: one frame');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.360), 'version 0.360');
+})();
+
+section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar i supply — osłona i nasz statek; info budynku z postacią; misje i księżyc za blisko, laguje; HANGAR teksty; ARE YOU SURE brzydkie, ikonki; supply BUY poza ramkami"): the Chronicle\'s pictures, the keeper on the card, the ship in the hangar behind its shield, the moon charted a slice at a time with room round its labels, the shop\'s rows, the buttons with icons');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, Renderer, TownView, MoonView, Moon, BaseScreen, Base, Save, Assets } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  /* a picture for every name asked, counted as it is drawn */
+  const FAKE = { width: 600, height: 450, _fake: true };
+  const withArt = (names, fn) => {
+    const has = Assets.has, get = Assets.get, src = Assets.source;
+    Assets.has = (n) => names.some(p => n.startsWith(p)) || has.call(Assets, n);
+    Assets.get = (n) => names.some(p => n.startsWith(p)) ? { ...FAKE, _n: n } : get.call(Assets, n);
+    Assets.source = (n) => names.some(p => n.startsWith(p)) ? 'file' : src.call(Assets, n);
+    try { return fn(); } finally { Assets.has = has; Assets.get = get; Assets.source = src; }
+  };
+  const drawn = [];
+  const spyImg = (fn) => { drawn.length = 0; const di = ctx.drawImage; ctx.drawImage = function (im, ...a) { drawn.push({ n: im?._n ?? null, a }); };
+    try { return fn(); } finally { ctx.drawImage = di; } };
+
+  /* ── 1. THE CHRONICLE'S PICTURES ── */
+  const man = JSON.parse(R('art/manifest.json'));
+  const pages = sb.Lore.PAGES.map(p => 'chronp_' + p.id).concat(['chronp_stage_a', 'chronp_stage_b']);
+  ok(pages.every(n => man.sprites.includes(n) && man.webp.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.webp'))),
+     `every page its picture, and both stages their covers, in art/ and the manifest (${pages.length})`);
+  ok(pages.every(n => fs.statSync(path.join(__dirname, '..', 'art', n + '.webp')).size < 200e3), 'each one light — 600 × 450, not the 1200 × 900 that came');
+  ok(man.version === 'update361', 'the art\'s version bumped, so a browser fetches them');
+  ok(Renderer.chronPic('a1_frame') === null, 'no file loaded: no picture, the page as before');
+  ['a1_frame', 'a2_water', 'a3_perfect', 'b1_core'].forEach(id => sb.Base.notePage?.(id));
+  withArt(['chronp_'], () => {
+    let r = spyImg(() => Renderer.drawChronicle(ctx, { stage: 'A' }));
+    ok(drawn.filter(d => /^chronp_a\d/.test(d.n)).length === 3, 'the list: a picture on each page found (three of stage A)');
+    ok(drawn.some(d => d.n === 'chronp_stage_a') && !drawn.some(d => d.n === 'chronp_stage_b'), 'the open stage\'s tab behind its cover; a shut one stays dark');
+    const card = drawn.find(d => d.n === 'chronp_a1_frame');
+    ok(card && card.a[7] <= Renderer.CHRON_PIC.cardH && card.a[6] > card.a[7], 'the card\'s picture a strip over its title');
+    r = spyImg(() => Renderer.drawChronicle(ctx, { stage: 'A', page: 'a3_perfect' }));
+    ok(r.pic && r.pic.w === Renderer.CHRON_PIC.pageW && r.pic.h === Renderer.CHRON_PIC.pageH && r.pic.w / r.pic.h === 4 / 3, 'an open page: the whole picture, 4:3, beside its words');
+    ok(drawn.some(d => d.n === 'chronp_a3_perfect' && d.a.length === 4), 'drawn whole, not cut');
+  });
+
+  /* ── 2. THE KEEPER ON THE BUILDING CARD ── */
+  UIKit.V57.town = true;
+  try {
+    const hb = TownView.bodyRect(TownView.BUILDINGS.find(b => b.key === 'mess'));
+    const tx = captureText(ctx, () => TownView.draw(ctx, { T: 1, mx: hb.x + hb.w / 2, my: hb.y + hb.h / 2, info: { mess: { status: '1 commander', quote: '' } } }));
+    ok(tx.some(o => o.t === 'MEI') && tx.some(o => /Moon Dust Café/.test(o.t)), 'Mei\'s card: her name and her place beside the building\'s');
+  } finally { UIKit.V57.town = false; }
+
+  /* ── 3. OUR SHIP IN THE HANGAR, THE SHIELDS ── */
+  withArt(['bg_town', 'town55_'], () => {
+    spyImg(() => TownView.draw(ctx, { T: 2, mx: -1, my: -1, ship: 'scout' }));
+    const B = TownView.bays();
+    ok(B && B.ship && B.ship.key === 'scout', 'the ship we fly, parked in the hangar');
+    ok(B.shields.map(s => s.key).join() === 'hangar,supply', 'a shield across the hangar\'s front and the store\'s');
+    const H = TownView.V55.layers.find(L => L.art === 'hangar'), K = TownView.V55.K;
+    ok(B.ship.x >= H.x * K && B.ship.x + B.ship.w <= (H.x + H.w) * K && B.ship.y >= H.y * K && B.ship.y + B.ship.h <= (H.y + H.h) * K, 'inside the hangar\'s picture');
+    spyImg(() => TownView.draw(ctx, { T: 2, mx: -1, my: -1, ship: null }));
+    ok(TownView.bays().ship === null && TownView.bays().shields.length === 2, 'no ship: an empty cradle, the shields still on');
+  });
+  ok(/ship: b\.ships\[_shipIdx\]\?\.key \?\? null/.test(R('js/basescreen.js')), 'the base hands the town the ship in the cradle');
+  ok(/noFrame: true/.test(R('js/townview.js')) && /if \(!opts\.noFrame\)/.test(R('js/renderer.js')), 'no blue box round her in the hangar');
+
+  /* ── 4. THE MOON: A SLICE AT A TIME, ROOM ROUND THE LABELS ── */
+  ok(MoonView.BG.on === false, 'no background painting in the tests');
+  ok(MoonView.charted('ganymede') === 0 && MoonView.warm('ganymede', 1) === false, 'a millisecond paints a part, not the whole');
+  const part = MoonView.charted('ganymede');
+  ok(part > 0 && part < 1, `and says how far (${(part * 100).toFixed(0)} %)`);
+  const tex = MoonView.texture('ganymede');
+  ok(tex && tex.r.length === MoonView.TEX.w * MoonView.TEX.h && MoonView.charted('ganymede') === 1, 'texture() finishes the rest at once');
+  ok(MoonView.warm('ganymede', 1) === true && MoonView.texture('ganymede') === tex, 'done once, kept');
+  ok(/!warm\(_key, 10\)/.test(R('js/moonview.js')) && /MoonView\.warmSoon\?\.\('luna'\)/.test(R('js/basescreen.js')), 'the globe goes on a slice a frame; the base starts Luna\'s as it opens');
+  const imb = Moon.territories('luna').filter(t => /^imb_/.test(t.id));
+  const ang = (a, b) => { const D = Math.PI / 180, va = [Math.cos(a.lat * D) * Math.sin(a.lon * D), Math.sin(a.lat * D), Math.cos(a.lat * D) * Math.cos(a.lon * D)],
+    vb = [Math.cos(b.lat * D) * Math.sin(b.lon * D), Math.sin(b.lat * D), Math.cos(b.lat * D) * Math.cos(b.lon * D)];
+    return Math.acos(Math.min(1, va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2])) / D; };
+  let nearest = 999; imb.forEach((a, i) => imb.forEach((b, j) => { if (i < j) nearest = Math.min(nearest, ang(a, b)); }));
+  ok(imb.length === 6 && nearest >= 10, `Mare Imbrium's places at least 10° apart (${nearest.toFixed(1)}°)`);
+  const sites = Moon.contractSites('luna'), arch = imb.find(t => t.id === 'imb_arch'), cour = sites.find(c => c.id === 'contract:courier');
+  ok(cour && ang(arch, cour) >= 30, `the Courier Run's mark clear of Archimedes (${cour && ang(arch, cour).toFixed(0)}°)`);
+  ok(/const full = isA \|\| sel, LH = full \? 27 : 16;/.test(R('js/moonview.js')) && /const full = sel, LH = full \? 27 : 16;/.test(R('js/moonview.js')),
+     'one line a label, two for the mission and the one picked');
+  ok(/dots\.map\(p => \(\{ x: p\.x - LABEL_GAP\.dot/.test(R('js/moonview.js')), 'every dot — places and contracts — kept clear of labels');
+
+  /* ── 5. THE SHOP'S ROWS ── */
+  quiet(() => { BaseScreen.open(); BaseScreen._set({ town: false, tab: 'SUPPLY', screen: null }); });
+  const SR = BaseScreen.supplyRects();
+  const inside = (a, b, m = 0) => a.x >= b.x + m && a.y >= b.y + m && a.x + a.w <= b.x + b.w - m && a.y + a.h <= b.y + b.h - m;
+  ok(SR.lines.every(L => [L.minus, L.qty, L.plus, L.buy].every(r => inside(r, L, 6))), '− n + and BUY inside each card, clear of its steel');
+  ok(SR.lines.every(L => L.minus.y === L.buy.y && L.buy.h === 26 && L.minus.x + L.minus.w <= L.qty.x && L.qty.x + L.qty.w <= L.plus.x && L.plus.x + L.plus.w < L.buy.x),
+     'one row, in order, the same height');
+  ok(SR.lines.every(L => L.minus.x >= L.x + 8 + 90), 'clear of the thing\'s picture');
+
+  /* ── 6. BUTTONS WITH ICONS, WORDS THAT FIT ── */
+  ok(UIKit.iconFor('BUILD') === 'plus' && UIKit.iconFor('CANCEL') === 'cross' && UIKit.iconFor('BUY — 80 CC') === 'cart' && UIKit.iconFor('SELL') === 'money'
+     && UIKit.iconFor('WIPE AND START') === 'warning' && UIKit.iconFor('LOCKED · ACT I') === 'padlock' && UIKit.iconFor('xyz') === null, 'each button the icon its words call for');
+  const C = BaseScreen.confirmRects();
+  ok(C.yes.h >= 40 && C.yes.w >= 170 && C.panel.h >= 170, 'ARE YOU SURE?: bigger answers');
+  const tx = captureText(ctx, () => UIKit.button(ctx, 0, 0, 80, 26, 'A VERY LONG LABEL THAT CANNOT FIT', {}));
+  const t1 = tx.find(o => /LONG|A VE/.test(o.t));
+  ok(t1 && (t1.t.endsWith('\u2026') || t1.t.length * 6 <= 80), `a long label shrinks or is cut, never past the steel ("${t1 && t1.t}")`);
+  ok(/const HP = hd \? \{ x: 42, name: 15, ny: 23, line: \[8, 7\], ly: 33, room: 246 \}/.test(R('js/basescreen.js')), 'the room\'s name in its plate\'s window, off the bolts and the bar');
+  ok(/UIKit\.icon\(ctx, 'money', W - 24 - cw - 14/.test(R('js/basescreen.js')), 'the coin before the purse');
+  ok(/in stock · hold \+ shelf/.test(R('js/basescreen.js')), 'the stock is a line to read, not a dead button');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.361), 'version 0.361');
 })();
 
 section('27. Engine boots and runs a frame');

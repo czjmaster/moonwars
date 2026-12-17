@@ -92,6 +92,13 @@ const TownView = (() => {
       { art: 'supply',          x: 12,   y: 757, w: 440, h: 193, key: 'supply' },
     ],
     nox: { x: 1180, y: 666 },                           // on the walk beside the mess's door
+    /* update361 (jj 17.12: „do hangaru i magazynu supply zrób małą otoczkę osłony i dodaj grafikę statku, który teraz mamy,
+       aby nie stał pusty"): the open fronts of the hangar and the store, the place of the ship in the hangar — layout px,
+       measured on town55_hangar (998×241) and town55_supply (440×193). */
+    bays: {
+      hangar: { open: [619, 797, 762, 145], ship: [669, 812, 660, 118] },
+      supply: { open: [64, 809, 338, 136] },
+    },
   };
   const _artImg = (n) => {
     if (typeof Assets === 'undefined' || !Assets.has || !Assets.has(n)) return null;
@@ -669,21 +676,18 @@ const TownView = (() => {
     return { x: bx, y: by, w, h, lines: L, kit: true };
   }
   /* THE BUILDING CARD (update360, jj's GPT `v57_miasto_dymki`: „BUILDING TOOLTIP card — name plate, one line, a stat
-     row, a quote"): the building's own picture (its `town55_` sprites, the hill with its lighthouse) in a framed box on
-     the left; on the right its number and name on a plate in its colour, what it is, its numbers after its icon, and
-     its keeper's last word. No picture loaded (tests, a page without art): its icon in the box. */
+     row, a quote"). update361 (jj 17.12: „w home base jak dajemy na budynek to w info powinna być grafika postaci, nie
+     budynku"): the box on the left holds the face of the one who keeps it (`keeper(tab)` — Marcus, Mei, Harold, the
+     armourer…), his name and role under the building's name. No face to draw (tests): the building's icon. */
   const TIP_ICON = { hangar: 'cockpit', armoury: 'weapon', barracks: 'crew', mess: 'ration', supply: 'shelf',
                      works: 'cargo', wanted: 'padlock', gate: 'reactor', hill: 'pin' };
-  const TIP_CARD = { picW: 140, picH: 92, pad: 12, w: 490 };
-  function _drawTipPic(ctx, key, x, y, w, h, col) {
-    const Ls = _layersOf(key).filter(L => _artImg('town55_' + L.art));
-    if (!Ls.length) { UIKit.icon(ctx, TIP_ICON[key] ?? 'pin', x + w / 2, y + h / 2, 40, col); return false; }
-    const x0 = Math.min(...Ls.map(L => L.x)), y0 = Math.min(...Ls.map(L => L.y));
-    const x1 = Math.max(...Ls.map(L => L.x + L.w)), y1 = Math.max(...Ls.map(L => L.y + L.h));
-    const k = Math.min((w - 8) / (x1 - x0), (h - 8) / (y1 - y0));
-    const ox = x + (w - (x1 - x0) * k) / 2, oy = y + (h - (y1 - y0) * k) / 2;
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    Ls.forEach(L => ctx.drawImage(_artImg('town55_' + L.art), ox + (L.x - x0) * k, oy + (L.y - y0) * k, L.w * k, L.h * k));
+  const TIP_CARD = { picW: 92, picH: 92, pad: 12, w: 450 };
+  function _drawTipPic(ctx, b, x, y, w, h) {
+    const kp = keeper(b.tab);
+    const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
+    if (!pc) { UIKit.icon(ctx, TIP_ICON[b.key] ?? 'pin', x + w / 2, y + h / 2, 40, b.col); return false; }
+    ctx.save(); ctx.imageSmoothingEnabled = (pc.width || 48) > 48;
+    ctx.drawImage(pc, x, y, w, h);
     ctx.restore();
     return true;
   }
@@ -705,12 +709,23 @@ const TownView = (() => {
     const px = tx + C.pad, py = ty + Math.round((TH - C.picH) / 2);
     K.card(ctx, px - 4, py - 4, C.picW + 8, C.picH + 8, { accent: b.col });
     ctx.fillStyle = 'rgba(6,10,18,0.96)'; ctx.fillRect(px, py, C.picW, C.picH);
-    const pic = _drawTipPic(ctx, b.key, px, py, C.picW, C.picH, b.col);
+    const pic = _drawTipPic(ctx, b, px, py, C.picW, C.picH);
     /* the name on its plate */
     const X = tx + TX;
     ctx.font = 'bold 14px Share Tech Mono, monospace';
     const label = `${b.n} \u00B7 ${b.name}`, nw = Math.min(textW, ctx.measureText(label).width + 26);
     K.namePlate(ctx, X + nw / 2, ty + 10, nw, label, { col: b.col, size: 14, h: 22 });
+    const kp = keeper(b.tab);
+    if (kp) {                                                                            // update361: who keeps it
+      ctx.font = 'bold 12px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      const nm = String(kp.name ?? '').toUpperCase(), nx = X + nw + 12;
+      ctx.fillStyle = '#f2f6fa'; ctx.fillText(nm, nx, ty + 25);
+      const rx = nx + ctx.measureText(nm).width + 8;
+      ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace';
+      let role = `\u00B7 ${kp.role ?? ''}`;
+      while (role.length > 3 && ctx.measureText(role).width > tx + TW - C.pad - rx) role = role.slice(0, -1);
+      ctx.fillText(role, rx, ty + 25);
+    }
     let y = ty + 50;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#eef4ff'; ctx.font = '12px Share Tech Mono, monospace';
@@ -931,13 +946,55 @@ const TownView = (() => {
   }
 
   /** The v55 town: the backdrop, the Sun, the layers in their order, the night; the building under the pointer lit. */
-  function _drawPaintedTown(ctx, art, hot, t, n, sun, T = 0) {
+  /** The ship we fly, parked in the hangar (her hull with its roof on, cold engines), and a thin air shield across the
+   *  open fronts of the hangar and the store — a cyan film, slow bands moving over it, its edge lit. Returns what it drew. */
+  function _drawBays(ctx, T, ship) {
+    const K = V55.K, B = V55.bays, px = (a) => ({ x: a[0] * K, y: a[1] * K, w: a[2] * K, h: a[3] * K });
+    const out = { ship: null, shields: [] };
+    if (ship && typeof Renderer !== 'undefined' && Renderer.drawShipThumb) {
+      const S = px(B.hangar.ship);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';                    // her shadow on the floor
+      ctx.beginPath(); ctx.ellipse?.(S.x + S.w / 2, S.y + S.h - 4, S.w * 0.36, 6, 0, 0, Math.PI * 2); ctx.fill();
+      try { Renderer.drawShipThumb(ctx, ship, S.x, S.y, S.w, S.h - 8, { roof: 1, engines: false, noFrame: true }); } catch (e) { /* no layout: the bay stays empty */ }
+      ctx.restore();
+      out.ship = { ...S, key: ship };
+    }
+    ['hangar', 'supply'].forEach(k => {
+      const r = px(B[k].open);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createLinearGradient ? ctx.createLinearGradient(0, r.y, 0, r.y + r.h) : null;
+      if (g) { g.addColorStop(0, 'rgba(90,190,255,0.13)'); g.addColorStop(1, 'rgba(90,190,255,0.04)'); ctx.fillStyle = g; }
+      else ctx.fillStyle = 'rgba(90,190,255,0.08)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+      for (let i = 0; i < 3; i++) {                          // slow bands drifting across
+        const bx = r.x + ((T * 22 + i * r.w / 3) % (r.w + 40)) - 20;
+        ctx.fillStyle = 'rgba(140,220,255,0.06)'; ctx.fillRect(bx, r.y, 18, r.h);
+      }
+      ctx.restore();
+      ctx.save();
+      const p = 0.5 + 0.5 * Math.sin(T * 2.4 + (k === 'supply' ? 1.3 : 0));
+      ctx.strokeStyle = `rgba(130,215,255,${0.35 + 0.2 * p})`; ctx.lineWidth = 1.5;
+      ctx.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
+      ctx.fillStyle = `rgba(170,235,255,${0.6 + 0.4 * p})`;  // the emitters in its corners
+      [[r.x, r.y], [r.x + r.w - 3, r.y], [r.x, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3]].forEach(([a, b]) => ctx.fillRect(a, b, 3, 3));
+      ctx.restore();
+      out.shields.push({ ...r, key: k });
+    });
+    _bays = out;
+    return out;
+  }
+  let _bays = null;
+  function _drawPaintedTown(ctx, art, hot, t, n, sun, T = 0, ship = null) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(art, 0, 0, PW * 2, PH * 2);
     if (sun != null) _drawSun(ctx, sun);
     const K = V55.K;
     V55.layers.forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
+    _drawBays(ctx, T, ship);                                 // update361: our ship in the hangar, the air shields
     _drawCrane(ctx, T);                                      // update351: over SUPPLY's apron, in front of the town
     nightWash(ctx, n * PAINT_NIGHT);
     if (hot) {
@@ -959,7 +1016,7 @@ const TownView = (() => {
     const art = paintedTown();
     const p = art ? null : town();
     const n = Math.max(0, Math.min(1, o.night ?? 0));
-    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T);
+    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T, o.ship ?? null);
     else if (p) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -1425,7 +1482,7 @@ const TownView = (() => {
 
   return {
     BUILDINGS, HIT_ORDER, PLOTS,
-    town, draw, hitAt, bodyRect, tipKit: () => _tipKit,
+    town, draw, hitAt, bodyRect, tipKit: () => _tipKit, bays: () => _bays,
     labelRect: (ctx, key, on = false) => _labelRect(ctx, byKey(key), on),
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,
     nightWash, sunAt, NIGHT_WASH,                   // update294

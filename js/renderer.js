@@ -1498,6 +1498,20 @@ const Renderer = (() => {
     const got = B ? B.chronicleIds() : [], unread = B ? B.unreadPages() : [];
     return { got, unread, stages: (typeof Lore !== 'undefined' && Lore.chronicleStages) ? Lore.chronicleStages(got) : [] };
   }
+  /* THE PAGES' PICTURES (update361, jj 17.12 — GPT v58 `chronp_<page id>`, `chronp_stage_<a|b>`, 1200×900): a page's
+     card shows the middle of its picture over the title, an open page the whole picture beside its words, a stage's
+     tab a strip of its cover behind its name. A page without its picture stays as it was. */
+  function chronPic(id) {
+    if (typeof Assets === 'undefined' || !Assets.has || !Assets.has('chronp_' + id)) return null;
+    const im = Assets.get('chronp_' + id);
+    return im && im.width > 0 ? im : null;
+  }
+  /** `img` cut to fill x, y, w, h (its middle kept; `fy` moves the cut up or down, 0.5 the middle). */
+  function _coverPic(ctx, img, x, y, w, h, fy = 0.5) {
+    const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k;
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) * fy, sw, sh, x, y, w, h);
+  }
+  const CHRON_PIC = { cardH: 64, pageW: 252, pageH: 189 };
   function _drawChronicleBody(ctx, R, st = {}) {
     const out = { cards: [], back: null, stages: [] };
     if (typeof Lore === 'undefined' || !Lore.PAGES) return out;
@@ -1511,6 +1525,12 @@ const Renderer = (() => {
       const on = s.open && shown && s.key === shown.key;
       ctx.fillStyle = on ? 'rgba(185,166,232,0.22)' : s.open ? 'rgba(185,166,232,0.10)' : 'rgba(10,12,22,0.7)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
+      const cover = s.open ? chronPic('stage_' + String(s.key).toLowerCase()) : null;   // update361
+      if (cover) {
+        ctx.save(); ctx.globalAlpha = on ? 0.55 : 0.3; _coverPic(ctx, cover, r.x, r.y, r.w, r.h, 0.55); ctx.restore();
+        const g = ctx.createLinearGradient ? ctx.createLinearGradient(r.x, 0, r.x + r.w, 0) : null;
+        if (g) { g.addColorStop(0, 'rgba(8,8,18,0.85)'); g.addColorStop(0.75, 'rgba(8,8,18,0.35)'); g.addColorStop(1, 'rgba(8,8,18,0.1)'); ctx.fillStyle = g; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      }
       ctx.strokeStyle = on ? '#e8dcff' : s.open ? '#b9a6e8' : '#2a2f44'; ctx.lineWidth = on ? 2 : 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.lineWidth = 1;
       T(s.key, r.x + 10, r.y + 34, s.open ? '#d8c4ff' : '#3a4058', 22, 'left', 'Orbitron');
       if (s.open) {
@@ -1536,6 +1556,17 @@ const Renderer = (() => {
       ctx.font = '10px Share Tech Mono, monospace';
       T(_clipTo(ctx, open.by, A.w - 40), A.x + 20, A.y + 72, '#7a90a8', 10);
       ctx.font = '13px Share Tech Mono, monospace'; ctx.fillStyle = '#d8e2f0'; ctx.textAlign = 'left';
+      const pic = chronPic(open.id);                                                      // update361
+      if (pic) {
+        const P = { x: A.x + 20, y: A.y + 88, w: CHRON_PIC.pageW, h: CHRON_PIC.pageH };
+        ctx.fillStyle = '#05060c'; ctx.fillRect(P.x - 3, P.y - 3, P.w + 6, P.h + 6);
+        ctx.drawImage(pic, P.x, P.y, P.w, P.h);
+        ctx.strokeStyle = K.col + 'aa'; ctx.lineWidth = 1; ctx.strokeRect(P.x - 2.5, P.y - 2.5, P.w + 5, P.h + 5);
+        out.pic = P;
+        const tx = P.x + P.w + 20;
+        ctx.font = '13px Share Tech Mono, monospace'; ctx.fillStyle = '#d8e2f0'; ctx.textAlign = 'left';
+        _wrap(ctx, open.text, A.x + A.w - 20 - tx).slice(0, 12).forEach((l, n) => ctx.fillText(l, tx, A.y + 104 + n * 20));
+      } else
       _wrap(ctx, open.text, A.w - 48).slice(0, 12).forEach((l, n) => ctx.fillText(l, A.x + 20, A.y + 104 + n * 20));
       const b = { x: A.x + 20, y: A.y + A.h - 40, w: 150, h: 26 };
       out.back = b;
@@ -1563,6 +1594,17 @@ const Renderer = (() => {
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
       ctx.fillStyle = hot ? 'rgba(185,166,232,0.16)' : 'rgba(14,12,24,0.95)'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = K.col + (hot ? 'ff' : '77'); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      const pic = chronPic(p.id);                                                       // update361
+      if (pic) {
+        const ph = CHRON_PIC.cardH;
+        ctx.save(); ctx.globalAlpha = hot ? 1 : 0.88; _coverPic(ctx, pic, r.x + 1, r.y + 1, r.w - 2, ph); ctx.restore();
+        ctx.fillStyle = 'rgba(6,6,14,0.72)'; ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, 22);
+        ctx.fillStyle = K.col; ctx.fillRect(r.x, r.y, r.w, 2); ctx.fillRect(r.x, r.y + ph + 1, r.w, 1);
+        T(K.label, r.x + 8, r.y + 16, K.col, 9);
+        T(p.date, r.x + r.w - 8, r.y + 16, '#c8d4e4', 9, 'right');
+        ctx.font = '12px Share Tech Mono, monospace'; ctx.fillStyle = '#f0e8ff'; ctx.textAlign = 'left';
+        _wrap(ctx, p.title, r.w - 16).slice(0, 2).forEach((l, k) => ctx.fillText(l, r.x + 8, r.y + ph + 20 + k * 15));
+      } else {
       ctx.fillStyle = K.col; ctx.fillRect(r.x, r.y, r.w, 2);
       T(K.label, r.x + 8, r.y + 18, K.col, 9);
       T(p.date, r.x + r.w - 8, r.y + 18, '#7a90a8', 9, 'right');
@@ -1570,6 +1612,7 @@ const Renderer = (() => {
       _wrap(ctx, p.title, r.w - 16).slice(0, 2).forEach((l, k) => ctx.fillText(l, r.x + 8, r.y + 42 + k * 15));
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#6a7a90';
       _wrap(ctx, p.by, r.w - 16).slice(0, 2).forEach((l, k) => ctx.fillText(l, r.x + 8, r.y + 84 + k * 11));
+      }
       if (unread.has(p.id)) {
         ctx.fillStyle = '#ff9ad8'; ctx.fillRect(r.x + 8, r.y + r.h - 22, 34, 14);
         T('NEW', r.x + 25, r.y + r.h - 11, '#14081a', 9, 'center');
@@ -1603,7 +1646,7 @@ const Renderer = (() => {
       ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
       return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
-               stages: body.back ? [] : body.stages.filter(s => s.open), kit: true };
+               stages: body.back ? [] : body.stages.filter(s => s.open), kit: true, pic: body.pic ?? null };
     }
     ctx.fillStyle = 'rgba(4,7,14,0.72)'; ctx.fillRect(0, 0, _W, _H);
     ctx.fillStyle = 'rgba(16,14,26,0.98)'; ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
@@ -1622,7 +1665,7 @@ const Renderer = (() => {
     ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
     return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
-             stages: body.back ? [] : body.stages.filter(s => s.open) };
+             stages: body.back ? [] : body.stages.filter(s => s.open), pic: body.pic ?? null };
   }
   /** Where pages come from, in a line under the Chronicle. */
   const CHRON_HOW = 'pages are found: the first contract won, then now and then \u00B7 a body searched \u00B7 a word with Mei (MESS)';
@@ -5206,10 +5249,12 @@ const Renderer = (() => {
       ctx.globalAlpha = was;
     }
 
-    // Hull outline, so it reads as ONE ship rather than loose boxes
-    ctx.strokeStyle = 'rgba(77,184,255,0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(ox - 2.5, oy - 2.5, (maxX - minX) * scale + 4, (maxY - minY) * scale + 4);
+    // Hull outline, so it reads as ONE ship rather than loose boxes — not in the town's hangar (update361: `noFrame`)
+    if (!opts.noFrame) {
+      ctx.strokeStyle = 'rgba(77,184,255,0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ox - 2.5, oy - 2.5, (maxX - minX) * scale + 4, (maxY - minY) * scale + 4);
+    }
     ctx.restore();
   }
 
@@ -6712,7 +6757,7 @@ const Renderer = (() => {
     clear,
     drawBackground, drawSkyIn,
     drawNebula, drawAsteroidField,
-    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, moduleIconState, reactorPips, enemyStripBottom,
+    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
     bodyMenuRects, drawBodyMenu, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
     drawPips, PIP_HP,

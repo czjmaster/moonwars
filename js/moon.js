@@ -78,12 +78,15 @@ const Moon = (() => {
           { id: 'tranq_base', name: 'TRANQUILLITY BASE', type: 'CITY',    lat: 0.7,  lon: 23.5, chapters: [] },
         ] },
         { id: 'imbrium', name: 'MARE IMBRIUM', role: 'enemyA', act: 1, territories: [
+          /* update361 (jj 17.12: „misje za dużo nabrane blisko siebie, rozluźnij”): Mare Imbrium's places pulled a few
+             degrees apart round Archimedes — the old spots (Plato 51.6/-9.3, Iridum 44.1/-31.5, Lambert 25.8/-21,
+             Timocharis 26.7/-13.1, Cassini 40.2/4.6) put five labels on top of each other */
           { id: 'imb_arch',  name: 'ARCHIMEDES',    type: 'INDUSTRY', lat: 29.7, lon: -4,    chapters: ['ch1', 'ch2'] },
-          { id: 'imb_plato', name: 'PLATO RIM',     type: 'PORT',     lat: 51.6, lon: -9.3,  chapters: ['ch3', 'a1sh'] },
-          { id: 'imb_irid',  name: 'SINUS IRIDUM',  type: 'HARVEST',  lat: 44.1, lon: -31.5, chapters: ['ch4'] },
-          { id: 'imb_lamb',  name: 'LAMBERT FIELD', type: 'HARVEST',  lat: 25.8, lon: -21,   chapters: ['ch6', 'ch8'] },
-          { id: 'imb_timo',  name: 'TIMOCHARIS',    type: 'MINES',    lat: 26.7, lon: -13.1, chapters: ['a1ar', 'a1ck'] },
-          { id: 'imb_cass',  name: 'CASSINI',       type: 'CITY',     lat: 40.2, lon: 4.6,   chapters: ['ch9'] },
+          { id: 'imb_plato', name: 'PLATO RIM',     type: 'PORT',     lat: 55,   lon: -10,    chapters: ['ch3', 'a1sh'] },
+          { id: 'imb_irid',  name: 'SINUS IRIDUM',  type: 'HARVEST',  lat: 46,   lon: -36,   chapters: ['ch4'] },
+          { id: 'imb_lamb',  name: 'LAMBERT FIELD', type: 'HARVEST',  lat: 31,   lon: -27,   chapters: ['ch6', 'ch8'] },
+          { id: 'imb_timo',  name: 'TIMOCHARIS',    type: 'MINES',    lat: 19,   lon: -14,   chapters: ['a1ar', 'a1ck'] },
+          { id: 'imb_cass',  name: 'CASSINI',       type: 'CITY',     lat: 44,   lon: 9,     chapters: ['ch9'] },
         ] },
         { id: 'procel', name: 'OCEANUS PROCELLARUM', role: 'enemyA', act: 2, territories: [
           { id: 'pro_kepl',  name: 'KEPLER',        type: 'CITY',     lat: 8.1,  lon: -38,   chapters: ['a2c1', 'a2c2'] },
@@ -268,7 +271,7 @@ const Moon = (() => {
      one powinny być na mapie Księżyca; jak je damy i mamy odblokowane, to je możemy odpalić"). Each of the base's
      contracts (base.js MISSIONS) flies out of a place of its own on the near side, round home ground — real seas. */
   const CONTRACT_SITES = {
-    courier:    { name: 'MARE SERENITATIS',  lat: 28,   lon: 17.5 },
+    courier:    { name: 'MARE SERENITATIS',  lat: 22,   lon: 31 },     // its east shore, clear of Archimedes (update361; was 28 / 17.5)
     patrol:     { name: 'MARE CRISIUM',      lat: 17,   lon: 59.1 },
     relief:     { name: 'MARE NECTARIS',     lat: -15.2, lon: 35.5 },
     mothership: { name: 'MARE SMYTHII',      lat: -1.3, lon: 87.5 },

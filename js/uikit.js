@@ -211,10 +211,23 @@ const UIKit = (() => {
     } else if (!dis) { ctx.strokeStyle = rgba(acc, 0.45); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
     const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? '#4a5568' : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
     const ty = o.sub ? y + h / 2 - 1 : y + h / 2 + size * 0.36;
-    ctx.font = o.font ?? `${size}px ${FONT.data}`;
-    const lw = ctx.measureText?.(label)?.width ?? label.length * size * 0.6;
+    /* THE WORDS FIT THE BUTTON (update361, jj 17.12: „teksty za duże, wychodzą poza ramki"): a long label steps its
+       size down to 8 px, then loses letters (…) — never past the steel */
+    let fs = size, lw = 0;
+    const room = w - 14 - (o.icon ? size + 10 : 0);
+    for (;;) {
+      ctx.font = o.font ?? `${fs}px ${FONT.data}`;
+      lw = ctx.measureText?.(label)?.width ?? label.length * fs * 0.6;
+      if (lw <= room || fs <= 8 || o.font) break;
+      fs--;
+    }
+    if (lw > room && room > 12) {
+      let s2 = label;
+      while (s2.length > 2 && (ctx.measureText?.(s2 + '\u2026')?.width ?? (s2.length + 1) * fs * 0.6) > room) s2 = s2.slice(0, -1);
+      label = s2 + '\u2026'; lw = ctx.measureText?.(label)?.width ?? label.length * fs * 0.6;
+    }
     let lx = x + w / 2 - lw / 2;
-    if (o.icon) { lx += 11; icon(ctx, o.icon, lx - 14, ty - size * 0.36, size + 2, col); }
+    if (o.icon) { lx += (fs + 8) / 2; icon(ctx, o.icon, lx - fs / 2 - 6, ty - size * 0.36, fs + 3, col); }
     ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(label, lx, ty);
     if (o.sub) text(ctx, o.sub, x + w / 2, y + h / 2 + 13, { size: 10, col: dis ? '#3a4458' : '#7a90a8', align: 'center' });
     ctx.restore();
@@ -333,6 +346,21 @@ const UIKit = (() => {
     return false;
   }
 
+  /* ICONS ON THE BUTTONS (update361, jj 17.12: „każdy albo większość przycisków powinny mieć ikonki”): the icon a
+     button's words call for — BUY a cart, BUILD a plus, CANCEL a cross, SELL money… null when nothing fits. */
+  const ICON_FOR = [
+    [/LOCKED/, 'padlock'], [/^CANCEL|^NO\b|^KEEP MY|^LATER|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
+    [/^BUILD|^\+\d|UPGRADE|^ADD\b/, 'plus'], [/^WIPE|^SCRAP|^DISMISS|^FIRE\b|^DROP/, 'warning'], [/^RENAME/, 'pencil'],
+    [/^HIRE|RECRUIT/, 'crew'], [/^REPAIR|^PATCH/, 'hull'], [/^LAUNCH|^FLY\b/, 'engines'], [/^PACK|LOADOUT|^HOLD/, 'cargo'],
+    [/^TAKE|^OK$|^YES|^CONFIRM|^ACCEPT|^OPEN|^CONTINUE/, 'check'], [/He2|^FUEL/, 'he2'], [/\bAIR\b/, 'air'],
+    [/MISSILE/, 'missile'], [/RATION|FOOD/, 'ration'], [/MEDKIT/, 'medkit'], [/\bCC\b/, 'money'],
+  ];
+  function iconFor(label) {
+    const s = String(label ?? '').trim().toUpperCase().replace(/^[^A-Z0-9+]+/, '');
+    for (const [re, k] of ICON_FOR) if (re.test(s) || re.test(String(label ?? ''))) return k;
+    return null;
+  }
+
   /* ══ THE v57 DIALOG KIT (update357, jj's GPT sheet `v57_dialog_kit.png`) ═══════════════════════════════════
      The windows that talk, ask and pay — the conversation, the event and its result, the questions, the name field,
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
@@ -445,5 +473,5 @@ const UIKit = (() => {
   }
 
   return { STEEL, FONT, ART, ICONS, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, modal, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
+           V57, TONE, iconFor, modal, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

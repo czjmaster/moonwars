@@ -79,13 +79,47 @@ const MoonView = (() => {
   /* EVERY MOON ITS OWN SURFACE (update331): `{ r, g, b, ge, gn }` per moon key — the colour of the ground in three
      channels and its slope east / north, TEX.w × TEX.h; painted once each, on the first look */
   const _texCache = {};
+  /* PAINTED A SLICE AT A TIME (update361, jj 17.12: „słabo działa animacja księżyców, długo się doczytuje, laguje”): the
+     surface took ~0.9 s in one frame. Now each painting is a generator that yields every few rows; `warm(key, ms)` runs
+     it for a slice of time — the base starts Luna's in the background as it opens, the globe goes on with it a slice a
+     frame (CHARTING … n %) — and `texture(key)` still finishes it at once when it must. */
+  const _texJobs = {};
+  function _texGen(key) {
+    const look = typeof Moon !== 'undefined' ? Moon.get(key)?.look : null;
+    return look ? _otherTex(look, key) : _lunaTex();
+  }
+  let _texPart = {};
   function texture(key = _key) {
     if (_texCache[key]) return _texCache[key];
-    const look = typeof Moon !== 'undefined' ? Moon.get(key)?.look : null;
-    _texCache[key] = look ? _otherTex(look, key) : _lunaTex();
+    const job = _texJobs[key] ?? _texGen(key);
+    let r; do { r = job.next(); } while (!r.done);
+    _texCache[key] = r.value; delete _texJobs[key]; _texPart[key] = 1;
     return _texCache[key];
   }
-  function _lunaTex() {
+  /** Paint `key`'s surface for up to `ms` milliseconds. True once it is done. */
+  function warm(key = _key, ms = 8) {
+    if (_texCache[key]) return true;
+    const job = _texJobs[key] ?? (_texJobs[key] = _texGen(key));
+    const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const t0 = now();
+    let r;
+    do { r = job.next(); if (!r.done && typeof r.value === 'number') _texPart[key] = r.value; } while (!r.done && now() - t0 < ms);
+    if (r.done) { _texCache[key] = r.value; delete _texJobs[key]; _texPart[key] = 1; return true; }
+    return false;
+  }
+  /** How far `key`'s painting is, 0…1. */
+  const charted = (key = _key) => (_texCache[key] ? 1 : _texPart[key] ?? 0);
+  /** Paint `key`'s surface in the background, a slice every tick, until it is done (once per key). */
+  const _bg = new Set();
+  /** `on` false: no painting in the background (the test harness — its many sandboxes would each start one). */
+  const BG = { on: true };
+  function warmSoon(key = 'luna') {
+    if (!BG.on || _texCache[key] || _bg.has(key) || typeof setTimeout !== 'function') return;
+    _bg.add(key);
+    const tick = () => { if (warm(key, 8)) _bg.delete(key); else setTimeout(tick, 6); };
+    setTimeout(tick, 0);
+  }
+  function* _lunaTex() {
     const W = TEX.w, H = TEX.h, N = W * H, alb = new Float32Array(N), hgt = new Float32Array(N);
     const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N);
     for (let j = 0; j < H; j++) {
@@ -106,6 +140,7 @@ const MoonView = (() => {
         alb[k] = (0.72 - sea * 0.44) * (0.84 + n * 0.26) * (0.9 + fine * 0.2);
         hgt[k] = (1 - sea) * (m - 0.5) * 0.8 + (fine - 0.5) * 0.25;           // highlands rough, seas smooth
       }
+      if (j % 8 === 7) yield 0.6 * (j + 1) / H;
     }
     /* craters: a bowl with a raised rim in the height, a slightly darker floor and a bright rim in the albedo */
     const rnd = _rng(1969);
@@ -128,6 +163,7 @@ const MoonView = (() => {
       const z = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s = Math.sqrt(1 - z * z);
       const rDeg = 0.3 + Math.pow(rnd(), 5) * 9;
       crater({ x: s * Math.cos(t), y: z, z: s * Math.sin(t) }, rDeg, Math.min(1.2, 0.25 + rDeg * 0.06));
+      if (n % 200 === 199) yield 0.6 + 0.3 * (n + 1) / 2600;
     }
     /* the young ones, bright, with rays */
     RAYED.forEach(([la, lo, r]) => {
@@ -153,6 +189,7 @@ const MoonView = (() => {
         ge[k] = (hgt[e] - hgt[w]) / (2 * step * cl) * 0.0011;
         gn[k] = (hgt[nn] - hgt[ss]) / (2 * step) * 0.0011;
       }
+      if (j % 32 === 31) yield 0.9 + 0.1 * (j + 1) / H;
     }
     for (let k = 0; k < N; k++) alb[k] = Math.max(0.05, Math.min(1, alb[k]));
     /* Luna's grey, a touch warm (the render used to tint it) */
@@ -166,7 +203,7 @@ const MoonView = (() => {
      black and white volcano spots; twotone: dark old ground and bright grooved ground, frosted poles; haze: orange with
      dark equatorial dunes and no relief; stripes: white with blue tiger stripes over the south pole; cantaloupe: dimpled
      pink-tan with a pale polar cap. Seeded by the moon's name — the same moon every time. */
-  function _otherTex(look, key) {
+  function* _otherTex(look, key) {
     const W = TEX.w, H = TEX.h, N = W * H;
     const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), hgt = new Float32Array(N);
     const vx = new Float32Array(N), vy = new Float32Array(N), vz = new Float32Array(N);
@@ -205,6 +242,7 @@ const MoonView = (() => {
           if (lat < capEdge) mix(k, look.cap, Math.min(0.85, (capEdge - lat) / 10));
         }
       }
+      if (j % 8 === 7) yield 0.5 * (j + 1) / H;
     }
     /* the great-circle cracks of an ice moon */
     if (look.kind === 'ice') for (let q = 0; q < 70; q++) {
@@ -221,6 +259,7 @@ const MoonView = (() => {
         if (ang > len) continue;
         mix(k, look.lines, (1 - Math.abs(d) / wdt) * 0.8);
       }
+      if (q % 4 === 3) yield 0.5 + 0.3 * (q + 1) / 70;
     }
     /* the volcano spots of Io */
     if (look.kind === 'io') {
@@ -240,6 +279,7 @@ const MoonView = (() => {
           const a = Math.acos(Math.min(1, d)) / rad;
           mix(k, col, Math.max(0, Math.min(1, 1.3 - a)) * 0.9);
         }
+        if (q % 6 === 5) yield 0.5 + 0.3 * (q + 1) / 170;
       }
     }
     /* craters: a bowl and a rim in the height, a little darker floor */
@@ -274,6 +314,7 @@ const MoonView = (() => {
         ge[k] = (hgt[e] - hgt[w]) / (2 * step * cl) * 0.0011;
         gn[k] = (hgt[nn] - hgt[ss]) / (2 * step) * 0.0011;
       }
+      if (j % 32 === 31) yield 0.9 + 0.1 * (j + 1) / H;
     }
     for (let k = 0; k < N; k++) { R[k] = Math.max(0.03, Math.min(1, R[k])); G[k] = Math.max(0.03, Math.min(1, G[k])); B[k] = Math.max(0.03, Math.min(1, B[k])); }
     return { r: R, g: G, b: B, ge, gn };
@@ -500,11 +541,13 @@ const MoonView = (() => {
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(VIEW.cx + sv.x * _r * 0.2, VIEW.cy - sv.y * _r * 0.2, _r * 0.9, VIEW.cx, VIEW.cy, _r * 1.08) : null;
     if (g) { g.addColorStop(0, 'rgba(160,180,210,0.10)'); g.addColorStop(1, 'rgba(160,180,210,0)'); ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r * 1.08, 0, Math.PI * 2); ctx.fill(); }
-    if (!D.none && !_texCache[_key] && _texAsked !== _key) {
-      /* the first look: the surface is charted next frame — say so rather than freeze on the orrery */
+    if (!D.none && !_texCache[_key] && !warm(_key, 10)) {
+      /* the surface is still being charted, a slice a frame (update361) — say how far rather than freeze */
       _texAsked = _key;
       ctx.fillStyle = '#1a1e28'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
-      _text(ctx, 'CHARTING THE SURFACE…', VIEW.cx, VIEW.cy + 4, '#7a90a8', FONT_T(11), 'center');
+      _text(ctx, `CHARTING THE SURFACE… ${Math.round(charted(_key) * 100)}%`, VIEW.cx, VIEW.cy + 4, '#7a90a8', FONT_T(11), 'center');
+      ctx.fillStyle = '#2a3242'; ctx.fillRect(VIEW.cx - 80, VIEW.cy + 16, 160, 3);
+      ctx.fillStyle = '#7fb8ff'; ctx.fillRect(VIEW.cx - 80, VIEW.cy + 16, 160 * charted(_key), 3);
     } else if (D.none) {
       /* no pixels to write (a test's canvas): a shaded disc in their place */
       ctx.fillStyle = '#5a6070'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
@@ -558,6 +601,12 @@ const MoonView = (() => {
   }
 
   let _placed = [];                // label rectangles down this frame
+  /** Room round the labels (update361): each label's box grows by `pad` on every side when it looks for its spot, and
+   *  a mark's dot keeps `dot` px round its centre free. */
+  const LABEL_GAP = { pad: 4, dot: 11 };
+  /** Where a label may stand off its dot, nearest first: rows up and down, then the same further out to the side. */
+  const LABEL_SPOTS = [0, 30, 60].flatMap(dx => [0, -18, 18, -34, 34, -50, 50, -66, 66, -82, 82].map(dy => [dx, dy]))
+    .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
   function _lerpCol(c1, c2, k) {
     const h = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
     const A = h(c1), B = h(c2);
@@ -568,7 +617,9 @@ const MoonView = (() => {
     const cap = capturing();
     const a = cap ? null : Moon.active(_key);                 // the next place shows when the taking is played
     if (cap) list = list.filter(t => { const act = Moon.active(_key); return !(act && act.id === t.id); });
-    _placed = PANELS.map(r => ({ ...r })).concat(list.map(t => markAt(t)).filter(Boolean).map(p => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })));
+    /* every mark's dot is kept clear — the places' and the contracts' (update361, jj 17.12: „misje za blisko, zlewają się”) */
+    const dots = list.map(t => markAt(t)).concat((Moon.contractSites?.(_key) ?? []).map(c => markAt(c))).filter(p => p && p.z > 0.05);
+    _placed = PANELS.map(r => ({ ...r })).concat(dots.map(p => ({ x: p.x - LABEL_GAP.dot, y: p.y - LABEL_GAP.dot, w: LABEL_GAP.dot * 2, h: LABEL_GAP.dot * 2 })));
     /* the mission's label first, so it gets the best spot */
     list = list.slice().sort((x, y) => (a && y.id === a.id ? 1 : 0) - (a && x.id === a.id ? 1 : 0));
     list.forEach(t => {
@@ -605,14 +656,17 @@ const MoonView = (() => {
       if (isA && num != null) _text(ctx, String(num), p.x + 9, p.y - 7, '#ffd27a', FONT_M(9), 'left');
       /* the label on a hair-line — the first spot clear of every label already down (the orrery's rule) */
       const sel = _sel === t.id, name = t.name, sub = subline(t);
+      /* ONE LINE UNLESS IT MATTERS (update361): the mission's and the picked place's labels keep their second line;
+         the rest are their names alone — half the height, and the cluster round Mare Imbrium stops running together */
+      const full = isA || sel, LH = full ? 27 : 16;
       ctx.font = FONT_T(sel ? 11 : 10); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
-      ctx.font = FONT_M(8); const wS = ctx.measureText?.(sub)?.width ?? sub.length * 5;
+      ctx.font = FONT_M(8); const wS = full ? (ctx.measureText?.(sub)?.width ?? sub.length * 5) : 0;
       const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
       let spot = null;
-      for (const dy of [0, -18, 18, -34, 34, -50, 50, -66, 66, -82, 82]) {      // more rows since every chapter shows (update351)
+      for (const [dx, dy] of LABEL_SPOTS) {                  // more rows since every chapter shows (update351); further out too (update361)
         for (const left of prefLeft ? [true, false] : [false, true]) {
-          const lx = left ? p.x - 16 : p.x + 16, rx = left ? lx - w : lx;
-          const r = { x: rx - 2, y: p.y + dy - 12, w: w + 4, h: 27 };
+          const lx = left ? p.x - 16 - dx : p.x + 16 + dx, rx = left ? lx - w : lx;
+          const r = { x: rx - 2 - LABEL_GAP.pad, y: p.y + dy - 12 - LABEL_GAP.pad, w: w + 4 + 2 * LABEL_GAP.pad, h: LH + 2 * LABEL_GAP.pad };
           if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
         }
         if (spot) break;
@@ -623,9 +677,9 @@ const MoonView = (() => {
       ctx.strokeStyle = 'rgba(200,215,235,0.35)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
       ctx.fillStyle = 'rgba(4,8,16,0.62)';
-      ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, 27);
-      _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
-      _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : later ? '#7a8aa0' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
+      ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, LH);
+      _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : later ? '#b4c0d2' : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
+      if (full) _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : later ? '#7a8aa0' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
       ctx.restore();
       zones.push({ x: p.x - 11, y: p.y - 11, w: 22, h: 22, act: 'moonPick', arg: t.id });
     });
@@ -672,14 +726,15 @@ const MoonView = (() => {
         ctx.beginPath(); ctx.arc(p.x, p.y - 1.2, 1.8, Math.PI, 0); ctx.stroke(); ctx.fillRect(p.x - 2.4, p.y - 1.2, 4.8, 3.4);
       } else { ctx.fillStyle = col; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
       const name = m.label.toUpperCase(), sub = shut ? 'CONTRACT · LOCKED' : `CONTRACT · ${m.sectors} SECTOR${m.sectors > 1 ? 'S' : ''} · ${m.boss ? 'BOSS' : 'NO BOSS'}`;
+      const full = sel, LH = full ? 27 : 16;                                 // update361: one line unless picked
       ctx.font = FONT_T(9); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
-      ctx.font = FONT_M(8); const wS = ctx.measureText?.(sub)?.width ?? sub.length * 5;
+      ctx.font = FONT_M(8); const wS = full ? (ctx.measureText?.(sub)?.width ?? sub.length * 5) : 0;
       const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
       let spot = null;
-      for (const dy of [0, -18, 18, -34, 34, -50, 50, -66, 66]) {
+      for (const [dx, dy] of LABEL_SPOTS) {
         for (const left of prefLeft ? [true, false] : [false, true]) {
-          const lx = left ? p.x - 14 : p.x + 14, rx = left ? lx - w : lx;
-          const r = { x: rx - 2, y: p.y + dy - 12, w: w + 4, h: 27 };
+          const lx = left ? p.x - 14 - dx : p.x + 14 + dx, rx = left ? lx - w : lx;
+          const r = { x: rx - 2 - LABEL_GAP.pad, y: p.y + dy - 12 - LABEL_GAP.pad, w: w + 4 + 2 * LABEL_GAP.pad, h: LH + 2 * LABEL_GAP.pad };
           if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
         }
         if (spot) break;
@@ -690,9 +745,9 @@ const MoonView = (() => {
         const ly = p.y + spot.dy;
         ctx.strokeStyle = 'rgba(95,232,255,0.3)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
-        ctx.fillStyle = 'rgba(4,8,16,0.62)'; ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, 27);
+        ctx.fillStyle = 'rgba(4,8,16,0.62)'; ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, LH);
         _text(ctx, name, spot.lx, ly - 1, shut ? '#8a94a8' : sel ? '#ffffff' : '#c8f4ff', FONT_T(9), spot.left ? 'right' : 'left');
-        _text(ctx, sub, spot.lx, ly + 11, shut ? '#ff8a95' : '#5fe8ff', FONT_M(8), spot.left ? 'right' : 'left');
+        if (full) _text(ctx, sub, spot.lx, ly + 11, shut ? '#ff8a95' : '#5fe8ff', FONT_M(8), spot.left ? 'right' : 'left');
       }
       ctx.restore();
       zones.push({ x: p.x - 10, y: p.y - 10, w: 20, h: 20, act: 'moonContract', arg: m.id });
@@ -826,7 +881,7 @@ const MoonView = (() => {
   }
 
   return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, CAPTURE, capturing, skipCapture, open, select, selected, angles, setAngles, update, draw,
-           texture, toView, toMoon, anglesFor, markAt, lightAt, subline, markNumber,
+           texture, warm, warmSoon, charted, BG, toView, toMoon, anglesFor, markAt, lightAt, subline, markNumber,
            _disc: () => _disc };
 })();
 

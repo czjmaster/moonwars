@@ -191,6 +191,7 @@ const BaseScreen = (() => {
     _tab = 'HANGAR'; _groupLast = {}; _yardPick = null;
     _moonFromTown = false;      // update330
     _chron = null;              // update296
+    if (typeof MoonView !== 'undefined') MoonView.warmSoon?.('luna');   // update361: Luna's surface charted in the background
     /* A CHAPTER CLOSED ON THE WAY HOME (update302): the one who gave it meets you at the door — once */
     _news = null;
     try { const nw = (typeof Story !== 'undefined' && Story.news) ? Story.news() : null; if (nw) _news = { id: nw.id, t: 0 }; } catch (e) { _news = null; }
@@ -972,7 +973,9 @@ const BaseScreen = (() => {
       ctx.restore();
       const m = /(\d+)px/.exec(font), size = m ? Math.min(15, +m[1] + 2) : 13;
       const main = opts.main ?? (!!m && +m[1] >= 16);       // the big ones (LAUNCH, START, BUY a hull) are the lit ones (update344)
-      UIKit.button(ctx, x, y, w, h, label, { accent: on ? (opts.onCol ?? col) : col, on, sub, icon: opts.icon ?? null, size,
+      /* the icon its words call for, unless the caller says (update361) — `icon: false` for none */
+      const ic = opts.icon === false ? null : opts.icon ?? (h >= 18 && w >= 70 ? UIKit.iconFor?.(label) ?? null : null);
+      UIKit.button(ctx, x, y, w, h, label, { accent: on ? (opts.onCol ?? col) : col, on, sub, icon: ic, size,
         state: !enabled ? 'disabled' : hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal', main });
       if (hot && enabled) Audio.hoverCue?.(`b:${act}:${arg}:${x},${y}`);
       if (act && enabled) _zones.push({ x, y, w, h, act, arg });
@@ -1366,11 +1369,17 @@ const BaseScreen = (() => {
       const r = _confirmRects(W, H), cx = r.panel.x + r.panel.w / 2;
       ctx.fillStyle = 'rgba(3,5,10,0.72)';
       ctx.fillRect(0, 0, W, H);
-      UIKit.modal(ctx, r.panel.x, r.panel.y, r.panel.w, r.panel.h, { title: 'ARE YOU SURE?', titleCol: '#e2ecf8', accent: '#ffb020' });
-      _moneyLine(ctx, _confirm.text, cx, r.panel.y + 48, 15);
-      if (_confirm.detail) UIKit.text(ctx, _confirm.detail, cx, r.panel.y + 72, { size: 13, col: '#9fb4cc', align: 'center' });
-      _kitBtn(ctx, r.yes, _confirm.yes ?? 'SELL', 'confirmYes', _confirm.yesCol ?? '#ffb020', true);
-      _kitBtn(ctx, r.no, 'CANCEL', 'confirmNo', '#9fb4cc', false);
+      UIKit.modal(ctx, r.panel.x, r.panel.y, r.panel.w, r.panel.h, { title: 'ARE YOU SURE?', titleCol: '#e2ecf8', accent: '#ffb020', icon: 'warning' });
+      _moneyLine(ctx, _confirm.text, cx, r.panel.y + 52, 16);
+      if (_confirm.detail) {                                 // what changes, on its own sunk strip (update361)
+        ctx.font = '13px Share Tech Mono, monospace';
+        const dw = Math.min(r.panel.w - 60, (ctx.measureText?.(_confirm.detail)?.width ?? 120) + 40);
+        ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(cx - dw / 2, r.panel.y + 66, dw, 26);
+        ctx.strokeStyle = UIKit.STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(cx - dw / 2 + 0.5, r.panel.y + 66.5, dw - 1, 25);
+        UIKit.text(ctx, _confirm.detail, cx, r.panel.y + 84, { size: 13, col: '#c8d8ec', align: 'center' });
+      }
+      _kitBtn(ctx, r.yes, _confirm.yes ?? 'SELL', 'confirmYes', _confirm.yesCol ?? '#ffb020', true, undefined);
+      _kitBtn(ctx, r.no, 'CANCEL', 'confirmNo', '#9fb4cc', false, null, 'cross');
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'confirmNo' });
       return;
@@ -1412,9 +1421,9 @@ const BaseScreen = (() => {
   /* THE v57 KIT'S HELPERS (update357) */
   const _v57 = (k) => typeof UIKit !== 'undefined' && !!UIKit.V57?.[k];
   /** A kit button on `r` that is also its zone. */
-  function _kitBtn(ctx, r, label, act, col, main, arg = null) {
+  function _kitBtn(ctx, r, label, act, col, main, arg = null, icon = undefined) {
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
-    UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, main, size: 14,
+    UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, main, size: 14, icon: icon === undefined ? (UIKit.iconFor?.(label) ?? null) : icon,
       state: hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal' });
     if (hot) Audio.hoverCue?.(`k:${act}:${arg}`);
     _zones.push({ ...r, act, arg });
@@ -1423,11 +1432,15 @@ const BaseScreen = (() => {
   function _moneyLine(ctx, s, cx, y, size = 14) {
     const parts = String(s ?? '').split(/(\d[\d,]* CC)/);
     ctx.font = `${size}px Share Tech Mono, monospace`;
-    const w = parts.reduce((a, p) => a + (ctx.measureText?.(p)?.width ?? p.length * size * 0.6), 0);
+    const IW = size + 4;                                    // the coin before every sum (update361)
+    const w = parts.reduce((a, p) => a + (ctx.measureText?.(p)?.width ?? p.length * size * 0.6) + (/\d CC$/.test(p) ? IW : 0), 0);
     let x = cx - w / 2;
     parts.forEach(p => {
       if (!p) return;
-      UIKit.text(ctx, p, x, y, { size, col: /\d CC$/.test(p) ? '#1aff8c' : '#e2ecf8' });
+      const cc = /\d CC$/.test(p);
+      if (cc) { UIKit.icon(ctx, 'money', x + size / 2, y - size * 0.35, size + 1, '#1aff8c'); x += IW; }
+      ctx.font = `${size}px Share Tech Mono, monospace`;
+      UIKit.text(ctx, p, x, y, { size, col: cc ? '#1aff8c' : '#e2ecf8' });
       x += ctx.measureText?.(p)?.width ?? p.length * size * 0.6;
     });
   }
@@ -1449,9 +1462,9 @@ const BaseScreen = (() => {
   }
 
   function _confirmRects(W = Renderer.getWidth(), H = Renderer.getHeight()) {
-    const w = 420, h = 150;
+    const w = 460, h = 176;                                   // update361: room for the icons, bigger answers
     const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
-    const bw = 150, bh = 34, gap = 20;
+    const bw = 176, bh = 42, gap = 22;
     const by = y + h - bh - 18;
     return {
       panel: { x, y, w, h },
@@ -2056,6 +2069,9 @@ const BaseScreen = (() => {
   }
   const HULL_ROWS = [['HULL', 'hull'], ['REACTOR', 'reactor'], ['DECKS', 'decks'], ['BAYS', 'bays'],
                      ['EMPTY BAYS', 'empty'], ['GUN MOUNTS', 'mounts'], ['HOLD', 'hold', 'holdTxt']];
+  /* each row its icon from the kit (update361, jj 17.12: „berths, hangar, CC — jak jest info, też ikonki”) */
+  const HULL_ICON = { hull: 'hull', reactor: 'reactor', decks: 'shelf', bays: 'cockpit', empty: 'plus', mounts: 'weapon', hold: 'cargo' };
+  const _rowIcon = (ctx, k, x, cy, col = '#9fb4d0') => { if (_kitOn() && typeof UIKit !== 'undefined' && HULL_ICON[k]) UIKit.icon(ctx, HULL_ICON[k], x, cy, 12, col); };
   const MOD_COL = { engines: '#1aff8c', weapons: '#ff7c20', shields: '#4db8ff', piloting: '#ffd700', oxygen: '#8fd4ff',
                     medbay: '#f2f6fa', reactor: '#ffb020', cloaking: '#cc44ff', autorepair: '#7dff9a', carbonite: '#9fe4ff',
                     artillery: '#ff5566', hangar: '#9fb8ff' };
@@ -2214,7 +2230,8 @@ const BaseScreen = (() => {
     HULL_ROWS.forEach(([label, k, txt], i) => {
       const cx = C.x + 18 + (i % 2) * (hw + 6), cy = y + Math.floor(i / 2) * 19;
       ctx.fillStyle = Math.floor(i / 2) % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(cx, cy, hw, 18);
-      T(label, cx + 8, cy + 13, '#9fb4d0', 9, 'left', true);
+      _rowIcon(ctx, k, cx + 12, cy + 9);
+      T(label, cx + (_kitOn() ? 22 : 8), cy + 13, '#9fb4d0', 9, 'left', true);
       T(String(txt ? f[txt] : f[k]), cx + hw - 8, cy + 13, '#e8f4ff', 11, 'right', true);
     });
     y += Math.ceil(HULL_ROWS.length / 2) * 19 + 18;
@@ -2281,9 +2298,23 @@ const BaseScreen = (() => {
       y += 22;
     });
     const beg = { x: C.x + 18, y: y + 2, w: C.w - 36, h: 20 }, may = !Base.begRefusal?.(_shipIdx, _grids());
-    _btn(ctx, beg.x, beg.y, beg.w, beg.h,
-         may ? `ASK THE BASE — ${Base.BEG.he2} L He2 + ${Base.BEG.air} L AIR, FREE` : `${Math.round(_stockOf('he2') * 10)} L He2 · ${Math.round(_stockOf('air'))} L AIR IN STOCK (HOLD + WAREHOUSE)`,
-         { act: may ? 'fillTanks' : null, arg: 'beg', enabled: may, col: '#1aff8c', font: '10px Share Tech Mono, monospace' });
+    if (may) _btn(ctx, beg.x, beg.y, beg.w, beg.h, `ASK THE BASE — ${Base.BEG.he2} L He2 + ${Base.BEG.air} L AIR, FREE`,
+                  { act: 'fillTanks', arg: 'beg', enabled: true, col: '#1aff8c', font: '10px Share Tech Mono, monospace', icon: 'check' });
+    else {
+      /* what is in stock is a line to read, not a dead button (update361): its icons, its numbers */
+      const he = Math.round(_stockOf('he2') * 10), ai = Math.round(_stockOf('air'));
+      ctx.save();
+      let x = beg.x + 2;
+      const say = (ic, s, col) => {
+        if (typeof UIKit !== 'undefined') UIKit.icon(ctx, ic, x + 7, beg.y + 10, 14, col);
+        ctx.font = '11px Share Tech Mono, monospace'; ctx.fillStyle = col; ctx.textAlign = 'left';
+        ctx.fillText(s, x + 17, beg.y + 14); x += 17 + (ctx.measureText?.(s)?.width ?? s.length * 6) + 14;
+      };
+      say('he2', `${he} L He2`, '#ff8a6a');
+      say('air', `${ai} L AIR`, '#7fd0ff');
+      ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('in stock · hold + shelf', x, beg.y + 14);
+      ctx.restore();
+    }
     R.tanks = { he2: rows.he2, air: rows.air, beg };
     return y + 26;
   }
@@ -2337,7 +2368,8 @@ const BaseScreen = (() => {
       const up = A && vb > va, dn = A && vb < va;
       const col = k === 'empty' ? (vb > 0 ? '#ffd700' : '#9fb4d0') : up ? '#1aff8c' : dn ? '#ff5566' : '#9fb4d0';
       ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.04)'; ctx.fillRect(C.x + 18, y, C.w - 36, 22);
-      T(label, C.x + 28, y + 15, '#9fb4d0', 10, 'left', true);
+      _rowIcon(ctx, k, C.x + 30, y + 11);
+      T(label, C.x + (_kitOn() ? 42 : 28), y + 15, '#9fb4d0', 10, 'left', true);
       T(A ? String(txt ? A[txt] : va) : '—', C.x + 220, y + 15, '#c8d8f0', 12, 'center', true);
       T('→', C.x + 265, y + 15, col, 12, 'center', true);
       T(String(txt ? B[txt] : vb), C.x + 310, y + 15, col, 12, 'center', true);
@@ -2373,7 +2405,10 @@ const BaseScreen = (() => {
     if (kit) UIKit.panel(ctx, S.x, S.y, S.w, S.h, { accent: KIT_ACC.HANGAR, glass: 0.86 });   // update338
     else box(S, 'rgba(8,12,22,0.9)', '#1e2d4a');
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
-    ctx.fillText(`BERTHS  ${b.ships.length}/${slots}`, S.x + 12, S.y + 19);
+    const bi = kit ? 18 : 0;                                  // its icon before it (update361)
+    if (kit) UIKit.icon(ctx, 'cockpit', S.x + 20, S.y + 15, 14, '#4db8ff');
+    ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#4db8ff'; ctx.textAlign = 'left';
+    ctx.fillText(`BERTHS  ${b.ships.length}/${slots}`, S.x + 12 + bi, S.y + 19);
     const hot = r => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
     const tileBox = (r, sel, line) => kit ? UIKit.card(ctx, r.x, r.y, r.w, r.h, { accent: sel ? '#ffd700' : KIT_ACC.HANGAR, sel, hot: hot(r) })
       : box(r, sel ? 'rgba(255,215,0,0.10)' : hot(r) ? 'rgba(20,32,52,0.98)' : 'rgba(14,20,34,0.96)', sel ? '#ffd700' : line, sel ? 2 : 1);
@@ -2411,8 +2446,9 @@ const BaseScreen = (() => {
       }
     });
     ctx.fillStyle = '#1e2d4a'; ctx.fillRect(R.divX, S.y + 10, 1, S.h - 20);
+    if (kit) UIKit.icon(ctx, 'cart', R.yardX + 7, S.y + 15, 14, '#1aff8c');      // update361
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#1aff8c'; ctx.textAlign = 'left';
-    ctx.fillText('SHIPYARD — FOR SALE', R.yardX, S.y + 19);
+    ctx.fillText('SHIPYARD — FOR SALE', R.yardX + (kit ? 18 : 0), S.y + 19);
     T(R.sale.length ? `${R.sale.length} hull${R.sale.length === 1 ? '' : 's'} · click one to look her over` : 'you own every hull the yard builds', S.x + S.w - 12, S.y + 19, '#5f7893', 9, 'right');
     R.yardTiles.forEach(t => {
       const sel = _yardPick === t.key, can = cc >= t.def.cost, yard = typeof hullBuilder === 'function' ? hullBuilder(t.key) : null;
@@ -2425,7 +2461,14 @@ const BaseScreen = (() => {
       /* LOCKED TILL HER ACT (update328) — she can still be looked over */
       const lock = typeof Moon !== 'undefined' ? Moon.shipLock(t.key) : null;
       box(br, lock ? 'rgba(10,10,16,0.8)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', lock ? '#6a5a2a' : can ? '#1aff8c' : '#3a3a4a');
-      if (lock) { _destLock(ctx, br.x + 12, br.y + 11, '#d8b04a'); T(`LOCKED · ${lock.short}`, br.x + br.w / 2 + 6, br.y + 14, '#d8b04a', 10, 'center', true); }
+      if (lock) {                                             // the padlock beside the words, the two centred together (update361)
+        const s = `LOCKED · ${lock.short}`;
+        let fs = 10; ctx.font = `bold ${fs}px Share Tech Mono, monospace`;
+        while (fs > 7 && (ctx.measureText?.(s)?.width ?? s.length * 6) > br.w - 26) { fs--; ctx.font = `bold ${fs}px Share Tech Mono, monospace`; }
+        const tw = ctx.measureText?.(s)?.width ?? s.length * 6, x0 = br.x + br.w / 2 - (tw + 14) / 2;
+        _destLock(ctx, x0 + 4, br.y + 11, '#d8b04a');
+        T(s, x0 + 14, br.y + 14, '#d8b04a', fs, 'left', true);
+      }
       else T(can ? `BUY · ${t.def.cost} CC` : `${t.def.cost} CC — short`, br.x + br.w / 2, br.y + 14, can ? '#1aff8c' : '#6a6a7a', 10, 'center', true);   // say what it is (update262)
       _zones.push({ ...t, act: 'yardView', arg: t.key });
     });
@@ -3301,8 +3344,10 @@ const BaseScreen = (() => {
     const lines = SUPPLY_LINES.map(([kind, label], i) => {
       const x = card.x + 12, y = card.y + 150 + i * 62, w = card.w - 24;
       return { kind, label, x, y, w, h: 58,
-               minus: { x: x + w - 118, y: y + 18, w: 18, h: 16 }, qty: { x: x + w - 98, y: y + 18, w: 26, h: 16 },
-               plus: { x: x + w - 70, y: y + 18, w: 18, h: 16 }, buy: { x: x + w - 118, y: y + 38, w: 112, h: 16 } };
+               /* one row of controls, inside the card's steel (update361, jj 17.12: „przyciski BUY krzywo albo wychodzą
+                  poza ramki"): − n + and BUY, all 26 px tall, 9 px clear of the card's right edge and its bottom */
+               minus: { x: x + w - 240, y: y + 23, w: 24, h: 26 }, qty: { x: x + w - 214, y: y + 23, w: 26, h: 26 },
+               plus: { x: x + w - 186, y: y + 23, w: 24, h: 26 }, buy: { x: x + w - 156, y: y + 23, w: 147, h: 26 } };
     });
     // her hold: the packed hold's grid at the shelf's pitch, standing on the same floor as the rack
     const hg = _hold ?? null, hc = hg?.cols ?? 5, hr = hg?.rows ?? 3;
@@ -3480,16 +3525,22 @@ const BaseScreen = (() => {
       const it = new CargoItem(SUPPLY_KEYS[L.kind]); it.qty = it.stackMax;
       if (it.h > 1 && it.w === 1) it.rot = 1;                             // lying on its side: one cell tall, the tile is low (update208)
       const iw = it.w * P - SHELF_GAP, ih = it.h * P - SHELF_GAP;
-      LootScreen.drawCargoItem(ctx, it, L.x + 4 + Math.round((116 - iw) / 2), L.y + 20, 1, false, false);
+      /* the thing at most 90 × 30 on the card's left, inside its steel, clear of − (update361) */
+      const sc = Math.min(1, 90 / iw, 30 / ih);
+      const ix = L.x + 8 + Math.round((90 - iw * sc) / 2), iy = L.y + 21 + Math.round((30 - ih * sc) / 2);
+      ctx.save(); ctx.scale(sc, sc);
+      LootScreen.drawCargoItem(ctx, it, ix / sc, iy / sc, 1, false, false);
+      ctx.restore();
       const price = Base.unitPrice(L.kind), n = buyQty(L.kind);
-      T(`${L.label} — ${price} CC`, L.x + 6, L.y + 12, it.def.col, 10, 'left', true);
+      T(`${L.label} — ${price} CC`, L.x + 10, L.y + 16, it.def.col, 10, 'left', true);
       const here = L.kind === 'fuel' ? `${stock.fuel * 10} L` : L.kind === 'air' ? `${stock.air ?? 0} L` : stock[L.kind];
-      T(`${here} here`, L.x + L.w - 6, L.y + 12, '#7a90a8', 9, 'right');
+      T(`${here} here`, L.x + L.w - 10, L.y + 16, '#7a90a8', 9, 'right');
       const room = used < cap, can = room && Base.cc() >= price * n;
-      _btn(ctx, L.minus.x, L.minus.y, L.minus.w, L.minus.h, '−', { act: n > 1 ? 'buyQty' : null, arg: [L.kind, -1], enabled: n > 1, col: '#4db8ff', font: '11px Share Tech Mono, monospace' });
-      T(`${n}`, L.qty.x + L.qty.w / 2, L.qty.y + 12, '#e8f4ff', 11, 'center', true);
-      _btn(ctx, L.plus.x, L.plus.y, L.plus.w, L.plus.h, '+', { act: n < BUY_MAX ? 'buyQty' : null, arg: [L.kind, 1], enabled: n < BUY_MAX, col: '#4db8ff', font: '11px Share Tech Mono, monospace' });
-      _btn(ctx, L.buy.x, L.buy.y, L.buy.w, L.buy.h, `BUY — ${price * n} CC`, { act: can ? 'buy' : null, arg: [L.kind, n], enabled: can, col: '#1aff8c', font: '9px Share Tech Mono, monospace' });
+      _btn(ctx, L.minus.x, L.minus.y, L.minus.w, L.minus.h, kit ? '' : '−', { act: n > 1 ? 'buyQty' : null, arg: [L.kind, -1], enabled: n > 1, col: '#4db8ff', font: '11px Share Tech Mono, monospace', icon: 'minus' });
+      if (kit) { ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(L.qty.x + 1, L.qty.y, L.qty.w - 2, L.qty.h); }
+      T(`${n}`, L.qty.x + L.qty.w / 2, L.qty.y + 17, '#e8f4ff', 12, 'center', true);
+      _btn(ctx, L.plus.x, L.plus.y, L.plus.w, L.plus.h, kit ? '' : '+', { act: n < BUY_MAX ? 'buyQty' : null, arg: [L.kind, 1], enabled: n < BUY_MAX, col: '#4db8ff', font: '11px Share Tech Mono, monospace', icon: 'plus' });
+      _btn(ctx, L.buy.x, L.buy.y, L.buy.w, L.buy.h, `BUY — ${price * n} CC`, { act: can ? 'buy' : null, arg: [L.kind, n], enabled: can, col: '#1aff8c', font: '11px Share Tech Mono, monospace', icon: 'cart' });
     });
   }
 
@@ -6622,7 +6673,8 @@ const BaseScreen = (() => {
     ctx.textAlign = 'left';
     /* IN THE PAINTED PLATE (update334, the v39 header): its window runs y 9–38 and x 20–300 — the name smaller and the
        line under it inside the plate, not on its bottom bar */
-    const HP = hd ? { x: 34, name: 18, ny: 25, line: [9, 8, 7], ly: 36, room: 262 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
+    /* update361 (jj 17.12: „teksty za blisko boków, za duże"): in the plate's window, off its bolts and its bottom bar */
+    const HP = hd ? { x: 42, name: 15, ny: 23, line: [8, 7], ly: 33, room: 246 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
     ctx.fillStyle = col; ctx.font = `${HP.name}px Orbitron, monospace`;
     ctx.fillText(bd?.name ?? _tab, HP.x, HP.ny);
     ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';
@@ -6637,6 +6689,11 @@ const BaseScreen = (() => {
     ctx.fillText('ESC the town', W - 150, 30);
     ctx.fillStyle = '#1aff8c'; ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 24, 32);
+    if (typeof UIKit !== 'undefined') {                       // the coin before the purse (update361)
+      const cw = ctx.measureText?.(`${Base.cc()} CC`)?.width ?? 60;
+      UIKit.icon(ctx, 'money', W - 24 - cw - 14, 25, 18, '#1aff8c');
+      ctx.textAlign = 'right';
+    }
     ctx.textAlign = 'left';
     const tb = _art('base_ui_tabs');                          // the painted building buttons (update332)
     navRects().forEach(L => {
@@ -6979,7 +7036,7 @@ const BaseScreen = (() => {
     const night = Base.nightLevel?.() ?? 0, sun = Base.sunPath?.() ?? null;
     /* the title band is the buttons', not the roofs' under it (update351): over it no place is hot */
     const overHead = Input.mouse.y < TOWN_HEAD_H;
-    const r = TownView.draw(ctx, { T: _blink, mx: overHead ? -999 : Input.mouse.x, my: overHead ? -999 : Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt),
+    const r = TownView.draw(ctx, { T: _blink, mx: overHead ? -999 : Input.mouse.x, my: overHead ? -999 : Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt), ship: b.ships[_shipIdx]?.key ?? null,
                                    crates: Base.crates?.() ?? [] });
     // the title over the sky
     ctx.fillStyle = 'rgba(4,6,12,.72)';
