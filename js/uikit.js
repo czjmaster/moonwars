@@ -200,7 +200,9 @@ const UIKit = (() => {
     const A = _img(ART.buttons.name);
     ctx.save();
     if (A) {
-      const B = ART.buttons, [sx, sy] = B.slots[st] ?? B.slots.normal;
+      /* the hover slot of the sheet has a white inner frame (jj 17.12: „hover — biała ramka, brzydko”): the normal plate,
+         lit in the room's colour below instead (update365) */
+      const B = ART.buttons, [sx, sy] = B.slots[st === 'hover' ? 'normal' : st] ?? B.slots.normal;
       const d = Math.min(B.draw, h / 3);
       const xs = [x, x + d, x + w - d, x + w], ys = [y, y + d, y + h - d, y + h];
       const us = [sx, sx + B.bx, sx + B.w - B.bx, sx + B.w], vs = [sy, sy + B.by, sy + B.h - B.by, sy + B.h];
@@ -215,11 +217,17 @@ const UIKit = (() => {
       ctx.strokeStyle = dis ? '#252c38' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
       if (!dis) { R(ctx, x + 2, y + 2, w - 4, 1, STEEL.hi); R(ctx, x + 3, y + h / 2 - 1, 2, 2, STEEL.rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, STEEL.rivet); }
     }
-    if (!dis && (st === 'hover' || o.on || o.main)) {                       // the edge in the room's colour
-      ctx.shadowColor = acc; ctx.shadowBlur = st === 'hover' || o.on ? 10 : 5;
-      ctx.strokeStyle = acc; ctx.lineWidth = st === 'hover' || o.on ? 2 : 1.5; ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
-      ctx.shadowBlur = 0;
-    } else if (!dis) { ctx.strokeStyle = rgba(acc, 0.45); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
+    /* THE EDGE, QUIETER (update365, jj 17.12: „HIRE A RECRUIT — za gruba zielona ramka”, „ramki na przyciskach i hover —
+       tragedia”): one thin line inside the steel in the room's colour — brighter for the main ones, a soft wash of the
+       colour over the glass under the pointer, a short glow only while it is on or pressed */
+    const ins = Math.max(3, Math.min(6, h / 6));
+    if (!dis && st === 'hover') { ctx.fillStyle = rgba(acc, 0.10); ctx.fillRect(x + ins, y + ins, w - 2 * ins, h - 2 * ins); }
+    if (!dis && (o.on || st === 'pressed')) { ctx.shadowColor = acc; ctx.shadowBlur = 6; }
+    if (!dis) {
+      ctx.strokeStyle = rgba(acc, st === 'hover' || o.on ? 0.9 : o.main ? 0.7 : 0.35); ctx.lineWidth = 1;
+      ctx.strokeRect(x + ins + 0.5, y + ins + 0.5, w - 2 * ins - 1, h - 2 * ins - 1);
+    }
+    ctx.shadowBlur = 0;
     const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? '#4a5568' : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
     const ty = o.sub ? y + h / 2 - 1 : y + h / 2 + size * 0.36;
     /* THE WORDS FIT THE BUTTON (update361, jj 17.12: „teksty za duże, wychodzą poza ramki"): a long label steps its
@@ -244,6 +252,16 @@ const UIKit = (() => {
     ctx.restore();
   }
 
+  /** EVEN PIPS (update365, jj 17.12: „HP w hangarze ma nierówne pipsy, tak samo O2 i He2 w loadout”): `n` segments in
+   *  `w` px with gaps of `gap` — every segment the same whole number of pixels (a narrower gap when they are many and
+   *  thin), what is left over split as a margin at both ends. Returns [gap, segment width, left margin]. */
+  function _even(w, n, gap) {
+    n = Math.max(1, n | 0); w = Math.floor(w);
+    let g = gap; if ((w - g * (n - 1)) / n < 3 && g > 1) g = 1;
+    if ((w - g * (n - 1)) / n < 1) g = 0;                     // too many for the room: no gaps at all
+    const sw = Math.max(1, Math.floor((w - g * (n - 1)) / n));
+    return [g, sw, Math.floor((w - (sw * n + g * (n - 1))) / 2)];
+  }
   /** A segmented bar in its holder; `icon` in the socket on its left. x, y, w, h: the holder (with the art) — the
    *  channel inside it is filled; `segments` 0 is one even fill. Returns the channel's rectangle. */
   function bar(ctx, x, y, w, h, pct, o = {}) {
@@ -253,11 +271,11 @@ const UIKit = (() => {
     let bx = x, bw = w;
     if (o.icon) { icon(ctx, o.icon, x + h / 2 + 1, y + h / 2, h + 4, o.iconCol ?? col); bx += h + 6; bw -= h + 6; }
     R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
-    const gap = 2, sw = (bw - 4 - gap * (seg - 1)) / seg, lit = p * seg;
+    const [gap, sw, off] = _even(bw - 4, seg, 2), lit = p * seg;
     for (let i = 0; i < seg; i++) {
-      const f = Math.max(0, Math.min(1, lit - i));
-      R(ctx, bx + 2 + i * (sw + gap), y + 2, sw, h - 4, rgba(col, 0.14));
-      if (f > 0) { R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, h - 4, col); R(ctx, bx + 2 + i * (sw + gap), y + 2, sw * f, 1, 'rgba(255,255,255,0.35)'); }
+      const f = Math.max(0, Math.min(1, lit - i)), sx = Math.round(bx) + 2 + off + i * (sw + gap);
+      R(ctx, sx, y + 2, sw, h - 4, rgba(col, 0.14));
+      if (f > 0) { R(ctx, sx, y + 2, Math.round(sw * f), h - 4, col); R(ctx, sx, y + 2, Math.round(sw * f), 1, 'rgba(255,255,255,0.35)'); }
     }
     return { x: bx, y, w: bw, h };
   }
@@ -283,11 +301,11 @@ const UIKit = (() => {
     const cx0 = x + left + 1, cy0 = y + B.chan[1] * s + 1, cw = w - left - right - 2, ch = (B.chan[3] - B.chan[1]) * s - 2;
     if (cw <= 2 || ch <= 1) return { x: cx0, y: cy0, w: cw, h: ch };
     if (seg > 0) {
-      const gap = Math.max(1, Math.round(ch / 6)), sw = (cw - gap * (seg - 1)) / seg, lit = p * seg;
+      const [gap, sw, off] = _even(cw, seg, Math.max(1, Math.round(ch / 6))), lit = p * seg;
       for (let i = 0; i < seg; i++) {
-        const f = Math.max(0, Math.min(1, lit - i)), sx = cx0 + i * (sw + gap);
+        const f = Math.max(0, Math.min(1, lit - i)), sx = Math.round(cx0) + off + i * (sw + gap);
         R(ctx, sx, cy0, sw, ch, f >= 1 ? col : (o.emptyCol ?? rgba(col, 0.12)));
-        if (f > 0) { R(ctx, sx, cy0, sw * f, ch, col); R(ctx, sx, cy0, sw * f, Math.max(1, ch / 5), 'rgba(255,255,255,0.32)'); }
+        if (f > 0) { R(ctx, sx, cy0, Math.round(sw * f), ch, col); R(ctx, sx, cy0, Math.round(sw * f), Math.max(1, ch / 5), 'rgba(255,255,255,0.32)'); }
       }
     } else if (p > 0) {
       R(ctx, cx0, cy0, Math.max(2, cw * p), ch, col); R(ctx, cx0, cy0, Math.max(2, cw * p), Math.max(1, ch / 5), 'rgba(255,255,255,0.32)');
@@ -497,5 +515,5 @@ const UIKit = (() => {
   }
 
   return { STEEL, FONT, ART, ICONS, ICONS_B, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, iconFor, modal, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
+           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

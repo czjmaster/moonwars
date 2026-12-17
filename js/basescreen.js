@@ -1506,11 +1506,12 @@ const BaseScreen = (() => {
       const x1 = Math.max(...posters.map(q => q.x + q.w)), y1 = Math.max(...posters.map(q => q.y + q.h));
       return { area, card, board: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, posters, v59: true,
                cells: [{ x: 22, y: 140, w: 96, h: 380 }, { x: 790, y: 140, w: 96, h: 380 }],
-               face: { x: card.x + 14, y: card.y + 36, w: 120, h: 120 },
-               how:  [{ x: card.x + 14, y: card.y + 262, w: 166, h: 120 }, { x: card.x + 190, y: card.y + 262, w: 166, h: 120 }],
-               hunt: { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 66 },
-               fly:  { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 40 },
-               drop: { x: card.x + 14, y: card.y + 494, w: card.w - 28, h: 22 } };
+               banner: { x: x0 + 40, y: y0 - 34, w: x1 - x0 - 80, h: 24 },
+               face: { x: card.x + 16, y: card.y + 40, w: 116, h: 116 },
+               how:  [{ x: card.x + 16, y: card.y + 290, w: 164, h: 136 }, { x: card.x + 190, y: card.y + 290, w: 164, h: 136 }],
+               hunt: { x: card.x + 16, y: card.y + 442, w: card.w - 32, h: 72 },
+               fly:  { x: card.x + 16, y: card.y + 442, w: card.w - 32, h: 44 },
+               drop: { x: card.x + 16, y: card.y + 492, w: card.w - 32, h: 22 } };
     }
     const PW = Renderer.POSTER?.W ?? 250, PH = Renderer.POSTER?.H ?? 172;
     const board = { x: area.x + 146, y: area.y + 40, w: area.w - 292, h: 418 };
@@ -1526,34 +1527,71 @@ const BaseScreen = (() => {
              drop: { x: card.x + 14, y: card.y + 494, w: card.w - 28, h: 22 } };
   }
 
-  /** A poster of the v59 board (update362, the mock-up): yellowed paper, a red pin, ★ WANTED ★, his face in a frame,
-   *  his name, the price ALIVE in green and BODY in tan (a warlord: the body only); hunted — a crosshair on his face. */
+  /** A poster of the v59 board (update362; update365 — jj: „wanted … musi być bardzo podobnie” to the mock-up): yellowed,
+   *  torn-edged paper with a red pin over its top, ★ WANTED ★ in big red, HIS FACE large on the paper itself (no frame),
+   *  his name, and two rounded badges: the price ALIVE in green, BODY in tan (a warlord: the body only). Hunted — a crosshair
+   *  on his face. Picked: a gold glow round the paper. */
   function _poster59(ctx, w, s, T, F, sel, hot) {
     const { x, y, w: W, h: H } = s;
+    const seed = (w.id ?? w.name ?? '').length * 7 + x;
+    const edge = (i) => Math.abs(Math.sin(seed + i * 12.9898) * 43758.5453) % 1;   // a ragged edge, the same each frame
+    const paper = () => {
+      ctx.beginPath(); ctx.moveTo(x + 2, y + 2);
+      for (let i = 1; i <= 10; i++) ctx.lineTo(x + 2 + (W - 4) * i / 10, y + 1 + edge(i) * 3);
+      for (let i = 1; i <= 10; i++) ctx.lineTo(x + W - 1 - edge(i + 20) * 3, y + 2 + (H - 4) * i / 10);
+      for (let i = 9; i >= 0; i--) ctx.lineTo(x + 2 + (W - 4) * i / 10, y + H - 1 - edge(i + 40) * 3);
+      for (let i = 9; i >= 1; i--) ctx.lineTo(x + 1 + edge(i + 60) * 3, y + 2 + (H - 4) * i / 10);
+      ctx.closePath();
+    };
     ctx.save();
-    if (sel || hot) { ctx.shadowColor = sel ? '#ffd700' : '#ffb050'; ctx.shadowBlur = sel ? 16 : 8; }
-    F(x + 3, y + 3, W - 6, H - 6, '#e6d2a4');
+    if (sel || hot) { ctx.shadowColor = sel ? '#ffc23a' : '#ffb050'; ctx.shadowBlur = sel ? 22 : 10; }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3; }
+    ctx.fillStyle = '#e3cc98'; paper(); ctx.fill();
     ctx.restore();
-    const g = ctx.createRadialGradient ? ctx.createRadialGradient(x + W / 2, y + H / 2, W * 0.2, x + W / 2, y + H / 2, W * 0.75) : null;
-    if (g) { g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(120,80,30,0.35)'); ctx.fillStyle = g; ctx.fillRect(x + 3, y + 3, W - 6, H - 6); }
-    ctx.strokeStyle = sel ? '#ffd700' : '#8a6a40'; ctx.lineWidth = sel ? 3 : 1; ctx.strokeRect(x + 3.5, y + 3.5, W - 7, H - 7);
-    ctx.fillStyle = '#c0302a'; ctx.beginPath(); ctx.arc(x + W / 2, y + 7, 5, 0, Math.PI * 2); ctx.fill();   // the pin
-    ctx.fillStyle = '#ff8a7a'; ctx.fillRect(x + W / 2 - 2, y + 4, 2, 2);
-    T('\u2605 WANTED \u2605', x + W / 2, y + 32, '#a8241c', 17, 'center', true, 'Orbitron');
-    const fs = Math.min(W - 60, H - 112), fx = x + W / 2 - fs / 2, fy = y + 40;
-    F(fx - 3, fy - 3, fs + 6, fs + 6, '#5a4028'); F(fx, fy, fs, fs, '#b8a47c');
+    ctx.save(); paper(); ctx.clip?.();
+    const g = ctx.createRadialGradient ? ctx.createRadialGradient(x + W / 2, y + H / 2, W * 0.25, x + W / 2, y + H / 2, W * 0.8) : null;
+    if (g) { g.addColorStop(0, 'rgba(255,240,200,0.15)'); g.addColorStop(1, 'rgba(110,64,20,0.55)'); ctx.fillStyle = g; ctx.fillRect(x, y, W, H); }
+    for (let i = 0; i < 6; i++) {                              // stains
+      ctx.fillStyle = 'rgba(120,80,30,0.10)'; ctx.beginPath();
+      ctx.arc(x + edge(i + 80) * W, y + edge(i + 90) * H, 6 + edge(i + 100) * 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    if (sel) {                                                  // picked: a gold rim
+      ctx.save(); ctx.strokeStyle = '#ffc23a'; ctx.lineWidth = 3; paper(); ctx.stroke(); ctx.restore();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + W / 2 + 2, y + 4, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c42a22'; ctx.beginPath(); ctx.arc(x + W / 2, y + 1, 6, 0, Math.PI * 2); ctx.fill();   // the pin
+    ctx.fillStyle = '#ff9a8a'; ctx.fillRect(x + W / 2 - 3, y - 2, 2, 2);
+    T('\u2605', x + W / 2 - 64, y + 36, '#8a2a1c', 14, 'center', true);
+    T('\u2605', x + W / 2 + 64, y + 36, '#8a2a1c', 14, 'center', true);
+    T('WANTED', x + W / 2, y + 38, '#a8241c', 22, 'center', true, 'Orbitron');
+    const fs = Math.min(W - 50, H - 110), fx = x + W / 2 - fs / 2, fy = y + 46;
     const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
     if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
     if (Save.isHunted?.(w.id) && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, fx + fs / 2, fy + fs / 2, fs / 2 - 6, 'rgba(200,40,30,0.9)');
-    ctx.font = 'bold 13px Share Tech Mono, monospace';
-    T(_clip(ctx, String(w.name).toUpperCase(), W - 20), x + W / 2, fy + fs + 18, '#2a1a10', 13, 'center', true);
-    const bw = Math.floor((W - 26) / 2), by = y + H - 30;
-    if (w.boss) {
-      F(x + 12, by, W - 24, 20, '#c8a860'); T(`${Math.round(w.bounty / 2)} CC BODY`, x + W / 2, by + 14, '#3a2810', 11, 'center', true);
-    } else {
-      F(x + 12, by, bw, 20, '#2e7a3a'); T(`${w.bounty} CC ALIVE`, x + 12 + bw / 2, by + 14, '#e8ffe8', 10, 'center', true);
-      F(x + 14 + bw, by, bw, 20, '#c8a860'); T(`${Math.round(w.bounty / 2)} BODY`, x + 14 + bw + bw / 2, by + 14, '#3a2810', 10, 'center', true);
+    ctx.font = 'bold 15px Share Tech Mono, monospace';
+    T(_clip(ctx, String(w.name).toUpperCase(), W - 20), x + W / 2, fy + fs + 18, '#2a1a10', 15, 'center', true);
+    const badge = (bx, bw, text, fill, rim, col) => {
+      ctx.fillStyle = rim; _rr(ctx, bx, by, bw, 24, 4); ctx.fill();
+      ctx.fillStyle = fill; _rr(ctx, bx + 2, by + 2, bw - 4, 20, 3); ctx.fill();
+      ctx.font = 'bold 11px Share Tech Mono, monospace';
+      T(_clip(ctx, text, bw - 6), bx + bw / 2, by + 16, col, 11, 'center', true);
+    };
+    const by = y + H - 36;
+    if (w.boss) badge(x + 14, W - 28, `${Math.round(w.bounty / 2)} CC BODY`, '#d9b874', '#7a5a2a', '#3a2810');
+    else {
+      const bw1 = Math.round((W - 28) * 0.57), bw2 = W - 28 - bw1 - 4;
+      badge(x + 14, bw1, `${w.bounty} CC ALIVE`, '#2f8a3c', '#14401c', '#eaffea');
+      badge(x + 18 + bw1, bw2, `${Math.round(w.bounty / 2)} BODY`, '#d9b874', '#7a5a2a', '#3a2810');
     }
+  }
+  /** A rounded rectangle's path. */
+  function _rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
   }
   /** The v59 board (update362): the posters on the painted cork, the prisoners pacing in the painted cells. */
   function _drawBoard59(ctx, R, list, held, T, F) {
@@ -1571,6 +1609,12 @@ const BaseScreen = (() => {
       });
     });
     const hs = Save.hunts?.() ?? [], max = Save.WANTED_MAX ?? 4;
+    if (R.banner) {                                           // update365: the yard's order over the board, as on the mock-up
+      const b = R.banner;
+      F(b.x, b.y, b.w, b.h, '#3a2412'); F(b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#5a3a1c');
+      ctx.strokeStyle = '#a8763a'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 3.5, b.y + 3.5, b.w - 7, b.h - 7);
+      T('★  BY ORDER OF THE YARD – BRING THEM IN  ★', b.x + b.w / 2, b.y + 17, '#f0d8a0', 14, 'center', true);
+    }
     R.posters.forEach(s => {
       const w = list[s.i];
       if (!w) {
@@ -1589,6 +1633,79 @@ const BaseScreen = (() => {
     const lw = (ctx.measureText?.(line)?.width ?? line.length * 6) + 20;
     ctx.fillStyle = 'rgba(4,6,10,0.8)'; ctx.fillRect(B.x + B.w / 2 - lw / 2, B.y + B.h + 6, lw, 16);
     T(line, B.x + B.w / 2, B.y + B.h + 18, '#e8c898', 10, 'center');
+  }
+  /** HIS FILE on the v59 wall (update365, the mock-up): his face on tan, the name big, the price ALIVE in green and BODY in
+   *  tan, both big; LAST SEEN by a clock; HOW TO BRING HIM IN: by a crosshair, two framed cards (the carbonite bay, the
+   *  body in the hold); and the big orange HUNT HIM with a crosshair. */
+  function _drawFile59(ctx, R, w, hunted, job, hs, T, F) {
+    const C = R.card, Fc = R.face, L = C.x + 148, U = typeof UIKit !== 'undefined' ? UIKit : null;
+    F(Fc.x - 2, Fc.y - 2, Fc.w + 4, Fc.h + 4, '#6a5030'); F(Fc.x, Fc.y, Fc.w, Fc.h, '#d2b888');
+    const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
+    if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, Fc.x + 2, Fc.y + 2, Fc.w - 4, Fc.h - 4); ctx.restore(); }
+    if (hunted && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, Fc.x + Fc.w / 2, Fc.y + Fc.h / 2, Fc.w / 2 - 8, 'rgba(255,124,32,0.9)');
+    ctx.font = 'bold 19px Share Tech Mono, monospace';
+    T(_clip(ctx, w.name, C.x + C.w - 14 - L), L, C.y + 58, '#f4ead0', 19, 'left', true);
+    T(`${(typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]?.label) || w.race}`, L, C.y + 78, '#a8b4c4', 12);
+    T(`Level ${w.level}${w.escapes ? ` · escaped ${w.escapes}×` : ''}`, L, C.y + 94, '#a8b4c4', 12);
+    if (w.boss) {
+      T(`${Math.round(w.bounty / 2)} CC BODY`, L, C.y + 126, '#f0c060', 18, 'left', true, 'Orbitron');
+      T('a warlord never strikes', L, C.y + 148, '#a8b4c4', 11);
+    } else {
+      T(`${w.bounty} CC ALIVE`, L, C.y + 126, '#3cff8c', 18, 'left', true, 'Orbitron');
+      T(`${Math.round(w.bounty / 2)} CC BODY`, L, C.y + 152, '#f0c060', 18, 'left', true, 'Orbitron');
+    }
+    const rule = (yy) => { ctx.fillStyle = 'rgba(140,170,210,0.25)'; ctx.fillRect(C.x + 16, yy, C.w - 32, 1); };
+    rule(C.y + 172);
+    U?.icon?.(ctx, 'clock', C.x + 34, C.y + 204, 26, '#a8b4c4');
+    T('LAST SEEN', C.x + 58, C.y + 192, '#a8b4c4', 11, 'left', true);
+    ctx.font = 'bold 15px Share Tech Mono, monospace';
+    T(_clip(ctx, w.boss ? `the carrier, end of the ${job}` : job, C.w - 74), C.x + 58, C.y + 212, '#4dc8ff', 15, 'left', true);
+    const reg = Save.REGIONS?.[w.region]?.label;
+    T(w.state === 'sighted' ? `${reg ?? '?'}${w.sector ? ', sector ' + w.sector : ''}` : 'No sightings yet.',
+      C.x + 58, C.y + 230, w.state === 'sighted' ? '#ffd700' : '#a8b4c4', 11);
+    rule(C.y + 246);
+    if (typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, C.x + 34, C.y + 270, 11, '#c8d4e4');
+    T('HOW TO BRING HIM IN:', C.x + 58, C.y + 275, '#d8e2f0', 13, 'left', true);
+    R.how.forEach(h => {
+      ctx.fillStyle = 'rgba(10,16,28,0.95)'; _rr(ctx, h.x, h.y, h.w, h.h, 5); ctx.fill();
+      ctx.strokeStyle = '#4a6484'; ctx.lineWidth = 1.5; _rr(ctx, h.x + 0.5, h.y + 0.5, h.w - 1, h.h - 1, 5); ctx.stroke();
+    });
+    const H0 = R.how[0], H1 = R.how[1];
+    const slab = typeof moduleArt === 'function' ? moduleArt('carbonite') : null;
+    if (slab) { ctx.save(); ctx.imageSmoothingEnabled = moduleArtBig(slab); if (w.boss) ctx.globalAlpha = 0.35; ctx.drawImage(slab, H0.x + 8, H0.y + 10, H0.w - 16, (H0.w - 16) / 2); ctx.restore(); }
+    T(w.boss ? 'NEVER' : 'ALIVE', H0.x + H0.w / 2, H0.y + 106, w.boss ? '#9a6a6a' : '#3cff8c', 16, 'center', true, 'Orbitron');
+    T(w.boss ? 'a warlord never strikes' : 'Carbonite bay', H0.x + H0.w / 2, H0.y + 125, '#c8d4e4', 11, 'center');
+    if (typeof LootScreen !== 'undefined' && typeof CargoItem !== 'undefined') {
+      const bag = new CargoItem('body_bag'), P = LootScreen.CELL + 4, bw = bag.w * P - 4, bh = bag.h * P - 4;
+      const k = Math.min(1.8, (H1.w - 20) / bw, 70 / bh);       // the bag big in its card
+      ctx.save(); ctx.translate(H1.x + H1.w / 2 - bw * k / 2, H1.y + 48 - bh * k / 2); ctx.scale(k, k);
+      LootScreen.drawCargoItem(ctx, bag, 0, 0, 1, false, false); ctx.restore();
+    }
+    const slots = CARGO_ITEMS?.body_bag ? CARGO_ITEMS.body_bag.w * CARGO_ITEMS.body_bag.h : 2;
+    T('BODY', H1.x + H1.w / 2, H1.y + 106, '#f0c060', 16, 'center', true, 'Orbitron');
+    T(`${slots} cargo slots`, H1.x + H1.w / 2, H1.y + 125, '#c8d4e4', 11, 'center');
+    if (hunted) {
+      _btn(ctx, R.fly.x, R.fly.y, R.fly.w, R.fly.h, `FLY THE ${job.toUpperCase()}  ▶`,
+           { act: 'flyHunt', arg: w.id, col: '#ff9a4d', font: '13px Orbitron, monospace' });
+      _btn(ctx, R.drop.x, R.drop.y, R.drop.w, R.drop.h, 'GIVE UP THE HUNT', { act: 'dropAsk', arg: w.id, col: '#7a90a8', font: '10px Share Tech Mono, monospace' });
+      return;
+    }
+    const full = hs.length >= (Save.HUNT_MAX ?? 2), b = R.hunt;
+    const hot = !full && Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+    ctx.save();
+    if (!full) { ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = hot ? 20 : 10; }
+    ctx.fillStyle = full ? '#3a3430' : '#5a2408'; _rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+    ctx.restore();
+    const gr = ctx.createLinearGradient ? ctx.createLinearGradient(0, b.y, 0, b.y + b.h) : null;
+    if (gr) { gr.addColorStop(0, full ? '#6a625a' : hot ? '#ffa040' : '#f08a2a'); gr.addColorStop(1, full ? '#4a443e' : hot ? '#d0581a' : '#b8480e'); }
+    ctx.fillStyle = gr ?? (full ? '#5a524a' : '#e0701c'); _rr(ctx, b.x + 4, b.y + 4, b.w - 8, b.h - 8, 6); ctx.fill();
+    ctx.strokeStyle = full ? '#8a8078' : '#ffd08a'; ctx.lineWidth = 1.5; _rr(ctx, b.x + 4.5, b.y + 4.5, b.w - 9, b.h - 9, 6); ctx.stroke();
+    if (typeof MapNode !== 'undefined' && !full) MapNode.drawCrosshair(ctx, b.x + 50, b.y + b.h / 2, 16, '#ffe8c0');
+    const cx = b.x + b.w / 2 + (full ? 0 : 22);
+    T(full ? `${Save.HUNT_MAX} HUNTS ALREADY` : 'HUNT HIM  \u25B6', cx, b.y + (full ? 36 : 40), full ? '#c8c0b8' : '#fff4e0', full ? 16 : 26, 'center', true, 'Orbitron');
+    ctx.font = '10px Share Tech Mono, monospace';
+    T(_clip(ctx, full ? 'give one of them up first' : `his contract: ${job}`, b.w - 110), cx, b.y + b.h - 13, full ? '#a8a098' : '#ffe8c8', 10, 'center');
+    if (!full) _zones.push({ x: b.x, y: b.y, w: b.w, h: b.h, act: 'huntAsk', arg: w.id });
   }
   function _drawWanted(ctx, px, py, pw, ph) {
     const R = wantedRects(), A = R.area, C = R.card, B = R.board;
@@ -1671,6 +1788,7 @@ const BaseScreen = (() => {
       return;
     }
     const hunted = !!Save.isHunted?.(w.id), job = (typeof MISSIONS !== 'undefined' && MISSIONS[w.mission]?.label) || 'any contract';
+    if (R.v59) { _drawFile59(ctx, R, w, hunted, job, hs, T, F); return; }
     if (!kit) T(hunted ? 'HIS FILE · YOU HUNT HIM' : 'HIS FILE', C.x + 16, C.y + 24, '#ff9a4d', 12, 'left', false, 'Orbitron');
     const Fc = R.face;
     F(Fc.x, Fc.y, Fc.w, Fc.h, '#9a8a70');
@@ -2910,7 +3028,7 @@ const BaseScreen = (() => {
     cradles:  [242, 457, 672].flatMap(y => [108, 411, 714, 1017].map(x => [x, y, 260, 150])),
     chairs:   [251, 468, 685, 902, 1119].map(x => [x, 268, 168, 202]),
     baskets:  [234, 462, 690, 918, 1146].map(x => [x, 612, 140, 96]),
-    posters:  [121, 465].flatMap(y => [205, 515, 825].map(x => [x, y, 296, 330])),
+    posters:  [176, 494].flatMap(y => [212, 514, 816].map(x => [x, y, 290, 300])),   // update365: lower and a little smaller — the banner over them
     /* v60 (update363) */
     rack:     [642, 205, 600, 600],                       // 10 × 10 cells of 60, the bottom level on the floor at y 805
     door:     [1262, 610, 143, 195],
@@ -3183,6 +3301,7 @@ const BaseScreen = (() => {
         ctx.setLineDash([6, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.setLineDash([]);
         if (p === ghosts[0]) {
           const o = upgradeOffer('barracks'), cx = x + w / 2;
+          if (o?.can) _zones.push({ x, y, w, h, act: 'upgradeAsk', arg: 'barracks' });   // + on the pod buys it (update365)
           K.icon(ctx, 'plus', cx, y + 70, 24, '#ffb020');
           T('+2 PODS', cx, y + 104, '#ffb020', 14, 'center', true);
           if (o) { K.icon(ctx, 'money', cx - 26, y + 120, 13, '#ffd27a'); T(`${o.cost} CC`, cx - 16, y + 124, '#ffd27a', 12); }
@@ -3198,7 +3317,7 @@ const BaseScreen = (() => {
       if (rec) {
         const aboard = _picked.has(rec.id);
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: !aboard }) : null;
-        const fs = 64, fx = x + w / 2 - fs / 2, fy = y + 28;
+        const fs = 64, fx = x + w / 2 - fs / 2, fy = y + 46;      // in the middle of the bunk (update365, jj: „obniż twarze”)
         P(fx - 2, fy - 2, fs + 4, fs + 4, 'rgba(6,10,18,0.75)');
         if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
         ctx.strokeStyle = aboard ? '#1aff8c88' : '#3a4a64'; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, fs + 3, fs + 3);
@@ -3398,6 +3517,7 @@ const BaseScreen = (() => {
       ctx.fillStyle = 'rgba(2,4,8,0.62)'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash([]);
       const cx = r.x + r.w / 2, o = upgradeOffer(off);
+      if (o?.can) _zones.push({ x: r.x, y: r.y, w: r.w, h: r.h, act: 'upgradeAsk', arg: off });   // + on the chair / basket buys it (update365)
       K.icon(ctx, 'plus', cx, r.y + r.h / 2 - 14, 18, '#ffb020');
       T(label, cx, r.y + r.h / 2 + 8, '#ffb020', 11, 'center', true);
       if (o) T(`${o.cost} CC`, cx, r.y + r.h / 2 + 22, '#ffd27a', 10, 'center');
@@ -3444,7 +3564,7 @@ const BaseScreen = (() => {
       const picked = _petId === p.id;
       try {                                                   // curled in its basket, twice its deck size
         const a = Animation.catAnim('idle', p.color ?? '#3a3a42'); a.update?.(t % 2);
-        ctx.save(); ctx.translate(x + w / 2, y + h * 0.7); ctx.scale(4.2, 4.2); a.draw(ctx, 0, 0, 40, 40); ctx.restore();   // bigger (update364, jj)
+        ctx.save(); ctx.translate(x + w / 2, y + h * 0.5); ctx.scale(3.2, 3.2); a.draw(ctx, 0, 0, 40, 40); ctx.restore();   // update365 (jj: „duży wygląda słabo, wyżej w koszyku”)
       } catch (e) { /* a picture only */ }
       F(x, y + h + 2, w, 26, 'rgba(6,8,12,0.82)');
       T(_clip(ctx, p.name ?? 'cat', w - 8), x + w / 2, y + h + 13, picked ? '#1aff8c' : '#e2ecf8', 10, 'center', true);

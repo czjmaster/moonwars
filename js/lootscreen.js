@@ -653,6 +653,11 @@ const LootScreen = (() => {
     if (_timed) _drawTimer(ctx);
 
     // ── grids ──
+    if (_kitOn()) [['wreck', '#ff9a6b'], ['hold', '#4db8ff']].forEach(([wh, acc]) => {   // update365: each on the kit's glass
+      if (wh === 'wreck' && !_wreck) return;
+      const r = _gridRect(wh);
+      if (r) UIKit.panel(ctx, r.x - 16, r.y - 48, r.w + 32, r.h + 64, { accent: acc, glass: 0.88 });
+    });
     if (_wreck) _drawGrid(ctx, 'wreck', _opts.leftLabel || 'DERELICT HOLD', '#ff9a6b');
     _drawGrid(ctx, 'hold', _opts.holdLabel || 'YOUR HOLD', '#4db8ff');
 
@@ -1361,8 +1366,23 @@ const LootScreen = (() => {
     }
   }
 
+  /* THE HOLD IN THE KIT (update365, jj 17.12: „pack the hold potrzebuje grafiki, żeby dobrze wyglądał, i ładnych buttonów z
+     ikonami”): each grid on a glass panel of the kit, the buttons the kit's plates, each with its icon. Off in the old
+     suites (the harness); its own tests switch it on. */
+  const KIT = { on: true };
+  const _kitOn = () => KIT.on && typeof UIKit !== 'undefined' && !!UIKit.button && !!UIKit.panel;
+  const BTN_ICON = { rotate: 'arrow', tidy: 'shelf', split: 'minus', takeAll: 'cargo', unpack: 'medkit', sell: 'sell',
+                     dump: 'trash', done: 'check', extra: 'pin' };
   function _btn(ctx, x, y, w, h, label, opts = {}) {
     const { col = '#4db8ff', act = null, arg = null, enabled = true } = opts;
+    if (_kitOn()) {
+      const hot = enabled && Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
+      UIKit.button(ctx, x, y, w, h, label, { accent: col, state: !enabled ? 'disabled' : hot ? 'hover' : 'normal',
+                                            icon: BTN_ICON[act] ?? null, main: act === 'done' || act === 'takeAll' });
+      if (hot) Audio.hoverCue?.(`l:${act}:${x},${y}`);
+      if (act && enabled) _zones.push({ x, y, w, h, act, arg });
+      return;
+    }
     ctx.save();
     const hot = enabled && Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
     ctx.fillStyle = hot ? 'rgba(26,140,255,0.16)' : 'rgba(13,17,32,0.9)';
@@ -1459,7 +1479,7 @@ const LootScreen = (() => {
     }
   }
 
-  return { openLoot, openHold, isOpen, update, draw,
+  return { openLoot, openHold, isOpen, update, draw, KIT,
            /** ONE cell size for every grid (update112). */
            CELL, GAP, VIEW_ROWS, VIEW_COLS,
            /** The same cells and crates, drawn anywhere (update113). */

@@ -829,19 +829,25 @@ const TownView = (() => {
      houses stand under it in STACKS, two high at most. The trolley runs along the beam to a stack, the magnet comes
      down on two cables, takes the top crate, lifts it clear of the others, carries it to another stack and lets it go.
      In the painting's 1920 units; `crane()` gives the state (the tests read it), `craneStep(dt)` moves it. */
+  /* update365 (jj 17.12: „dźwig — jego nogi miały się poruszać na torach; trochę mniejszy, uchwyt jak jest; kontenery
+     większe; animacja, jak najedziemy na supply”): the gantry three quarters of its size, and the WHOLE of it runs on the
+     apron's rails — its legs go with it, between `gantry`'s ends; the trolley on its beam takes the rest of the way. The
+     magnet as it was. The containers 90 × 46, one high on four spots (three of them, one spot free). It works while the
+     pointer is on SUPPLY and stands still otherwise. */
   const CRANE = {
-    x: 62, y: 804, w: 383, h: 198,                       // the gantry (update353: legs taller — the containers bigger)
-    trolley: { w: 62, h: 41, under: 40 },                 // the trolley, its pads' underside under the gantry's top
-    magnet: { w: 110, h: 22, rods: [49, 60], face: 16 },  // the magnet: its two rods, the face a crate sticks to
-    box: { w: 78, h: 44 }, ground: 1000,                  // a container on the apron (update353: 78×44, was 60×34); the apron under the stacks
-    stacks: [90, 191, 292],                               // the stacks' middles, from the gantry's left
-    rail: [62, 321],                                      // where the trolley's middle can go
+    x: 62, y: 853, w: 287, h: 149, k: 0.75,               // x: where the stacks are counted from; y, w, h: the gantry (its legs on the ground at 1002)
+    trolley: { w: 47, h: 31, under: 30 },                 // the trolley, its pads' underside under the gantry's top
+    magnet: { w: 110, h: 22, rods: [49, 60], face: 16 },  // the magnet: its two rods, the face a crate sticks to (as before)
+    box: { w: 90, h: 46 }, ground: 1000,                  // a container on the apron (update365: 90×46, was 78×44); the apron under the stacks
+    stacks: [48, 148, 248, 348],                          // the spots' middles, from x
+    gantry: [163, 337],                                   // where the gantry's middle can run on its rails (its legs within x 20–480)
+    high: 1,                                              // containers to a spot
     speed: { run: 70, hoist: 46 }, hold: 0.5, rest: 1.6,  // painting units a second; the pauses
   };
   const CRATE_HOUSES = ['terra', 'pegasus', 'phoenix', 'aquarius'];
   let _crane = null;
   function _craneInit() {
-    _crane = { stacks: [['terra', 'pegasus'], ['phoenix'], ['aquarius']], x: CRANE.stacks[1], y: 0, carry: null,
+    _crane = { stacks: [['terra'], ['phoenix'], [], ['aquarius']], x: CRANE.stacks[1], y: 0, carry: null,
                phase: 'rest', t: 0.8, from: 0, to: 0, seed: 7, moves: 0 };
     return _crane;
   }
@@ -865,7 +871,7 @@ const TownView = (() => {
           c.seed = (c.seed * 1103515245 + 12345) & 0x7fffffff;
           const full = c.stacks.map((st, i) => i).filter(i => c.stacks[i].length > 0);
           c.from = full[c.seed % full.length];
-          const room = c.stacks.map((st, i) => i).filter(i => i !== c.from && c.stacks[i].length < 2);
+          const room = c.stacks.map((st, i) => i).filter(i => i !== c.from && c.stacks[i].length < CRANE.high);
           c.to = room[(c.seed >> 8) % room.length];
           c.phase = 'toFrom';
         } else if (c.phase === 'grab') { c.carry = c.stacks[c.from].pop(); c.phase = 'liftFrom'; }
@@ -882,19 +888,22 @@ const TownView = (() => {
     }
     return c;
   }
-  let _craneT = null;
-  function _drawCrane(ctx, T) {
+  let _craneT = null, _gantryX = null;
+  /** Where the gantry's middle stands for the trolley over `mx` (painting units): as near as its rails let it. */
+  const gantryAt = (mx) => Math.max(CRANE.gantry[0], Math.min(CRANE.gantry[1], mx));
+  function _drawCrane(ctx, T, hot = null) {
     const g = _artImg('town55_crane'), tr = _artImg('town55_crane_trolley'), mg = _artImg('town55_crane_magnet');
     if (!g || !tr || !mg) return;
     const dt = _craneT == null ? 0 : Math.max(0, Math.min(0.25, T - _craneT)); _craneT = T;
-    const c = craneStep(dt), K = V55.K, C = CRANE, X = (v) => v * K;
+    const c = craneStep(hot === 'supply' ? dt : 0), K = V55.K, C = CRANE, X = (v) => v * K;
     const crate = (house, mx, y) => {
       const im = _artImg(`crate_${house}_sealed`);
       if (im) ctx.drawImage(im, X(mx - C.box.w / 2), X(y), X(C.box.w), X(C.box.h));
     };
-    ctx.drawImage(g, X(C.x), X(C.y), X(C.w), X(C.h));
+    const mx = C.x + c.x, my = _craneTopY() + c.y, gx = gantryAt(mx) - C.w / 2;
     c.stacks.forEach((st, i) => st.forEach((house, lv) => crate(house, C.x + C.stacks[i], C.ground - C.box.h * (lv + 1))));
-    const mx = C.x + c.x, my = _craneTopY() + c.y;
+    ctx.drawImage(g, X(gx), X(C.y), X(C.w), X(C.h));            // the gantry where its rails have taken it
+    _gantryX = gx;
     ctx.strokeStyle = '#1c222c'; ctx.lineWidth = Math.max(1, X(1.6));
     ctx.beginPath();
     C.magnet.rods.forEach(r => { const rx = X(mx - C.magnet.w / 2 + r); ctx.moveTo(rx, X(C.y + C.trolley.under - 2)); ctx.lineTo(rx, X(my + 2)); });
@@ -911,7 +920,9 @@ const TownView = (() => {
   /* THE CRATES EARNED, ON THE APRON (update352): a row along the front of the apron, from the crane's right towards the
      wanted board — each in the colours of the house it was taken from, the act's bigger, all of them glowing until
      opened. Click one: BaseScreen opens it. Painting units; `_crateRects` gives where each stands. */
-  const YARD = { x: 470, step: 98, ground: 1042, box: { w: 78, h: 44 }, big: { w: 104, h: 58 }, max: 9 };   // update353: containers, bigger
+  /* update365 (jj: „skrzynie, które zdobywamy, większe i odróżnione od tych z animacji”): 120 × 68 and 150 × 84, a bobbing
+     arrow over each and a beacon on its lid — the crane's are plain cargo */
+  const YARD = { x: 500, step: 160, ground: 1048, box: { w: 120, h: 68 }, big: { w: 150, h: 84 }, max: 6 };
   function _crateRects(list) {
     return (list ?? []).slice(0, YARD.max).map((c, i) => {
       const B = c.tier === 'act' ? YARD.big : YARD.box;
@@ -932,13 +943,22 @@ const TownView = (() => {
         ctx.fillStyle = g; ctx.fillRect(sx - sw * 0.4, sy - sh * 0.8, sw * 1.8, sh * 2.4); }
       ctx.restore();
       if (im) ctx.drawImage(im, sx, sy, sw, sh);
+      {                                                     // its beacon, and an arrow bobbing over it: yours to open
+        const col = gold ? '#ffd27a' : '#7fe0ff', b = Math.sin(T * 4 + r.x * 0.03) * 3, ax = sx + sw / 2, ay = sy - 12 + b;
+        ctx.save();
+        ctx.fillStyle = `rgba(${gold ? '255,210,122' : '127,224,255'},${(0.5 + 0.5 * pulse).toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(ax, sy + 3, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col; ctx.strokeStyle = 'rgba(4,8,16,0.9)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ax - 8, ay - 8); ctx.lineTo(ax + 8, ay - 8); ctx.lineTo(ax, ay + 2); ctx.closePath(); ctx.stroke(); ctx.fill();
+        ctx.restore();
+      }
       if (hot) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3; if (im) ctx.drawImage(im, sx, sy, sw, sh); ctx.restore();
         const t = `${gold ? 'ACT CRATE' : 'CHAPTER CRATE'} · CLICK TO OPEN`;
         ctx.font = 'bold 10px Share Tech Mono, monospace'; const w = (ctx.measureText?.(t)?.width ?? t.length * 6) + 12;
         const lx = Math.max(4, Math.min(1276 - w, sx + sw / 2 - w / 2));
-        ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(lx, sy - 24, w, 17);
-        ctx.fillStyle = gold ? '#ffd27a' : '#7fe0ff'; ctx.textAlign = 'center'; ctx.fillText(t, lx + w / 2, sy - 12); ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(lx, sy - 40, w, 17);
+        ctx.fillStyle = gold ? '#ffd27a' : '#7fe0ff'; ctx.textAlign = 'center'; ctx.fillText(t, lx + w / 2, sy - 28); ctx.textAlign = 'left';
       }
       out.push({ x: sx, y: sy, w: sw, h: sh, id: r.c.id, hot });
     });
@@ -995,7 +1015,7 @@ const TownView = (() => {
     const K = V55.K;
     V55.layers.forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
     _drawBays(ctx, T, ship);                                 // update361: our ship in the hangar, the air shields
-    _drawCrane(ctx, T);                                      // update351: over SUPPLY's apron, in front of the town
+    _drawCrane(ctx, T, hot);                                 // update351: over SUPPLY's apron; update365: it works while SUPPLY is hot
     nightWash(ctx, n * PAINT_NIGHT);
     if (hot) {
       ctx.globalCompositeOperation = 'lighter';
@@ -1489,7 +1509,7 @@ const TownView = (() => {
     /** Where the stair crosses a terrace, in screen pixels: no marker there. */
     stairSpan: (row) => paintedHill() ? paintedRow(row).stair : [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
     V55, HILL55, paintedTown, paintedHill, spriteRect, labelAt, paintedRow,
-    CRANE, crane: () => _crane ?? _craneInit(), craneStep, craneReset: _craneInit,      // update351: the crane over SUPPLY's apron
+    CRANE, crane: () => _crane ?? _craneInit(), craneStep, craneReset: _craneInit, gantryAt,   // update365: where the gantry stands      // update351: the crane over SUPPLY's apron
     YARD, crateRects: _crateRects,                                                     // update352: the crates earned      // update336; update349: the v55 town, jj's hill
     BARRACK_WINDOWS,
     /** Inside a building (update152). */

@@ -55602,10 +55602,10 @@ section('538. update351 (jj 16.12 15:33): the LOADOUT chirp that looped; the tow
     }
     ok(low !== -1 && count() === n0, 'no crate lost or made on the way');
     ok(c0.moves >= 5, `it keeps moving them (${c0.moves} moves in 150 s)`);
-    ok(worst <= 2, 'two high at most');
+    ok(worst <= C.high && C.high === 1, 'one high (update365: bigger containers, on four spots)');
     ok(low >= 0, `a crate in the air clears the stacks it passes over (${low})`);
     ok(c0.stacks.flat().every(h => TownView && ['terra', 'pegasus', 'phoenix', 'aquarius'].includes(h)) && c0.stacks.flat().every(h => man.sprites.includes(`crate_${h}_sealed`)), 'the crates are the loot crates the game already has');
-    ok(/_drawCrane\(ctx, T\);/.test(R('js/townview.js')), 'drawn with the painted town, under its night');
+    ok(/_drawCrane\(ctx, T, hot\);/.test(R('js/townview.js')), 'drawn with the painted town, under its night');
   }
 
   /* ── 6. HER CHARGES ── */
@@ -55753,7 +55753,7 @@ section('540. update353 (jj 16.12 17:21: „dodaję nagrobki"; „kontenery troc
   /* ── 2. CONTAINERS ── */
   ok(EVA.CRATE_W >= 90 && EVA.CRATE_W <= 110 && Math.abs(EVA.CRATE_W / EVA.CRATE_H - 150 / 86) < 0.1, `adrift, about a module long, a container's shape (${EVA.CRATE_W}×${EVA.CRATE_H})`);
   ok(/minGap: 110,/.test(R('js/game.js')), 'and spread a container\'s length apart');
-  ok(TownView.CRANE.box.w === 78 && TownView.YARD.box.w === 78 && TownView.CRANE.h === 198, 'in the town too — the crane\'s legs taller for them');
+  ok(TownView.CRANE.box.w === 90 && TownView.YARD.box.w === 120 && TownView.CRANE.h === 149, 'in the town too — the crane smaller, its containers bigger, the crates earned bigger still (update365)');
   /* ── 3. THE YARD IN ITS ORDER ── */
   {
     const order = (corp) => { quiet(() => Base.setCorp(corp)); return BaseScreen._yardOrder(Base.catalog().filter(d => d.key in sb.HOUSE_YARDS[corp].line)).map(d => sb.HOUSE_YARDS[corp].line[d.key]); };
@@ -56483,7 +56483,7 @@ section('549. update362 (jj 17.12 17:33 — Moon_Wars_v59: „załadowane i mamy
     const tx = captureText(ctx, () => BaseScreen.draw(ctx));
     const n = Save.wanted().length;
     ok(BaseScreen._zonesFor('poster').length === n && tx.filter(o => /WANTED/.test(o.t)).length >= n, `each poster: ★ WANTED ★, clickable (${n})`);
-    ok(tx.some(o => /CC ALIVE$/.test(o.t)) && tx.some(o => /BODY$/.test(o.t)), 'the price alive and for the body on it');
+    ok(tx.filter(o => /CC ALIVE$/.test(o.t)).length >= n && tx.filter(o => /BODY$/.test(o.t)).length >= n, 'the price alive and for the body on it — on every poster');
   });
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.362), 'version 0.362');
 })();
@@ -56572,7 +56572,7 @@ section('551. update364 (jj 17.12 19:59 — „2 go”): six posters on the pain
     BaseScreen.draw(ctx);
     ok(Save.wanted().length === 6 && BaseScreen._zonesFor('poster').length === 6, 'a full board: six posters, each clickable');
   });
-  ok(/ctx\.scale\(4\.2, 4\.2\); a\.draw\(ctx, 0, 0, 40, 40\)/.test(R('js/basescreen.js')), 'the cat curled in its basket at 4.2 × its deck size');
+  ok(/ctx\.scale\(3\.2, 3\.2\); a\.draw\(ctx, 0, 0, 40, 40\)/.test(R('js/basescreen.js')), 'the cat curled in its basket at 3.2 × its deck size (update365: smaller, higher)');
   /* no hull: the painted cradle, not the dock */
   const ships = Base.get().ships.splice(0);
   on(() => {
@@ -56590,6 +56590,79 @@ section('551. update364 (jj 17.12 19:59 — „2 go”): six posters on the pain
     ok(docked === 1, 'her in it: the dock as before, with its landing');
   });
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.364), 'version 0.364');
+})();
+
+section('552. update365 (jj 17.12 20:47 — „hul w hangarze bar hp ma nierówne paipy … hover … biała ramka … kot … wanted musi być bardzo podobnie … dźwig … kontenery większe”): even pips, quiet buttons, the faces in the pods, the + that buys, the cat smaller, WANTED like the mock-up, the crane on its rails, the crates earned bigger');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { BaseScreen, Base, Save, UIKit, TownView } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); BaseScreen.open(); });
+  /* even pips: every segment the same whole width, the row centred */
+  {
+    let bad = 0;
+    [[300, 10, 2], [287, 22, 2], [141, 16, 3], [97, 7, 2], [40, 30, 2]].forEach(([w, n, g]) => {
+      const [gap, sw, off] = UIKit._even(w, n, g);
+      if (!Number.isInteger(sw) || !Number.isInteger(off) || off < 0 || sw * n + gap * (n - 1) + off > w || (w - (sw * n + gap * (n - 1))) >= n + gap + 2) bad++;
+    });
+    ok(bad === 0, 'a bar\'s pips: whole pixels, all one width, no ragged last one');
+    ok((R('js/uikit.js').match(/\+ off \+ i \* \(sw \+ gap\)/g) ?? []).length >= 2, 'both bars lay them out that way');
+  }
+  /* the buttons: no white frame on hover, one thin line */
+  ok(/B\.slots\[st === 'hover' \? 'normal' : st\]/.test(R('js/uikit.js')), 'hover: the normal plate, not the sheet\'s white-framed one');
+  const V = BaseScreen.V59, KIT = BaseScreen.KIT;
+  const on = (fn) => { KIT.on = true; Object.keys(V).forEach(k => V[k] = true); try { return quiet(fn); } finally { KIT.on = false; Object.keys(V).forEach(k => V[k] = false); } };
+  /* the barracks: the + on a ghost pod buys the bunks */
+  Base.earn(3000);
+  on(() => {
+    BaseScreen._set({ town: false, tab: 'CREW', screen: null });
+    BaseScreen.draw(ctx);
+    ok(BaseScreen._zonesFor('upgradeAsk').some(z => z.arg === 'barracks' && z.y > 200 && z.y + z.h < 590), 'the + on the first ghost pod asks to buy the bunks');
+    BaseScreen._set({ town: false, tab: 'MESS', screen: null });
+    BaseScreen.draw(ctx);
+    const a = BaseScreen._zonesFor('upgradeAsk').filter(z => z.y + z.h < 590).map(z => z.arg);   // in the room, not the sergeant's bar
+    ok(a.includes('mess') && a.includes('pets'), `the + on the ghost desk and the ghost basket buy them (${a})`);
+  });
+  ok(/const fs = 64, fx = x \+ w \/ 2 - fs \/ 2, fy = y \+ 46;/.test(R('js/basescreen.js')), 'a face lower in its pod, in the middle of the bunk');
+  /* WANTED: the mock-up */
+  quiet(() => { while (Save.addWanted(2)); });
+  on(() => {
+    const Rw = BaseScreen.wantedRects();
+    ok(Rw.banner && Rw.banner.y + Rw.banner.h <= Rw.board.y && Rw.posters.every(q => q.w >= 190), 'the yard\'s order over the board, the posters under it');
+    BaseScreen._set({ town: false, tab: 'WANTED', screen: null });
+    const tx = captureText(ctx, () => BaseScreen.draw(ctx)), w = Save.wanted()[BaseScreen.posterSel()];
+    ok(tx.some(o => /BY ORDER OF THE YARD/.test(o.t)), 'BY ORDER OF THE YARD — BRING THEM IN');
+    ok(tx.some(o => o.t === `${w.bounty} CC ALIVE`) && tx.some(o => o.t === `${Math.round(w.bounty / 2)} CC BODY`), 'his file: the price alive and for the body, both big');
+    ok(tx.some(o => o.t === 'LAST SEEN') && tx.some(o => o.t === 'HOW TO BRING HIM IN:') && tx.some(o => o.t === 'ALIVE') && tx.some(o => o.t === 'BODY'), 'LAST SEEN, HOW TO BRING HIM IN: the two cards');
+    ok(tx.some(o => /^HUNT HIM/.test(o.t)) && BaseScreen._zonesFor('huntAsk').length === 1, 'the big HUNT HIM, and it asks');
+  });
+  /* the town: the crane on its rails, working while SUPPLY is under the pointer */
+  {
+    const C = TownView.CRANE, src = R('js/townview.js');
+    ok(C.w < 383 && C.box.w === 90 && C.high === 1 && C.stacks.length === 4, 'the crane smaller, its containers bigger, one high on four spots');
+    const ga = TownView.gantryAt;
+    ok(C.stacks.every(s => { const mx = C.x + s, g = ga(mx); return mx - 24 >= g - C.w / 2 && mx + 24 <= g + C.w / 2; }), 'over every spot the trolley is on the beam — the gantry runs there on its rails');
+    ok(C.stacks.some(s => ga(C.x + s) !== ga(C.x + C.stacks[0])), 'and it does move');
+    ok(/craneStep\(hot === 'supply' \? dt : 0\)/.test(src), 'it works while the pointer is on SUPPLY');
+    ok(TownView.YARD.box.w > C.box.w && TownView.YARD.big.w > TownView.YARD.box.w && /ctx\.lineTo\(ax, ay \+ 2\)/.test(src), 'the crates earned bigger than the cargo, an arrow over each');
+  }
+  /* PACK THE HOLD: the kit's glass and its buttons with icons */
+  {
+    const { LootScreen, CargoGrid, Input } = sb;
+    const g1 = new CargoGrid(10, 6), g2 = new CargoGrid(5, 3);
+    quiet(() => LootScreen.openLoot(g1, g2, { title: 'WAREHOUSE', leftLabel: 'BASE WAREHOUSE', holdLabel: 'SHIP HOLD', takeAllLabel: 'LOAD ALL', doneLabel: 'DONE', onSell: () => 0 }));
+    const calls = [], panels = [], ub = UIKit.button, up = UIKit.panel;
+    UIKit.button = function (c, x, y, w, h, label, o) { calls.push({ label, icon: o?.icon }); return ub.apply(this, arguments); };
+    UIKit.panel = function () { panels.push(1); return up.apply(this, arguments); };
+    LootScreen.KIT.on = true;
+    try { quiet(() => LootScreen.draw(ctx)); } finally { LootScreen.KIT.on = false; UIKit.button = ub; UIKit.panel = up; }
+    ok(calls.length >= 7 && calls.every(c => c.icon) && calls.some(c => c.label === 'DONE' && c.icon === 'check') && calls.some(c => c.label === 'THROW OVERBOARD' && c.icon === 'trash'),
+       `its buttons the kit's, each with an icon (${calls.map(c => c.label + ':' + c.icon).join(', ')})`);
+    ok(panels.length >= 2, 'both grids on the kit\'s glass');
+    LootScreen.close?.();
+  }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.365), 'version 0.365');
 })();
 
 section('27. Engine boots and runs a frame');
