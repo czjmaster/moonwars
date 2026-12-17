@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.359';
+const GAME_VERSION = '0.360';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -7582,16 +7582,54 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                        lines: said.length ? said : [{ m: 'Nothing came of it.', t: 'info' }],
                        art: ev.art ?? null, diff,
                        pic: typeof RewardView !== 'undefined' ? RewardView.pick(diff) : null,
-                       pics: typeof RewardView !== 'undefined' && RewardView.pickAll ? RewardView.pickAll(diff) : null };
+                       pics: typeof RewardView !== 'undefined' && RewardView.pickAll ? RewardView.pickAll(diff) : null,
+                       tiles: _resultTiles(diff) };
     }
   }
 
+  /* WHAT CAME AND WENT, AS TILES (update360, jj's GPT `v57_zdarzenie`: „gains/losses as icon rows"): one tile for each
+     thing the event changed — its icon from the kit, the amount with its sign, green for a gain, red for a loss. */
+  const RESULT_TILE = { cols: 4, h: 34, gap: 8, rowH: 42, max: 8 };
+  function _resultTiles(d) {
+    if (!d) return [];
+    const out = [], G = '#1aff8c', B = '#ff5566';
+    const sg = (n) => (n > 0 ? '+' : '\u2212') + Math.abs(n);
+    if (d.cc) out.push({ icon: 'money', text: `${sg(d.cc)} CC`, col: d.cc > 0 ? G : B });
+    if (d.fuel) out.push({ icon: 'he2', text: `${sg(_he2L(d.fuel))} L He2`, col: d.fuel > 0 ? G : B });
+    if (d.air) out.push({ icon: 'air', text: `${sg(d.air)} L AIR`, col: d.air > 0 ? G : B });
+    if (d.missiles) out.push({ icon: 'missile', text: `${sg(d.missiles)} MISSILE${Math.abs(d.missiles) === 1 ? '' : 'S'}`, col: d.missiles > 0 ? G : B });
+    (d.newCrew ?? []).forEach(c => out.push({ icon: 'crew', text: `+ ${String(c.name ?? 'CREW').toUpperCase()}`, col: G }));
+    (d.newPets ?? []).forEach(c => out.push({ icon: 'paw', text: `+ ${String(c.name ?? 'PET').toUpperCase()}`, col: G }));
+    (d.levelsUp ?? []).forEach(s => out.push({ icon: 'plus', text: `${String(s.label ?? s.type ?? 'MODULE').toUpperCase()} +1`, col: G }));
+    (d.burned ?? []).forEach(s => out.push({ icon: 'damage', text: `${String(s.label ?? s.type ?? 'MODULE').toUpperCase()} HIT`, col: B }));
+    if (d.hpLost) out.push({ icon: 'medkit', text: `\u2212${d.hpLost} HP`, col: B });
+    if (d.item) out.push({ icon: 'cargo', text: String((typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS[d.item]?.label) || d.item).toUpperCase(), col: '#ffd27a' });
+    return out.slice(0, RESULT_TILE.max);
+  }
   function _eventResultRects() {
     const W = Renderer.getWidth(), H = Renderer.getHeight();
-    const PW = 600, PH = 300, px = W / 2 - PW / 2, py = H / 2 - PH / 2;
+    const n = (typeof UIKit !== 'undefined' && UIKit.V57?.result) ? (_eventResult?.tiles?.length ?? 0) : 0;
+    const rows = Math.ceil(n / RESULT_TILE.cols);
+    const PW = 600, PH = 300 + rows * RESULT_TILE.rowH, px = W / 2 - PW / 2, py = H / 2 - PH / 2;
     return { panel: { x: px, y: py, w: PW, h: PH },
              art:   { x: px + 20, y: py + 56, w: 160, h: 160 },
+             tiles: rows ? { x: px + 22, y: py + 56 + 160 + 16, w: PW - 44, rows } : null,
              close: { x: px + PW / 2 - 80, y: py + PH - 50, w: 160, h: 32 } };
+  }
+  /** The tiles under the picture and the words: four to a row, each a sunk steel box. */
+  function _drawResultTiles(ctx, T, tiles) {
+    const K = UIKit, C = RESULT_TILE, tw = (T.w - (C.cols - 1) * C.gap) / C.cols;
+    tiles.forEach((t, i) => {
+      const x = Math.round(T.x + (i % C.cols) * (tw + C.gap)), y = T.y + Math.floor(i / C.cols) * C.rowH;
+      ctx.fillStyle = 'rgba(8,12,22,0.96)'; ctx.fillRect(x, y, tw, C.h);
+      ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, tw - 1.5, C.h - 1.5);
+      ctx.fillStyle = t.col; ctx.fillRect(x + 2, y + 2, 3, C.h - 4);
+      K.icon(ctx, t.icon, x + 22, y + C.h / 2, 20, t.col);
+      ctx.font = 'bold 13px Share Tech Mono, monospace';
+      let s = t.text;
+      while (s.length > 2 && ctx.measureText(s).width > tw - 44) s = s.slice(0, -1);
+      K.text(ctx, s, x + 38, y + C.h / 2 + 5, { size: 13, col: t.col, bold: true });
+    });
   }
 
   /** True while the window is up — it takes the map's input. */
@@ -7651,6 +7689,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       shown.forEach((l, k) => { ctx.fillStyle = col; ctx.fillText(l, tx + 10, y + k * 16); });
       y += shown.length * 16 + 8;
     }
+    if (R.tiles && _eventResult.tiles?.length) _drawResultTiles(ctx, R.tiles, _eventResult.tiles);   // update360
     const c = R.close;
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
     K.button(ctx, c.x - 20, c.y - 4, c.w + 40, c.h + 8, 'CONTINUE [ENTER]', { accent: '#ffb020', state: hot ? 'hover' : 'normal', main: true, size: 13 });

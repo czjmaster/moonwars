@@ -56004,7 +56004,7 @@ section('544. update357 (jj 16.12 21:56, Moon_Wars_v57.zip: „masz img od gpt �
   const { UIKit, EventView, Renderer, Ship, Game, BaseScreen, Base, Input } = sb, ctx = initRenderer(sb);
   quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); });
   const V = UIKit.V57;
-  ok(/const V57 = \{ event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true \};/.test(R('js/uikit.js')), 'every v57 window on in the game');
+  ok(/const V57 = \{ event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true(, \w+: true)* \};/.test(R('js/uikit.js')), 'every v57 window on in the game');
   ok(Object.values(V).every(v => v === false), '…and off for the suites written before them');
   ok(['modal', 'keyBox', 'choiceRow', 'portraitFrame', 'namePlate', 'pips', 'bubble', 'field'].every(k => typeof UIKit[k] === 'function'), 'the kit has its new pieces');
   /* spies on the kit */
@@ -56218,6 +56218,86 @@ section('546. update359 (jj 16.12 21:56, v57: `v57_raport`, `v57_odprawa`, `v57_
     ok(r.close && r.close.w === 80, 'CLOSE where it was');
   } finally { V.chronicle = false; }
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.359), 'version 0.359');
+})();
+
+section('547. update360 (jj 17.12 13:31: „tak rób jak masz co" — the rest of v57 that needs no new art): the event\'s result as icon tiles, the building card with its picture, Marcus\'s card in the kit');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { UIKit, TownView, Game, ModuleTips, Save, Story, Base } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  const V = UIKit.V57, T = Game.__test;
+  ok(/tips: true \};/.test(R('js/uikit.js')) && V.tips === false, 'Marcus\'s card: on in the game, off for the old suites');
+  const calls = [];
+  const spyKit = (fn) => {
+    calls.length = 0;
+    const keep = {};
+    ['bubble', 'portraitFrame', 'namePlate', 'icon', 'card', 'modal', 'button', 'text'].forEach(k => {
+      keep[k] = UIKit[k]; UIKit[k] = function (...a) { calls.push({ k, a }); return keep[k].apply(this, a); };
+    });
+    const texts = [], ft = ctx.fillText; ctx.fillText = function (t, x, y) { texts.push({ t: String(t), x, y }); return ft.apply(this, arguments); };
+    try { fn(); } finally { Object.assign(UIKit, keep); ctx.fillText = ft; }
+    return texts;
+  };
+  /* ── 1. THE RESULT'S TILES ── */
+  const tiles = T._resultTiles({ cc: 75, fuel: -1, air: 0, missiles: 3, newCrew: [{ name: 'Ada Voss' }], newPets: [], levelsUp: [], burned: [{ label: 'Oxygen', type: 'oxygen' }], hpLost: 12, karma: 0, item: null });
+  ok(tiles.length === 6, `one tile for each thing that changed, none for what did not (${tiles.length})`);
+  ok(tiles[0].icon === 'money' && tiles[0].text === '+75 CC' && tiles[0].col === '#1aff8c', '+75 CC, green, the coin');
+  ok(tiles[1].icon === 'he2' && /^\u2212\d+ L He2$/.test(tiles[1].text) && tiles[1].col === '#ff5566', 'the He2 lost in litres, red');
+  ok(tiles[2].text === '+3 MISSILES' && tiles[2].icon === 'missile', '+3 MISSILES');
+  ok(tiles.some(t => t.icon === 'crew' && /ADA VOSS/.test(t.text)) && tiles.some(t => t.text === 'OXYGEN HIT') && tiles.some(t => t.text === '\u221212 HP'), 'the man who came, the module hit, the HP lost');
+  { const lost = T._resultTiles({ cc: -40 })[0]; ok(lost && lost.text === '\u221240 CC' && lost.col === '#ff5566', 'money paid: \u221240 CC, red'); }
+  ok(T._resultTiles(null).length === 0 && T._resultTiles({ cc: 0, fuel: 0, missiles: 0 }).length === 0, 'nothing: no tiles');
+  ok(T._resultTiles({ cc: 1, fuel: 1, air: 1, missiles: 1, newCrew: [1, 2, 3, 4, 5, 6].map(i => ({ name: 'N' + i })) }).length === 8, 'eight at most — two rows');
+  T.eventResult = { title: 'Supply Cache', choice: 'Retrieve', lines: [{ m: '+75 CC', t: 'good' }], tiles: tiles.slice(0, 5) };
+  const R0 = T._eventResultRects();
+  ok(R0.tiles === null && R0.panel.h === 300, 'off: the old window, no room for tiles');
+  V.result = true;
+  try {
+    const R1 = T._eventResultRects();
+    ok(R1.tiles && R1.tiles.rows === 2 && R1.panel.h === 300 + 2 * 42, 'on: the window grows a row for every four');
+    ok(R1.tiles.y >= R1.art.y + R1.art.h && R1.close.y >= R1.tiles.y + 2 * 42 - 8, 'the tiles under the picture, CONTINUE under them');
+    const tx = spyKit(() => T._drawEventResult(ctx));
+    ok(calls.filter(c => c.k === 'icon').length === 5 && calls.some(c => c.k === 'icon' && c.a[1] === 'money'), 'each tile its kit icon');
+    ok(tx.some(o => o.t === '+75 CC') && tx.some(o => o.t === '+3 MISSILES'), 'and its amount');
+    const b = calls.find(c => c.k === 'button');
+    ok(b && b.a[2] <= R1.close.y && b.a[2] + b.a[4] >= R1.close.y + R1.close.h, 'CONTINUE over the click, wherever it moved');
+    T.eventResult = { title: 'x', choice: '', lines: [{ m: 'Nothing came of it.', t: 'info' }], tiles: [] };
+    ok(T._eventResultRects().panel.h === 300, 'no tiles: the window as before');
+  } finally { V.result = false; T.eventResult = null; }
+  ok(/tiles: _resultTiles\(diff\)/.test(R('js/game.js')), 'the result keeps its tiles when it is made');
+  /* ── 2. THE BUILDING CARD ── */
+  V.town = true;
+  try {
+    const hb = TownView.bodyRect(TownView.BUILDINGS.find(b => b.key === 'hangar'));
+    const tx = spyKit(() => TownView.draw(ctx, { T: 1, mx: hb.x + hb.w / 2, my: hb.y + hb.h / 2, info: { hangar: { status: '1/2 berths · Bastet', quote: 'Marcus: \u201CA fire.\u201D' } } }));
+    const tk = TownView.tipKit();
+    ok(tk && tk.card && calls.some(c => c.k === 'bubble'), 'the building card in the kit\'s bubble');
+    ok(calls.some(c => c.k === 'namePlate' && /1 · HANGAR/.test(c.a[4])), 'its number and name on a plate');
+    ok(calls.some(c => c.k === 'card' && c.a[3] === 148 && c.a[4] === 100), 'a framed box for its picture, wider than tall — the buildings are');
+    ok(tk.pic === false && calls.some(c => c.k === 'icon' && c.a[1] === 'cockpit' && c.a[4] === 40), 'no picture loaded: its icon, big, in the box');
+    ok(calls.some(c => c.k === 'icon' && c.a[1] === 'cockpit' && c.a[4] === 16) && tx.some(o => o.t === '1/2 berths · Bastet'), 'its numbers after its icon');
+    ok(tx.some(o => /A fire/.test(o.t)) && !tx.some(o => /\u201C\u201C|\u201D\u201D/.test(o.t)), 'the keeper\'s word, quoted once');
+    ok(tk.x >= 0 && tk.x + tk.w <= 1280 && tk.y >= 0, 'inside the screen');
+    ok(/_layersOf\(key\)\.filter\(L => _artImg\('town55_' \+ L\.art\)\)/.test(R('js/townview.js')), 'with the art: the building\'s own town55 sprites');
+  } finally { V.town = false; }
+  /* ── 3. MARCUS'S CARD ── */
+  quiet(() => { Save.reset(); Save.load(); Story.beginFresh(); ModuleTips._reset(); });
+  const ship = new sb.Ship('frigate', true, 0, 0);
+  ModuleTips.beginFight();
+  quiet(() => { ModuleTips.update(0.5, ship); ModuleTips.update(1.2, ship); });
+  const old = spyKit(() => ModuleTips.draw(ctx));
+  ok(ModuleTips.current() && !calls.some(c => c.k === 'bubble'), 'off: the old flat card');
+  V.tips = true;
+  try {
+    let r = null;
+    const tx = spyKit(() => { r = ModuleTips.draw(ctx); });
+    ok(r && calls.some(c => c.k === 'bubble' && c.a[5]?.tail === 'none') && calls.some(c => c.k === 'portraitFrame'), 'on: the kit\'s steel bubble, his face in its frame');
+    ok(JSON.stringify(tx.map(o => [o.t, o.x, o.y])) === JSON.stringify(old.map(o => [o.t, o.x, o.y])), 'every word where it was');
+  } finally { V.tips = false; }
+  ok((R('js/moduletips.js').match(/\n    _frame\(ctx, x, y, w, h, /g) ?? []).length === 3, 'the lesson, the module and a crew\'s first: one frame');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.360), 'version 0.360');
 })();
 
 section('27. Engine boots and runs a frame');

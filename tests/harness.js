@@ -319,7 +319,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_podRect', '_drawEvac', '_updateOptions', '_drawOptions', '_optValue', '_optMuted', '_paletteMode', '_applyPalette', '_optBackRect', '_optMuteRect',
      '_purgeIntruders', '_setAllDoors', '_hasCommander', '_needCommander', '_orderRefused', '_payOrder', '_chairEmpty',
      '_openPromo', '_drawPromo', '_updatePromo', '_promoRects', '_checkPromo',
-     '_drawEvent', '_drawEventResult', '_eventResultRects', '_drawJumpPrompt', '_jumpPromptRect', '_jumpPrompt', '_eventReporter', '_foeSpeaker', '_handleDoorClick', '_updateDossier',
+     '_drawEvent', '_drawEventResult', '_eventResultRects', '_resultTiles', '_outcomeSnapshot', '_outcomeDiff', '_drawJumpPrompt', '_jumpPromptRect', '_jumpPrompt', '_eventReporter', '_foeSpeaker', '_handleDoorClick', '_updateDossier',
      '_giveOrder', '_boardRect', '_handlePowerBarClick',
      '_bagWantedCommander', '_maybeParley', '_parleyRefusal', '_openBlackMarket', '_spawnEnemy',
      '_seatCaptives',

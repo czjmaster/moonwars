@@ -261,6 +261,22 @@ const ModuleTips = (() => {
     }
     return out;
   }
+  /* IN THE v57 KIT (update360): the card of a lesson, a module, a crew's first — the kit's steel bubble, the teller's
+     face in its portrait frame; the words stay where they were. `UIKit.V57.tips` off: the old flat card. */
+  function _frame(ctx, x, y, w, h, face, glass = 0.94) {
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.tips) {
+      UIKit.bubble(ctx, x, y, w, h, { tail: 'none', accent: '#ffd27a' });
+      UIKit.portraitFrame(ctx, x + 10, y + 10, 48, 48, { accent: '#ffb020', lit: true });
+      ctx.fillStyle = '#0a0e16'; ctx.fillRect(x + 10, y + 10, 48, 48);
+      if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 10, y + 10, 48, 48); ctx.imageSmoothingEnabled = true; }
+      return true;
+    }
+    ctx.fillStyle = `rgba(10,14,24,${glass})`; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
+    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
+    return false;
+  }
   function _drawLesson(ctx, face, ship) {
     if (typeof face === 'function') face = face('marcus');
     const L = _lesson, n = gunNeeds(ship);
@@ -269,10 +285,7 @@ const ModuleTips = (() => {
     _rect = { x, y, w, h };
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
-    ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
-    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
+    _frame(ctx, x, y, w, h, face, 0.95);
     ctx.textAlign = 'left';
     const STEPS = ['load', 'pick', 'aim', 'done'], k = STEPS.indexOf(L.step);
     ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
@@ -339,10 +352,7 @@ const ModuleTips = (() => {
     _rect = { x, y, w, h };
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
-    ctx.fillStyle = 'rgba(10,14,24,0.94)'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
-    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
+    _frame(ctx, x, y, w, h, face, 0.94);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText('MARCUS · A MODULE', x + 70, y + 16);
@@ -373,10 +383,7 @@ const ModuleTips = (() => {
     _rect = { x, y, w, h };
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
-    ctx.fillStyle = 'rgba(10,14,24,0.94)'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
-    if (pic) { ctx.imageSmoothingEnabled = false; ctx.drawImage(pic, x + 8, y + 8, 52, 52); }
+    _frame(ctx, x, y, w, h, pic, 0.94);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText(`${GIVER_NAME[M.from] ?? 'THE BASE'} · ${M.head}`, x + 70, y + 16);

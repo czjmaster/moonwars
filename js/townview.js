@@ -668,24 +668,66 @@ const TownView = (() => {
     ctx.restore();
     return { x: bx, y: by, w, h, lines: L, kit: true };
   }
+  /* THE BUILDING CARD (update360, jj's GPT `v57_miasto_dymki`: „BUILDING TOOLTIP card — name plate, one line, a stat
+     row, a quote"): the building's own picture (its `town55_` sprites, the hill with its lighthouse) in a framed box on
+     the left; on the right its number and name on a plate in its colour, what it is, its numbers after its icon, and
+     its keeper's last word. No picture loaded (tests, a page without art): its icon in the box. */
+  const TIP_ICON = { hangar: 'cockpit', armoury: 'weapon', barracks: 'crew', mess: 'ration', supply: 'shelf',
+                     works: 'cargo', wanted: 'padlock', gate: 'reactor', hill: 'pin' };
+  const TIP_CARD = { picW: 140, picH: 92, pad: 12, w: 490 };
+  function _drawTipPic(ctx, key, x, y, w, h, col) {
+    const Ls = _layersOf(key).filter(L => _artImg('town55_' + L.art));
+    if (!Ls.length) { UIKit.icon(ctx, TIP_ICON[key] ?? 'pin', x + w / 2, y + h / 2, 40, col); return false; }
+    const x0 = Math.min(...Ls.map(L => L.x)), y0 = Math.min(...Ls.map(L => L.y));
+    const x1 = Math.max(...Ls.map(L => L.x + L.w)), y1 = Math.max(...Ls.map(L => L.y + L.h));
+    const k = Math.min((w - 8) / (x1 - x0), (h - 8) / (y1 - y0));
+    const ox = x + (w - (x1 - x0) * k) / 2, oy = y + (h - (y1 - y0) * k) / 2;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    Ls.forEach(L => ctx.drawImage(_artImg('town55_' + L.art), ox + (L.x - x0) * k, oy + (L.y - y0) * k, L.w * k, L.h * k));
+    ctx.restore();
+    return true;
+  }
   function _drawTipKit(ctx, b, r, status, quote) {
-    const K = UIKit;
+    const K = UIKit, C = TIP_CARD;
     ctx.save();
     ctx.font = '12px Share Tech Mono, monospace';
-    const QL = quote ? _wrapW(ctx, quote, 380, 2) : [];
-    const TW = Math.max(300, Math.min(440, Math.max(ctx.measureText(b.blurb).width, ...QL.map(l => ctx.measureText(l).width)) + 40));
-    const TH = 30 + (status ? 20 : 0) + QL.length * 16 + 4;
+    const TX = C.pad + C.picW + 16, textW = C.w - TX - C.pad;
+    const BL = _wrapW(ctx, b.blurb, textW, 2);
+    const SL = status ? _wrapW(ctx, status, textW - 22, 2) : [];
+    const QL = quote ? _wrapW(ctx, quote, textW, 2) : [];
+    const textH = 34 + BL.length * 16 + (SL.length ? 6 + SL.length * 16 : 0) + (QL.length ? 6 + QL.length * 15 : 0) + 8;
+    const TW = C.w, TH = Math.max(C.picH + 2 * C.pad, textH);
     const tx = Math.max(8, Math.min(PW * 2 - TW - 8, r.x + r.w / 2 - TW / 2));
     const ty = r.y - TH - 16 >= 58 ? r.y - TH - 16 : r.y + r.h + 18;
     const below = ty > r.y;
     K.bubble(ctx, tx, ty, TW, TH, { tail: below ? 'none' : 'down', tx: r.x + r.w / 2, accent: b.col });
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#eef4ff'; ctx.font = '13px Share Tech Mono, monospace';
-    ctx.fillText(b.blurb, tx + TW / 2, ty + 22);
-    if (status) { ctx.fillStyle = b.col; ctx.font = '12px Share Tech Mono, monospace'; ctx.fillText(status, tx + TW / 2, ty + 42); }
-    if (QL.length) { ctx.fillStyle = '#ff9ad8'; ctx.font = '12px Share Tech Mono, monospace'; QL.forEach((l, i) => ctx.fillText(l, tx + TW / 2, ty + (status ? 62 : 42) + i * 16)); }
+    /* the picture */
+    const px = tx + C.pad, py = ty + Math.round((TH - C.picH) / 2);
+    K.card(ctx, px - 4, py - 4, C.picW + 8, C.picH + 8, { accent: b.col });
+    ctx.fillStyle = 'rgba(6,10,18,0.96)'; ctx.fillRect(px, py, C.picW, C.picH);
+    const pic = _drawTipPic(ctx, b.key, px, py, C.picW, C.picH, b.col);
+    /* the name on its plate */
+    const X = tx + TX;
+    ctx.font = 'bold 14px Share Tech Mono, monospace';
+    const label = `${b.n} \u00B7 ${b.name}`, nw = Math.min(textW, ctx.measureText(label).width + 26);
+    K.namePlate(ctx, X + nw / 2, ty + 10, nw, label, { col: b.col, size: 14, h: 22 });
+    let y = ty + 50;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#eef4ff'; ctx.font = '12px Share Tech Mono, monospace';
+    BL.forEach(l => { ctx.fillText(l, X, y); y += 16; });
+    if (SL.length) {
+      y += 6;
+      K.icon(ctx, TIP_ICON[b.key] ?? 'pin', X + 8, y - 4, 16, b.col);
+      ctx.fillStyle = b.col; ctx.font = '12px Share Tech Mono, monospace';
+      SL.forEach(l => { ctx.fillText(l, X + 22, y); y += 16; });
+    }
+    if (QL.length) {
+      y += 6;
+      ctx.fillStyle = '#ff9ad8'; ctx.font = 'italic 12px Share Tech Mono, monospace';
+      QL.forEach(l => { ctx.fillText(l, X, y); y += 15; });
+    }
     ctx.restore();
-    return { x: tx, y: ty, w: TW, h: TH };
+    return { x: tx, y: ty, w: TW, h: TH, pic, card: true };
   }
 
   /* ── SOMEBODY SAYS SOMETHING OVER A BUILDING (update294): Mei, over the mess, when the base opens ── */
