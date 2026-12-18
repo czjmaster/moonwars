@@ -56842,6 +56842,46 @@ section('554. update367 (jj 18.12: „2 zrób” — wskazówki w stoiskach port
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.367), 'version 0.367');
 })();
 
+section('555. update368 (jj 18.12 14:05: „uzupełnijmy grafikę portów … grafika na dole sprzedawców i ich okna — to wszystko trzeba poprawić”): the port\'s windows on the kit\'s glass and plates, each stall ready for its own painted room (GPT v62)');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Save, PortView, Station, Ship, UIKit } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+  Save.updateRun({ scrap: 300 });
+  const ship = new Ship('scout', true, 0, 0), st = new Station(1, 1, { type: 'general' });
+  const spy = (fn) => {
+    const P = [], B = [], up = UIKit.panel, ub = UIKit.button;
+    UIKit.panel = function (c, x, y, w, h, o) { P.push({ x, y, w, h, o }); return up.apply(this, arguments); };
+    UIKit.button = function (c, x, y, w, h, label, o) { B.push({ label, o }); return ub.apply(this, arguments); };
+    try { quiet(fn); } finally { UIKit.panel = up; UIKit.button = ub; }
+    return { P, B };
+  };
+  PortView.KIT.on = true;
+  try {
+    PortView.open(st, ship);
+    PortView.openRoom('clinic');
+    let r = spy(() => PortView.draw(ctx));
+    ok(r.P.length >= 5 && r.B.some(b => b.label === '◀ BACK') && r.B.length >= 4, `the clinic: the keeper, the ward, the ledger and the three services on the kit's glass, its buttons the kit's (${r.P.length} panels, ${r.B.length} buttons)`);
+    PortView.openBar();
+    r = spy(() => PortView.draw(ctx));
+    ok(r.P.length >= 5 && r.B.some(b => b.label === '◀ BACK'), 'the bar: its booths and panels on the glass');
+    PortView.openPlans();
+    r = spy(() => PortView.draw(ctx));
+    ok(r.P.length >= 4 && r.B.some(b => b.label === '◀ BACK') && r.B.some(b => /REACTOR/.test(b.label)), 'the drydock: the plan, the card, the yard, the ledger on the glass; BACK and REACTOR +1 the kit\'s plates');
+    PortView.closeBar?.(); PortView.open(st, ship);
+    r = spy(() => PortView.draw(ctx));
+    ok(r.B.some(b => /DEPART/.test(b.label) && b.o?.main), 'the promenade: DEPART the kit\'s main plate');
+  } finally { PortView.KIT.on = false; PortView.close(); }
+  ok(!spy(() => { PortView.open(st, ship); PortView.openRoom('clinic'); PortView.draw(ctx); PortView.close(); }).P.length, 'the kit off (the old suites): the old boxes');
+  const PV = R('js/portview.js');
+  ok(/function _portBg\(key\)[\s\S]{0,200}room_bg_port_\$\{key\}/.test(PV) && /const bg = _portBg\(key\);/.test(PV) && /const bg = _portBg\('bar'\);/.test(PV), 'the clinic, the drydock and the bar take their painted room when GPT has drawn it');
+  const G = R('js/game.js');
+  ok(["qm", "broker", "guns"].every(k => G.includes(`bg: 'room_bg_port_${k}',`)) && /\[_opts\?\.bg, 'room_bg_hold_v61'\]/.test(R('js/lootscreen.js')), 'the quartermaster, the broker and the gunsmith their own — the cargo bay till then');
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.368), 'version 0.368');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

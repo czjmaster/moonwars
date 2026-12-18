@@ -638,7 +638,10 @@ const LootScreen = (() => {
     Renderer.drawBackground?.(0);
 
     ctx.save();
-    const bay = _kitOn() && typeof Assets !== 'undefined' && Assets.has?.('room_bg_hold_v61') ? Assets.get('room_bg_hold_v61') : null;
+    /* update368: a stall's own painted room (`opts.bg`, GPT v62) before the cargo bay */
+    const bgName = _kitOn() && typeof Assets !== 'undefined'
+      ? [_opts?.bg, 'room_bg_hold_v61'].find(n => n && Assets.has?.(n)) : null;
+    const bay = bgName ? Assets.get(bgName) : null;
     if (bay && bay.width > 0) {                               // update366: jj's v61 cargo bay behind the grids
       ctx.drawImage(bay, 0, 0, 1280, 720);
       ctx.fillStyle = 'rgba(5,7,14,0.35)'; ctx.fillRect(0, 0, 1280, 720);

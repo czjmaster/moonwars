@@ -405,7 +405,8 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
   if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;
   if (sandbox.BaseScreen?.V59) Object.keys(sandbox.BaseScreen.V59).forEach(k => { sandbox.BaseScreen.V59[k] = false; });   // the v59 rooms (update362)
-  if (sandbox.Drill?.DRILL) sandbox.Drill.DRILL.on = false;   // update366: chapter 1's drill on her decks; its own tests switch it on
+  if (sandbox.Drill?.DRILL) sandbox.Drill.DRILL.on = false;
+  if (sandbox.PortView?.KIT) sandbox.PortView.KIT.on = false;   // update368: the port's windows in the kit; its own tests switch it on   // update366: chapter 1's drill on her decks; its own tests switch it on
   if (sandbox.LootScreen?.KIT) sandbox.LootScreen.KIT.on = false;   // update365: the hold's screen in the kit's panels and buttons; its own tests switch it on
   if (sandbox.BaseScreen?.KIT) sandbox.BaseScreen.KIT.on = false;   // the v40 kit's windows (update335): the old suites read the windows as they were; its own tests switch it on
   if (sandbox.ModuleTips?.LESSON) sandbox.ModuleTips.LESSON.on = false;   // the gunnery lesson (update333): the old suites see the plain WEAPONS card; its own tests switch it on   // the mission picked on the moon's map before LAUNCH (update333): its own tests switch it on

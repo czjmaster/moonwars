@@ -394,8 +394,10 @@ const PortView = (() => {
     if (i < 0 || !R) return;
     const s = STALLS[i];
     ctx.save();
-    ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
-    ctx.strokeStyle = s.col + '88'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+    if (!_kpanel(ctx, R.x, R.y, R.w, R.h, s.col + '88')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
+      ctx.strokeStyle = s.col + '88'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+    }
     ctx.fillStyle = s.col; ctx.fillRect(R.x, R.y, 3, 24);
     _text(ctx, s.name, R.x + 12, R.y + 17, s.col, 13, 'left', 'bold');
     const v = vendor(i);
@@ -477,8 +479,10 @@ const PortView = (() => {
     if (!R || !_st) return;
     const L = _st.ledger ?? [];
     ctx.save();
-    ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
-    ctx.strokeStyle = '#ffd70066'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+    if (!_kpanel(ctx, R.x, R.y, R.w, R.h, '#ffd70066')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
+      ctx.strokeStyle = '#ffd70066'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+    }
     ctx.fillStyle = '#ffd700'; ctx.fillRect(R.x, R.y, 3, 24);
     _text(ctx, 'THIS VISIT', R.x + 12, R.y + 17, '#ffd700', 13, 'left', 'bold');
     let y = R.y + 42;
@@ -581,8 +585,9 @@ const PortView = (() => {
     if (!_barScene || _barScene.seed !== (_st.seed ?? 0)) _barScene = _paintBar(_st.seed ?? 0) || { seed: _st.seed ?? 0 };
     ctx.save();
     ctx.fillStyle = '#0a0710'; ctx.fillRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = false;
-    if (_barScene.base) ctx.drawImage(_barScene.base, 0, 0, W, H);
+    const bg = _portBg('bar');                                 // update368: the painted bar, when GPT has drawn it
+    if (bg) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, H); }
+    else { ctx.imageSmoothingEnabled = false; if (_barScene.base) ctx.drawImage(_barScene.base, 0, 0, W, H); }
     ctx.restore();
     // the bar at the top
     ctx.fillStyle = 'rgba(8,5,12,0.85)'; ctx.fillRect(0, 0, W, 50);
@@ -596,16 +601,20 @@ const PortView = (() => {
     drawLedger(ctx, { x: 966, y: 66, w: 298, h: 330 });
     // bunks aboard
     const alive = (_ship?.crew ?? []).filter(c => !c.dead).length, room = _st.constructor?.CREW_ROOM ?? 8;
-    ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(966, 408, 298, 64);
-    ctx.strokeStyle = alive >= room ? '#ff556688' : '#4db8ff66'; ctx.lineWidth = 1; ctx.strokeRect(966.5, 408.5, 297, 63);
+    if (!_kpanel(ctx, 966, 408, 298, 64, alive >= room ? '#ff556688' : '#4db8ff66')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(966, 408, 298, 64);
+      ctx.strokeStyle = alive >= room ? '#ff556688' : '#4db8ff66'; ctx.lineWidth = 1; ctx.strokeRect(966.5, 408.5, 297, 63);
+    }
     _text(ctx, 'ABOARD', 978, 428, '#4db8ff', 11, 'left', 'bold');
     _text(ctx, `${alive} / ${room}`, 1252, 430, alive >= room ? '#ff5566' : '#e8f4ff', 16, 'right', 'bold');
     _text(ctx, alive >= room ? 'no bunk free — nobody else can sign on' : `${room - alive} bunk${room - alive === 1 ? '' : 's'} free`, 978, 456, alive >= room ? '#ff5566' : '#7a90a8', 10);
     // the barman — and where Mei is now (update296)
     {
       const P = BARMAN_PANEL, i = STALLS.findIndex(q => q.key === 'bar'), who = i >= 0 ? vendor(i) : null;
-      ctx.fillStyle = 'rgba(14,8,20,0.94)'; ctx.fillRect(P.x, P.y, P.w, P.h);
-      ctx.strokeStyle = '#c06bff66'; ctx.lineWidth = 1; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1);
+      if (!_kpanel(ctx, P.x, P.y, P.w, P.h, '#c06bff66')) {   // the kit's glass (update368)
+        ctx.fillStyle = 'rgba(14,8,20,0.94)'; ctx.fillRect(P.x, P.y, P.w, P.h);
+        ctx.strokeStyle = '#c06bff66'; ctx.lineWidth = 1; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1);
+      }
       _text(ctx, `"${who?.name ?? 'the barman'}"`, P.x + 12, P.y + 18, '#c06bff', 12, 'left', 'bold');
       _text(ctx, 'behind the bar', P.x + P.w - 12, P.y + 18, '#9a80b0', 10, 'right');
       const said = `"${(typeof Lore !== 'undefined' && Lore.BARMAN_ON_MEI) || 'Rumours? Ask Mei, in Central Dome.'}"`;
@@ -620,8 +629,10 @@ const PortView = (() => {
     const fee = _st.crewCost?.() ?? 0;
     for (let i = 0; i < 3; i++) {
       const b = boothRect(i), item = list[i];
-      ctx.fillStyle = 'rgba(20,12,28,0.92)'; ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.strokeStyle = item && !item.sold ? '#c06bff66' : '#3a2c48'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      if (!_kpanel(ctx, b.x, b.y, b.w, b.h, item && !item.sold ? '#c06bff66' : '#3a2c48')) {   // the kit's glass (update368)
+        ctx.fillStyle = 'rgba(20,12,28,0.92)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = item && !item.sold ? '#c06bff66' : '#3a2c48'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+      }
       // the table edge along the bottom of the booth
       ctx.fillStyle = '#3a2830'; ctx.fillRect(b.x + 10, b.y + b.h - 10, b.w - 20, 6);
       ctx.fillStyle = '#5a4048'; ctx.fillRect(b.x + 10, b.y + b.h - 10, b.w - 20, 1);
@@ -648,17 +659,21 @@ const PortView = (() => {
       if (!item.sold) _text(ctx, item.robot ? 'price · a robot' : 'signing fee', b.x + b.w - 20, b.y + 50, '#7a6a8a', 10, 'right');
       const r = hireRect(i), why = hireBlock(i), can = !why;
       const hot = can && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
-      ctx.fillStyle = hot ? 'rgba(26,255,140,0.18)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = can ? '#1aff8c' : '#3a3a4a'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      _text(ctx, can ? (item.robot ? 'BUY' : 'SIGN ON') : why, r.x + r.w / 2, r.y + 23, can ? '#1aff8c' : '#6a6a7a', 12, 'center', 'bold');
+      if (!_kbutton(ctx, r, can ? (item.robot ? 'BUY' : 'SIGN ON') : why, '#1aff8c', can, { main: true })) {
+        ctx.fillStyle = hot ? 'rgba(26,255,140,0.18)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = can ? '#1aff8c' : '#3a3a4a'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        _text(ctx, can ? (item.robot ? 'BUY' : 'SIGN ON') : why, r.x + r.w / 2, r.y + 23, can ? '#1aff8c' : '#6a6a7a', 12, 'center', 'bold');
+      }
       if (can) _zones.push({ act: 'hire', arg: i, ...r });
     }
     // back to the promenade
     const bh = Utils.pointInRect(Input.mouse.x, Input.mouse.y, BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
-    ctx.fillStyle = bh ? 'rgba(192,107,255,0.16)' : 'rgba(8,5,12,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
-    ctx.strokeStyle = '#c06bff'; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
-    _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, '#c06bff', 15, 'center');
+    if (!_kbutton(ctx, BAR_BACK, '◀ BACK', '#c06bff')) {
+      ctx.fillStyle = bh ? 'rgba(192,107,255,0.16)' : 'rgba(8,5,12,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
+      ctx.strokeStyle = '#c06bff'; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
+      _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, '#c06bff', 15, 'center');
+    }
     _zones.push({ act: 'back', ...BAR_BACK });
     ctx.textAlign = 'left';
   }
@@ -764,8 +779,9 @@ const PortView = (() => {
     if (!_roomScene || _roomScene.key !== key || _roomScene.seed !== (_st.seed ?? 0)) _roomScene = _paintRoom(key, _st.seed ?? 0) || { key, seed: _st.seed ?? 0 };
     ctx.save();
     ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = false;
-    if (_roomScene.base) ctx.drawImage(_roomScene.base, 0, 0, W, H);
+    const bg = _portBg(key);                                   // update368: the stall's painted room, when GPT has drawn it
+    if (bg) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, H); }
+    else { ctx.imageSmoothingEnabled = false; if (_roomScene.base) ctx.drawImage(_roomScene.base, 0, 0, W, H); }
     ctx.restore();
     ctx.fillStyle = 'rgba(5,8,14,0.85)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = S.col; ctx.fillRect(0, 49, W, 1);
@@ -777,14 +793,41 @@ const PortView = (() => {
     drawLedger(ctx, { x: 966, y: 66, w: 298, h: 330 });
     if (key === 'clinic') _drawClinic(ctx); else _drawDrydock(ctx);
     const bh = Utils.pointInRect(Input.mouse.x, Input.mouse.y, BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
-    ctx.fillStyle = bh ? S.col + '28' : 'rgba(5,8,14,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
-    ctx.strokeStyle = S.col; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
-    _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, S.col, 15, 'center');
+    if (!_kbutton(ctx, BAR_BACK, '◀ BACK', S.col)) {
+      ctx.fillStyle = bh ? S.col + '28' : 'rgba(5,8,14,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
+      ctx.strokeStyle = S.col; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
+      _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, S.col, 15, 'center');
+    }
     _zones.push({ act: 'back', ...BAR_BACK });
     ctx.textAlign = 'left';
   }
 
+  /* THE PORT'S WINDOWS IN THE KIT (update368, jj 18.12: „ich okna — to wszystko trzeba poprawić”): the panels on the
+     kit's glass, the buttons the kit's plates; the old flat boxes when the kit is off (the old suites) or its art missing */
+  const KIT = { on: true };
+  const _kitOn = () => KIT.on && typeof UIKit !== 'undefined' && !!UIKit.panel && !!UIKit.button;
+  /** A panel at x, y, w, h in the kit's glass, its rim in `col`'s hue. False when the kit is off — draw the old box. */
+  function _kpanel(ctx, x, y, w, h, col) {
+    if (!_kitOn()) return false;
+    const m = /#([0-9a-f]{6})/i.exec(String(col ?? ''));
+    UIKit.panel(ctx, x, y, w, h, { accent: m ? '#' + m[1] : '#4db8ff', glass: 0.9 });
+    return true;
+  }
+  /** A button in the kit's plates. False when the kit is off. */
+  function _kbutton(ctx, r, label, col, can = true, opts = {}) {
+    if (!_kitOn()) return false;
+    const hot = can && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, state: !can ? 'disabled' : hot ? 'hover' : 'normal', ...opts });
+    return true;
+  }
+  /** The stall's own painted backdrop (`room_bg_port_<key>`, GPT v62), or null. */
+  function _portBg(key) {
+    if (!_kitOn() || typeof Assets === 'undefined' || !Assets.has?.(`room_bg_port_${key}`)) return null;
+    const im = Assets.get(`room_bg_port_${key}`);
+    return im && im.width > 0 ? im : null;
+  }
   function _button(ctx, r, label, can, col, zone) {
+    if (_kbutton(ctx, r, label, col, can)) { if (can && zone) _zones.push({ ...zone, ...r }); return; }
     const hot = can && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
     ctx.fillStyle = hot ? col + '30' : can ? col + '14' : 'rgba(10,10,16,0.8)'; ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.strokeStyle = can ? col : '#3a3a4a'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
@@ -796,8 +839,10 @@ const PortView = (() => {
     // the patients: every hand aboard, his card and what is wrong with him
     const rows = patientRows();
     const TAG = { VIRUS: '#ff2d44', DOWN: '#ff2d44', PLAGUE: '#3aff6a', HURT: '#ffd700', fit: '#5a7a70' };
-    ctx.fillStyle = 'rgba(8,16,14,0.9)'; ctx.fillRect(ROOM.x, 66, ROOM.w, 326);
-    ctx.strokeStyle = '#1aff8c44'; ctx.lineWidth = 1; ctx.strokeRect(ROOM.x + 0.5, 66.5, ROOM.w - 1, 325);
+    if (!_kpanel(ctx, ROOM.x, 66, ROOM.w, 326, '#1aff8c44')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,16,14,0.9)'; ctx.fillRect(ROOM.x, 66, ROOM.w, 326);
+      ctx.strokeStyle = '#1aff8c44'; ctx.lineWidth = 1; ctx.strokeRect(ROOM.x + 0.5, 66.5, ROOM.w - 1, 325);
+    }
     _text(ctx, 'ON THE WARD', ROOM.x + 14, 86, '#1aff8c', 12, 'left', 'bold');
     if (!rows.length) _text(ctx, 'nobody aboard', ROOM.x + ROOM.w / 2, 220, '#5a7a70', 12, 'center');
     rows.slice(0, 8).forEach((r, i) => {
@@ -809,8 +854,10 @@ const PortView = (() => {
     // the services
     clinicServices().forEach((v, i) => {
       const r = svcRect(i);
-      ctx.fillStyle = 'rgba(8,16,14,0.92)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = v.block ? '#2a3a36' : '#1aff8c66'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      if (!_kpanel(ctx, r.x, r.y, r.w, r.h, v.block ? '#2a3a36' : '#1aff8c66')) {   // the kit's glass (update368)
+        ctx.fillStyle = 'rgba(8,16,14,0.92)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = v.block ? '#2a3a36' : '#1aff8c66'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      }
       _text(ctx, v.name, r.x + 14, r.y + 22, v.block ? '#7a9a90' : '#e8f4ff', 12, 'left', 'bold');
       const what = v.what.length > 64 ? v.what.slice(0, 63) + '…' : v.what;
       _text(ctx, what, r.x + 14, r.y + 42, '#9fb4b0', 10);
@@ -821,8 +868,10 @@ const PortView = (() => {
   function _drawDrydock(ctx) {
     const sh = _ship, s = _st;
     // the hull, in its cradle
-    ctx.fillStyle = 'rgba(8,12,22,0.55)'; ctx.fillRect(ROOM.x, 66, ROOM.w, 338);
-    ctx.strokeStyle = '#4db8ff44'; ctx.lineWidth = 1; ctx.strokeRect(ROOM.x + 0.5, 66.5, ROOM.w - 1, 337);
+    if (!_kpanel(ctx, ROOM.x, 66, ROOM.w, 338, '#4db8ff44')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,12,22,0.55)'; ctx.fillRect(ROOM.x, 66, ROOM.w, 338);
+      ctx.strokeStyle = '#4db8ff44'; ctx.lineWidth = 1; ctx.strokeRect(ROOM.x + 0.5, 66.5, ROOM.w - 1, 337);
+    }
     _text(ctx, 'IN THE CRADLE', ROOM.x + 14, 86, '#4db8ff', 12, 'left', 'bold');
     const art = sh?.hullArt?.(), roof = sh?.roofArt?.(), geom = sh?.hullArtGeometry?.();
     const box = art?.geom?.box ?? geom?.box;
@@ -850,8 +899,10 @@ const PortView = (() => {
     // the hull bar
     const hp = sh?.hull ?? 0, max = sh?.hullMax ?? 1, missing = max - hp;
     const col = hp < max * 0.34 ? '#ff2d44' : hp < max * 0.67 ? '#ffd700' : '#1aff8c';
-    ctx.fillStyle = 'rgba(8,12,22,0.92)'; ctx.fillRect(ROOM.x, 412, ROOM.w, 136);
-    ctx.strokeStyle = '#4db8ff66'; ctx.strokeRect(ROOM.x + 0.5, 412.5, ROOM.w - 1, 135);
+    if (!_kpanel(ctx, ROOM.x, 412, ROOM.w, 136, '#4db8ff66')) {   // the kit's glass (update368)
+      ctx.fillStyle = 'rgba(8,12,22,0.92)'; ctx.fillRect(ROOM.x, 412, ROOM.w, 136);
+      ctx.strokeStyle = '#4db8ff66'; ctx.strokeRect(ROOM.x + 0.5, 412.5, ROOM.w - 1, 135);
+    }
     _text(ctx, 'HULL', ROOM.x + 16, 436, '#7a90a8', 11, 'left', 'bold');
     _text(ctx, `${hp} / ${max}`, ROOM.x + ROOM.w - 16, 436, col, 13, 'right', 'bold');
     ctx.fillStyle = '#0a1018'; ctx.fillRect(ROOM.x + 16, 444, ROOM.w - 32, 10);
@@ -1071,7 +1122,7 @@ const PortView = (() => {
   function _drawPlans(ctx) {
     _zones = [];
     const sh = _ship, s = _st, cc = _purse();
-    const box = (r, fill, line) => { ctx.fillStyle = fill; ctx.fillRect(r.x, r.y, r.w, r.h); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); } };
+    const box = (r, fill, line, kit = true) => { if (kit && line && _kpanel(ctx, r.x, r.y, r.w, r.h, line)) return; ctx.fillStyle = fill; ctx.fillRect(r.x, r.y, r.w, r.h); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); } };
     /* her rooms' pictures are her ART yard's (a Pegasus hull wears Aquarius rooms) — update318 */
     const yard = (typeof artYard === 'function') ? artYard(sh.layoutKey) : (typeof hullBuilder === 'function') ? hullBuilder(sh.layoutKey) : null;
     const art = (type) => (typeof moduleArt === 'function' ? moduleArt(type, yard) : null);
@@ -1164,7 +1215,7 @@ const PortView = (() => {
       return y;
     };
     const picture = (type) => {
-      box({ x: C.x + 18, y: C.y + 48, w: C.w - 36, h: 150 }, '#05070d', '#1e2d4a');
+      box({ x: C.x + 18, y: C.y + 48, w: C.w - 36, h: 150 }, '#05070d', '#1e2d4a', false);
       const img = art(type);
       if (img) { const aw = C.w - 52, ah = aw * img.height / img.width; card(type, img, C.x + 26, C.y + 56 + (134 - ah) / 2, aw, ah); }
     };
@@ -1179,7 +1230,7 @@ const PortView = (() => {
       _text(ctx, empties ? 'an empty bay — click a green one on your ship' : 'an empty bay — and this hull has none', C.x + 78, C.y + 292, empties ? '#1aff8c' : '#ff5566', 11);
       _text(ctx, 'LEVELS', C.x + 18, C.y + 314, '#7a90a8', 10, 'left', 'bold');
       _text(ctx, `starts at 1 · up to ${offer.maxLevel}, upgraded here`, C.x + 78, C.y + 314, '#c8d8f0', 11);
-      box(PLAN_UP, 'rgba(26,255,140,0.10)', can && empties ? '#1aff8c' : '#3a3a4a');
+      box(PLAN_UP, 'rgba(26,255,140,0.10)', can && empties ? '#1aff8c' : '#3a3a4a', false);
       _text(ctx, !empties ? 'NO EMPTY BAY' : can ? `PICK A GREEN BAY  ·  ${offer.cost} CC` : `NEED ${offer.cost - cc} MORE CC`, PLAN_UP.x + PLAN_UP.w / 2, PLAN_UP.y + 23, can && empties ? '#1aff8c' : '#6a6a7a', 15, 'center', 'bold');
       _text(ctx, 'ESC puts the plans back', PLAN_UP.x + PLAN_UP.w / 2, PLAN_UP.y + 41, '#5f7893', 10, 'center');
     } else if (selRoom && selRoom.type !== 'empty') {
@@ -1222,14 +1273,14 @@ const PortView = (() => {
       const hangar = selRoom.type === 'hangar' && typeof Fighters !== 'undefined';
       const UPB = hangar ? { ...PLAN_UP, w: PLAN_UP.w / 2 - 4 } : PLAN_UP;
       const uh = can && hot(UPB);
-      box(UPB, uh ? 'rgba(255,215,0,0.24)' : can ? 'rgba(255,215,0,0.14)' : 'rgba(10,10,16,0.8)', can ? '#ffd700' : '#3a3a4a');
+      box(UPB, uh ? 'rgba(255,215,0,0.24)' : can ? 'rgba(255,215,0,0.14)' : 'rgba(10,10,16,0.8)', can ? '#ffd700' : '#3a3a4a', false);
       _text(ctx, up?.top ? 'MAX LEVEL' : can ? `${hangar ? 'BAY' : 'UPGRADE'}  ▶  ${up.cost} CC` : up?.block ?? '—', UPB.x + UPB.w / 2, UPB.y + 23, can ? '#ffd700' : '#6a6a7a', hangar ? 13 : 16, 'center', 'bold');
       _text(ctx, up?.top ? 'nothing more a yard can do' : can ? `${cc} CC → ${cc - up.cost} CC after` : `${up?.cost ?? 0} CC`, UPB.x + UPB.w / 2, UPB.y + 41, '#9a8a50', 10, 'center');
       if (can) _zones.push({ act: 'plUp', arg: { op: up.op }, ...UPB });
       if (hangar) {
         const F = { ...PLAN_UP, x: PLAN_UP.x + PLAN_UP.w / 2 + 4, w: PLAN_UP.w / 2 - 4 }, fp = planFighter(selRoom);
         const fc = fp && !fp.block, fh = fc && hot(F);
-        box(F, fh ? 'rgba(159,184,255,0.24)' : fc ? 'rgba(159,184,255,0.14)' : 'rgba(10,10,16,0.8)', fc ? '#9fb8ff' : '#3a3a4a');
+        box(F, fh ? 'rgba(159,184,255,0.24)' : fc ? 'rgba(159,184,255,0.14)' : 'rgba(10,10,16,0.8)', fc ? '#9fb8ff' : '#3a3a4a', false);
         _text(ctx, fp ? (fc ? `${fp.label}  ${fp.cost} CC` : fp.block) : '—', F.x + F.w / 2, F.y + 23, fc ? '#cfe0ff' : '#6a6a7a', 12, 'center', 'bold');
         _text(ctx, fp?.sub ?? '', F.x + F.w / 2, F.y + 41, '#7a8ab0', 10, 'center');
         if (fc) _zones.push({ act: 'plUp', arg: { op: fp.op }, ...F });
@@ -1258,7 +1309,7 @@ const PortView = (() => {
       _text(ctx, o.label.toUpperCase(), r.x + 10, r.y + 96, col, 12, 'left', 'bold');
       wrap(o.line, r.x + 10, r.y + 112, Math.floor((r.w - 20) / 5.6), '#9fb4d0', 9, 2);
       const br = { x: r.x + 10, y: r.y + 132, w: r.w - 20, h: 26 };
-      box(br, sel ? 'rgba(26,255,140,0.25)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', can ? '#1aff8c' : '#3a3a4a');
+      box(br, sel ? 'rgba(26,255,140,0.25)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', can ? '#1aff8c' : '#3a3a4a', false);
       _text(ctx, sel ? '▶ PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, br.x + br.w / 2, br.y + 17, can ? '#1aff8c' : '#6a6a7a', 11, 'center', 'bold');
       if (can) _zones.push({ act: 'plOffer', arg: o.key, ...r });
     });
@@ -1284,9 +1335,11 @@ const PortView = (() => {
     const rCan = !rTop && !s.refusal?.() && !!s.stock?.reactorUpgrade && cc >= rc;
     _button(ctx, PLAN.reactor, rTop ? 'REACTOR AT MAX' : `REACTOR +1 — ${rc} CC`, rCan, '#ffb020', { act: 'plReactor' });
     const bh = hot(BAR_BACK);
-    ctx.fillStyle = bh ? '#4db8ff28' : 'rgba(5,8,14,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
-    ctx.strokeStyle = '#4db8ff'; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
-    _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, '#4db8ff', 15, 'center');
+    if (!_kbutton(ctx, BAR_BACK, '◀ BACK', '#4db8ff')) {
+      ctx.fillStyle = bh ? '#4db8ff28' : 'rgba(5,8,14,0.88)'; ctx.fillRect(BAR_BACK.x, BAR_BACK.y, BAR_BACK.w, BAR_BACK.h);
+      ctx.strokeStyle = '#4db8ff'; ctx.lineWidth = 1; ctx.strokeRect(BAR_BACK.x + 0.5, BAR_BACK.y + 0.5, BAR_BACK.w, BAR_BACK.h);
+      _text(ctx, '◀ BACK', BAR_BACK.x + BAR_BACK.w / 2, BAR_BACK.y + 27, '#4db8ff', 15, 'center');
+    }
     _zones.push({ act: 'back', ...BAR_BACK });
     // the rooms last: a button over the stage is the button
     sh.rooms.forEach(room => _zones.push({ act: 'plRoom', arg: room.id, ...planRoomRect(room.id) }));
@@ -1505,15 +1558,17 @@ const PortView = (() => {
     }
     const dh = Utils.pointInRect(Input.mouse.x, Input.mouse.y, DEPART.x, DEPART.y, DEPART.w, DEPART.h);
     const off = typeof DockArt !== 'undefined' && DockArt.departing?.();      // she is lifting off (update205)
-    ctx.fillStyle = dh || off ? 'rgba(255,124,32,0.16)' : 'rgba(5,8,14,0.88)'; ctx.fillRect(DEPART.x, DEPART.y, DEPART.w, DEPART.h);
-    ctx.strokeStyle = '#ff7c20'; ctx.lineWidth = 1; ctx.strokeRect(DEPART.x + 0.5, DEPART.y + 0.5, DEPART.w, DEPART.h);
-    _text(ctx, off ? 'CASTING OFF…' : 'DEPART ▶', DEPART.x + DEPART.w / 2, DEPART.y + 27, '#ff7c20', 15, 'center');
+    if (!_kbutton(ctx, DEPART, off ? 'CASTING OFF…' : 'DEPART ▶', '#ff7c20', true, { main: true, on: !!off })) {
+      ctx.fillStyle = dh || off ? 'rgba(255,124,32,0.16)' : 'rgba(5,8,14,0.88)'; ctx.fillRect(DEPART.x, DEPART.y, DEPART.w, DEPART.h);
+      ctx.strokeStyle = '#ff7c20'; ctx.lineWidth = 1; ctx.strokeRect(DEPART.x + 0.5, DEPART.y + 0.5, DEPART.w, DEPART.h);
+      _text(ctx, off ? 'CASTING OFF…' : 'DEPART ▶', DEPART.x + DEPART.w / 2, DEPART.y + 27, '#ff7c20', 15, 'center');
+    }
     _zones.push({ act: 'depart', ...DEPART });
     ctx.textAlign = 'left';
   }
 
   return {
-    STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
+    KIT, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
     INTERIOR, interior: () => _interior, POUR, canPour,
     todayPrices, drawKeeper, drawLedger, mountRows,
     openBar, closeBar, view, rumours, boothRect, hireRect, hireBlock,

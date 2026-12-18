@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.367';
+const GAME_VERSION = '0.368';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -9179,6 +9179,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       sellOf:  (it) => st.counterSellPrice(it),
       transfer: (it, qty, from, to) => st.transferAtCounter(it, qty, to === hold ? 'buy' : 'sell'),
       noSaleText: () => 'he does not deal in it — the BROKER buys everything else',
+      bg: 'room_bg_port_qm',                                               // update368: its painted room, when GPT has drawn it
       leftPanel:  (ctx, R) => PortView.drawKeeper(ctx, 'qm', R),
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
       onUnpack: _unpackCargo,
@@ -9211,6 +9212,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       transfer: (it, qty, from, to) => (to === hold
         ? { ok: false, message: 'Sold is sold — he will not part with it.' }
         : st.sellToBroker(it, qty)),
+      bg: 'room_bg_port_broker',                                               // update368: its painted room, when GPT has drawn it
       leftPanel:  (ctx, R) => PortView.drawKeeper(ctx, 'broker', R),
       coach: () => (typeof Drill !== 'undefined' ? Drill.lootCoach('broker', _playerShip) : null),   // update367
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
@@ -9241,6 +9243,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       sellOf:  (it) => st.gunSellPrice(it),
       noSaleText: () => 'he deals in guns — the BROKER takes the rest',
       transfer: (it, qty, from, to) => st.transferAtGunsmith(it, to === hold ? 'buy' : 'sell'),
+      bg: 'room_bg_port_guns',                                               // update368: its painted room, when GPT has drawn it
       leftPanel:  (ctx, R) => PortView.drawKeeper(ctx, 'guns', R),
       coach: () => (typeof Drill !== 'undefined' ? Drill.lootCoach('guns', _playerShip) : null),     // update367
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
