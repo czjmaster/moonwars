@@ -968,6 +968,7 @@ const TownView = (() => {
   /** The v55 town: the backdrop, the Sun, the layers in their order, the night; the building under the pointer lit. */
   /** The ship we fly, parked in the hangar (her hull with its roof on, cold engines), and a thin air shield across the
    *  open fronts of the hangar and the store — a cyan film, slow bands moving over it, its edge lit. Returns what it drew. */
+  const BAY_SHIELD = { CUT: 0.16, LINE: 1 };   // the air shield over the hangar and SUPPLY: its cut top corners, its line (update369)
   function _drawBays(ctx, T, ship) {
     const K = V55.K, B = V55.bays, px = (a) => ({ x: a[0] * K, y: a[1] * K, w: a[2] * K, h: a[3] * K });
     const out = { ship: null, shields: [] };
@@ -982,13 +983,20 @@ const TownView = (() => {
     }
     ['hangar', 'supply'].forEach(k => {
       const r = px(B[k].open);
+      /* update369 (jj 18.12: „osłony budynków mają grubą ramkę i na rogach kwadraciki — dobrze by było, jakby na górze były ścięte
+         jak budynki na rogach górnych”): its top corners cut like the door's, a thin line, no emitters */
+      const c = Math.round(Math.min(r.w, r.h) * BAY_SHIELD.CUT);
+      const shape = () => {
+        ctx.beginPath(); ctx.moveTo(r.x + c, r.y); ctx.lineTo(r.x + r.w - c, r.y); ctx.lineTo(r.x + r.w, r.y + c);
+        ctx.lineTo(r.x + r.w, r.y + r.h); ctx.lineTo(r.x, r.y + r.h); ctx.lineTo(r.x, r.y + c); ctx.closePath();
+      };
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createLinearGradient ? ctx.createLinearGradient(0, r.y, 0, r.y + r.h) : null;
       if (g) { g.addColorStop(0, 'rgba(90,190,255,0.13)'); g.addColorStop(1, 'rgba(90,190,255,0.04)'); ctx.fillStyle = g; }
       else ctx.fillStyle = 'rgba(90,190,255,0.08)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+      shape(); ctx.fill();
+      shape(); ctx.clip();
       for (let i = 0; i < 3; i++) {                          // slow bands drifting across
         const bx = r.x + ((T * 22 + i * r.w / 3) % (r.w + 40)) - 20;
         ctx.fillStyle = 'rgba(140,220,255,0.06)'; ctx.fillRect(bx, r.y, 18, r.h);
@@ -996,10 +1004,8 @@ const TownView = (() => {
       ctx.restore();
       ctx.save();
       const p = 0.5 + 0.5 * Math.sin(T * 2.4 + (k === 'supply' ? 1.3 : 0));
-      ctx.strokeStyle = `rgba(130,215,255,${0.35 + 0.2 * p})`; ctx.lineWidth = 1.5;
-      ctx.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
-      ctx.fillStyle = `rgba(170,235,255,${0.6 + 0.4 * p})`;  // the emitters in its corners
-      [[r.x, r.y], [r.x + r.w - 3, r.y], [r.x, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3]].forEach(([a, b]) => ctx.fillRect(a, b, 3, 3));
+      ctx.strokeStyle = `rgba(130,215,255,${0.22 + 0.16 * p})`; ctx.lineWidth = BAY_SHIELD.LINE;
+      shape(); ctx.stroke();
       ctx.restore();
       out.shields.push({ ...r, key: k });
     });
@@ -1501,7 +1507,7 @@ const TownView = (() => {
   }
 
   return {
-    BUILDINGS, HIT_ORDER, PLOTS,
+    BAY_SHIELD, BUILDINGS, HIT_ORDER, PLOTS,
     town, draw, hitAt, bodyRect, tipKit: () => _tipKit, bays: () => _bays,
     labelRect: (ctx, key, on = false) => _labelRect(ctx, byKey(key), on),
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,

@@ -143,6 +143,9 @@ const ModuleTips = (() => {
       oxygen: () => { try { return [...(ship.oxygen?._rooms?.values?.() ?? [])].some(r => r.level < 0.92); } catch (e) { return false; } },
       medbay: () => (ship.crew ?? []).some(c => c && !c.isPet && c.alive !== false && c.maxHp > 0 && c.hp < c.maxHp * 0.75),
     };
+    /* update369 (jj 18.12: „w pierwszej bitwie miałem info o life support, a powinna być instrukcja strzelania … to wyskoczyło
+       dopiero po tym, a powinno pierwsze”): the gunnery comes first — nothing, not even a module that is hit, before it */
+    if (has('weapons') && !seen('weapons')) return fightT >= AT.weapons ? 'weapons' : null;
     for (const t of order) {
       if (seen(t) || !has(t)) continue;
       if (fightT >= AT[t] || hit[t]?.()) return t;
@@ -200,9 +203,12 @@ const ModuleTips = (() => {
   const COL = { power: '#ffd27a', hand: '#1aff8c', gun: '#ff9a3c', aim: '#ff4a5a', text: '#d8e2f0', dim: '#7a90a8' };
   /** One line of coloured runs: [[text, colour], …] from (x, y). Returns the x it ended at. */
   function _runs(ctx, runs, x, y) {
+    /* update369: the kit's rich text — a module, the air, the power … each with its icon and colour */
+    if (typeof UIKit !== 'undefined' && UIKit.rich && RICH_ON.on) return UIKit.rich(ctx, runs, x, y, { size: 11 }).x;
     runs.forEach(([s, c]) => { ctx.fillStyle = c; ctx.fillText(s, x, y); x += ctx.measureText(s).width; });
     return x;
   }
+  const RICH_ON = { on: true };
   function _bolt(ctx, cx, cy, s, col) {
     ctx.fillStyle = col; ctx.beginPath();
     ctx.moveTo(cx + s * 0.15, cy - s * 0.5); ctx.lineTo(cx - s * 0.3, cy + s * 0.08); ctx.lineTo(cx - s * 0.02, cy + s * 0.08);
@@ -260,6 +266,14 @@ const ModuleTips = (() => {
         ctx.save(); _sight(ctx, r.x + r.w / 2, r.y + r.h / 2, 9 + 2 * Math.sin(now * 6), COL.aim, 2); ctx.restore();
         out.marks.push({ what: 'target', x: r.x, y: r.y, w: r.w, h: r.h, id: r.id });
       }
+    }
+    /* update369 (jj: „info niech pokaże, gdzie kliknąć”): the lesson's last word — a module's icon gives what it does — frames
+       one icon of hers and one of theirs */
+    if (_lesson.step === 'done') {
+      [n.room?.system, lessonTarget(enemy)?.system].forEach(sys => {
+        const b = sys?.badgeRect?.();
+        if (b) { _outline(ctx, b, '#4dc8ff', 'INFO', now); out.marks.push({ what: 'badge', ...b }); }
+      });
     }
     return out;
   }

@@ -319,6 +319,79 @@ const UIKit = (() => {
   }
 
   /* ── THE ICONS, drawn in code (the v41 sheet replaces them) ── */
+  /* ── RICH TEXT: A WORD THAT NAMES A THING CARRIES ITS ICON AND ITS COLOUR (update369, jj 18.12: „w instrukcji jak grać …
+     umieszczaj ikonki modułów i itemów — jak mówisz o powietrzu, to ikonka i kolor odpowiedni — i tak do wszystkiego;
+     wszystkie nasze teksty, dialogi powinny to mieć”). The keywords below, wherever they stand in a line, get the icon of
+     the kit's sheet before them and their own colour; everything else keeps the line's colour. Longest first. ── */
+  const RICH = [
+    ['LIFE SUPPORT', 'oxygen', '#8fd4ff'], ['AIR TANK', 'air', '#8fd4ff'], ['CREW LIST', 'crew', '#1aff8c'],
+    ['O₂', 'oxygen', '#8fd4ff'], ['O2', 'oxygen', '#8fd4ff'], ['air', 'air', '#8fd4ff'], ['AIR', 'air', '#8fd4ff'],
+    ['COCKPIT', 'cockpit', '#ffd700'], ['PILOT', 'cockpit', '#ffd700'], ['pilot', 'cockpit', '#ffd700'],
+    ['ENGINES', 'engines', '#1aff8c'], ['ENGINE', 'engines', '#1aff8c'], ['ENG', 'engines', '#1aff8c'], ['engines', 'engines', '#1aff8c'],
+    ['REACTOR', 'reactor', '#ffb020'], ['reactor', 'reactor', '#ffb020'],
+    ['WEAPONS', 'weapon', '#ff7c20'], ['WEAPON', 'weapon', '#ff7c20'], ['WPN', 'weapon', '#ff7c20'],
+    ['GUNS', 'weapon', '#ff7c20'], ['GUN', 'weapon', '#ff7c20'], ['guns', 'weapon', '#ff7c20'], ['gun', 'weapon', '#ff7c20'],
+    ['SHIELDS', 'shield', '#4db8ff'], ['SHIELD', 'shield', '#4db8ff'], ['shields', 'shield', '#4db8ff'],
+    ['MEDBAY', 'medbay', '#f2f6fa'], ['HULL', 'hull', '#c8d8e8'], ['hull', 'hull', '#c8d8e8'],
+    ['power', 'power', '#ffd27a'], ['POWER', 'power', '#ffd27a'],
+    ['He2', 'he2', '#ff6b8a'], ['CC', 'money', '#ffd700'],
+    ['CREW', 'crew', '#1aff8c'], ['crew', 'crew', '#1aff8c'], ['hands', 'crew', '#1aff8c'], ['hand', 'crew', '#1aff8c'],
+    ['repairs', 'repair', '#1aff8c'], ['REPAIR', 'repair', '#1aff8c'],
+    ['BROKER', 'sell', '#ffd700'], ['DRYDOCK', 'hull', '#4db8ff'], ['GUNSMITH', 'weapon', '#ff5566'],
+    ['PROBE', 'info', '#ffd27a'], ['CARGO', 'cargo', '#c8a860'], ['cargo', 'cargo', '#c8a860'],
+  ];
+  const RICH_RE = new RegExp('(?<![A-Za-z0-9₂])(' + RICH.map(([k]) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![A-Za-z0-9₂])', 'g');
+  const RICH_OF = Object.fromEntries(RICH.map(([k, ic, col]) => [k, { ic, col }]));
+  /** The pieces of a line: [{ t, col, ic? }] — a keyword is a piece of its own with its icon. */
+  function richPieces(text, col) {
+    const out = [], s = String(text ?? '');
+    let last = 0;
+    s.replace(RICH_RE, (m, k, at) => {
+      if (at > last) out.push({ t: s.slice(last, at), col });
+      out.push({ t: m, col: RICH_OF[m].col, ic: RICH_OF[m].ic });
+      last = at + m.length;
+      return m;
+    });
+    if (last < s.length) out.push({ t: s.slice(last), col });
+    return out;
+  }
+  /**
+   * Draw `text` (a string, or runs [[text, colour], …]) from x, y, wrapped at `maxW` (0: no wrap), line height `lh`,
+   * in `col`, each keyword with its icon (`size` px) and colour. The font is the caller's. Returns { x, y } where it ended.
+   */
+  function rich(ctx, text, x, y, o = {}) {
+    const maxW = o.maxW ?? 0, lh = o.lh ?? 14, col = o.col ?? '#d8e2f0', size = o.size ?? 12, gap = 2;
+    const runs = Array.isArray(text) ? text : [[text, col]];
+    const pieces = runs.flatMap(([t, c]) => richPieces(t, c ?? col));
+    const W = (t) => ctx.measureText?.(t)?.width ?? String(t).length * 6.6;
+    let cx = x, cy = y;
+    const ensure = (w) => { if (maxW && cx > x && cx + w > x + maxW) { cx = x; cy += lh; return true; } return false; };
+    pieces.forEach(p => {
+      if (p.ic) {
+        const w = size + gap + W(p.t);
+        ensure(w);
+        if (o.icons !== false) { icon(ctx, p.ic, cx + size / 2, cy - size * 0.36, size, p.col); cx += size + gap; }
+        ctx.fillStyle = p.col; ctx.fillText(p.t, cx, cy); cx += W(p.t);
+        return;
+      }
+      String(p.t).split(/(\s+)/).forEach(word => {
+        if (!word) return;
+        const w = W(word);
+        if (/^\s+$/.test(word)) { if (cx > x) cx += w; return; }
+        ensure(w);
+        ctx.fillStyle = p.col; ctx.fillText(word, cx, cy); cx += w;
+      });
+    });
+    return { x: cx, y: cy };
+  }
+  /** How far `rich` would go down from y (the y of its last line) — measured, nothing drawn. */
+  function richEnd(ctx, text, x, y, o = {}) {
+    const noop = () => {};
+    const dry = { measureText: (t) => ctx.measureText?.(t) ?? { width: String(t).length * 6.6 }, fillText: noop, fillRect: noop, drawImage: noop,
+                  save: noop, restore: noop, beginPath: noop, closePath: noop, arc: noop, moveTo: noop, lineTo: noop, fill: noop, stroke: noop,
+                  font: ctx.font };
+    return rich(dry, text, x, y, { ...o, icons: o.icons });
+  }
   function icon(ctx, key, cx, cy, size, col = '#d8e2f0') {
     const h = ICONS_H.indexOf(key);
     if (h >= 0) {                                            // the hold's sheet (update366)
@@ -529,6 +602,6 @@ const UIKit = (() => {
     if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
   }
 
-  return { STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+  return { STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
            V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

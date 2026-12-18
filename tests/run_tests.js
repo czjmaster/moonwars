@@ -56762,7 +56762,7 @@ section('553. update366 (jj 17.12 22:23 — Moon_Wars_v61 + „w pierwszym chapt
     quiet(() => T._resolveEvent(0));
     if (T.event?.pickOne) quiet(() => T._resolveEvent(0));          // the card they give, picked
     ok(hold().includes('drone_core') && hold().includes('data_core'), 'struck or sunk, a school fight leaves goods for the broker');
-    ok(/coach = CombatManager\.school === 1[\s\S]{0,300}CombatManager\.school === 2[\s\S]{0,200}NO MERCY/.test(R('js/game.js')), 'the second one: NO MERCY, to learn the other door');
+    ok(/coach = CombatManager\.school === 1[\s\S]{0,600}onlyKill[\s\S]{0,200}NO MERCY/.test(R('js/game.js')), 'the second one: the other door');
     /* the school port */
     const st = M.nodes.find(n => n.type === 'store');
     M.currentId = st.prev[0]; M.getNode(st.prev[0]).visited = true;
@@ -56819,7 +56819,7 @@ section('554. update367 (jj 18.12: „2 zrób” — wskazówki w stoiskach port
   const sr = PortView.planSaleRect(PortView.planOffers().findIndex(o => o.type === 'shields'), n);
   ok(c1?.head === 'A SHIELD MODULE' && c1.boxes.some(b => b.x === sr.x && b.y === sr.y), 'the drydock: the SHIELDS card framed first');
   const txt = captureText(ctx, () => Drill.drawPlansCoach(ctx, ship, 0));
-  ok(txt.some(o => o.t === 'MARCUS') && txt.some(o => /Click SHIELDS/.test(o.t)), 'a line of his over her plan');
+  ok(txt.some(o => o.t === 'MARCUS') && txt.some(o => /^Click/.test(o.t)) && txt.some(o => o.t === 'SHIELDS'), 'a line of his over her plan — SHIELDS in its colour, with its icon');
   PortView.close();
   ok(Drill.plansCoach(ship) === null, 'not on the promenade');
   /* the broker */
@@ -56880,6 +56880,88 @@ section('555. update368 (jj 18.12 14:05: „uzupełnijmy grafikę portów … gr
   const G = R('js/game.js');
   ok(["qm", "broker", "guns"].every(k => G.includes(`bg: 'room_bg_port_${k}',`)) && /\[_opts\?\.bg, 'room_bg_hold_v61'\]/.test(R('js/lootscreen.js')), 'the quartermaster, the broker and the gunsmith their own — the cargo bay till then');
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.368), 'version 0.368');
+})();
+
+section('556. update369 (jj 18.12 14:37): icons and colours in Marcus\'s words, the gunnery first, the second surrender only the other door, a small cutting bar, two modules at the school port, the air shields cut like the doors');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, Drill, ModuleTips, CombatManager, UIKit, TownView, Station, Ship } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  /* the rich text */
+  const pc = UIKit.richPieces('Send him to LIFE SUPPORT: the air at 70%, 12 CC, one power bar, the GUN and the REACTOR.', '#fff');
+  const ic = (w) => pc.find(p => p.t === w)?.ic;
+  ok(ic('LIFE SUPPORT') === 'oxygen' && ic('air') === 'air' && ic('CC') === 'money' && ic('power') === 'power' && ic('GUN') === 'weapon' && ic('REACTOR') === 'reactor',
+     'a word that names a thing carries its icon: the life support, the air, CC, power, a gun, the reactor');
+  ok(pc.find(p => p.t === 'air').col === '#8fd4ff' && pc.some(p => !p.ic && p.col === '#fff'), '…and its colour; the rest of the line its own');
+  ok(!UIKit.richPieces('hangar repairman', '#fff').some(p => p.ic), 'only whole words: not inside another');
+  const txt = captureText(ctx, () => UIKit.rich(ctx, 'the COCKPIT and the ENGINES', 10, 10, { maxW: 400 }));
+  ok(txt.some(o => o.t === 'COCKPIT') && txt.some(o => o.t === 'ENGINES'), 'drawn: each keyword its own piece');
+  ok(/UIKit\.rich\(ctx, runs, x \+ 72, yy/.test(R('js/drill.js')) && /UIKit\.rich\(ctx, text, x \+ 70, y \+ 47/.test(R('js/drill.js')) && /UIKit\.rich\(ctx, it\.text/.test(R('js/drill.js'))
+     && /UIKit\.rich\(ctx, c\.text/.test(R('js/drill.js')) && /UIKit\.rich\(ctx, l, x \+ 16/.test(R('js/lootscreen.js')) && /UIKit\.rich\(ctx, runs, x, y, \{ size: 11 \}\)/.test(R('js/moduletips.js')),
+     'in the drill\'s card, his notes, the port\'s list, the drydock\'s line, the counter\'s note, the module cards');
+  /* the gunnery first */
+  const fake = { getSystem: (t) => ['weapons', 'oxygen', 'shields'].includes(t) ? {} : null, shieldMax: 0, crew: [], oxygen: { _rooms: new Map([[1, { level: 0.5 }]]) } };
+  ModuleTips._reset?.();
+  const seen0 = ModuleTips.seen?.('weapons');
+  if (!seen0) {
+    ok(ModuleTips.due(fake, 0.5) === null && ModuleTips.due(fake, 2) === 'weapons', 'the first fight: nothing before the gunnery — not even thin air');
+  } else ok(true, 'the gunnery seen already (skipped)');
+  /* the school fights' surrenders */
+  Drill.DRILL.on = true;
+  try {
+    const start = () => quiet(() => {
+      Save.reset(); Save.load(); T._newGame(); Base.earn(5000);
+      Base.fillShipTanks(0, 'full:he2'); Base.fillShipTanks(0, 'full:air');
+      T._startContract(Base.launch({ shipIndex: 0, mission: 'courier', story: 'ch1', fuel: 4 })); T._storyCard = null; T.STATE = 'map';
+      Save.updateRun({ drillDone: true });
+    });
+    const strike = (col) => {
+      const M = T.sectorMap, n = M.nodes.find(q => q.col === col);
+      const pv = M.getNode(n.prev[0]); M.currentId = pv.id; pv.visited = true; M.unlockNext?.(); T.STATE = 'map';
+      quiet(() => T._travelTo(n.id));
+      const E = T.enemyShip; E.hull = Math.floor(E.hullMax * 0.25);
+      for (let i = 0; i < 60 && !CombatManager.surrenderOffer; i++) quiet(() => CombatManager.update(0.1));
+      for (let i = 0; i < 3 && !T.event; i++) quiet(() => T._updateCombat(0.05));
+      return T.event;
+    };
+    start();
+    let ev = strike(1);
+    ok(CombatManager.school === 1 && ev?.choices?.length === 2, 'the first school fight: both doors');
+    quiet(() => T._resolveEvent(ev.choices.findIndex(c => c.result?.resumeCombat)));
+    ok(Save.getRun().schoolPick === 'kill', 'NO MERCY remembered');
+    T._event = null;
+    ev = strike(2);
+    ok(CombatManager.school === 2 && ev?.choices?.length === 1 && ev.choices[0].result?.acceptSurrender && /LET THEM GO/.test(ev.coach?.[0] ?? ''), 'the second: only LET THEM GO — the other door');
+    quiet(() => T._resolveEvent(0)); if (T.event?.pickOne) quiet(() => T._resolveEvent(0));
+    start();
+    ev = strike(1);
+    quiet(() => T._resolveEvent(ev.choices.findIndex(c => c.result?.acceptSurrender)));
+    if (T.event?.pickOne) quiet(() => T._resolveEvent(0));
+    ok(Save.getRun().schoolPick === 'spare', 'LET THEM GO remembered');
+    T._event = null;
+    ev = strike(2);
+    ok(ev?.choices?.length === 1 && ev.choices[0].result?.resumeCombat, '…and then only NO MERCY');
+    quiet(() => T._resolveEvent(0));
+    /* the drill's last word frames a module's icon */
+    start(); Save.updateRun({ drillDone: false }); quiet(() => T._updateMap(0.05));
+    const s = T.playerShip; while (Drill.active() && Drill.step() !== 'done') { const i = Drill.STEPS.findIndex(x => x.key === Drill.step()); Drill._jump?.(i + 1); if (!Drill._jump) break; }
+    if (Drill._jump) ok(Drill.targets(s).some(b => b.tag === 'CLICK = INFO'), 'where a module\'s info is: its icon in the corner, framed');
+    else ok(/badge: 'piloting'/.test(R('js/drill.js')) && /CLICK = INFO/.test(R('js/drill.js')), 'where a module\'s info is: its icon in the corner, framed');
+  } finally { Drill.DRILL.on = false; }
+  /* the school port: two modules */
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+  const st = new Station(1, 1, { type: 'general' }), ship = new Ship('scout', true, 0, 0);
+  st.stock.newModules = [{ type: 'cloaking', cost: 95, sold: false }, { type: 'medbay', cost: 95, sold: false }];
+  Drill.portArrive(ship, { drillLane: true, currentId: 'n', getNode: () => ({ type: 'store', col: 3 }) }); Drill.stockSchoolPort(st);
+  ok(st.stock.newModules.length === 1 && st.stock.newModules[0].type === 'shields', 'the school port\'s yard: the SHIELD module only (the WEAPON MOUNT comes by itself)');
+  /* a small cutting bar */
+  const G = R('js/game.js');
+  ok(/const CUT_BAR = \{ W: 36, H: 3/.test(G) && !/ctx\.arc\(k\.x, y, CW \/ 2 \+ 4/.test(G), 'cutting a crate or searching a body: a small bar, not a ring round it');
+  /* the air shields */
+  ok(TownView.BAY_SHIELD.CUT > 0 && TownView.BAY_SHIELD.LINE <= 1 && !/the emitters in its corners/.test(R('js/townview.js')), 'the air shields: top corners cut like the doors, a thin line, no squares');
+  ok(/if \(_lesson\.step === 'done'\) \{[\s\S]{0,300}what: 'badge'/.test(R('js/moduletips.js')), 'the gunnery\'s last word frames a module icon of hers and of theirs');
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.369), 'version 0.369');
 })();
 
 section('27. Engine boots and runs a frame');

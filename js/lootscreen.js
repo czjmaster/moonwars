@@ -1280,7 +1280,7 @@ const LootScreen = (() => {
       ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('MARCUS', x + 16, y + 20);
       ctx.fillStyle = '#ffd27a'; ctx.font = 'bold 13px Orbitron, monospace'; ctx.fillText(coach[0], x + 80, y + 20);
       ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
-      String(coach[1]).split('\n').forEach((l, i) => ctx.fillText(l, x + 16, y + 42 + i * 18));
+      String(coach[1]).split('\n').forEach((l, i) => { if (typeof UIKit !== 'undefined' && UIKit.rich) UIKit.rich(ctx, l, x + 16, y + 42 + i * 18, { col: '#d8e2f0' }); else ctx.fillText(l, x + 16, y + 42 + i * 18); });   // update369: icons
       return;
     }
     if (!it) {

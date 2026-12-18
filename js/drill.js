@@ -119,7 +119,7 @@ const Drill = (() => {
       lines: [[['The ', TXT], ['ENGINES', ACC.mod], [' have two bars and only one lit. Click the dark one under ENG.', TXT]],
               [['Leave ', DIM], ['ONE unit of the reactor free', GOLD], [' — the LIFT runs on it. Without it nobody rides between decks.', DIM]]],
       ok: (s) => { const e = sys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower); } },
-    { key: 'done', head: 'THAT IS HER', next: true, last: true,
+    { key: 'done', head: 'THAT IS HER', next: true, last: true, badge: 'piloting',
       lines: [[['Every module has its ', TXT], ['icon', ACC.mod], [' — click one, hers or theirs, for what it does. Upgrades work the same for every module.', TXT]],
               [['Open the MAP (M) and jump. In a fight, SPACE pauses: give orders, then let it run.', DIM]]] },
   ];
@@ -192,6 +192,8 @@ const Drill = (() => {
     if (dest && !sent) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.mod, tag: picked || !who ? 'CLICK' : '', dim: !!who && !picked });
     if (st.pips && (!dest || sent)) { const r = _pipRect(ship, st.pips); if (r) out.push({ ...r, col: ACC.power, tag: 'CLICK' }); }
     if (st.key === 'oxygen' && sent) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.crew, tag: 'REPAIRING…' });
+    /* update369 (jj: „info niech pokaże, gdzie kliknąć, jak jest info o modułach”): the module's icon in its corner, framed */
+    if (st.badge) { const b = sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, col: ACC.mod, tag: 'CLICK = INFO' }); }
     return out;
   }
 
@@ -230,7 +232,12 @@ const Drill = (() => {
     });
     ctx.restore();
     /* the card */
-    const x = C.X, y = C.Y, w = C.W, h = 136;
+    const x = C.X, y = C.Y, w = C.W;
+    ctx.font = '11px Share Tech Mono, monospace';
+    const R = typeof UIKit !== 'undefined' && UIKit.rich;
+    let hy = y + 54;                                            // how tall its lines make it (update369: icons in them)
+    st.lines.forEach((runs, k) => { hy = (R ? UIKit.richEnd(ctx, runs, x + 72, hy, { maxW: w - 84, lh: 15 }).y : _runs(ctx, runs, x + 72, hy, w - 84, 14)) + (k === 0 ? 18 : 15); });
+    const h = Math.max(118, hy - y + (st.next ? 26 : 12));
     const a = Math.min(1, T / DRILL.FADE);
     ctx.save(); ctx.globalAlpha = a;
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
@@ -243,7 +250,7 @@ const Drill = (() => {
     ctx.font = 'bold 13px Orbitron, monospace'; ctx.fillStyle = GOLD; ctx.fillText(st.head, x + 72, y + 36);
     ctx.font = '11px Share Tech Mono, monospace';
     let yy = y + 54;
-    st.lines.forEach((runs, k) => { yy = _runs(ctx, runs, x + 72, yy, w - 84, 14) + (k === 0 ? 17 : 14); });
+    st.lines.forEach((runs, k) => { yy = (R ? UIKit.rich(ctx, runs, x + 72, yy, { maxW: w - 84, lh: 15 }).y : _runs(ctx, runs, x + 72, yy, w - 84, 14)) + (k === 0 ? 18 : 15); });
     ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893';
     const skip = { x: x + w - 86, y: y + 6, w: 78, h: 16 };
     ctx.fillText('SKIP THE DRILL', x + w - 10, y + 18); ctx.textAlign = 'left';
@@ -270,11 +277,13 @@ const Drill = (() => {
     const [head, text] = note, x = at.x ?? 330, y = at.y ?? 96, w = at.w ?? 620;
     ctx.save();
     ctx.font = '11px Share Tech Mono, monospace';
+    const R = typeof UIKit !== 'undefined' && UIKit.rich;
     const words = String(text).split(' '), lines = [];
     let line = '';
     words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if ((ctx.measureText?.(t)?.width ?? t.length * 6.6) > w - 84 && line) { lines.push(line); line = wd; } else line = t; });
     if (line) lines.push(line);
-    const h = Math.max(64, 34 + lines.length * 14 + 8);
+    const endY = R ? UIKit.richEnd(ctx, text, x + 70, y + 47, { maxW: w - 84, lh: 15 }).y : y + 47 + (lines.length - 1) * 14;
+    const h = Math.max(64, endY - y + 12);
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
     else { ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = GOLD; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
     const face = typeof faceFn === 'function' ? faceFn('marcus') : null;
@@ -283,7 +292,8 @@ const Drill = (() => {
     ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(at.who ?? 'MARCUS', x + 70, y + 16);
     ctx.fillStyle = GOLD; ctx.font = 'bold 12px Orbitron, monospace'; ctx.fillText(head, x + 70, y + 31);
     ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace';
-    lines.forEach((l, i) => ctx.fillText(l, x + 70, y + 47 + i * 14));
+    if (R) UIKit.rich(ctx, text, x + 70, y + 47, { maxW: w - 84, lh: 15, col: TXT });
+    else lines.forEach((l, i) => ctx.fillText(l, x + 70, y + 47 + i * 14));
     ctx.restore();
     return { x, y, w, h };
   }
@@ -307,10 +317,10 @@ const Drill = (() => {
   /* the school port has what the list asks for (update367): a SHIELD module first on its yard, a reactor bar */
   function stockSchoolPort(station) {
     if (!_port || !station?.stock) return;
-    const nm = station.stock.newModules ?? (station.stock.newModules = []);
-    if (!_port.shields && !nm.some(m => m.type === 'shields' && !m.sold)) nm.unshift({ type: 'shields', cost: 70 + (station.sector ?? 1) * 12, sold: false });
-    const i = nm.findIndex(m => m.type === 'shields');
-    if (i > 0) nm.unshift(...nm.splice(i, 1));
+    /* update369 (jj 18.12: „moduły tylko 2 — broń lub osłony — są w 1. porcie”): its yard sells the SHIELD module and nothing
+       else; the yard adds the WEAPON MOUNT by itself while her hull has room (PortView.planOffers) */
+    const sh = station.stock.newModules?.find(m => m.type === 'shields');
+    station.stock.newModules = _port.shields ? [] : [sh && !sh.sold ? sh : { type: 'shields', cost: 70 + (station.sector ?? 1) * 12, sold: false }];
     station.stock.reactorUpgrade = true;
   }
   const isSchoolPort = () => !!_port;
@@ -356,7 +366,8 @@ const Drill = (() => {
     ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('MARCUS', x + 10, y + 15);
     ctx.fillStyle = GOLD; ctx.font = 'bold 11px Orbitron, monospace'; ctx.fillText(c.head, x + 62, y + 15);
-    ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText(c.text, x + 10, y + 32);
+    ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace';
+    if (typeof UIKit !== 'undefined' && UIKit.rich) UIKit.rich(ctx, c.text, x + 10, y + 32, { col: TXT, size: 11 }); else ctx.fillText(c.text, x + 10, y + 32);
     c.boxes.forEach(b => {
       ctx.globalAlpha = 0.5 + 0.5 * pulse; ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.strokeRect(b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5);
       if (b.tag) {
@@ -404,20 +415,23 @@ const Drill = (() => {
   function drawPortList(ctx, ship, faceFn = null) {
     const L = portList(ship);
     if (!L) return null;
-    const x = 860, y = 96, w = 404, h = 40 + L.length * 30 + 10;
+    const x = 860, y = 96, w = 404, h = 40 + L.length * 34 + 10;
     ctx.save();
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
     else { ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h); }
     ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('MARCUS · AT THE PORT', x + 14, y + 18);
     ctx.fillStyle = GOLD; ctx.font = 'bold 12px Orbitron, monospace'; ctx.fillText('A PORT PAYS FOR THE CONTRACT', x + 14, y + 34);
     L.forEach((it, i) => {
-      const yy = y + 56 + i * 30;
+      const yy = y + 56 + i * 34;
       ctx.fillStyle = it.ok ? '#1aff8c' : '#5f7893'; ctx.font = 'bold 14px Share Tech Mono, monospace';
       ctx.fillText(it.ok ? '✓' : '□', x + 14, yy);
       ctx.fillStyle = it.ok ? '#8aa0b8' : TXT; ctx.font = '11px Share Tech Mono, monospace';
-      const words = it.text.split(' '); let line = '', ly = yy - 4;
-      words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if ((ctx.measureText?.(t)?.width ?? t.length * 6.6) > w - 50 && line) { ctx.fillText(line, x + 34, ly); line = wd; ly += 13; } else line = t; });
-      ctx.fillText(line, x + 34, ly);
+      if (typeof UIKit !== 'undefined' && UIKit.rich) UIKit.rich(ctx, it.text, x + 34, yy - 4, { maxW: w - 50, lh: 14, col: it.ok ? '#8aa0b8' : TXT, icons: !it.ok });
+      else {
+        const words = it.text.split(' '); let line = '', ly = yy - 4;
+        words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if ((ctx.measureText?.(t)?.width ?? t.length * 6.6) > w - 50 && line) { ctx.fillText(line, x + 34, ly); line = wd; ly += 13; } else line = t; });
+        ctx.fillText(line, x + 34, ly);
+      }
     });
     ctx.restore();
     void faceFn;
@@ -448,7 +462,7 @@ const Drill = (() => {
     ctx.restore();
   }
 
-  return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null),
+  return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null), _jump: (i) => { if (_d) { _d.i = Math.min(STEPS.length - 1, i); _d.t = 0; } },
            _reset: () => { _d = null; _card = null; _boxes = []; }, card: () => _card };
 })();
 

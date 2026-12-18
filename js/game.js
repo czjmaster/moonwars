@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.368';
+const GAME_VERSION = '0.369';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -4371,6 +4371,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.restore();
   }
 
+  const CUT_BAR = { W: 36, H: 3, GAP: 8 };   // the cutting's progress over a crate or a body (update369)
   function _drawSalvage(ctx) {
     if (!CombatManager.salvage) return;
     const t = (_prevTime ?? 0) / 1000;
@@ -4412,11 +4413,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       ctx.restore();
       // cut progress / label
+      /* update369 (jj 18.12: „za duży pasek pokazujący czas lutowania — zrób mały bar postępu”): a small bar over the crate
+         or the body, not a ring round all of it */
       if (k.cutT > 0 && k.state === 'sealed') {
         const p = Utils.clamp(k.cutT / (body ? EVA.BODY_CUT : SALVAGE.CUT_SECONDS), 0, 1);
-        ctx.beginPath();
-        ctx.arc(k.x, y, CW / 2 + 4, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2);
-        ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3; ctx.stroke();
+        const bw = CUT_BAR.W, bx = Math.round(k.x - bw / 2), by = Math.round(y - CH / 2 - CUT_BAR.GAP);
+        ctx.fillStyle = 'rgba(7,8,15,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, CUT_BAR.H + 2);
+        ctx.fillStyle = '#ffd700'; ctx.fillRect(bx, by, Math.round(bw * p), CUT_BAR.H);
       }
       ctx.font = '8px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
@@ -5679,10 +5682,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          the words name those two and no more */
       const keys = _offerCards(offers[0]);
       /* THE SCHOOL RUN (update366, jj: „w jednej walce gracz niech wybierze przyjęcie poddania, w 2 nieprzyjęcie”) */
+      /* update369 (jj 18.12: „w 2 walce ma być tylko jedna możliwość wyboru — jak 1. wybór gracz wybrał, to w 2. walce jest tylko
+         ta druga odpowiedź”): the first school fight lets him choose; the second offers only the door he did not take */
+      const firstPick = CombatManager.school === 2 ? (Save.getRun()?.schoolPick ?? null) : null;
+      const onlyKill = firstPick === 'spare', onlySpare = firstPick === 'kill';
       const coach = CombatManager.school === 1
-        ? ['THEY STRIKE THEIR COLOURS', 'Take it this time: LET THEM GO. They pay you to live — the cards on the button — and your name gets a little better (karma).']
-        : CombatManager.school === 2
-        ? ['NO MERCY — THIS ONCE', 'Learn the other door: NO MERCY. The fight goes on, you take the whole wreck — and your name gets worse. Crews that hear it surrender less.']
+        ? ['THEY STRIKE THEIR COLOURS', 'Your call. LET THEM GO: they pay to live (the cards on the button) and your name gets better (karma). '
+                                      + 'NO MERCY: the fight goes on, the whole wreck is yours, your name gets worse. Next fight, the other one.']
+        : onlyKill
+        ? ['NO MERCY — THIS TIME', 'Last time you let them go. Now the other door: NO MERCY. The fight goes on, you take the whole wreck — and crews that hear of it surrender less.']
+        : onlySpare
+        ? ['LET THEM GO — THIS TIME', 'Last time you finished them. Now the other door: LET THEM GO. They pay you to live — the cards on the button — and your name gets better.']
         : null;
       _event = {
         coach,
@@ -5697,12 +5707,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           /* WHAT THEY GIVE, ON THE BUTTON (update333, jj 15.12: „jak mamy nagrodę za pozwolenie na ucieczkę, to nie wiemy, co
              dają — nie ma info; dopiero jak się zgodzimy, dostajemy nagrodę i wybór”): the line was typed out slowly and the
              tags beside the choice were dim; the choice itself names the two cards now */
-          { label: `Let them go — ${keys.length > 1 ? 'pick one' : 'take'}: ${_offerWords(offers[0], keys, gun?.label)}`,
-            result: { ...offers[0], acceptSurrender: true,
-                      karma: Commander?.KARMA?.HELP_AT_COST ?? 5 } },
-          { label: 'No mercy — finish them',
-            result: { resumeCombat: true,
-                      karma: Commander?.KARMA?.KILL_HELPLESS ?? -10 } },
+          ...(onlyKill ? [] : [{ label: `Let them go — ${keys.length > 1 ? 'pick one' : 'take'}: ${_offerWords(offers[0], keys, gun?.label)}`,
+            result: { ...offers[0], acceptSurrender: true, schoolPick: CombatManager.school === 1 ? 'spare' : undefined,
+                      karma: Commander?.KARMA?.HELP_AT_COST ?? 5 } }]),
+          ...(onlySpare ? [] : [{ label: 'No mercy — finish them',
+            result: { resumeCombat: true, schoolPick: CombatManager.school === 1 ? 'kill' : undefined,
+                      karma: Commander?.KARMA?.KILL_HELPLESS ?? -10 } }]),
         ],
       };
       STATE = 'event';
@@ -8030,6 +8040,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _startCombat(pc.difficulty, pc.nebula);
       return;
     }
+    if (result.schoolPick) Save.updateRun({ schoolPick: result.schoolPick });   // chapter 1's first surrender: which door (update369)
     if (result.resumeCombat) {
       _event = null;
       STATE = 'combat';
