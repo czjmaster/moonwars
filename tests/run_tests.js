@@ -56796,6 +56796,52 @@ section('553. update366 (jj 17.12 22:23 — Moon_Wars_v61 + „w pierwszym chapt
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.366), 'version 0.366');
 })();
 
+section('554. update367 (jj 18.12: „2 zrób” — wskazówki w stoiskach portu, klik po kliku): Marcus at the school port\'s drydock, broker and gunsmith');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Save, Drill, PortView, Station, Ship, CargoItem, LootScreen, CargoGrid } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+  Save.updateRun({ scrap: 500 });
+  const ship = new Ship('scout', true, 0, 0), st = new Station(1, 1, { type: 'general' });
+  st.stock.newModules = [{ type: 'cloaking', cost: 95, sold: false }];
+  st.stock.reactorUpgrade = false;
+  const map = { drillLane: true, currentId: 'n', getNode: () => ({ type: 'store', col: 3 }) };
+  ok(Drill.portArrive(ship, map) && Drill.isSchoolPort(), 'the school port is known');
+  Drill.stockSchoolPort(st);
+  ok(st.stock.newModules[0].type === 'shields' && st.stock.reactorUpgrade === true, 'its yard has a SHIELD module first and a reactor bar, whatever it rolled');
+  ok(!Drill.portArrive(ship, { drillLane: false, currentId: 'n', getNode: () => ({ type: 'store', col: 3 }) }) && !Drill.plansCoach(ship), 'any other port: no Marcus');
+  Drill.portArrive(ship, map); Drill.stockSchoolPort(st);
+  /* the drydock */
+  PortView.open(st, ship); PortView.openPlans();
+  const c1 = Drill.plansCoach(ship), n = PortView.planOffers().length;
+  const sr = PortView.planSaleRect(PortView.planOffers().findIndex(o => o.type === 'shields'), n);
+  ok(c1?.head === 'A SHIELD MODULE' && c1.boxes.some(b => b.x === sr.x && b.y === sr.y), 'the drydock: the SHIELDS card framed first');
+  const txt = captureText(ctx, () => Drill.drawPlansCoach(ctx, ship, 0));
+  ok(txt.some(o => o.t === 'MARCUS') && txt.some(o => /Click SHIELDS/.test(o.t)), 'a line of his over her plan');
+  PortView.close();
+  ok(Drill.plansCoach(ship) === null, 'not on the promenade');
+  /* the broker */
+  ship.cargo.autoPlace(new CargoItem('drone_core'));
+  ok(Drill.lootCoach('broker', ship)?.[0] === 'SELL THE GOODS', 'the broker: sell the goods — how, click by click');
+  ship.cargo.items.filter(i => i.defKey === 'drone_core').forEach(i => ship.cargo.remove(i));
+  ok(Drill.lootCoach('broker', ship)?.[0] === 'SOLD', '…and then where to next');
+  /* the gunsmith */
+  const full = (ship.weapons ?? []).filter(Boolean).length >= (ship.weaponRooms ?? []).length;
+  ok(Drill.lootCoach('guns', ship)?.[0] === (full ? 'NO FREE MOUNT' : 'BUY A GUN'), 'the gunsmith: a gun needs a free mount — said so when there is none');
+  /* the cargo screen draws it in its help box */
+  const g1 = new CargoGrid(6, 6), g2 = new CargoGrid(5, 3);
+  quiet(() => LootScreen.openLoot(g1, g2, { title: 'BROKER', leftLabel: 'HIS COUNTER', holdLabel: 'YOUR HOLD', doneLabel: 'BACK', coach: () => ['SELL THE GOODS', 'one\ntwo'] }));
+  const lt = captureText(ctx, () => quiet(() => LootScreen.draw(ctx)));
+  ok(lt.some(o => o.t === 'SELL THE GOODS') && lt.some(o => o.t === 'two'), 'the cargo screen: his note where its help text was');
+  LootScreen.close?.();
+  const G = R('js/game.js');
+  ok(/coach: \(\) => \(typeof Drill !== 'undefined' \? Drill\.lootCoach\('broker', _playerShip\)/.test(G) && /Drill\.lootCoach\('guns', _playerShip\)/.test(G)
+     && /PortView\.view\(\) === 'plans'\) Drill\.drawPlansCoach/.test(G) && /if \(PortView\.view\(\) === 'port'\) Drill\.drawPortList/.test(G), 'wired: the broker, the gunsmith, the drydock; the list on the promenade only');
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.367), 'version 0.367');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

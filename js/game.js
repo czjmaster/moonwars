@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.366';
+const GAME_VERSION = '0.367';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -5357,7 +5357,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     } else if (t === 'store') {
       _station = new Station(Save.getRun()?.sector ?? 1, Date.now(), { type: node.portType });   // the kind the map rolled (update161)
       _station.nodeId = node.id;          // the port stays here while we do (update150)
-      if (typeof Drill !== 'undefined') Drill.portArrive(_playerShip, _sectorMap);   // update366
+      if (typeof Drill !== 'undefined' && Drill.portArrive(_playerShip, _sectorMap)) Drill.stockSchoolPort(_station);   // update366/367
       _customs(_station);
       _deliverJobs(_station);
       /* A PORT RESTS THE COMMANDER (update98): since update182 a research
@@ -9212,6 +9212,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         ? { ok: false, message: 'Sold is sold — he will not part with it.' }
         : st.sellToBroker(it, qty)),
       leftPanel:  (ctx, R) => PortView.drawKeeper(ctx, 'broker', R),
+      coach: () => (typeof Drill !== 'undefined' ? Drill.lootCoach('broker', _playerShip) : null),   // update367
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
       onUnpack: _unpackCargo,
       onClose: () => { STATE = 'station'; _beginFade(); _saveShip(); },
@@ -9241,6 +9242,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       noSaleText: () => 'he deals in guns — the BROKER takes the rest',
       transfer: (it, qty, from, to) => st.transferAtGunsmith(it, to === hold ? 'buy' : 'sell'),
       leftPanel:  (ctx, R) => PortView.drawKeeper(ctx, 'guns', R),
+      coach: () => (typeof Drill !== 'undefined' ? Drill.lootCoach('guns', _playerShip) : null),     // update367
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
       extraButtons: [{ label: 'MOUNTS ▶', fn: () => {
         _portDom = true;
@@ -9333,7 +9335,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _drawStation(ctx) {
     if (_portMode && typeof PortView !== 'undefined' && PortView.isOpen()) {
       PortView.draw(ctx);
-      if (typeof Drill !== 'undefined') Drill.drawPortList(ctx, _playerShip);   // chapter 1's school port: what to do here (update366)
+      if (typeof Drill !== 'undefined') {                                       // chapter 1's school port: what to do here (update366)
+        if (PortView.view() === 'port') Drill.drawPortList(ctx, _playerShip);  // the list on the promenade only (update367)
+        else if (PortView.view() === 'plans') Drill.drawPlansCoach(ctx, _playerShip, (_prevTime ?? 0) / 1000);   // and the drydock step by step
+      }
       if (_customsCard) {                                                      // what customs took (update366)
         ctx.fillStyle = 'rgba(3,5,10,0.6)'; ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
         const r = (typeof Drill !== 'undefined') ? Drill.drawNote(ctx, _customsCard, null, { x: 340, y: 280, w: 600, who: 'PORT CUSTOMS' }) : null;

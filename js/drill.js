@@ -304,6 +304,90 @@ const Drill = (() => {
       : null;
     return !!_port;
   }
+  /* the school port has what the list asks for (update367): a SHIELD module first on its yard, a reactor bar */
+  function stockSchoolPort(station) {
+    if (!_port || !station?.stock) return;
+    const nm = station.stock.newModules ?? (station.stock.newModules = []);
+    if (!_port.shields && !nm.some(m => m.type === 'shields' && !m.sold)) nm.unshift({ type: 'shields', cost: 70 + (station.sector ?? 1) * 12, sold: false });
+    const i = nm.findIndex(m => m.type === 'shields');
+    if (i > 0) nm.unshift(...nm.splice(i, 1));
+    station.stock.reactorUpgrade = true;
+  }
+  const isSchoolPort = () => !!_port;
+
+  /* ── MARCUS AT EACH STALL OF THE SCHOOL PORT (update367, jj 18.12: „2 zrób” — wskazówki w stoiskach, klik po kliku) ──
+     What to click next, by what she has done: a note and gold frames. The plans are PortView's canvas (its own rects);
+     the broker and the gunsmith are the cargo screen — a note in its help box (LootScreen `coach`). */
+  function plansCoach(ship) {
+    if (!_port || !ship || typeof PortView === 'undefined' || PortView.view?.() !== 'plans') return null;
+    const L = portList(ship), st = PortView.planState?.() ?? {}, offers = PortView.planOffers?.() ?? [];
+    const boxes = [];
+    if (!L[1].ok) {
+      const k = offers.findIndex(o => (o.type ?? o.kind) === 'shields');
+      if (k >= 0 && !st.offer) {
+        const r = PortView.planSaleRect(k, offers.length); boxes.push({ ...r, col: '#4db8ff', tag: 'CLICK' });
+        return { head: 'A SHIELD MODULE', text: 'Click SHIELDS under NEW MODULES. Short of CC? The BROKER first — sell the goods from the fights.', boxes };
+      }
+      if (st.offer) {
+        (ship.rooms ?? []).filter(r => r.type === 'empty').forEach(r => {
+          const q = PortView.planRoomRect(r.id); if (q) boxes.push({ ...q, col: '#1aff8c', tag: 'CLICK' });
+        });
+        return { head: 'NOW A FREE BAY', text: 'Click an EMPTY BAY on her plan — the module is built into it. Power it in a fight from the bars, like the others.', boxes };
+      }
+    }
+    if (!L[2].ok) {
+      const rx = ship.getSystem?.('reactor') ? ship.getRoomById(ship.getSystem('reactor').roomId) : (ship.rooms ?? []).find(r => r.type === 'reactor');
+      const sel = st.sel != null && rx && (st.sel === rx.id || st.sel?.id === rx.id);
+      if (!sel && rx) { const q = PortView.planRoomRect(rx.id); if (q) boxes.push({ ...q, col: '#ffd27a', tag: 'CLICK' }); }
+      else { const up = PortView.planRects?.().up; if (up) boxes.push({ ...up, col: '#ffd27a', tag: 'CLICK' }); }
+      return { head: 'ONE MORE REACTOR BAR', text: sel ? 'Now the upgrade button on the right: one more bar of power for every module.'
+                                                       : 'Click the REACTOR on her plan. Every module levels up the same way — pick it, then the button.', boxes };
+    }
+    if (!L[1].ok) return { head: 'A MODULE OR A GUN', text: 'No shields here today — the GUNSMITH sells guns; a WEAPON MOUNT from this yard gives one a place.', boxes };
+    const back = PortView.planRects?.().back; if (back) boxes.push({ ...back, col: '#1aff8c', tag: '' });
+    return { head: 'DONE HERE', text: 'BACK to the promenade. The DRYDOCK also welds the hull — every port, when she is hit.', boxes };
+  }
+  function drawPlansCoach(ctx, ship, t = 0) {
+    const c = plansCoach(ship);
+    if (!c) return null;
+    const x = 26, y = 420, w = 826, h = 40, pulse = 0.55 + 0.45 * Math.sin(t * 5);
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('MARCUS', x + 10, y + 15);
+    ctx.fillStyle = GOLD; ctx.font = 'bold 11px Orbitron, monospace'; ctx.fillText(c.head, x + 62, y + 15);
+    ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText(c.text, x + 10, y + 32);
+    c.boxes.forEach(b => {
+      ctx.globalAlpha = 0.5 + 0.5 * pulse; ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.strokeRect(b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5);
+      if (b.tag) {
+        ctx.globalAlpha = 1; ctx.font = 'bold 10px Share Tech Mono, monospace';
+        ctx.fillStyle = 'rgba(4,8,16,0.88)'; ctx.fillRect(b.x + b.w / 2 - 22, b.y - 18, 44, 14);
+        ctx.fillStyle = b.col; ctx.textAlign = 'center'; ctx.fillText(b.tag, b.x + b.w / 2, b.y - 8); ctx.textAlign = 'left';
+      }
+    });
+    ctx.restore();
+    return c;
+  }
+  /** The cargo screen's note at the broker's and the gunsmith's: [head, lines]. */
+  function lootCoach(where, ship) {
+    if (!_port || !ship) return null;
+    const L = portList(ship), hold = (ship.cargo?.items ?? []);
+    if (where === 'broker') {
+      if (!L[0].ok) return ['SELL THE GOODS', 'Click the DRONE CORE in YOUR HOLD (right), then any cell of HIS COUNTER (left): sold, the CC in your purse.\n'
+                                             + 'Then the DATA CORES the same way. Double-click sends a crate straight across.'];
+      return ['SOLD', 'The purse is full enough. Now the DRYDOCK: a SHIELD module and a reactor bar.'];
+    }
+    if (where === 'guns') {
+      const boxed = hold.some(i => /^gun_crate/.test(i.defKey ?? ''));
+      const mounts = (ship.weaponRooms ?? []).length, guns = (ship.weapons ?? []).filter(Boolean).length;
+      if (guns >= mounts) return ['NO FREE MOUNT', 'Every gun mount of hers is taken. A WEAPON MOUNT at the DRYDOCK gives a new gun a place —\n'
+                                                 + 'or take the SHIELD module there instead.'];
+      if (!boxed) return ['BUY A GUN', 'Click a gun on HIS RACK (left), then a cell of YOUR HOLD (right): bought, boxed.'];
+      return ['FIT IT', 'Click the boxed gun in YOUR HOLD, then USE (UNBOX & FIT): it is bolted onto the free mount.'];
+    }
+    return null;
+  }
+
   function portList(ship) {
     if (!_port || !ship) return null;
     const goods = ['drone_core', 'data_core'];
@@ -364,7 +448,7 @@ const Drill = (() => {
     ctx.restore();
   }
 
-  return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null),
+  return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null),
            _reset: () => { _d = null; _card = null; _boxes = []; }, card: () => _card };
 })();
 

@@ -1271,6 +1271,15 @@ const LootScreen = (() => {
 
     ctx.textAlign = 'left';
     const it = _carry?.item || _sel;
+    /* MARCUS AT THE COUNTER (update367): chapter 1's school port says what to do here, step by step */
+    const coach = !it && typeof _opts?.coach === 'function' ? _opts.coach() : null;
+    if (coach) {
+      ctx.fillStyle = '#c8a860'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('MARCUS', x + 16, y + 20);
+      ctx.fillStyle = '#ffd27a'; ctx.font = 'bold 13px Orbitron, monospace'; ctx.fillText(coach[0], x + 80, y + 20);
+      ctx.fillStyle = '#d8e2f0'; ctx.font = '12px Share Tech Mono, monospace';
+      String(coach[1]).split('\n').forEach((l, i) => ctx.fillText(l, x + 16, y + 42 + i * 18));
+      return;
+    }
     if (!it) {
       ctx.fillStyle = '#3d4a63';
       ctx.font = '12px Share Tech Mono, monospace';
