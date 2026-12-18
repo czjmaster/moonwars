@@ -68,6 +68,9 @@ const PATROL = {
      the share of captains who take one */
   BRIBE: [60, 80, 100],
   BRIBE_ODDS: 0.5,
+  /* THE BIGGER ENVELOPE (update366, jj 17.12: „przy przekupieniu skanera … zrób 2 wybory — jeden kosztuje więcej, ale
+     większa szansa, że kapitan się przekupi; jak gracz będzie miał kontrabandę, to warto będzie zapłacić więcej”) */
+  BRIBE_BIG: { mult: 2, odds: 0.85 },
   /* the search */
   INSPECTORS: 2,
   SEARCH_ROOMS: 3,     // rooms of the deck they come aboard on, between them
@@ -106,10 +109,10 @@ const Patrol = (() => {
 
   /* ── THE FIGHT ───────────────────────────────────────────── */
 
-  function begin(combat, rnd = Math.random()) {
+  function begin(combat, rnd = Math.random(), rnd2 = Math.random()) {
     S = { phase: 'approach', t: PATROL.HAIL_DELAY, hail: null, graceT: null, warned: false,
           scan: 0, found: false, inspectors: [], searched: 0, verdict: null, combat,
-          takesBribes: rnd < PATROL.BRIBE_ODDS, bribeTried: false, bribed: false };
+          takesBribes: rnd < PATROL.BRIBE_ODDS, takesBig: rnd2 < PATROL.BRIBE_BIG.odds, bribeTried: false, bribed: false };
     return S;
   }
 
@@ -119,12 +122,14 @@ const Patrol = (() => {
     return L[Math.max(0, Math.min(L.length - 1, (sector ?? 1) - 1))];
   }
 
-  /** Offer the money: taken (paid, she will let go) or refused (she boards). */
-  function _bribe() {
+  /** The bigger envelope's price (update366). */
+  function bigBribePrice(sector) { return bribePrice(sector) * PATROL.BRIBE_BIG.mult; }
+  /** Offer the money: taken (paid, she will let go) or refused (she boards). `big`: the bigger envelope (update366). */
+  function _bribe(big = false) {
     S.bribeTried = true;
     const run = typeof Save !== 'undefined' ? Save.getRun() : null;
-    const price = bribePrice(run?.sector);
-    if (S.takesBribes && run && run.scrap >= price) {
+    const price = big ? bigBribePrice(run?.sector) : bribePrice(run?.sector);
+    if ((big ? S.takesBig : S.takesBribes) && run && run.scrap >= price) {
       Save.updateRun({ scrap: run.scrap - price });
       S.bribed = true; S.paid = price;
       S.hail = 'bribeTaken';
@@ -205,6 +210,7 @@ const Patrol = (() => {
       case 'scan':    S.phase = 'scan'; S.scan = 0; break;
       case 'clean':   release(); break;
       case 'bribe':   _bribe(); break;
+      case 'bribeBig': _bribe(true); break;              // update366
       case 'board':   powerDown(P); S.phase = 'search'; _board(P); break;   // (after a refused bribe the power is still up)
       case 'resist':  hostile('resisted'); break;
       case 'verdict': release(); break;
@@ -393,7 +399,7 @@ const Patrol = (() => {
     return null;
   }
 
-  return { rollAt, begin, end, bribePrice, active, state, phase, talking, complies, checks, powerDown, hostile, release,
+  return { rollAt, begin, end, bribePrice, bigBribePrice, active, state, phase, talking, complies, checks, powerDown, hostile, release,
            takeHail, choose, update, entryOf, drawWorld, bannerLines };
 })();
 

@@ -922,7 +922,7 @@ const TownView = (() => {
      opened. Click one: BaseScreen opens it. Painting units; `_crateRects` gives where each stands. */
   /* update365 (jj: „skrzynie, które zdobywamy, większe i odróżnione od tych z animacji”): 120 × 68 and 150 × 84, a bobbing
      arrow over each and a beacon on its lid — the crane's are plain cargo */
-  const YARD = { x: 500, step: 160, ground: 1048, box: { w: 120, h: 68 }, big: { w: 150, h: 84 }, max: 6 };
+  const YARD = { x: 500, step: 180, ground: 1052, box: { w: 144, h: 84 }, big: { w: 176, h: 103 }, max: 6 };   // update366: the HD art has a margin — bigger still
   function _crateRects(list) {
     return (list ?? []).slice(0, YARD.max).map((c, i) => {
       const B = c.tier === 'act' ? YARD.big : YARD.box;
@@ -932,7 +932,7 @@ const TownView = (() => {
   function _drawYardCrates(ctx, list, T, mx, my) {
     const K = V55.K, out = [];
     _crateRects(list).forEach(r => {
-      const im = _artImg(`crate_${r.c.house}_sealed`) ?? _artImg('crate_terra_sealed');
+      const im = _artImg(r.c.tier === 'act' ? 'crate_hd_act_sealed' : `crate_hd_${r.c.house}_sealed`) ?? _artImg(`crate_${r.c.house}_sealed`) ?? _artImg('crate_terra_sealed');   // update366: the earned ones in HD
       const sx = r.x * K, sy = r.y * K, sw = r.w * K, sh = r.h * K;
       const hot = mx >= sx && mx <= sx + sw && my >= sy && my <= sy + sh;
       const pulse = 0.5 + 0.5 * Math.sin(T * 3 + r.x * 0.05), gold = r.c.tier === 'act';

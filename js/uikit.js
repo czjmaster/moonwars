@@ -38,7 +38,8 @@ const UIKit = (() => {
        channel's frame `[seamL..chan[0]]` when there is no icon), the even middle `mid` stretched, the right end. */
     bar:     { name: 'ui_bar', W: 1024, H: 122, sock: [39.5, 28.5, 111.5, 92], chan: [134.2, 38.2, 983.2, 81], capL: 38, seamL: 122, mid: [420, 620] },
     icons:   { name: 'ui_icons', cell: 64, cols: 8 },
-    iconsB:  { name: 'ui_icons_b', cell: 64, cols: 8 },      // update362: jj's GPT v59 second sheet (tools/v59/cut_v59.py)
+    iconsB:  { name: 'ui_icons_b', cell: 64, cols: 8 },
+    iconsH:  { name: 'ui_icons_hold', cell: 64, cols: 8 },   // update366: jj's GPT v61, the hold's eight      // update362: jj's GPT v59 second sheet (tools/v59/cut_v59.py)
   };
   /* THE SECOND SHEET (update362) — its order, row by row; without its file each draws as the nearest of the first */
   const ICONS_B = ['berth', 'hangar', 'ship', 'pod', 'commander', 'cat', 'wanted', 'handcuffs',
@@ -50,6 +51,10 @@ const UIKit = (() => {
     sell: 'money', repair: 'hull', upgrade: 'plus', level: 'shelf', shelflevel: 'shelf', tankfill: 'he2', bribe: 'money',
     contract: 'pin', chronicle: 'pencil', coffee: 'ration', skull: 'warning', star: 'check', shieldplus: 'shield',
     speed: 'arrow', heart: 'medbay', info: 'warning', settings: 'reactor', back: 'arrow', trash: 'cross' };
+  /* THE HOLD'S ICONS (update366, jj's GPT v61 `ui_icons_hold`): ROTATE … DONE; without the sheet, the nearest of the others */
+  const ICONS_H = ['h_rotate', 'h_tidy', 'h_split', 'h_loadall', 'h_use', 'h_sell', 'h_overboard', 'h_done'];
+  const ICONS_H_FALLBACK = { h_rotate: 'arrow', h_tidy: 'shelf', h_split: 'minus', h_loadall: 'cargo', h_use: 'medkit',
+    h_sell: 'sell', h_overboard: 'trash', h_done: 'check' };
   /* THE ICONS — the order of the v41 sheet (row by row) */
   const ICONS = ['power', 'crew', 'weapon', 'shield', 'cockpit', 'engines', 'oxygen', 'medbay',
                  'money', 'padlock', 'warning', 'cargo', 'passenger', 'pin', 'clock', 'damage',
@@ -315,6 +320,16 @@ const UIKit = (() => {
 
   /* ── THE ICONS, drawn in code (the v41 sheet replaces them) ── */
   function icon(ctx, key, cx, cy, size, col = '#d8e2f0') {
+    const h = ICONS_H.indexOf(key);
+    if (h >= 0) {                                            // the hold's sheet (update366)
+      const S = _img(ART.iconsH.name);
+      if (!S) return icon(ctx, ICONS_H_FALLBACK[key], cx, cy, size, col);
+      const c = ART.iconsH.cell, k = S.width / (c * ART.iconsH.cols);
+      ctx.save(); ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(S, h * c * k, 0, c * k, c * k, cx - size / 2, cy - size / 2, size, size);
+      ctx.restore();
+      return true;
+    }
     const j = ICONS_B.indexOf(key);
     if (j >= 0) {                                            // the second sheet (update362)
       const B = _img(ART.iconsB.name);
@@ -514,6 +529,6 @@ const UIKit = (() => {
     if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
   }
 
-  return { STEEL, FONT, ART, ICONS, ICONS_B, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+  return { STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
            V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();

@@ -66,7 +66,9 @@ const ModuleTips = (() => {
 
   /** When each comes by itself, seconds into a fight (a trigger can bring it sooner). */
   const AT = { weapons: 1.5, shields: 16, engines: 24, piloting: 30, reactor: 38, oxygen: 48, medbay: 56 };
-  const OTHER_AT = 64, OTHER_STEP = 12;
+  /* update366 (jj: „każdy nowy moduł, jak gracz zamontuje 1. raz, powinien mieć info … podczas 1. bitwy z tym modułem”):
+     a module beyond the basic seven — one a new hull came with or one fitted at a drydock — is told early in its first fight */
+  const OTHER_AT = 6, OTHER_STEP = 12;
   /* top middle, under the top bar — clear of the crew list (left) and the enemy's panel (right) */
   /* update305 (jj 6.12: „tekst za szybko znika, gracz może nie zdążyć przeczytać"): 18 s on screen (was 11), a click still puts it away */
   const CARD = { W: 360, H: 104, X: 460, Y: 60, Y_MAP: 108, LIFE: 18, GAP: 5, FADE: 0.35 };   // Y_MAP: off a fight (update313)
@@ -327,6 +329,9 @@ const ModuleTips = (() => {
       ctx.font = '11px Share Tech Mono, monospace';
       _runs(ctx, [['every time it is ', COL.dim], ['charged', COL.power], [' — until you pick another.', COL.dim]], X, y + 56);
       _runs(ctx, [['Then their ', COL.dim], ['SHIELDS', '#4db8ff'], [': each layer stops one shot.', COL.dim]], X, y + 76);
+      /* update366 (jj: „może na sobie i przeciwniku klikać ikonkę modułu i mieć info o nim”) */
+      ctx.fillStyle = '#e8d8b0'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText('Any module\'s icon — yours or theirs — click it: what it does.', X, y + 104);
     }
     /* the steps, three dots */
     for (let i = 0; i < 3; i++) {

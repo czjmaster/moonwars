@@ -672,6 +672,7 @@ class SectorMap {
     this.nodes.filter(n => n.type === 'store' && !n.portType).forEach(n => { n.portType = this._rngPick(PORT_KINDS); });
     this._seatSecret(colW, rowH, MARGIN);
     this._seatJobPorts();
+    this._drillLane();                    // update366: chapter 1's school run — two fights, a port, an event, home
 
     // ── Start lanes: one per row (five since update132) ──
     // With a lane carried over from the previous sector's exit, we
@@ -938,6 +939,36 @@ class SectorMap {
       quiet[0].type = 'store'; quiet[0].event = null; quiet[0].portType = kind; made++;
     }
     return made;
+  }
+  /* ── CHAPTER 1'S SCHOOL RUN (update366, jj 17.12 22:23: „następnie walka 1 i skok i 2 … następny skok musi być do portu
+   * … następny skok event i info o eventach, no i koniec”) ─────────────────────────────────────────────────────────
+   * In a new game with the tutorial on (Drill.routeWanted), chapter 1's sector is laid out to teach: every node of the
+   * 1st and 2nd columns a fight, the 3rd a trade port, the 4th an event; the columns after it are gone and the 4th leads
+   * straight to the way out. No secret, no RNG drawn — the same chart on every reload. */
+  _drillLane() {
+    if (this.sector !== 1 || typeof Drill === 'undefined' || !Drill.routeWanted?.()) return false;
+    const COLS = SectorMap.GRID.cols, WANT = Drill.ROUTE;
+    const deck = typeof eventDeck === 'function' ? eventDeck() : [];
+    this.nodes = this.nodes.filter(n => !n.secret);
+    this.nodes.forEach(n => {
+      const t = WANT[n.col];
+      if (!t) return;
+      n.type = t; n.wantedId = null;
+      n.event = t === 'event' ? (deck[(n.row + n.col) % Math.max(1, deck.length)] ?? null) : null;
+      n.portType = t === 'store' ? 'general' : null;
+    });
+    const last = Math.max(...Object.keys(WANT).map(Number));
+    const gone = new Set(this.nodes.filter(n => n.col > last && n.col < COLS - 1).map(n => n.id));
+    this.nodes = this.nodes.filter(n => !gone.has(n.id));
+    this.nodes.forEach(n => { n.next = n.next.filter(id => !gone.has(id)); n.prev = n.prev.filter(id => !gone.has(id)); });
+    const exits = this.nodes.filter(n => n.col === COLS - 1);
+    this.nodes.filter(n => n.col === last).forEach(n => {
+      const e = [...exits].sort((a, b) => Math.abs(a.y - n.y) - Math.abs(b.y - n.y))[0];
+      if (e && !n.next.includes(e.id)) { n.next.push(e.id); e.prev.push(n.id); }
+    });
+    exits.filter(e => !e.prev.length).forEach(e => { this.nodes = this.nodes.filter(n => n !== e); });
+    this.drillLane = true;
+    return true;
   }
   /** The chapter's place, when this is its sector (update322): { place, chapter } — read off the run, no RNG drawn. */
   _storyGoalHere() {

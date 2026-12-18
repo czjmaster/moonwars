@@ -803,6 +803,9 @@ const Renderer = (() => {
   /** The weapons' plate this frame (null without guns or in the old look). */
   function weaponPlateRect() { return _weaponPlate; }
   let _crewListRect = null;
+  let _rosterRects = new Map();
+  /** A man's row on the crew list as last drawn, or null (update366). */
+  function crewRowRect(c) { return _rosterRects.get(c) ?? null; }
   /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
   function crewListRect() { return _crewListRect; }
   function crewPanelX() { return CREW_LOOK.on ? CREW_LOOK.cardX : CREW_PANEL_X; }
@@ -2213,7 +2216,7 @@ const Renderer = (() => {
     const hidden   = above + below;
     /* THE PLATE FIRST (update354): her yard's frame round the rows and the line under them, its tab saying how many
        are aboard of how many listed — the console's frame, so the two read as one instrument. */
-    _crewListRect = null;
+    _crewListRect = null; _rosterRects = new Map();
     if (K && shown.length) {
       const top = crewY - K.pad, h = K.pad + shown.length * rowPitch - 4 + (hidden > 0 ? 14 : 0) + K.pad;
       _crewListRect = { x: K.x - 4, y: top, w: K.w + 8, h };
@@ -2224,6 +2227,7 @@ const Renderer = (() => {
     }
     shown.forEach((c, i) => {
       const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = CREW_ROW_H;   // update54: was 120; update354: the plate's row
+      _rosterRects.set(c, { x: cx, y: crewY, w: cw, h: ch });   // where his row is, for the drill's finger (update366)
       const away = c._awayTeam;
       // Condition tag (drawn after the row background below)
       /* ── SICK IS NOT A CONDITION THAT HIDES HIS HP (update68) ──
@@ -6767,7 +6771,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
+    crewRowRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
     drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,

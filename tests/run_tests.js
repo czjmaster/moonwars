@@ -44112,7 +44112,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 36e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -52572,7 +52572,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     hands().forEach(c => { c.hp = 5; });
     quiet(() => { T._storyMortal(); T._storyMortal(); });
     ok(!(Save.getRun().deaths > 0), 'only in its own chapter');
-    ok(/function _onWin\(\) \{\n    _storyMortal\(\);/.test(G), 'asked after every won fight');
+    ok(/function _onWin\(\) \{\n    _schoolSalvage\(\);[^\n]*\n    _storyMortal\(\);/.test(G), 'asked after every won fight');
   }
 
   /* ── 9. A NAME FOR THE CHAIR — AND THE END OF ACT II ── */
@@ -55753,7 +55753,7 @@ section('540. update353 (jj 16.12 17:21: „dodaję nagrobki"; „kontenery troc
   /* ── 2. CONTAINERS ── */
   ok(EVA.CRATE_W >= 90 && EVA.CRATE_W <= 110 && Math.abs(EVA.CRATE_W / EVA.CRATE_H - 150 / 86) < 0.1, `adrift, about a module long, a container's shape (${EVA.CRATE_W}×${EVA.CRATE_H})`);
   ok(/minGap: 110,/.test(R('js/game.js')), 'and spread a container\'s length apart');
-  ok(TownView.CRANE.box.w === 90 && TownView.YARD.box.w === 120 && TownView.CRANE.h === 149, 'in the town too — the crane smaller, its containers bigger, the crates earned bigger still (update365)');
+  ok(TownView.CRANE.box.w === 90 && TownView.YARD.box.w >= 120 && TownView.CRANE.h === 149, 'in the town too — the crane smaller, its containers bigger, the crates earned bigger still (update365)');
   /* ── 3. THE YARD IN ITS ORDER ── */
   {
     const order = (corp) => { quiet(() => Base.setCorp(corp)); return BaseScreen._yardOrder(Base.catalog().filter(d => d.key in sb.HOUSE_YARDS[corp].line)).map(d => sb.HOUSE_YARDS[corp].line[d.key]); };
@@ -56657,12 +56657,143 @@ section('552. update365 (jj 17.12 20:47 — „hul w hangarze bar hp ma nierówn
     UIKit.panel = function () { panels.push(1); return up.apply(this, arguments); };
     LootScreen.KIT.on = true;
     try { quiet(() => LootScreen.draw(ctx)); } finally { LootScreen.KIT.on = false; UIKit.button = ub; UIKit.panel = up; }
-    ok(calls.length >= 7 && calls.every(c => c.icon) && calls.some(c => c.label === 'DONE' && c.icon === 'check') && calls.some(c => c.label === 'THROW OVERBOARD' && c.icon === 'trash'),
+    ok(calls.length >= 7 && calls.every(c => c.icon) && calls.some(c => c.label === 'DONE' && c.icon === 'h_done') && calls.some(c => c.label === 'THROW OVERBOARD' && c.icon === 'h_overboard'),
        `its buttons the kit's, each with an icon (${calls.map(c => c.label + ':' + c.icon).join(', ')})`);
     ok(panels.length >= 2, 'both grids on the kit\'s glass');
     LootScreen.close?.();
   }
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.365), 'version 0.365');
+})();
+
+section('553. update366 (jj 17.12 22:23 — Moon_Wars_v61 + „w pierwszym chapter powinniśmy się nauczyć o modułach i załodze …”): the v61 art in, Marcus\'s drill on her decks, chapter 1\'s school run (two fights — a surrender taken and one refused — a port, an event), the scanner first in chapter 2, customs say what they took, a bigger bribe, a new module told early');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Story, Base, Save, UI, Drill, ModuleTips, Patrol, CombatManager } = sb, T = sb.Game.__test, ctx = initRenderer(sb);
+  /* ── THE ART ── */
+  const man = JSON.parse(R('art/manifest.json'));
+  const hd = ['terra', 'pegasus', 'phoenix', 'aquarius', 'act'].flatMap(h => ['sealed', 'cut', 'open'].map(st => `crate_hd_${h}_${st}`));
+  const w61 = ['wanted_poster_blank', 'wanted_banner', 'wanted_body_case', 'wanted_carbonite', 'wanted_hunt_btn', 'wanted_hunt_btn_hover', 'room_bg_hold_v61'];
+  ok([...hd, ...w61].every(n => man.webp.includes(n) && man.sprites.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.webp'))), 'jj\'s v61 pictures: fifteen HD crates, the WANTED pieces, the cargo bay — WebP, listed');
+  ok(man.sprites.includes('ui_icons_hold') && fs.existsSync(path.join(__dirname, '..', 'art', 'ui_icons_hold.png')) && +man.version.replace('update', '') >= 366, 'the hold\'s icon sheet, the art\'s version bumped');
+  ok(/function _crateArt\(c, st\)/.test(R('js/basescreen.js')) && (R('js/basescreen.js').match(/_crateArt\(c, open \? 'open' : O\.phase === 'opening' \? 'cut' : 'sealed'\)/g) ?? []).length === 2
+     && /const hd = _art\(c\.tier === 'act' \? `crate_hd_act_\$\{st\}` : `crate_hd_\$\{c\.house\}_\$\{st\}`\)/.test(R('js/basescreen.js'))
+     && /crate_hd_act_sealed/.test(R('js/townview.js')), 'a crate opened in HD — sealed, cut while it opens, open — and the earned ones in the yard too');
+  ok(sb.UIKit.ICONS_H.length === 8 && /BTN_ICON = \{ rotate: 'h_rotate'/.test(R('js/lootscreen.js')) && /room_bg_hold_v61/.test(R('js/lootscreen.js')), 'the hold: its own eight icons and the bay behind the grids');
+  ok(/_art\('wanted_poster_blank'\)/.test(R('js/basescreen.js')) && /_art\('wanted_banner'\)/.test(R('js/basescreen.js')) && /_art\(hot \? 'wanted_hunt_btn_hover' : 'wanted_hunt_btn'\)/.test(R('js/basescreen.js'))
+     && /_art\('wanted_carbonite'\)/.test(R('js/basescreen.js')) && /_art\('wanted_body_case'\)/.test(R('js/basescreen.js')), 'WANTED in the painted pieces: the paper, the plaque, the two cards, HUNT HIM');
+  /* ── THE DRILL ── */
+  Drill.DRILL.on = true;
+  try {
+    const start = () => quiet(() => {
+      Save.reset(); Save.load(); T._newGame(); Base.earn(5000);
+      Base.fillShipTanks(0, 'full:he2'); Base.fillShipTanks(0, 'full:air');
+      const res = Base.launch({ shipIndex: 0, mission: 'courier', story: 'ch1', fuel: 4 });
+      T._startContract(res); T._storyCard = null; T.STATE = 'map';
+    });
+    start();
+    const s = T.playerShip;
+    ok(Story.current()?.id === 'ch1' && Drill.routeWanted() && Drill.wanted(), 'chapter 1 of a new game, the tutorial on: the drill is due');
+    quiet(() => T._updateMap(0.05));
+    ok(Drill.active() && Drill.step() === 'hello', 'it opens on her decks before the first jump');
+    const men = s.crew.filter(c => !c.isPet), rooms = new Set(men.map(c => c.roomId));
+    const o2 = s.getSystem('oxygen'), eng = s.getSystem('engines'), wpn = s.systems.find(x => x.type === 'weapons');
+    ok(men.length === 3 && rooms.size === 1 && !s.getRoomById([...rooms][0])?.system, 'the three green hands in one spare compartment');
+    ok(o2.damagedLevels >= 1 && wpn.power === 0 && eng.power === 1 && eng.maxPower >= 2, 'O₂ with a broken bar, the guns dark, one engine bar of two');
+    ok([...s.oxygen._rooms.values()].every(r => r.level <= 0.7 + 1e-9), 'the air at 70%');
+    /* the map waits */
+    const said = []; const n0 = UI.notify; UI.notify = (m) => said.push(String(m));
+    const cur = T.sectorMap.getNode(T.sectorMap.currentId);
+    try { quiet(() => T._travelTo(cur.next[0])); } finally { UI.notify = n0; }
+    ok(T.sectorMap.currentId === cur.id && said.some(m => /finish the drill/.test(m)), 'no jump while it runs');
+    /* the steps, done by hand */
+    const card = () => { Drill.draw(ctx, null, s); return Drill.card(); };
+    const step = (fn, n = 6) => { fn(); for (let i = 0; i < n; i++) quiet(() => Drill.update(0.1, s)); };
+    const nx = () => { const c = card(); for (let i = 0; i < 4; i++) quiet(() => Drill.update(0.1, s)); quiet(() => Drill.update(0.1, s, { x: c.next.x + 4, y: c.next.y + 4 })); };
+    nx();
+    ok(Drill.step() === 'pick', 'NEXT: pick the first man');
+    const roster = sb.Renderer.crewRoster({ playerShip: s }).filter(c => men.includes(c));
+    const room = (t) => t === 'weapons' ? s.weaponRooms[0] : s.getRoomById(s.getSystem(t).roomId);
+    step(() => UI.selectCrew(roster[0]));
+    ok(Drill.step() === 'cockpit' && Drill.targets(s).some(b => b.tag === 'CLICK' && b.x === room('piloting').x), 'picked: the finger on the cockpit');
+    step(() => { roster[0].homeRoomId = room('piloting').id; });
+    ok(Drill.step() === 'engines', 'sent: the second man, to the engines');
+    step(() => { roster[1].homeRoomId = room('engines').id; });
+    ok(Drill.step() === 'oxygen', 'the third to the broken O₂');
+    step(() => { roster[2].homeRoomId = room('oxygen').id; o2.damagedLevels = 0; });
+    ok(Drill.step() === 'air', 'repaired: what the air is made of');
+    nx();
+    ok(Drill.step() === 'reactor', 'the reactor and its heat');
+    step(() => { roster[2].homeRoomId = room('reactor').id; });
+    ok(Drill.step() === 'guns', 'then the guns — no power yet');
+    step(() => { roster[2].homeRoomId = room('weapons').id; });
+    quiet(() => T._draw());
+    ok(Drill.step() === 'guns' && Drill.targets(s).some(b => b.tag === 'CLICK' && b.col === '#ffd27a'), 'a hand there and still no power: the finger on WPN\'s bars');
+    step(() => { wpn.power = 1; });
+    ok(Drill.step() === 'engpower', 'power in: the engine\'s dark bar next');
+    step(() => { eng.power = 2; });
+    ok(Drill.step() === 'done', 'and the last word: the module icons, the upgrades, the map');
+    nx();
+    ok(!Drill.active() && Save.getRun().drillDone && !Drill.wanted(), 'GOT IT: done, for this run');
+    /* skipped */
+    start(); quiet(() => T._updateMap(0.05));
+    const c2 = card(); quiet(() => Drill.update(0.1, s)); quiet(() => Drill.update(0.1, T.playerShip, { x: c2.skip.x + 4, y: c2.skip.y + 4 }));
+    ok(!Drill.active() && Save.getRun().drillDone, 'SKIP THE DRILL lets the map go');
+    { const P = T.playerShip, pr = P.getSystem('piloting');
+      ok(P.crew.some(c => c.homeRoomId === pr.roomId) && P.getSystem('oxygen').damagedLevels === 0 && P.systems.find(x => x.type === 'weapons').power > 0,
+         '…and puts her back: a hand at every post, the O₂ mended, the power split'); }
+    /* the school run's chart */
+    const M = T.sectorMap, at = (c) => M.nodes.filter(n => n.col === c);
+    ok(M.drillLane && at(1).every(n => n.type === 'combat') && at(2).every(n => n.type === 'combat') && at(3).every(n => n.type === 'store' && n.portType === 'general')
+       && at(4).every(n => n.type === 'event'), 'chapter 1\'s chart: two columns of fights, a trade port, an event');
+    ok([5, 6, 7].every(c => !at(c).length) && at(4).every(n => n.next.some(id => M.getNode(id)?.col === 8)) && !M.nodes.some(n => n.secret), '…and from the event straight to the way out');
+    /* a school fight */
+    const n1 = M.getNode(M.currentId).next.map(id => M.getNode(id)).find(n => n.col === 1);
+    quiet(() => T._travelTo(n1.id));
+    ok(T.STATE === 'combat' && CombatManager.school === 1, 'its first fight: a plain one, no toll');
+    const E = T.enemyShip;
+    E.hull = Math.floor(E.hullMax * 0.25);
+    for (let i = 0; i < 60 && !CombatManager.surrenderOffer && !T.event; i++) quiet(() => CombatManager.update(0.1));
+    ok(CombatManager.surrenderOffer || !!T.event, 'beaten, they always strike');
+    for (let i = 0; i < 3 && !T.event; i++) quiet(() => T._updateCombat(0.05));
+    ok(T.event?.title === 'They Surrender!' && /LET THEM GO/.test(T.event.coach?.[1] ?? ''), 'and Marcus says which door to take this time');
+    const hold = () => (T.playerShip.cargo.items ?? []).map(i => i.defKey);
+    quiet(() => T._resolveEvent(0));
+    if (T.event?.pickOne) quiet(() => T._resolveEvent(0));          // the card they give, picked
+    ok(hold().includes('drone_core') && hold().includes('data_core'), 'struck or sunk, a school fight leaves goods for the broker');
+    ok(/coach = CombatManager\.school === 1[\s\S]{0,300}CombatManager\.school === 2[\s\S]{0,200}NO MERCY/.test(R('js/game.js')), 'the second one: NO MERCY, to learn the other door');
+    /* the school port */
+    const st = M.nodes.find(n => n.type === 'store');
+    M.currentId = st.prev[0]; M.getNode(st.prev[0]).visited = true;
+    Drill.portArrive(T.playerShip, { drillLane: true, currentId: st.id, getNode: (id) => M.getNode(id) });
+    const L = Drill.portList(T.playerShip);
+    ok(L.length === 3 && !L[0].ok && !L[1].ok && !L[2].ok, 'docked: three things to do — sell, fit a module or a gun, a reactor bar');
+    T.playerShip.cargo.items.filter(i => ['drone_core', 'data_core'].includes(i.defKey)).forEach(i => T.playerShip.cargo.remove(i));
+    T.playerShip.reactor.upgrade?.();
+    ok(Drill.portList(T.playerShip)[0].ok && Drill.portList(T.playerShip)[2].ok, 'each ticks off as it is done');
+    ok(/Drill\.drawPortList\(ctx, _playerShip\)/.test(R('js/game.js')) && /Drill\.eventNote\(_sectorMap\)/.test(R('js/game.js')), 'the list over the port, and the word on events over the school run\'s event');
+  } finally { Drill.DRILL.on = false; }
+  /* ── CHAPTER 2: THE SCANNER FIRST ── */
+  ok(/chapter 2: the scanner first/.test(R('js/game.js')) && /Drill\.drawProbe\(ctx, _probeBtnRect\(\)/.test(R('js/game.js')) && /survey_probe/.test(R('js/game.js')), 'chapter 2 opens with a probe aboard and the PROBE button framed');
+  /* ── CUSTOMS SAY WHAT THEY TOOK ── */
+  ok(/_customsCard = \['CUSTOMS OPENED YOUR HOLD'/.test(R('js/game.js')) && /if \(_customsCard\) return;/.test(R('js/game.js')), 'customs: a card over the promenade, till it is clicked');
+  /* ── THE BIGGER ENVELOPE ── */
+  {
+    quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+    Save.updateRun({ scrap: 1000, sector: 1 });
+    Patrol.begin({ playerShip: null }, 0.9, 0.1);
+    quiet(() => Patrol.choose('bribeBig'));
+    ok(Patrol.state().bribed && Save.getRun().scrap === 1000 - Patrol.bigBribePrice(1) && Patrol.bigBribePrice(1) === 2 * Patrol.bribePrice(1), 'two bribes: the bigger one costs double and most captains take it');
+    Patrol.begin({ playerShip: null }, 0.9, 0.95);
+    quiet(() => Patrol.choose('bribeBig'));
+    ok(!Patrol.state().bribed, '…most, not all');
+    ok(/patrol: 'bribeBig'/.test(R('js/game.js')), 'on her call, beside the small one');
+    Patrol.end?.();
+  }
+  /* ── A NEW MODULE IS TOLD IN ITS FIRST FIGHT ── */
+  ok(/const OTHER_AT = 6,/.test(R('js/moduletips.js')) && /Any module\\'s icon — yours or theirs — click it/.test(R('js/moduletips.js')), 'a module past the basic seven is told seconds into its first fight; the icons click for what a module does');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.366), 'version 0.366');
 })();
 
 section('27. Engine boots and runs a frame');

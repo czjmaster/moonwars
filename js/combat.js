@@ -94,6 +94,7 @@ class Combat {
     this.playerShip  = playerShip;
     this.enemyShip   = enemyShip;
     this._ai         = AI_DEFS[difficulty] || AI_DEFS.normal;
+    this.school = 0; this._schoolPaid = false;   // chapter 1's school fight, set by game.js after (update366)
     this._projectiles = [];
     if (typeof WeaponArt !== 'undefined') WeaponArt.clear();   // no scorch from the last fight
     if (typeof PixFX !== 'undefined') PixFX.clear();           // …and no blast of the last one still playing (update286)
@@ -475,6 +476,7 @@ class Combat {
       /* ACT III'S MA'AT (update314, `mercy`): in its contract they beg — once, whatever the odds or his name */
       const storyMercy = typeof Story !== 'undefined' && !!Story.current?.()?.mercy && !(typeof Save !== 'undefined' && Save.getRun?.()?.storyMercy);
       if (storyMercy) { Save.updateRun({ storyMercy: true }); this._raiseSurrender(); }
+      else if (this.school) this._raiseSurrender();        // chapter 1's school fights: they always strike (update366)
       else if (this.noQuarter()) {
         /* NO QUARTER, AND HE IS TOLD WHY (update62). An offer that
            silently never comes is indistinguishable from a broken

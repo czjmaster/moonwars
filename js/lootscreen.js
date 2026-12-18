@@ -638,8 +638,12 @@ const LootScreen = (() => {
     Renderer.drawBackground?.(0);
 
     ctx.save();
-    ctx.fillStyle = 'rgba(5,7,14,0.82)';
-    ctx.fillRect(0, 0, 1280, 720);
+    const bay = _kitOn() && typeof Assets !== 'undefined' && Assets.has?.('room_bg_hold_v61') ? Assets.get('room_bg_hold_v61') : null;
+    if (bay && bay.width > 0) {                               // update366: jj's v61 cargo bay behind the grids
+      ctx.drawImage(bay, 0, 0, 1280, 720);
+      ctx.fillStyle = 'rgba(5,7,14,0.35)'; ctx.fillRect(0, 0, 1280, 720);
+      ctx.fillStyle = 'rgba(5,7,14,0.75)'; ctx.fillRect(260, 28, 760, 66);   // the title and its line, readable over the crane
+    } else { ctx.fillStyle = 'rgba(5,7,14,0.82)'; ctx.fillRect(0, 0, 1280, 720); }
 
     // ── header ──
     ctx.textAlign = 'center';
@@ -1371,8 +1375,8 @@ const LootScreen = (() => {
      suites (the harness); its own tests switch it on. */
   const KIT = { on: true };
   const _kitOn = () => KIT.on && typeof UIKit !== 'undefined' && !!UIKit.button && !!UIKit.panel;
-  const BTN_ICON = { rotate: 'arrow', tidy: 'shelf', split: 'minus', takeAll: 'cargo', unpack: 'medkit', sell: 'sell',
-                     dump: 'trash', done: 'check', extra: 'pin' };
+  const BTN_ICON = { rotate: 'h_rotate', tidy: 'h_tidy', split: 'h_split', takeAll: 'h_loadall', unpack: 'h_use', sell: 'h_sell',
+                     dump: 'h_overboard', done: 'h_done', extra: 'pin' };   // update366: jj's v61 sheet
   function _btn(ctx, x, y, w, h, label, opts = {}) {
     const { col = '#4db8ff', act = null, arg = null, enabled = true } = opts;
     if (_kitOn()) {

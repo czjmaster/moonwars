@@ -1506,7 +1506,7 @@ const BaseScreen = (() => {
       const x1 = Math.max(...posters.map(q => q.x + q.w)), y1 = Math.max(...posters.map(q => q.y + q.h));
       return { area, card, board: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, posters, v59: true,
                cells: [{ x: 22, y: 140, w: 96, h: 380 }, { x: 790, y: 140, w: 96, h: 380 }],
-               banner: { x: x0 + 40, y: y0 - 34, w: x1 - x0 - 80, h: 24 },
+               banner: { x: x0 + 40, y: y0 - 40, w: x1 - x0 - 80, h: 36 },   // update366: jj's v61 plaque, its own shape
                face: { x: card.x + 16, y: card.y + 40, w: 116, h: 116 },
                how:  [{ x: card.x + 16, y: card.y + 290, w: 164, h: 136 }, { x: card.x + 190, y: card.y + 290, w: 164, h: 136 }],
                hunt: { x: card.x + 16, y: card.y + 442, w: card.w - 32, h: 72 },
@@ -1543,11 +1543,14 @@ const BaseScreen = (() => {
       for (let i = 9; i >= 1; i--) ctx.lineTo(x + 1 + edge(i + 60) * 3, y + 2 + (H - 4) * i / 10);
       ctx.closePath();
     };
+    const blank = _art('wanted_poster_blank');              // update366: jj's v61 paper, torn and pinned
     ctx.save();
     if (sel || hot) { ctx.shadowColor = sel ? '#ffc23a' : '#ffb050'; ctx.shadowBlur = sel ? 22 : 10; }
     else { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3; }
-    ctx.fillStyle = '#e3cc98'; paper(); ctx.fill();
+    if (blank) { ctx.imageSmoothingEnabled = true; ctx.drawImage(blank, x, y - 4, W, H + 4); }
+    else { ctx.fillStyle = '#e3cc98'; paper(); ctx.fill(); }
     ctx.restore();
+    if (!blank) {
     ctx.save(); paper(); ctx.clip?.();
     const g = ctx.createRadialGradient ? ctx.createRadialGradient(x + W / 2, y + H / 2, W * 0.25, x + W / 2, y + H / 2, W * 0.8) : null;
     if (g) { g.addColorStop(0, 'rgba(255,240,200,0.15)'); g.addColorStop(1, 'rgba(110,64,20,0.55)'); ctx.fillStyle = g; ctx.fillRect(x, y, W, H); }
@@ -1556,12 +1559,13 @@ const BaseScreen = (() => {
       ctx.arc(x + edge(i + 80) * W, y + edge(i + 90) * H, 6 + edge(i + 100) * 14, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-    if (sel) {                                                  // picked: a gold rim
-      ctx.save(); ctx.strokeStyle = '#ffc23a'; ctx.lineWidth = 3; paper(); ctx.stroke(); ctx.restore();
-    }
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + W / 2 + 2, y + 4, 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#c42a22'; ctx.beginPath(); ctx.arc(x + W / 2, y + 1, 6, 0, Math.PI * 2); ctx.fill();   // the pin
     ctx.fillStyle = '#ff9a8a'; ctx.fillRect(x + W / 2 - 3, y - 2, 2, 2);
+    }
+    if (sel) {                                                  // picked: a gold rim
+      ctx.save(); ctx.strokeStyle = '#ffc23a'; ctx.lineWidth = 3; if (blank) { ctx.strokeRect(x + 2.5, y + 2.5, W - 5, H - 5); } else { paper(); ctx.stroke(); } ctx.restore();
+    }
     T('\u2605', x + W / 2 - 64, y + 36, '#8a2a1c', 14, 'center', true);
     T('\u2605', x + W / 2 + 64, y + 36, '#8a2a1c', 14, 'center', true);
     T('WANTED', x + W / 2, y + 38, '#a8241c', 22, 'center', true, 'Orbitron');
@@ -1610,10 +1614,13 @@ const BaseScreen = (() => {
     });
     const hs = Save.hunts?.() ?? [], max = Save.WANTED_MAX ?? 4;
     if (R.banner) {                                           // update365: the yard's order over the board, as on the mock-up
-      const b = R.banner;
-      F(b.x, b.y, b.w, b.h, '#3a2412'); F(b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#5a3a1c');
-      ctx.strokeStyle = '#a8763a'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 3.5, b.y + 3.5, b.w - 7, b.h - 7);
-      T('★  BY ORDER OF THE YARD – BRING THEM IN  ★', b.x + b.w / 2, b.y + 17, '#f0d8a0', 14, 'center', true);
+      const b = R.banner, plaque = _art('wanted_banner');
+      if (plaque) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(plaque, b.x, b.y, b.w, b.h); ctx.restore(); }
+      else {
+        F(b.x, b.y, b.w, b.h, '#3a2412'); F(b.x + 2, b.y + 2, b.w - 4, b.h - 4, '#5a3a1c');
+        ctx.strokeStyle = '#a8763a'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 3.5, b.y + 3.5, b.w - 7, b.h - 7);
+      }
+      T(plaque ? 'BY ORDER OF THE YARD – BRING THEM IN' : '★  BY ORDER OF THE YARD – BRING THEM IN  ★', b.x + b.w / 2, b.y + b.h / 2 + 5, '#f0d8a0', 14, 'center', true);
     }
     R.posters.forEach(s => {
       const w = list[s.i];
@@ -1671,11 +1678,17 @@ const BaseScreen = (() => {
       ctx.strokeStyle = '#4a6484'; ctx.lineWidth = 1.5; _rr(ctx, h.x + 0.5, h.y + 0.5, h.w - 1, h.h - 1, 5); ctx.stroke();
     });
     const H0 = R.how[0], H1 = R.how[1];
-    const slab = typeof moduleArt === 'function' ? moduleArt('carbonite') : null;
-    if (slab) { ctx.save(); ctx.imageSmoothingEnabled = moduleArtBig(slab); if (w.boss) ctx.globalAlpha = 0.35; ctx.drawImage(slab, H0.x + 8, H0.y + 10, H0.w - 16, (H0.w - 16) / 2); ctx.restore(); }
+    const cryo = _art('wanted_carbonite');                     // update366: jj's v61 pictures for the two cards
+    const slab = cryo ?? (typeof moduleArt === 'function' ? moduleArt('carbonite') : null);
+    if (slab) { ctx.save(); ctx.imageSmoothingEnabled = cryo ? true : moduleArtBig(slab); if (w.boss) ctx.globalAlpha = 0.35;
+      const sw = H0.w - 16, sh = cryo ? sw * slab.height / slab.width : sw / 2; ctx.drawImage(slab, H0.x + 8, H0.y + 8, sw, sh); ctx.restore(); }
     T(w.boss ? 'NEVER' : 'ALIVE', H0.x + H0.w / 2, H0.y + 106, w.boss ? '#9a6a6a' : '#3cff8c', 16, 'center', true, 'Orbitron');
     T(w.boss ? 'a warlord never strikes' : 'Carbonite bay', H0.x + H0.w / 2, H0.y + 125, '#c8d4e4', 11, 'center');
-    if (typeof LootScreen !== 'undefined' && typeof CargoItem !== 'undefined') {
+    const case_ = _art('wanted_body_case');
+    if (case_) {
+      const sw = H1.w - 16, sh = sw * case_.height / case_.width;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(case_, H1.x + 8, H1.y + 8, sw, sh); ctx.restore();
+    } else if (typeof LootScreen !== 'undefined' && typeof CargoItem !== 'undefined') {
       const bag = new CargoItem('body_bag'), P = LootScreen.CELL + 4, bw = bag.w * P - 4, bh = bag.h * P - 4;
       const k = Math.min(1.8, (H1.w - 20) / bw, 70 / bh);       // the bag big in its card
       ctx.save(); ctx.translate(H1.x + H1.w / 2 - bw * k / 2, H1.y + 48 - bh * k / 2); ctx.scale(k, k);
@@ -1692,15 +1705,19 @@ const BaseScreen = (() => {
     }
     const full = hs.length >= (Save.HUNT_MAX ?? 2), b = R.hunt;
     const hot = !full && Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+    const plate = _art(hot ? 'wanted_hunt_btn_hover' : 'wanted_hunt_btn');   // update366: jj's v61 plate, its crosshair painted on
     ctx.save();
     if (!full) { ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = hot ? 20 : 10; }
-    ctx.fillStyle = full ? '#3a3430' : '#5a2408'; _rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill();
+    if (plate) { if (full) ctx.filter = 'grayscale(1) brightness(0.6)'; ctx.drawImage(plate, b.x, b.y, b.w, b.h); ctx.filter = 'none'; }
+    else { ctx.fillStyle = full ? '#3a3430' : '#5a2408'; _rr(ctx, b.x, b.y, b.w, b.h, 8); ctx.fill(); }
     ctx.restore();
-    const gr = ctx.createLinearGradient ? ctx.createLinearGradient(0, b.y, 0, b.y + b.h) : null;
-    if (gr) { gr.addColorStop(0, full ? '#6a625a' : hot ? '#ffa040' : '#f08a2a'); gr.addColorStop(1, full ? '#4a443e' : hot ? '#d0581a' : '#b8480e'); }
-    ctx.fillStyle = gr ?? (full ? '#5a524a' : '#e0701c'); _rr(ctx, b.x + 4, b.y + 4, b.w - 8, b.h - 8, 6); ctx.fill();
-    ctx.strokeStyle = full ? '#8a8078' : '#ffd08a'; ctx.lineWidth = 1.5; _rr(ctx, b.x + 4.5, b.y + 4.5, b.w - 9, b.h - 9, 6); ctx.stroke();
-    if (typeof MapNode !== 'undefined' && !full) MapNode.drawCrosshair(ctx, b.x + 50, b.y + b.h / 2, 16, '#ffe8c0');
+    if (!plate) {
+      const gr = ctx.createLinearGradient ? ctx.createLinearGradient(0, b.y, 0, b.y + b.h) : null;
+      if (gr) { gr.addColorStop(0, full ? '#6a625a' : hot ? '#ffa040' : '#f08a2a'); gr.addColorStop(1, full ? '#4a443e' : hot ? '#d0581a' : '#b8480e'); }
+      ctx.fillStyle = gr ?? (full ? '#5a524a' : '#e0701c'); _rr(ctx, b.x + 4, b.y + 4, b.w - 8, b.h - 8, 6); ctx.fill();
+      ctx.strokeStyle = full ? '#8a8078' : '#ffd08a'; ctx.lineWidth = 1.5; _rr(ctx, b.x + 4.5, b.y + 4.5, b.w - 9, b.h - 9, 6); ctx.stroke();
+      if (typeof MapNode !== 'undefined' && !full) MapNode.drawCrosshair(ctx, b.x + 50, b.y + b.h / 2, 16, '#ffe8c0');
+    }
     const cx = b.x + b.w / 2 + (full ? 0 : 22);
     T(full ? `${Save.HUNT_MAX} HUNTS ALREADY` : 'HUNT HIM  \u25B6', cx, b.y + (full ? 36 : 40), full ? '#c8c0b8' : '#fff4e0', full ? 16 : 26, 'center', true, 'Orbitron');
     ctx.font = '10px Share Tech Mono, monospace';
@@ -7462,6 +7479,14 @@ const BaseScreen = (() => {
   /* THE CRATE, OPENED (update352, jj: „skrzynki do otwierania z nagrodami, coś w stylu World of Warships"): the crate big
      in the middle, sealed in its house's colours; OPEN — it shakes, a light grows in its seams, the lid gives — and what
      was in it comes up card by card. TAKE closes; NEXT CRATE when more wait in the yard. */
+  /** A reward crate's picture (update366, jj's GPT v61 — sharp at its size): the act's gold one or its house's, HD; the old
+   *  small ones when the HD is missing. `st`: sealed / cut (while it is being opened) / open. */
+  function _crateArt(c, st) {
+    const hd = _art(c.tier === 'act' ? `crate_hd_act_${st}` : `crate_hd_${c.house}_${st}`) ?? _art(`crate_hd_terra_${st}`);
+    if (hd) return hd;
+    const old = st === 'cut' ? 'sealed' : st;
+    return _art(`crate_${c.house}_${old}`) ?? _art(`crate_terra_${old}`);
+  }
   const CRATE_VIEW = { panel: { x: 300, y: 80, w: 680, h: 560 }, crate: { cx: 640, cy: 270, w: 390, h: 222 },
                        shake: 0.9, deal: 0.32, card: { w: 132, h: 112, gap: 12, y: 412 } };
   function _crateIcon(g) {
@@ -7544,7 +7569,7 @@ const BaseScreen = (() => {
     if (g) { g.addColorStop(0, `rgba(255,210,120,${0.55 * glow})`); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(C.cx - cw, C.cy - ch * 1.2, cw * 2, ch * 2.4); }
     ctx.restore();
-    const im = _art(`crate_${c.house}_${open ? 'open' : 'sealed'}`) ?? _art(`crate_terra_${open ? 'open' : 'sealed'}`);
+    const im = _crateArt(c, open ? 'open' : O.phase === 'opening' ? 'cut' : 'sealed');
     const shake = O.phase === 'opening' ? Math.sin(t * 60) * 5 * (t / V.shake) : 0;
     if (im) ctx.drawImage(im, C.cx - cw / 2 + shake, C.cy - ch / 2 - 10, cw, ch);
     else { ctx.fillStyle = hcol; ctx.fillRect(C.cx - cw / 2 + shake, C.cy - ch / 2 - 10, cw, ch); }
@@ -7612,7 +7637,7 @@ const BaseScreen = (() => {
     // the crate
     const C = V.crate, k = act ? 1.08 : 1, cw = C.w * k, ch = C.h * k;
     const open = O.phase === 'open';
-    const im = _art(`crate_${c.house}_${open ? 'open' : 'sealed'}`) ?? _art(`crate_terra_${open ? 'open' : 'sealed'}`);
+    const im = _crateArt(c, open ? 'open' : O.phase === 'opening' ? 'cut' : 'sealed');
     const shake = O.phase === 'opening' ? Math.sin(t * 60) * 5 * (t / V.shake) : 0;
     const glow = O.phase === 'opening' ? t / V.shake : open ? Math.max(0, 1 - t * 1.2) : 0.15 + 0.1 * Math.sin(_blink * 3);
     ctx.save();

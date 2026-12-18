@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.365';
+const GAME_VERSION = '0.366';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -210,6 +210,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'StoryView',  src: 'js/storyview.js' },
     /* update304 — Marcus on each module the first time it matters (a new game). */
     { name: 'ModuleTips', src: 'js/moduletips.js' },
+    { name: 'Drill',      src: 'js/drill.js' },          // update366: Marcus's drill before chapter 1's first jump
     { name: 'CaptainTree', src: 'js/captaintree.js' },   // update306: the captain's path
     /* update328 — the war for a moon: who holds what, the one mission, He3 off the fields, the yard by act; and the globe. */
     { name: 'Moon',       src: 'js/moon.js' },
@@ -504,6 +505,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (STATE === 'map') _drawEventResult(ctx);       // update106: what an event did
     /* THE CHAPTER'S TITLE AND BRIEFING (update297) over the log and the HUD too (update302: its letterbox is the screen) */
     if (STATE === 'map' && _storyCard) _drawStoryCard(ctx, _storyCard);
+    else if (STATE === 'map' && typeof Drill !== 'undefined' && Drill.active()) Drill.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, _playerShip);   // update366
+    else if (STATE === 'map' && typeof Drill !== 'undefined' && Drill.probeWanted() && !_event) Drill.drawProbe(ctx, _probeBtnRect(), typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, (_prevTime ?? 0) / 1000);
     /* CHAPTER 9'S LAST BEACON (update302), before its window: the whole screen, HUD and all */
     if (STATE === 'event' && _storyScene && typeof StoryView !== 'undefined') StoryView.drawFinaleScene(ctx, _storyScene.t, Renderer.getWidth(), Renderer.getHeight());
     /* MARCUS ON A MODULE (update304), over the fight's HUD */
@@ -1517,6 +1520,23 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (press && _storyCard.t < hold) { _storyCard.go = true; _storyCard.t = hold; Audio.sfx.uiClick?.(); }
       else if (press && _storyCard.t > hold + 0.4) { _storyCard = null; Audio.sfx.uiClick?.(); }
       return;
+    }
+    /* THE DRILL (update366, js/drill.js): chapter 1 of a new game opens on her decks, Marcus walking the three hands to
+       their posts; the map waits till it is done or skipped. A click on its card is not a click on her deck. */
+    if (typeof Drill !== 'undefined' && _playerShip && !_event) {
+      if (!Drill.active() && Drill.wanted()) Drill.begin(_playerShip);
+      /* chapter 2: the scanner first (update366) — a probe aboard, the note till the sector is lit */
+      if (Drill.probeWanted()) {
+        const run = Save.getRun();
+        if (!run.probeGiven && !_probesAboard().length && _playerShip.cargo) { _storyPay({ cargo: [['survey_probe', 1]] }); }
+        if (!run.probeGiven) Save.updateRun({ probeGiven: true });
+        if (_sectorMap?.revealed) Save.updateRun({ probeDone: true });
+      }
+      if (Drill.active()) {
+        _mapView = 'ship';
+        const m = Input.mouse;
+        if (Drill.update(dt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null)) { m.leftPressed = false; _pressConsumed = true; }
+      }
     }
     // What an event did (update106): the window takes the map's input until closed.
     if (_updateEventResult()) return;
@@ -5218,6 +5238,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _travelTo(nodeId) {
     if (!_sectorMap) return;
+    if (typeof Drill !== 'undefined' && Drill.blocksJump()) { UI.notify('Marcus: finish the drill first — or SKIP THE DRILL on his card.', 'warn'); return; }   // update366
     const wasPicking = _sectorMap.awaitingStartPick;
     // Every FTL jump burns 1 He2. Choosing the starting lane in sector 1
     // is not a jump, so it stays free.
@@ -5292,6 +5313,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     const t = node.type;
     if (_storyBeat(node)) return;                // a chapter's call on the way (update322)
+    /* CHAPTER 1'S SCHOOL FIGHTS (update366, map.js `_drillLane`): no toll, no patrol, no parley — a plain fight, and a
+       beaten crew always strikes (combat.js reads `school`), so both doors of a surrender are learnt */
+    { const sf = typeof Drill !== 'undefined' ? Drill.schoolFight(_sectorMap) : 0;
+      if (sf) { _startCombat('normal', false, {}); CombatManager.school = sf; return; } }
     /* THE LUNAR PATROL (update231): sometimes, near the end of a sector, she
        is waiting instead of whatever was here. */
     if (typeof Patrol !== 'undefined' && !BossManager.isActive
@@ -5332,6 +5357,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     } else if (t === 'store') {
       _station = new Station(Save.getRun()?.sector ?? 1, Date.now(), { type: node.portType });   // the kind the map rolled (update161)
       _station.nodeId = node.id;          // the port stays here while we do (update150)
+      if (typeof Drill !== 'undefined') Drill.portArrive(_playerShip, _sectorMap);   // update366
       _customs(_station);
       _deliverJobs(_station);
       /* A PORT RESTS THE COMMANDER (update98): since update182 a research
@@ -5652,7 +5678,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          jest He2 albo złoto — sprzeczne"): the two cards are chosen here, a defector or their gun always among them, and
          the words name those two and no more */
       const keys = _offerCards(offers[0]);
+      /* THE SCHOOL RUN (update366, jj: „w jednej walce gracz niech wybierze przyjęcie poddania, w 2 nieprzyjęcie”) */
+      const coach = CombatManager.school === 1
+        ? ['THEY STRIKE THEIR COLOURS', 'Take it this time: LET THEM GO. They pay you to live — the cards on the button — and your name gets a little better (karma).']
+        : CombatManager.school === 2
+        ? ['NO MERCY — THIS ONCE', 'Learn the other door: NO MERCY. The fight goes on, you take the whole wreck — and your name gets worse. Crews that hear it surrender less.']
+        : null;
       _event = {
+        coach,
         title: 'They Surrender!',
         speaker: _foeSpeaker('ENEMY VESSEL'),
         text: `"Cease fire! Take it — just let us live." They offer ${_offerWords(offers[0], keys, gun?.label)}.`,
@@ -6636,6 +6669,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           { label: 'Comply — shields off, engines to 1', result: { patrol: 'comply' } },
           /* THE BRIBE (update232): only with the money in the purse */
           ...(purse >= price ? [{ label: `Offer a "fee" — ${price} CC (not every officer takes it)`, result: { patrol: 'bribe' } }] : []),
+          /* …or the bigger envelope (update366): dearer, and most captains take it — worth it with contraband aboard */
+          ...(purse >= (Patrol.bigBribePrice?.(Save.getRun()?.sector) ?? Infinity) ? [{ label: `Offer a fat "fee" — ${Patrol.bigBribePrice(Save.getRun()?.sector)} CC (most officers take it — worth it with contraband aboard)`, result: { patrol: 'bribeBig' } }] : []),
           { label: 'Refuse — keep your power (they will open fire)', result: { patrol: 'refuse' } },
         ] };
       case 'bribeTaken': return {
@@ -6788,6 +6823,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       reporter: _eventReporter(), hasCommander: _hasCommander(),
       mouse: Input.mouse, W: Renderer.getWidth(), H: Renderer.getHeight(),
     });
+    /* MARCUS OVER IT (update366): a surrender in chapter 1's school fights, the school run's event */
+    if (typeof Drill !== 'undefined') {
+      const note = _event.coach ?? Drill.eventNote(_sectorMap);
+      if (note) Drill.drawNote(ctx, note, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null);
+    }
     if (!L) return;
 
     /* WHILE HE TALKS, A CLICK FINISHES THE SENTENCE — it does not take
@@ -8029,6 +8069,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     if (result.acceptSurrender) {
       if (result.mercyPrisoners) _takeMercyPrisoners(result.mercyPrisoners);   // update183
+      _schoolSalvage();                                                        // update366
       _event = null;
       _endCombatPeacefully();
       return;
@@ -9029,6 +9070,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        stall's panel, while it is up, has the mouse — and closing it
        comes back here, not out to the map. Only DEPART leaves. */
     if (_portMode) {
+      if (_customsCard && !(typeof JumpScene !== 'undefined' && JumpScene.active?.()) && (Input.mouse.leftPressed || Input.isPressed('Enter') || Input.isPressed('Escape'))) {
+        _customsCard = null; Input.mouse.leftPressed = false; Audio.sfx.uiClick?.(); return;   // update366: read, then the port
+      }
+      if (_customsCard) return;
       if (stEl && stEl.classList.contains('visible')) return;
       if (_portDom) { _portDom = false; _saveShip(); Audio.playMusic('station'); }
       const a = PortView.update(dt);
@@ -9286,7 +9331,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _drawStation(ctx) {
-    if (_portMode && typeof PortView !== 'undefined' && PortView.isOpen()) { PortView.draw(ctx); return; }
+    if (_portMode && typeof PortView !== 'undefined' && PortView.isOpen()) {
+      PortView.draw(ctx);
+      if (typeof Drill !== 'undefined') Drill.drawPortList(ctx, _playerShip);   // chapter 1's school port: what to do here (update366)
+      if (_customsCard) {                                                      // what customs took (update366)
+        ctx.fillStyle = 'rgba(3,5,10,0.6)'; ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
+        const r = (typeof Drill !== 'undefined') ? Drill.drawNote(ctx, _customsCard, null, { x: 340, y: 280, w: 600, who: 'PORT CUSTOMS' }) : null;
+        if (r) { ctx.fillStyle = '#8aa0b8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'center'; ctx.fillText('click to go on', r.x + r.w / 2, r.y + r.h + 16); ctx.textAlign = 'left'; }
+      }
+      return;
+    }
     Renderer.drawBackground(0);
     Renderer.drawHUD({ playerShip: _playerShip });
     // Station DOM overlay is handled by UI.openStation; leaving it is
@@ -11111,6 +11165,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return rep;
   }
 
+  let _customsCard = null;      // update366: what customs took, over the promenade till clicked
   /** Customs at the port's door (update90a) — see Station.customs. */
   function _customs(station) {
     const run = Save.getRun();
@@ -11125,6 +11180,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (r.taken.length) {
       UI.notify(`Short of the fine — they took ${r.taken.map(t => t.label).join(', ')} instead.`, 'alert');
     }
+    /* …AND A CARD OVER THE PROMENADE TILL IT IS CLICKED (update366, jj: „w porcie, jak kontrabandę zabierają, musi być info
+       dla gracza, aby widział, że to się stało”): the notices went by under the docking film */
+    _customsCard = ['CUSTOMS OPENED YOUR HOLD',
+      `They found contraband and took it: ${r.seized.join(', ')}.`
+      + (r.paid ? ` Fine: ${r.paid} CC.` : '') + (r.taken.length ? ` Short of the fine, they took ${r.taken.map(t => t.label).join(', ')} too.` : '')
+      + ' Honest ports search every hold — sell contraband at a black market, or bribe your way past a scanner.'];
     return r;
   }
 
@@ -11594,7 +11655,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return worst;
   }
 
+  /* WHAT A SCHOOL FIGHT LEAVES TO SELL (update366, jj: „koniecznie musi mieć wystarczająco nagród z 2 bitew, aby sprzedał
+     rzeczy i mógł kupić nowy moduł osłony lub broń … do tego upgrade reaktora”): trade goods into the hold, for the
+     BROKER at the port after them. Once a fight, won or struck. */
+  const SCHOOL_SALVAGE = [['drone_core', 1], ['data_core', 2]];
+  function _schoolSalvage() {
+    if (!CombatManager.school || CombatManager._schoolPaid) return;
+    CombatManager._schoolPaid = true;
+    _storyPay({ cargo: SCHOOL_SALVAGE });
+    UI.notify('Marcus: that is for the BROKER at the port — sell it there.', 'info');
+  }
   function _onWin() {
+    _schoolSalvage();                                // update366
     _storyMortal();                                  // Act II chapter 8, THE WALL (update313)
     _fightersHome();                                 // she comes home while the loot is counted (update318)
     /* ── A NAME OFF THE BOARD LEAVES A BODY (update68) ─────────
