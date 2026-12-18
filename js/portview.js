@@ -1139,7 +1139,9 @@ const PortView = (() => {
 
     // the dock bay behind, the title
     ctx.fillStyle = '#060a12'; ctx.fillRect(0, 0, W, H);
-    for (let x = 0; x < W; x += 80) { ctx.fillStyle = '#0e1828'; ctx.fillRect(x, 50, 8, 560); for (let y = 50; y < 610; y += 40) { ctx.fillStyle = '#0c1522'; ctx.fillRect(x, y, 80, 2); } }
+    const dbg = _portBg('drydock');                            // update371: the v62 drydock behind the plans
+    if (dbg) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(dbg, 0, 0, W, H); ctx.fillStyle = 'rgba(4,7,12,0.35)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    else for (let x = 0; x < W; x += 80) { ctx.fillStyle = '#0e1828'; ctx.fillRect(x, 50, 8, 560); for (let y = 50; y < 610; y += 40) { ctx.fillStyle = '#0c1522'; ctx.fillRect(x, y, 80, 2); } }
     ctx.fillStyle = 'rgba(5,8,14,0.9)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = '#4db8ff'; ctx.fillRect(0, 49, W, 1);
     _text(ctx, 'DRYDOCK', 24, 26, '#4db8ff', 20, 'left', 'bold');
@@ -1412,11 +1414,39 @@ const PortView = (() => {
     _text(ctx, `${String(label).toUpperCase()} — docked at gantry ${((_st?.seed ?? 0) % 7) + 1}`, x + w / 2, Math.min(296, y + h + 16), '#9fb4d0', 11, 'center');
   }
 
+  /* THE PAINTED STALLS (update371, jj's GPT v62 `stall_<key>`): the stall's front over the row, the keeper in its dark
+     middle. `STALL_ART.gap`: that middle, as parts of the picture (x0, y0, x1, y1). */
+  const STALL_ART = { gap: [0.335, 0.34, 0.665, 0.71], face: 62 };
+  function _stallArt(i) {
+    if (!_kitOn() || typeof Assets === 'undefined') return null;
+    const n = `stall_${STALLS[i].key}`;
+    if (!Assets.has?.(n)) return null;
+    const im = Assets.get(n);
+    return im && im.width > 0 ? im : null;
+  }
+  /** Where the painted stall i is drawn: its width the stall's, its height its own. */
+  function stallArtRect(i) {
+    const r = stallRect(i), im = _stallArt(i);
+    if (!im) return null;
+    const h = Math.round(r.w * im.height / im.width);
+    return { x: r.x, y: r.y, w: r.w, h };
+  }
   function _drawVendor(ctx, i) {
     if (typeof CrewArt === 'undefined' || !CrewArt.portraitCanvas) return;
     const pc = CrewArt.portraitCanvas(vendor(i));
     if (!pc) return;
     const r = stallRect(i);
+    const A = stallArtRect(i);
+    if (A) {                                                   // the keeper in the painted stall's dark middle (update371)
+      const [gx0, gy0, gx1, gy1] = STALL_ART.gap, gw = (gx1 - gx0) * A.w, gh = (gy1 - gy0) * A.h;
+      const size = Math.round(Math.min(STALL_ART.face, gw - 4, gh - 4));
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = STALLS[i].suit;
+      ctx.fillRect(Math.round(A.x + (gx0 + gx1) / 2 * A.w - size * 0.42), Math.round(A.y + gy1 * A.h - 12), Math.round(size * 0.84), 12);
+      ctx.drawImage(pc, Math.round(A.x + (gx0 + gx1) / 2 * A.w - size / 2), Math.round(A.y + gy1 * A.h - size - 4), size, size);
+      ctx.restore();
+      return;
+    }
     const size = 60;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -1454,6 +1484,10 @@ const PortView = (() => {
       ctx.imageSmoothingEnabled = false;
       if (_scene.frame) ctx.drawImage(_scene.frame, 0, 0, W, 320);
     }
+    STALLS.forEach((s, i) => {                                 // update371: the painted fronts over the code-drawn row
+      const A = stallArtRect(i);
+      if (A) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.fillStyle = '#0b0e15'; ctx.fillRect(A.x - 2, A.y, A.w + 4, STALL_H); ctx.drawImage(_stallArt(i), A.x, A.y, A.w, A.h); ctx.restore(); }
+    });
     STALLS.forEach((s, i) => _drawVendor(ctx, i));
     ctx.restore();
     if (hull) {
@@ -1507,6 +1541,12 @@ const PortView = (() => {
     const open = openStalls();
     STALLS.forEach((s, i) => {
       const r = stallRect(i), shut = !open.includes(s.key), hot = i === _hot;
+      if (stallArtRect(i)) {                                   // update371: a dark plate under the name, over the painted awning
+        ctx.font = `bold ${s.name.length > 11 ? 12 : 14}px monospace`;
+        const tw = ctx.measureText(s.name).width + 18, cx = r.x + r.w / 2 + 10, ny = SY * 2 + 6 + STALL_DY;
+        ctx.fillStyle = 'rgba(6,9,15,0.86)'; ctx.fillRect(Math.round(cx - tw / 2), ny - 13, Math.round(tw), 18);
+        ctx.fillStyle = shut ? '#4a5568' : s.col; ctx.fillRect(Math.round(cx - tw / 2), ny + 4, Math.round(tw), 1);
+      }
       _text(ctx, s.name, r.x + r.w / 2 + 10, SY * 2 + 6 + STALL_DY, shut ? '#4a5568' : s.col, s.name.length > 11 ? 12 : 14, 'center', 'bold');
       // its trade, on a plate across the keeper's chest (the counter is cut off now)
       ctx.fillStyle = 'rgba(8,11,18,0.88)'; ctx.fillRect(r.x + 6, r.y + r.h - 18, r.w - 12, 16);
@@ -1568,7 +1608,7 @@ const PortView = (() => {
   }
 
   return {
-    KIT, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
+    KIT, STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
     INTERIOR, interior: () => _interior, POUR, canPour,
     todayPrices, drawKeeper, drawLedger, mountRows,
     openBar, closeBar, view, rumours, boothRect, hireRect, hireBlock,

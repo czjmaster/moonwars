@@ -231,8 +231,15 @@ function moduleWall(yard, type = 'default') {
   if (W.needsEq && t !== 'default' && !(MODULE_WALL_EQ[`${t}_${yard}`] && Assets.source(`room_eq_${t}_${yard}`) === 'file')) return null;
   return moduleArtFits(Assets.get(W.name)) ? W : null;
 }
+/* THE STATION'S OWN ROOMS (update371, jj's GPT v62 `room_st_<kind>`, jj 18.12: „grafika portów — niektórych modułów jest stara
+   grafika”): the port's rooms without a system, painted anew — before any yard's old 100 x 50 one */
+const STATION_ROOM_ART = ['customs', 'broker', 'gate', 'storage', 'bar', 'dock', 'quarters', 'lab'];
 function moduleArt(type, yard = null) {
   if (typeof Assets === 'undefined' || !Assets.source || typeof HULL_GRID === 'undefined') return null;
+  if (STATION_ROOM_ART.includes(type) && Assets.source('room_st_' + type) === 'file') {
+    const st = Assets.get('room_st_' + type);
+    if (moduleArtFits(st)) return st;
+  }
   const wall = moduleWall(yard, type);
   if (wall) return Assets.get(wall.name);
   const name = type === 'empty' ? 'room_default' : 'room_' + (SYSTEM_ALIASES[type] ?? type);

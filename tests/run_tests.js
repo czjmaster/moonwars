@@ -44111,8 +44111,8 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'art/manifest.json'), 'utf8'));
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
-  ok(total < 36e6, `the art is light (update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361) (${man.webp?.length})`);
+  ok(total < 40e6, `the art is light (update371: the limit 36 → 40 MB — the port's v62 rooms, stalls and windows; update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -57025,6 +57025,51 @@ section('557. update370 (jj 18.12: „lekcje walki klik po kliku, w stylu musztr
   ok(['shields', 'evade', 'boarders', 'fire', 'repair'].every(k => ModuleTips.FIGHT_LESSONS[k]?.steps?.length), 'five lessons: SHIELDS, THE DODGE, BOARDERS, FIRE, REPAIRS');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.370), 'version 0.370');
   ModuleTips._reset();
+})();
+
+section('558. update371 (jj 18.12: „ok załadowane i grafiki” — GPT v62): the port\'s eight rooms painted anew, the six stalls painted, each window in its own room');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const man = JSON.parse(R('art/manifest.json'));
+  const ROOMS = ['customs', 'broker', 'gate', 'storage', 'bar', 'dock', 'quarters', 'lab'], STALLS = ['drydock', 'guns', 'qm', 'bar', 'clinic', 'broker'];
+  const names = [...ROOMS.map(k => 'room_st_' + k), ...STALLS.map(k => 'stall_' + k), ...STALLS.map(k => 'room_bg_port_' + k)];
+  ok(names.every(n => man.sprites.includes(n) && man.webp.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.webp'))), `the twenty v62 pictures in the art, named in the manifest as WebP (${names.filter(n => !man.webp.includes(n)).join(', ') || 'all'})`);
+  ok(man.version === 'update371', 'the manifest\'s version moves, so the browsers fetch them');
+  const sb = loadEngine();
+  const { Save, PortView, Station, Ship, Assets } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+  const fake = (w, h) => ({ width: w, height: h });
+  const src = Assets.source, get = Assets.get, has = Assets.has;
+  const IMG = { room_st_customs: fake(400, 200), stall_drydock: fake(360, 336), stall_qm: fake(360, 336), room_bg_port_drydock: fake(1280, 720) };
+  Assets.source = (n) => IMG[n] ? 'file' : src(n);
+  Assets.get = (n) => IMG[n] ?? get(n);
+  Assets.has = (n) => !!IMG[n] || has(n);
+  try {
+    ok(sb.moduleArt('customs', 'pegasus') === IMG.room_st_customs, 'the station\'s customs: its new painted room before any yard\'s old one');
+    ok(sb.moduleArt('lab', 'pegasus') !== IMG.room_st_customs && !sb.STATION_ROOM_ART.includes('weapons'), 'only the station\'s own rooms take the v62 ones, a ship\'s modules keep theirs');
+    const ship = new Ship('scout', true, 0, 0), st = new Station(1, 1, { type: 'general' });
+    PortView.KIT.on = true;
+    try {
+      PortView.open(st, ship);
+      const i = PortView.STALLS.findIndex(s => s.key === 'drydock'), j = PortView.STALLS.findIndex(s => s.key === 'bar');
+      const A = PortView.stallArtRect(i), r = PortView.stallRect(i);
+      ok(A && A.w === r.w && A.x === r.x && Math.abs(A.h - r.w * 336 / 360) < 1 && A.h <= r.h, `the drydock's stall painted across its place in the row (${A?.w}x${A?.h} in ${r.w}x${r.h})`);
+      ok(PortView.stallArtRect(j) === null, 'a stall without its picture: the old painted row');
+      const drawn = [], di = ctx.drawImage;
+      ctx.drawImage = function (im) { drawn.push(im); return di?.apply(this, arguments); };
+      try { quiet(() => PortView.draw(ctx)); PortView.openPlans(); quiet(() => PortView.draw(ctx)); } finally { ctx.drawImage = di; }
+      ok(drawn.includes(IMG.stall_drydock) && drawn.includes(IMG.stall_qm), 'the promenade draws the painted stalls');
+      ok(drawn.includes(IMG.room_bg_port_drydock), 'the drydock\'s plans stand in the painted drydock');
+    } finally { PortView.KIT.on = false; PortView.close(); }
+    PortView.open(st, ship);
+    ok(PortView.stallArtRect(0) === null, 'the kit off (the old suites): the old stalls');
+    PortView.close();
+  } finally { Assets.source = src; Assets.get = get; Assets.has = has; }
+  const PV = R('js/portview.js');
+  ok(/const STALL_ART = \{ gap: \[[\d., ]+\], face: \d+ \};/.test(PV) && /A\.y \+ gy1 \* A\.h - size - 4/.test(PV), 'the keeper stands in the stall\'s dark middle');
+  ok(/rgba\(6,9,15,0\.86\)/.test(PV), 'the stall\'s name on a dark plate over the awning');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.371), 'version 0.371');
 })();
 
 section('27. Engine boots and runs a frame');

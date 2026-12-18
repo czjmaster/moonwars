@@ -1282,7 +1282,8 @@ async function session9(browser) {
     await page.waitForTimeout(500);
     const out = await page.evaluate(() => {
       const kinds = ['bar', 'storage', 'broker', 'customs', 'gate', 'dock', 'lab', 'quarters'];
-      const files = kinds.filter(k => Assets.source('room_' + k) === 'file' && moduleArt(k, 'pegasus')?.width === 100).length;
+      /* update371: the v62 station rooms (room_st_<kind>, 400 x 200) before the old 100 x 50 ones */
+      const files = kinds.filter(k => Assets.source('room_st_' + k) === 'file' && moduleArt(k, 'pegasus') === Assets.get('room_st_' + k) && moduleArt(k, 'pegasus')?.width === 400).length;
       Save.startRun?.();
       const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d');
       const drawn = ['general', 'military', 'science', 'outpost'].filter(type => {
@@ -1291,7 +1292,7 @@ async function session9(browser) {
       }).length;
       return { files, drawn };
     });
-    ok(out.files === 8, `every room of a port has its picture (${out.files}/8)`);
+    ok(out.files === 8, `every room of a port has its picture — the v62 one (update371) (${out.files}/8)`);
     ok(out.drawn === 4, `every kind of port draws its own hull (${out.drawn}/4)`);
     ok(errors.length === 0, 'no page errors at the port' + (errors.length ? ':\n       ' + errors.join('\n       ') : ''));
   } finally {
