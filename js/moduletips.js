@@ -179,7 +179,7 @@ const ModuleTips = (() => {
     if ((L.step === 'done' && L.t >= LESSON.DONE_S) || L.total >= LESSON.MAX_S) { _lesson = null; _cur = null; _gap = 0; }
   }
   function update(dt, ship, click = null, ctx2 = {}) {
-    if (!active()) { _cur = null; _queue = []; _lesson = null; return; }
+    if (!active()) { _cur = null; _queue = []; _lesson = null; _fl = null; return; }
     _fightT += dt;
     if (_lesson) {
       const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
@@ -187,10 +187,18 @@ const ModuleTips = (() => {
       _lessonStep(dt, ship, ctx2);
       return false;
     }
+    if (_fl) {                                                   // a fight lesson (update370): its card, its steps
+      const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
+      if (on && _fl.total > 0.4) { _fl = null; _cur = null; _gap = 0; return true; }
+      flStep(dt, ship);
+      if (!_fl) _gap = 0;
+      return false;
+    }
     if (_cur) return _advance(dt, click);
     _gap += dt;
     if (_queue.length && _gap >= 1) { _cur = _queue.shift(); return false; }      // a crew's first before a module (update313)
     if (_gap < CARD.GAP && _fightT > 2) return false;
+    { const k = flDue(ship); if (k) { flBegin(k); return false; } }   // update370: a fight lesson before a module's plain card
     const t = due(ship, _fightT);
     if (t) {
       _cur = { type: t, t: 0 }; _mark(t);
@@ -209,6 +217,169 @@ const ModuleTips = (() => {
     return x;
   }
   const RICH_ON = { on: true };
+  /* ══ THE FIGHT LESSONS, CLICK BY CLICK (update370, jj 18.12: „lekcje walki klik po kliku, w stylu musztry — osłony, uniki
+     i pilot, naprawy i pożary, abordaż; każda pojawi się w pierwszej walce, w której jest potrzebna, z ramkami”) ══
+     After the gunnery (never before it), in a new game with the tutorial on. Each when it is first needed: the SHIELDS
+     when she has the module, THE DODGE (a pilot, the engines) in the first fight after the gunnery, REPAIRS when a module
+     of hers is hit, FIRE when a room of hers burns, BOARDERS when theirs stand on her deck. Each step frames what to click
+     and goes on by itself when it is done; a click on the card skips the lesson. Seen once a game (`L_<key>`); a module's
+     plain card is marked seen with it. */
+  const FL = { on: true, DONE_S: 6, MAX_S: 70, H: 112, W: 440 };
+  const flSys = (ship, t) => ship?.getSystem?.(t) ?? null;
+  const flRoom = (ship, t) => { const s = flSys(ship, t); return s?.roomId ? ship.getRoomById(s.roomId) : null; };
+  const flHand = (ship, room) => !!room && !!ship.consoleOperator?.(room.id);
+  const flSent = (ship, room) => !!room && (ship.crew ?? []).some(c => c && c.isPlayer && !c.dead && !c.isPet && (c.homeRoomId === room.id || c.roomId === room.id));
+  /** A module's power column on the console, from the power bar's click zones. */
+  function flPips(ship, t) {
+    const i = (ship?.systems ?? []).findIndex(s => s.type === t);
+    if (i < 0 || typeof Renderer === 'undefined' || !Renderer.getPowerClickZones) return null;
+    const z = Renderer.getPowerClickZones().filter(q => q.sysIndex === i);
+    if (!z.length) return null;
+    const x0 = Math.min(...z.map(q => q.x)), y0 = Math.min(...z.map(q => q.y));
+    return { x: x0 - 2, y: y0 - 2, w: Math.max(...z.map(q => q.x + q.w)) - x0 + 4, h: Math.max(...z.map(q => q.y + q.h)) - y0 + 4 };
+  }
+  const flBroken = (ship) => (ship?.systems ?? []).find(s => (s.damagedLevels ?? 0) > 0 && s.roomId) ?? null;
+  const flFire = (ship) => (ship?.rooms ?? []).find(r => ship.fires?.hasFireInRoom?.(r.id)) ?? null;
+  const flBoarders = (ship) => (ship?.crew ?? []).filter(c => c && !c.isPlayer && !c.dead && !c.isPet);
+  const flBoarderRoom = (ship) => { const b = flBoarders(ship)[0]; return b ? ship.getRoomById(b.roomId) : null; };
+  /** A free hand's row on the crew list, for "pick a man" — the first one not at a post of the lesson. */
+  function flFreeRow(ship) {
+    const c = (ship?.crew ?? []).find(m => m && m.isPlayer && !m.dead && !m.isPet);
+    return c && typeof Renderer !== 'undefined' && Renderer.crewRowRect ? Renderer.crewRowRect(c) : null;
+  }
+  const FIGHT_LESSONS = {
+    shields: {
+      head: 'YOUR SHIELDS', module: 'shields',
+      when: (s) => !!flSys(s, 'shields'),
+      steps: [
+        { key: 'power', lines: [[['SHIELDS', '#4db8ff'], [' need ', COL.text], ['2 power', COL.power], [' bars for one layer. Click the dark bars under SHD.', COL.text]],
+                                [['No free power? Take a bar from another module — click its lit bar.', COL.dim]]],
+          ok: (s) => (flSys(s, 'shields')?.power ?? 0) >= 2,
+          marks: (s) => [{ r: flPips(s, 'shields'), col: COL.power, word: 'CLICK' }] },
+        { key: 'hand', lines: [[['A ', COL.text], ['hand', COL.hand], [' at the SHIELDS console brings a layer back faster. Pick a man, click SHIELDS.', COL.text]],
+                               [['He holds it while you fight — power and a hand, like the guns.', COL.dim]]],
+          ok: (s) => flHand(s, flRoom(s, 'shields')) || flSent(s, flRoom(s, 'shields')),
+          marks: (s) => [{ r: flFreeRow(s), col: COL.hand, word: 'PICK' }, { r: flRoom(s, 'shields'), col: '#4db8ff', word: 'CLICK' }] },
+      ],
+      done: [[['Each layer stops ', COL.text], ['one shot', '#4db8ff'], ['. Their lasers must break it first —', COL.text]],
+             [['missiles go through. Hit their SHIELDS first when they have more than you can break.', COL.dim]]],
+    },
+    evade: {
+      head: 'THE DODGE', module: 'piloting',
+      when: (s) => !!flSys(s, 'piloting') && !!flSys(s, 'engines'),
+      steps: [
+        { key: 'pilot', lines: [[['A ', COL.text], ['PILOT', '#ffd700'], [' in the COCKPIT: without one she does not dodge at all.', COL.text]],
+                                [['Pick a man, click the COCKPIT. The best pilot of yours flies her best.', COL.dim]]],
+          ok: (s) => flHand(s, flRoom(s, 'piloting')) || flSent(s, flRoom(s, 'piloting')),
+          marks: (s) => [{ r: flFreeRow(s), col: COL.hand, word: 'PICK' }, { r: flRoom(s, 'piloting'), col: '#ffd700', word: 'CLICK' }] },
+        { key: 'engines', lines: [[['ENGINES', '#1aff8c'], [': more ', COL.text], ['power', COL.power], [' in them, more of their shots miss. Light their bars.', COL.text]],
+                                  [['A hand at the drive adds a little more.', COL.dim]]],
+          ok: (s) => { const e = flSys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower ?? 2); },
+          marks: (s) => [{ r: flPips(s, 'engines'), col: COL.power, word: 'CLICK' }] },
+      ],
+      done: [[['EVD', '#1aff8c'], [' on the panel below: the chance a shot of theirs misses.', COL.text]],
+             [['A pilot, power in the engines, a hand at them — each adds to it.', COL.dim]]],
+    },
+    repair: {
+      head: 'A MODULE IS HIT', module: null,
+      when: (s) => !!flBroken(s),
+      steps: [
+        { key: 'send', lines: [[['A ', COL.text], ['red bar', COL.aim], [' under a module: it is broken. Send a ', COL.text], ['hand', COL.hand], [' into that room.', COL.text]],
+                               [['Pick a man, click the framed room. He repairs it bar by bar.', COL.dim]]],
+          ok: (s) => { const b = flBroken(s); return !b || flSent(s, s.getRoomById(b.roomId)); },
+          marks: (s) => { const b = flBroken(s); return [{ r: flFreeRow(s), col: COL.hand, word: 'PICK' }, { r: b ? s.getRoomById(b.roomId) : null, col: COL.aim, word: 'REPAIR' }]; } },
+        { key: 'wait', lines: [[['He ', COL.text], ['repairs', COL.hand], [' it — watch the red bars turn back.', COL.text]],
+                               [['Two hands repair faster. A module hit to nothing stops working till then.', COL.dim]]],
+          ok: (s) => !flBroken(s), wait: 20,
+          marks: (s) => { const b = flBroken(s); return [{ r: b ? s.getRoomById(b.roomId) : null, col: COL.hand, word: 'REPAIRING' }]; } },
+      ],
+      done: [[['Then send him back to his post', COL.text], [' — a module works best with its hand.', COL.dim]], []],
+    },
+    fire: {
+      head: 'FIRE ABOARD', module: null,
+      when: (s) => !!flFire(s),
+      steps: [
+        { key: 'send', lines: [[['A ', COL.text], ['fire', '#ff8a3c'], [' burns the room, its module and the ', COL.text], ['air', '#8fd4ff'], ['. Send a hand in.', COL.text]],
+                               [['Pick a man, click the burning room — he puts it out. It spreads if left.', COL.dim]]],
+          ok: (s) => { const r = flFire(s); return !r || flSent(s, r); },
+          marks: (s) => [{ r: flFreeRow(s), col: COL.hand, word: 'PICK' }, { r: flFire(s), col: '#ff8a3c', word: 'FIRE' }] },
+      ],
+      done: [[['No ', COL.text], ['air', '#8fd4ff'], [', no fire: open its doors to space and it dies too —', COL.text]],
+             [['but so does a man left in there. Close them again after.', COL.dim]]],
+    },
+    boarders: {
+      head: 'BOARDERS!', module: null,
+      when: (s) => flBoarders(s).length > 0,
+      steps: [
+        { key: 'send', lines: [[['They are on her ', COL.text], ['deck', COL.aim], ['. Send your ', COL.text], ['hands', COL.hand], [' into their room — more of yours than of them.', COL.text]],
+                               [['Pick a man (or drag a box round several), click the framed room.', COL.dim]]],
+          ok: (s) => { const r = flBoarderRoom(s); return !r || flSent(s, r); },
+          marks: (s) => [{ r: flFreeRow(s), col: COL.hand, word: 'PICK' }, { r: flBoarderRoom(s), col: COL.aim, word: 'FIGHT' }] },
+      ],
+      done: [[['Hurt men walk to the ', COL.text], ['MEDBAY', '#f2f6fa'], [' to heal. Boarders go for modules —', COL.text]],
+             [['the one they wreck is the one they stand in.', COL.dim]]],
+    },
+  };
+  const FL_ORDER = ['shields', 'evade', 'boarders', 'fire', 'repair'];
+  let _fl = null;    // { key, i, t, total, done }
+  function flDue(ship) {
+    if (!FL.on || !ship || !seen('weapons')) return null;
+    return FL_ORDER.find(k => !seen('L_' + k) && FIGHT_LESSONS[k].when(ship)) ?? null;
+  }
+  function flBegin(key) {
+    _fl = { key, i: 0, t: 0, total: 0, done: false };
+    _mark('L_' + key);
+    const m = FIGHT_LESSONS[key].module; if (m) _mark(m);
+    if (key === 'evade') _mark('engines');
+  }
+  function flStep(dt, ship) {
+    const L = _fl, D = FIGHT_LESSONS[L.key];
+    L.t += dt; L.total += dt;
+    if (L.done) { if (L.t >= FL.DONE_S) _fl = null; return; }
+    const st = D.steps[L.i];
+    if ((st.ok(ship) && L.t > 0.3) || (st.wait && L.t >= st.wait)) {
+      L.i++; L.t = 0;
+      if (L.i >= D.steps.length) { L.done = true; }
+    }
+    if (L.total >= FL.MAX_S) _fl = null;
+  }
+  function flMarks(ctx, ship, now) {
+    if (!_fl || _fl.done || !ship) return [];
+    const st = FIGHT_LESSONS[_fl.key].steps[_fl.i], out = [];
+    (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { _outline(ctx, m.r, m.col, m.word, now); out.push({ what: m.word, ...m.r }); } });
+    return out;
+  }
+  function _drawFight(ctx, face) {
+    if (typeof face === 'function') face = face('marcus');
+    const L = _fl, D = FIGHT_LESSONS[L.key];
+    const a = Math.min(1, L.total / CARD.FADE, L.done ? (FL.DONE_S - L.t) / CARD.FADE : 1);
+    const w = FL.W, x = Math.round(CARD.X + CARD.W / 2 - w / 2), y = CARD.Y, h = FL.H;
+    _rect = { x, y, w, h };
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    _frame(ctx, x, y, w, h, face, 0.95);
+    ctx.textAlign = 'left';
+    const n = D.steps.length, k = L.done ? n : L.i;
+    ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
+    ctx.fillText(`MARCUS · ${D.head} · ${Math.min(n, k + 1)} / ${n}`, x + 70, y + 16);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893'; ctx.fillText('click here to skip', x + w - 10, y + 16); ctx.textAlign = 'left';
+    const lines = L.done ? D.done : D.steps[L.i].lines;
+    const R = typeof UIKit !== 'undefined' && UIKit.rich;
+    let yy = y + 36;
+    lines.forEach((runs, i) => {
+      if (!runs.length) return;
+      ctx.font = i === 0 ? '12px Share Tech Mono, monospace' : '11px Share Tech Mono, monospace';
+      yy = (R ? UIKit.rich(ctx, runs, x + 70, yy, { maxW: w - 82, lh: 15, size: 11 }).y : (_runs(ctx, runs, x + 70, yy), yy)) + (i === 0 ? 20 : 16);
+    });
+    if (!L.done) { ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('do it — the card goes on by itself · SPACE pauses the fight', x + 70, y + h - 10); }
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = i < k ? COL.hand : i === k ? '#ffd27a' : '#2a3448';
+      ctx.beginPath(); ctx.arc(x + 22 + i * 14, y + h - 14, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return { fight: L.key, rect: _rect };
+  }
+
   function _bolt(ctx, cx, cy, s, col) {
     ctx.fillStyle = col; ctx.beginPath();
     ctx.moveTo(cx + s * 0.15, cy - s * 0.5); ctx.lineTo(cx - s * 0.3, cy + s * 0.08); ctx.lineTo(cx - s * 0.02, cy + s * 0.08);
@@ -248,6 +419,7 @@ const ModuleTips = (() => {
   }
   /** The lesson's marks on the ships and the HUD (the gun card, our gun bay, their room). */
   function drawLessonMarks(ctx, ship, enemy, now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000) {
+    if (_fl) return { step: _fl.key, marks: flMarks(ctx, ship, now) };     // update370
     if (!_lesson) return null;
     const n = gunNeeds(ship), out = { step: _lesson.step, marks: [] };
     if (_lesson.step === 'load' && n.room) {
@@ -360,6 +532,7 @@ const ModuleTips = (() => {
 
   /** The card, top middle under the HUD. */
   function draw(ctx, face = null, at = null, ship = null) {
+    if (_fl && ship) return _drawFight(ctx, face);              // update370
     if (_lesson && ship) return _drawLesson(ctx, face, ship);
     if (!_cur) { _rect = null; return null; }
     if (_cur.lesson) { _rect = null; return null; }
@@ -432,7 +605,8 @@ const ModuleTips = (() => {
            /** A gun of ours was just given a room of theirs (game.js, the targeted click). */
            noteAimed: () => { if (_lesson) _lesson.aimed = true; },
            MOMENTS, moment, seenMoment, tick, queued: () => _queue.slice(),                  // update313
-           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; } };
+           FL, FIGHT_LESSONS, FL_ORDER, flDue, fight: () => (_fl ? { ..._fl } : null),                       // update370
+           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; _fl = null; } };
 })();
 
 if (typeof window !== 'undefined') window.ModuleTips = ModuleTips;

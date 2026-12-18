@@ -56299,7 +56299,7 @@ section('547. update360 (jj 17.12 13:31: „tak rób jak masz co" — the rest o
     ok(r && calls.some(c => c.k === 'bubble' && c.a[5]?.tail === 'none') && calls.some(c => c.k === 'portraitFrame'), 'on: the kit\'s steel bubble, his face in its frame');
     ok(JSON.stringify(tx.map(o => [o.t, o.x, o.y])) === JSON.stringify(old.map(o => [o.t, o.x, o.y])), 'every word where it was');
   } finally { V.tips = false; }
-  ok((R('js/moduletips.js').match(/\n    _frame\(ctx, x, y, w, h, /g) ?? []).length === 3, 'the lesson, the module and a crew\'s first: one frame');
+  ok((R('js/moduletips.js').match(/\n    _frame\(ctx, x, y, w, h, /g) ?? []).length === 4, 'the lesson, the module, a crew\'s first and the fight lessons (update370): one frame');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.360), 'version 0.360');
 })();
 
@@ -56962,6 +56962,69 @@ section('556. update369 (jj 18.12 14:37): icons and colours in Marcus\'s words, 
   ok(TownView.BAY_SHIELD.CUT > 0 && TownView.BAY_SHIELD.LINE <= 1 && !/the emitters in its corners/.test(R('js/townview.js')), 'the air shields: top corners cut like the doors, a thin line, no squares');
   ok(/if \(_lesson\.step === 'done'\) \{[\s\S]{0,300}what: 'badge'/.test(R('js/moduletips.js')), 'the gunnery\'s last word frames a module icon of hers and of theirs');
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.369), 'version 0.369');
+})();
+
+section('557. update370 (jj 18.12: „lekcje walki klik po kliku, w stylu musztry — osłony, uniki i pilot, naprawy i pożary, abordaż”): each in the first fight it is needed, after the gunnery, its steps framed');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Save, Base, ModuleTips, Ship, Renderer } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
+  const story = Base.get().story ?? (Base.get().story = {});
+  story.fresh = true; story.modules = [];
+  ModuleTips._reset();
+  const ship = new Ship('scout', true, 80, 120);
+  if ((ship.crew ?? []).filter(c => c.isPlayer).length < 3) for (let i = 0; i < 3; i++) ship.addCrew(new sb.CrewMember({ race: 'terra' }));
+  ok(ModuleTips.flDue(ship) === null, 'nothing before the gunnery');
+  story.modules = ['weapons'];
+  ok(ModuleTips.flDue(ship) === 'evade', 'after it: THE DODGE first on a hull without shields');
+  const tick = (n = 1, dt = 0.5, click = null) => { for (let i = 0; i < n; i++) quiet(() => ModuleTips.update(dt, ship, click)); };
+  const pil = ship.getSystem('piloting'), eng = ship.getSystem('engines');
+  const pr = ship.getRoomById(pil.roomId);
+  ship.crew.forEach(c => { if (c.homeRoomId === pr.id || c.roomId === pr.id) { const o = ship.rooms.find(r => !r.system && r.id !== pr.id) ?? ship.rooms[0]; c.homeRoomId = o.id; c.roomId = o.id; } });
+  eng.power = 1;
+  tick(20);
+  ok(ModuleTips.fight()?.key === 'evade' && ModuleTips.fight().i === 0, 'it begins: the pilot');
+  quiet(() => Renderer.drawHUD?.({ playerShip: ship, enemyShip: null, state: 'map' }));
+  let marks = ModuleTips.drawLessonMarks(ctx, ship, null, 0)?.marks ?? [];
+  ok(marks.some(m => m.what === 'CLICK' && m.x === pr.x && m.y === pr.y), 'the cockpit framed — CLICK');
+  ship.crew[0].homeRoomId = pr.id;
+  tick(2);
+  ok(ModuleTips.fight()?.i === 1, 'a man sent: the engines next');
+  ok(ModuleTips.seen('L_evade') && ModuleTips.seen('piloting') && ModuleTips.seen('engines'), 'seen — and the plain cards of the cockpit and the engines with it');
+  eng.power = Math.min(2, eng.maxPower);
+  tick(2);
+  ok(ModuleTips.fight()?.done, 'power in: done, its last word');
+  const txt = captureText(ctx, () => ModuleTips.draw(ctx, null, null, ship));
+  ok(txt.some(o => /THE DODGE/.test(o.t)) && txt.some(o => o.t === 'EVD'), 'its card: THE DODGE, EVD in its colour');
+  tick(20);
+  ok(!ModuleTips.fight(), 'and it goes');
+  /* a module hit */
+  const o2 = ship.getSystem('oxygen'); o2.damagedLevels = 1;
+  ship.crew.forEach(c => { if (c.homeRoomId === o2.roomId || c.roomId === o2.roomId) { c.homeRoomId = pr.id; c.roomId = pr.id; } });
+  tick(20);
+  ok(ModuleTips.fight()?.key === 'repair', 'a module hit: REPAIRS');
+  marks = ModuleTips.drawLessonMarks(ctx, ship, null, 0)?.marks ?? [];
+  ok(marks.some(m => m.what === 'REPAIR' && m.x === ship.getRoomById(o2.roomId).x), 'the broken room framed');
+  ship.crew[1].homeRoomId = o2.roomId; tick(2);
+  ok(ModuleTips.fight()?.i === 1, 'a hand in: he repairs');
+  o2.damagedLevels = 0; tick(2);
+  ok(ModuleTips.fight()?.done, 'mended: done');
+  tick(20);
+  /* a click on its card skips it */
+  story.modules = ['weapons'];
+  ship.fires?.start?.(pr.id, pr.cx, pr.cy);
+  for (let i = 0; i < 40 && !ModuleTips.fight(); i++) tick(1, 0.25);
+  const f = ModuleTips.fight();
+  ok(f && ['evade', 'fire'].includes(f.key), `a fire, or the dodge again for a hull that forgot (${f?.key})`);
+  tick(1, 0.5);
+  const r = ModuleTips.draw(ctx, null, null, ship)?.rect;
+  tick(1, 0.5, r ? { x: r.x + 5, y: r.y + 5 } : null);
+  ok(!ModuleTips.fight(), 'a click on the card: skipped');
+  ok(['shields', 'evade', 'boarders', 'fire', 'repair'].every(k => ModuleTips.FIGHT_LESSONS[k]?.steps?.length), 'five lessons: SHIELDS, THE DODGE, BOARDERS, FIRE, REPAIRS');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.370), 'version 0.370');
+  ModuleTips._reset();
 })();
 
 section('27. Engine boots and runs a frame');
