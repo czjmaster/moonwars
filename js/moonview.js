@@ -390,6 +390,24 @@ const MoonView = (() => {
     D.ctx.putImageData(D.img, 0, 0);
   }
 
+  /* A PICTURE OF A MOON FOR A SKY (update373): `key`'s disc of radius `r` px seen from over lat/lon, painted once and kept —
+     or null while its surface is still being painted in the background (it starts that). The view's own angles are untouched. */
+  const _portraits = new Map();
+  function portrait(key = 'luna', r = 180, lat = 6, lon = 0) {
+    const id = `${key}|${r}|${lat}|${lon}`;
+    if (_portraits.has(id)) return _portraits.get(id);
+    if (charted(key) < 1) { warmSoon(key); return null; }
+    const was = [_key, _yaw, _pitch, _disc];
+    let out = null;
+    try {
+      _key = key; _disc = null; ({ yaw: _yaw, pitch: _pitch } = anglesFor(lat, lon));
+      const D = _discFor(r);
+      if (!D.none) { _render(D); out = D.canvas; }
+    } finally { [_key, _yaw, _pitch, _disc] = was; }
+    _portraits.set(id, out);
+    return out;
+  }
+
   // ── open, pick, turn ─────────────────────────────────────
   /** Centre a place of the moon: yaw/pitch that put lat/lon in the middle of the disc. */
   function anglesFor(lat, lon) { return { yaw: -lon * D2R, pitch: Math.max(-1.25, Math.min(1.25, lat * D2R)) }; }
@@ -881,7 +899,7 @@ const MoonView = (() => {
   }
 
   return { VIEW, TEX, SUN, PANELS, CARD, CENTRE, CAPTURE, capturing, skipCapture, open, select, selected, angles, setAngles, update, draw,
-           texture, warm, warmSoon, charted, BG, toView, toMoon, anglesFor, markAt, lightAt, subline, markNumber,
+           texture, warm, warmSoon, charted, portrait, BG, toView, toMoon, anglesFor, markAt, lightAt, subline, markNumber,
            _disc: () => _disc };
 })();
 

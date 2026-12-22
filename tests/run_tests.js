@@ -56404,7 +56404,7 @@ section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar 
   const t1 = tx.find(o => /LONG|A VE/.test(o.t));
   ok(t1 && (t1.t.endsWith('\u2026') || t1.t.length * 6 <= 80), `a long label shrinks or is cut, never past the steel ("${t1 && t1.t}")`);
   ok(/const HP = hd \? \{ x: 42, name: 15, ny: 23, line: \[8, 7\], ly: 33, room: 246 \}/.test(R('js/basescreen.js')), 'the room\'s name in its plate\'s window, off the bolts and the bar');
-  ok(/UIKit\.icon\(ctx, 'money', W - 24 - cw - 14/.test(R('js/basescreen.js')), 'the coin before the purse');
+  ok(/UIKit\.icon\(ctx, 'money', W - PURSE_R - cw - 14/.test(R('js/basescreen.js')), 'the coin before the purse');
   ok(/in stock · hold \+ shelf/.test(R('js/basescreen.js')), 'the stock is a line to read, not a dead button');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.361), 'version 0.361');
 })();
@@ -57126,6 +57126,47 @@ section('558b. update372 (jj 22.12: „ui grafika głównie nas interesuje”): 
   const evd = seen.findIndex(q => q.t === 'EVD'), o2 = seen.slice(evd, evd + 5).filter(q => q.t === 'O₂').pop() /* the first is the icon's own glyph */, shd = seen.slice(evd).find(q => q.t === 'SHD');
   ok(evd >= 0 && o2?.al === 'left' && shd?.al === 'left', `O₂ and SHD begin after their icons, not under them (${o2?.al}, ${shd?.al})`);
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.372), 'version 0.372');
+})();
+
+section('558c. update373 (jj 22.12: „coś jeszcze możemy ulepszyć?”): a locked button says why, two lines inside the steel, Luna in the sky, the options in the kit');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { UIKit, MoonView, Renderer, Save } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  const lum = (h) => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+  const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  /* the painted locked plate is about #4c4c48; the veil over it */
+  const v = UIKit.BTN.VEIL, plate = '#' + [[0x4c, 8], [0x4c, 11], [0x48, 18]].map(([p, d]) => Math.round(p * (1 - v) + d * v).toString(16).padStart(2, '0')).join('');
+  ok(con(UIKit.BTN.OFF, plate) >= 4.5 && con(UIKit.BTN.OFF_SUB, plate) >= 4.5, `a locked button's word and its reason can be read (${con(UIKit.BTN.OFF, plate).toFixed(1)}, ${con(UIKit.BTN.OFF_SUB, plate).toFixed(1)})`);
+  const bad = [32, 34, 36, 38, 40, 44, 48, 56, 60].filter(h => { const L = UIKit.twoLines(0, h, h >= 38 ? 14 : 12); return !(L.sy + 2 <= h - 6 && L.ty - (h >= 38 ? 14 : 12) * 0.7 >= 5 && L.sy - L.sub * 0.7 > L.ty + 1); });
+  ok(bad.length === 0, `both lines stand inside the steel at every height (${bad.join(', ') || 'all'})`);
+  const seen = [], ft = ctx.fillText;
+  ctx.fillText = function (t, x, y) { seen.push({ t: String(t), x, y }); };
+  try { UIKit.button(ctx, 10, 10, 90, 36, 'GO', { sub: 'a reason far too long for so small a button', state: 'disabled' }); } finally { ctx.fillText = ft; }
+  const sub = seen.find(q => q.t.startsWith('a reason'));
+  ok(sub && sub.t.endsWith('\u2026') && sub.t.length < 20, `a long second line is cut, never past the steel (${sub?.t})`);
+  /* Luna */
+  MoonView.open('luna');
+  const was = MoonView.angles?.(), d0 = MoonView._disc();
+  MoonView.texture('luna'); MoonView.portrait('luna', 20, 8, -18);
+  ok(JSON.stringify(MoonView.angles?.()) === JSON.stringify(was) && MoonView._disc() === d0, 'a portrait leaves the moon view as it was');
+  const S = Renderer.SKY_MOON, p0 = MoonView.portrait, drawn = [], di = ctx.drawImage, pic = { width: 642, height: 642 };
+  ctx.drawImage = function (im, x, y, w, h) { drawn.push({ im, x, y, w, h }); };
+  try {
+    MoonView.portrait = () => null; ok(Renderer.drawSkyMoon(ctx) === false, 'still being painted: the old moon stands in');
+    MoonView.portrait = () => pic; ok(Renderer.drawSkyMoon(ctx, S.FLIGHT) === true, 'painted: Luna herself');
+  } finally { MoonView.portrait = p0; ctx.drawImage = di; }
+  const m = drawn.find(q => q.im === pic);
+  ok(m && m.y >= 182 && m.y + m.h <= 533 && m.x > 660, `between the objectives and the log, clear of the ship (${m?.x}, ${m?.y}, ${m?.w})`);
+  /* the options */
+  Save.reset(); Save.load(); T.OPT_KIT.on = true; seen.length = 0;
+  ctx.fillText = function (t, x, y) { seen.push({ t: String(t), x, y }); };
+  try { T._drawOptions(ctx); } finally { ctx.fillText = ft; T.OPT_KIT.on = false; }
+  ok(['SOUND', 'THE GAME', 'MASTER', 'EFFECTS', 'MUSIC', 'JUMP FILMS', 'TUTORIAL', 'SCREEN SHAKE', 'BACK', 'MUTE'].every(k => seen.some(q => q.t === k)), 'the options in the kit: every row there');
+  const last = T._optRowRect(2), first = T._optFilmsRect();
+  ok(last.y + last.h + 20 < 222 - 46 + 2 * 48 + 92 && first.y - 34 > 222 - 46 + 2 * 48 + 92, 'the levers inside their panel, the switches in theirs');
+  ok(/const PURSE_R = 3[2-9];/.test(R('js/basescreen.js')), 'the purse clear of its plate\'s bolt');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.373), 'version 0.373');
 })();
 
 section('27. Engine boots and runs a frame');

@@ -151,11 +151,30 @@ const Renderer = (() => {
     }
 
     // Moon in background (not on the title: the Sun is there, update320)
+    if (!opts.noMoon && drawSkyMoon(_ctx, opts.moon)) return;       // the real one (update373)
     if (moon && !opts.noMoon) {
       _ctx.globalAlpha = 0.18;
       _ctx.drawImage(moon, _W - 260, 30, 200, 200);
       _ctx.globalAlpha = 1;
     }
+  }
+
+  /* THE MOON IN THE SKY (update373): a flat grey ring stood behind the ship on every quiet screen. Now it is Luna herself —
+     the moon view's own surface, half in the Sun, a breath of light round her lit edge: small and dim behind a window,
+     large and low on the right in the ship's view between fights (`FLIGHT`), where the screen was empty. Until her surface
+     is painted (a second or two in the background) the old one stands in. Returns whether she was drawn. */
+  const SKY_MOON = { on: true, r: 320, x: 1120, y: 130, k: 0.31, a: 0.5, FLIGHT: { x: 985, y: 362, k: 0.5, a: 1 }, DRIFT: 6 };
+  function drawSkyMoon(ctx, o = {}) {
+    if (!SKY_MOON.on || typeof MoonView === 'undefined' || !MoonView.portrait) return false;
+    const im = MoonView.portrait('luna', SKY_MOON.r, 8, -18);
+    if (!im) return false;
+    const { x, y, k, a } = { ...SKY_MOON, ...o }, R = SKY_MOON.r * k;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = a;
+    const g = ctx.createRadialGradient?.(x + R * 0.2, y - R * 0.08, R * 0.86, x + R * 0.2, y - R * 0.08, R * 1.5);
+    if (g) { g.addColorStop(0, 'rgba(150,180,230,0.16)'); g.addColorStop(1, 'rgba(150,180,230,0)'); ctx.fillStyle = g; ctx.fillRect(x - R * 1.6, y - R * 1.7, R * 3.4, R * 3.4); }
+    ctx.drawImage(im, x - R, y - R, R * 2, R * 2);
+    ctx.restore();
+    return true;
   }
 
   /* THE TITLE'S SKY (update320, jj 12.12: „fajny background … zamiast księżyca ma być słońce"; „2. słońce zrób").
@@ -6776,7 +6795,7 @@ const Renderer = (() => {
     getPowerClickZones,
     crewRowRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
-    drawMainMenu, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
+    drawMainMenu, SKY_MOON, drawSkyMoon, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,
     drawCombatLayout,
     drawRetreatBar,

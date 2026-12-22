@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.372';
+const GAME_VERSION = '0.373';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1218,7 +1218,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { key: 'sfxVolume',    label: 'EFFECTS', apply: v => Audio.setSfxVolume(v)    },
     { key: 'musicVolume',  label: 'MUSIC',   apply: v => Audio.setMusicVolume(v)  },
   ];
-  const OPT_BAR = { x: 470, w: 340, h: 16, top: 232, gap: 60 };
+  const OPT_BAR = { x: 470, w: 340, h: 16, top: 222, gap: 48 };
+  const OPT_SW = { top: 412, gap: 50 };                       // the switches under the levers, a panel of their own (update373)
   let _optDrag = null;      // key being dragged, or null
   let _optHover = null;
 
@@ -1228,15 +1229,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* JUMP FILMS (update122, jj: "wprowadź w opcjach możliwość
      wyłączenia"). A row of its own under the three levels; BACK and
      MUTE moved down one row to make room. */
-  function _optFilmsRect() { return { x: 470, y: OPT_BAR.top + 3 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
+  function _optFilmsRect() { return { x: 470, y: OPT_SW.top, w: 340, h: 34 }; }
   /* THE TUTORIAL (update333, jj 15.12: „w menu przełącznik do tego tutoriala, aby pokazywał lub nie”): Marcus's cards and
      the gunnery lesson of a new game — a row under the films; BACK and MUTE down one more */
-  function _optTutorialRect() { return { x: 470, y: OPT_BAR.top + 4 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
+  function _optTutorialRect() { return { x: 470, y: OPT_SW.top + OPT_SW.gap, w: 340, h: 34 }; }
   /* SCREEN SHAKE (update372): the world's jolt when a hull is hit — for whoever it bothers */
-  function _optShakeRect() { return { x: 470, y: OPT_BAR.top + 5 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
+  function _optShakeRect() { return { x: 470, y: OPT_SW.top + 2 * OPT_SW.gap, w: 340, h: 34 }; }
   function _shakeOn() { return Save.getSetting?.('screenShake') !== false; }
-  function _optBackRect() { return { x: 470, y: OPT_BAR.top + 6 * OPT_BAR.gap + 10, w: 150, h: 40 }; }
-  function _optMuteRect() { return { x: 660, y: OPT_BAR.top + 6 * OPT_BAR.gap + 10, w: 150, h: 40 }; }
+  function _optBackRect() { return { x: 470, y: OPT_SW.top + 3 * OPT_SW.gap + 36, w: 150, h: 40 }; }
+  function _optMuteRect() { return { x: 660, y: OPT_SW.top + 3 * OPT_SW.gap + 36, w: 150, h: 40 }; }
   function _tutorialOn() { return Save.getSetting?.('tutorial') !== false; }
 
   /* REGOLITH IS SHELVED (update138, jj: "ta paleta regolit słabo na razie,
@@ -1347,7 +1348,58 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
   }
 
+  /* THE OPTIONS IN THE KIT (update373): over the title's own sky, one framed panel — SOUND and THE GAME under their plates,
+     levers in steel channels, switches with a lamp. The same rows, the same places and clicks as the old screen
+     (`OPT_KIT.on` false: that one). */
+  const OPT_KIT = { on: true, x: 316, w: 648 };
+  function _drawOptionsKit(ctx) {
+    const K = UIKit, W = Renderer.getWidth(), H = Renderer.getHeight(), P = OPT_KIT, F = 'Share Tech Mono, monospace';
+    if (typeof Renderer.drawMenuSky === 'function') Renderer.drawMenuSky(Date.now() / 1000); else Renderer.drawBackground(0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,6,12,0.45)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#e8f0fa'; ctx.font = '30px Orbitron, monospace';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.fillText('OPTIONS', W / 2, 92); ctx.shadowBlur = 0;
+    K.panel(ctx, P.x, OPT_BAR.top - 46, P.w, 2 * OPT_BAR.gap + 92, { title: 'SOUND', accent: '#4db8ff', glass: 0.86 });
+    K.panel(ctx, P.x, OPT_SW.top - 34, P.w, 3 * OPT_SW.gap + 32, { title: 'THE GAME', accent: '#ffb020', glass: 0.86 });
+    const label = (t, y, hot) => { ctx.textAlign = 'right'; ctx.font = `14px ${F}`; ctx.fillStyle = hot ? '#ffffff' : '#a8b8cc'; ctx.fillText(t, OPT_BAR.x - 20, y); };
+    OPT_ROWS.forEach((row, i) => {
+      const r = _optRowRect(i), v = _optValue(row.key), hot = _optHover === row.key || _optDrag === row.key, mute = _optMuted();
+      label(row.label, r.y + 13, hot);
+      ctx.fillStyle = '#05080e'; ctx.fillRect(r.x - 4, r.y - 3, r.w + 8, r.h + 6);                  // the channel
+      ctx.strokeStyle = hot ? '#8fa4c0' : K.STEEL.hi; ctx.lineWidth = 1.5; ctx.strokeRect(r.x - 4, r.y - 3, r.w + 8, r.h + 6);
+      const n = 20, sw = (r.w - (n - 1) * 2) / n;                                                  // twenty even pips: 5% each
+      for (let q = 0; q < n; q++) {
+        const f = Utils.clamp(v * n - q, 0, 1), x = r.x + q * (sw + 2);
+        ctx.fillStyle = '#121a28'; ctx.fillRect(x, r.y + 2, sw, r.h - 4);
+        if (f > 0) { ctx.fillStyle = mute ? '#4a5568' : hot ? '#7fd0ff' : '#3a9be0'; ctx.fillRect(x, r.y + 2, sw * f, r.h - 4); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x, r.y + 2, sw * f, 2); }
+      }
+      const gx = Math.round(r.x + r.w * v);                                                        // the lever's knob
+      ctx.fillStyle = '#0b0f18'; ctx.fillRect(gx - 6, r.y - 7, 12, r.h + 14);
+      ctx.fillStyle = hot ? '#e8f0fa' : '#a9b6c8'; ctx.fillRect(gx - 5, r.y - 6, 10, r.h + 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(gx - 5, r.y - 6, 10, 1);
+      ctx.fillStyle = '#3a4658'; ctx.fillRect(gx - 1, r.y - 2, 2, r.h + 4);
+      ctx.textAlign = 'left'; ctx.font = `14px ${F}`; ctx.fillStyle = mute ? '#ff9a5a' : hot ? '#ffffff' : '#a8b8cc';
+      ctx.fillText(mute ? 'MUTED' : `${Math.round(v * 100)}%`, r.x + r.w + 18, r.y + 13);
+    });
+    [[_optFilmsRect(), _filmsOn(), 'films', 'JUMP FILMS', 'the jump and the arrival are shown \u2014 ENTER skips one', 'jumps and arrivals happen at once'],
+     [_optTutorialRect(), _tutorialOn(), 'tutorial', 'TUTORIAL', 'a new game: Marcus shows each module and how to shoot', 'no lessons \u2014 for a player who knows the ropes'],
+     [_optShakeRect(), _shakeOn(), 'shake', 'SCREEN SHAKE', 'a hit jolts the ships \u2014 the panels stay put', 'the picture stays still in a fight']].forEach(([r, on, id, name, yes, no]) => {
+      const hot = _optHover === id, col = on ? '#1aff8c' : '#ff9a5a', h = r.h - 6;
+      label(name, r.y + 19, hot);
+      K.button(ctx, r.x, r.y, 92, h, on ? 'ON' : 'OFF', { accent: col, on: true, state: hot ? 'hover' : 'normal', size: 13 });
+      ctx.textAlign = 'left'; ctx.font = `11px ${F}`; ctx.fillStyle = hot ? '#c8d4e4' : '#8a9fb8';
+      ctx.fillText(on ? yes : no, r.x + 106, r.y + 18);
+    });
+    const b = _optBackRect(), m = _optMuteRect(), muted = _optMuted();
+    K.button(ctx, b.x, b.y, b.w, b.h, 'BACK', { accent: '#4db8ff', main: true, state: _optHover === 'back' ? 'hover' : 'normal' });
+    K.button(ctx, m.x, m.y, m.w, m.h, muted ? 'UNMUTE' : 'MUTE', { accent: muted ? '#ffd700' : '#ff9a5a', on: muted, state: _optHover === 'mute' ? 'hover' : 'normal' });
+    ctx.textAlign = 'center'; ctx.font = `11px ${F}`; ctx.fillStyle = '#c8d4e4'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText('ESC to go back', W / 2, b.y + b.h + 18);
+    ctx.restore();
+  }
+
   function _drawOptions(ctx) {
+    if (OPT_KIT.on && typeof UIKit !== 'undefined') return _drawOptionsKit(ctx);
     Renderer.drawBackground(Date.now() * 0.006);
     const W = Renderer.getWidth(), H = Renderer.getHeight();
 
@@ -1911,7 +1963,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _drawMap(ctx) {
-    Renderer.drawBackground(0);
+    /* between fights: her drives burn, so the stars drift by, and Luna stands large on the right (update373) */
+    if (_mapView === 'ship' && Renderer.SKY_MOON) Renderer.drawBackground(Date.now() / 1000 * Renderer.SKY_MOON.DRIFT, { moon: Renderer.SKY_MOON.FLIGHT });
+    else Renderer.drawBackground(0);
     if (_mapView === 'ship') {
       // SHIP view — full-size ship, crew management between jumps
       if (_playerShip) _playerShip.draw(ctx);

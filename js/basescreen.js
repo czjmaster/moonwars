@@ -7295,6 +7295,8 @@ const BaseScreen = (() => {
   function _navBuildings() {
     return (typeof TownView !== 'undefined' ? TownView.BUILDINGS : []).slice().sort((a, b) => a.n - b.n);
   }
+  /** The purse's right edge: clear of its plate's bolt (update373: the last C stood on it). */
+  const PURSE_R = 34;
   function navRects(tab = _tab) {
     const B = _navBuildings();
     if (!B.some(b => b.tab === tab)) return [];
@@ -7327,12 +7329,12 @@ const BaseScreen = (() => {
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText('ESC the town', W - 150, 30);
+    ctx.fillText('ESC the town', W - 158, 30);
     ctx.fillStyle = '#1aff8c'; ctx.font = '19px Share Tech Mono, monospace';
-    ctx.fillText(`${Base.cc()} CC`, W - 24, 32);
+    ctx.fillText(`${Base.cc()} CC`, W - PURSE_R, 32);
     if (typeof UIKit !== 'undefined') {                       // the coin before the purse (update361)
       const cw = ctx.measureText?.(`${Base.cc()} CC`)?.width ?? 60;
-      UIKit.icon(ctx, 'money', W - 24 - cw - 14, 25, 18, '#1aff8c');
+      UIKit.icon(ctx, 'money', W - PURSE_R - cw - 14, 25, 18, '#1aff8c');
       ctx.textAlign = 'right';
     }
     ctx.textAlign = 'left';

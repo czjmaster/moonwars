@@ -199,6 +199,16 @@ const UIKit = (() => {
     } else if (o.hot) { ctx.strokeStyle = rgba(acc, 0.55); ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); }
   }
 
+  const BTN = { VEIL: 0.62, OFF: '#a3afc2', OFF_SUB: '#8794aa' };
+  /* TWO LINES INSIDE THE STEEL (update373): the second line of a low button was written on its lower edge, cut in half
+     (HIRE A RECRUIT, ADOPT A CAT, PACK THE HOLD…). The pair is set as one block in the middle, the small line a size
+     smaller on a low button. Returns the two baselines and the small line's size. */
+  function twoLines(y, h, size) {
+    const sub = h >= 42 ? 10 : 9, cap = size * 0.7, cs = sub * 0.7, gap = Math.max(3, Math.min(7, (h - 14 - cap - cs) / 2));
+    const top = y + (h - cap - gap - cs) / 2 - 1;
+    return { ty: top + cap, sy: top + cap + gap + cs, sub };
+  }
+
   /** A button in one of four states; the room's colour on its edge and its word. */
   function button(ctx, x, y, w, h, label, o = {}) {
     const acc = o.accent ?? '#4db8ff', st = o.state ?? 'normal', dis = st === 'disabled';
@@ -233,8 +243,12 @@ const UIKit = (() => {
       ctx.strokeRect(x + ins + 0.5, y + ins + 0.5, w - 2 * ins - 1, h - 2 * ins - 1);
     }
     ctx.shadowBlur = 0;
-    const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? '#4a5568' : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
-    const ty = o.sub ? y + h / 2 - 1 : y + h / 2 + size * 0.36;
+    /* A LOCKED BUTTON SAYS WHY (update373): grey letters on the grey plate could not be read — not the word, not the reason
+       under it. The plate goes dark behind them and they are a light, quiet steel. */
+    if (dis) { ctx.fillStyle = `rgba(8,11,18,${BTN.VEIL})`; ctx.fillRect(x + ins, y + ins, w - 2 * ins, h - 2 * ins); }
+    const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? BTN.OFF : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
+    const two = o.sub ? twoLines(y, h, size) : null;
+    const ty = two ? two.ty : y + h / 2 + size * 0.36;
     /* THE WORDS FIT THE BUTTON (update361, jj 17.12: „teksty za duże, wychodzą poza ramki"): a long label steps its
        size down to 8 px, then loses letters (…) — never past the steel */
     let fs = size, lw = 0;
@@ -253,7 +267,12 @@ const UIKit = (() => {
     let lx = x + w / 2 - lw / 2;
     if (o.icon) { lx += (fs + 8) / 2; icon(ctx, o.icon, lx - fs / 2 - 6, ty - size * 0.36, fs + 3, col); }
     ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(label, lx, ty);
-    if (o.sub) text(ctx, o.sub, x + w / 2, y + h / 2 + 13, { size: 10, col: dis ? '#3a4458' : '#7a90a8', align: 'center' });
+    if (two) {
+      let ss = two.sub, sub = o.sub; const wide = () => (ctx.font = `${ss}px ${FONT.data}`, ctx.measureText?.(sub)?.width ?? sub.length * ss * 0.6);
+      while (wide() > w - 14 && ss > 8) ss--;
+      while (wide() > w - 14 && sub.length > 3) sub = sub.replace(/.\u2026?$/, '') + '\u2026';
+      text(ctx, sub, x + w / 2, two.sy, { size: ss, col: dis ? BTN.OFF_SUB : '#8a9fb8', align: 'center' });
+    }
     ctx.restore();
   }
 
@@ -602,6 +621,6 @@ const UIKit = (() => {
     if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
   }
 
-  return { STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+  return { BTN, twoLines, STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
            V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
 })();
