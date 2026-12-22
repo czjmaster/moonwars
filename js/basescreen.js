@@ -1719,9 +1719,9 @@ const BaseScreen = (() => {
       if (typeof MapNode !== 'undefined' && !full) MapNode.drawCrosshair(ctx, b.x + 50, b.y + b.h / 2, 16, '#ffe8c0');
     }
     const cx = b.x + b.w / 2 + (full ? 0 : 22);
-    T(full ? `${Save.HUNT_MAX} HUNTS ALREADY` : 'HUNT HIM  \u25B6', cx, b.y + (full ? 36 : 40), full ? '#c8c0b8' : '#fff4e0', full ? 16 : 26, 'center', true, 'Orbitron');
+    T(full ? `${Save.HUNT_MAX} HUNTS ALREADY` : 'HUNT HIM  \u25B6', cx, b.y + (full ? 32 : 34), full ? '#c8c0b8' : '#fff4e0', full ? 16 : 22, 'center', true, 'Orbitron');
     ctx.font = '10px Share Tech Mono, monospace';
-    T(_clip(ctx, full ? 'give one of them up first' : `his contract: ${job}`, b.w - 110), cx, b.y + b.h - 13, full ? '#a8a098' : '#ffe8c8', 10, 'center');
+    T(_clip(ctx, full ? 'give one of them up first' : `his contract: ${job}`, b.w - 110), cx, b.y + b.h - 18, full ? '#a8a098' : '#ffe8c8', 10, 'center');
     if (!full) _zones.push({ x: b.x, y: b.y, w: b.w, h: b.h, act: 'huntAsk', arg: w.id });
   }
   function _drawWanted(ctx, px, py, pw, ph) {
@@ -3577,7 +3577,7 @@ const BaseScreen = (() => {
       const { x, y, w, h } = B, p = pets[B.i];
       if (B.shut) return shut(B);
       if (B.ghost) return ghostAt(B, '+1 PEN', 'pets');
-      if (!p) { T('empty basket', x + w / 2, y + h + 12, '#9fb4cc', 9, 'center'); return; }
+      if (!p) { ctx.fillStyle = 'rgba(6,9,15,0.72)'; ctx.fillRect(x + w / 2 - 38, y + h + 3, 76, 13); T('empty basket', x + w / 2, y + h + 13, '#b8c8dc', 9, 'center'); return; }
       const picked = _petId === p.id;
       try {                                                   // curled in its basket, twice its deck size
         const a = Animation.catAnim('idle', p.color ?? '#3a3a42'); a.update?.(t % 2);
@@ -3906,12 +3906,14 @@ const BaseScreen = (() => {
     const door = _v59on('supply') ? _s59(SLOTS59.door) : { x: rack.x + rack.w + 18, y: floor - 130, w: 96, h: 130 };   // the painted one (update363)
     const holdPanel = { x: door.x + door.w + 14, y: area.y, w: area.x + area.w - (door.x + door.w + 14), h: area.h };
     const lines = SUPPLY_LINES.map(([kind, label], i) => {
-      const x = card.x + 12, y = card.y + 150 + i * 62, w = card.w - 24;
-      return { kind, label, x, y, w, h: 58,
+      const x = card.x + 12, y = card.y + 150 + i * 74, w = card.w - 24;
+      /* update374 (jj 22.12: „itemy są zbyt blisko ramki dolnej, łączą się z grafiką”): 68 px a card — the thing and its
+         buttons 11 px clear of the steel under them */
+      return { kind, label, x, y, w, h: 68,
                /* one row of controls, inside the card's steel (update361, jj 17.12: „przyciski BUY krzywo albo wychodzą
                   poza ramki"): − n + and BUY, all 26 px tall, 9 px clear of the card's right edge and its bottom */
-               minus: { x: x + w - 240, y: y + 23, w: 24, h: 26 }, qty: { x: x + w - 214, y: y + 23, w: 26, h: 26 },
-               plus: { x: x + w - 186, y: y + 23, w: 24, h: 26 }, buy: { x: x + w - 156, y: y + 23, w: 147, h: 26 } };
+               minus: { x: x + w - 240, y: y + 28, w: 24, h: 26 }, qty: { x: x + w - 214, y: y + 28, w: 26, h: 26 },
+               plus: { x: x + w - 186, y: y + 28, w: 24, h: 26 }, buy: { x: x + w - 156, y: y + 28, w: 147, h: 26 } };
     });
     // her hold: the packed hold's grid at the shelf's pitch, standing on the same floor as the rack
     const hg = _hold ?? null, hc = hg?.cols ?? 5, hr = hg?.rows ?? 3;
@@ -3985,8 +3987,8 @@ const BaseScreen = (() => {
     }
     const used = g.usedCells(), cap = g.capacity, worth = g.items.reduce((n, it) => n + it.value('general'), 0);
     if (!kit) T('THE SHELF', A.x + 14, A.y + 22, '#ffd780', 13, 'left', false, 'Orbitron');
-    T(`${used} / ${cap} places · ~${worth} CC`, A.x + (kit ? 14 : 120), A.y + (kit ? 38 : 21), used >= cap ? '#ffd700' : '#a8b8cc', 11);
-    T('double-click: into her hold', A.x + 14, A.y + (kit ? 53 : 40), '#5f7893', 9);
+    T(`${used} / ${cap} places · ~${worth} CC`, A.x + (kit ? 14 : 120), A.y + (kit ? 42 : 21), used >= cap ? '#ffd700' : '#a8b8cc', 11);
+    T('double-click: into her hold', A.x + 14, A.y + (kit ? 55 : 40), '#5f7893', 9);
     /* THE SAME THINGS TOGETHER (update220, jj: "w supply powinniśmy mieć również możliwość łączenia tych samych
        przedmiotów ze sobą"): stacks of a kind topped up, bottles of a gas poured into the fullest */
     { const n = supplyCombinable(); const B = R.combine;
@@ -4117,15 +4119,15 @@ const BaseScreen = (() => {
       if (it.h > 1 && it.w === 1) it.rot = 1;                             // lying on its side: one cell tall, the tile is low (update208)
       const iw = it.w * P - SHELF_GAP, ih = it.h * P - SHELF_GAP;
       /* the thing at most 90 × 30 on the card's left, inside its steel, clear of − (update361) */
-      const sc = Math.min(1, 90 / iw, 30 / ih);
-      const ix = L.x + 8 + Math.round((90 - iw * sc) / 2), iy = L.y + 21 + Math.round((30 - ih * sc) / 2);
+      const sc = Math.min(1, 82 / iw, 30 / ih);
+      const ix = L.x + 14 + Math.round((82 - iw * sc) / 2), iy = L.y + 26 + Math.round((30 - ih * sc) / 2);
       ctx.save(); ctx.scale(sc, sc);
       LootScreen.drawCargoItem(ctx, it, ix / sc, iy / sc, 1, false, false);
       ctx.restore();
       const price = Base.unitPrice(L.kind), n = buyQty(L.kind);
-      T(`${L.label} — ${price} CC`, L.x + 10, L.y + 16, it.def.col, 10, 'left', true);
+      T(`${L.label} — ${price} CC`, L.x + 14, L.y + 19, it.def.col, 10, 'left', true);
       const here = L.kind === 'fuel' ? `${stock.fuel * 10} L` : L.kind === 'air' ? `${stock.air ?? 0} L` : stock[L.kind];
-      T(`${here} here`, L.x + L.w - 10, L.y + 16, '#7a90a8', 9, 'right');
+      T(`${here} here`, L.x + L.w - 13, L.y + 19, '#7a90a8', 9, 'right');
       const room = used < cap, can = room && Base.cc() >= price * n;
       _btn(ctx, L.minus.x, L.minus.y, L.minus.w, L.minus.h, kit ? '' : '−', { act: n > 1 ? 'buyQty' : null, arg: [L.kind, -1], enabled: n > 1, col: '#4db8ff', font: '11px Share Tech Mono, monospace', icon: 'minus' });
       if (kit) { ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(L.qty.x + 1, L.qty.y, L.qty.w - 2, L.qty.h); }
@@ -6085,9 +6087,11 @@ const BaseScreen = (() => {
    *  the pump. `_loTankRects` — where the buttons are, for the clicks and the tests. */
   function _loTankRects(R) {
     const P = R.tankPanel;
-    return { he2: { step: { x: P.x + 12, y: P.y + 38, w: 52, h: 18 }, full: { x: P.x + 68, y: P.y + 38, w: 52, h: 18 } },
-             air: { step: { x: P.x + 188, y: P.y + 38, w: 52, h: 18 }, full: { x: P.x + 244, y: P.y + 38, w: 52, h: 18 } },
-             beg: { x: P.x + 128, y: P.y + 38, w: 54, h: 18 } };
+    /* update374 (jj 22.12: „w loadout tanks na pewno wychodzi”): two halves, each tank's bar with its two buttons under it,
+       all clear of the frame; what the base gives for nothing is up in the title's line */
+    const b = (x) => ({ x, y: P.y + 37, w: 78, h: 17 });
+    return { he2: { step: b(P.x + 12), full: b(P.x + 94) }, air: { step: b(P.x + 188), full: b(P.x + 270) },
+             beg: { x: P.x + 56, y: P.y + 3, w: 104, h: 16 } };
   }
   function _loTanks(ctx, R) {
     const P = R.tankPanel, t = Base.shipTanks?.(_shipIdx);
@@ -6099,8 +6103,8 @@ const BaseScreen = (() => {
       ctx.strokeStyle = dry ? '#ff5566' : '#1e2d4a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1, 5); ctx.stroke();
     }
     ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#4db8ff';
-    ctx.fillText('TANKS', P.x + 12, P.y + 15);
-    if (dry) { ctx.fillStyle = '#ff5566'; ctx.textAlign = 'right'; ctx.fillText('EMPTY — SHE CANNOT LEAVE', P.x + P.w - 12, P.y + 15); ctx.textAlign = 'left'; }
+    ctx.fillText('TANKS', P.x + 12, P.y + 14);
+    if (dry) { ctx.fillStyle = '#ff5566'; ctx.textAlign = 'right'; ctx.fillText('EMPTY — SHE CANNOT LEAVE', P.x + P.w - 12, P.y + 14); ctx.textAlign = 'left'; }
     [['he2', 'He2', '#ff6b7a', P.x + 12], ['air', 'AIR', '#8fd4ff', P.x + 188]].forEach(([k, label, col, x]) => {
       const v = t[k], f = v.cap > 0 ? v.amount / v.cap : 0, bw = 70, fc = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col;
       if (_kitOn()) UIKit.bar(ctx, x - 4, P.y + 19, bw + 32, 17, f, { col: fc, icon: k, iconCol: col, segments: 8 });   // update351: the v43 holder
@@ -6119,7 +6123,7 @@ const BaseScreen = (() => {
       _btn(ctx, b.full.x, b.full.y, b.full.w, b.full.h, room ? 'FULL' : 'FULL ✓', { act: can ? 'fillTanks' : null, arg: `full:${k}`, enabled: can, col, font: '9px Share Tech Mono, monospace' });
     });
     const may = !Base.begRefusal?.(_shipIdx, _grids());
-    _btn(ctx, B.beg.x, B.beg.y, B.beg.w, B.beg.h, 'ASK', { act: may ? 'fillTanks' : null, arg: 'beg', enabled: may, col: '#1aff8c', font: '9px Share Tech Mono, monospace',
+    if (may) _btn(ctx, B.beg.x, B.beg.y, B.beg.w, B.beg.h, 'ASK THE BASE', { act: 'fillTanks', arg: 'beg', enabled: true, col: '#1aff8c', font: '9px Share Tech Mono, monospace',
          sub: null });
   }
 
@@ -7317,7 +7321,7 @@ const BaseScreen = (() => {
     /* IN THE PAINTED PLATE (update334, the v39 header): its window runs y 9–38 and x 20–300 — the name smaller and the
        line under it inside the plate, not on its bottom bar */
     /* update361 (jj 17.12: „teksty za blisko boków, za duże"): in the plate's window, off its bolts and its bottom bar */
-    const HP = hd ? { x: 42, name: 15, ny: 23, line: [8, 7], ly: 33, room: 246 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
+    const HP = hd ? { x: 42, name: 12, ny: 23, line: [8, 7], ly: 34, room: 246 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
     ctx.fillStyle = col; ctx.font = `${HP.name}px Orbitron, monospace`;
     ctx.fillText(bd?.name ?? _tab, HP.x, HP.ny);
     ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.373';
+const GAME_VERSION = '0.374';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -513,9 +513,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* …and the crew's firsts (update313), on the map too — each told by its own person */
     if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined') {
       /* the gunnery lesson's marks — her gun, our bay, their room (update333) — under its card */
-      if (STATE === 'combat' && _playerShip && _enemyShip) ModuleTips.drawLessonMarks?.(ctx, _playerShip, _enemyShip);
+      if ((STATE === 'combat' && _playerShip && _enemyShip) || (STATE === 'map' && ModuleTips.fight?.())) ModuleTips.drawLessonMarks?.(ctx, _playerShip, _enemyShip);
       ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP } : null,
-                      STATE === 'combat' ? _playerShip : null);
+                      STATE === 'combat' || ModuleTips.fight?.() ? _playerShip : null);
     }
     _drawFade(ctx);
     if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
@@ -1569,7 +1569,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* the crew's firsts off a fight (update313): a click on the card puts it away and is not a click on the map */
     if (typeof ModuleTips !== 'undefined' && ModuleTips.tick) {
       const m = Input.mouse;
-      if (ModuleTips.tick(dt, m.leftPressed ? { x: m.x, y: m.y } : null)) { m.leftPressed = false; _pressConsumed = true; }
+      if (ModuleTips.tick(dt, m.leftPressed ? { x: m.x, y: m.y } : null, _mapView === 'ship' && !(typeof Drill !== 'undefined' && Drill.active()) && !_event && !_storyCard ? _playerShip : null)) { m.leftPressed = false; _pressConsumed = true; }
     }
     if (_sosQuiet > 0) _sosQuiet = Math.max(0, _sosQuiet - dt);      // the channel comes back (update259)
     _watchPassengers();
@@ -3235,29 +3235,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Selection visuals: rings under selected crew + drag rectangle */
   function _drawCrewSelection(ctx) {
     if (!_playerShip) return;
-    /* A SMALL EGG AT THE BOOTS.
-     *
-     * This has been round the houses: a flat shadow, then a full-body
-     * outline — which at 26x38 was three times the width of the man and
-     * made a crowded module unreadable — and now back to the marker the
-     * player actually wanted. A little ellipse on the deck under him,
-     * kept small so three of them in one room still read as three.
-     *
-     * The CLICK target is deliberately NOT this shape: you click the
-     * man, not his shadow, so _hitsCrew stays body-sized. */
-    UI.getSelectedCrewAll().forEach(c => {
-      ctx.save();
-      ctx.fillStyle = 'rgba(26,255,140,0.20)';
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y + 4, 7, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(26,255,140,0.95)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y + 4, 7, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    });
+    /* HIS OWN OUTLINE (update374): a flat shadow, an oval, an egg at the boots — jj wanted none of them: the line runs
+       along the edge of his body (CrewMember.drawOutline). The CLICK target stays _hitsCrew's, body-sized. */
+    UI.getSelectedCrewAll().forEach(c => { c.drawOutline?.(ctx); });
     if (_dragActive && _dragStart) {
       const mx = Input.mouse.x, my = Input.mouse.y;
       ctx.fillStyle   = 'rgba(26,140,255,0.12)';
@@ -3835,9 +3815,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const big = _salvageClass(e);
     const n = Utils.clamp(Utils.randIn(1, 1 + big), 1, SALVAGE.MAX_CRATES);
     const b = e.roomBounds ? e.roomBounds() : { x: e.worldX, y: e.worldY, w: 300, h: 160 };
-    const crates = [];
+    const crates = [], school = !!CombatManager.school;
     for (let i = 0; i < n; i++) {
-      const empty = Math.random() < SALVAGE.EMPTY_CHANCE;
+      const empty = Math.random() < SALVAGE.EMPTY_CHANCE && !(school && i === 0);
       const grid = empty ? null : makeWreckGrid(sector + Math.floor(big / 2), {
         cols: 3, rows: 3, tries: Utils.randIn(1, 2 + big), noTablet: true,
       });
@@ -3926,7 +3906,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                     state: 'sealed', cutT: 0, by: null, phase: Utils.randFloat(0, 6) });
     }
     for (const c of dead) {
-      if (nb >= 2 || Math.random() >= 0.5) continue;
+      if (nb >= 2 || (Math.random() >= 0.5 && !(school && nb === 0))) continue;       // a school fight always leaves one (update374)
       crates.push({ id: `sb${nb}`, kind: 'body', who: c, ..._salvageSpot(b, crates), grid: _bodyGrid(c),
                     state: 'sealed', cutT: 0, by: null, phase: Utils.randFloat(0, 6) });
       nb++;
@@ -4465,11 +4445,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     (CombatManager.salvage.debris ?? []).forEach(d => Eva.drawDebris(ctx, d, t));
     const CW = EVA.CRATE_W, CH = EVA.CRATE_H;
     CombatManager.salvage.crates.forEach(k => {
-      if (k.state === 'taken') return;
+      /* IT DOES NOT VANISH (update374, jj 22.12: „skrzynia i trup nie powinny znikać, jak je przeszukamy”): emptied, it drifts
+         on — the crate open, the body as he was — dimmer, marked, and no longer a thing to click */
+      const done = k.state === 'taken';
       const body = k.kind === 'body';
       const y = k.y + Math.sin(t * 1.3 + k.phase) * 2;
-      const hot = Math.abs(Input.mouse.x - k.x) <= CW / 2 + 2 && Math.abs(Input.mouse.y - k.y) <= CH / 2 + 2;
+      const hot = !done && Math.abs(Input.mouse.x - k.x) <= CW / 2 + 2 && Math.abs(Input.mouse.y - k.y) <= CH / 2 + 2;
       ctx.save();
+      if (done) ctx.globalAlpha = 0.7;
       ctx.translate(k.x, y);
       ctx.rotate(body ? t * 0.25 + k.phase : Math.sin(t * 0.7 + k.phase) * 0.12);
       if (body && k.who?.draw) {
@@ -4484,7 +4467,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         /* the house's own container (update330): shut, being cut, open — its lights blinking while it is shut */
       } else {
         // a big cargo crate (update187: was 22×16): ribs, a stencil, hazard stripes
-        ctx.fillStyle = k.state === 'open' ? '#2a3a2e' : '#3a3f4c';
+        ctx.fillStyle = k.state === 'open' || done ? '#2a3a2e' : '#3a3f4c';
         ctx.fillRect(-CW / 2, -CH / 2, CW, CH);
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         for (let i = -CW / 2 + 6; i < CW / 2; i += 10) ctx.fillRect(i, -CH / 2, 2, CH);
@@ -4508,8 +4491,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       ctx.font = '8px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = k.state === 'open' ? '#1aff8c' : body ? '#ffb0a0' : '#c8d8f0';
-      ctx.fillText(k.state === 'open' ? 'OPEN' : k.by ? k.by.name.toUpperCase()
+      ctx.fillStyle = done ? '#6a7890' : k.state === 'open' ? '#1aff8c' : body ? '#ffb0a0' : '#c8d8f0';
+      ctx.fillText(done ? (body ? 'SEARCHED' : 'EMPTY') : k.state === 'open' ? 'OPEN' : k.by ? k.by.name.toUpperCase()
                    : body ? (hot && sel.length ? 'SEARCH [CLICK]' : 'BODY')
                    : (hot && sel.length ? 'CUT [CLICK]' : 'SEALED'), k.x, y + CH / 2 + 12);
     });
@@ -4535,7 +4518,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      marker lights on its corners blinking in turn, and the beacon over the lid. Open: dark. */
   const CRATE_LIGHTS = { period: 1.1, beacon: 0.55 };
   function _crateArtState(k) {
-    if (k.state === 'open') return 'open';
+    if (k.state === 'open' || k.state === 'taken') return 'open';
     return (k.cutT > 0 || k.by) ? 'cut' : 'sealed';
   }
   function _crateLights(k, t) {
@@ -8710,7 +8693,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _fuelGainMessage(r) {
     return r.spilled
       ? `+${_he2L(r.loaded)} L of He2 — ${_he2L(r.spilled)} L left behind, no room in the hold`
-      : `+${_he2L(r.loaded)} L of He2 into the hold — a port pours it into the tank, free`;
+      : `+${_he2L(r.loaded)} L of He2 into the hold — the TANK lever fills her from it, free`;
   }
 
   /**
@@ -11770,10 +11753,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      rzeczy i mógł kupić nowy moduł osłony lub broń … do tego upgrade reaktora”): trade goods into the hold, for the
      BROKER at the port after them. Once a fight, won or struck. */
   const SCHOOL_SALVAGE = [['drone_core', 1], ['data_core', 2]];
+  /* …and from the first of them a bottle of each gas, for the lesson on filling her tanks from the hold (update374) */
+  const SCHOOL_BOTTLES = [['he2_small', 1], ['air_small', 1]];
   function _schoolSalvage() {
     if (!CombatManager.school || CombatManager._schoolPaid) return;
     CombatManager._schoolPaid = true;
-    _storyPay({ cargo: SCHOOL_SALVAGE });
+    _storyPay({ cargo: CombatManager.school === 1 ? [...SCHOOL_BOTTLES, ...SCHOOL_SALVAGE] : SCHOOL_SALVAGE });
     UI.notify('Marcus: that is for the BROKER at the port — sell it there.', 'info');
   }
   function _onWin() {

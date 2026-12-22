@@ -24,7 +24,7 @@ const FIRE_DEFS = {
   OPEN_DOOR_CHANCE: 0.7,
   DAMAGE_RATE:    0.3,   // system hp/sec damage per fire                (was 0.5)
   CREW_DAMAGE:    1.8,   // hp/sec crew take inside burning room         (was 3)
-  SUPPRESS_RATE:  0.9,   // intensity reduced per second (per crew fighting) — update291: much faster than it spreads (was 0.35)
+  SUPPRESS_RATE:  0.45,  // intensity reduced per second (per crew fighting) — update374 (jj 22.12: „ogień za szybko się gasi”): half of update291's 0.9
   O2_DRAIN:       0.03,  // extra O2 drain per fire per second
   MAX_INTENSITY:  3,     // fire intensity levels (1=small, 2=medium, 3=large)
   STARVED_O2:     0.40,  // below this much air the flame burns blue (update97)

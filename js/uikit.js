@@ -70,6 +70,7 @@ const UIKit = (() => {
     const n = parseInt(String(hex).slice(1, 7), 16);
     return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
   };
+  const P = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };       // a pip: its exact place (update374)
   const R = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 
   /** Nine pieces of `img` (border `b` px on it) into x, y, w, h (border `d` px there). */
@@ -141,7 +142,7 @@ const UIKit = (() => {
 
   /** The bevelled plate a panel's title stands on — its width follows the words. */
   function titlePlate(ctx, x, y, title, o = {}) {
-    const acc = o.accent ?? '#4db8ff', size = o.size ?? 15, ih = 28;
+    const acc = o.accent ?? '#4db8ff', size = o.size ?? 13, ih = 28;      // update374 (jj: the windows' titles a little smaller): was 15
     ctx.font = `${size}px ${FONT.title}`;
     const tw = ctx.measureText?.(title)?.width ?? title.length * size * 0.7;
     ctx.font = `${size - 2}px ${FONT.data}`;
@@ -246,7 +247,7 @@ const UIKit = (() => {
     /* A LOCKED BUTTON SAYS WHY (update373): grey letters on the grey plate could not be read — not the word, not the reason
        under it. The plate goes dark behind them and they are a light, quiet steel. */
     if (dis) { ctx.fillStyle = `rgba(8,11,18,${BTN.VEIL})`; ctx.fillRect(x + ins, y + ins, w - 2 * ins, h - 2 * ins); }
-    const size = o.size ?? (h >= 38 ? 14 : 12), col = dis ? BTN.OFF : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
+    const size = o.size ?? (h >= 38 ? 14 : h >= 24 ? 12 : 11), col = dis ? BTN.OFF : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
     const two = o.sub ? twoLines(y, h, size) : null;
     const ty = two ? two.ty : y + h / 2 + size * 0.36;
     /* THE WORDS FIT THE BUTTON (update361, jj 17.12: „teksty za duże, wychodzą poza ramki"): a long label steps its
@@ -277,14 +278,15 @@ const UIKit = (() => {
   }
 
   /** EVEN PIPS (update365, jj 17.12: „HP w hangarze ma nierówne pipsy, tak samo O2 i He2 w loadout”): `n` segments in
-   *  `w` px with gaps of `gap` — every segment the same whole number of pixels (a narrower gap when they are many and
-   *  thin), what is left over split as a margin at both ends. Returns [gap, segment width, left margin]. */
+   *  `w` px with gaps of `gap` (a narrower gap when they are many and thin) — every segment the same width. FROM END TO
+   *  END (update374, jj 22.12: „bary … mają czarne przestrzenie na początku albo na końcu”): whole pixels left up to a
+   *  segment's worth of black at both ends; the width is the exact share now, so the first pip starts at the channel's
+   *  wall and the last one ends at the other. Returns [gap, segment width, left margin 0]. */
   function _even(w, n, gap) {
-    n = Math.max(1, n | 0); w = Math.floor(w);
+    n = Math.max(1, n | 0);
     let g = gap; if ((w - g * (n - 1)) / n < 3 && g > 1) g = 1;
     if ((w - g * (n - 1)) / n < 1) g = 0;                     // too many for the room: no gaps at all
-    const sw = Math.max(1, Math.floor((w - g * (n - 1)) / n));
-    return [g, sw, Math.floor((w - (sw * n + g * (n - 1))) / 2)];
+    return [g, Math.max(0.5, (w - g * (n - 1)) / n), 0];
   }
   /** A segmented bar in its holder; `icon` in the socket on its left. x, y, w, h: the holder (with the art) — the
    *  channel inside it is filled; `segments` 0 is one even fill. Returns the channel's rectangle. */
@@ -295,11 +297,11 @@ const UIKit = (() => {
     let bx = x, bw = w;
     if (o.icon) { icon(ctx, o.icon, x + h / 2 + 1, y + h / 2, h + 4, o.iconCol ?? col); bx += h + 6; bw -= h + 6; }
     R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
-    const [gap, sw, off] = _even(bw - 4, seg, 2), lit = p * seg;
+    const [gap, sw, off] = _even(bw - 2, seg, 2), lit = p * seg;
     for (let i = 0; i < seg; i++) {
-      const f = Math.max(0, Math.min(1, lit - i)), sx = Math.round(bx) + 2 + off + i * (sw + gap);
-      R(ctx, sx, y + 2, sw, h - 4, rgba(col, 0.14));
-      if (f > 0) { R(ctx, sx, y + 2, Math.round(sw * f), h - 4, col); R(ctx, sx, y + 2, Math.round(sw * f), 1, 'rgba(255,255,255,0.35)'); }
+      const f = Math.max(0, Math.min(1, lit - i)), sx = bx + 1 + off + i * (sw + gap);
+      P(ctx, sx, y + 1, sw, h - 2, rgba(col, 0.2));
+      if (f > 0) { P(ctx, sx, y + 1, sw * f, h - 2, col); P(ctx, sx, y + 1, sw * f, 1, 'rgba(255,255,255,0.35)'); }
     }
     return { x: bx, y, w: bw, h };
   }
@@ -322,14 +324,14 @@ const UIKit = (() => {
       const S = B.sock, cx = x + (S[0] + S[2]) / 2 * s, cy = y + (S[1] + S[3]) / 2 * s;
       icon(ctx, o.icon, cx, cy, (S[2] - S[0]) * s * 0.86, o.iconCol ?? col);
     }
-    const cx0 = x + left + 1, cy0 = y + B.chan[1] * s + 1, cw = w - left - right - 2, ch = (B.chan[3] - B.chan[1]) * s - 2;
+    const cx0 = x + left + 0.5, cy0 = y + B.chan[1] * s + 1, cw = w - left - right - 1, ch = (B.chan[3] - B.chan[1]) * s - 2;
     if (cw <= 2 || ch <= 1) return { x: cx0, y: cy0, w: cw, h: ch };
     if (seg > 0) {
       const [gap, sw, off] = _even(cw, seg, Math.max(1, Math.round(ch / 6))), lit = p * seg;
       for (let i = 0; i < seg; i++) {
-        const f = Math.max(0, Math.min(1, lit - i)), sx = Math.round(cx0) + off + i * (sw + gap);
-        R(ctx, sx, cy0, sw, ch, f >= 1 ? col : (o.emptyCol ?? rgba(col, 0.12)));
-        if (f > 0) { R(ctx, sx, cy0, Math.round(sw * f), ch, col); R(ctx, sx, cy0, Math.round(sw * f), Math.max(1, ch / 5), 'rgba(255,255,255,0.32)'); }
+        const f = Math.max(0, Math.min(1, lit - i)), sx = cx0 + off + i * (sw + gap);
+        P(ctx, sx, cy0, sw, ch, f >= 1 ? col : (o.emptyCol ?? rgba(col, 0.2)));
+        if (f > 0) { P(ctx, sx, cy0, sw * f, ch, col); P(ctx, sx, cy0, sw * f, Math.max(1, ch / 5), 'rgba(255,255,255,0.32)'); }
       }
     } else if (p > 0) {
       R(ctx, cx0, cy0, Math.max(2, cw * p), ch, col); R(ctx, cx0, cy0, Math.max(2, cw * p), Math.max(1, ch / 5), 'rgba(255,255,255,0.32)');

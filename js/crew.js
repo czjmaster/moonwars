@@ -547,6 +547,58 @@ class CrewMember {
   /** …and a man on the deck: his lying frame, flat and wide (add
    *  BODY_DROP — the hit test does). */
   static get HIT_LYING() { return { cy: -4, rx: 13, ry: 8 }; }   // update251: the body lies on the deck, its middle 4 px up
+  /* THE SELECTED MAN IS OUTLINED (update374, jj 22.12: „jego całe ciało powinno mieć obrysowanie, delikatnie, na zewnętrznej
+     stronie, gdzie się kończy, tak jak jest w grach”). An ellipse at the boots, and before it an oval round him three times
+     his width, were shapes put NEAR him. This is his own: his picture as it stands this frame, one thin line of light along
+     its outer edge and a fainter one outside it — nothing over his body, nothing of the box he stands in. */
+  static get OUTLINE() { return { col: '#1aff8c', line: 1, a: 0.95, glow: 2.2, glowA: 0.3, box: 72 }; }
+  static _outlineSheets() {
+    if (this._outSheets !== undefined) return this._outSheets;
+    if (typeof document === 'undefined' || !document.createElement) return (this._outSheets = null);
+    const body = document.createElement('canvas'), ring = document.createElement('canvas');
+    return (this._outSheets = body?.getContext && ring?.getContext ? { body, ring, all: [body, ring] } : null);
+  }
+  /** His body alone, as `draw` stands it — no plates, no bars, no marks. */
+  _paintBody(ctx) {
+    ctx.save();
+    if (this.down) {
+      if (this.anim?.native && typeof CrewArt !== 'undefined') CrewArt.anim('die', this).draw(ctx, this.x, this.y + CrewMember.BODY_DROP, 30, 30);
+      else { ctx.translate(this.x, this.y + 8 + CrewMember.BODY_DROP); ctx.rotate(-Math.PI / 2); this.anim.draw(ctx, 0, 0, 30, 30); }
+      ctx.restore(); return;
+    }
+    if (this.isRobot && typeof Robots !== 'undefined') { Robots.drawBody(ctx, this); ctx.restore(); return; }
+    if (this._facing === -1) { ctx.scale(-1, 1); ctx.translate(-this.x * 2, 0); }
+    const aiming = this._aimT > 0 && this._animState !== 'shoot' && this._aimAnim;
+    const bw = this.isPet || aiming ? 1 : this.weightMul('DRAW_W');
+    if (bw !== 1) { ctx.translate(this.x, this.y); ctx.scale(bw, 1); ctx.translate(-this.x, -this.y); }
+    const y = this.isPet ? (this._ductY ?? this.y - CrewMember.CAT_FEET) : this.y;
+    (aiming ? this._aimAnim : this.anim).draw(ctx, this.x, y, 32, 32);
+    ctx.restore();
+  }
+  /** The line round him. Returns false when there is nothing to draw it with (or he stands in ice). */
+  drawOutline(ctx, col = CrewMember.OUTLINE.col) {
+    const O = CrewMember.OUTLINE, S = CrewMember._outlineSheets();
+    if (!S || !this.anim || (this.frozen && !this.dead)) return false;
+    const k = Math.max(1, Math.min(4, Math.ceil(ctx.getTransform?.()?.a ?? 1))), N = O.box * k;
+    if (S.body.width !== N) S.all.forEach(c => { c.width = c.height = N; });
+    const b = S.body.getContext('2d'), g = S.ring.getContext('2d');
+    if (!b?.drawImage || !g?.drawImage) return false;
+    const ox = this.x - O.box / 2, oy = (this._ductY ?? this.y) - O.box * 0.68;
+    b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, N, N);
+    b.setTransform(k, 0, 0, k, -ox * k, -oy * k); this._paintBody(b);
+    const ring = (r, a) => {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, N, N);
+      for (let i = 0; i < 12; i++) g.drawImage(S.body, Math.cos(i * Math.PI / 6) * r * k, Math.sin(i * Math.PI / 6) * r * k);
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, N, N);
+      g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 3; i++) g.drawImage(S.body, 0, 0);     // only what is outside him
+      ctx.globalAlpha = a; ctx.drawImage(S.ring, ox, oy, O.box, O.box);
+    };
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    ring(O.glow, O.glowA); ring(O.line, O.a);
+    ctx.restore();
+    return true;
+  }
+
   /** How much higher the stack over his head rides (CrewArt.LIFT). */
   static get LIFT() { return typeof CrewArt !== 'undefined' ? CrewArt.LIFT : 0; }
 

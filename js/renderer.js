@@ -5340,13 +5340,13 @@ const Renderer = (() => {
     // the title on its long plate, and the line under it
     K.panel(ctx, cx - 330, 50, 660, 52, { accent: tone, glass: 0.92 });   // clear of the notices along the top
     ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 14;
-    ctx.textAlign = 'center'; ctx.fillStyle = tone; ctx.font = '36px Orbitron, monospace';
-    ctx.fillText(won ? 'CONTRACT COMPLETE' : 'SHIP DESTROYED', cx, 90);
+    ctx.textAlign = 'center'; ctx.fillStyle = tone; ctx.font = '30px Orbitron, monospace';      // update374: smaller, in the middle of its plate
+    ctx.fillText(won ? 'CONTRACT COMPLETE' : 'SHIP DESTROYED', cx, 87);
     ctx.restore();
     const sub = [T.missionLabel, `sector ${T.sector}`, won ? `${T.banked ?? 0} CC banked` : (T.lostShip ? `${T.lostShip} lost` : null)].filter(Boolean).join('  ·  ');
     K.panel(ctx, cx - 240, 110, 480, 28, { accent: '#ffb020', glass: 0.9 });
     ctx.fillStyle = '#ffb020'; ctx.fillRect(cx - 222, 123, 22, 2); ctx.fillRect(cx + 200, 123, 22, 2);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#e8f0ff'; ctx.font = F(14); ctx.fillText(sub, cx, 129);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#e8f0ff'; ctx.font = F(13); ctx.fillText(sub, cx, 128);
 
     const cw = 286, ch = 306, gap = 14, x0 = cx - (cw * 4 + gap * 3) / 2, y0 = 150;
     const card = (i, title, col, icon) => {
@@ -5369,7 +5369,11 @@ const Renderer = (() => {
       if (!items.length) { ctx.fillStyle = '#6a7e98'; ctx.fillText(empty, x + 16, y); return y + 20; }
       items.slice(0, max).forEach(([txt, col, right], i) => {
         ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(txt, x + 16, y + i * 20);
-        if (right != null) { ctx.textAlign = 'right'; ctx.font = F(12, true); ctx.fillText(String(right), x + cw - 16, y + i * 20); ctx.font = F(12); }
+        if (right != null) { ctx.textAlign = 'right'; 
+          const room = cw - 44 - (ctx.measureText?.(txt)?.width ?? txt.length * 7);         // what the name leaves (update374: a reason was cut at 14 letters)
+          let rt = String(right); const wide = () => (ctx.measureText?.(rt)?.width ?? rt.length * 7) > room;
+          while (wide() && rt.length > 4) rt = rt.replace(/.\u2026?$/, '') + '\u2026';
+          ctx.fillText(rt, x + cw - 16, y + i * 20); }
       });
       if (items.length > max) { ctx.textAlign = 'left'; ctx.fillStyle = '#6a7e98'; ctx.fillText(`+${items.length - max} more`, x + 16, y + max * 20); }
       return y + Math.min(items.length, max + 1) * 20;
@@ -5393,7 +5397,7 @@ const Renderer = (() => {
     row(x, y0 + 72, 'delivered', `${done.length} / ${jobs.length}`, done.length === jobs.length && jobs.length ? '#1aff8c' : '#e8f0ff');
     list(x, y0 + 106, [
       ...done.map(j => [`✓ ${j.client}`, '#5dff9e', `${j.pay} CC`]),
-      ...failed.map(j => [`✗ ${j.client}`, '#ff6a6a', j.why ? String(j.why).slice(0, 14) : 'failed']),
+      ...failed.map(j => [`✗ ${j.client}`, '#ff6a6a', j.why ? String(j.why) : 'failed']),
     ], 10, 'no jobs taken');
     x = card(3, 'CREW', '#1aff8c', 'crew');
     row(x, y0 + 72, 'XP earned', `+${up(T.xp)}`, '#1aff8c');
@@ -5411,28 +5415,28 @@ const Renderer = (() => {
     const dead = [...new Set(T.fallen ?? [])];
     const fallen = [...dead.map(n => [`✝ ${n}`, '#ff6a6a', null]),
                     ...[...new Set(T.lostWith ?? [])].filter(n => dead.indexOf(n) < 0).map(n => [`✝ ${n} — with the ship`, '#ff6a6a', null])];
-    const fy0 = home.length ? y0 + 240 : y0 + 176;
+    const fy0 = home.length ? y0 + 234 : y0 + 176;
     ctx.textAlign = 'left'; ctx.fillStyle = '#ff6a6a'; ctx.font = F(14, true);
     ctx.fillText(`FALLEN  ${fallen.length}`, x + 16, fy0);
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 12, fy0 + 10, cw - 24, 1);
-    list(x, fy0 + 30, fallen, 2, 'nobody — all came back');
+    list(x, fy0 + 27, fallen, home.length ? 2 : 4, 'nobody — all came back');
     // the score, the grade in its box
     const S = T.score ?? (typeof RunTally !== 'undefined' && RunTally.score ? RunTally.score(T) : null);
     let by = y0 + ch + 18;
     if (S) {
       const gc = { S: '#ffd700', A: '#1aff8c', B: '#4db8ff', C: '#c8d8f0', D: '#ff7a6a' }[S.grade] ?? '#c8d8f0';
       K.panel(ctx, cx - 190, by, 380, 58, { accent: gc, glass: 0.92 });
-      ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = F(16); ctx.fillText('SCORE', cx - 166, by + 36);
-      ctx.fillStyle = '#ffffff'; ctx.font = '30px Orbitron, monospace'; ctx.fillText(up(S.total).toLocaleString('en'), cx - 96, by + 42);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = F(16); ctx.fillText('SCORE', cx - 166, by + 35);
+      ctx.fillStyle = '#ffffff'; ctx.font = '28px Orbitron, monospace'; ctx.fillText(up(S.total).toLocaleString('en'), cx - 96, by + 40);
       ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(cx + 52, by + 12, 1, 34);
-      ctx.fillStyle = '#ffb020'; ctx.font = F(16); ctx.fillText('GRADE', cx + 66, by + 36);
+      ctx.fillStyle = '#ffb020'; ctx.font = F(16); ctx.fillText('GRADE', cx + 66, by + 35);
       K.card(ctx, cx + 130, by + 5, 48, 48, { accent: gc, sel: true });
       ctx.save(); ctx.shadowColor = gc; ctx.shadowBlur = 10; ctx.textAlign = 'center'; ctx.fillStyle = gc; ctx.font = 'bold 32px Orbitron, monospace'; ctx.fillText(S.grade, cx + 154, by + 42); ctx.restore();
       const top = S.parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6)
         .map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join('   ·   ');
       by += 68;
       K.panel(ctx, cx - 420, by, 840, 28, { accent: '#9fb4cc', glass: 0.88 });
-      ctx.textAlign = 'center'; ctx.fillStyle = '#d8e2f0'; ctx.font = F(13); ctx.fillText(top, cx, by + 19);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#d8e2f0'; ctx.font = F(12); ctx.fillText(top, cx, by + 18);
       by += 38;
     }
     if (T.motto && T.motto.text) {

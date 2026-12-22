@@ -189,11 +189,11 @@ const Drill = (() => {
       if (r) out.push({ x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6, col: ACC.crew, tag: 'CLICK' });
       out.push({ x: who.x - 12, y: who.y - 34, w: 24, h: 36, col: ACC.crew, tag: '' });
     }
-    if (dest && !sent) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.mod, tag: picked || !who ? 'CLICK' : '', dim: !!who && !picked });
-    if (st.pips && (!dest || sent)) { const r = _pipRect(ship, st.pips); if (r) out.push({ ...r, col: ACC.power, tag: 'CLICK' }); }
+    if (dest && !sent && (picked || !who)) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.crew, tag: 'CLICK' });     // one click at a time (update374)
+    if (st.pips && (!dest || sent)) { const r = _pipRect(ship, st.pips); if (r) out.push({ ...r, col: ACC.crew, tag: 'CLICK' }); }
     if (st.key === 'oxygen' && sent) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.crew, tag: 'REPAIRING…' });
     /* update369 (jj: „info niech pokaże, gdzie kliknąć, jak jest info o modułach”): the module's icon in its corner, framed */
-    if (st.badge) { const b = sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, col: ACC.mod, tag: 'CLICK = INFO' }); }
+    if (st.badge) { const b = sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, col: ACC.crew, tag: 'CLICK = INFO' }); }
     return out;
   }
 
@@ -211,26 +211,17 @@ const Drill = (() => {
     });
     return cy;
   }
+  /** The finger (update374): ModuleTips' own green frame, arrow and word — one look for every lesson. */
+  function _point(ctx, b, t) {
+    if (typeof ModuleTips !== 'undefined' && ModuleTips.outline) { ModuleTips.outline(ctx, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 6 }, null, b.tag || null, t); return; }
+    ctx.strokeStyle = ACC.crew; ctx.lineWidth = 2; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
+  }
   function draw(ctx, faceFn = null, ship = null) {
     if (!_d) return null;
     const st = STEPS[_d.i], C = DRILL.CARD, T = _d.t;
     _boxes = targets(ship);
     /* the finger: a frame that breathes round each target, and its word */
-    const pulse = 0.55 + 0.45 * Math.sin(_d.t * 5);
-    ctx.save();
-    _boxes.forEach(b => {
-      ctx.globalAlpha = b.dim ? 0.35 : 0.5 + 0.5 * pulse;
-      ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.setLineDash?.(b.dim ? [5, 4] : []);
-      ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
-      ctx.setLineDash?.([]);
-      if (b.tag) {
-        ctx.globalAlpha = 1; ctx.font = 'bold 10px Share Tech Mono, monospace';
-        const tw = (ctx.measureText?.(b.tag)?.width ?? b.tag.length * 6) + 10, ty = b.y - 16 - pulse * 3;
-        ctx.fillStyle = 'rgba(4,8,16,0.88)'; ctx.fillRect(b.x + b.w / 2 - tw / 2, ty, tw, 14);
-        ctx.fillStyle = b.col; ctx.textAlign = 'center'; ctx.fillText(b.tag, b.x + b.w / 2, ty + 10); ctx.textAlign = 'left';
-      }
-    });
-    ctx.restore();
+    ctx.save(); _boxes.forEach(b => _point(ctx, b, _d.t)); ctx.restore();
     /* the card */
     const x = C.X, y = C.Y, w = C.W;
     ctx.font = '11px Share Tech Mono, monospace';
@@ -335,12 +326,12 @@ const Drill = (() => {
     if (!L[1].ok) {
       const k = offers.findIndex(o => (o.type ?? o.kind) === 'shields');
       if (k >= 0 && !st.offer) {
-        const r = PortView.planSaleRect(k, offers.length); boxes.push({ ...r, col: '#4db8ff', tag: 'CLICK' });
+        const r = PortView.planSaleRect(k, offers.length); boxes.push({ ...r, col: ACC.crew, tag: 'CLICK' });
         return { head: 'A SHIELD MODULE', text: 'Click SHIELDS under NEW MODULES. Short of CC? The BROKER first — sell the goods from the fights.', boxes };
       }
       if (st.offer) {
         (ship.rooms ?? []).filter(r => r.type === 'empty').forEach(r => {
-          const q = PortView.planRoomRect(r.id); if (q) boxes.push({ ...q, col: '#1aff8c', tag: 'CLICK' });
+          const q = PortView.planRoomRect(r.id); if (q) boxes.push({ ...q, col: ACC.crew, tag: 'CLICK' });
         });
         return { head: 'NOW A FREE BAY', text: 'Click an EMPTY BAY on her plan — the module is built into it. Power it in a fight from the bars, like the others.', boxes };
       }
@@ -348,19 +339,19 @@ const Drill = (() => {
     if (!L[2].ok) {
       const rx = ship.getSystem?.('reactor') ? ship.getRoomById(ship.getSystem('reactor').roomId) : (ship.rooms ?? []).find(r => r.type === 'reactor');
       const sel = st.sel != null && rx && (st.sel === rx.id || st.sel?.id === rx.id);
-      if (!sel && rx) { const q = PortView.planRoomRect(rx.id); if (q) boxes.push({ ...q, col: '#ffd27a', tag: 'CLICK' }); }
-      else { const up = PortView.planRects?.().up; if (up) boxes.push({ ...up, col: '#ffd27a', tag: 'CLICK' }); }
+      if (!sel && rx) { const q = PortView.planRoomRect(rx.id); if (q) boxes.push({ ...q, col: ACC.crew, tag: 'CLICK' }); }
+      else { const up = PortView.planRects?.().up; if (up) boxes.push({ ...up, col: ACC.crew, tag: 'CLICK' }); }
       return { head: 'ONE MORE REACTOR BAR', text: sel ? 'Now the upgrade button on the right: one more bar of power for every module.'
                                                        : 'Click the REACTOR on her plan. Every module levels up the same way — pick it, then the button.', boxes };
     }
     if (!L[1].ok) return { head: 'A MODULE OR A GUN', text: 'No shields here today — the GUNSMITH sells guns; a WEAPON MOUNT from this yard gives one a place.', boxes };
-    const back = PortView.planRects?.().back; if (back) boxes.push({ ...back, col: '#1aff8c', tag: '' });
+    const back = PortView.planRects?.().back; if (back) boxes.push({ ...back, col: ACC.crew, tag: '' });
     return { head: 'DONE HERE', text: 'BACK to the promenade. The DRYDOCK also welds the hull — every port, when she is hit.', boxes };
   }
   function drawPlansCoach(ctx, ship, t = 0) {
     const c = plansCoach(ship);
     if (!c) return null;
-    const x = 26, y = 420, w = 826, h = 40, pulse = 0.55 + 0.45 * Math.sin(t * 5);
+    const x = 26, y = 420, w = 826, h = 40;
     ctx.save();
     ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = GOLD; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
@@ -368,14 +359,7 @@ const Drill = (() => {
     ctx.fillStyle = GOLD; ctx.font = 'bold 11px Orbitron, monospace'; ctx.fillText(c.head, x + 62, y + 15);
     ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace';
     if (typeof UIKit !== 'undefined' && UIKit.rich) UIKit.rich(ctx, c.text, x + 10, y + 32, { col: TXT, size: 11 }); else ctx.fillText(c.text, x + 10, y + 32);
-    c.boxes.forEach(b => {
-      ctx.globalAlpha = 0.5 + 0.5 * pulse; ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.strokeRect(b.x - 2.5, b.y - 2.5, b.w + 5, b.h + 5);
-      if (b.tag) {
-        ctx.globalAlpha = 1; ctx.font = 'bold 10px Share Tech Mono, monospace';
-        ctx.fillStyle = 'rgba(4,8,16,0.88)'; ctx.fillRect(b.x + b.w / 2 - 22, b.y - 18, 44, 14);
-        ctx.fillStyle = b.col; ctx.textAlign = 'center'; ctx.fillText(b.tag, b.x + b.w / 2, b.y - 8); ctx.textAlign = 'left';
-      }
-    });
+    c.boxes.forEach(b => _point(ctx, b, t));
     ctx.restore();
     return c;
   }
@@ -453,13 +437,7 @@ const Drill = (() => {
   function drawProbe(ctx, rect, faceFn = null, t = 0) {
     drawNote(ctx, PROBE_NOTE, faceFn, { x: 330, y: 640, w: 620 });
     if (!rect) return;
-    const pulse = 0.55 + 0.45 * Math.sin(t * 5);
-    ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * pulse; ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
-    ctx.strokeRect(rect.x - 3.5, rect.y - 3.5, rect.w + 7, rect.h + 7);
-    ctx.globalAlpha = 1; ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.fillStyle = 'rgba(4,8,16,0.88)';
-    ctx.fillRect(rect.x + rect.w / 2 - 22, rect.y + rect.h + 6, 44, 14);
-    ctx.fillStyle = GOLD; ctx.textAlign = 'center'; ctx.fillText('CLICK', rect.x + rect.w / 2, rect.y + rect.h + 16); ctx.textAlign = 'left';
-    ctx.restore();
+    ctx.save(); _point(ctx, { x: rect.x - 3, y: rect.y - 3, w: rect.w + 6, h: rect.h + 6, tag: 'CLICK' }, t); ctx.restore();
   }
 
   return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null), _jump: (i) => { if (_d) { _d.i = Math.min(STEPS.length - 1, i); _d.t = 0; } },

@@ -3690,32 +3690,16 @@ section('61. The hangar shows hulls at 1:1');
 })();
 
 // ============================================================
-section('62. The selection marker is a small egg at the boots');
+section('62. The selected man is outlined along his own body (update374; it was an egg at the boots)');
 // ============================================================
 (function testSelectionRing() {
   const fs2 = require('fs'), path2 = require('path');
   const code = fs2.readFileSync(path2.join(__dirname, '..', 'js', 'game.js'), 'utf8');
   const block = code.slice(code.indexOf('function _drawCrewSelection'),
                           code.indexOf('function _drawCrewSelection') + 1600);
-  const rings = [...block.matchAll(
-    /ellipse\(c\.x, c\.y (-|\+) (\d+(?:\.\d+)?), (\d+(?:\.\d+)?), (\d+(?:\.\d+)?)/g)]
-    .map(m => ({ cy: (m[1] === '-' ? -1 : 1) * Number(m[2]),
-                 rx: Number(m[3]), ry: Number(m[4]) }));
-  ok(rings.length >= 1, `the marker is drawn (${rings.length} ellipse(s))`);
-
-  /* THE MARKER IS A FOOTPRINT, NOT A BODY OUTLINE.
-     This assertion has been inverted once: update34 replaced the flat
-     shadow with a full-body ring, which at 26x38 was three times the
-     width of the man and made a crowded module unreadable. The player
-     asked for the little egg back, small. */
-  rings.forEach((r, i) => {
-    ok(r.rx > r.ry,
-       `marker ${i} lies FLAT on the deck — wider than it is tall (${r.rx}x${r.ry})`);
-    ok(r.rx * 2 <= 16, `marker ${i} is small (width ${r.rx * 2} <= 16)`);
-    ok(r.ry * 2 <= 8, `marker ${i} is a thin footprint (height ${r.ry * 2} <= 8)`);
-    ok(r.cy > 0, `marker ${i} sits AT HIS FEET, below the sprite centre (cy ${r.cy})`);
-  });
-  ok(/lineWidth = 1;/.test(block), 'drawn with a thin line');
+  /* THE LINE IS HIS OWN EDGE (update374, jj 22.12): this has been a flat shadow, an oval three times his width and an egg
+     at the boots — shapes put near him. Now nothing is put near him. */
+  ok(!/ellipse\(c\.x/.test(block) && /drawOutline\?\.\(ctx\)/.test(block), 'no shape under or round him: his own outline');
 
   // …but CLICKING him still means clicking the man, not the shadow.
   const hit = code.slice(code.indexOf('function _hitsCrew'),
@@ -44007,7 +43991,7 @@ section('408. jj 10.11 (222): the tanks run on the map, not in a port; SUPPLY �
     const src = fs.readFileSync(path.join(__dirname, '..', 'js/game.js'), 'utf8');
     const st = src.slice(src.indexOf('  function _updateStation(dt) {'), src.indexOf('  function _updateStation(dt) {') + 400);
     ok(/_playerShip\._tankLive = false/.test(st) && !/Tanks\.update/.test(st), 'a port: the tank is off the clock, no burn');
-    const mp = src.slice(src.indexOf('  function _updateMap(dt) {'), src.indexOf('  function _updateMap(dt) {') + 1400);
+    const mp = src.slice(src.indexOf('  function _updateMap(dt) {'), src.indexOf('  function _updateMap(dt) {') + 1700);
     ok(/_playerShip\._tankLive = true/.test(mp) && /Tanks\.update\(_playerShip, dt\)/.test(mp), 'the map: live tank and the burn');
   }
   /* ── 3. SUPPLY: SHOP LEFT, SHELF MIDDLE, HOLD RIGHT ── */
@@ -52654,7 +52638,7 @@ section('502. update313 (jj 7.12 06:31 — „zrób większe paczki … całoś�
     ok(ModuleTips.seenMoment('hungry'), 'a mouth under HUNGRY: the first hunger (Mei)');
     quiet(() => c.killOutright('test'));
     ok(ModuleTips.seenMoment('killed'), 'a death: the first fallen (Mei)');
-    ok(/if \(typeof ModuleTips !== 'undefined' && ModuleTips\.tick\) \{\n      const m = Input\.mouse;\n      if \(ModuleTips\.tick\(dt, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null\)\) \{ m\.leftPressed = false; _pressConsumed = true; \}/.test(G), 'the map ticks them, and a click on the card is not a click on the map');
+    ok(/if \(typeof ModuleTips !== 'undefined' && ModuleTips\.tick\) \{\n      const m = Input\.mouse;\n      if \(ModuleTips\.tick\(dt, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null, [^\n]+\)\) \{ m\.leftPressed = false; _pressConsumed = true; \}/.test(G), 'the map ticks them, and a click on the card is not a click on the map');
   }
 
   ok((+((G).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.313), 'version 0.313');
@@ -56403,7 +56387,7 @@ section('548. update361 (jj 17.12 16:01 — Moon_Wars_v58 + the list: „hangar 
   const tx = captureText(ctx, () => UIKit.button(ctx, 0, 0, 80, 26, 'A VERY LONG LABEL THAT CANNOT FIT', {}));
   const t1 = tx.find(o => /LONG|A VE/.test(o.t));
   ok(t1 && (t1.t.endsWith('\u2026') || t1.t.length * 6 <= 80), `a long label shrinks or is cut, never past the steel ("${t1 && t1.t}")`);
-  ok(/const HP = hd \? \{ x: 42, name: 15, ny: 23, line: \[8, 7\], ly: 33, room: 246 \}/.test(R('js/basescreen.js')), 'the room\'s name in its plate\'s window, off the bolts and the bar');
+  ok(/const HP = hd \? \{ x: 42, name: 12, ny: 23, line: \[8, 7\], ly: 34, room: 246 \}/.test(R('js/basescreen.js')), 'the room\'s name in its plate\'s window, off the bolts and the bar');
   ok(/UIKit\.icon\(ctx, 'money', W - PURSE_R - cw - 14/.test(R('js/basescreen.js')), 'the coin before the purse');
   ok(/in stock · hold \+ shelf/.test(R('js/basescreen.js')), 'the stock is a line to read, not a dead button');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.361), 'version 0.361');
@@ -56604,9 +56588,9 @@ section('552. update365 (jj 17.12 20:47 — „hul w hangarze bar hp ma nierówn
     let bad = 0;
     [[300, 10, 2], [287, 22, 2], [141, 16, 3], [97, 7, 2], [40, 30, 2]].forEach(([w, n, g]) => {
       const [gap, sw, off] = UIKit._even(w, n, g);
-      if (!Number.isInteger(sw) || !Number.isInteger(off) || off < 0 || sw * n + gap * (n - 1) + off > w || (w - (sw * n + gap * (n - 1))) >= n + gap + 2) bad++;
+      if (off !== 0 || Math.abs(sw * n + gap * (n - 1) - w) > 1e-6) bad++;      // update374: wall to wall
     });
-    ok(bad === 0, 'a bar\'s pips: whole pixels, all one width, no ragged last one');
+    ok(bad === 0, 'a bar\'s pips: all one width, from the channel\'s one end to the other — no black at the ends');
     ok((R('js/uikit.js').match(/\+ off \+ i \* \(sw \+ gap\)/g) ?? []).length >= 2, 'both bars lay them out that way');
   }
   /* the buttons: no white frame on hover, one thin line */
@@ -56729,7 +56713,7 @@ section('553. update366 (jj 17.12 22:23 — Moon_Wars_v61 + „w pierwszym chapt
     ok(Drill.step() === 'guns', 'then the guns — no power yet');
     step(() => { roster[2].homeRoomId = room('weapons').id; });
     quiet(() => T._draw());
-    ok(Drill.step() === 'guns' && Drill.targets(s).some(b => b.tag === 'CLICK' && b.col === '#ffd27a'), 'a hand there and still no power: the finger on WPN\'s bars');
+    ok(Drill.step() === 'guns' && Drill.targets(s).some(b => b.tag === 'CLICK' && b.col === '#1aff8c'), 'a hand there and still no power: the finger on WPN\'s bars');
     step(() => { wpn.power = 1; });
     ok(Drill.step() === 'engpower', 'power in: the engine\'s dark bar next');
     step(() => { eng.power = 2; });
@@ -56988,7 +56972,10 @@ section('557. update370 (jj 18.12: „lekcje walki klik po kliku, w stylu musztr
   ok(ModuleTips.fight()?.key === 'evade' && ModuleTips.fight().i === 0, 'it begins: the pilot');
   quiet(() => Renderer.drawHUD?.({ playerShip: ship, enemyShip: null, state: 'map' }));
   let marks = ModuleTips.drawLessonMarks(ctx, ship, null, 0)?.marks ?? [];
-  ok(marks.some(m => m.what === 'CLICK' && m.x === pr.x && m.y === pr.y), 'the cockpit framed — CLICK');
+  ok(marks.length <= 1 && !marks.some(m => m.what === 'CLICK'), 'nobody picked yet: only his row, one click at a time (update374)');
+  sb.UI.selectCrew(ship.crew[0]);
+  marks = ModuleTips.drawLessonMarks(ctx, ship, null, 0)?.marks ?? [];
+  ok(marks.length === 1 && marks.some(m => m.what === 'CLICK' && m.x === pr.x && m.y === pr.y), 'the cockpit framed — CLICK');
   ship.crew[0].homeRoomId = pr.id;
   tick(2);
   ok(ModuleTips.fight()?.i === 1, 'a man sent: the engines next');
@@ -57167,6 +57154,69 @@ section('558c. update373 (jj 22.12: „coś jeszcze możemy ulepszyć?”): a lo
   ok(last.y + last.h + 20 < 222 - 46 + 2 * 48 + 92 && first.y - 34 > 222 - 46 + 2 * 48 + 92, 'the levers inside their panel, the switches in theirs');
   ok(/const PURSE_R = 3[2-9];/.test(R('js/basescreen.js')), 'the purse clear of its plate\'s bolt');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.373), 'version 0.373');
+})();
+
+section('558d. update374 (jj 22.12 — his list): one green for every lesson, the wreckage and the tanks taught, the selected man outlined, searched things stay, texts and bars inside their frames');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { ModuleTips, CombatManager, Ship, Save, Base, UI, BaseScreen, CrewMember, FIRE_DEFS, Tanks, Renderer } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); Base.earn(500); });
+  const story = Base.get().story ?? (Base.get().story = {}); story.fresh = true; story.modules = ['weapons'];
+  const ship = new Ship('scout', true, 80, 120); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); T.playerShip = ship;
+  /* one colour */
+  const strokes = []; let ss = null;
+  const box = { x: 300, y: 300, w: 50, h: 40 };
+  const rec = (fn) => { const o = ctx.strokeRect; strokes.length = 0; ctx.strokeRect = () => strokes.push(ctx.strokeStyle); try { fn(); } finally { ctx.strokeRect = o; } return strokes.slice(); };
+  ok(['#4dc8ff', '#ffd27a', '#ff4a5a', null].every(c => rec(() => ModuleTips.outline(ctx, box, c, 'CLICK', 0)).every(q => q === '#1aff8c')), 'every frame of a lesson is the same green');
+  /* the wreckage */
+  ModuleTips._reset();
+  const crate = { id: 'a', x: 800, y: 300, state: 'sealed', by: null, cutT: 0, phase: 0 }, body = { id: 'b', kind: 'body', x: 900, y: 350, state: 'sealed', by: null, cutT: 0, phase: 0 };
+  CombatManager.salvage = { crates: [crate, body], men: [], debris: [] };
+  const tick = (n = 4) => { for (let i = 0; i < n; i++) quiet(() => ModuleTips.update(0.2, ship, null, {})); };
+  UI.deselectCrew?.(); UI.clearSelection?.();
+  tick(); ok(ModuleTips.fight()?.key === 'salvage' && ModuleTips.fight().i === 0, 'she is gone and crates drift: the lesson on them, at once');
+  UI.selectCrew(ship.crew[0]);
+  let mk = ModuleTips.drawLessonMarks(ctx, ship, null, 0).marks;
+  ok(mk.length === 1 && mk[0].what === 'CLICK' && Math.abs(mk[0].x + mk[0].w / 2 - 800) < 1, 'a man picked: the crate framed');
+  const man = { c: ship.crew[0], phase: 'fly', x: 0, y: 0, queue: ['a'] }; CombatManager.salvage.men.push(man); crate.by = ship.crew[0]; tick();
+  ok(ModuleTips.fight().i === 1, 'he is out: his air');
+  const air = JSON.stringify(ModuleTips.FIGHT_LESSONS.salvage.steps[1].lines);
+  ok(new RegExp(`Pegasus ${sb.SUIT_AIR.TANK.pegasus} s, Terra ${sb.SUIT_AIR.TANK.terra} s, others ${sb.SUIT_AIR.TANK._default} s`).test(air) && /DEAD/.test(air) && /left behind/.test(air), 'each corporation\'s bottle, that he dies without it, that a jump leaves him');
+  crate.state = 'taken'; crate.by = null; CombatManager.salvage.men = []; tick();
+  ok(ModuleTips.fight().i === 2, 'home again: the body');
+  mk = ModuleTips.drawLessonMarks(ctx, ship, null, 0).marks;
+  ok(mk[0]?.what === 'SEARCH' && Math.abs(mk[0].x + mk[0].w / 2 - 900) < 1, 'the body framed');
+  body.state = 'taken'; tick(); ok(ModuleTips.fight()?.done, 'both done: back aboard, then JUMP');
+  /* searched things stay */
+  const words = captureText(ctx, () => T._drawSalvage(ctx)).map(o => o.t);
+  ok(words.includes('EMPTY') && words.includes('SEARCHED'), `an emptied crate and a searched body drift on (${words.join(', ')})`);
+  ok(T._salvageCrateAt(800, 300) === null, 'and are not things to click any more');
+  /* the tanks */
+  CombatManager.salvage = null; ModuleTips._reset();
+  ship.cargo = ship.cargo ?? new sb.CargoGrid(5, 3); ship.cargo.add('he2_small', null, 3); Tanks.ensure?.(ship);
+  ship.tanks.he2 = Math.max(0, ship.tanks.he2 - 5);
+  ok(Tanks.feedRefusal(ship, 'he2', true) === null, '(a bottle in the hold, room in the tank)');
+  quiet(() => Renderer.drawHUD({ playerShip: ship }));
+  const F = ModuleTips.FIGHT_LESSONS.tanks;
+  ok(F.when(ship) === !!sb.ShipConsole.feeds()?.he2 && F.steps[0].ok(ship) === false, 'He2 in the hold and room in her tank: the lesson on the lever');
+  Tanks.setFeed(ship, 'he2', true, true); ok(F.steps[0].ok(ship) === true, 'the lever up: learnt');
+  const G = R('js/game.js');
+  ok(/school === 1 \? \[\.\.\.SCHOOL_BOTTLES, \.\.\.SCHOOL_SALVAGE\]/.test(G) && /!\(school && nb === 0\)/.test(G) && /&& !\(school && i === 0\)/.test(G), 'the first school fight leaves the bottles, a full crate and a body to learn on');
+  /* the outline */
+  const made = [], di = ctx.drawImage; ctx.drawImage = function (im, x, y, w) { made.push(w); };
+  let drew = false; try { drew = ship.crew[0].drawOutline(ctx); } finally { ctx.drawImage = di; }
+  ok(drew && made.length === 2 && made.every(w => w === CrewMember.OUTLINE.box), 'the selected man: one thin line and a faint one, along his body');
+  ok(CrewMember.OUTLINE.line <= 1.5 && CrewMember.OUTLINE.glowA <= 0.4, 'delicate');
+  ok(FIRE_DEFS.SUPPRESS_RATE <= 0.5 && 1 / FIRE_DEFS.SUPPRESS_RATE < FIRE_DEFS.CELL_SPREAD, `a flame takes ${(1 / FIRE_DEFS.SUPPRESS_RATE).toFixed(1)} s to put out — longer than it did, still quicker than it spreads`);
+  /* frames */
+  const B = R('js/basescreen.js');
+  const y = +(B.match(/const b = \(x\) => \(\{ x, y: P\.y \+ (\d+), w: 78, h: 17 \}\);/) ?? [0, 99])[1], ph = +(B.match(/tankPanel:  \{ x: 904, y: 318, w: 360, h: (\d+) \}/) ?? [0, 0])[1];
+  ok(y + 17 <= ph - 7, `the loadout\'s tank buttons clear of the frame (${ph - y - 17} px)`);
+  const L = BaseScreen.supplyRects().lines, card = BaseScreen.supplyRects().card;
+  ok(L.every(l => l.y + l.h - (l.buy.y + l.buy.h) >= 12 && l.y + l.h <= card.y + card.h - 6), 'the shop: everything clear of its card\'s steel, the cards inside the counter');
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.374), 'version 0.374');
 })();
 
 section('27. Engine boots and runs a frame');
