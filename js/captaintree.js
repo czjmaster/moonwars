@@ -16,6 +16,8 @@
  * destiny tablet, the second a papyrus or a seal (Commander.TREE_SPEC_COST). `purse` is what is at hand to pay with
  * (game.js `_treePurse`: the shelf in the base, the hold out there); a seal he could take but cannot pay for is
  * 'unpaid' — lit in its colour, no pulse, the box says what it wants and where it looked.
+ * update376: the frame, the plates, the close box and the hover box in the UI kit (`UIKit.V57.tree`; off: the flat ones).
+ * The tree itself — places, nodes, links — stays the mockup's.
  * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
 const CaptainTree = (() => {
   const GOLD = '#ffd27a', PALE = '#fff2d0', DIM = '#9fb4d0', TEXT = '#d8e2f0', GREY = '#3a4356', RING = '#4a5468', INK = '#0b0f18';
@@ -71,6 +73,7 @@ const CaptainTree = (() => {
   function filled(cap, n) { return Math.max(0, Math.min(n.to - n.from, Commander.attr(cap, n.path.attr) - n.from)); }
   const lit = (st) => st === 'full' || st === 'part' || st === 'on' || st === 'crew' || (st === 'next');
 
+  const _kit = () => typeof UIKit !== 'undefined' && !!UIKit.V57?.tree;
   function _circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 
   /** How many of what a seal costs are at hand (update317). */
@@ -85,6 +88,7 @@ const CaptainTree = (() => {
     const C = Commander, L = layout();
     const mx = mouse?.x ?? -1, my = mouse?.y ?? -1;
     const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+    const kit = _kit(), dim = kit ? '#b4c2d6' : DIM, off = kit ? '#a3afc2' : '#7d879a', ring = kit ? '#66738c' : RING;
     ctx.save();
     /* the mockup's dark, lighter round the anchor */
     ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
@@ -95,20 +99,26 @@ const CaptainTree = (() => {
     const owed = C.pointsOwed(cap), specs = C.knownSpecs(cap), taken = C.pathsTaken(cap);
     ctx.textAlign = 'left';
     ctx.fillStyle = PALE; ctx.font = `22px ${ORB}`;
-    let hx = 28; for (const ch of 'THE CAPTAIN — HIS ROAD') { ctx.fillText(ch, hx, 42); hx += ctx.measureText(ch).width + 4; }
+    if (kit) UIKit.titlePlate(ctx, 26, 20, 'THE CAPTAIN — HIS ROAD', { accent: PALE, size: 16 });
+    else { let hx = 28; for (const ch of 'THE CAPTAIN — HIS ROAD') { ctx.fillText(ch, hx, 42); hx += ctx.measureText(ch).width + 4; } }
     ctx.font = `12px ${MONO}`;
     const a = `${String(cap.name).toUpperCase()} · level ${cap.level} of ${C.MAX_LEVEL} · `, b = owed ? `${owed} point${owed > 1 ? 's' : ''} to spend` : 'no points to spend';
-    ctx.fillStyle = DIM; ctx.fillText(a, 30, 64);
-    ctx.fillStyle = owed ? GOLD : DIM; ctx.fillText(b, 30 + ctx.measureText(a).width, 64);
-    ctx.fillStyle = DIM; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, 30 + ctx.measureText(a + b).width, 64);
+    ctx.fillStyle = dim; ctx.fillText(a, 30, 64);
+    ctx.fillStyle = owed ? GOLD : dim; ctx.fillText(b, 30 + ctx.measureText(a).width, 64);
+    ctx.fillStyle = dim; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, 30 + ctx.measureText(a + b).width, 64);
     ctx.textAlign = 'right';
     ctx.fillText('1 point a level, 25 at the top · two SPECIALTIES (big seals) on each path', 1252, 34);
     ctx.fillText('a first seal costs a tablet, a second a papyrus or a seal · two paths at most', 1252, 50);
     /* the close box */
     const cl = L.close, hotC = mx >= cl.x && mx <= cl.x + cl.w && my >= cl.y && my <= cl.y + cl.h;
     ctx.textAlign = 'center';
-    ctx.strokeStyle = hotC ? GOLD : RING; ctx.lineWidth = 1; ctx.strokeRect(cl.x + 0.5, cl.y + 0.5, cl.w - 1, cl.h - 1);
-    ctx.fillStyle = hotC ? GOLD : DIM; ctx.fillText('✕', cl.x + cl.w / 2, cl.y + 17);
+    if (kit) {
+      UIKit.card(ctx, cl.x, cl.y, cl.w, cl.h, { accent: '#ff5566', sel: hotC });
+      UIKit.icon(ctx, 'cross', cl.x + cl.w / 2, cl.y + cl.h / 2, 14, hotC ? '#ff8a95' : '#ff5566');
+    } else {
+      ctx.strokeStyle = hotC ? GOLD : RING; ctx.lineWidth = 1; ctx.strokeRect(cl.x + 0.5, cl.y + 0.5, cl.w - 1, cl.h - 1);
+      ctx.fillStyle = hotC ? GOLD : DIM; ctx.fillText('✕', cl.x + cl.w / 2, cl.y + 17);
+    }
 
     /* the links first, under the nodes */
     ctx.lineCap = 'round';
@@ -118,7 +128,9 @@ const CaptainTree = (() => {
       ctx.beginPath(); ctx.moveTo(n.px, n.py); ctx.lineTo(n.x, n.y); ctx.stroke();
     });
     ctx.strokeStyle = '#c8d4e8'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y + ROOT.r); ctx.lineTo(ROOT.x, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y + ROOT.r); ctx.lineTo(ROOT.x, kit ? H - 12 : H); ctx.stroke();
+
+    if (kit) UIKit.panel(ctx, 8, 8, W - 16, H - 16, { accent: '#4db8ff', glass: 0 });      // the steel round the window; the trunk goes under it
 
     /* the anchor */
     ctx.fillStyle = INK; _circle(ctx, ROOT.x, ROOT.y, ROOT.r + 4); ctx.fill();
@@ -134,18 +146,18 @@ const CaptainTree = (() => {
       const r = n.r + 4 + (hot ? 2 : 0);
       ctx.fillStyle = INK; _circle(ctx, n.x, n.y, r); ctx.fill();
       const ready = st === 'next' || st === 'open';
-      ctx.strokeStyle = on || ready || st === 'unpaid' ? c : st === 'shut' ? '#3a2a2e' : RING;
+      ctx.strokeStyle = on || ready || st === 'unpaid' ? c : st === 'shut' ? (kit ? '#5a3e44' : '#3a2a2e') : ring;
       ctx.lineWidth = (big ? 4 : 3) + (ready ? 2 * pulse : 0);
       _circle(ctx, n.x, n.y, r); ctx.stroke();
       if (big && on) { ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = c; ctx.lineWidth = 2; _circle(ctx, n.x, n.y, n.r + 10); ctx.stroke(); ctx.restore(); }
-      ctx.fillStyle = on || ready ? c : st === 'shut' ? '#4a3a3e' : '#7d879a';
+      ctx.fillStyle = on || ready ? c : st === 'shut' ? (kit ? '#8a6a70' : '#4a3a3e') : off;
       ctx.font = `${big ? 24 : 15}px ${MONO}`;
       ctx.fillText(big ? (C.ORDERS[n.key]?.glyph ?? '?') : n.icon, n.x, n.y + (big ? 9 : 6));
       /* the n/m tag under it */
       const have = big ? (on ? 1 : 0) : filled(cap, n), max = big ? 1 : n.to - n.from;
       const bx = n.x - 14, by = n.y + n.r + 6;
       ctx.fillStyle = INK; ctx.fillRect(bx, by, 28, 14);
-      ctx.strokeStyle = on ? c : RING; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 27, 13);
+      ctx.strokeStyle = on ? c : ring; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 27, 13);
       ctx.fillStyle = have >= max ? c : '#c8d4e8'; ctx.font = `10px ${MONO}`;
       ctx.fillText(`${have}/${max}`, n.x, by + 11);
       if (st === 'crew') { ctx.fillStyle = c; ctx.font = `9px ${MONO}`; ctx.fillText('CREW', n.x, by + 25); }
@@ -162,7 +174,7 @@ const CaptainTree = (() => {
       if (big) {
         const left = n.x < 640, edge = n.x < 200 || n.x > 1080;     /* at the screen's edge: under its tag, not beside it */
         ctx.textAlign = edge ? 'center' : left ? 'right' : 'left';
-        ctx.fillStyle = on || ready || st === 'unpaid' ? c : '#8a95a8'; ctx.font = `12px ${MONO}`;
+        ctx.fillStyle = on || ready || st === 'unpaid' ? c : kit ? '#b4c2d6' : '#8a95a8'; ctx.font = `12px ${MONO}`;
         if (edge) ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x, by + (st === 'crew' ? 40 : 30));
         else ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x + (left ? -n.r - 12 : n.r + 12), n.y - n.r + 4);
         ctx.textAlign = 'center';
@@ -173,16 +185,22 @@ const CaptainTree = (() => {
     C.TREE_PATHS.forEach(p => {
       const sh = SHAPE[p.key]; if (!sh) return;
       const have = C.attr(cap, p.attr), shut = !taken.includes(p.key) && taken.length >= C.TREE_MAX_PATHS;
+      if (kit) {
+        ctx.font = `13px ${ORB}`;
+        const pw = ctx.measureText(p.label).width + 40;                       // titlePlate's own width for a bare title
+        UIKit.titlePlate(ctx, Math.round(sh.name[0] - pw / 2), sh.name[1] - 26, p.label, { accent: p.col, size: 13 });
+      }
       ctx.fillStyle = p.col; ctx.font = `15px ${ORB}`;
-      let w = 0; for (const ch of p.label) w += ctx.measureText(ch).width + 2;
+      if (!kit) { let w = 0; for (const ch of p.label) w += ctx.measureText(ch).width + 2;
       let x = sh.name[0] - (w - 2) / 2; ctx.textAlign = 'left';
-      for (const ch of p.label) { ctx.fillText(ch, x, sh.name[1]); x += ctx.measureText(ch).width + 2; }
+      for (const ch of p.label) { ctx.fillText(ch, x, sh.name[1]); x += ctx.measureText(ch).width + 2; } }
       ctx.textAlign = 'center'; ctx.font = `12px ${MONO}`;
       ctx.fillText(`${have} point${have === 1 ? '' : 's'}`, sh.name[0], sh.name[1] + 18);
       /* THE SHIP'S SHARE, under the points (update320): what she has from this path, or what the next step brings */
       const sl = C.shipLine?.(cap, p.attr);
-      if (sl) { ctx.fillStyle = '#9fd8c0'; ctx.font = `10px ${MONO}`; ctx.fillText(sl.length > 46 ? sl.split(' · ')[0] : sl, sh.name[0], sh.name[1] + (shut ? 46 : 33)); }
-      if (shut) { ctx.fillStyle = '#a06a6a'; ctx.font = `10px ${MONO}`; ctx.fillText('not his path', sh.name[0], sh.name[1] + 33); }
+      if (sl) { ctx.fillStyle = '#9fd8c0'; ctx.font = `10px ${MONO}`; const st = sl.length > 46 ? sl.split(' · ')[0] : sl, hw = ctx.measureText(st).width / 2;
+        ctx.fillText(st, kit ? Math.max(24 + hw, Math.min(W - 24 - hw, sh.name[0])) : sh.name[0], sh.name[1] + (shut ? 46 : 33)); }
+      if (shut) { ctx.fillStyle = kit ? '#e08a8a' : '#a06a6a'; ctx.font = `10px ${MONO}`; ctx.fillText('not his path', sh.name[0], sh.name[1] + 33); }
     });
 
     /* what the mouse is on — the mockup's box, bottom right (bottom left when the node is under it) */
@@ -208,18 +226,23 @@ const CaptainTree = (() => {
       ctx.font = `12px ${MONO}`;
       const lines = [];
       const wrapTo = (txt, col) => { let cur = ''; String(txt).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > 366 && cur) { lines.push([cur, col]); cur = wd; } else cur = tr; }); if (cur) lines.push([cur, col]); };
-      wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : st === 'unpaid' ? '#ff9a4d' : DIM);
-      const bh = 30 + lines.length * 16;
-      let bx = 850, byy = H - 16 - bh;
+      wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : st === 'unpaid' ? '#ff9a4d' : dim);
+      const bh = 30 + lines.length * 16 + (kit ? 4 : 0);
+      let bx = 850, byy = H - (kit ? 26 : 16) - bh;
       if (hover.x > bx - 40 && hover.y > byy - 40) bx = 40;
-      ctx.fillStyle = 'rgba(11,15,24,0.93)'; ctx.fillRect(bx, byy, 390, bh);
-      ctx.strokeStyle = hover.path.col; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, byy + 0.5, 389, bh - 1);
+      if (kit) UIKit.panel(ctx, bx, byy, 390, bh, { accent: hover.path.col, glass: 0.96 });
+      else {
+        ctx.fillStyle = 'rgba(11,15,24,0.93)'; ctx.fillRect(bx, byy, 390, bh);
+        ctx.strokeStyle = hover.path.col; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, byy + 0.5, 389, bh - 1);
+      }
+      ctx.font = `12px ${MONO}`;
       ctx.textAlign = 'left';
       ctx.fillStyle = hover.path.col; ctx.fillText(head, bx + 12, byy + 20);
       lines.forEach(([l, col], i) => { ctx.fillStyle = col; ctx.fillText(l, bx + 12, byy + 38 + i * 16); });
     }
-    ctx.textAlign = 'center'; ctx.fillStyle = '#5f6b80'; ctx.font = `10px ${MONO}`;
-    ctx.fillText('T / ESC — close', 1242 - 60, 116);
+    ctx.textAlign = 'center'; ctx.fillStyle = kit ? '#b4c2d6' : '#5f6b80'; ctx.font = `10px ${MONO}`;
+    if (kit) { ctx.textAlign = 'right'; ctx.fillText('T / ESC — close', cl.x - 10, cl.y + 16); }
+    else ctx.fillText('T / ESC — close', 1242 - 60, 116);
     ctx.textAlign = 'left';
     ctx.restore();
     return hover;

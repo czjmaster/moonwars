@@ -57313,6 +57313,59 @@ section('558e. update375 (jj 22.12: „zrob 1-3”): the last windows in the kit
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.375), 'version 0.375');
 })();
 
+section('558f. update376: the captain\'s road in the kit, the destination readable, the act\'s pay uncovered');
+(function testUpdate376() {
+  const R = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { CaptainTree, Commander, UIKit, Save, Base, BaseScreen, Story } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); });
+  /* ── the captain's road ── */
+  const cap = { id: 'c1', name: 'Ada', race: 'terra', level: 14, karma: 50, knowledge: 10, attrs: { leadership: 7, maat: 9, intelligence: 0, endurance: 0 }, tree: ['combat'] };
+  Commander.migrate(cap);
+  const L = CaptainTree.layout(), seal = L.nodes.find(z => z.key === 'combat');
+  const see = (mouse) => {
+    const o = { plates: [], panels: [], cards: [], words: [] }, K = { titlePlate: UIKit.titlePlate, panel: UIKit.panel, card: UIKit.card }, ft = ctx.fillText, mt = ctx.measureText;
+    ctx.measureText = (s) => ({ width: String(s).length * 6 });
+    ctx.fillText = (s, x, y) => o.words.push({ s: String(s), x, y, col: ctx.fillStyle });
+    UIKit.titlePlate = (c, x, y, title) => { const w = title.length * 6 + 40; o.plates.push({ x, y, w, title }); return { x, y, w, h: 28 }; };
+    UIKit.panel = (c, x, y, w, h, q) => { o.panels.push({ x, y, w, h, q }); return {}; };
+    UIKit.card = (c, x, y, w, h, q) => { o.cards.push({ x, y, w, h, q }); };
+    try { quiet(() => CaptainTree.draw(ctx, cap, 0, mouse)); } finally { Object.assign(UIKit, K); ctx.fillText = ft; ctx.measureText = mt; }
+    return o;
+  };
+  { const o = see(null); ok(!o.plates.length && !o.panels.length, 'the flag off: the road as it was'); }
+  UIKit.V57.tree = true;
+  try {
+    const o = see({ x: seal.x, y: seal.y });
+    ok(o.plates.map(p => p.title).join() === ['THE CAPTAIN — HIS ROAD', ...Commander.TREE_PATHS.map(p => p.label)].join(), 'its title and the four paths on plates');
+    ok(Commander.TREE_PATHS.every(p => { const q = o.plates.find(z => z.title === p.label), n = CaptainTree.G.SHAPE[p.key].name; return q && Math.abs(q.x + q.w / 2 - n[0]) <= 1 && q.y + 28 <= n[1] + 18 - 9; }), 'each plate over its own path, clear of the points under it');
+    ok(o.panels.length === 2 && o.panels[0].q.glass === 0 && o.panels[1].y + o.panels[1].h <= 720 - 20, 'the steel round the window, and the box of the seal under the mouse inside it');
+    ok(o.cards.length === 1 && o.cards[0].x === L.close.x && o.cards[0].w === L.close.w && !o.cards[0].q.sel, 'the close box where the click finds it');
+    ok(see({ x: L.close.x + 5, y: L.close.y + 5 }).cards[0].q.sel, 'lit under the mouse');
+    const share = o.words.filter(w => /^SHIP /.test(w.s));
+    ok(share.length > 0 && share.every(w => w.x - w.s.length * 3 >= 20 && w.x + w.s.length * 3 <= 1260), 'what the ship gets: never off the window');
+    { const keep = Commander.shipLine; Commander.shipLine = () => 'SHIP ' + 'x'.repeat(41); try { ok(see(null).words.filter(w => /^SHIP /.test(w.s)).every(w => w.x - w.s.length * 3 >= 20 && w.x + w.s.length * 3 <= 1260), 'not even the longest line'); } finally { Commander.shipLine = keep; } }
+  } finally { UIKit.V57.tree = false; }
+  ok(/dossier: true, hold: true, tree: true/.test(R('js/uikit.js')), 'on in the game');
+  /* ── the destination ── */
+  const words = () => { const a = [], ft = ctx.fillText; ctx.fillText = (s) => a.push({ s: String(s), col: String(ctx.fillStyle) }); try { quiet(() => BaseScreen.draw(ctx)); } finally { ctx.fillText = ft; } return a; };
+  quiet(() => BaseScreen._set({ screen: 'dest' }));
+  const lum = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) return 255; const n = parseInt(m[1], 16); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255); };
+  const w = words();
+  ok(w.some(q => q.s === 'CHOOSE A DESTINATION') && w.some(q => q.s === 'PLUTO'), 'the orrery is up');
+  { const dark = w.filter(q => q.s.trim() && !/^(−|\+|FIT)$/.test(q.s) && lum(q.col) < 115); ok(!dark.length, `no word of it lost in the dark (${dark.map(q => q.s + ' ' + q.col).join(' | ')})`); }
+  ok(w.some(q => /missiles \d+ · rations \d+$/.test(q.s)), 'the hold\'s line short enough for the small panel');
+  /* ── the moon: the act's pay ── */
+  quiet(() => BaseScreen._set({ screen: 'moon' }));
+  const src = R('js/basescreen.js');
+  { const m = /const top = ch \? (\d+) \+ (\d+) :[^\n]*step = \(ch \|\| fin\) \? (\d+) :[^\n]*h = \(ch \|\| fin\) \? (\d+) :/.exec(src);
+    const top = m ? +m[1] + +m[2] : 0, end = top + Base.missions().length * +(m?.[3] ?? 0);
+    ok(top >= 94 + 48 + 12 + 3, `the first contract starts under the line (${top})`);
+    ok(m && +m[3] > +m[4] && end + 8 + 34 <= 642 - 54 - 12, 'and the crew still fits under the last'); }
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.376), 'version 0.376');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

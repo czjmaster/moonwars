@@ -5837,7 +5837,7 @@ const BaseScreen = (() => {
     ctx.fillText(title, r.x + 12, r.y + 17);
     if (note) {
       const tw = ctx.measureText ? ctx.measureText(title).width : 80;
-      ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
+      ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText(_clip(ctx, note, r.w - tw - 34), r.x + 22 + tw, r.y + 17);
     }
     ctx.restore();
@@ -6760,7 +6760,8 @@ const BaseScreen = (() => {
     const ch = typeof Story !== 'undefined' ? Story.next() : null;
     /* …and once the act is flown, a strip in its place that says so (update302) — read, not clicked */
     const fin = !ch && typeof Story !== 'undefined' && !!Story.actDone?.();
-    const top = (ch || fin) ? 94 + 54 : 94, step = (ch || fin) ? 75 : 78, h = (ch || fin) ? 71 : 72;
+    /* update376: under the chapter's card stands what its act pays — the first contract lay over that line */
+    const top = ch ? 94 + 64 : fin ? 94 + 54 : 94, step = (ch || fin) ? 75 : 78, h = (ch || fin) ? 71 : 72;
     const end = top + list.length * step;
     /* OVER THE ORRERY: A SMALLER PANEL (update333) — what the moon is, the war, how to get in, who flies, LAUNCH; the
        contracts are on the moon (update329), so the long panel stood half empty. On the moon: the whole height, as before. */
@@ -6854,14 +6855,14 @@ const BaseScreen = (() => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e2ecf8'; ctx.font = '18px Orbitron, monospace';
     ctx.fillText('CHOOSE A DESTINATION', 24, 34);
-    ctx.fillStyle = '#5f7893'; ctx.font = '11px Share Tech Mono, monospace';
+    ctx.fillStyle = '#9fb4cc'; ctx.font = '11px Share Tech Mono, monospace';
     ctx.fillText('The Moon Gate opens the outer moons. For now only Luna takes contracts.', 24, 52);
     {
       const d = O.date;
       const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
       ctx.fillStyle = '#4db8ff'; ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(`TODAY · ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} — the planets where they really are`, 24, 70);
-      ctx.fillStyle = '#3d4a63';
+      ctx.fillStyle = '#8fa3bd';
       ctx.fillText('angles are real · distances squeezed (Pluto is 100× further than Mercury)', 24, 84);
     }
 
@@ -6915,7 +6916,7 @@ const BaseScreen = (() => {
     Object.values(O.planets).forEach(p => {
       if (!onMap(p.sx, p.sy, p.size * sz * 2)) return;
       _destPlanet(ctx, p.sx, p.sy, p.size * sz, p.c1, p.c2, { bands: p.bands, ring: p.ring });
-      label(p.label, p.sx, p.sy + p.size * sz + 14, '9px Orbitron, monospace', p.key === 'earth' ? '#7a90a8' : '#4f6480');
+      label(p.label, p.sx, p.sy + p.size * sz + 14, '9px Orbitron, monospace', p.key === 'earth' ? '#c8d8f0' : '#93a7c2');
     });
 
     const regions = (typeof Save !== 'undefined' && Save.regions) ? Save.regions() : {};
@@ -6939,7 +6940,7 @@ const BaseScreen = (() => {
       _destPlanet(ctx, m.sx, m.sy, m.size, open ? '#f0f2f6' : '#8a93a6', open ? '#7a8496' : '#2c3344');
       const lx = m.sx + m.size + 5, ly = m.sy + 4;
       if (open) label(reg.label, lx, ly, '11px Orbitron, monospace', '#e2ecf8', 'left', m.size * 2 + 10);
-      else label(reg.label, lx + 10, ly, '8px Share Tech Mono, monospace', '#5a6478', 'left', m.size * 2 + 10,
+      else label(reg.label, lx + 10, ly, '9px Share Tech Mono, monospace', '#a3afc2', 'left', m.size * 2 + 10,
                  (ix, iy) => _destLock(ctx, ix, iy, '#7a8aa0'));
       const z = R.moons.find(q => q.key === m.key);
       _zones.push({ ...z, act: 'destMoon', arg: m.key });
@@ -6957,7 +6958,7 @@ const BaseScreen = (() => {
       _btn(ctx, R.zoomOut.x, R.zoomOut.y, R.zoomOut.w, R.zoomOut.h, '−', { act: 'orrZoom', arg: -1, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '18px Orbitron, monospace' });
       _btn(ctx, R.zoomIn.x, R.zoomIn.y, R.zoomIn.w, R.zoomIn.h, '+', { act: 'orrZoom', arg: 1, enabled: _orrZoom < ORRERY_ZOOM.max, col: '#9fb4cc', font: '18px Orbitron, monospace' });
       _btn(ctx, R.zoomFit.x, R.zoomFit.y, R.zoomFit.w, R.zoomFit.h, 'FIT', { act: 'orrZoom', arg: 0, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '11px Orbitron, monospace' });
-      ctx.fillStyle = '#3d4a63'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#8fa3bd'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(`wheel to zoom${_orrZoom > 1 ? ' · drag to move' : ''} · ×${_orrZoom.toFixed(1)}`, R.zoomFit.x + R.zoomFit.w + 10, R.zoomFit.y + 24);
     }
     _drawContracts(ctx, b, R, regions, now, 'dest');
@@ -6972,11 +6973,12 @@ const BaseScreen = (() => {
     // ── the selected moon's contracts ──
     const reg = regions[_destMoon] || { label: 'LUNA', blurb: '' };
     const P = R.panel;
-    _loPanel(ctx, P, reg.label, `${reg.body ? reg.body + '’s moon' : ''}${reg.home ? ' · home region' : ''}`
-      + ` · ${orreryDistance(_destMoon, now)} from Earth today`, '#4db8ff');
+    const slim = P.w < 360;                                 // the orrery's own panel: its lines were cut at the edge (update376)
+    _loPanel(ctx, P, reg.label, `${reg.body ? reg.body + '’s moon' : ''}${reg.home && !slim ? ' · home region' : ''}`
+      + ` · ${orreryDistance(_destMoon, now)} ${slim ? 'away' : 'from Earth today'}`, '#4db8ff');
     ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     _wrap(ctx, reg.blurb || '', P.x + 14, P.y + 42, P.w - 28, 12, 2);
-    ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
+    ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace';
     // The jobs have an address (update58) — the line the base bar used to carry.
     const globe = typeof Moon !== 'undefined' && typeof MoonView !== 'undefined' && !!Moon.get(_destMoon);
     const onOrrery = mode === 'dest' && globe;            // the contracts are on the globe, not here (update329)
@@ -6994,7 +6996,7 @@ const BaseScreen = (() => {
       ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
       ctx.fillText(`${pr.taken} / ${pr.total} taken  ·  He3 ${pr.he3 ? '+' + pr.he3 : '—'} every contract home`, P.x + 14, y); y += 26;
       if (ch && a) {
-        ctx.fillStyle = '#5f7893'; ctx.font = '9px Orbitron, monospace'; ctx.fillText('THE MISSION NOW', P.x + 14, y); y += 16;
+        ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Orbitron, monospace'; ctx.fillText('THE MISSION NOW', P.x + 14, y); y += 16;
         ctx.fillStyle = '#fff2d0'; ctx.font = '12px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, `CHAPTER ${ch.n} · ${ch.title}`, P.w - 28), P.x + 14, y); y += 15;
         ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
@@ -7071,7 +7073,7 @@ const BaseScreen = (() => {
         ctx.beginPath(); ctx.roundRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1, 5); ctx.stroke();
         ctx.restore();
         ctx.textAlign = 'left';
-        ctx.fillStyle = closed ? '#5a6478' : on ? '#e2ecf8' : '#9fb4cc'; ctx.font = '13px Share Tech Mono, monospace';
+        ctx.fillStyle = closed ? '#8f9bb0' : on ? '#e2ecf8' : '#9fb4cc'; ctx.font = '13px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, m.label, c.w - 90), c.x + 14, c.y + 20);
         if (closed) {
           _destLock(ctx, c.x + c.w - 16, c.y + 16, '#ff8a95');
@@ -7082,10 +7084,10 @@ const BaseScreen = (() => {
           ctx.fillStyle = m.boss ? '#ff5566' : '#1aff8c';
           ctx.fillText(m.boss ? 'BOSS' : 'NO BOSS', c.x + c.w - 12, c.y + 20);
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
+          ctx.fillStyle = '#a8b8cc'; ctx.font = '10px Share Tech Mono, monospace';
           _wrap(ctx, m.blurb, c.x + 14, c.y + 36, c.w - 28, 13, 2);
           // risk: sectors, and one more square for a boss
-          ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
+          ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace';
           ctx.fillText('RISK', c.x + 230, c.y + c.h - 9);
           const risk = Math.min(5, m.sectors + (m.boss ? 1 : 0));
           for (let k = 0; k < 5; k++) {
@@ -7107,7 +7109,7 @@ const BaseScreen = (() => {
       const people = [...(cap ? [{ rec: cap, cmd: true }] : []), ...hands.map(rec => ({ rec, cmd: false }))];
       const rows = Math.floor((C.h - 16) / 17), cols = 2, cw = Math.floor(C.w / cols);
       if (C.h >= 34) {
-        ctx.fillStyle = '#5f7893'; ctx.font = '9px Orbitron, monospace'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Orbitron, monospace'; ctx.textAlign = 'left';
         ctx.fillText('ABOARD — WHAT THEY CAN DO', C.x + 2, C.y + 8);
         if (!people.length) { ctx.fillStyle = '#ffb020'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('nobody picked — green hands sign on', C.x + 2, C.y + 26); }
         const shown = people.slice(0, rows * cols);
@@ -7117,10 +7119,10 @@ const BaseScreen = (() => {
           ctx.fillText(_clip(ctx, (p.cmd ? '★ ' : '') + (p.rec.name ?? '?'), 78), x, y + 9);
           let got = Renderer.drawSkillStrip?.(ctx, p.rec, x + 84, y + 1, cw - 92) ?? 0;
           if (!got && p.cmd) got = Renderer.drawSpecialties?.(ctx, p.rec, x + 84, y, 10, 3) ?? 0;   // a commander's masteries
-          if (!got) { ctx.fillStyle = '#4a6080'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('no skills yet', x + 84, y + 9); }
+          if (!got) { ctx.fillStyle = '#8fa3bd'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('no skills yet', x + 84, y + 9); }
         });
         if (people.length > shown.length) {
-          ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
+          ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
           ctx.fillText(`+${people.length - shown.length} more`, C.x + C.w, C.y + 8); ctx.textAlign = 'left';
         }
       }
@@ -7130,12 +7132,12 @@ const BaseScreen = (() => {
     const S = _briefSummary();
     const y0 = R.back.y - 54;
     ctx.strokeStyle = '#1e2d4a'; ctx.beginPath(); ctx.moveTo(P.x + 12, y0 - 6); ctx.lineTo(P.x + P.w - 12, y0 - 6); ctx.stroke();
-    ctx.fillStyle = '#5f7893'; ctx.font = '9px Orbitron, monospace'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Orbitron, monospace'; ctx.textAlign = 'left';
     ctx.fillText('FLYING WITH', P.x + 14, y0 + 8);
     ctx.fillStyle = '#c8e8ff'; ctx.font = '11px Share Tech Mono, monospace';
     ctx.fillText(_clip(ctx, `${(S.ship || 'no ship').toUpperCase()}  ·  ${S.crew} crew  ·  ${S.commander ? 'commander ' + S.commander : 'no commander'}`, P.w - 28), P.x + 14, y0 + 24);
     ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace';
-    _holdLine(ctx, `hold ${S.used}/${S.cap}`, `  ·  ${_he2Text(S)}  ·  missiles ${S.missiles}  ·  rations ${S.food}`, P.x + 14, y0 + 39, '#9fb4cc', P.w - 28);
+    _holdLine(ctx, `hold ${S.used}/${S.cap}`, ['', _he2Text(S), `missiles ${S.missiles}`, `rations ${S.food}`].join(slim ? ' · ' : '  ·  '), P.x + 14, y0 + 39, '#9fb4cc', P.w - 28);
 
     if (onOrrery) {
       /* the smaller panel's buttons (update333): their lines short enough for them */

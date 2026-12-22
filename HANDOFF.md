@@ -516,7 +516,16 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. ZMIANY update375 (NAJNOWSZE — OSTATNIE OKNA W ZESTAWIE UI, ŚWIATŁO W DOKU, LEKCJE PÓŹNIEJSZYCH MECHANIK)
+## 5-0. ZMIANY update376 (NAJNOWSZE — DRZEWKO KAPITANA W ZESTAWIE UI, CZYTELNY WYBÓR CELU, ODSŁONIĘTA ZAPŁATA ZA AKT)
+
+Dwa punkty z „Dalej” po update375 i jeden błąd znaleziony po drodze.
+
+- **THE CAPTAIN — HIS ROAD** (flaga `UIKit.V57.tree`; w harness wyłączona): rama, tytuł i nazwy ścieżek na tabliczkach, przycisk ✕, okienko opisu; jaśniejsze nieaktywne węzły i nazwy. Układ drzewka, węzły i linie BEZ ZMIAN (jj 6.12: „nie zmieniaj designu”). Linia SHIP nie wychodzi poza okno.
+- **CHOOSE A DESTINATION** i panel kontraktów (`_drawDest`, `_drawContracts`, dopisek w `_loPanel`): jaśniejsze napisy; w małym panelu (`slim`) krótszy dopisek i linia ładowni, bo były ucinane.
+- **Błąd**: „ACT I PAYS: …” na ekranie księżyca leżało pod pierwszą kartą kontraktu. `_destRects`: przy rozdziale `top` 158 (było 148).
+- Testy: sekcja 558f, rewerty #376.
+
+## 5-0a. ZMIANY update375 (OSTATNIE OKNA W ZESTAWIE UI, ŚWIATŁO W DOKU, LEKCJE PÓŹNIEJSZYCH MECHANIK)
 
 jj 22.12: „zrob 1-3”.
 
@@ -527,7 +536,7 @@ jj 22.12: „zrob 1-3”.
 - Strzałka dla każdego wiersza listy załogi idzie z boku, nie tylko dla pierwszego.
 - Testy: sekcja 558e, rewerty #375.
 
-## 5-0a. ZMIANY update374 (SAMOUCZEK W JEDNYM KOLORZE, LEKCJA ŁUPU I ZBIORNIKÓW, OBRYS ZAŁOGANTA, TEKSTY I PASKI W RAMKACH)
+## 5-0b. ZMIANY update374 (SAMOUCZEK W JEDNYM KOLORZE, LEKCJA ŁUPU I ZBIORNIKÓW, OBRYS ZAŁOGANTA, TEKSTY I PASKI W RAMKACH)
 
 jj 22.12, lista po grze.
 
@@ -541,7 +550,7 @@ jj 22.12, lista po grze.
 - **Teksty**: loadout TANKS (dwie połówki, ASK THE BASE w linii tytułu), podsumowanie wyprawy, HUNT HIM, sklep (karty 68 px), tytuły okien 13 px i nazwa budynku 12 px, małe przyciski 11 px, `empty basket` na tabliczce.
 - Testy: sekcja 558d, sekcja 62 przepisana na obrys, rewerty #374.
 
-## 5-0b. ZMIANY update373 (ZABLOKOWANE PRZYCISKI MÓWIĄ DLACZEGO, KSIĘŻYC W LOCIE, OPTIONS W ZESTAWIE UI)
+## 5-0c. ZMIANY update373 (ZABLOKOWANE PRZYCISKI MÓWIĄ DLACZEGO, KSIĘŻYC W LOCIE, OPTIONS W ZESTAWIE UI)
 
 jj 22.12: „ok załadowane, coś jeszcze możemy ulepszyć?” — przegląd ekranów na zrzutach.
 
@@ -553,7 +562,7 @@ jj 22.12: „ok załadowane, coś jeszcze możemy ulepszyć?” — przegląd ek
 - **Kwota CC** w pasku bazy: `PURSE_R` 34, ostatnie „C” nie stoi na nicie.
 - Testy: sekcja 558c, rewerty #373.
 
-## 5-0c. ZMIANY update372 (ŚWIATŁO W WALCE, JEDNA ZIEMIA, WSTRZĄSY, CZYSTE ETYKIETY PANELU)
+## 5-0d. ZMIANY update372 (ŚWIATŁO W WALCE, JEDNA ZIEMIA, WSTRZĄSY, CZYSTE ETYKIETY PANELU)
 
 jj 22.12: „mamy nowy model opus, możesz coś poprawić w naszej grze… ui, grafika głównie nas interesuje”.
 
@@ -566,7 +575,7 @@ jj 22.12: „mamy nowy model opus, możesz coś poprawić w naszej grze… ui, g
 - **Panel**: `drawSystemIcon` zostawiał `textAlign = center`, więc „O₂” i „SHD” wchodziły pod ikony — `_statIcon` przywraca wyrównanie. AUTO 60 px z lampką obok tekstu, nazwa działa odsunięta od obrazka.
 - Testy: sekcja 558b, rewerty #372.
 
-## 5-0d. ZMIANY update371 (GRAFIKI PORTU v62: POKOJE STACJI, STRAGANY, OKNA)
+## 5-0e. ZMIANY update371 (GRAFIKI PORTU v62: POKOJE STACJI, STRAGANY, OKNA)
 
 jj 18.12: „ok załadowane i grafiki” — paczka `Moon_Wars_v62_WebP.zip` (20 obrazów GPT według `claude/prompty-v62-port-stragany-okna-2026-12-18.md`).
 
@@ -577,7 +586,7 @@ jj 18.12: „ok załadowane i grafiki” — paczka `Moon_Wars_v62_WebP.zip` (20
 - Testy: sekcja 558, test przeglądarkowy „every room of a port has its picture” sprawdza teraz pokoje v62 (400 px). Rewerty #371 (5/5 złapane).
 - Uwaga: test przeglądarkowy puszczony równo z break_check potrafi nie zdążyć załadować grafik (limit 4 s na plik) — puszczać go osobno.
 
-## 5-0e. ZMIANY update370 (LEKCJE WALKI KLIK PO KLIKU)
+## 5-0f. ZMIANY update370 (LEKCJE WALKI KLIK PO KLIKU)
 jj 18.12 16:20 („lekcje walki klik po kliku, w stylu musztry — osłony, uniki i pilot, naprawy i pożary, abordaż”).
 - `js/moduletips.js`: `FIGHT_LESSONS` (shields, evade, boarders, fire, repair; kolejność `FL_ORDER`).
   - Każda lekcja: `when(ship)`, kroki `{ lines, ok(ship), marks(ship) → [{r, col, word}], wait? }`, `done` (tekst końcowy, `FL.DONE_S` 6 s).
@@ -586,7 +595,7 @@ jj 18.12 16:20 („lekcje walki klik po kliku, w stylu musztry — osłony, unik
   - Karta `_drawFight` (`UIKit.rich`), kropki kroków. Klik w kartę pomija lekcję. Limit `FL.MAX_S` 70 s.
 - Testy: sekcja 557 (DODGE krok po kroku, REPAIRS, pominięcie); test ramki: 4 karty. Rewerty #370 7. GAME_VERSION '0.370'.
 
-## 5-0f. ZMIANY update369 (IKONY W TEKSTACH, NAJPIERW STRZELANIE, DRUGIE PODDANIE TYLKO DRUGĄ OPCJĄ, MAŁY PASEK CIĘCIA)
+## 5-0g. ZMIANY update369 (IKONY W TEKSTACH, NAJPIERW STRZELANIE, DRUGIE PODDANIE TYLKO DRUGĄ OPCJĄ, MAŁY PASEK CIĘCIA)
 jj 18.12 14:37 (uwagi do samouczka + przypomnienie promptu z 17.12). Origin: jj zacommitował update368 z opisem „update366” (d152e59) — treść to 368.
 - `js/uikit.js` — `RICH` (słowa-klucze → ikona z arkusza + kolor), `richPieces`, `rich(ctx, text|runs, x, y, {maxW, lh, col, size, icons})`, `richEnd` (pomiar bez rysowania). Słowa m.in. LIFE SUPPORT, O₂, air, AIR TANK, COCKPIT, ENGINES, REACTOR, WEAPONS, GUN, SHIELDS, power, He2, CC, CREW, hand, repairs, BROKER, DRYDOCK, GUNSMITH, PROBE, HULL, CARGO.
 - Użyte w kartach musztry (wysokość karty z pomiaru), notatkach Marcusa, liście i pasku portu, notatce ładowni oraz kartach ModuleTips (`_runs` → `UIKit.rich`).
@@ -603,7 +612,7 @@ jj 18.12 14:37 (uwagi do samouczka + przypomnienie promptu z 17.12). Origin: jj 
 - `townview.js`: `BAY_SHIELD` — osłony hangaru i SUPPLY ze ściętymi górnymi rogami, cienka linia, bez kwadracików.
 - Testy: sekcja 556; rewerty #369 8; przepięte #333, #367. GAME_VERSION '0.369'.
 
-## 5-0g. ZMIANY update368 (OKNA PORTU W ZESTAWIE UI, MIEJSCA NA GRAFIKI v62)
+## 5-0h. ZMIANY update368 (OKNA PORTU W ZESTAWIE UI, MIEJSCA NA GRAFIKI v62)
 jj 18.12 14:05 („uzupełnijmy grafikę portów … grafika na dole sprzedawców i ich okna”).
 - `js/portview.js`: `PortView.KIT` (harness wyłącza).
   - `_kpanel` — panele CLINIC, BAR, DRYDOCK (plan, karta, stocznia, ledger), sprzedawcy i ledger na szkle `UIKit.panel`. Pasek zbiorników w nagłówku zostaje stary.
@@ -616,7 +625,7 @@ jj 18.12 14:05 („uzupełnijmy grafikę portów … grafika na dole sprzedawcó
   - C: 6 teł `room_bg_port_*`.
 - Testy: sekcja 555; rewerty #368 6. GAME_VERSION '0.368'.
 
-## 5-0h. ZMIANY update367 (MARCUS W STOISKACH SZKOLNEGO PORTU)
+## 5-0i. ZMIANY update367 (MARCUS W STOISKACH SZKOLNEGO PORTU)
 jj 18.12 13:30 („2 zrób” — wskazówki w stoiskach portu, klik po kliku).
 - `js/drill.js`:
   - `stockSchoolPort(station)` — szkolny port (rozdział 1, `_drillLane`) ma zawsze SHIELDS jako pierwszy nowy moduł i ulepszenie reaktora;
@@ -626,7 +635,7 @@ jj 18.12 13:30 („2 zrób” — wskazówki w stoiskach portu, klik po kliku).
 - `js/game.js`: broker i rusznikarz dostają `coach`. Lista z update366 tylko na promenadzie (`PortView.view() === 'port'`), w DRYDOCK pasek z planem.
 - Testy: sekcja 554; rewerty #367 9. GAME_VERSION '0.367'.
 
-## 5-0i. ZMIANY update366 (GRAFIKI v61, MUSZTRA MARCUSA, SZKOLNA TRASA ROZDZIAŁU 1, SKANER W ROZDZIALE 2)
+## 5-0j. ZMIANY update366 (GRAFIKI v61, MUSZTRA MARCUSA, SZKOLNA TRASA ROZDZIAŁU 1, SKANER W ROZDZIALE 2)
 jj 17.12 22:23 (Moon_Wars_v61 + opis samouczka rozdziału 1).
 - Grafiki v61 (webp w `art/`, w `sprites` i `webp` manifestu, wersja update366):
   - `crate_hd_<dom|act>_<sealed|cut|open>` — skrzynia przy otwieraniu (`_crateArt`; „cut” w trakcie otwierania) i zdobyte skrzynie w mieście (YARD 144×84 / 176×103). Dźwig zostaje na starych;
@@ -651,7 +660,7 @@ jj 17.12 22:23 (Moon_Wars_v61 + opis samouczka rozdziału 1).
   - lekcja strzelania kończy się zdaniem o klikaniu ikon modułów.
 - Testy: sekcja 553; rewerty #366 17; przepięte #143, #232, #365 (tabliczka, skrzynie); test webp-ów obejmuje crate_hd_/wanted_. GAME_VERSION '0.366'.
 
-## 5-0j. ZMIANY update365 (RÓWNE PIPSY, CICHE PRZYCISKI, „+” KUPUJE W POKOJU, WANTED JAK MAKIETA, DŹWIG NA TORACH, WIĘKSZE SKRZYNIE, ŁADOWNIA W ZESTAWIE UI)
+## 5-0k. ZMIANY update365 (RÓWNE PIPSY, CICHE PRZYCISKI, „+” KUPUJE W POKOJU, WANTED JAK MAKIETA, DŹWIG NA TORACH, WIĘKSZE SKRZYNIE, ŁADOWNIA W ZESTAWIE UI)
 jj 17.12 20:47 (lista poprawek po v59/v60).
 - `js/uikit.js`: `_even(w, n, gap)` — segmenty pasków w całych pikselach, równe, wyśrodkowane (HP kadłuba w HANGAR, zbiorniki O2/He2 w LOADOUT); `button()` — hover bierze zwykłą płytkę arkusza (bez białej ramki), jedna cienka linia w kolorze pokoju zamiast grubej ramki, poświata tylko dla `on`/wciśniętego.
 - `js/basescreen.js`: twarze w podach niżej (`fy = y + 46`); „+” na pierwszym pustym podzie i na pustym biurku/koszyku MESS od razu pyta o zakup (`upgradeAsk`); kot w koszyku 3,2 i wyżej. WANTED v59: plakaty niżej, nad nimi tabliczka „★ BY ORDER OF THE YARD – BRING THEM IN ★”, plakat jak na makiecie (postrzępiony papier, pinezka, duża twarz bez ramki, zaokrąglone plakietki ALIVE/BODY); nowa teczka `_drawFile59` (duże ceny ALIVE i BODY, LAST SEEN z zegarem, HOW TO BRING HIM IN: z celownikiem, dwie karty w ramkach, duży pomarańczowy HUNT HIM z celownikiem). Sloty plakatów też w `tools/v59/slots_v59.json`.
@@ -660,13 +669,13 @@ jj 17.12 20:47 (lista poprawek po v59/v60).
 - Grafiki: prompty v61 w projekcie (`prompty-v61-skrzynie-ladownia-wanted-2026-12-17.md`, załączniki `gpt_v61_refs.zip`): skrzynie HD, tło i ikony ładowni, dodatki WANTED.
 - Testy: sekcja 552; poprawione testy kota (3,2), dźwigu (jeden wysoko, `_drawCrane(ctx, T, hot)`), wymiarów; rewerty #365 17; przepięte #351, #362, #364 (koty). GAME_VERSION '0.365'.
 
-## 5-0k. ZMIANY update364 (6 PLAKATÓW WANTED, WIĘKSZE KOTY, PUSTA KOŁYSKA HANGARU Z TŁA)
+## 5-0l. ZMIANY update364 (6 PLAKATÓW WANTED, WIĘKSZE KOTY, PUSTA KOŁYSKA HANGARU Z TŁA)
 jj 17.12 19:59 („2 go” — drobiazgi po v59/v60).
 - `js/save.js` `WANTED_MAX` 4 → 6 (sześć miejsc na namalowanej tablicy); `js/story.js` a4c1: „six posters at most”.
 - `js/basescreen.js`: kot w koszyku MESS v59 w skali 4,2 (było 3), niżej w koszyku; HANGAR v60 bez kadłuba (`bareCradle`) — `DockArt.draw` pominięty, widać pustą kołyskę z tła, napis „No hull…” na ciemnym pasku. Z kadłubem — dok jak dawniej.
 - Testy: sekcja 551; test „names spread evenly” liczy tylko kontrakty z plakatami (Courier Run `noWanted`); a4c1 → six. Rewerty #364 5; przepięty #148. GAME_VERSION '0.364'.
 
-## 5-0l. ZMIANY update363 (POKOJE v60: REGAŁ SUPPLY, TABLICA I PALETY DISPATCH, PŁYTY HANGARU, BRAMA)
+## 5-0m. ZMIANY update363 (POKOJE v60: REGAŁ SUPPLY, TABLICA I PALETY DISPATCH, PŁYTY HANGARU, BRAMA)
 jj 17.12 19:00 (Moon_Wars_v60.zip: tła SUPPLY/DISPATCH/HANGAR/GATE z miejscami, `slots_v60.json`).
 - `tools/v60/cut_v60.py` + `slots_v60.json` → `art/room_bg_{supply,dispatch,hangar,gate}.webp`. Manifest version 'update363'.
 - `js/basescreen.js`: `V59` ma też supply/dispatch/hangar/gate (harness: false), `SLOTS59` + rack, door, jobs, pallets, cradle, berths, ring, sockets, screen.
@@ -676,7 +685,7 @@ jj 17.12 19:00 (Moon_Wars_v60.zip: tła SUPPLY/DISPATCH/HANGAR/GATE z miejscami,
   - GATE: pierścień z tła — gwiazdy tylko w jego środku (`ring.inner`), postęp jako świecący łuk; 5 gniazd z licznikiem i nazwą części (wypełniają się światłem, zielone przy komplecie); DESTINATIONS na szklanym ekranie; lista części w panelu po prawej (x 884).
 - Testy: sekcja 550 (SUPPLY: bez szklanego panelu, ciemne poziomy policzone); 549 — strefa widoczna tylko dla slotów v59; test update262 „one man goes” liczy naprawiających NARAZ (stary licznik — wszyscy, którzy kiedykolwiek mieli zadanie — losowo czerwienił baseline break_check). Rewerty #363 14; przepięte #154, #338. GAME_VERSION '0.363'.
 
-## 5-0m. ZMIANY update362 (POKOJE v59 Z MIEJSCAMI: BROŃ W KOŁYSKACH, ZAŁOGA W PODACH, DOWÓDCY I KOTY, PLAKATY; IKONY B)
+## 5-0n. ZMIANY update362 (POKOJE v59 Z MIEJSCAMI: BROŃ W KOŁYSKACH, ZAŁOGA W PODACH, DOWÓDCY I KOTY, PLAKATY; IKONY B)
 jj 17.12 17:33 (Moon_Wars_v59.zip: cztery tła z pustymi miejscami, `slots_v59.json`, `ui_icons_b.png`, makieta WANTED). Uwaga: w commicie update361 jj zabrakło `art/manifest.json` i 16 × `art/chronp_*.webp` — są w zipie update362.
 - `tools/v59/cut_v59.py` + `slots_v59.json`: tła → `art/room_bg_{armoury,barracks,mess,wanted}.webp` (te same nazwy, q84), `ui_icons_b.png` z magenty do alfy. Manifest: `ui_icons_b`, version 'update362'.
 - `js/uikit.js`: `ART.iconsB`, `ICONS_B` (32: berth, hangar, ship, pod, commander, cat, wanted, handcuffs, carbonite, bodybag, town, launch, interior, sell, repair, upgrade, level, shelflevel, tankfill, bribe, contract, chronicle, coffee, skull, star, shieldplus, speed, heart, info, settings, back, trash); `icon()` czyta je z drugiego arkusza, bez pliku — najbliższa z pierwszego (`ICONS_B_FALLBACK`). `iconFor`: TOWN→town, LAUNCH→launch, REPAIR, SELL→sell, UPGRADE, INTERIOR, HUNT→wanted, CHRONICLE, WORD WITH/COFFEE→coffee, ADOPT/CAT→cat, HIRE→crew, BERTH→berth, BUNK/POD→pod, COMMANDER/CHAIR/DESK→commander, SHELF LEVEL, BRIBE, CONTRACT.
@@ -689,7 +698,7 @@ jj 17.12 17:33 (Moon_Wars_v59.zip: cztery tła z pustymi miejscami, `slots_v59.j
 - Testy: sekcja 549; przepięte: regex `iconFor('SELL')` → 'sell', wersja grafik ≥ 361. Rewerty #362 20; przepięte #7, #155, #156 ×2, #157. GAME_VERSION '0.362'.
 - Dalej: uwagi jj do pokoi v59; GATE / DISPATCH / SUPPLY tła — jeśli zechce, ten sam schemat.
 
-## 5-0n. ZMIANY update361 (KRONIKA Z OBRAZKAMI v58, STATEK W HANGARZE, KSIĘŻYC BEZ ZACIĘCIA, SKLEP I PRZYCISKI Z IKONAMI)
+## 5-0o. ZMIANY update361 (KRONIKA Z OBRAZKAMI v58, STATEK W HANGARZE, KSIĘŻYC BEZ ZACIĘCIA, SKLEP I PRZYCISKI Z IKONAMI)
 jj 17.12 16:01 (Moon_Wars_v58 + lista: osłona hangaru i SUPPLY ze statkiem; info budynku z postacią; misje i księżyc za gęsto, laguje; teksty HANGAR; ARE YOU SURE brzydkie, ikony na przyciskach i przy info; sklep SUPPLY krzywo; tła ARMOURY/BARRACKS/MESS/WANTED → GPT).
 - `art/chronp_<strona>.webp` ×14 + `chronp_stage_a|b` (GPT v58, zmniejszone 1200×900 → 600×450, razem 1,4 MB; manifest `version` 'update361'). `js/renderer.js`: `chronPic(id)`, `_coverPic`, `CHRON_PIC { cardH 64, pageW 252, pageH 189 }` — kafel: środek obrazka 64 px u góry (rodzaj i data na ciemnym pasku), tytuł pod nim; otwarta strona: obrazek 4:3 po lewej, tekst obok; zakładka otwartego etapu: okładka pod gradientem. Bez pliku — jak dawniej. `drawChronicle` zwraca `pic`.
 - `js/townview.js` karta budynku: w ramce 92×92 twarz gospodarza (`keeper(tab)` → `CrewArt.portraitCanvas`; bez — ikona budynku), obok nazwy budynku IMIĘ · rola. `TIP_CARD { picW 92, picH 92, w 450 }`.
@@ -702,7 +711,7 @@ jj 17.12 16:01 (Moon_Wars_v58 + lista: osłona hangaru i SUPPLY ze statkiem; inf
 - Testy: sekcja 548; przepięte 547 (twarz zamiast budynku), regex sklepu (#159), manifest WebP z `chronp_`. Rewerty #361 24; przepięte #159, #334, #331, #351, #336, #360 (karta). GAME_VERSION '0.361'.
 - Dalej: grafiki v59 → sloty w ARMOURY/BARRACKS/MESS, WANTED wg makiety, ikony B na przyciskach.
 
-## 5-0o. ZMIANY update360 (v57: WYNIK ZDARZENIA W KAFLACH, KARTA BUDYNKU Z OBRAZKIEM, KARTA MARCUSA)
+## 5-0p. ZMIANY update360 (v57: WYNIK ZDARZENIA W KAFLACH, KARTA BUDYNKU Z OBRAZKIEM, KARTA MARCUSA)
 jj 17.12 13:31 („tak rób jak masz co” — reszta makiet v57, która nie czeka na grafiki v58).
 - `js/game.js` (`V57.result`): `_resultTiles(diff)` — kafel na każdą zmianę z `_outcomeDiff`: CC (`money`), He2 w litrach (`he2`), powietrze (`air`), pociski (`missile`), nowy załogant/zwierzę po imieniu (`crew`/`paw`), moduł +1 (`plus`), moduł trafiony (`damage`), −HP (`medkit`), kamień finału (`cargo`); zielony zysk, czerwona strata, najwyżej 8 (`RESULT_TILE`). Zapisywane w `_eventResult.tiles`. `_eventResultRects()` przy włączonym zestawie dokłada `tiles` (pod obrazkiem, 4 w rzędzie) i rośnie o 42 px na rząd — CONTINUE schodzi razem z oknem (klik liczony z tych samych prostokątów). Linie tekstu zostają.
 - `js/townview.js` (`V57.town`): `_drawTipKit` to teraz karta budynku — po lewej ramka 140×92 z obrazkiem budynku z jego warstw `town55_*` (`_drawTipPic`, THE HILL: wzgórze z latarnią), bez grafik: ikona budynku (`TIP_ICON`); po prawej „n · NAZWA” na płytce w kolorze budynku, opis, liczby za ikoną, słowo gospodarza (różowo, kursywą; cudzysłowy już ma z basescreen). Zwraca `{…, pic, card: true}`. Szerokość 490 (`TIP_CARD`).
@@ -711,7 +720,7 @@ jj 17.12 13:31 („tak rób jak masz co” — reszta makiet v57, która nie cze
 - `shots.js` (w /home/claude/work): serwer podaje `game.js` przez `exposeGameInternals` z harnessu, więc plan ma `Game.__test` (T); każdy krok `js` rysuje na płótnie gry i od razu `toDataURL` (pętla nie zdąży nadpisać). Czeka na `Assets.has('bg_town') && Assets.has('ui_icons')`.
 - Dalej: kafle Kroniki z obrazkami stron (v58); uwagi jj do v57 i konsoli.
 
-## 5-0p. ZMIANY update359 (v57: RAPORT KONTRAKTU, ODPRAWA ROZDZIAŁU, KRONIKA)
+## 5-0q. ZMIANY update359 (v57: RAPORT KONTRAKTU, ODPRAWA ROZDZIAŁU, KRONIKA)
 jj 16.12 21:56 (v57: `v57_raport`, `v57_odprawa`, `v57_radio_kronika`).
 - `js/renderer.js` `_drawRunSummaryKit` (`V57.report`): CONTRACT COMPLETE / SHIP DESTROYED na długiej płycie (od y 50 — wolne od powiadomień u góry), misja i CC na cienkiej pod nią; cztery karty jako panele zestawu z ikoną (weapon/power/cargo/crew) i liniami pod wierszami; w CREW twarze tych, co wrócili (`_hudShip`, do 4; `Renderer.reportFaces()`), FALLEN pod nimi; SCORE i GRADE w osobnej ramce; pasek najważniejszych składników; motto; CONTINUE [ENTER] (Enter działa jak dawniej).
 - `js/game.js` `_drawStoryCardKit` (`V57.chapter`): po tytule obraz rozdziału zostaje na całym ekranie (`StoryView.chapterArt` + `cover`), karta to stalowy pas na dole: twarz zleceniodawcy w ramce (radioIn jak było), „from Marcus · rola” | ACT · CHAPTER na złoto, tytuł, opis; po prawej NEW IN THIS CHAPTER z ikonami; GOAL w osobnym wierszu (miejsce na zielono); co płaci akt; „click to begin” pod pasem. Zwraca `{ ..., goal, kit: true }`.
@@ -719,14 +728,14 @@ jj 16.12 21:56 (v57: `v57_raport`, `v57_odprawa`, `v57_radio_kronika`).
 - Testy: sekcja 546. Rewerty #359 9. GAME_VERSION '0.359'.
 - Dalej: kafle Kroniki wg makiety (potrzebne obrazki stron — v58), karta budynku z obrazkiem i statystykami z arkusza v57 (dymek ma dziś tylko tekst), wynik zdarzenia jako kafle ikon (+75 CC / −1 FUEL) zamiast linii.
 
-## 5-0q. ZMIANY update358 (v57: SKRZYNKA NA COKOLE, DYMKI W MIEŚCIE, HAROLD W RADIU)
+## 5-0r. ZMIANY update358 (v57: SKRZYNKA NA COKOLE, DYMKI W MIEŚCIE, HAROLD W RADIU)
 jj 16.12 21:56 (Moon_Wars_v57.zip: `v57_skrzynka`, `v57_miasto_dymki`, `v57_radio_kronika`).
 - `js/basescreen.js` `_drawCrateViewKit` (`V57.crate`): okno skrzynki 38 px niżej niż dawne (`CRATE_KIT.dy` — wolne od powiadomienia pod pasem miasta); nazwa (CHAPTER/ACT CRATE) na płytce z trzema ukośnikami po bokach; znak domu i pieczęć; skrzynia na cokole (elipsa ze stalowym rantem, świecący pierścień, lampki dookoła), po otwarciu obracające się promienie; nagrody jako duże karty w wachlarzu (szerokość dopasowana do liczby — 6 kart z aktu mieści się w oknie), ikona, kwota w kolorze, gdzie trafiło; działo po nazwie (`WEAPON_DEFS[].label`), nie po kluczu. OPEN/LATER/TAKE/NEXT CRATE — przyciski zestawu ze strefami (`_kitBtn`). `BaseScreen.crateCards()`.
 - `js/townview.js` (`V57.town`): słowo Mei (`_drawSayKit`) — stalowy dymek z ogonkiem w dół, jej twarz w ramce (`keeper('MESS')`), imię i miejsce, słowa w cudzysłowie; dymek budynku (`_drawTipKit`) — ten sam dymek nad etykietą: czym jest (biało), liczby w kolorze budynku, słowo gospodarza (różowo). `TownView.tipKit()`. `UIKit.bubble` ma też `tail: 'none'`.
 - `js/game.js` `_drawHaroldRadioKit` (`V57.radio`): przy lądowaniu stalowy pas u góry — twarz Harolda (`keeper('GATE')`) w ramce, HAROLD na złotej płytce, kanał, pionowa kreska, jego słowa (do 3 linii).
 - Testy: sekcja 545. Rewerty #358 13. GAME_VERSION '0.358'.
 
-## 5-0r. ZMIANY update357 (ZESTAW OKIEN v57: ROZMOWA, ZDARZENIE, WYNIK, PYTANIA, RENAME)
+## 5-0s. ZMIANY update357 (ZESTAW OKIEN v57: ROZMOWA, ZDARZENIE, WYNIK, PYTANIA, RENAME)
 jj 16.12 21:56 (Moon_Wars_v57.zip — makiety GPT: `v57_dialog_kit`, `v57_rozmowa`, `v57_zdarzenie`, `v57_skrzynka`, `v57_miasto_dymki`, `v57_raport`, `v57_odprawa`, `v57_pytania`, `v57_radio_kronika`): „masz img od gpt, ja uciekam, zrób ile dasz radę na jutro”.
 - `js/uikit.js`: zestaw okien v57 — `V57` (flagi per okno: event, result, confirm, crate, town, radio, report, chapter, chronicle; każda `false` = okno jak dawniej), `TONE`, `modal` (panel + tytuł na płytce na środku górnej krawędzi + opcjonalny krzyżyk), `keyBox`, `choiceRow` (stalowy wiersz, klawisz w ramce, pod kursorem złota poświata albo kolor karmy, `disabled`), `portraitFrame` (karta z v41 wokół twarzy, świeci, gdy mówi), `namePlate`, `pips`, `bubble` (dymek z ogonkiem w dół / w lewo), `field` (pole nazwy z kursorem).
 - `js/eventview.js`: przy `V57.event` to samo rozmieszczenie i te same prostokąty (kliknięcia bez zmian), inna farba (`_drawKit`, `_portraitKit`): panel z zestawu; kanał — pasek akcentu, OPEN/HOSTILE CHANNEL, tytuł, czerwone LIVE z lampką; dziennik — „SHIP'S LOG” na złotej płytce; twarze w kartach, imię na płytce, rola w kolorze strony, 7 pipów (nasi — HP, oni — głos); tekst w zagłębionym polu z falą głosu u stopy, gdy ktoś mówi; wybory jako `choiceRow`; „1–2 OR CLICK · CHOOSE”.
@@ -734,7 +743,7 @@ jj 16.12 21:56 (Moon_Wars_v57.zip — makiety GPT: `v57_dialog_kit`, `v57_rozmow
 - `js/basescreen.js` (`V57.confirm`): ARE YOU SURE? i RENAME w `UIKit.modal`; kwota „N CC” na zielono (`_moneyLine`), szczegół pod spodem; przyciski zestawu w starych prostokątach (`_kitBtn` = przycisk + strefa).
 - `tests/harness.js`: wszystkie `UIKit.V57` na `false` dla starych zestawów; `_drawMenuConfirm` w eksporcie testowym. Sekcja 544. Rewerty #357 17. GAME_VERSION '0.357'.
 
-## 5-0s. ZMIANY update356 (KONSOLA BITWY WG GPT, ETAP 3: GÓRNY PASEK, KARTA CELU, LOG W RAMIE STOCZNI)
+## 5-0t. ZMIANY update356 (KONSOLA BITWY WG GPT, ETAP 3: GÓRNY PASEK, KARTA CELU, LOG W RAMIE STOCZNI)
 jj 16.12 21:20 („załadowane”) — etap 3 z listy: górny pasek, karta celu ACT/CHAPTER, LOG w ramce. Dalej bez obrazu GPT — w tym samym stylu co etapy 1–2 (rama stoczni naszego statku, wgłębienia).
 - `js/renderer.js`: `HUD_LOOK` (`on`, `cuts` — granice grup paska), `topPlateRect()`. Pasek zapasów u góry w ramie stoczni bez zakładki (474×38 od resX−4, y 4), każda grupa (CC | He2 | rakiety/torpedy | He3 | dawki i racje | SEC) we własnym wgłębieniu; ikony i liczby na starych miejscach; DAY pod paskiem bez zmian.
 - `js/storyview.js` `drawObjectives(..., { yard })`: karta celu w ramie stoczni z zakładką OBJECTIVES, złoty pas z „ACT I · CHAPTER n” i tytułem, każdy cel we wgłębieniu z kwadratem (zrobiony — zielony z ptaszkiem); bez `yard` jak dawniej (wersja kompaktowa nad mapą bez zmian). `js/game.js` `_drawObjectives` podaje stocznię statku.
@@ -743,7 +752,7 @@ jj 16.12 21:20 („załadowane”) — etap 3 z listy: górny pasek, karta celu 
 - `tests/harness.js`: `HUD_LOOK.on = false` dla starych zestawów; `_drawMapToggle`, `_drawObjectives` w eksporcie testowym. Sekcja 543; przepięty regex „up on the right, under the top bar”. Rewerty #356 11, „version not bumped” na '0.356'. GAME_VERSION '0.356'.
 - Dalej: uwagi jj do etapów 1–3 (z obrazem GPT); makiety v57 → przebudowa okien dodatkowych z UIKit.
 
-## 5-0t. ZMIANY update355 (KONSOLA BITWY WG GPT, ETAP 2: BROŃ NA PŁYCIE; PACZKA MAKIET v57)
+## 5-0u. ZMIANY update355 (KONSOLA BITWY WG GPT, ETAP 2: BROŃ NA PŁYCIE; PACZKA MAKIET v57)
 jj 16.12 20:05: „jak możesz, zrób 1 i 2 od razu” — 1 = etap 2 konsoli bitwy (dolna konsola), 2 = paczka makiet v57 (okna dodatkowe). Obrazu GPT z 15:33 dalej nie było. Dolna konsola już miała wszystko z opisu (moduły z pionowymi paskami, kadłub w pipach, EVD/O2/SHD, zegary AIR/He2/CORE, GRAV, SPD, lampki, ORDERS 2×3 + RETREAT) — luźny był tylko panel broni, więc to on dostał płytę.
 - `js/renderer.js`: `CONSOLE_LOOK` (`on`, `lift` 8, `pad` 8, `top` 10), `weaponPlateRect()`. Karty broni stoją na płycie w ramie stoczni (`ShipConsole.drawFrame`, zakładka „WEAPONS n”, rura u stopy z kołnierzem pod każdą kartą pierwszego rzędu); płyta obejmuje oba rzędy, gdy broń idzie w dwa (półka do LOGU — jak w update197); stopa równo ze stopą konsoli, rura konsoli przechodzi przez przerwę do płyty (`_weaponPlate.bridge`). Karta = wgłębienie jak wiersz załogi (pasek koloru, ikona, nazwa, sekundy bez zmian); AUTO = przełącznik z lampką (zielona przy AUTO ON); karty 8 px wyżej (nad rurą). Strefy kliknięć (karta = strzał, AUTO) bez zmian.
 - `tests/harness.js`: `CONSOLE_LOOK.on = false` dla starych zestawów; sekcja 542 włącza u siebie.
@@ -751,7 +760,7 @@ jj 16.12 20:05: „jak możesz, zrób 1 i 2 od razu” — 1 = etap 2 konsoli bi
 - Testy: sekcja 542; przepięty #197. Rewerty #355 9, „version not bumped” #348–#354 na '0.355'. GAME_VERSION '0.355'.
 - Dalej: etap 3 (górny pasek, karta celu ACT/CHAPTER, LOG w ramce); po makietach v57 — przebudowa okien z UIKit, braki jako v58.
 
-## 5-0u. ZMIANY update354 (KONSOLA BITWY WG GPT, ETAP 1: LISTA ZAŁOGI NA PŁYCIE, KARTA CZŁONKA ZAŁOGI)
+## 5-0v. ZMIANY update354 (KONSOLA BITWY WG GPT, ETAP 1: LISTA ZAŁOGI NA PŁYCIE, KARTA CZŁONKA ZAŁOGI)
 jj 16.12 15:33 (obraz GPT ekranu bitwy) — etap 1 z trzech: „lista załogi z portretami i paskami HP w pipach, karta członka załogi (AIR/FOOD, umiejętności po 3 kwadraty)”. Obrazu nie było w tym czacie — zrobione wg opisu z notatki i w ramie konsoli (ta sama rama stoczni co dolna konsola).
 - `js/renderer.js`: `CREW_LOOK` (jedna tabela: x 10, w 128, pad 8, twarz 32, tekst od 41, ikony stanu 12/13 od y 26, HP co 10, karta x 146 w 184); `crewListRect()`; `crewPanelX()` = 146 przy nowym wyglądzie. Lista stoi na płycie w ramie stoczni (`ShipConsole.drawFrame`, zakładka „CREW żywi-na-pokładzie/wszyscy”); `_crewRowKit`: wiersz = wgłębienie, twarz 32 px w ramce (martwy — przyciemniona), znak domu + imię, insygnia w rogu, HP w pipach (jeden na 10 HP) z sercem/ogniwem robota na końcu albo słowo DEAD/DECAYING/INJURED; ikony stanu i broń obok twarzy (`MS`/`MP`/`mx0` — w starym wyglądzie te same liczby co dawniej). Linia ▲▼ WHEEL na płycie; panel rozkazów (gdy nie w MFD) pod stopą płyty. Z kapitanem płyta 7 px niżej (zakładka nie wchodzi na jego pasek).
 - `js/ui.js`: `_drawCrewCardKit` — karta obok płyty, równo z jej górą, w ramie stoczni („CREW FILE”): twarz 44 px, znak domu, imię, dom, insygnia + specjalizacje, stopień; HP (serce) w pipach; AIR (ikona butli z zestawu v41, sekundy, pasek) i FOOD (ikona racji, pipy); robot — ENERGY (ikona mocy), bez AIR/FOOD; SKILLS: ikona, nazwa, 3 kwadraty (zapalone w kolorze umiejętności), postęp do następnego jako kreska pod kwadratami; broń na dole. Teczka (RichText) dalej pod kartą. `_drawSkillPanelLeft(ctx, crew, ship)` — przy `CREW_LOOK.on` oddaje kartę nowej; `UI.crewCardKitRect()`.
@@ -759,7 +768,7 @@ jj 16.12 15:33 (obraz GPT ekranu bitwy) — etap 1 z trzech: „lista załogi z 
 - Testy: sekcja 541; przepięte regexy źródła (broń za ikonami: `MS`; teczka pod kartą: `state.playerShip`). Rewerty #354 17, przepięte #74, #76, #80 ×2, #82, #96, #138 i „version not bumped” #348–#353. GAME_VERSION '0.354'.
 - Dalej: etap 2 — dolna konsola (moduły z pionowymi paskami, kadłub w pipach, EVD/O2/SHD, zegary AIR/He2/CORE, GRAV, SPD, rząd ikon statusu, ORDERS 2×3 + RETREAT, panel broni); etap 3 — górny pasek, karta celu ACT/CHAPTER, LOG w ramce. Najlepiej z obrazem GPT przed oczami.
 
-## 5-0v. ZMIANY update353 (NAGROBKI GPT, KONTENERY JAK MODUŁ, STOCZNIA PO KOLEI, WIĘZIENIE PRZY BRAMIE)
+## 5-0w. ZMIANY update353 (NAGROBKI GPT, KONTENERY JAK MODUŁ, STOCZNIA PO KOLEI, WIĘZIENIE PRZY BRAMIE)
 jj 16.12 17:21: „dodaję nagrobki”; „kontenery … trochę większe, szczególnie jak je lootujemy — powinny być wielkości modułu; teraz wyglądają jak skrzynki, a mają być jak kontenery”; „statki po kolei od lewej do prawej, od najgorszych do najlepszych, tak samo akt 1, 2, 3 — teraz w Pegasus pierwszy od lewej jest ACT 2”; „przenieś budynek więzienia koło bramy na górną półkę z dolnej”.
 - `tools/v56/cut_graves.py` (NOWY): 10 nagrobków z magenty (jedna skala 0.24) → `art/grave_{cross,slab,obelisk,monument,enemy,cat_paw,cat_fish,cat_shape,cat_statue,robot}.png`. `js/basescreen.js` `GRAVE_ART` + `_drawGraveArt`: na wzgórzu obrazki zamiast rysowanych (stopnie załogi: krzyż/płyta/obelisk/pomnik; koty: łapa/łapa z rybą/sylwetka/posąg; wróg — pal z tablicą; robot — słupek z obiektywem), na pół rozmiaru pliku, cień pod stopą, pod spodem kreska w kolorze domu (nie u wroga); rysowane zostają jako zapas. `js/save.js`: grób pamięta `robot`.
 - `js/eva.js`: kontener w kosmosie 96×55 (był 56×32) — mniej więcej moduł; `SALVAGE_SPREAD.minGap` 110. W mieście kontenery 78×44 (dźwig i plac), nogi dźwigu o 2 panele dłuższe (`LEG_TIMES` 6, gantry 383×198, góra y 804).
@@ -767,7 +776,7 @@ jj 16.12 17:21: „dodaję nagrobki”; „kontenery … trochę większe, szcze
 - `js/townview.js`: WANTED (biuro szeryfa z celami) na górnej półce, przy prawej stopie bramy (1452, 356), rysowany zaraz po bramie.
 - Testy: sekcja 540; kontener 96×55 (sekcja z update330). Rewerty #353 8, przepięte #154, #329. GAME_VERSION '0.353'.
 
-## 5-0w. ZMIANY update352 (SKRZYNKI Z NAGRODAMI ZA ROZDZIAŁY I AKTY)
+## 5-0x. ZMIANY update352 (SKRZYNKI Z NAGRODAMI ZA ROZDZIAŁY I AKTY)
 jj 16.12 15:33: „kontenery, co mamy już w grze do lootowania, będą też jako skrzynki do otwierania z nagrodami, coś w stylu World of Warships; skrzynki dostajemy za akty pojedyncze, jak i za dokończenie aktów”.
 - `js/base.js`: `CRATE_TIERS` (rozdział: 40–90 CC, 2 rodzaje zapasów, 15% na działo; akt: 200–320 CC, 4 rodzaje, zawsze działo), `CRATE_STOCK` (He2 100 L, powietrze 200 L, 3 rakiety, 4 racje, sonda), `awardCrate(tier, from)` — raz na rozdział/akt (`crateFrom`), w barwach domu, którego to był teren; `openCrate(id)` — CC do sakiewki, zapasy na półkę SUPPLY (pełna półka: „no room on the shelf”), działo na stojak ARMOURY; skrzynka znika z placu.
 - `js/game.js`: rozdział zamknięty kontraktem → skrzynka; ostatni rozdział aktu → druga, duża (komunikat w logu).
@@ -775,7 +784,7 @@ jj 16.12 15:33: „kontenery, co mamy już w grze do lootowania, będą też jak
 - `js/basescreen.js`: okno skrzynki nad miastem (modal jak Kronika): duża zapieczętowana skrzynka domu → OPEN (trzęsie się, światło w szczelinach, wieko puszcza — `crate_<dom>_open`) → nagrody karta po karcie (ikony UIKit, działo — obrazek GPT) → TAKE / NEXT CRATE (n) / LATER [ESC]. Akcje `yardCrate*` (nie `crate` — ta jest stojaka ARMOURY).
 - Testy: sekcja 539. Rewerty #352 10/10 (z #351 19/19). GAME_VERSION '0.352'.
 
-## 5-0x. ZMIANY update351 (BAR v43, DŹWIG, JEDNO WZGÓRZE, SAMODESTRUKCJA, BROŃ GPT, MISJE NA KSIĘŻYCU)
+## 5-0y. ZMIANY update351 (BAR v43, DŹWIG, JEDNO WZGÓRZE, SAMODESTRUKCJA, BROŃ GPT, MISJE NA KSIĘŻYCU)
 jj 16.12 15:33 (bar od GPT, dźwig magnetyczny, przykład ekranu bitwy) — lista: zapętlony dźwięk przy LOADOUT; NEXT CONTRACT zasłania dół miasta; wzgórze w mieście ma być kawałkiem tego samego co cmentarz, cmentarz na tle miasta, brak latarni na cmentarzu; samodestrukcja wroga z naszej konsoli; grafika broni wszędzie z GPT; misje aktów i kontrakty na mapie Księżyca.
 - `js/audio.js`: `hoverCue` bez ping-ponga — dwa miejsca gorące pod jednym kursorem (przycisk nad dachem) wołały A, B, A, B co klatkę i każde ćwierkało; powrót do poprzedniego id w 400 ms jest cichy.
 - `js/basescreen.js`: pasek NEXT CONTRACT pod miastem usunięty; LOADOUT ▶ (i CONTINUE w locie) w pasie tytułowym (`TOWN_HEAD`, `_drawTownLaunch`); nad pasem tytułowym żaden budynek nie jest gorący; powiadomienia w mieście na niebie pod pasem (`notifBox`). HANGAR: HULL i zbiorniki, LOADOUT: zbiorniki — w oprawce `UIKit.bar` (gdy zestaw UI włączony). `moonContract`: klik w znacznik kontraktu na Księżycu wybiera go (zamknięty — mówi dlaczego).
@@ -787,12 +796,12 @@ jj 16.12 15:33 (bar od GPT, dźwig magnetyczny, przykład ekranu bitwy) — list
 - `js/moon.js` + `js/moonview.js`: na Księżycu widać wszystkie terytoria bieżącego aktu (`actNow`, `chapterMarks`) z numerem rozdziału na znaczniku, przerywana linia w kolejności rozdziałów (przelecone — ciągła); kontrakty bazy (`CONTRACT_SITES`: Serenitatis, Crisium, Nectaris, Smythii, Fecunditatis) jako romby — otwarte świecą, zamknięte z kłódką; karta wybranego kontraktu pod globusem.
 - Testy: sekcja 538; przepięte: paski/notifBox miasta, widoczność terytoriów (528), przeszukany wrak czeka na ładunki, ui_bar istnieje. Rewerty #351 19, przepięte #113/#149/#289/#297/#328/#336/#launch/#continue. GAME_VERSION '0.351'.
 
-## 5-0y. ZMIANY update350 (KONSOLA: BEZ LAMPKI-WŁĄCZNIKA, PIPY REAKTORA JAK MODUŁÓW)
+## 5-0z. ZMIANY update350 (KONSOLA: BEZ LAMPKI-WŁĄCZNIKA, PIPY REAKTORA JAK MODUŁÓW)
 jj 16.12 14:22: „dodałeś pipa nad ikonką modułów — działa jako włącznik i wyłącznik w konsoli, nie powinno tego być”; „pipy energii w reaktorze powinny być tej samej wielkości wszędzie… dostosuj jedne albo drugie”.
 - `js/renderer.js`: `SWITCH_LAMP = { on: false }` — lampka-włącznik pod ikoną modułu (z update318b) zniknęła; kolumny modułów 9 px wyżej; ikona nadal włącza/wyłącza moduł (strefa = sama ikona). `_drawReactorHBar(..., size)`: pipy rdzenia w konsoli (nasza i wroga) mają rozmiar pipa modułu — nasze 18×5, wroga 14×4 — w tylu wyrównanych rzędach, ile trzeba (9 = 5 + 4, nie 8 + 1); pasek ciepła pod nimi. Stare układy 'A'/'B' bez zmian.
 - Testy: sekcja 537; przepięte: przełącznik z update318b, fioletowe pipy mgławicy u wroga (14 px). Rewerty #350 4/4. GAME_VERSION '0.350'.
 
-## 5-0z. ZMIANY update349 (MIASTO v55 I NOWE WZGÓRZE GROBÓW)
+## 5-0za. ZMIANY update349 (MIASTO v55 I NOWE WZGÓRZE GROBÓW)
 jj 16.12 14:22 (Moon_Wars_v55.zip: „daję nowe grafiki pod główne okno bazy… dałem lepszą skalę cmentarza i nowy lepszy hangar” + obrazek wzgórza z tarasami).
 - `tools/v55/cut_v55.py` (NOWY): `bg_town.webp` = niebo z v44 (gwiazdy, płonąca Ziemia, dalekie grzbiety) + teren v55 (GPT zostawił niebo przezroczyste); każda warstwa layout.json jako `town55_<nazwa>.png` w rozmiarze z layoutu (łączniki raz, w największym rozmiarze), duże PNG do 256 kolorów (limit 400 kB); `bg_hill.webp` = niebo i równina v44 (prawa połowa gruntu lustrem lewej — tam stały tarasy v44) + wzgórze jj (HILL_AT 110, 230, 1700×850). Sprite'y v44 (`town_*.png`) usunięte. Manifest: version update349.
 - `js/townview.js`: `V44` → `V55`: warstwy w kolejności layout.json (brama, winda, łączniki, koszary, dispatch, zbrojownia, mesa, wzgórze + latarnia, hangar, supply, wanted); budynki klikane na swoich obrazkach (THE HILL = wzgórze + latarnia, etykieta nad latarnią); winda i łączniki tylko dekoracja; podświetlenie budynku pod kursorem (wszystkie jego warstwy). Nox przy drzwiach mesy. Wzgórze grobów: `HILL55` — 8 rzędów (0 = grunt u stóp, 7 = szczyt): krawędź, końce i odcinek schodów osobno w każdym rzędzie (schody zygzakiem); `stairSpan(row)` po rzędzie.
