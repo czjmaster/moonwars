@@ -34,7 +34,7 @@ const CaptainTree = (() => {
   const SMALL = [{ from: 0, to: 3 }, { from: 3, to: 6 }, null, { from: 6, to: 8 }, { from: 8, to: 10 }, null, { from: 10, to: 12 }];
   const PARENT = [-1, 0, 1, 2, 2, 3, 4];          // s1←root, s2←s1, BIG1←s2, s3←BIG1, s4←BIG1, BIG2←s3, s5←s4
   const R_SMALL = 16, R_BIG = 30;
-  const G = { ROOT, SHAPE, CLOSE: { x: 1222, y: 76, w: 40, h: 24 } };
+  const G = { ROOT, SHAPE, CLOSE: { x: 1222, y: 76, w: 40, h: 24 }, TIP: { x: 1032, w: 228, bottom: 694 } };      // TIP (update377): the empty corner under ENDURANCE — narrow and tall, no node under it
 
   /** Every node and its place. */
   function layout() {
@@ -221,24 +221,26 @@ const CaptainTree = (() => {
         foot = st === 'crew' ? 'his from the crew — he mastered the trade before the chair'
              : st === 'on' ? 'his' : st === 'open' ? `click: take it — ${price}`
              : st === 'unpaid' ? (C.costRefusal(cap, hover.key, purse) ?? price)
-             : `Needs: ${C.TREE_SPEC_AT[hover.si]} points in ${hover.path.label}${hover.si ? ' · ' + C.ORDERS[hover.path.specs[0]].label : ''}${cost ? ' · ' + cost.label : ''} — ${C.specRefusal(cap, hover.key) ?? ''}`;
+             : `Needs: ${C.TREE_SPEC_AT[hover.si]} points in ${hover.path.label}${hover.si ? ' · ' + C.ORDERS[hover.path.specs[0]].label : ''}${cost ? ' · ' + cost.label : ''} — ${kit ? (C.specRefusal(cap, hover.key) ?? '').replace(`${o.label} — `, '') : C.specRefusal(cap, hover.key) ?? ''}`;
       }
-      ctx.font = `12px ${MONO}`;
+      const fs = kit ? 11 : 12, lead = kit ? 14 : 16, room = kit ? G.TIP.w - 24 : 366;
+      ctx.font = `${fs}px ${MONO}`;
       const lines = [];
-      const wrapTo = (txt, col) => { let cur = ''; String(txt).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > 366 && cur) { lines.push([cur, col]); cur = wd; } else cur = tr; }); if (cur) lines.push([cur, col]); };
+      const wrapTo = (txt, col) => { let cur = ''; String(txt).split(' ').forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > room && cur) { lines.push([cur, col]); cur = wd; } else cur = tr; }); if (cur) lines.push([cur, col]); };
+      if (kit) { const [h1, h2] = head.split(' — '); head = h1; if (h2) lines.push([h2, hover.path.col]); }      // its name, and under it what it is
       wrapTo(body, TEXT); wrapTo(foot, st === 'next' || st === 'open' ? GOLD : st === 'unpaid' ? '#ff9a4d' : dim);
-      const bh = 30 + lines.length * 16 + (kit ? 4 : 0);
-      let bx = 850, byy = H - (kit ? 26 : 16) - bh;
-      if (hover.x > bx - 40 && hover.y > byy - 40) bx = 40;
-      if (kit) UIKit.panel(ctx, bx, byy, 390, bh, { accent: hover.path.col, glass: 0.96 });
+      const bh = (kit ? 34 : 30) + lines.length * lead, bw = kit ? G.TIP.w : 390;
+      let bx = kit ? G.TIP.x : 850, byy = (kit ? G.TIP.bottom : H - 16) - bh;
+      if (!kit && hover.x > bx - 40 && hover.y > byy - 40) bx = 40;
+      if (kit) UIKit.panel(ctx, bx, byy, bw, bh, { accent: hover.path.col, glass: 0.96 });
       else {
         ctx.fillStyle = 'rgba(11,15,24,0.93)'; ctx.fillRect(bx, byy, 390, bh);
         ctx.strokeStyle = hover.path.col; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, byy + 0.5, 389, bh - 1);
       }
-      ctx.font = `12px ${MONO}`;
+      ctx.font = `${fs}px ${MONO}`;
       ctx.textAlign = 'left';
       ctx.fillStyle = hover.path.col; ctx.fillText(head, bx + 12, byy + 20);
-      lines.forEach(([l, col], i) => { ctx.fillStyle = col; ctx.fillText(l, bx + 12, byy + 38 + i * 16); });
+      lines.forEach(([l, col], i) => { ctx.fillStyle = col; ctx.fillText(l, bx + 12, byy + (kit ? 35 : 38) + i * lead); });
     }
     ctx.textAlign = 'center'; ctx.fillStyle = kit ? '#b4c2d6' : '#5f6b80'; ctx.font = `10px ${MONO}`;
     if (kit) { ctx.textAlign = 'right'; ctx.fillText('T / ESC — close', cl.x - 10, cl.y + 16); }

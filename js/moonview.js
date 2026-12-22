@@ -501,13 +501,20 @@ const MoonView = (() => {
   // ── drawing ──────────────────────────────────────────────
   const FONT_T = (px) => `${px}px Orbitron, monospace`;
   const FONT_M = (px) => `${px}px Share Tech Mono, monospace`;
-  function _text(ctx, s, x, y, col, font, align = 'left') { ctx.fillStyle = col; ctx.font = font; ctx.textAlign = align; ctx.fillText(s, x, y); }
+  /* THE KIT ON THE MOON'S SCREEN (update377, `UIKit.V57.moon`): her card, the card under the globe, the banner and the
+     button in the base's steel, the two dimmest inks a step brighter. Off: the flat boxes. */
+  const _kit = () => typeof UIKit !== 'undefined' && !!UIKit.V57?.moon;
+  const LIT = { '#5f7893': '#9fb4cc', '#7a90a8': '#a8b8cc' };
+  const EDGE = { '#1e2d4a': '#4db8ff', '#6a5630': '#ffd27a', '#3a3040': '#ff8a95', '#1e4a5a': '#5fe8ff' };      // the flat boxes' dark lines → the panel's accent
+  function _text(ctx, s, x, y, col, font, align = 'left') { ctx.fillStyle = (_kit() && LIT[col]) || col; ctx.font = font; ctx.textAlign = align; ctx.fillText(s, x, y); }
   function _box(ctx, x, y, w, h, fill = 'rgba(6,10,20,0.82)', line = '#1e2d4a') {
+    if (_kit()) { UIKit.panel(ctx, x, y, w, h, { accent: EDGE[line] ?? line, glass: 0.9 }); return; }
     ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill();
     ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.stroke();
   }
   function _button(ctx, zones, r, label, sub, act, arg, col = '#4db8ff') {
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    if (_kit()) { UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, main: true, sub, state: hot ? 'hover' : 'normal' }); zones.push({ x: r.x, y: r.y, w: r.w, h: r.h, act, arg }); return; }
     _box(ctx, r.x, r.y, r.w, r.h, hot ? 'rgba(26,140,255,0.14)' : 'rgba(13,17,32,0.9)', col);
     _text(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + (sub ? -2 : 4), col, FONT_M(12), 'center');
     if (sub) _text(ctx, sub, r.x + r.w / 2, r.y + r.h / 2 + 12, '#7a90a8', FONT_M(9), 'center');
@@ -774,7 +781,8 @@ const MoonView = (() => {
 
   function _drawInfo(ctx) {
     const M = Moon.get(_key), X = 24, Y = 20, W = 300;
-    _box(ctx, X, Y, W, 688);
+    _box(ctx, X, _kit() ? 16 : Y, W, _kit() ? 690 : 688);                   // level with the contracts' panel (update377)
+    const track = _kit() ? '#263248' : '#0a1018';
     _text(ctx, M.name, X + 16, Y + 34, '#e8f0ff', FONT_T(24));
     _text(ctx, M.sub, X + 16, Y + 52, '#7a90a8', FONT_M(9));
     let y = Y + 72;
@@ -782,7 +790,9 @@ const MoonView = (() => {
     M.info.forEach(([k, v], i) => {
       ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)'; ctx.fillRect(X + 10, y, W - 20, 22);
       _text(ctx, k, X + 18, y + 15, '#5f7893', FONT_M(8));
-      _text(ctx, v, X + W - 18, y + 15, '#c8d8f0', FONT_M(10), 'right');
+      let vs = 10;                                                          // a long one a size down: it ran over its own name (update377)
+      if (_kit()) { ctx.font = FONT_M(8); const room = W - 36 - 8 - (ctx.measureText?.(k)?.width ?? 0); while (vs > 8 && (ctx.font = FONT_M(vs), ctx.measureText?.(v)?.width ?? 0) > room) vs--; }
+      _text(ctx, v, X + W - 18, y + 15, '#c8d8f0', FONT_M(vs), 'right');
       y += 22;
     });
     y += 18;
@@ -819,7 +829,7 @@ const MoonView = (() => {
     const pr = Moon.progress(_key);
     _text(ctx, 'THE WAR FOR THE MOON', X + 16, y, '#e8f0ff', FONT_T(9));
     _text(ctx, `${pr.taken} / ${pr.total} TAKEN`, X + W - 18, y, '#ffd27a', FONT_M(10), 'right'); y += 8;
-    ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 16, y, W - 32, 5);
+    ctx.fillStyle = track; ctx.fillRect(X + 16, y, W - 32, 5);
     ctx.fillStyle = '#ffd27a'; ctx.fillRect(X + 16, y, (W - 32) * (pr.total ? pr.taken / pr.total : 0), 5); y += 12;
     _text(ctx, `He3 ${pr.he3 ? `+${pr.he3}` : '—'} every contract home, off your harvest fields`, X + 16, y + 8, '#cfe4ff', FONT_M(9)); y += 18;
     pr.sectors.forEach(sc => {
@@ -827,7 +837,7 @@ const MoonView = (() => {
       _text(ctx, sc.name, X + 16, y + 10, '#c8d8f0', FONT_T(8));
       _text(ctx, `ACT ${['', 'I', 'II', 'III', 'IV'][sc.act] ?? sc.act} · ${Moon.houseLabel(sc.house).toUpperCase()}`, X + 16, y + 21, col, FONT_M(8));
       _text(ctx, `${sc.taken}/${sc.of}`, X + W - 18, y + 12, sc.taken === sc.of ? '#1aff8c' : '#9fb4d0', FONT_M(9), 'right');
-      ctx.fillStyle = '#0a1018'; ctx.fillRect(X + 170, y + 16, W - 210, 4);
+      ctx.fillStyle = track; ctx.fillRect(X + 170, y + 16, W - 210, 4);
       ctx.fillStyle = '#1aff8c'; ctx.fillRect(X + 170, y + 16, (W - 210) * (sc.taken / sc.of), 4);
       y += 27;
     });

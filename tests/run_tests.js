@@ -57366,6 +57366,65 @@ section('558f. update376: the captain\'s road in the kit, the destination readab
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.376), 'version 0.376');
 })();
 
+section('558g. update377: the box of a node clear of the tree, the moon in the kit, a locked moon says so');
+(function testUpdate377() {
+  const R = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { CaptainTree, Commander, UIKit, Save, BaseScreen, Moon, MoonView } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); });
+  const px = () => { const m = /(\d+)px/.exec(String(ctx.font)); return (m ? +m[1] : 10) * 0.545; };          // Share Tech Mono's advance
+  /** What a draw writes and frames, the letters as wide as they are. */
+  const see = (fn) => {
+    const o = { words: [], panels: [], buttons: [] }, ft = ctx.fillText, mt = ctx.measureText, P = UIKit.panel, B = UIKit.button;
+    ctx.measureText = (s) => ({ width: String(s).length * px() });
+    ctx.fillText = (s, x, y) => { const w = String(s).length * px(); o.words.push({ s: String(s), x: ctx.textAlign === 'right' ? x - w : ctx.textAlign === 'center' ? x - w / 2 : x, y, w }); };
+    UIKit.panel = (c, x, y, w, h, q) => { o.panels.push({ x, y, w, h, q }); return {}; };
+    UIKit.button = (c, x, y, w, h, l) => { o.buttons.push({ x, y, w, h, l }); };
+    try { quiet(fn); } finally { ctx.fillText = ft; ctx.measureText = mt; UIKit.panel = P; UIKit.button = B; }
+    return o;
+  };
+  /* ── the box: over no node, whatever it says ── */
+  UIKit.V57.tree = true;
+  try {
+    const L = CaptainTree.layout(); let over = [], out = [], n = 0;
+    [[1, [0, 0, 0, 0], []], [14, [7, 4, 0, 0], ['combat']], [25, [12, 12, 0, 0], ['combat']], [25, [0, 0, 12, 12], []]].forEach(([level, a, tree]) => [null, { where: 'on the shelf', items: [] }].forEach(purse => L.nodes.forEach(h => {
+      const cap = { id: 'c', name: 'Ada', race: 'terra', level, karma: 50, knowledge: 10, attrs: { leadership: a[0], maat: a[1], intelligence: a[2], endurance: a[3] }, tree: [...tree] };
+      Commander.migrate(cap);
+      const o = see(() => CaptainTree.draw(ctx, cap, 0, { x: h.x, y: h.y }, 1280, 720, purse)), b = o.panels[1]; n++;
+      const f = { x: b.x - 4, y: b.y - 4, r: b.x + b.w + 4, b: b.y + b.h + 4 };
+      L.nodes.forEach(z => { if (z.x + z.r + 6 > f.x && z.x - z.r - 6 < f.r && z.y + z.r + 20 > f.y && z.y - z.r - 6 < f.b) over.push(`${z.path.key}/${z.j}`); });
+      const at = o.words.findIndex(w => w.x === b.x + 12 && w.y === b.y + 20);
+      o.words.slice(at, o.words.length - 1).forEach(w => { if (w.x + w.w > b.x + b.w - 6 || w.y > b.y + b.h - 6) out.push(w.s); });
+      if (f.b > 710 || f.r > 1270) out.push('the window');
+    })));
+    ok(n > 200 && !over.length, `the box stands on no node (${n} looked at; ${[...new Set(over)].join()})`);
+    ok(!out.length, `and its words stay in it (${[...new Set(out)].slice(0, 3).join(' | ')})`);
+  } finally { UIKit.V57.tree = false; }
+  /* ── the moon ── */
+  const moon = (key) => { const zones = []; quiet(() => MoonView.open(key)); const o = see(() => MoonView.draw(ctx, 1280, 720, zones)); o.zones = zones; return o; };
+  ok(!moon('luna').panels.length, 'the flag off: the flat boxes');
+  UIKit.V57.moon = true;
+  try {
+    const o = moon('luna'), C = MoonView.CARD, Z = MoonView.CENTRE;
+    ok(o.panels.some(p => p.x === 24 && p.y === 16 && p.h === 690), 'her card in the kit, level with the contracts');
+    ok(o.panels.some(p => p.x === C.x && p.y === C.y && p.q.accent === '#ffd27a'), 'the mission\'s card in gold');
+    ok(o.buttons.length === 1 && o.buttons[0].x === Z.x && o.zones.some(z => z.act === 'moonPick' && z.x === Z.x && z.w === Z.w), 'its button in the kit still takes the click');
+    const bad = [];
+    ['luna', 'phobos', 'deimos', 'europa', 'io', 'ganymede', 'titan', 'enceladus', 'triton'].forEach(k => { const w = moon(k).words;
+      Moon.get(k).info.forEach(([a, v]) => { const p = w.find(q => q.s === a && q.x < 60), q = w.find(z => z.s === v && p && z.y === p.y); if (!p || !q || q.x < p.x + p.w + 2) bad.push(`${k} ${a}`); }); });
+    ok(!bad.length, `no value over its own name on any moon (${bad.join()})`);
+  } finally { UIKit.V57.moon = false; }
+  ok(/tree: true, moon: true/.test(R('js/uikit.js')), 'on in the game');
+  /* ── a locked moon ── */
+  quiet(() => { BaseScreen._set({ screen: 'dest' }); BaseScreen._act('destMoon', 'europa'); });
+  const said = () => see(() => BaseScreen.draw(ctx)).words.map(w => w.s).join('\n');
+  { const s = said(); ok(/EUROPA · BEHIND THE MOON GATE/.test(s) && !/fly in to see them/.test(s), 'EUROPA: behind the Gate, no missions promised'); }
+  quiet(() => BaseScreen._act('destMoon', 'luna'));
+  ok(/LUNA · THE MISSIONS ARE ON THE MOON/.test(said()), 'LUNA still says where hers are');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.377), 'version 0.377');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

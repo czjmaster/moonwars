@@ -517,7 +517,7 @@ const UIKit = (() => {
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
      only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
      window as it was (the suites written before it switch them all off). */
-  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true };      // the four before the last: update375; tree: update376
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true };      // prison…hold: update375; tree: update376; moon: update377
   const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
 
   /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).

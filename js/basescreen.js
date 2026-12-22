@@ -6982,10 +6982,11 @@ const BaseScreen = (() => {
     // The jobs have an address (update58) — the line the base bar used to carry.
     const globe = typeof Moon !== 'undefined' && typeof MoonView !== 'undefined' && !!Moon.get(_destMoon);
     const onOrrery = mode === 'dest' && globe;            // the contracts are on the globe, not here (update329)
-    ctx.fillText(onOrrery ? `${reg.label} · THE MISSIONS ARE ON THE MOON — fly in to see them`
+    const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(_destMoon) : _destMoon === 'luna';
+    ctx.fillText(!open ? `${reg.label} · BEHIND THE MOON GATE — no missions yet`      // update377: it called you to missions that are not there
+                 : onOrrery ? `${reg.label} · THE MISSIONS ARE ON THE MOON — fly in to see them`
                           : `${reg.label} · CONTRACTS — more moons open with the Moon Gate`, P.x + 14, P.y + 68);
 
-    const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(_destMoon) : _destMoon === 'luna';
     if (onOrrery && open) {
       /* WHAT WAITS DOWN THERE: the war in two lines, the next chapter by name, and how to get in */
       const pr = Moon.progress(_destMoon), M = Moon.get(_destMoon), a = Moon.active(_destMoon);
