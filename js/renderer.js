@@ -3472,7 +3472,10 @@ const Renderer = (() => {
   function statIcons() { return _statIcons.map(i => ({ ...i })); }
   function _statIcon(ctx, ship, type, x, ry) {
     const col = statIconCol(ship, type);
+    /* the icon centres its text and left it so: „O₂” and „SHD” were written half under their own icons (update372) */
+    const al = ctx.textAlign;
     drawSystemIcon(ctx, type, x + 4.5, ry - 3.5, 11, col);
+    ctx.textAlign = al;
     _statIcons.push({ type, col, x, y: ry - 9, w: 9, h: 9, isPlayer: !!ship.isPlayer });
   }
   function _sysStatsRow(ctx, ship, x0, ry, W, evdCol, opts = {}) {
@@ -4264,7 +4267,7 @@ const Renderer = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     const _mw = (t) => ctx.measureText?.(t)?.width ?? String(t).length * 6;
     const _natW = (w) => Math.max(140, 16 + _secsOf(w) * 12,
-      Math.ceil(50 + _mw(`${ship.weapons.indexOf(w) + 1}· ${w.label}`) + 5 + _mw(`⚡${w.powerCost}`) + 6));
+      Math.ceil(54 + _mw(`${ship.weapons.indexOf(w) + 1}· ${w.label}`) + 5 + _mw(`⚡${w.powerCost}`) + 6));
     const _shelf = _shelfEnd - ix;
     const _compact = _guns.reduce((a, i) => a + _natW(ship.weapons[i]), 0) + Math.max(0, _guns.length - 1) * 12 > _shelf;
     // compact: every card the same width, at most two rows, as wide as the shelf allows
@@ -4347,7 +4350,7 @@ const Renderer = (() => {
       ctx.fillStyle = w.powered ? wcol : '#3a4455';
       ctx.fillRect(ix + 1, wy + 6, 2, wh - 12);
       ctx.fillStyle = 'rgba(4,8,16,0.8)';
-      const _iconW = _slim ? 28 : 46, _nameX = ix + _iconW + 4;
+      const _iconW = _slim ? 28 : 46, _nameX = ix + _iconW + (_slim ? 4 : 8);      // clear of the gun's well (update372)
       ctx.beginPath(); ctx.roundRect(ix + 4, wy + 3, _iconW, 20, 3); ctx.fill();
 
       // THE GUN ITSELF, in its own colour — you pick weapons by shape
@@ -4434,7 +4437,7 @@ const Renderer = (() => {
       });
 
       // AUTO toggle button under the card
-      const abW = 52, abH = 16;
+      const abW = CL ? 60 : 52, abH = 16;            // update372: room for the lamp beside its words
       const abX = ix + ww/2 - abW/2, abY = wy + wh + 3;
       if (CL) {                            // a switch with its lamp, in the plate (update355)
         ctx.fillStyle = '#05080e'; ctx.fillRect(abX, abY, abW, abH);
@@ -4444,8 +4447,8 @@ const Renderer = (() => {
         if (w.autoFire) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(abX + 4, abY + 5, 6, 1); }
         ctx.fillStyle = w.autoFire ? '#1aff8c' : '#7a90a8';
         ctx.font = '9px Share Tech Mono, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(w.autoFire ? 'AUTO ON' : 'AUTO OFF', abX + abW/2 + 4, abY + 12);
+        ctx.textAlign = 'left';
+        ctx.fillText(w.autoFire ? 'AUTO ON' : 'AUTO OFF', abX + 15, abY + 12);
       } else {
       ctx.fillStyle = w.autoFire ? 'rgba(26,255,140,0.25)' : 'rgba(13,17,32,0.9)';
       ctx.beginPath(); ctx.roundRect(abX, abY, abW, abH, 3); ctx.fill();

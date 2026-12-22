@@ -69,12 +69,34 @@ const CombatGround = (() => {
     for (; x < W; x += tw - 0.5) ctx.drawImage(img, x, top, tw, h);
   }
   let _drawnPace = null;
+  /* ONE EARTH (update372): the painted sky is 1003 px wide on a 1280 px screen, so its Earth hung there twice. The strip
+     is two pictures long now, and over the second one's Earth lies a feathered patch of its own stars. `earth` — the
+     Earth with its smoke, `from` — the stars' middle, both as parts of the picture. */
+  const SKY = { one: true, earth: { x: 0.17, y: 0.215, rx: 0.135, ry: 0.155 }, from: { x: 0.42, y: 0.17 } };
+  let _sky = null, _skyOf = null;
+  function skyStrip(img) {
+    if (_skyOf === img) return _sky ?? img;
+    _skyOf = img; _sky = null;
+    const w = img.width, h = img.height, E = SKY.earth, c = _canvas(w * 2, h), g = c?.getContext('2d');
+    const rx = Math.round(E.rx * w), ry = Math.round(E.ry * h), pc = _canvas(rx * 2, ry * 2), p = pc?.getContext('2d');
+    if (!g?.drawImage || !p?.createRadialGradient) return img;
+    g.drawImage(img, 0, 0); g.drawImage(img, w, 0);
+    p.drawImage(img, Math.round(SKY.from.x * w) - rx, Math.round(SKY.from.y * h) - ry, rx * 2, ry * 2, 0, 0, rx * 2, ry * 2);
+    p.globalCompositeOperation = 'destination-in';
+    p.save(); p.translate(rx, ry); p.scale(rx, ry);
+    const m = p.createRadialGradient(0, 0, 0, 0, 0, 1);
+    m.addColorStop(0, '#000'); m.addColorStop(0.8, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    p.fillStyle = m; p.fillRect(-1, -1, 2, 2); p.restore();
+    g.drawImage(pc, w + Math.round(E.x * w) - rx, Math.round(E.y * h) - ry);
+    _sky = c;
+    return c;
+  }
   /** The sky (update199): the painted one, sliding at a crawl, or false —
    *  and the old starfield is drawn instead. */
   function drawSky(ctx, t) {
     const img = _img('bg_combat_sky');
     if (!ctx || !img) return false;
-    _tile(ctx, img, 0, H, t * PACE.sky);
+    _tile(ctx, SKY.one ? skyStrip(img) : img, 0, H, t * PACE.sky);
     return true;
   }
 
@@ -256,7 +278,7 @@ const CombatGround = (() => {
     }
   }
 
-  return { HORIZON, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, moving, drawnPace: () => _drawnPace, _key: () => _key };
+  return { SKY, skyStrip, HORIZON, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, moving, drawnPace: () => _drawnPace, _key: () => _key };
 })();
 
 if (typeof window !== 'undefined') window.CombatGround = CombatGround;

@@ -42185,7 +42185,7 @@ section('385. Her own gear comes down, and the world rushes by (199, jj 5.11): t
   try {
     CombatGround.draw(ctx, 1, 3, true);
     const sky = CombatGround.drawSky(ctx, 3);
-    ok(sky && tiles.some(t => t.n === 'bg_combat_sky' && t.y === 0 && t.h === 720), 'the painted sky over the whole screen');
+    ok(sky && tiles.some(t => (t.n === 'bg_combat_sky' || t.n === undefined) && t.y === 0 && t.h === 720)   /* update372: a strip of two */, 'the painted sky over the whole screen');
     CombatGround.ART.forEach(a => {
       const tl = tiles.filter(t => t.n === a.n);
       ok(tl.length >= 1 && tl.every(t => t.y === a.top && t.h === a.h) && Math.min(...tl.map(t => t.x)) <= 0 && Math.max(...tl.map(t => t.x + t.w)) >= 1280,
@@ -57070,6 +57070,62 @@ section('558. update371 (jj 18.12: „ok załadowane i grafiki” — GPT v62): 
   ok(/const STALL_ART = \{ gap: \[[\d., ]+\], face: \d+ \};/.test(PV) && /A\.y \+ gy1 \* A\.h - size - 4/.test(PV), 'the keeper stands in the stall\'s dark middle');
   ok(/rgba\(6,9,15,0\.86\)/.test(PV), 'the stall\'s name on a dark plate over the awning');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.371), 'version 0.371');
+})();
+
+section('558b. update372 (jj 22.12: „ui grafika głównie nas interesuje”): light on the hulls and the plain, one Earth, the shake drawn, the HUD\'s labels off their icons');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sb = loadEngine();
+  const { LightFX, WeaponArt, Camera, Save, CombatGround, Renderer, Ship } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const shot = (o) => ({ x: 100, y: 200, type: 'laser', defKey: 'laser_basic', age: 1, launchDelay: 0, done: false, ...o });
+  const L = LightFX.lights({ shots: [shot(), shot({ launchDelay: 0.3 }), shot({ done: true }), shot({ type: 'asteroid' })] });
+  ok(L.length === 1 && L[0].x === 100 && L[0].a > 0, 'a shot in the air shines; one still in the tube, a spent one and a rock do not');
+  const at = (age) => LightFX.lights({ blasts: [{ kind: 'missile', x: 5, y: 6, born: 0 }], now: age })[0]?.a ?? 0;
+  ok(at(0) > at(0.2) && at(0.2) > at(0.5) && at(0.7) === 0, 'a blast flashes and dies away');
+  ok(LightFX.lights({ blasts: [{ kind: 'scorch', x: 0, y: 0, born: 0 }], now: 0 }).length === 0, 'a scorch gives no light');
+  ok(LightFX.lights({ shots: Array.from({ length: 40 }, () => shot()) }).length === LightFX.MAX, 'never more than MAX lights');
+  const burning = { rooms: [{ id: 1, x: 0, y: 0, w: 100, h: 50 }, { id: 2, x: 100, y: 0, w: 100, h: 50 }], fires: { hasFireInRoom: id => id === 2 }, layout: { grounded: true } };
+  const F1 = LightFX.lights({ ships: [burning, null] });
+  ok(F1.length === 1 && F1[0].kind === 'fire' && F1[0].x === 150, 'the burning room lights up, and only it');
+  const flying = { rooms: [], layout: {}, enginesRunning: () => true, isMoored: () => false, facesRight: true, roomBounds: () => ({ x: 200, y: 100, w: 300, h: 100 }) };
+  const D = LightFX.lights({ ships: [flying] });
+  ok(D.length === 1 && D[0].pool && D[0].x < 200, 'her drive lights the plain behind her');
+  ok(LightFX.DODGE < 0.9, 'the light never takes a full channel (a dodge by it burns the dark sky)');
+  const P = LightFX.PACE; P.last = null; P.bad = 0; P.off = false;
+  for (let i = 0; i < 100; i++) LightFX.pace(i * 16, true);
+  ok(!P.off, 'sixty frames a second: lit');
+  for (let i = 0; i < 100; i++) LightFX.pace(2000 + i * 60, true);
+  ok(P.off, 'a slow machine: the light goes off'); P.off = false; P.bad = 0; P.last = null;
+  /* the shake */
+  const rnd = sb.Math?.random;
+  Save.reset(); Save.load();
+  ok(LightFX.shake() === null, 'nothing hit: still');
+  Camera.shake(16, 1); Camera.update(0.01);
+  let j = null; for (let i = 0; i < 10 && !j; i++) { Camera.update(0.01); j = LightFX.shake(); }
+  ok(j && Math.abs(j.x) <= LightFX.JOLT.max && Math.abs(j.y) <= LightFX.JOLT.max, 'a hit jolts the world, a little');
+  Save.setSetting('screenShake', false);
+  ok(LightFX.shake() === null && T._shakeOn() === false, 'OPTIONS turn it off'); Save.setSetting('screenShake', true);
+  const S = T._optShakeRect(), U = T._optTutorialRect(), B = T._optBackRect();
+  ok(S.y >= U.y + U.h + 16 && B.y >= S.y + S.h + 16 && B.y + B.h + 22 < 716, 'its row stands between the tutorial and BACK, all on the screen');
+  /* the frame */
+  const G = R('js/game.js');
+  const i0 = G.indexOf('  function _drawCombat(ctx)'), body = G.slice(i0, i0 + 14000);
+  const pos = (s) => body.indexOf(s);
+  ok(pos('LightFX.ground(ctx, _light, CombatGround.HORIZON)') > 0 && pos('LightFX.ground(') < pos('_drawHull(_playerShip)'), 'the pools lie under the hulls');
+  ok(pos('if (_light) { LightFX.hulls(ctx, _light);') > pos('_drawHull(_enemyShip)') && pos('LightFX.hulls(') < pos('CombatManager.draw(ctx)'), 'the light on the hulls, under the shots');
+  ok(pos('ctx.translate(_jolt.x, _jolt.y)') > 0 && pos('if (_jolt) ctx.restore();') < pos('Renderer.drawHUD({'), 'the shake moves the world, never the panels');
+  /* one Earth */
+  ok(CombatGround.SKY.one === true && /_tile\(ctx, SKY\.one \? skyStrip\(img\) : img, 0, H/.test(R('js/combatground.js')), 'the sky\'s strip has one Earth in two pictures');
+  /* labels */
+  const ship = new Ship('scout', true, 100, 100), seen = [], ft = ctx.fillText;
+  ctx.fillText = function (t) { seen.push({ t: String(t), al: ctx.textAlign }); return ft?.apply(this, arguments); };
+  const foe = new Ship('scout', false, 700, 100);
+  Save.startRun(); T.playerShip = ship;
+  try { Renderer.drawHUD({ playerShip: ship, enemyShip: foe }); } finally { ctx.fillText = ft; }
+  const evd = seen.findIndex(q => q.t === 'EVD'), o2 = seen.slice(evd, evd + 5).filter(q => q.t === 'O₂').pop() /* the first is the icon's own glyph */, shd = seen.slice(evd).find(q => q.t === 'SHD');
+  ok(evd >= 0 && o2?.al === 'left' && shd?.al === 'left', `O₂ and SHD begin after their icons, not under them (${o2?.al}, ${shd?.al})`);
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.372), 'version 0.372');
 })();
 
 section('27. Engine boots and runs a frame');

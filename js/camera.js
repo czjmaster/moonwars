@@ -119,6 +119,8 @@ const Camera = (() => {
   function getX()    { return _cx; }
   function getY()    { return _cy; }
   function getZoom() { return _czoom; }
+  /** This frame's shake, px — drawn by the fight since update372 (LightFX.shake). */
+  function jolt()    { return { x: _shakeX, y: _shakeY }; }
 
   // ── Public API ───────────────────────────────────────────
 
@@ -126,7 +128,7 @@ const Camera = (() => {
     resize, jumpTo, moveTo, setZoom, shake,
     update, begin, end,
     worldToScreen, screenToWorld, isVisible,
-    getX, getY, getZoom,
+    getX, getY, getZoom, jolt,
   };
 
 })();

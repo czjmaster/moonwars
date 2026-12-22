@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.371';
+const GAME_VERSION = '0.372';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1218,7 +1218,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { key: 'sfxVolume',    label: 'EFFECTS', apply: v => Audio.setSfxVolume(v)    },
     { key: 'musicVolume',  label: 'MUSIC',   apply: v => Audio.setMusicVolume(v)  },
   ];
-  const OPT_BAR = { x: 470, w: 340, h: 16, top: 250, gap: 62 };
+  const OPT_BAR = { x: 470, w: 340, h: 16, top: 232, gap: 60 };
   let _optDrag = null;      // key being dragged, or null
   let _optHover = null;
 
@@ -1232,8 +1232,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* THE TUTORIAL (update333, jj 15.12: „w menu przełącznik do tego tutoriala, aby pokazywał lub nie”): Marcus's cards and
      the gunnery lesson of a new game — a row under the films; BACK and MUTE down one more */
   function _optTutorialRect() { return { x: 470, y: OPT_BAR.top + 4 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
-  function _optBackRect() { return { x: 470, y: OPT_BAR.top + 5 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
-  function _optMuteRect() { return { x: 660, y: OPT_BAR.top + 5 * OPT_BAR.gap + 24, w: 150, h: 40 }; }
+  /* SCREEN SHAKE (update372): the world's jolt when a hull is hit — for whoever it bothers */
+  function _optShakeRect() { return { x: 470, y: OPT_BAR.top + 5 * OPT_BAR.gap - 8, w: 340, h: 34 }; }
+  function _shakeOn() { return Save.getSetting?.('screenShake') !== false; }
+  function _optBackRect() { return { x: 470, y: OPT_BAR.top + 6 * OPT_BAR.gap + 10, w: 150, h: 40 }; }
+  function _optMuteRect() { return { x: 660, y: OPT_BAR.top + 6 * OPT_BAR.gap + 10, w: 150, h: 40 }; }
   function _tutorialOn() { return Save.getSetting?.('tutorial') !== false; }
 
   /* REGOLITH IS SHELVED (update138, jj: "ta paleta regolit słabo na razie,
@@ -1286,6 +1289,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (Utils.pointInRect(mx, my, films.x, films.y, films.w, films.h)) _optHover = 'films';
     const tut = _optTutorialRect();
     if (Utils.pointInRect(mx, my, tut.x, tut.y, tut.w, tut.h)) _optHover = 'tutorial';
+    const shk = _optShakeRect();
+    if (Utils.pointInRect(mx, my, shk.x, shk.y, shk.w, shk.h)) _optHover = 'shake';
 
     Audio.hoverCue?.(_optHover ? `opt:${_optHover}` : null);
 
@@ -1309,6 +1314,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const next = !_filmsOn();
         Save.setSetting?.('jumpFilms', next);
         if (typeof JumpScene !== 'undefined') JumpScene.enabled = next;
+        return;
+      }
+      if (_optHover === 'shake') {
+        Audio.sfx.uiClick();
+        Save.setSetting?.('screenShake', !_shakeOn());
         return;
       }
       if (_optHover === 'tutorial') {
@@ -1422,6 +1432,27 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(on ? 'a new game: Marcus shows each module and how to shoot'
                       : 'no lessons — for a player who knows the ropes', r.x + r.w / 2, r.y + r.h + 14);
+    }
+
+    // SCREEN SHAKE — another (update372)
+    {
+      const r = _optShakeRect(), on = _shakeOn(), hot = _optHover === 'shake';
+      ctx.textAlign = 'right';
+      ctx.font = '13px Share Tech Mono, monospace';
+      ctx.fillStyle = hot ? '#c8e8ff' : '#7a90a8';
+      ctx.fillText('SCREEN SHAKE', r.x - 20, r.y + 22);
+      ctx.fillStyle = hot ? 'rgba(26,140,255,0.18)' : 'rgba(13,17,32,0.92)';
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
+      ctx.strokeStyle = on ? '#1aff8c' : '#ff7c20'; ctx.lineWidth = hot ? 2 : 1;
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.stroke();
+      ctx.fillStyle = on ? '#1aff8c' : '#ff7c20';
+      ctx.font = '14px Orbitron, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(on ? 'ON' : 'OFF', r.x + r.w / 2, r.y + 22);
+      ctx.fillStyle = '#5f7893';
+      ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText(on ? 'a hit jolts the ships — the panels stay put'
+                      : 'the picture stays still in a fight', r.x + r.w / 2, r.y + r.h + 14);
     }
 
     const back = _optBackRect(), mute = _optMuteRect();
@@ -6276,6 +6307,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        bunker. Only the eye — no rule reads it. */
     const _ground = typeof CombatGround !== 'undefined' && !_docked;
     if (_ground) CombatGround.draw(ctx, Save.getRun()?.sector ?? 1, _chaseScroll.ground, CombatGround.moving(_playerShip, _enemyShip));
+    /* THE LIGHT OF THE FIGHT (update372): what burns lights the plain here, the hulls below; and the world jolts */
+    const _light = typeof LightFX !== 'undefined' ? LightFX.scene(_playerShip, _enemyShip, (_prevTime ?? 0) * 0.001) : null;
+    if (_light && _ground) LightFX.ground(ctx, _light, CombatGround.HORIZON);
+    const _jolt = typeof LightFX !== 'undefined' ? LightFX.shake() : null;
+    if (_jolt) { ctx.save(); ctx.translate(_jolt.x, _jolt.y); }
     // (crew selection visuals drawn after ships, see below)
 
     // Nebula backdrop — drifting violet clouds behind the ships
@@ -6380,9 +6416,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.textAlign = 'center';
       ctx.fillText('JUMP [ENTER]', W/2, 115);
     }
+    if (_light) { LightFX.hulls(ctx, _light); if (typeof PixFX !== 'undefined') LightFX.rings(ctx, PixFX.active(), PixFX.now()); }
     CombatManager.draw(ctx);
     CombatManager.drawBeams(ctx);
     Particles.draw(ctx, 1);
+    if (_jolt) ctx.restore();
     if (_cine) ctx.restore();                      // the film's camera ends with the world (update193)
     Renderer.drawHUD({ playerShip: _playerShip, enemyShip: _enemyShip , nebula: _nebulaCombat });
     if (typeof CrewTalk !== 'undefined') CrewTalk.draw(ctx, [_playerShip, _enemyShip]);   // bubbles and the streak (update173)
