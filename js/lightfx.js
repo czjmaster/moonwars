@@ -166,9 +166,11 @@ const LightFX = (() => {
     return _mg;
   }
   /** Dodge `ctx` by the discs [{ l, a, x, y, rx, ry }], never above `top`. Returns the box touched, or null. */
-  function _dodge(ctx, spots, top = 0) {
+  function _dodge(ctx, spots, top = 0, at = null) {
     const g = _lightMap();
     if (!g?.drawImage || !spots.length) return null;
+    /* `at`: a scene of its own scale and place (a dock, update375) — the map's corner stands there */
+    if (at) { spots = spots.map(s => ({ ...s, x: s.x - at.x, y: s.y - at.y })); top = 0; }
     let x0 = MAP.w, y0 = MAP.h, x1 = 0, y1 = top;
     spots.forEach(s => { x0 = Math.min(x0, s.x - s.rx); x1 = Math.max(x1, s.x + s.rx); y0 = Math.min(y0, s.y - s.ry); y1 = Math.max(y1, s.y + s.ry); });
     const q = 1 / MAP.k, dn = (v) => Math.floor(v / q) * q, up = (v) => Math.ceil(v / q) * q;
@@ -184,7 +186,7 @@ const LightFX = (() => {
       g.drawImage(d, (s.x - s.rx) * MAP.k, (s.y - s.ry) * MAP.k, s.rx * 2 * MAP.k, s.ry * 2 * MAP.k);
     });
     ctx.globalCompositeOperation = 'color-dodge'; ctx.globalAlpha = 1;
-    ctx.drawImage(_map, x0 * MAP.k, y0 * MAP.k, (x1 - x0) * MAP.k, (y1 - y0) * MAP.k, x0, y0, x1 - x0, y1 - y0);
+    ctx.drawImage(_map, x0 * MAP.k, y0 * MAP.k, (x1 - x0) * MAP.k, (y1 - y0) * MAP.k, x0 + (at?.x ?? 0), y0 + (at?.y ?? 0), x1 - x0, y1 - y0);
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
@@ -220,6 +222,49 @@ const LightFX = (() => {
     return box;
   }
 
+  /* ══ IN A DOCK (update375, jj 22.12 „zrób 1–3”): the hangar, the loadout, a port, the home landing and the prison's berth all
+     draw her through DockArt — this is called over her there, in her own coordinates. Her drives light the bay behind them and
+     lay a pool on its floor, stronger the lower she is; near the floor they blow the dust along it. The lamps overhead lie on
+     her roof while she stands. `ph`: the dock's phase (null: standing). Returns what it lit (tests). ══ */
+  const DOCK = { DRIVE: { r: 210, a: 0.95 }, FLOOR: { r: 240, a: 1, reach: 300 }, GLOW: 0.34, LAMP: { r: 130, a: 0.5, col: '#ffe2b4', at: [0.22, 0.5, 0.78] }, DUST: 12, DUST_H: 170 };
+  function dock(ctx, rect, ship, floorY, ph = null, t = 0) {
+    if (!LIGHT.on || PACE.off || !ctx || !ship?.roomBounds) return null;
+    const b = ship.roomBounds(), lift = ph?.lift ?? 0, burning = !!ph?.engines, spots = [], halo = [];
+    const L = (col) => ({ col });
+    if (burning) {
+      const T = ship.hullArt?.()?.geom?.thrusters ?? [];
+      const src = T.length ? T : [{ x: ship.facesRight === false ? b.x + b.w + 20 : b.x - 20, y: b.y + b.h / 2, dx: ship.facesRight === false ? 1 : -1 }];
+      src.forEach((f, i) => {
+        const y = f.y - lift, x = f.x + (f.dx ?? -1) * 26, fl = 0.88 + 0.12 * Math.sin(t * 21 + i * 2.3);
+        spots.push({ l: L(DRIVE.col), a: DOCK.DRIVE.a * fl, x, y, rx: DOCK.DRIVE.r, ry: DOCK.DRIVE.r * 0.8 }); halo.push({ x, y, a: fl });
+      });
+      const h = Math.max(0, floorY - (b.y + b.h - lift)), near = clamp(1 - h / DOCK.FLOOR.reach, 0, 1);
+      if (near > 0) spots.push({ l: L(DRIVE.col), a: DOCK.FLOOR.a * near, x: b.x + b.w * 0.28, y: floorY, rx: DOCK.FLOOR.r + b.w * 0.3, ry: 46 });
+      if (h < DOCK.DUST_H && ctx.ellipse) {                      // the dust she blows off the plates
+        const k = 1 - h / DOCK.DUST_H;
+        ctx.save();
+        for (let i = 0; i < DOCK.DUST; i++) {
+          const u = (t * 0.55 + i * 0.618) % 1, dir = i % 2 ? 1 : -1, x = b.x + b.w * 0.45 + dir * (30 + u * (b.w * 0.55 + 120));
+          ctx.fillStyle = `rgba(190,196,210,${(0.16 * k * Math.sin(Math.PI * u)).toFixed(3)})`;
+          ctx.beginPath(); ctx.ellipse(x, floorY - 3 - u * 12, 14 + u * 34, 5 + u * 11, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    } else if (lift < 1) {
+      DOCK.LAMP.at.forEach((f, i) => spots.push({ l: L(DOCK.LAMP.col), a: DOCK.LAMP.a * (0.94 + 0.06 * Math.sin(t * 0.9 + i * 1.7)), x: b.x + b.w * f, y: b.y - 14, rx: DOCK.LAMP.r, ry: DOCK.LAMP.r * 0.62 }));
+    }
+    if (!spots.length) return { drives: 0, lamps: 0 };
+    ctx.save();
+    ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    _dodge(ctx, spots, 0, { x: Math.round(b.x + b.w / 2 - MAP.w / 2), y: Math.round(floorY - MAP.h + 60) });
+    ctx.globalCompositeOperation = 'lighter';
+    /* a dodge leaves the dark dark: the same lights once more, faintly, as air */
+    spots.forEach(q => { const d = disc(q.l.col); if (d) { ctx.globalAlpha = Math.min(1, q.a * (burning ? DOCK.GLOW : 0.14)); ctx.drawImage(d, q.x - q.rx, q.y - q.ry, q.rx * 2, q.ry * 2); } });
+    ctx.restore();
+    return { drives: halo.length, lamps: burning ? 0 : spots.length };
+  }
+
   /** The shock wave of every hull going up now: a soft front racing out and thinning. Returns how many run. */
   function rings(ctx, booms, pixNow) {
     if (!LIGHT.on || !ctx) return 0;
@@ -247,7 +292,7 @@ const LightFX = (() => {
     return Math.abs(x) + Math.abs(y) < 0.1 ? null : { x, y };
   }
 
-  return { LIGHT, MAX, DODGE, MAP, PACE, pace, POOL, JOLT, SHOT, HIT, BOOM, FIRE, DRIVE, lights, scene, disc, hulls, ground, rings, shake };
+  return { LIGHT, MAX, DODGE, MAP, PACE, pace, POOL, JOLT, SHOT, HIT, BOOM, FIRE, DRIVE, DOCK, dock, lights, scene, disc, hulls, ground, rings, shake };
 })();
 
 if (typeof window !== 'undefined') window.LightFX = LightFX;

@@ -778,7 +778,13 @@ const DockArt = (() => {
 
   /** What sits OVER her: the cab's bellows, sealed round her airlock, and the
    *  lamp that says the seal holds. Drawn after the hull. */
+  /** Over her: the pads, the bridge, the seal — and the light of the dock on all of it (update375). */
   function drawOver(ctx, rect, ship, ph = null, opts = {}) {
+    _drawOver(ctx, rect, ship, ph, opts);
+    if (opts.only === 'pads' || !rect || rect.w < 40 || !ship || typeof LightFX === 'undefined' || !LightFX.dock) return;
+    LightFX.dock(ctx, rect, ship, floorOf(rect), ph, (typeof performance !== 'undefined' ? performance.now() : 0) / 1000);
+  }
+  function _drawOver(ctx, rect, ship, ph = null, opts = {}) {
     if (!rect || rect.w < 40 || rect.h < 40 || !ship) return;
     if (_homeBack(opts)) opts = { ...opts, hangar: true };
     const M = moorings(ship);

@@ -461,10 +461,14 @@ const Renderer = (() => {
     ctx.fillStyle = 'rgba(4,7,14,0.78)';
     ctx.fillRect(0, 0, W, H);
 
+    const dkit = typeof UIKit !== 'undefined' && !!UIKit.V57?.dossier;                      // update375: his file in the kit
+    if (dkit) UIKit.panel(ctx, px - 8, py - 8, PW + 16, PH + 16, { accent: '#ffd700', glass: 0.96 });
+    else {
     ctx.fillStyle = 'rgba(13,17,32,0.98)';
     ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
     ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.stroke();
+    }
 
     const corp = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[cap.race]?.label)
       || cap.race || '—';
@@ -691,14 +695,21 @@ const Renderer = (() => {
       _richLine(ctx, `{sumer:${wall - 1} Sumerian} columns · {egypt:${Chips.COLS - wall} Egyptian}`, bx + BW, mb + 55, 9, '#7a90a8', 'right');   // their icons (update291)
       /* read-only: said at the foot of his file, left of the buttons */
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#5f7893';
-      ctx.font = '9px Share Tech Mono, monospace';
+      ctx.fillStyle = '#8ea4bd';
+      ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText('read-only — tablets are moved at base', LX, out.close.y + 17);
     }
 
     // ── close ──
     const c = out.close;
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
+    if (dkit) {
+      const r2 = out.rename, h2 = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r2.x, r2.y, r2.w, r2.h);
+      UIKit.button(ctx, c.x, c.y, c.w, c.h, 'CLOSE', { accent: '#4db8ff', main: true, state: hot ? 'hover' : 'normal' });
+      UIKit.button(ctx, r2.x, r2.y, r2.w, r2.h, 'RENAME', { accent: '#9fb4cc', state: h2 ? 'hover' : 'normal' });
+      ctx.textAlign = 'left';
+      return out;
+    }
     ctx.fillStyle = hot ? 'rgba(26,140,255,0.25)' : 'rgba(20,30,50,0.9)';
     ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 4); ctx.fill();
     ctx.strokeStyle = '#4db8ff'; ctx.lineWidth = 1;
@@ -1563,7 +1574,7 @@ const Renderer = (() => {
         ctx.fillStyle = '#1a1830'; ctx.fillRect(r.x + 40, r.y + 39, r.w - 80, 4);
         ctx.fillStyle = k >= 1 ? '#1aff8c' : '#b9a6e8'; ctx.fillRect(r.x + 40, r.y + 39, (r.w - 80) * k, 4);
         T(`${s.have}/${s.of}`, r.x + r.w - 10, r.y + 44, k >= 1 ? '#1aff8c' : '#d8c4ff', 10, 'right');
-      } else T('\u2014 not yet \u2014', r.x + 40, r.y + 31, '#3a4058', 10);
+      } else T('\u2014 not yet \u2014', r.x + 40, r.y + 31, '#75849c', 10);
     });
     const A = { x: R.x + CHRON.LEFT + CHRON.GAP, y: R.y, w: R.w - CHRON.LEFT - CHRON.GAP, h: R.h };
     const open = st.page ? Lore.pageById(st.page) : null;
@@ -1609,7 +1620,7 @@ const Renderer = (() => {
       if (!have.has(p.id)) {
         ctx.setLineDash?.([4, 4]); ctx.strokeStyle = '#2f3550'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash?.([]);
         T('?', r.x + r.w / 2, r.y + r.h / 2 + 6, '#2f3550', 22, 'center', 'Orbitron');
-        T('not found yet', r.x + r.w / 2, r.y + r.h - 14, '#3a4058', 9, 'center');
+        T('not found yet', r.x + r.w / 2, r.y + r.h - 14, '#75849c', 10, 'center');
         return;
       }
       const K = Lore.CHRONICLE_KINDS[p.kind] ?? { label: 'PAGE', col: '#d8c4ff' };
@@ -1664,7 +1675,7 @@ const Renderer = (() => {
       const body = _drawChronicleBody(ctx, { x: px + 20, y: py + 50, w: PW - 40, h: PH - 50 - 48 }, st);
       const close = { x: px + PW - 92, y: py + PH - 36, w: 80, h: 24 };
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, close.x, close.y, close.w, close.h);
-      K.button(ctx, close.x - 10, close.y - 4, close.w + 20, close.h + 8, 'CLOSE', { accent: '#b9a6e8', state: hot ? 'hover' : 'normal', size: 13 });
+      K.button(ctx, close.x - 14, close.y - 8, close.w + 14, close.h + 6, 'CLOSE', { accent: '#b9a6e8', state: hot ? 'hover' : 'normal', size: 13 });
       ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
       return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
@@ -4651,6 +4662,7 @@ const Renderer = (() => {
     const P = SectorMap.panelOf(org);
     _drawChart(ctx, sectorMap, P, ox, oy);
 
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.hold) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: '#4db8ff', glass: 0 });      // update375: the chart in the kit's steel
     // Title
     ctx.fillStyle = '#c8d8f0';
     ctx.font      = '14px Orbitron, monospace';

@@ -863,11 +863,14 @@ const LootScreen = (() => {
   function _drawTimer(ctx) {
     const frac = Utils.clamp(_timer / (_opts.seconds || 1), 0, 1);
     const w = 420, x = 640 - w / 2, y = 104;
+    const col = frac > 0.4 ? '#1aff8c' : frac > 0.18 ? '#ffb020' : '#ff5566';
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.hold) UIKit.bar(ctx, x, y - 4, w, 20, frac, { col, icon: 'air', segments: Math.max(8, Math.min(40, Math.round(_opts.seconds || 20))) });
+    else {
     ctx.fillStyle = '#0a1018';
     ctx.beginPath(); ctx.roundRect(x, y, w, 12, 6); ctx.fill();
-    const col = frac > 0.4 ? '#1aff8c' : frac > 0.18 ? '#ffb020' : '#ff5566';
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.roundRect(x, y, w * frac, 12, 6); ctx.fill();
+    }
     ctx.fillStyle = col;
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
@@ -1267,10 +1270,14 @@ const LootScreen = (() => {
 
   function _drawDetail(ctx) {
     const x = 120, y = 470, w = 1040, h = 92;
+    const kit = typeof UIKit !== 'undefined' && !!UIKit.V57?.hold;                          // update375: the help was dark on dark
+    if (kit) UIKit.panel(ctx, x, y, w, h, { accent: '#4db8ff', glass: 0.92 });
+    else {
     ctx.fillStyle = 'rgba(10,14,26,0.92)';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.fill();
     ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.stroke();
+    }
 
     ctx.textAlign = 'left';
     const it = _carry?.item || _sel;
@@ -1284,7 +1291,7 @@ const LootScreen = (() => {
       return;
     }
     if (!it) {
-      ctx.fillStyle = '#3d4a63';
+      ctx.fillStyle = kit ? '#a8b8cc' : '#3d4a63';
       ctx.font = '12px Share Tech Mono, monospace';
       // The old text still described dragging, which update48 removed.
       // Three short lines — the long two ran off the panel's right edge.

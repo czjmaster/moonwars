@@ -56215,7 +56215,7 @@ section('547. update360 (jj 17.12 13:31: „tak rób jak masz co" — the rest o
   const { UIKit, TownView, Game, ModuleTips, Save, Story, Base } = sb, ctx = initRenderer(sb);
   quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
   const V = UIKit.V57, T = Game.__test;
-  ok(/tips: true \};/.test(R('js/uikit.js')) && V.tips === false, 'Marcus\'s card: on in the game, off for the old suites');
+  ok(/tips: true[, ]/.test(R('js/uikit.js')) && V.tips === false, 'Marcus\'s card: on in the game, off for the old suites');
   const calls = [];
   const spyKit = (fn) => {
     calls.length = 0;
@@ -57217,6 +57217,100 @@ section('558d. update374 (jj 22.12 — his list): one green for every lesson, th
   const L = BaseScreen.supplyRects().lines, card = BaseScreen.supplyRects().card;
   ok(L.every(l => l.y + l.h - (l.buy.y + l.buy.h) >= 12 && l.y + l.h <= card.y + card.h - 6), 'the shop: everything clear of its card\'s steel, the cards inside the counter');
   ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.374), 'version 0.374');
+})();
+
+section('558e. update375 (jj 22.12: „zrob 1-3”): the last windows in the kit, the light of a dock, lessons on what comes later');
+(() => {
+  const fs = require('fs'), path = require('path'), R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { ModuleTips, CombatManager, Ship, Save, Base, UI, UIKit, Renderer, Fighters, LightFX, PrisonView, Prison, CORP_KEYS } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  quiet(() => { Save.reset(); Save.load(); Save.startRun(); Base.earn(500); });
+  const story = Base.get().story ?? (Base.get().story = {}); story.fresh = true; story.modules = ['weapons'];
+  const F = ModuleTips.FIGHT_LESSONS;
+  const make = () => {
+    const p = new Ship('enemy_geb', true, 80, 120), e = new Ship('enemy_frigate', false, 850, 120);
+    [p, e].forEach(s => { s._allocateDefaultPower(); s.prechargeShields(); });
+    sb.makeStartingCrew().forEach(c => p.addCrew(c)); sb.makeEnemyCrew(2).forEach(c => e.addCrew(c)); p.assignStations(); e.weapons = [];
+    T.playerShip = p; T.enemyShip = e; T.STATE = 'combat';
+    quiet(() => { CombatManager.begin(p, e, 'normal'); for (let i = 0; i < 60 && !CombatManager.isActive(); i++) CombatManager.update(0.05); Renderer.drawHUD({ playerShip: p }); });
+    return { p, e };
+  };
+  const S = make(), ship = S.p, words = (st) => (st.marks(ship) ?? []).map(m => m.word).join();
+  const none = () => { UI.deselectCrew?.(); UI.clearSelection?.(); };
+  ok(['hole', 'medbay', 'beaten', 'board', 'prisoners', 'cloak', 'fighter'].every(k => F[k]?.steps.length && F[k].head && F[k].steps.every(q => q.lines.length === 2 && q.ok && q.marks)), 'seven lessons on what comes later, each step with its words, its end and its frame');
+  /* the hole */
+  ok(!F.hole.when(ship), 'no hole, no lesson');
+  const room = ship.rooms.find(q => q.type === 'shields') ?? ship.rooms[2];
+  ship.crew.forEach(c => { if (c.roomId === room.id) { c.roomId = c.homeRoomId = ship.rooms.find(q => q !== room).id; } c.targetRoomId = null; });
+  ship.breaches.open(room.id, room.cx, room.cy);
+  none(); ok(F.hole.when(ship) && words(F.hole.steps[0]) === 'PICK', 'a hole: pick a hand');
+  UI.selectCrew(ship.crew[0]); { const m = F.hole.steps[0].marks(ship)[0]; ok(m.word === 'PATCH' && m.r.id === room.id, 'then that room'); }
+  ok(!F.hole.steps[1].ok(ship), 'not over while it leaks');
+  /* the hurt man */
+  ok(!F.medbay.when(ship), 'nobody hurt (or no medbay): nothing to say');
+  { const m = new Ship('frigate', true, 80, 120); sb.makeStartingCrew().forEach(c => m.addCrew(c)); const ward = m.rooms.find(q => q.type === 'medbay'), c = m.crew[0];
+    c.hp = c.maxHp * 0.3; c.roomId = c.homeRoomId = m.rooms.find(q => q !== ward).id;
+    ok(!!ward && F.medbay.when(m) && !F.medbay.steps[0].ok(m), 'a hurt man away from the ward: send him');
+    c.homeRoomId = ward.id; ok(!F.medbay.when(m) && F.medbay.steps[0].ok(m), 'on his way there already: nothing to teach'); }
+  /* theirs, beaten */
+  const foe = sb.makeEnemyCrew(1)[0]; ship.addCrew(foe); foe.roomId = ship.rooms[1].id; foe.x = 300; foe.y = 250;
+  ok(!F.beaten.when(ship), 'a boarder on his feet is another lesson');
+  foe.state = 'injured'; ok(F.beaten.when(ship), 'beaten: this one');
+  { const m = F.beaten.steps[0].marks(ship)[0]; ok(m.word === 'RIGHT-CLICK' && m.r.x < 300 && m.r.x + m.r.w > 300 && m.r.y < 250 && m.r.y + m.r.h > 245, 'he is framed, for a right click'); }
+  foe.dead = true; ok(F.beaten.steps[0].ok(ship), 'finished: over');
+  ship.crew.splice(ship.crew.indexOf(foe), 1);
+  /* across */
+  T.commander = null; none();
+  ok(!F.board.when(ship), 'no captain, no order to teach');
+  T.commander = { id: 'cap', name: 'Boss', race: 'terra', level: 1, karma: 50, knowledge: 10 };
+  { const now = ModuleTips; now._reset(); for (let i = 0; i < 60; i++) quiet(() => now.update(0.2, null, null, {})); }
+  ok(sb.Game.boardingOut() === false, 'the game says whether a party is out');
+  ok(words(F.board.steps[1]) === 'PICK', 'BOARD with nobody picked: pick first');
+  UI.selectCrew(ship.crew[0]); quiet(() => Renderer.drawHUD({ playerShip: ship }));
+  { const m = F.board.steps[1].marks(ship)[0], o = Renderer.orderRects().board; ok(m.word === 'CLICK' && (!m.r || (m.r.x === o.x && m.r.y === o.y)), 'then the BOARD button itself'); }
+  ok(/lost/.test(JSON.stringify(F.board.steps[2].lines)) && /RECALL/.test(JSON.stringify(F.board.steps[2].lines)), 'and that a jump leaves them there');
+  /* the prisoner */
+  ok(!F.prisoners.when(ship), 'no prisoner: nothing');
+  /* the fighter */
+  const hs = Fighters.hangars(ship)[0], f = Fighters.of(hs);
+  none(); ok(words(F.fighter.steps[0]) === 'PICK' && !F.fighter.steps[0].ok(ship), 'the fighter: her pilot first');
+  UI.selectCrew(ship.crew[0]);
+  { const m = F.fighter.steps[0].marks(ship)[0]; ok(m.word === 'RIGHT-CLICK' && Fighters.boardAt(ship, m.r.x + m.r.w / 2, m.r.y + m.r.h / 2) === hs, 'the frame is where the right click finds her'); }
+  const pilot = ship.crew[1]; { const rm = ship.getRoomById(hs.roomId); pilot.roomId = pilot.homeRoomId = rm.id; quiet(() => Fighters.board(ship, f, pilot)); }
+  ok(f.pilot === pilot && F.fighter.steps[0].ok(ship), 'he is in: the next step');
+  hs.power = 0; ok(words(F.fighter.steps[1]) === 'CLICK' && !F.fighter.steps[1].ok(ship), 'no power in the bay: its bars');
+  { const m = F.fighter.steps[2].marks(ship)[0], z = Renderer.getPowerClickZones().filter(q => q.sysActivateIndex === ship.systems.indexOf(hs));
+    ok(z.length > 0 && z.every(q => q.x >= m.r.x && q.y >= m.r.y && q.x + q.w <= m.r.x + m.r.w + 0.01), 'LAUNCH: the hangar\'s own button on the console'); }
+  /* the arrow never lies on the row above */
+  { const at = []; const o = ctx.fillText; ctx.fillText = (t, x) => at.push([t, x]); try { ModuleTips.outline(ctx, { x: 10, y: 150, w: 128, h: 42 }, null, 'PICK', 0); } finally { ctx.fillText = o; }
+    ok(at[0]?.[0] === 'PICK' && at[0][1] > 138, 'a row further down the crew list: its arrow from the side'); }
+
+  /* ── the light of a dock ── */
+  const deck = { x: 0, y: 0, w: 1280, h: 720 }; LightFX.LIGHT.on = true; LightFX.PACE.off = false;
+  const up = LightFX.dock(ctx, deck, ship, 640, { lift: 40, engines: true }, 1), down = LightFX.dock(ctx, deck, ship, 640, null, 1), gone = LightFX.dock(ctx, deck, ship, 640, { lift: 300, engines: false }, 1);
+  ok(up?.drives > 0 && up.lamps === 0, `the drives light the bay (${up?.drives})`);
+  ok(down?.drives === 0 && down.lamps === LightFX.DOCK.LAMP.at.length, 'standing: the lamps on her roof');
+  ok(gone.drives === 0 && gone.lamps === 0, 'neither: dark');
+  LightFX.LIGHT.on = false; ok(LightFX.dock(ctx, deck, ship, 640, null, 1) === null, 'the light off: off here too'); LightFX.LIGHT.on = true;
+  { const o = LightFX.dock; let n = 0; LightFX.dock = () => { n++; }; try { sb.DockArt.drawOver(ctx, deck, ship, null, { only: 'pads' }); ok(n === 0, 'the pads alone: not lit twice'); sb.DockArt.drawOver(ctx, deck, ship, null, {}); ok(n === 1, 'every dock draws it, once'); } finally { LightFX.dock = o; } }
+
+  /* ── the windows ── */
+  const made = { b: [], p: [] }, B = UIKit.button, P = UIKit.panel;
+  UIKit.V57.prison = true;
+  const sh = new Ship('frigate', true, 0, 0); sh._allocateDefaultPower(); sh.prisoners = [{ name: 'E F', race: 'terra', id: 'x1' }];
+  UIKit.button = function (c, x, y, w, h, l, o) { made.b.push({ x, y, w, h, l, o }); return B.apply(this, arguments); }; UIKit.panel = function (c, x, y, w, h, o) { made.p.push({ x, y, w, h, o }); return P.apply(this, arguments); };
+  try { quiet(() => { PrisonView.open(Prison.make(2, 1234), sh, { hidden: () => 1, secret: () => false }); PrisonView.draw(ctx); }); } finally { UIKit.button = B; UIKit.panel = P; UIKit.V57.prison = false; }
+  const desks = made.p.filter(q => q.o?.title);
+  ok(desks.map(q => q.o.title).join() === 'INTAKE,INTERROGATION,THE WARDEN', 'the prison: three desks in the kit');
+  const ins = made.b.filter(q => q.l !== 'DEPART  ▶' && !/CASTING/.test(q.l));
+  ok(ins.length >= 2 && ins.every(q => desks.some(d => q.x >= d.x + 12 && q.x + q.w <= d.x + d.w - 12 && q.y + q.h <= d.y + d.h - 6)), `every button inside its desk's steel (${ins.length})`);
+  ok(ins.every(q => !q.o.sub || q.h >= 36), 'a button with a second line is tall enough for it');
+  const G = R('js/game.js'), BS = R('js/basescreen.js'), RR = R('js/renderer.js');
+  ok(!/#4a4060/.test(BS) && !/T\(part\.from, [^\n]*#6a5a88/.test(BS), 'THE GATE: no text of dark violet on dark violet');
+  ok(!/not found yet'[^\n]*#3a4058/.test(RR), 'the chronicle\'s empty pages can be read');
+  ok(/kit \? '#a8b8cc' : '#3d4a63'/.test(R('js/lootscreen.js')), 'so can the help under the hold');
+  ok((+(G.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.375), 'version 0.375');
 })();
 
 section('27. Engine boots and runs a frame');

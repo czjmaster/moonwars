@@ -157,7 +157,16 @@ const PrisonView = (() => {
     ctx.fillText(line, x, yy);
     return yy;
   }
+  /* IN THE KIT (update375): the three desks as its panels with the names on plates, its buttons — „HAND OVER” had its price
+     written over the frame. `UIKit.V57.prison` off: the old flat boxes (the suites before it). */
+  const _kit = () => typeof UIKit !== 'undefined' && !!UIKit.V57?.prison;
   function btn(x, y, w, h, label, sub, col, act, id, live) {
+    if (_kit()) {
+      const on = live && _hot === `${act}:${id ?? ''}`;
+      UIKit.button(ctx, x, y, w, h, label, { accent: col, main: live, state: !live ? 'disabled' : on ? 'hover' : 'normal', sub, size: h >= 38 ? 14 : 11 });
+      if (live) _zones.push({ act, id, x, y, w, h });
+      return;
+    }
     const hot = live && _hot === `${act}:${id ?? ''}`;
     F(x, y, w, h, live ? (hot ? col + '33' : col + '1a') : 'rgba(20,24,34,0.9)');
     ctx.strokeStyle = live ? col : '#3a4458'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
@@ -375,16 +384,20 @@ const PrisonView = (() => {
     F(0, WIN.y + WIN.h - 4, W, 6, '#2a2e3a');
   }
 
+  const _in = () => (_kit() ? 24 : 12), _iw = () => (_kit() ? 356 : 380);          // a desk's lines clear of its frame
   function _desk(i) {
     const d = DESK[i], x = d.x, y = DESK_Y, w = DESK_W, h = DESK_H;
-    F(x, y, w, h, 'rgba(14,16,24,0.95)'); ctx.strokeStyle = d.col + '88'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    F(x, y, w, 28, d.col + '22'); T(d.key, x + w / 2, y + 19, d.col, 13, 'center', true, 'Orbitron');
+    if (_kit()) UIKit.panel(ctx, x + 4, y + 8, w - 8, h - 12, { accent: d.col, glass: 0.9, title: d.key, icon: ['handcuffs', 'warning', 'pin'][i] });
+    else { F(x, y, w, h, 'rgba(14,16,24,0.95)'); ctx.strokeStyle = d.col + '88'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    F(x, y, w, 28, d.col + '22'); }
+    if (!_kit()) T(d.key, x + w / 2, y + 19, d.col, 13, 'center', true, 'Orbitron');
     const f = CrewArt.portraitCanvas(KEEPERS[i]);
-    F(x + 12, y + 40, 72, 72, '#05070d');
-    if (f) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(f, x + 14, y + 42, 68, 68); ctx.restore(); }
-    for (let bx = x + 16; bx < x + 82; bx += 10) F(bx, y + 40, 2, 72, 'rgba(90,96,110,0.8)');
-    T(KEEPERS[i].name, x + 96, y + 56, '#e8f4ff', 12, 'left', true);
-    wrap(SAYS[i], x + 96, y + 74, w - 108, 13, '#a8b8cc', 10);
+    const p = _in();
+    F(x + p, y + 40, 72, 72, '#05070d');
+    if (f) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(f, x + p + 2, y + 42, 68, 68); ctx.restore(); }
+    for (let bx = x + p + 4; bx < x + p + 70; bx += 10) F(bx, y + 40, 2, 72, 'rgba(90,96,110,0.8)');
+    T(KEEPERS[i].name, x + p + 84, y + 56, '#e8f4ff', 12, 'left', true);
+    wrap(SAYS[i], x + p + 84, y + 74, w - 2 * p - 84, 13, '#a8b8cc', 10);
   }
   function _face(name, race, x, y, s) {
     const f = CrewArt.portraitCanvas({ name, race }, { bare: true, asleep: true });
@@ -394,12 +407,12 @@ const PrisonView = (() => {
   }
 
   function _drawIntake() {
-    const x = DESK[0].x + 12, y = 494, rows = intake();
-    T('IN YOUR CARBONITE', x, y - 2, '#5f7893', 10);
-    if (!rows.length) { wrap('Nobody in your slabs. Take a PRISONERS job at DISPATCH, or bring in a man off the WANTED board.', x, y + 22, 380, 13, '#4a6080', 10); return; }
+    const w = _iw(), x = DESK[0].x + _in(), y = 494, rows = intake();
+    T('IN YOUR CARBONITE', x, y - 2, _kit() ? '#8ea4bd' : '#5f7893', 10);
+    if (!rows.length) { wrap('Nobody in your slabs. Take a PRISONERS job at DISPATCH, or bring in a man off the WANTED board.', x, y + 22, w, 13, _kit() ? '#8a9fb8' : '#4a6080', 10); return; }
     rows.slice(0, 3).forEach((r, k) => {
       const ry = y + 6 + k * 46;
-      F(x, ry, 380, 42, 'rgba(8,12,22,0.9)');
+      F(x, ry, w, 42, 'rgba(8,12,22,0.9)');
       F(x + 4, ry + 4, 36, 36, '#8ac8ff44'); _face(r.name, r.race, x + 4, ry + 4, 36);
       T(r.name, x + 48, ry + 18, '#e8f4ff', 12, 'left', true);
       ctx.font = 'bold 12px Share Tech Mono, monospace';
@@ -407,34 +420,34 @@ const PrisonView = (() => {
       T(tag, x + 56 + ctx.measureText(r.name).width, ry + 18, r.kind === 'job' ? '#7ad0ff' : '#ff9a4d', 9, 'left', true);
       const what = r.kind === 'job' ? (r.ok ? `${r.job?.client ?? 'the court'} — for this prison` : r.why)
                  : r.kind === 'wanted' ? 'WANTED — the full bounty, here and now' : 'a captive — his price, here and now';
-      T(what.length > 40 ? what.slice(0, 39) + '…' : what, x + 48, ry + 34, r.ok ? '#7a90a8' : '#ff7c20', 9);
-      btn(x + 280, ry + 8, 96, 28, 'HAND OVER', r.ok ? (r.kind === 'job' ? 'the job' : `+${r.pay} CC`) : 'refused', '#1aff8c', 'hand', r.id, r.ok);
+      T(what.length > 40 ? what.slice(0, 39) + '…' : what, x + 48, ry + 34, r.ok ? _kit() ? '#9fb2c8' : '#7a90a8' : '#ff7c20', 9);
+      btn(x + w - 112, ry + (_kit() ? 3 : 8), 108, _kit() ? 36 : 28, 'HAND OVER', r.ok ? (r.kind === 'job' ? 'the job' : `+${r.pay} CC`) : 'refused', '#1aff8c', 'hand', r.id, r.ok);
     });
-    if (rows.length > 3) T(`+${rows.length - 3} more — hand these over first`, x + 200, y - 2, '#7a90a8', 9);
+    if (rows.length > 3) T(`+${rows.length - 3} more — hand these over first`, x + 176, y - 2, _kit() ? '#9fb2c8' : '#7a90a8', 9);
   }
   function _drawInterrogation() {
-    const x = DESK[1].x + 12, y = 496, sus = suspects();
+    const w = _iw(), x = DESK[1].x + _in(), y = 496, sus = suspects();
     if (_sel == null || !sus.some(r => r.id === _sel)) _sel = sus[0]?.id ?? null;
-    wrap('One of your captives, an hour in the back room: the block\'s men know every lane of this sector. He goes into the intake after.', x, y, 380, 13, '#a8b8cc', 10);
-    T('WHO TALKS', x, y + 48, '#5f7893', 10);
-    if (!sus.length) T('nobody — a transport\'s convict stays frozen', x, y + 70, '#4a6080', 10);
+    wrap('One of your captives, an hour in the back room: the block\'s men know every lane of this sector. He goes into the intake after.', x, y, w, 13, '#a8b8cc', 10);
+    T('WHO TALKS', x, y + (_kit() ? 40 : 48), _kit() ? '#8ea4bd' : '#5f7893', 10);
+    if (!sus.length) T('nobody — a transport\'s convict stays frozen', x, y + 70, _kit() ? '#8a9fb8' : '#4a6080', 10);
     sus.slice(0, 2).forEach((r, k) => {
-      const ry = y + 55 + k * 30, on = r.id === _sel;
-      F(x, ry, 380, 26, on ? 'rgba(255,85,102,0.12)' : 'rgba(8,10,16,0.9)');
-      ctx.strokeStyle = on ? '#ff5566' : '#2a3346'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, ry + 0.5, 379, 25);
-      T(r.name, x + 10, ry + 17, '#e8f4ff', 11); T(r.kind === 'wanted' ? 'WANTED · knows the pirates\' lanes' : 'a captive · he knows the lanes', x + 150, ry + 17, '#7a90a8', 9);
-      _zones.push({ act: 'pick', id: r.id, x, y: ry, w: 380, h: 26 });
+      const ry = y + (_kit() ? 46 : 55) + k * (_kit() ? 29 : 30), on = r.id === _sel;
+      F(x, ry, w, 26, on ? 'rgba(255,85,102,0.12)' : 'rgba(8,10,16,0.9)');
+      ctx.strokeStyle = on ? '#ff5566' : '#2a3346'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, ry + 0.5, w - 1, 25);
+      T(r.name, x + 10, ry + 17, '#e8f4ff', 11); T(r.kind === 'wanted' ? 'WANTED · knows the pirates\' lanes' : 'a captive · he knows the lanes', x + 150, ry + 17, _kit() ? '#9fb2c8' : '#7a90a8', 9);
+      _zones.push({ act: 'pick', id: r.id, x, y: ry, w, h: 26 });
     });
     const why = askRefusal(), who = sus.find(r => r.id === _sel);
-    btn(x, y + 118, 380, 40, who && !why ? `INTERROGATE ${who.name.toUpperCase()}  ▶` : 'INTERROGATE', why ?? 'the whole sector map — once a visit', '#ff5566', 'ask', _sel, !why);
+    btn(x, y + (_kit() ? 109 : 118), w, _kit() ? 38 : 40, who && !why ? `INTERROGATE ${who.name.toUpperCase()}  ▶` : 'INTERROGATE', why ?? 'the whole sector map — once a visit', '#ff5566', 'ask', _sel, !why);
   }
   function _drawWarden() {
-    const x = DESK[2].x + 12, y = 496, n = hidden(), sec = secret(), price = Prison.wardenPrice(sector()), why = wardenRefusal();
-    wrap('Caches, wrecks, a quiet berth — the places no probe shows. He has them on paper and paper costs.', x, y, 380, 13, '#a8b8cc', 10);
-    T('THIS SECTOR', x, y + 52, '#5f7893', 10);
-    T(n ? `somewhere on this map, unseen: ${n} place${n > 1 ? 's' : ''}` : 'you have seen all of the lanes', x, y + 70, n ? '#ffd780' : '#4a6080', 12, 'left', true);
-    T(sec ? '✦ and one off the lanes in the NEXT sector — no probe will ever show it' : 'nothing off the lanes he has not told you', x, y + 88, sec ? '#ffd700' : '#5f7893', sec ? 10 : 9, 'left', sec);
-    btn(x, y + 118, 380, 40, `PAY ${price} CC — SHOW ME  ▶`, why ?? 'the hidden places on this map', '#ffd700', 'warden', null, !why);
+    const w = _iw(), x = DESK[2].x + _in(), y = 496, n = hidden(), sec = secret(), price = Prison.wardenPrice(sector()), why = wardenRefusal();
+    wrap('Caches, wrecks, a quiet berth — the places no probe shows. He has them on paper and paper costs.', x, y, w, 13, '#a8b8cc', 10);
+    T('THIS SECTOR', x, y + 52, _kit() ? '#8ea4bd' : '#5f7893', 10);
+    T(n ? `somewhere on this map, unseen: ${n} place${n > 1 ? 's' : ''}` : 'you have seen all of the lanes', x, y + 70, n ? '#ffd780' : '#8a9fb8', 12, 'left', true);
+    T(sec ? '✦ and one off the lanes in the NEXT sector — no probe will ever show it' : 'nothing off the lanes he has not told you', x, y + 88, sec ? '#ffd700' : _kit() ? '#8ea4bd' : '#5f7893', sec ? 10 : 9, 'left', sec);
+    btn(x, y + (_kit() ? 109 : 118), w, _kit() ? 38 : 40, `PAY ${price} CC — SHOW ME  ▶`, why ?? 'the hidden places on this map', '#ffd700', 'warden', null, !why);
   }
 
   function draw(c) {
@@ -465,13 +478,16 @@ const PrisonView = (() => {
     [0, 1, 2].forEach(_desk);
     _drawIntake(); _drawInterrogation(); _drawWarden();
     // the foot: what the block says, DEPART
-    F(20, 664, 1060, 44, 'rgba(8,10,16,0.95)'); ctx.strokeStyle = '#c9a6ff88'; ctx.lineWidth = 1; ctx.strokeRect(20.5, 664.5, 1059, 43);
-    T('THE BLOCK:', 34, 682, '#c9a6ff', 10, 'left', true); T(TALK[(_p.seed ?? 0) % TALK.length], 34, 698, '#a8b8cc', 11);
+    if (_kit()) UIKit.panel(ctx, 24, 668, 1052, 38, { accent: '#c9a6ff', glass: 0.9 });
+    else { F(20, 664, 1060, 44, 'rgba(8,10,16,0.95)'); ctx.strokeStyle = '#c9a6ff88'; ctx.lineWidth = 1; ctx.strokeRect(20.5, 664.5, 1059, 43); }
+    if (_kit()) { T('THE BLOCK', 40, 691, '#c9a6ff', 11, 'left', true); T(TALK[(_p.seed ?? 0) % TALK.length], 112, 691, '#c8d4e4', 12); }
+    else { T('THE BLOCK:', 34, 682, '#c9a6ff', 10, 'left', true); T(TALK[(_p.seed ?? 0) % TALK.length], 34, 698, '#a8b8cc', 11); }
     const dh = _hot === 'depart:';
-    F(DEPART.x, DEPART.y, DEPART.w, DEPART.h, dh ? 'rgba(255,124,32,0.16)' : 'rgba(20,10,4,0.9)');
-    ctx.strokeStyle = '#ff7c20'; ctx.strokeRect(DEPART.x + 0.5, DEPART.y + 0.5, DEPART.w - 1, DEPART.h - 1);
+    if (!_kit()) { F(DEPART.x, DEPART.y, DEPART.w, DEPART.h, dh ? 'rgba(255,124,32,0.16)' : 'rgba(20,10,4,0.9)');
+    ctx.strokeStyle = '#ff7c20'; ctx.strokeRect(DEPART.x + 0.5, DEPART.y + 0.5, DEPART.w - 1, DEPART.h - 1); }
     const off = typeof DockArt !== 'undefined' && DockArt.departing?.();      // she is lifting off (update214)
-    T(off ? 'CASTING OFF…' : 'DEPART ▶', DEPART.x + DEPART.w / 2, DEPART.y + 28, '#ff7c20', 15, 'center', false, 'Orbitron');
+    if (_kit()) UIKit.button(ctx, DEPART.x, DEPART.y, DEPART.w, DEPART.h, off ? 'CASTING OFF…' : 'DEPART  ▶', { accent: '#ff9a4d', main: true, state: dh ? 'hover' : 'normal', size: 15 });
+    else T(off ? 'CASTING OFF…' : 'DEPART ▶', DEPART.x + DEPART.w / 2, DEPART.y + 28, '#ff7c20', 15, 'center', false, 'Orbitron');
     _zones.push({ act: 'depart', id: undefined, ...DEPART });
     ctx.restore();
     ctx.textAlign = 'left';

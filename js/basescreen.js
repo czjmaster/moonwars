@@ -1980,9 +1980,9 @@ const BaseScreen = (() => {
       Object.values(R).forEach((reg, i) => {
         const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(reg.key) : !!reg.home;
         const yy = D.y + 22 + i * 20;
-        T(open ? '●' : '○', D.x, yy, open ? '#1aff8c' : '#4a4060', 11);
-        T(reg.label, D.x + 16, yy, open ? '#e0d0ff' : '#6a5a88', 11, 'left', open);
-        T(open ? 'open' : `locked · ${reg.body}`, D.x + 104, yy, open ? '#7ad8a0' : '#4a4060', 9);
+        T(open ? '●' : '○', D.x, yy, open ? '#1aff8c' : '#8a7ab0', 11);
+        T(reg.label, D.x + 16, yy, open ? '#e0d0ff' : '#b8a8d8', 11, 'left', open);              // update375: they could not be read on the dark glass
+        T(open ? 'open' : `locked · ${reg.body}`, D.x + 104, yy, open ? '#7ad8a0' : '#9a8cc0', 10);
       });
     }
 
@@ -2017,7 +2017,7 @@ const BaseScreen = (() => {
       T(`${have}/${part.need}`, P.x + P.w - 14, P.y + 22, full ? '#1aff8c' : '#9a88b8', 12, 'right', true);
       ctx.fillStyle = '#1a1028'; ctx.fillRect(P.x + 66, P.y + 32, P.w - 82, 6);
       ctx.fillStyle = full ? '#1aff8c' : '#c06bff'; ctx.fillRect(P.x + 66, P.y + 32, Math.round((P.w - 82) * f), 6);
-      T(part.from, P.x + 66, P.y + 54, '#6a5a88', 9);
+      T(part.from, P.x + 66, P.y + 54, '#a596c8', 10);
     });
 
     /* THE ONE LINE THAT MATTERS, and no button under it. */
@@ -4398,8 +4398,8 @@ const BaseScreen = (() => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffb84a';
     ctx.font = '13px Orbitron, monospace';
-    ctx.fillText('THE HILL', 40, 158);
-    ctx.fillStyle = '#9a8a70';
+    ctx.fillText('THE HILL', 40, 232);
+    ctx.fillStyle = '#c4b08c';                                        // under the planet, not across it (update375)
     ctx.font = '11px Share Tech Mono, monospace';
     /* And the heading counts what is actually on the hill. It said
        "never came home" while drawing a stone for everybody, which was
@@ -4409,10 +4409,10 @@ const BaseScreen = (() => {
     const ours = graves.filter(g => !g.enemy).length, nn = graves.length - ours;
     ctx.fillText(graves.length
       ? `${ours} brought home and buried${nn ? ` · ${nn} of theirs, no name` : ''}. Hover a marker to read the name.`
-      : 'Nobody is buried here yet. Keep it that way.', 40, 176);
+      : 'Nobody is buried here yet. Keep it that way.', 40, 250);
     if (graves.length > slots.length) {
       ctx.fillStyle = '#5f7893';
-      ctx.fillText(`(${graves.length - slots.length} more lie further up the hill)`, 40, 192);
+      ctx.fillText(`(${graves.length - slots.length} more lie further up the hill)`, 40, 266);
     }
 
     /* ── WHO NEVER CAME BACK (update68) ──────────────────────
@@ -4435,7 +4435,7 @@ const BaseScreen = (() => {
       const rowH = 15;
       const rows = Math.min(lost.length, 14);
       const boxH = 44 + Math.max(1, rows + (lost.length > rows ? 1 : 0)) * rowH;
-      const y0 = H - 24 - boxH + 34;
+      const y0 = H - 78 - boxH + 34;                                          // clear of TOWN under it (update375)
       ctx.fillStyle = 'rgba(6,8,14,0.86)';
       ctx.fillRect(x - 12, y0 - 34, LW + 24, boxH);
       ctx.strokeStyle = 'rgba(138,122,82,0.35)'; ctx.lineWidth = 1;
@@ -5052,7 +5052,13 @@ const BaseScreen = (() => {
         crate(c.x + 12 + Math.round((96 - (2 * P - 4)) / 2), c.y + 36 + Math.round((96 - (P - 4)) / 2), j);
         T(`×${j.crates}`, c.x + 104, c.y + 128, '#ffd780', 12, 'right', true);
       }
-      T(_clip(ctx, j.client, c.w - 176), c.x + 118, c.y + 52, '#e8f4ff', 11, 'left', true);   // room for the sector badge (update253)
+      {                                                                       // room for the sector badge (update253); a long name in two lines, whole (update375)
+        const w = c.w - 172; ctx.font = 'bold 11px Share Tech Mono, monospace';
+        const words = String(j.client).split(' '); let a = j.client, b = '';
+        if ((ctx.measureText?.(a)?.width ?? 0) > w && words.length > 1) { b = words.pop(); a = words.join(' '); if ((ctx.measureText(a).width) > w && words.length > 1) { b = `${words.pop()} ${b}`; a = words.join(' '); } }
+        if (b) { T(_clip(ctx, a, w), c.x + 118, c.y + 43, '#e8f4ff', 11, 'left', true); T(_clip(ctx, b, w), c.x + 118, c.y + 55, '#e8f4ff', 11, 'left', true); }
+        else T(_clip(ctx, a, w), c.x + 118, c.y + 52, '#e8f4ff', 11, 'left', true);
+      }
       T('deliver to', c.x + 118, c.y + 72, '#5f7893', 10);
       const where = Base.jobWhere(j).split(', ');
       T(where[0], c.x + 118, c.y + 86, '#e8f4ff', 11);
@@ -5141,8 +5147,8 @@ const BaseScreen = (() => {
      ['deposit', `${Base.depositOf ? Base.depositOf(j) : j.fine} CC now — back with the pay`, '#ffd780'],
      ['if it fails', `the deposit is lost · karma ${Base.jobKarma ? Base.jobKarma(j) : vip ? Base.VIP_KARMA : Base.JOB_KARMA}`, '#ff7c20'],
      ['fails when', vip ? 'he dies, or he comes home with you' : con ? 'one gets away, or they come home' : 'a crate is lost, or it comes home', '#a8b8cc']]
-      .forEach(([k, v, c], i) => { T(k, C.x + 16, C.y + 146 + i * 22, '#5f7893', 10); T(_clip(ctx, v, C.w - 126), C.x + 110, C.y + 146 + i * 22, c, 11); });
-    T('WILL IT FIT', C.x + 16, C.y + 252, '#5f7893', 11);
+      .forEach(([k, v, c], i) => { T(k, C.x + 16, C.y + 146 + i * 22, '#8ea4bd', 10); T(_clip(ctx, v, C.w - 126), C.x + 110, C.y + 146 + i * 22, c, 11); });
+    T('WILL IT FIT', C.x + 16, C.y + 258, '#8ea4bd', 11);
     const room = _jobHoldRoom(), need = j.crates * 2, food = _hold?.countOf?.('food') ?? 0;
     const reach = missions.filter(m => (m.sectors ?? 1) >= j.sector).map(m => m.label);
     const short = missions.filter(m => (m.sectors ?? 1) < j.sector).map(m => m.label);

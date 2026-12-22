@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.374';
+const GAME_VERSION = '0.375';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1016,8 +1016,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const caps = (Base.commanders?.() ?? []);
     CORP_KEYS.forEach((k, i) => {
       const r = _corpCardRect(i), D = CORP_DEFS[k], hot = _corpPick?.hover === i, col = D.color;
-      ctx.fillStyle = hot ? 'rgba(20,28,46,0.97)' : 'rgba(10,14,24,0.94)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = col; ctx.lineWidth = hot ? 3 : 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      const kit = typeof UIKit !== 'undefined' && !!UIKit.V57?.corp;                       // update375: the house's card in the kit
+      if (kit) {
+        UIKit.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, glass: 0.93 });
+        ctx.fillStyle = `${col}${hot ? '2c' : '14'}`; ctx.fillRect(r.x + 14, r.y + 14, r.w - 28, r.h - 28);
+        ctx.fillStyle = col; ctx.fillRect(r.x + 24, r.y + 120, r.w - 48, 1); ctx.fillRect(r.x + 24, r.y + 168, r.w - 48, 1);
+      } else { ctx.fillStyle = hot ? 'rgba(20,28,46,0.97)' : 'rgba(10,14,24,0.94)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      ctx.strokeStyle = col; ctx.lineWidth = hot ? 3 : 1.5; if (!kit) ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
       if (hot) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.restore(); }
       /* a face of the house */
       if (typeof CrewArt !== 'undefined' && CrewArt.faceOf && CrewArt.portrait) {
@@ -1034,11 +1039,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = '#9fb4d0'; ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(D.fullName ?? D.label, r.x + r.w / 2, r.y + 158);
       ctx.fillStyle = '#d8e2f0'; ctx.font = '11px Share Tech Mono, monospace';
-      const lines = _wrapLines(ctx, D.trade ?? '', r.w - 28);
-      lines.forEach((l, j) => ctx.fillText(l, r.x + r.w / 2, r.y + 182 + j * 15));
+      const lines = _wrapLines(ctx, D.trade ?? '', r.w - (kit ? 40 : 28));
+      lines.forEach((l, j) => ctx.fillText(l, r.x + r.w / 2, r.y + (kit ? 188 : 182) + j * 15));
       const perk = (typeof CORP_PERK_TEXT !== 'undefined' && CORP_PERK_TEXT[k]) || '';
-      ctx.font = '10px Share Tech Mono, monospace';
-      const pl = _wrapLines(ctx, perk, r.w - 28);
+      ctx.font = `${kit ? 11 : 10}px Share Tech Mono, monospace`;
+      const pl = _wrapLines(ctx, perk, r.w - (kit ? 40 : 28));
       ctx.fillStyle = col;
       pl.forEach((l, j) => ctx.fillText(l, r.x + r.w / 2, r.y + 236 + j * 14));
       const mine = caps.filter(c => c.race === k).length;
@@ -6995,15 +7000,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const at = cap.level - owed + 1;                 // the level being spent right now
     const W = Renderer.getWidth?.() ?? 1280, cx = W / 2;
     ctx.save();
-    ctx.fillStyle = 'rgba(30,24,8,0.92)'; ctx.fillRect(cx - 330, 82, 660, 44);
-    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(cx - 329.5, 82.5, 659, 43);
+    /* wide enough for its own line, and clear of the paths' names under it (update375) */
+    const pk = typeof UIKit !== 'undefined' && !!UIKit.V57?.dossier, up = pk ? 9 : 0;
+    if (pk) UIKit.panel(ctx, cx - 400, 71, 800, 47, { accent: '#ffd700', glass: 0.96 });
+    else { ctx.fillStyle = 'rgba(30,24,8,0.92)'; ctx.fillRect(cx - 330, 82, 660, 44);
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(cx - 329.5, 82.5, 659, 43); }
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd700'; ctx.font = '13px Orbitron, monospace';
-    ctx.fillText(`PROMOTION — ${cap.name}: ${rankName(at - 1)} → ${rankName(at)}`, cx, 100);
+    ctx.fillText(`PROMOTION — ${cap.name}: ${rankName(at - 1)} → ${rankName(at)}`, cx, 100 - up);
     const corp = (CORP_DEFS[cap.race] || {}).label || cap.race;
     ctx.fillStyle = '#c8d8f0'; ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText(`LEVEL ${at} of ${Commander.MAX_LEVEL}` + (owed > 1 ? `   ·   ${owed - 1} more to spend after this` : '')
-               + `   ·   one point = one small node   ·   LEADERSHIP and ENDURANCE reach ${corp} crew only`, cx, 117);
+               + `   ·   one point = one small node   ·   LEADERSHIP and ENDURANCE reach ${corp} crew only`, cx, 117 - up);
     ctx.restore();
   }
 
@@ -11986,6 +11994,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     init,
     hasCommander: _hasCommander,
     ordersOpen: _ordersOpen,                                  // update310
+    boardingOut: () => !!_boardingParty,                      // a party of ours crossing (update375, the lesson on boarding)
     /* WHICH SCREEN IS UP. One word, read-only. The promotion screen
        is the first full-screen panel with no module of its own to
        ask (`LootScreen.isOpen()` and friends answer for the rest),

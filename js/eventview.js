@@ -292,6 +292,12 @@ const EventView = (() => {
     ctx.stroke();
   }
 
+  /** A line that has to fit `w`: a smaller hand first (down to 8 px), letters lost only after that (update375). */
+  function _small(ctx, s, w) {
+    const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font ?? ''); let px = m ? +m[1] : 11;
+    while (px > 8 && ctx.measureText(String(s ?? '')).width > w) { px -= 0.5; ctx.font = ctx.font.replace(/[\d.]+px/, `${px}px`); }
+    return _fit(ctx, s, w);
+  }
   function _fit(ctx, s, w) {
     s = String(s ?? '');
     if (ctx.measureText(s).width <= w) return s;
@@ -349,7 +355,7 @@ const EventView = (() => {
     ctx.fillText(_fit(ctx, sp.name || sp.role || '—', COL_W), cx, fy + fw + 18);
     if (sp.name && sp.role) {
       ctx.fillStyle = accent; ctx.font = '10px Share Tech Mono, monospace';
-      ctx.fillText(_fit(ctx, sp.role, COL_W), cx, fy + fw + 32);
+      ctx.fillText(_small(ctx, sp.role, COL_W + 16), cx, fy + fw + 32);
     }
     // the voice meter
     const bars = 9, bw = 4, gap = 3, total = bars * bw + (bars - 1) * gap;
@@ -404,7 +410,7 @@ const EventView = (() => {
     ctx.textAlign = 'center';
     if (sp.name && sp.role) {
       ctx.fillStyle = accent; ctx.font = '11px Share Tech Mono, monospace';
-      ctx.fillText(_fit(ctx, sp.role, COL_W), cx, ny + 36);
+      ctx.fillText(_small(ctx, sp.role, COL_W + 16), cx, ny + 36);
     }
     ctx.textAlign = 'left';
     /* the pips: ours his hit points, theirs the voice while it speaks */

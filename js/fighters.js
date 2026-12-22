@@ -789,6 +789,13 @@ const Fighters = (() => {
     }
     return null;
   }
+  /** Where she stands docked, as `boardAt` finds her — the lesson frames it (update375). */
+  function seatRect(ship, sys) {
+    const f = of(sys), room = roomOf(ship, sys);
+    if (!f || !room || f.state !== 'docked' || f.lift > 0) return null;
+    const G = geom(ship, room), s = onPlatform(ship, G, 0);
+    return { x: s.x - s.len / 2 - 4, y: s.floor - G.fighterH - 8, w: s.len + 8, h: G.fighterH + 12 };
+  }
   /** Why this hand cannot BOARD her (the right-click menu, update263), or null. */
   function boardWhy(ship, sys, c) {
     const f = of(sys);
@@ -1493,7 +1500,7 @@ const Fighters = (() => {
   return { of, hangars, refusal, fireEvery, geom, platformY, update, step, settle, drawInRoom, drawBelow, drawAir, drawFighter, status,
            shootDown, modRects, airRects, target, targetAt, targetLive, aimFor, track, receiveHit, hitModule, dodge, crewAway,
            board, disembark, climbOut, cockpitSpot, refit, levelOf, SPANS, SOCKET, NICHE,
-           tierOf, markOf, poweredTier, setMark, isLost, restore, saveOf, order, buttons, buttonAt, boardAt, away, abandon, idle,
+           tierOf, markOf, poweredTier, setMark, isLost, restore, saveOf, order, buttons, buttonAt, boardAt, seatRect, away, abandon, idle,
            liftWhy, launchWhy, AUTO, aboard, iconAct, boardWhy,
            eject, airAt, catchUp, homeAll, coverStep, overHer, drawCharge, drawSkin, socketSpot, CRASH, ROOF_BOX };
 })();

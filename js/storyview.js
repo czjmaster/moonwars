@@ -380,6 +380,12 @@ const StoryView = (() => {
       ctx.globalAlpha = g;
       ctx.textAlign = 'center';
       /* ACT I · CHAPTER N, typed */
+      /* a shade under the words (update375): the painting's lit windows ran through them */
+      const sh = ctx.createRadialGradient?.(0, 0, 0, 0, 0, 1);
+      if (sh) {
+        sh.addColorStop(0, 'rgba(3,5,10,0.78)'); sh.addColorStop(0.6, 'rgba(3,5,10,0.5)'); sh.addColorStop(1, 'rgba(3,5,10,0)');
+        ctx.save(); ctx.globalAlpha = g * 0.95; ctx.translate(W / 2, cy + 8); ctx.scale(380, 130); ctx.fillStyle = sh; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+      }
       const kick = `CHAPTER ${ch.n}`;            /* the act stands above it, big (update307) */
       const nk = Math.max(0, Math.min(kick.length, Math.floor((t - O.KICK) / 0.035)));
       ctx.fillStyle = GOLD; ctx.font = `11px ${MONO}`;
@@ -425,7 +431,7 @@ const StoryView = (() => {
         ctx.fillStyle = '#c8d8f0'; ctx.font = `14px ${MONO}`;
         ctx.fillText(ch.line ?? '', W / 2, cy + 50);
         if (who) {
-          ctx.fillStyle = DIM; ctx.font = `10px ${MONO}`;
+          ctx.fillStyle = '#b8a888'; ctx.font = `11px ${MONO}`;
           ctx.fillText(`from ${who}${role ? ' · ' + role : ''}`, W / 2, cy + 74);
         }
       }

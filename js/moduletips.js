@@ -283,6 +283,136 @@ const ModuleTips = (() => {
                        [[`up — the hold runs into her tank; it drops by itself when she is full. ${unit}`, COL.dim]]],
     ok: (s) => !!s.tankFeed?.[kind] || !flFillable(s, kind),
     marks: () => [{ r: flLever(kind), col: MARK, word: 'CLICK' }] });
+  /* ══ WHAT COMES LATER (update375, jj 22.12: „samouczek dla rozdziału 2 … abordaż wroga, więźniowie, myśliwce”) ══ the same way:
+     each once, the first time it can be done, one green frame at a time. */
+  const flZone = (s, type) => {                                                   // a module's own button on the power bar (the cloak's, the hangar's)
+    if (typeof Renderer === 'undefined' || !Renderer.getPowerClickZones) return null;
+    const i = (s?.systems ?? []).findIndex(q => q.type === type), z = i < 0 ? [] : Renderer.getPowerClickZones().filter(q => q.sysActivateIndex === i);
+    if (!z.length) return null;
+    const x0 = Math.min(...z.map(q => q.x)), y0 = Math.min(...z.map(q => q.y));
+    return { x: x0, y: y0, w: Math.max(...z.map(q => q.x + q.w)) - x0, h: Math.max(...z.map(q => q.y + q.h)) - y0 };
+  };
+  const flOrder = (k) => { const q = typeof Renderer !== 'undefined' ? Renderer.orderRects?.()?.[k] : null; return q && q.w > 4 && q.x > 0 ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; };
+  const flCM = () => (typeof CombatManager !== 'undefined' ? CombatManager : null);
+  const flFighting = () => !!flCM()?.isActive?.();
+  const flHole = (s) => (s?.rooms ?? []).find(q => s.breaches?.hasBreachInRoom?.(q.id)) ?? null;
+  const flHurt = (s) => (s?.crew ?? []).filter(c => c && c.isPlayer && !c.isPet && !c.isRobot && !c.dead && !c.down && c.maxHp > 0 && c.hp < c.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null;
+  const flBeaten = (s) => (s?.crew ?? []).find(c => c && !c.isPlayer && !c.isPet && !c.isPrisoner && !c.isPassenger && !c.dead && !c.dying && c.down) ?? null;
+  const flMan = (c) => (c ? { x: c.x - 14, y: c.y - 36, w: 28, h: 40 } : null);
+  const flAway = () => (flCM()?.enemyShip?.crew ?? []).filter(c => c && c.isPlayer && !c._survivor && !c.dead).length;
+  const flOver = (s) => !!(typeof Game !== 'undefined' && Game.boardingOut?.()) || flAway() > 0;
+  const flSelected = (c) => { try { return !!UI.getSelectedCrewAll?.().includes(c); } catch (e) { return false; } };
+  const flRow = (c) => (c && typeof Renderer !== 'undefined' && Renderer.crewRowRect ? Renderer.crewRowRect(c) : null);
+  const flHangar = (s) => { const sys = flSys(s, 'hangar'); return sys && typeof Fighters !== 'undefined' ? { sys, f: Fighters.of?.(sys), act: Fighters.iconAct?.(s, sys) } : null; };
+  /** The craft on her platform, as the right click finds her. */
+  const flCraft = (s) => { const h = flHangar(s); return h?.f ? Fighters.seatRect?.(s, h.sys) ?? flRoom(s, 'hangar') : null; };
+  const LATER = {
+    hole: {
+      head: 'A HOLE IN THE HULL', module: null,
+      when: (s) => !!flHole(s),
+      steps: [
+        { key: 'send', lines: [[['Her ', COL.text], ['air', '#8fd4ff'], [' runs out through it. Send a ', COL.text], ['hand', COL.hand], [' into that room — he welds it shut.', COL.text]],
+                               [['Two weld faster. Shut the doors round it, and only that room goes empty.', COL.dim]]],
+          ok: (s) => { const q = flHole(s); return !q || flSent(s, q); },
+          marks: (s) => flThen(s, flHole(s), 'PATCH') },
+        { key: 'wait', lines: [[['He works on his ', COL.text], ['suit', '#8fd4ff'], [' in there. Empty, he loses HP — call him out before that.', COL.text]],
+                               [['Patched, LIFE SUPPORT fills the room again by itself.', COL.dim]]],
+          ok: (s) => !flHole(s), wait: 20,
+          marks: (s) => { const q = flHole(s); return q ? [{ r: q, col: MARK, word: 'WELDING' }] : []; } },
+      ],
+      done: [[['Tight again.', COL.hand], [' Heavy guns and missiles make the holes — keep somebody free for them.', COL.text]], []],
+    },
+    medbay: {
+      head: 'A HURT MAN', module: 'medbay',
+      when: (s) => !!flRoom(s, 'medbay') && !!flHurt(s) && ![flHurt(s).roomId, flHurt(s).homeRoomId].includes(flRoom(s, 'medbay').id) && !flBoarders(s).length,
+      steps: [
+        { key: 'send', lines: [[['He does not heal by himself. Pick the ', COL.text], ['hurt', COL.aim], [' one, then click the ', COL.text], ['MEDBAY', '#f2f6fa'], ['.', COL.text]],
+                               [['It heals whoever stands in it. No power, no healing.', COL.dim]]],
+          ok: (s) => { const c = flHurt(s), q = flRoom(s, 'medbay'); return !c || c.homeRoomId === q?.id || c.roomId === q?.id; },
+          marks: (s) => { const c = flHurt(s); return flSelected(c) ? [{ r: flRoom(s, 'medbay'), col: MARK, word: 'CLICK' }] : [{ r: flRow(c), col: MARK, word: 'PICK' }]; } },
+      ],
+      done: [[['Whole again, send him back to his ', COL.text], ['post', COL.hand], ['.', COL.text]],
+             [['No medbay near? Right-click him: HEAL — a dose from the hold.', COL.dim]]],
+    },
+    beaten: {
+      head: 'ONE OF THEIRS IS DOWN', module: null,
+      when: (s) => !!flBeaten(s),
+      steps: [
+        { key: 'menu', lines: [[['He is beaten, not dead. ', COL.text], ['RIGHT-CLICK', COL.hand], [' him: ', COL.text], ['FINISH', COL.aim], [' — or leave him lying.', COL.text]],
+                               [['A right click on anybody opens what can be done with him: FEED, HEAL, SEARCH, BAG.', COL.dim]]],
+          ok: (s) => !flBeaten(s), wait: 25,
+          marks: (s) => [{ r: flMan(flBeaten(s)), col: MARK, word: 'RIGHT-CLICK' }] },
+      ],
+      done: [[['SEARCH', COL.power], [' a body: his weapon may still be on him.', COL.text]], []],
+    },
+    board: {
+      head: 'GO OVER TO THEM', module: null, max: 180,
+      when: (s) => { try { return flFighting() && typeof Story !== 'undefined' && Story.on('boarding') && !!Game.hasCommander?.() && !!Game.ordersOpen?.('board') && !flBoarders(s).length
+                                 && !flCM().enemyShip?.isDerelict && (s.crew ?? []).filter(c => c.isPlayer && !c.isPet && !c.dead).length >= 3 && _fightT > 10; } catch (e) { return false; } },
+      begin: (s) => { try { ShipConsole.mfdSet?.('orders'); } catch (e) { /* the page stays */ } },
+      steps: [
+        { key: 'pick', lines: [[['Your captain can send up to ', COL.text], ['three', COL.hand], [' across. Pick who goes — a drag of the mouse takes several.', COL.text]],
+                               [['Leave a pilot and a gunner. The best in COMBAT go first.', COL.dim]]],
+          ok: () => flPicked(),
+          marks: (s) => [{ r: flFreeRow(s), col: MARK, word: 'PICK' }] },
+        { key: 'order', lines: [[['Now ', COL.text], ['BOARD', COL.aim], ['. They cross the void and cut their airlock open. It costs the captain ', COL.text], ['5 knowledge', COL.power], ['.', COL.text]],
+                                [['Out there only Pegasus and robots go unhurt; the rest lose HP all the way.', COL.dim]]],
+          ok: (s) => flOver(s),
+          marks: (s) => (flPicked() ? [{ r: flOrder('board'), col: MARK, word: 'CLICK' }] : [{ r: flFreeRow(s), col: MARK, word: 'PICK' }]) },
+        { key: 'recall', lines: [[['On their deck: click a room of theirs to send them on. ', COL.text], ['RECALL', '#4db8ff'], [' brings them home.', COL.text]],
+                                 [['Her hull gone, or your jump — whoever is still over there is lost. Call them back first.', COL.aim]]],
+          ok: (s) => !flOver(s), wait: 45,
+          marks: () => (flAway() ? [{ r: flOrder('recall'), col: MARK, word: 'TO CALL THEM BACK' }] : []) },
+      ],
+      done: [[['A crew beaten to the last man leaves you ', COL.text], ['the whole ship', COL.power], [' to search.', COL.text]], []],
+    },
+    prisoners: {
+      head: 'A PRISONER', module: 'carbonite',
+      when: (s) => (s.prisoners ?? []).length > 0 && !!flSys(s, 'carbonite'),
+      steps: [
+        { key: 'power', lines: [[['He lies frozen in the ', COL.text], ['CRYO BAY', '#8fd4ff'], ['. It needs ', COL.text], ['power', COL.power], [' — click its bars. Without it he thaws and gets out.', COL.text]],
+                                [['One level holds one man.', COL.dim]]],
+          ok: (s) => (flSys(s, 'carbonite')?.power ?? 0) >= Math.min((s.prisoners ?? []).length, flSys(s, 'carbonite')?.maxPower ?? 1),
+          marks: (s) => [{ r: flPips(s, 'carbonite'), col: MARK, word: 'CLICK' }] },
+      ],
+      done: [[['A PRISON on the map', COL.hand], [' pays for him, and so does home. A face off the ', COL.text], ['WANTED', COL.power], [' board pays most.', COL.text]],
+             [['Loose on your deck? Beat him, then right-click: CELL.', COL.dim]]],
+    },
+    cloak: {
+      head: 'THE CLOAK', module: 'cloaking',
+      when: (s) => { const c = flSys(s, 'cloaking'); return flFighting() && _fightT > 6 && !!c && (c.effectivePower?.() ?? c.power) > 0 && !c.cloakActive && !(c.cloakCd > 0); },
+      steps: [
+        { key: 'on', lines: [[['For a few seconds they cannot see her — most shots ', COL.text], ['miss.', COL.hand], [' Click the cloak when their gun is about to fire.', COL.text]],
+                             [['Then it has to charge again. A hand at it brings it back sooner.', COL.dim]]],
+          ok: (s) => { const c = flSys(s, 'cloaking'); return !c || c.cloakActive || c.cloakCd > 0; },
+          marks: (s) => [{ r: flZone(s, 'cloaking'), col: MARK, word: 'CLICK' }] },
+      ],
+      done: [[['Their charge bars are over their guns', COL.power], [' — wait for the big one.', COL.text]], []],
+    },
+    fighter: {
+      head: 'YOUR FIGHTER', module: 'hangar', max: 180,
+      when: (s) => { const h = flHangar(s); return flFighting() && _fightT > 5 && !!h?.f && h.f.state === 'docked'; },
+      steps: [
+        { key: 'pilot', lines: [[['She needs a ', COL.text], ['pilot', COL.hand], ['. Pick a man, then ', COL.text], ['RIGHT-CLICK', COL.hand], [' the fighter: BOARD.', COL.text]],
+                                [['Your best PILOTING after the helmsman. A robot cannot fly her alone.', COL.dim]]],
+          ok: (s) => { const f = flHangar(s)?.f; return !f || f.state !== 'docked' || !!(f.pilot && !f.pilot.isRobot); },
+          marks: (s) => (flPicked() ? [{ r: flCraft(s), col: MARK, word: 'RIGHT-CLICK' }] : [{ r: flFreeRow(s), col: MARK, word: 'PICK' }]) },
+        { key: 'ready', lines: [[['Now a ', COL.text], ['hand', COL.hand], [' at the launch console in the hangar, and ', COL.text], ['2 power', COL.power], ['.', COL.text]],
+                                [['The word under HGR says what is missing: NO OP, 2 PWR.', COL.dim]]],
+          ok: (s) => { const h = flHangar(s); return !h?.f || h.f.state !== 'docked' || !!h.act?.on; },
+          marks: (s) => (flHangar(s)?.act?.text === '2 PWR' ? [{ r: flPips(s, 'hangar'), col: MARK, word: 'CLICK' }] : flThen(s, flRoom(s, 'hangar'), 'CLICK')) },
+        { key: 'go', lines: [[['LAUNCH', COL.hand], [' — the button of the hangar on the console. The lift takes her down and she flies at them.', COL.text]],
+                             [['With a gun picked you can also click one of theirs in the air.', COL.dim]]],
+          ok: (s) => { const f = flHangar(s)?.f; return !f || f.state !== 'docked' || f.order === 'launch'; },
+          marks: (s) => [{ r: flZone(s, 'hangar'), col: MARK, word: 'LAUNCH' }] },
+        { key: 'back', lines: [[['The same button now says ', COL.text], ['RECALL', COL.power], ['. She comes home to mend and to load.', COL.text]],
+                               [['Jump with her outside and she is lost, her pilot with her.', COL.aim]]],
+          ok: (s) => { const f = flHangar(s)?.f; return !f || (f.state === 'docked' && f.order !== 'launch'); }, wait: 25,
+          marks: (s) => [{ r: flZone(s, 'hangar'), col: MARK, word: 'RECALL' }] },
+      ],
+      done: [[['A won fight brings her home by itself.', COL.text]], []],
+    },
+  };
   const FIGHT_LESSONS = {
     salvage: {
       head: 'THE WRECKAGE', module: null, max: 240, at: { x: 150, y: 60, w: 400, h: 132 }, first: true,
@@ -385,7 +515,8 @@ const ModuleTips = (() => {
              [['the one they wreck is the one they stand in.', COL.dim]]],
     },
   };
-  const FL_ORDER = ['salvage', 'shields', 'evade', 'boarders', 'fire', 'repair', 'tanks'];
+  Object.assign(FIGHT_LESSONS, LATER);
+  const FL_ORDER = ['salvage', 'shields', 'evade', 'boarders', 'fire', 'hole', 'beaten', 'repair', 'medbay', 'fighter', 'cloak', 'prisoners', 'board', 'tanks'];
   let _fl = null;    // { key, i, t, total, done }
   function flDue(ship) {
     if (!FL.on || !ship || !seen('weapons')) return null;
@@ -397,6 +528,7 @@ const ModuleTips = (() => {
     _fl = { key, i: 0, t: 0, total: 0, done: false };
     _mark('L_' + key);
     const m = FIGHT_LESSONS[key].module; if (m) _mark(m);
+    FIGHT_LESSONS[key].begin?.();
     if (key === 'evade') _mark('engines');
   }
   function flStep(dt, ship) {
@@ -471,7 +603,7 @@ const ModuleTips = (() => {
    *  room over it), or from the right for what stands in the top left corner (the crew list). */
   function _outline(ctx, r, _col, word, now, below = false) {
     const col = MARK;
-    const side = r.y < 60 && r.x < 200;
+    const side = r.x < 200 && (r.y < 60 || (r.x < 20 && r.y < 420 && r.w < 200));          // any row of the crew list, not only the first (update375)
     if (!side && r.y < 60) below = true;
     const p = 0.5 + 0.5 * Math.sin(now * 6);
     ctx.save();

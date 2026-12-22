@@ -285,6 +285,7 @@ const GAME_EXPORT = `return {
     init,
     hasCommander: _hasCommander,
     ordersOpen: _ordersOpen,                                  // update310
+    boardingOut: () => !!_boardingParty,                      // a party of ours crossing (update375, the lesson on boarding)
     /* WHICH SCREEN IS UP. One word, read-only. The promotion screen
        is the first full-screen panel with no module of its own to
        ask (\`LootScreen.isOpen()\` and friends answer for the rest),
@@ -295,7 +296,7 @@ const GAME_EXPORT = `return {
 // that predates a helper — the baseline run then fails on the specific
 // assertion instead of blowing up at load time.
 const T_REF = (n) => `get ${n}() { return typeof ${n} !== 'undefined' ? ${n} : undefined; }`;
-const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen: typeof _ordersOpen !== 'undefined' ? _ordersOpen : undefined, state: () => STATE, __test: {
+const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen: typeof _ordersOpen !== 'undefined' ? _ordersOpen : undefined, boardingOut: () => !!(typeof _boardingParty !== 'undefined' && _boardingParty), state: () => STATE, __test: {
   ${['_makeParty', '_updateParty', '_drawParty', '_drawCombat', '_updateCombat',
      '_launchBoarders', '_recallBoarders', '_recoverBoarders', '_returnBoarder',
      '_resolveEvent', '_crewClickResolve', '_playerCrewAliveCount',
