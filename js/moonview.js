@@ -504,9 +504,13 @@ const MoonView = (() => {
   /* THE KIT ON THE MOON'S SCREEN (update377, `UIKit.V57.moon`): her card, the card under the globe, the banner and the
      button in the base's steel, the two dimmest inks a step brighter. Off: the flat boxes. */
   const _kit = () => typeof UIKit !== 'undefined' && !!UIKit.V57?.moon;
+  const AU = { '#4db8ff': '#e9bd62', '#e8f0ff': '#f6d88f' };      // the titles in gold (update379)
   const LIT = { '#5f7893': '#9fb4cc', '#7a90a8': '#a8b8cc' };
+  /* THE GLOBE'S OWN WORDS (update378): a shut contract, a chapter to come and a sector's name were grey on grey rock */
+  const INK = () => _kit() ? { shut: '#c8d2e2', dia: '#9aa8c0', later: '#dbe4f0', sector: 'rgba(238,244,252,0.95)', veil: 'rgba(4,8,16,0.68)', sa: 1 }
+                           : { shut: '#8a94a8', dia: '#6a7488', later: '#b4c0d2', sector: 'rgba(220,230,245,0.7)', veil: 'rgba(4,8,16,0.45)', sa: 0.75 };
   const EDGE = { '#1e2d4a': '#4db8ff', '#6a5630': '#ffd27a', '#3a3040': '#ff8a95', '#1e4a5a': '#5fe8ff' };      // the flat boxes' dark lines → the panel's accent
-  function _text(ctx, s, x, y, col, font, align = 'left') { ctx.fillStyle = (_kit() && LIT[col]) || col; ctx.font = font; ctx.textAlign = align; ctx.fillText(s, x, y); }
+  function _text(ctx, s, x, y, col, font, align = 'left') { ctx.fillStyle = (_kit() && ((UIKit.SKIN?.on && AU[col]) || LIT[col])) || col; ctx.font = font; ctx.textAlign = align; ctx.fillText(s, x, y); }
   function _box(ctx, x, y, w, h, fill = 'rgba(6,10,20,0.82)', line = '#1e2d4a') {
     if (_kit()) { UIKit.panel(ctx, x, y, w, h, { accent: EDGE[line] ?? line, glass: 0.9 }); return; }
     ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill();
@@ -616,9 +620,9 @@ const MoonView = (() => {
       const r = { x: x - w / 2, y: y - 10, w, h: 26 };
       if (_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) return;   // a place's own label wins
       _placed.push(r);
-      ctx.globalAlpha = Math.min(1, (v.z - 0.25) * 3) * 0.75;
-      ctx.fillStyle = 'rgba(4,8,16,0.45)'; ctx.fillRect(r.x, r.y, r.w, r.h - 2);
-      _text(ctx, s.name, x, y, 'rgba(220,230,245,0.7)', FONT_T(9), 'center');
+      ctx.globalAlpha = Math.min(1, (v.z - 0.25) * 3) * INK().sa;
+      ctx.fillStyle = INK().veil; ctx.fillRect(r.x, r.y, r.w, r.h - 2);
+      _text(ctx, s.name, x, y, INK().sector, FONT_T(9), 'center');
       const who = s.role === 'home' ? 'YOUR HOUSE' : s.role === 'neutral' ? 'STANDS ASIDE' : `ACT ${['', 'I', 'II', 'III', 'IV'][s.act] ?? s.act}`;
       _text(ctx, `${who} · ${Moon.houseLabel(house).toUpperCase()}`, x, y + 12, Moon.houseColor(house), FONT_M(8), 'center');
       ctx.globalAlpha = 1;
@@ -703,7 +707,7 @@ const MoonView = (() => {
       ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
       ctx.fillStyle = 'rgba(4,8,16,0.62)';
       ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, LH);
-      _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : later ? '#b4c0d2' : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
+      _text(ctx, name, spot.lx, ly - 1, sel ? '#ffffff' : later ? INK().later : '#dfe8f4', FONT_T(sel ? 11 : 10), spot.left ? 'right' : 'left');
       if (full) _text(ctx, sub, spot.lx, ly + 11, isA ? '#ffd27a' : later ? '#7a8aa0' : '#8fa4bf', FONT_M(8), spot.left ? 'right' : 'left');
       ctx.restore();
       zones.push({ x: p.x - 11, y: p.y - 11, w: 22, h: 22, act: 'moonPick', arg: t.id });
@@ -740,7 +744,7 @@ const MoonView = (() => {
     list.forEach(c => {
       const p = markAt(c); if (!p) return;
       const m = c.mission, shut = typeof missionRefusal === 'function' ? missionRefusal(m) : null;
-      const col = shut ? '#6a7488' : '#5fe8ff', sel = _sel === c.id, fade = Math.min(1, (p.z - 0.04) * 5);
+      const col = shut ? INK().dia : '#5fe8ff', sel = _sel === c.id, fade = Math.min(1, (p.z - 0.04) * 5);
       ctx.save(); ctx.globalAlpha = fade;
       if (sel) { ctx.strokeStyle = 'rgba(95,232,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.stroke(); }
       const d = 7;
@@ -771,7 +775,7 @@ const MoonView = (() => {
         ctx.strokeStyle = 'rgba(95,232,255,0.3)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(p.x + (spot.left ? -8 : 8), p.y); ctx.lineTo(spot.lx + (spot.left ? 4 : -4), ly - 3); ctx.stroke();
         ctx.fillStyle = 'rgba(4,8,16,0.62)'; ctx.fillRect(spot.left ? spot.lx - w - 2 : spot.lx - 4, ly - 12, w + 6, LH);
-        _text(ctx, name, spot.lx, ly - 1, shut ? '#8a94a8' : sel ? '#ffffff' : '#c8f4ff', FONT_T(9), spot.left ? 'right' : 'left');
+        _text(ctx, name, spot.lx, ly - 1, shut ? INK().shut : sel ? '#ffffff' : '#c8f4ff', FONT_T(9), spot.left ? 'right' : 'left');
         if (full) _text(ctx, sub, spot.lx, ly + 11, shut ? '#ff8a95' : '#5fe8ff', FONT_M(8), spot.left ? 'right' : 'left');
       }
       ctx.restore();

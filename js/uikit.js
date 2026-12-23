@@ -26,6 +26,14 @@
 const UIKit = (() => {
   const STEEL = { dark: '#0b0f18', face: '#1a2232', hi: '#5c687e', mid: '#343e52', lo: '#151b28', rivet: '#8a94a8',
                   copper: '#b8743a', copperHi: '#e0a060' };
+  /* ══ OBSIDIAN AND GOLD, WITH THE GLASS KEYS (update379) ══ jj 23.12, off the four pictures: „drugi image ma lepsze
+     przyciski, a ostatni image ma najlepszą grafikę … UI też tak jak te z czwartego” — the windows of picture C (black
+     stone, a double gold line, lapis under what is picked, the winged sun), the buttons of picture A (dark glass, two
+     cut corners, a lit lower edge; the main one filled bright). `SKIN.on` false: the riveted steel of v41. */
+  const SKIN = { on: true };
+  const GOLD = { dark: '#07080e', face: '#141626', hi: '#c79a3f', mid: '#7a6231', lo: '#0b0c14', rivet: '#e9c46a',
+                 copper: '#c79a3f', copperHi: '#f6d88f' };
+  const _S = () => SKIN.on ? GOLD : STEEL;
   const FONT = { title: 'Orbitron, monospace', data: 'Share Tech Mono, monospace' };
   /* the v41 sheets: where each piece sits on its picture (the guides' own numbers) */
   const ART = {
@@ -94,29 +102,110 @@ const UIKit = (() => {
   /* ── the steel frame drawn in code: bevel, corner brackets, rivets, a copper inlay ── */
   function _steel(ctx, x, y, w, h, o = {}) {
     const t = o.thick ?? 4, br = o.bracket ?? 16;
-    R(ctx, x, y, w, t, STEEL.mid); R(ctx, x, y + h - t, w, t, STEEL.mid);
-    R(ctx, x, y, t, h, STEEL.mid); R(ctx, x + w - t, y, t, h, STEEL.mid);
-    R(ctx, x, y, w, 1, STEEL.hi); R(ctx, x, y, 1, h, STEEL.hi);                       // light from the top left
-    R(ctx, x, y + h - 1, w, 1, STEEL.dark); R(ctx, x + w - 1, y, 1, h, STEEL.dark);
-    R(ctx, x + t, y + t, w - 2 * t, 1, STEEL.dark); R(ctx, x + t, y + t, 1, h - 2 * t, STEEL.dark);
+    R(ctx, x, y, w, t, _S().mid); R(ctx, x, y + h - t, w, t, _S().mid);
+    R(ctx, x, y, t, h, _S().mid); R(ctx, x + w - t, y, t, h, _S().mid);
+    R(ctx, x, y, w, 1, _S().hi); R(ctx, x, y, 1, h, _S().hi);                       // light from the top left
+    R(ctx, x, y + h - 1, w, 1, _S().dark); R(ctx, x + w - 1, y, 1, h, _S().dark);
+    R(ctx, x + t, y + t, w - 2 * t, 1, _S().dark); R(ctx, x + t, y + t, 1, h - 2 * t, _S().dark);
     if (o.copper !== false && w > 120) {                                                // the copper inlay, top and bottom middles
       const cw = Math.min(160, w * 0.28);
-      R(ctx, x + w / 2 - cw / 2, y + 1, cw, 2, STEEL.copper); R(ctx, x + w / 2 - cw / 2, y + 1, cw, 1, STEEL.copperHi);
-      R(ctx, x + w / 2 - cw / 2, y + h - 3, cw, 2, STEEL.copper);
+      R(ctx, x + w / 2 - cw / 2, y + 1, cw, 2, _S().copper); R(ctx, x + w / 2 - cw / 2, y + 1, cw, 1, _S().copperHi);
+      R(ctx, x + w / 2 - cw / 2, y + h - 3, cw, 2, _S().copper);
     }
     // the four corner brackets, a rivet in each
     [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([cx, cy, sx, sy]) => {
-      ctx.fillStyle = STEEL.mid;
+      ctx.fillStyle = _S().mid;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * br, cy); ctx.lineTo(cx + sx * br, cy + sy * (t + 2));
       ctx.lineTo(cx + sx * (t + 2), cy + sy * br); ctx.lineTo(cx, cy + sy * br); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 1; ctx.stroke();
-      R(ctx, cx + sx * 5 - 1, cy + sy * 5 - 1, 2, 2, STEEL.rivet);
+      ctx.strokeStyle = _S().hi; ctx.lineWidth = 1; ctx.stroke();
+      R(ctx, cx + sx * 5 - 1, cy + sy * 5 - 1, 2, 2, _S().rivet);
     });
+  }
+
+  /* ── the pieces of the new look ── */
+  function _grad(ctx, x, y, w, h, a, b, flat = false) {
+    if (!ctx.createLinearGradient) return a;
+    const g = ctx.createLinearGradient(x, y, flat ? x + w : x, flat ? y : y + h); g.addColorStop(0, a); g.addColorStop(1, b); return g;
+  }
+  function _gem(ctx, x, y, r, col = '#e9c46a') {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill();
+  }
+  /** The winged sun, `w` wide, its disc at cx, cy. */
+  function _sun(ctx, cx, cy, w) {
+    const k = w / 220;
+    ctx.save(); ctx.strokeStyle = '#e9c46a'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(cx + s * 12 * k, cy + (i * 4 - 5) * k);
+      ctx.bezierCurveTo(cx + s * 40 * k, cy + (i * 6 - 13) * k, cx + s * (70 - i * 8) * k, cy + (i * 6 - 11) * k, cx + s * (102 - i * 18) * k, cy + (i * 7 - 7) * k); ctx.stroke();
+    }
+    ctx.fillStyle = '#c8452e'; ctx.beginPath(); ctx.arc(cx, cy, 8 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 11 * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  function _panelGold(ctx, x, y, w, h, glass, o) {
+    if (glass > 0) {
+      const a = Math.min(1, glass + 0.06);
+      ctx.fillStyle = _grad(ctx, x, y, w, h, `rgba(25,28,50,${a})`, `rgba(8,9,16,${a})`); ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    }
+    ctx.strokeStyle = GOLD.hi; ctx.lineWidth = 1.5; ctx.strokeRect(x - 3.25, y - 3.25, w + 6.5, h + 6.5);
+    ctx.strokeStyle = rgba(GOLD.hi, 0.4); ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    if (w > 60 && h > 40) [[x - 3, y - 3], [x + w + 3, y - 3], [x - 3, y + h + 3], [x + w + 3, y + h + 3]].forEach(([a, b]) => _gem(ctx, a, b, 3));
+    if (glass > 0 && !o.title && w >= 280 && h >= 400) {                          // a big window wears the sun on its top edge
+      ctx.fillStyle = '#12142a'; ctx.fillRect(x + w / 2 - 12, y - 6, 24, 6);
+      _sun(ctx, x + w / 2, y - 3, 110);
+    }
+  }
+  /** The glass key: the upper left and the lower right corner cut. */
+  function _cut(ctx, x, y, w, h, c) {
+    ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + c); ctx.closePath();
+  }
+  /** Which key it is: its glass, its lit edge and its ink. Red accents are the dangerous ones. */
+  function keyLook(acc, st, o = {}) {
+    const n = parseInt(String(acc).slice(1, 7), 16), R0 = n >> 16, G0 = (n >> 8) & 255, B0 = n & 255;
+    const red = R0 > 200 && G0 < 130 && B0 < 150, hot = st === 'hover', down = st === 'pressed';
+    if (st === 'disabled') return { a: '#1c212d', b: '#141823', edge: null, ink: BTN.OFF, sub: BTN.OFF_SUB };
+    if (red) return { a: down ? '#64222a' : hot ? '#b0434a' : '#7c2f34', b: down ? '#64222a' : hot ? '#7a2830' : '#491920', edge: '#ff7a70', ink: '#ffe9e6', sub: '#f3c3bf' };
+    if (down) return { a: '#0e5d86', b: '#0b4a6c', edge: acc, ink: '#ffffff', sub: '#c8e6f5' };
+    if (o.main) return { a: hot ? '#e2fcff' : '#9df4ff', b: hot ? '#5fd5ff' : '#2cbcf5', edge: '#ffffff', ink: '#03202c', sub: '#0a3a4e' };
+    if (o.on) return { a: '#33749c', b: '#1d4a6e', edge: acc, ink: '#ffffff', sub: '#cfe8f7' };
+    return { a: hot ? '#31739f' : '#284468', b: hot ? '#1f5480' : '#162640', edge: acc, ink: hot ? '#ffffff' : '#d5ecff', sub: hot ? '#dcefff' : '#a4bcd6' };
+  }
+  /* line icons for the keys, on a 16-unit square; a word without one keeps the sheet's picture */
+  const LINE = {
+    launch: 'M8 1.5c2.6 2 3.4 4.8 2.8 8.200H5.200C4.600 6.300 5.400 3.500 8 1.500zM5.200 8 3 10.800l2.300.2M10.800 8 13 10.800l-2.300.2M7 12.500v1.700M9 12.500v1.700',
+    back: 'M13 8H3M7 4 3 8l4 4', town: 'M2 14V7l4-3v10M6 14V2.500h5V14M11 7h3v7M1 14h14M8 5.500h1M8 8h1M8 10.500h1',
+    padlock: 'M3.500 7h9v6.500h-9zM5.500 7V5a2.500 2.500 0 0 1 5 0v2', pin: 'M8 14s4.500-4.300 4.500-7.500a4.500 4.500 0 0 0-9 0C3.500 9.700 8 14 8 14zM8 5v3M6.500 6.500h3',
+    repair: 'M10.500 2.500a3.500 3.500 0 0 0-3.300 4.700L2.500 12l1.500 1.500 4.800-4.700a3.500 3.500 0 0 0 4.500-4.300L11 6.500 9.500 5z',
+    cross: 'M4 4l8 8M12 4l-8 8', check: 'M3 8.500l3.500 3.500L13 4.500', plus: 'M8 3v10M3 8h10', minus: 'M3 8h10',
+    cart: 'M1.500 3H4l1.500 7.500h7L14 5H4.600M6.500 13h.1M11.500 13h.1', pencil: 'M3 13l.5-2.500L11 3l2 2-7.500 7.500z',
+    sell: 'M8 2v12M11 4.500C10 3.300 5 3 5 5.700S11 7.800 11 10.500 6 12.800 5 11.500', money: 'M8 2v12M11 4.500C10 3.300 5 3 5 5.700S11 7.800 11 10.500 6 12.800 5 11.500',
+    upgrade: 'M8 13V4M4 8l4-4 4 4M4 14h8', shelflevel: 'M8 13V4M4 8l4-4 4 4M4 14h8', trash: 'M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500l.7 9h5.600l.7-9',
+    crew: 'M8 8a2.700 2.700 0 1 0 0-5.400A2.700 2.700 0 0 0 8 8zM3 14c.3-3 2.300-4.500 5-4.500s4.700 1.500 5 4.500', commander: 'M8 8a2.700 2.700 0 1 0 0-5.400A2.700 2.700 0 0 0 8 8zM3 14c.3-3 2.300-4.500 5-4.500s4.700 1.500 5 4.500',
+    cargo: 'M2.500 5 8 2.300 13.500 5v6.500L8 14l-5.500-2.500zM2.500 5 8 7.700 13.500 5M8 7.700V14', contract: 'M4 2h6l2.500 2.500V14H4zM6 7h4.500M6 9.500h4.500M6 12h2.500',
+    warning: 'M8 2l6.500 11.500h-13zM8 6.500v3.500M8 11.900v.1', wanted: 'M8 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8 1v4M8 11v4M1 8h4M11 8h4',
+    chronicle: 'M3 3h4.200c.5 0 .8.4.8.800V13.500c0-.5-.5-.8-1-.8H3zM13 3H8.800c-.5 0-.8.4-.8.800V13.500c0-.5.5-.8 1-.8h4z', interior: 'M2.500 3h11v10h-11zM8 3v4M8 10v3M2.500 8h3',
+    settings: 'M3 4.500h10M3 8h10M3 11.500h10M6 3v3M10.500 6.500v3M5 10v3', arrow: 'M3 8h10M9 4l4 4-4 4',
+  };
+  const _paths = {};
+  /** A key's icon in its own ink; false when there is no line for it (or no Path2D). */
+  function lineIcon(ctx, key, cx, cy, size, col) {
+    if (!LINE[key] || typeof Path2D === 'undefined') return false;
+    const p = _paths[key] ??= new Path2D(LINE[key]), k = size / 16;
+    ctx.save(); ctx.translate(cx - size / 2, cy - size / 2); ctx.scale(k, k);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(p);
+    ctx.restore();
+    return true;
   }
 
   /** A framed console of dark glass, its title on a plate at the top (the kit's PANEL FRAME). */
   function panel(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff', glass = o.glass ?? 0.82;
+    if (SKIN.on) {
+      ctx.save(); _panelGold(ctx, x, y, w, h, glass, o);
+      if (o.title) titlePlate(ctx, x + 14, y - 12, o.title, { icon: o.icon, accent: acc, count: o.count, size: o.titleSize });
+      ctx.restore();
+      return { x, y, w, h, top: y + (o.title ? 30 : 10) };
+    }
     ctx.save();
     // the glass: dark, a little lighter at the top, a faint sheen
     if (ctx.createLinearGradient) {
@@ -148,8 +237,13 @@ const UIKit = (() => {
     ctx.font = `${size - 2}px ${FONT.data}`;
     const cw = o.count ? (ctx.measureText?.(o.count)?.width ?? 30) + 10 : 0;
     const w = tw + cw + (o.icon ? 34 : 18) + 22;
-    const A = _img(ART.title.name);
-    if (A) {
+    const A = SKIN.on ? null : _img(ART.title.name);
+    if (SKIN.on) {
+      ctx.beginPath(); ctx.moveTo(x, y + ih / 2); ctx.lineTo(x + 9, y + 1); ctx.lineTo(x + w - 9, y + 1); ctx.lineTo(x + w, y + ih / 2); ctx.lineTo(x + w - 9, y + ih - 1); ctx.lineTo(x + 9, y + ih - 1); ctx.closePath();
+      ctx.fillStyle = _grad(ctx, x, y, w, ih, '#1e2140', '#0c0e1a'); ctx.fill();
+      ctx.strokeStyle = GOLD.hi; ctx.lineWidth = 1.5; ctx.stroke();
+      _gem(ctx, x, y + ih / 2, 3); _gem(ctx, x + w, y + ih / 2, 3);
+    } else if (A) {
       const c = ART.title.cap, k = ih / A.height, dc = c * k;
       ctx.drawImage(A, 0, 0, c, A.height, x, y, dc, ih);
       ctx.drawImage(A, c, 0, A.width - 2 * c, A.height, x + dc, y, w - 2 * dc, ih);
@@ -157,13 +251,13 @@ const UIKit = (() => {
     } else {
       ctx.fillStyle = '#121a2a';
       ctx.beginPath(); ctx.moveTo(x, y + ih); ctx.lineTo(x + 10, y); ctx.lineTo(x + w - 10, y); ctx.lineTo(x + w, y + ih); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = _S().hi; ctx.lineWidth = 1.5; ctx.stroke();
       R(ctx, x + 14, y + 3, w - 28, 1, rgba(acc, 0.5));
-      R(ctx, x + 6, y + ih - 6, 2, 2, STEEL.rivet); R(ctx, x + w - 8, y + ih - 6, 2, 2, STEEL.rivet);
+      R(ctx, x + 6, y + ih - 6, 2, 2, _S().rivet); R(ctx, x + w - 8, y + ih - 6, 2, 2, _S().rivet);
     }
     let tx = x + 14;
     if (o.icon) { icon(ctx, o.icon, tx + 8, y + ih / 2 + 1, 16, acc); tx += 22; }
-    text(ctx, title, tx, y + ih / 2 + size * 0.36, { size, col: acc, title: true });
+    text(ctx, title, tx, y + ih / 2 + size * 0.36, { size, col: SKIN.on && acc === '#4db8ff' ? '#f6d88f' : acc, title: true });
     if (o.count) text(ctx, o.count, tx + tw + 10, y + ih / 2 + size * 0.36, { size: size - 2, col: '#d8e2f0' });
     return { x, y, w, h: ih };
   }
@@ -171,6 +265,15 @@ const UIKit = (() => {
   /** A card's frame: normal, picked (lit with the room's colour), under the pointer, or locked. */
   function card(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff';
+    if (SKIN.on) {
+      R(ctx, x, y, w, h, '#0d0f1b');
+      ctx.fillStyle = o.sel ? _grad(ctx, x, y, w, h, 'rgba(34,82,184,0.72)', 'rgba(22,48,108,0.72)', w > h) : o.locked ? 'rgba(255,235,190,0.02)' : o.hot ? 'rgba(88,140,235,0.2)' : 'rgba(255,235,190,0.05)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = o.sel ? '#f0c869' : rgba(GOLD.hi, o.locked ? 0.3 : o.hot ? 0.95 : 0.5); ctx.lineWidth = o.sel ? 2 : 1;
+      const i = o.sel ? 1 : 0.5; ctx.strokeRect(x + i, y + i, w - 2 * i, h - 2 * i);
+      if (o.sel && acc) { ctx.fillStyle = acc; ctx.fillRect(x + 2, y + 2, 3, h - 4); }
+      return;
+    }
     const A = _img(ART.cards.name);
     if (A) {
       const s = o.locked ? 2 : (o.sel || o.hot) ? 1 : 0, C = ART.cards;
@@ -188,9 +291,9 @@ const UIKit = (() => {
         for (let k = -h; k < w; k += 7) { ctx.beginPath(); ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); ctx.stroke(); }
         ctx.restore();
       }
-      ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      R(ctx, x + 1, y + 1, w - 2, 1, STEEL.hi);
-      [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]].forEach(([a, b]) => R(ctx, a, b, 2, 2, STEEL.rivet));
+      ctx.strokeStyle = _S().mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      R(ctx, x + 1, y + 1, w - 2, 1, _S().hi);
+      [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 5], [x + w - 5, y + h - 5]].forEach(([a, b]) => R(ctx, a, b, 2, 2, _S().rivet));
     }
     if (o.sel) {                                                             // picked: the room's colour, glowing
       ctx.save();
@@ -213,9 +316,18 @@ const UIKit = (() => {
   /** A button in one of four states; the room's colour on its edge and its word. */
   function button(ctx, x, y, w, h, label, o = {}) {
     const acc = o.accent ?? '#4db8ff', st = o.state ?? 'normal', dis = st === 'disabled';
-    const A = _img(ART.buttons.name);
+    const A = _img(ART.buttons.name), L = SKIN.on ? keyLook(acc, st, o) : null;
     ctx.save();
-    if (A) {
+    if (L) {
+      const c = Math.min(12, h * 0.26, w * 0.2), dy = st === 'pressed' ? 1 : 0;
+      _cut(ctx, x, y + dy, w, h - dy, c); ctx.fillStyle = _grad(ctx, x, y, w, h, L.a, L.b); ctx.fill();
+      if (L.edge) {
+        const e = h >= 26 ? 2 : 1.5;
+        ctx.fillStyle = L.edge; ctx.globalAlpha *= st === 'hover' || o.on || o.main ? 1 : 0.75;
+        ctx.beginPath(); ctx.moveTo(x, y + h - e); ctx.lineTo(x + w - c + e, y + h - e); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha /= st === 'hover' || o.on || o.main ? 1 : 0.75;
+      }
+    } else if (A) {
       /* the hover slot of the sheet has a white inner frame (jj 17.12: „hover — biała ramka, brzydko”): the normal plate,
          lit in the room's colour below instead (update365) */
       const B = ART.buttons, [sx, sy] = B.slots[st === 'hover' ? 'normal' : st] ?? B.slots.normal;
@@ -230,13 +342,14 @@ const UIKit = (() => {
         g.addColorStop(0, st === 'pressed' ? 'rgba(0,0,0,0.25)' : 'rgba(160,200,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
       }
-      ctx.strokeStyle = dis ? '#252c38' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      if (!dis) { R(ctx, x + 2, y + 2, w - 4, 1, STEEL.hi); R(ctx, x + 3, y + h / 2 - 1, 2, 2, STEEL.rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, STEEL.rivet); }
+      ctx.strokeStyle = dis ? '#252c38' : _S().mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      if (!dis) { R(ctx, x + 2, y + 2, w - 4, 1, _S().hi); R(ctx, x + 3, y + h / 2 - 1, 2, 2, _S().rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, _S().rivet); }
     }
     /* THE EDGE, QUIETER (update365, jj 17.12: „HIRE A RECRUIT — za gruba zielona ramka”, „ramki na przyciskach i hover —
        tragedia”): one thin line inside the steel in the room's colour — brighter for the main ones, a soft wash of the
        colour over the glass under the pointer, a short glow only while it is on or pressed */
     const ins = Math.max(3, Math.min(6, h / 6));
+    if (!L) {
     if (!dis && st === 'hover') { ctx.fillStyle = rgba(acc, 0.10); ctx.fillRect(x + ins, y + ins, w - 2 * ins, h - 2 * ins); }
     if (!dis && (o.on || st === 'pressed')) { ctx.shadowColor = acc; ctx.shadowBlur = 6; }
     if (!dis) {
@@ -247,11 +360,13 @@ const UIKit = (() => {
     /* A LOCKED BUTTON SAYS WHY (update373): grey letters on the grey plate could not be read — not the word, not the reason
        under it. The plate goes dark behind them and they are a light, quiet steel. */
     if (dis) { ctx.fillStyle = `rgba(8,11,18,${BTN.VEIL})`; ctx.fillRect(x + ins, y + ins, w - 2 * ins, h - 2 * ins); }
-    const size = o.size ?? (h >= 38 ? 14 : h >= 24 ? 12 : 11), col = dis ? BTN.OFF : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
+    }
+    const size = o.size ?? (h >= 38 ? 14 : h >= 24 ? 12 : 11), col = L ? L.ink : dis ? BTN.OFF : (o.on || st === 'hover' || o.main) ? acc : '#c8d4e4';
     const two = o.sub ? twoLines(y, h, size) : null;
     const ty = two ? two.ty : y + h / 2 + size * 0.36;
     /* THE WORDS FIT THE BUTTON (update361, jj 17.12: „teksty za duże, wychodzą poza ramki"): a long label steps its
        size down to 8 px, then loses letters (…) — never past the steel */
+    if (L && o.icon) label = String(label).replace(/^[▲◀◂]\s*/, '');      // its icon says it (update379)
     let fs = size, lw = 0;
     const room = w - 14 - (o.icon ? size + 10 : 0);
     for (;;) {
@@ -266,13 +381,13 @@ const UIKit = (() => {
       label = s2 + '\u2026'; lw = ctx.measureText?.(label)?.width ?? label.length * fs * 0.6;
     }
     let lx = x + w / 2 - lw / 2;
-    if (o.icon) { lx += (fs + 8) / 2; icon(ctx, o.icon, lx - fs / 2 - 6, ty - size * 0.36, fs + 3, col); }
+    if (o.icon) { lx += (fs + 8) / 2; if (!(L && lineIcon(ctx, o.icon, lx - fs / 2 - 6, ty - size * 0.36, fs + 3, col))) icon(ctx, o.icon, lx - fs / 2 - 6, ty - size * 0.36, fs + 3, col); }
     ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(label, lx, ty);
     if (two) {
       let ss = two.sub, sub = o.sub; const wide = () => (ctx.font = `${ss}px ${FONT.data}`, ctx.measureText?.(sub)?.width ?? sub.length * ss * 0.6);
       while (wide() > w - 14 && ss > 8) ss--;
       while (wide() > w - 14 && sub.length > 3) sub = sub.replace(/.\u2026?$/, '') + '\u2026';
-      text(ctx, sub, x + w / 2, two.sy, { size: ss, col: dis ? BTN.OFF_SUB : '#8a9fb8', align: 'center' });
+      text(ctx, sub, x + w / 2, two.sy, { size: ss, col: L ? L.sub : dis ? BTN.OFF_SUB : '#8a9fb8', align: 'center' });
     }
     ctx.restore();
   }
@@ -296,7 +411,7 @@ const UIKit = (() => {
     if (A && h >= 14) return _barArt(ctx, A, x, y, w, h, p, col, seg, o);
     let bx = x, bw = w;
     if (o.icon) { icon(ctx, o.icon, x + h / 2 + 1, y + h / 2, h + 4, o.iconCol ?? col); bx += h + 6; bw -= h + 6; }
-    R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
+    R(ctx, bx, y, bw, h, '#0a0e16'); ctx.strokeStyle = _S().mid; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, h - 1);
     const [gap, sw, off] = _even(bw - 2, seg, 2), lit = p * seg;
     for (let i = 0; i < seg; i++) {
       const f = Math.max(0, Math.min(1, lit - i)), sx = bx + 1 + off + i * (sw + gap);
@@ -308,8 +423,13 @@ const UIKit = (() => {
   /* the holder from the v43 sheet: its ends as they are (scaled to the height), its middle stretched */
   function _barArt(ctx, A, x, y, w, h, p, col, seg, o) {
     const B = ART.bar, k = A.width / B.W, s = h / B.H;
-    const piece = (sx0, sx1, dx, dw) => ctx.drawImage(A, sx0 * k, 0, (sx1 - sx0) * k, A.height, dx, y, dw, h);
+    const piece = SKIN.on ? () => {} : (sx0, sx1, dx, dw) => ctx.drawImage(A, sx0 * k, 0, (sx1 - sx0) * k, A.height, dx, y, dw, h);
     ctx.save(); ctx.imageSmoothingEnabled = true; if (ctx.imageSmoothingQuality !== undefined) ctx.imageSmoothingQuality = 'high';
+    if (SKIN.on) {                                          // the same channel in a plain gold holder
+      const top = B.chan[1] * s - 2, hh = (B.chan[3] - B.chan[1]) * s + 4;
+      ctx.fillStyle = '#0a0b14'; ctx.fillRect(x, y + top, w, hh); ctx.strokeStyle = rgba(GOLD.hi, 0.75); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + top + 0.5, w - 1, hh - 1);
+      if (o.icon) { const r = h * 0.4, cx = x + (B.sock[0] + B.sock[2]) / 2 * s; ctx.fillStyle = '#12142a'; ctx.beginPath(); ctx.arc(cx, y + top + hh / 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    }
     const right = (B.W - B.chan[2]) * s;
     let left;
     if (o.icon) { left = B.chan[0] * s; piece(0, B.chan[0], x, left); }
@@ -517,7 +637,7 @@ const UIKit = (() => {
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
      only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
      window as it was (the suites written before it switch them all off). */
-  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true };      // prison…hold: update375; tree: update376; moon: update377
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
   const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
 
   /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).
@@ -534,7 +654,7 @@ const UIKit = (() => {
     if (o.close) {
       close = { x: x + w - 30, y: y + 6, w: 24, h: 24 };
       R(ctx, close.x, close.y, close.w, close.h, '#141a26');
-      ctx.strokeStyle = o.closeHot ? '#ff5566' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(close.x + 1, close.y + 1, close.w - 2, close.h - 2);
+      ctx.strokeStyle = o.closeHot ? '#ff5566' : _S().mid; ctx.lineWidth = 2; ctx.strokeRect(close.x + 1, close.y + 1, close.w - 2, close.h - 2);
       icon(ctx, 'cross', close.x + close.w / 2, close.y + close.h / 2, 14, '#ff5566');
     }
     return { x, y, w, h, close };
@@ -554,7 +674,7 @@ const UIKit = (() => {
     const tone = o.tone ?? TONE.gold;
     R(ctx, x, y, w, h, dis ? '#0c1018' : hot ? rgba(tone, 0.12) : 'rgba(14,20,34,0.96)');
     R(ctx, x, y, w, 1, 'rgba(255,255,255,0.06)');
-    ctx.strokeStyle = dis ? '#252c38' : STEEL.mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.strokeStyle = dis ? '#252c38' : _S().mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     if (hot) { ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 10; ctx.strokeStyle = tone; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); }
     else if (o.tone && !dis) { ctx.strokeStyle = rgba(o.tone, 0.6); ctx.lineWidth = 1; ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
     const ks = Math.min(22, h - 12);
@@ -571,9 +691,9 @@ const UIKit = (() => {
   function namePlate(ctx, cx, y, w, name, o = {}) {
     const h = o.h ?? 20, x = Math.round(cx - w / 2);
     R(ctx, x, y, w, h, '#0e1422');
-    ctx.strokeStyle = STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
-    R(ctx, x + 2, y + 1, w - 4, 1, STEEL.hi);
-    R(ctx, x + 3, y + h / 2 - 1, 2, 2, STEEL.rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, STEEL.rivet);
+    ctx.strokeStyle = _S().mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+    R(ctx, x + 2, y + 1, w - 4, 1, _S().hi);
+    R(ctx, x + 3, y + h / 2 - 1, 2, 2, _S().rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, _S().rivet);
     ctx.font = `bold ${o.size ?? 13}px ${FONT.data}`;
     let s = String(name ?? '');
     while (s.length > 1 && (ctx.measureText?.(s)?.width ?? s.length * 7) > w - 14) s = s.slice(0, -1);
@@ -594,7 +714,7 @@ const UIKit = (() => {
   function bubble(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff', tail = o.tail ?? 'down';
     ctx.save();
-    ctx.fillStyle = 'rgba(10,16,28,0.95)'; ctx.strokeStyle = STEEL.hi; ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(10,16,28,0.95)'; ctx.strokeStyle = _S().hi; ctx.lineWidth = 2;
     ctx.beginPath();
     if (tail === 'none') {
       ctx.rect(x, y, w, h);
@@ -606,9 +726,9 @@ const UIKit = (() => {
       ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, ty + 9); ctx.lineTo(x - 12, ty); ctx.lineTo(x, ty - 9);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = STEEL.dark; ctx.lineWidth = 1; ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+    ctx.strokeStyle = _S().dark; ctx.lineWidth = 1; ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
     R(ctx, x + 4, y + 2, w - 8, 1, rgba(acc, 0.35));
-    [[x + 4, y + 4], [x + w - 6, y + 4], [x + 4, y + h - 6], [x + w - 6, y + h - 6]].forEach(([a, b]) => R(ctx, a, b, 2, 2, STEEL.rivet));
+    [[x + 4, y + 4], [x + w - 6, y + 4], [x + 4, y + h - 6], [x + w - 6, y + h - 6]].forEach(([a, b]) => R(ctx, a, b, 2, 2, _S().rivet));
     ctx.restore();
   }
 
@@ -623,6 +743,6 @@ const UIKit = (() => {
     if (Math.floor((o.t ?? 0) * 2) % 2 === 0) R(ctx, x + 14 + (ctx.measureText?.(s)?.width ?? s.length * 8), y + 7, 2, h - 14, '#eef4ff');
   }
 
-  return { BTN, twoLines, STEEL, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field };
+  return { SKIN, BTN, twoLines, get STEEL() { return _S(); }, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
+           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE };
 })();

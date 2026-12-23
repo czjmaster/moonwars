@@ -392,6 +392,13 @@ const DockingGame = (() => {
     const { col = '#4db8ff', act = null, sub = null } = opts;
     ctx.save();
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
+    if (typeof UIKit !== 'undefined' && UIKit.SKIN?.on) {                       // the glass key (update379)
+      ctx.restore();
+      UIKit.button(ctx, x, y, w, h, label, { accent: col, sub, icon: UIKit.iconFor?.(label), state: hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal' });
+      if (hot) Audio.hoverCue?.(`d:${act}:${x},${y}`);
+      if (act) _zones.push({ x, y, w, h, act });
+      return;
+    }
     ctx.fillStyle = hot ? 'rgba(26,140,255,0.16)' : 'rgba(13,17,32,0.92)';
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 4); ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = 1;

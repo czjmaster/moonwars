@@ -6,10 +6,12 @@
 /* The fonts ship WITH the game (update247): the desktop (Steam) build must
    look the same offline, and the web page no longer waits on Google.
    Orbitron and Share Tech Mono — SIL Open Font License, see css/fonts/OFL-*.txt. */
-@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/orbitron-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/orbitron-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; src: url('fonts/orbitron-latin-900-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Share Tech Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/share-tech-mono-latin-400-normal.woff2') format('woff2'); }
+/* update379 (jj 23.12: the look of picture C): the game's two hands keep their NAMES in the code and get new letters —
+   'Orbitron' (titles) is Cinzel, 'Share Tech Mono' (data) is Rajdhani with the old hand's size. */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Share Tech Mono'; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 112%; src: url('fonts/rajdhani-latin-600-normal.woff2') format('woff2'); }
 
 /* ── Reset ─────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

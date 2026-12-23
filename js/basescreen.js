@@ -967,9 +967,10 @@ const BaseScreen = (() => {
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
     /* THE PAINTED PLATE (update332, jj: „grafika wszystkich okien w bazie"): the big buttons of a room — LOADOUT,
        ◀ TOWN, CONTINUE — on the title screen's metal button (jj's `menu_buttons`), not a drawn box */
-    const pl = plate ? _plateSheet() : null;
+    const gold = typeof UIKit !== 'undefined' && !!UIKit.SKIN?.on;      // update379: one kind of key in the whole base
+    const pl = plate && !gold ? _plateSheet() : null;
     /* IN A REBUILT WINDOW (update335, the v40 kit): the kit's button — steel, the room's colour on its edge */
-    if (!pl && _kit && typeof UIKit !== 'undefined') {
+    if (!pl && (_kit || gold) && typeof UIKit !== 'undefined') {
       ctx.restore();
       const m = /(\d+)px/.exec(font), size = m ? Math.min(15, +m[1] + 2) : 13;
       const main = opts.main ?? (!!m && +m[1] >= 16);       // the big ones (LAUNCH, START, BUY a hull) are the lit ones (update344)
@@ -6969,10 +6970,21 @@ const BaseScreen = (() => {
      do zbliżenia księżyca”). One panel, two places: over the orrery it says what the moon is and LAUNCH flies you in to
      it (`destZoom`, a double click on the moon does the same); over the globe it holds the chapter, the contracts, who
      flies and LAUNCH for real. A moon without a globe (none yet) keeps its contracts on the orrery as before. */
+  /** A chapter's or a contract's card in the kit's steel (update378, `UIKit.V57.jobs`): true when it drew one. */
+  function _jobCard(ctx, r, accent, on, locked, wash) {
+    if (typeof UIKit === 'undefined' || !UIKit.V57?.jobs) return false;
+    const hot = !locked && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    ctx.save();
+    UIKit.card(ctx, r.x, r.y, r.w, r.h, { accent, sel: on, hot, locked });
+    if (wash) { ctx.fillStyle = wash; ctx.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12); }
+    ctx.restore();
+    return true;
+  }
   function _drawContracts(ctx, b, R, regions, now, mode) {
     // ── the selected moon's contracts ──
     const reg = regions[_destMoon] || { label: 'LUNA', blurb: '' };
     const P = R.panel;
+    const steel = typeof UIKit !== 'undefined' && !!UIKit.V57?.jobs, up = steel ? 5 : 0, up2 = steel ? 3 : 0;      // the low lines clear of the cards' steel (update378)
     const slim = P.w < 360;                                 // the orrery's own panel: its lines were cut at the edge (update376)
     _loPanel(ctx, P, reg.label, `${reg.body ? reg.body + '’s moon' : ''}${reg.home && !slim ? ' · home region' : ''}`
       + ` · ${orreryDistance(_destMoon, now)} ${slim ? 'away' : 'from Earth today'}`, '#4db8ff');
@@ -7015,12 +7027,14 @@ const BaseScreen = (() => {
       if (R.story && _destMoon === 'luna') {
         const ch = Story.chapterById(R.story.id), S = R.story, on = _story === ch.id && !_moonUnpicked();
         const who = Story.giverName(ch.giver);          // the marshal's is his keeper's (update301)
+        if (!_jobCard(ctx, S, '#ffd27a', on, false, on ? 'rgba(255,210,122,0.16)' : 'rgba(255,190,80,0.08)')) {
         ctx.save();
         ctx.fillStyle = on ? 'rgba(255,210,122,0.16)' : 'rgba(30,24,12,0.95)';
         ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, 5); ctx.fill();
         ctx.strokeStyle = on ? '#ffd27a' : '#6a5630'; ctx.lineWidth = on ? 2 : 1;
         ctx.beginPath(); ctx.roundRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1, 5); ctx.stroke();
         ctx.restore();
+        }
         ctx.textAlign = 'left';
         ctx.fillStyle = on ? '#fff2d0' : '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, `CHAPTER ${ch.n} \u00B7 ${ch.title}`, S.w - 130), S.x + 14, S.y + 20);
@@ -7028,7 +7042,7 @@ const BaseScreen = (() => {
         const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I' };                    // its own act (update311)
         ctx.fillText(`ACT ${act.roman} \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
         ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
-        ctx.fillText('STORY', S.x + S.w - 12, S.y + 38);
+        ctx.fillText('STORY', S.x + S.w - 12, S.y + 38 - up2);
         /* the act's pay, under the card (update309) */
         if (Story.actRewardsLine && !Story.actPaid?.(act.n) && Story.actRewardsLine(act.n)) {          // its own act's (update313)
           ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
@@ -7037,22 +7051,24 @@ const BaseScreen = (() => {
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         /* on the moon the chapter is picked on the map (update333): the card turns the globe to its ◈ and says so */
         const onMoon = mode === 'moon' && MOON_PICK.on && !_moonFromTown;
-        ctx.fillText(_clip(ctx, ch.line, S.w - (onMoon && !on ? 200 : 80)), S.x + 14, S.y + 38);
+        ctx.fillText(_clip(ctx, ch.line, S.w - (onMoon && !on ? 200 : 80)), S.x + 14, S.y + 38 - up2);
         if (onMoon && !on) {
           ctx.textAlign = 'right'; ctx.fillStyle = '#ffd27a'; ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText('◈ pick it on the map', S.x + S.w - 52, S.y + 38); ctx.textAlign = 'left';
+          ctx.fillText('◈ pick it on the map', S.x + S.w - 52, S.y + 38 - up2); ctx.textAlign = 'left';
         }
         _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: onMoon ? 'moonShow' : 'story', arg: ch.id });
       }
       /* THE ACT BEHIND YOU (update302): no chapter card any more — the strip says why, and what comes */
       if (R.actDone && _destMoon === 'luna') {
         const S = R.actDone;
+        if (!_jobCard(ctx, S, '#ffd27a', false, true, 'rgba(255,190,80,0.05)')) {
         ctx.save();
         ctx.fillStyle = 'rgba(30,24,12,0.6)';
         ctx.beginPath(); ctx.roundRect(S.x, S.y, S.w, S.h, 5); ctx.fill();
         ctx.strokeStyle = '#4a3c22'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect(S.x + 0.5, S.y + 0.5, S.w - 1, S.h - 1, 5); ctx.stroke();
         ctx.restore();
+        }
         ctx.textAlign = 'left'; ctx.fillStyle = '#e8d8b0'; ctx.font = '13px Share Tech Mono, monospace';
         /* the act behind you, or the one being written (update311) */
         const p = Story.progress?.() ?? { act: { roman: 'I' }, flown: Story.CHAPTERS.length, of: Story.CHAPTERS.length, complete: true };
@@ -7061,18 +7077,20 @@ const BaseScreen = (() => {
         ctx.fillText(`${p.flown} chapters flown`, S.x + S.w - 12, S.y + 19);
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(p.complete ? `ACT ${Story.nextRoman ? Story.nextRoman(p.act.n) : 'II'} \u2014 being written. Until then: contracts, jobs, the wanted board.`
-                                : `The rest of ACT ${p.act.roman} \u2014 being written. Until then: contracts, jobs, the wanted board.`, S.x + 14, S.y + 38);
+                                : `The rest of ACT ${p.act.roman} \u2014 being written. Until then: contracts, jobs, the wanted board.`, S.x + 14, S.y + 38 - up2);
       }
       Base.missions().forEach((m, i) => {
         const c = R.cards[i];
         const closed = (typeof missionRefusal === 'function') ? missionRefusal(m) : null;
         const on = _mission === m.id && !closed && !_story && !(mode === 'moon' && _moonUnpicked());   // update333: none lit before a pick
+        if (!_jobCard(ctx, c, '#4db8ff', on, !!closed, on ? 'rgba(26,140,255,0.16)' : null)) {
         ctx.save();
         ctx.fillStyle = on ? 'rgba(26,140,255,0.16)' : closed ? 'rgba(10,12,20,0.9)' : 'rgba(13,18,32,0.95)';
         ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 5); ctx.fill();
         ctx.strokeStyle = on ? '#4db8ff' : closed ? '#2a2230' : '#22324f'; ctx.lineWidth = on ? 2 : 1;
         ctx.beginPath(); ctx.roundRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1, 5); ctx.stroke();
         ctx.restore();
+        }
         ctx.textAlign = 'left';
         ctx.fillStyle = closed ? '#8f9bb0' : on ? '#e2ecf8' : '#9fb4cc'; ctx.font = '13px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, m.label, c.w - 90), c.x + 14, c.y + 20);
@@ -7089,14 +7107,14 @@ const BaseScreen = (() => {
           _wrap(ctx, m.blurb, c.x + 14, c.y + 36, c.w - 28, 13, 2);
           // risk: sectors, and one more square for a boss
           ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText('RISK', c.x + 230, c.y + c.h - 9);
+          ctx.fillText('RISK', c.x + 230, c.y + c.h - 9 - up);
           const risk = Math.min(5, m.sectors + (m.boss ? 1 : 0));
           for (let k = 0; k < 5; k++) {
             ctx.fillStyle = k < risk ? '#ff7c20' : 'rgba(74,96,128,0.3)';
-            ctx.fillRect(c.x + 258 + k * 10, c.y + c.h - 16, 8, 7);
+            ctx.fillRect(c.x + 258 + k * 10, c.y + c.h - 16 - up, 8, 7);
           }
           ctx.fillStyle = '#ffd700'; ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText(`${m.sectors} sector${m.sectors > 1 ? 's' : ''}   ·   bonus ${m.ccBonus} CC`, c.x + 14, c.y + c.h - 9);
+          ctx.fillText(`${m.sectors} sector${m.sectors > 1 ? 's' : ''}   ·   bonus ${m.ccBonus} CC`, c.x + 14, c.y + c.h - 9 - up);
           _zones.push({ x: c.x, y: c.y, w: c.w, h: c.h, act: 'mission', arg: m.id });
         }
       });
@@ -7358,7 +7376,7 @@ const BaseScreen = (() => {
         const sl = BASE_TAB_SLOTS[L.here ? 2 : hot ? 1 : 0], kx = tb.width / 1024, ky = tb.height / 256;
         ctx.drawImage(tb, sl[0] * kx, sl[1] * ky, 300 * kx, 94 * ky, L.x, L.y, L.w, L.h);
         ctx.save(); ctx.textAlign = 'center'; ctx.font = '9px Share Tech Mono, monospace';
-        ctx.fillStyle = L.here ? '#ffffff' : hot ? '#9fe0ff' : '#c8d8f0';
+        ctx.fillStyle = L.here ? '#03202c' : hot ? '#ffffff' : '#d5e6fa';      // dark on the lit one (update379)
         ctx.fillText(`${L.n} ${_building(L.tab)?.name ?? L.tab}`, L.x + L.w / 2, L.y + L.h / 2 + 3);
         ctx.restore();
         if (hot) Audio.hoverCue?.(`b:building:${L.tab}:${L.x},${L.y}`);

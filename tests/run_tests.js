@@ -57425,6 +57425,81 @@ section('558g. update377: the box of a node clear of the tree, the moon in the k
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.377), 'version 0.377');
 })();
 
+section('558h. update378: the contracts in the kit\'s cards, the globe\'s words readable');
+(function testUpdate378() {
+  const R = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, Base, BaseScreen, Moon, MoonView, Input } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); MoonView.open('luna'); BaseScreen._set({ screen: 'moon' }); });
+  const see = () => { const o = { cards: [], words: [] }, C = UIKit.card, ft = ctx.fillText;
+    UIKit.card = (c, x, y, w, h, q) => o.cards.push({ x, y, w, h, q }); ctx.fillText = (s) => o.words.push({ s: String(s), col: String(ctx.fillStyle) });
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { UIKit.card = C; ctx.fillText = ft; } return o; };
+  ok(!see().cards.length, 'the flag off: the flat cards');
+  const flat = see().words.map(w => w.s).join('|');
+  const was = { x: Input.mouse.x, y: Input.mouse.y };
+  UIKit.V57.jobs = true;
+  try {
+    const o = see(), n = Base.missions().length;
+    ok(o.cards.length === n + 1 && o.cards[0].q.accent === '#ffd27a', `the chapter in gold and ${n} contracts, each on a card`);
+    ok(o.cards.slice(1).every((c, i) => !!c.q.locked === !!sb.missionRefusal(Base.missions()[i])), 'the shut ones on the shut card');
+    ok(o.words.map(w => w.s).join('|') === flat, 'the same words on them');
+    const shut = o.cards.find(c => c.q.locked), free = o.cards.slice(1).find(c => !c.q.locked);
+    const over = (c) => { Input.mouse.x = c.x + 20; Input.mouse.y = c.y + 20; return see().cards.find(z => z.y === c.y).q.hot; };
+    ok(free && over(free) === true, 'an open one lights under the mouse');
+    ok(shut && !over(shut), 'a shut one does not');
+  } finally { UIKit.V57.jobs = false; Input.mouse.x = was.x; Input.mouse.y = was.y; }
+  UIKit.V57.moon = true;
+  try {
+    const w = see().words, lum = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) return 255; const n = parseInt(m[1], 16); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255); };
+    const names = new Set([...Moon.contractSites('luna').map(c => c.mission.label.toUpperCase()), ...Moon.territories('luna').map(t => t.name)]);
+    const on = w.filter(q => names.has(q.s)), dim = on.filter(q => lum(q.col) < 195);
+    ok(on.length > 5 && !dim.length, `every name on the globe bright (${dim.map(q => q.s + ' ' + q.col).join()})`);
+  } finally { UIKit.V57.moon = false; }
+  ok(/moon: true, jobs: true/.test(R('js/uikit.js')), 'on in the game');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.378), 'version 0.378');
+})();
+
+section('558i. update379: obsidian and gold, the glass keys');
+(function testUpdate379() {
+  const R = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, BaseScreen } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); BaseScreen.open(); });
+  ok(UIKit.SKIN.on === false && /const SKIN = \{ on: true \}/.test(R('js/uikit.js')), 'on in the game, off for the old suites');
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = (c) => { const n = parseInt(c.slice(1, 7), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const con = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const bad = [];
+  ['normal', 'hover', 'pressed', 'disabled'].forEach(st => ['#4db8ff', '#1aff8c', '#ffb020', '#ff5566'].forEach(acc => [{}, { main: true }, { on: true }].forEach(o => {
+    const k = UIKit.keyLook(acc, st, o), at = `${st} ${acc} ${JSON.stringify(o)}`;
+    [k.a, k.b].forEach(g => { if (con(k.ink, g) < 4.5) bad.push(at + ' ink'); if (con(k.sub, g) < 3) bad.push(at + ' sub'); });
+  })));
+  ok(!bad.length, `every key's words read on its glass (${bad.slice(0, 4).join(' | ')})`);
+  const main = UIKit.keyLook('#1aff8c', 'normal', { main: true }), plain = UIKit.keyLook('#1aff8c', 'normal'), red = UIKit.keyLook('#ff5566', 'normal');
+  ok(L(main.a) > 5 * L(plain.a), 'the main key is the bright one');
+  ok(plain.edge === '#1aff8c' && red.a !== plain.a, 'the others keep the room\'s colour on the edge; the dangerous ones are red');
+  /* the same places: what a window or a bar gives back does not move */
+  const geo = () => JSON.stringify([UIKit.panel(ctx, 10, 20, 300, 200, { title: 'X' }), UIKit.panel(ctx, 10, 20, 300, 450), UIKit.bar(ctx, 10, 20, 200, 24, 0.5, { icon: 'hull' }), UIKit.bar(ctx, 10, 20, 200, 10, 0.5)]);
+  const zones = () => { quiet(() => BaseScreen.draw(ctx)); return JSON.stringify(['tab', 'loadout', 'town', 'building', 'upgradeAsk'].map(a => BaseScreen._zonesFor(a))); };
+  quiet(() => BaseScreen._set({ town: false, tab: 'HANGAR' }));
+  const g0 = geo(), z0 = zones();
+  const strokes = (fn) => { const a = [], sr = ctx.strokeRect; ctx.strokeRect = (...q) => { a.push(String(ctx.strokeStyle)); }; try { fn(); } finally { ctx.strokeRect = sr; } return a; };
+  UIKit.SKIN.on = true;
+  try {
+    ok(geo() === g0, 'the windows and the bars where they were');
+    ok(zones() === z0, 'the clicks where they were');
+    ok(strokes(() => UIKit.panel(ctx, 10, 20, 300, 200, {})).includes('#c79a3f'), 'a window in a gold line');
+    ok(UIKit.STEEL.hi === '#c79a3f', 'and whatever borrows the kit\'s steel');
+    const labels = [], B = UIKit.button; UIKit.button = (c, x, y, w, h, l, o) => { labels.push([l, !!o?.main]); };
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { UIKit.button = B; }
+    ok(labels.some(([l, mn]) => /^LOADOUT/.test(l) && mn) && labels.some(([l]) => /TOWN/.test(l)) && labels.some(([l]) => /BERTH/.test(l)), `LOADOUT the main key, TOWN and the keeper's in the same glass (${labels.map(q => q[0]).join(' | ')})`);
+  } finally { UIKit.SKIN.on = false; }
+  const css = R('css/ui.css');
+  ok(/'Orbitron'[^}]*cinzel/.test(css) && /'Share Tech Mono'[^}]*rajdhani/.test(css), 'the new letters under the old names');
+  ok(['OFL-Cinzel.txt', 'OFL-Rajdhani.txt'].every(f => /Open Font License/i.test(R('css/fonts/' + f))), 'with their licences');
+  ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.379), 'version 0.379');
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {
