@@ -1734,7 +1734,8 @@ const UI = (() => {
     // Skill panel shows ONLY while HOVERING a crew member (sprite or
     // list row) — a selected crew no longer permanently covers the ship.
     const hovered = _hoveredCrew(state.playerShip);
-    if (state.playerShip && hovered) {
+    if (state.playerShip && hovered && Renderer.RADIAL?.on && Renderer.RADIAL.open) { /* the wheel is up: nothing over it (update381) */ }
+    else if (state.playerShip && hovered) {
       _drawCrewFile(ctx, hovered, _drawSkillPanelLeft(ctx, hovered, state.playerShip));
     } else if (state?.moduleTips && state.playerShip && _weaponUnderMouse(state.playerShip)) {
       _drawWeaponTip(ctx, state.playerShip);                         // the gun card under the pointer (update277)

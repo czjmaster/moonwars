@@ -2489,7 +2489,8 @@ const BaseScreen = (() => {
   function _drawHangarOwn(ctx, R, sh, entry, T, box) {
     const C = R.card, f = hullFacts(sh, entry.key);
     const yard = typeof hullBuilder === 'function' ? hullBuilder(entry.key) : null, ycol = CORP_DEFS[yard]?.color ?? '#4db8ff';
-    if (_kitOn()) UIKit.panel(ctx, C.x, C.y, C.w, C.h, { accent: ycol, glass: 0.9 });   // update338
+    if (_kitOn()) UIKit.panel(ctx, C.x, C.y, C.w, C.h, { accent: ycol, house: ycol, glass: 0.9 });
+    if (_kitOn() && UIKit.SKIN?.on && yard) UIKit.logo(ctx, yard, C.x + C.w - 34, C.y + 62, 34);   // update338
     else { box(C, 'rgba(8,12,22,0.93)', ycol + '88'); ctx.fillStyle = ycol; ctx.fillRect(C.x, C.y, 3, C.h); }
     ctx.font = '18px Orbitron, monospace'; ctx.fillStyle = '#e8f4ff'; ctx.textAlign = 'left';
     ctx.fillText((SHIP_CATALOG[entry.key]?.label ?? entry.key).toUpperCase(), C.x + 18, C.y + 32);
@@ -5232,7 +5233,10 @@ const BaseScreen = (() => {
     const SF = fit(store, 8, 6, 336, 262), HF = fit(_hold, 5, 3, 316, 222);
     const slots = Base.shipSlotCount?.(_shipIdx) ?? 0;
     const mW = 496 - 24, mGap = 8;
-    const slotW = slots ? Math.floor((mW - mGap * (slots - 1)) / slots) : mW;
+    /* ONE SIZE OF CARD (update381, jj 23.12: „ten laser jest na całą długość … ustandaryzować”): a gun's card is half the panel
+       whether she has one mount or two; only a third and a fourth make them narrower */
+    const slotN = LO_CARDS.std ? Math.max(2, slots) : slots;
+    const slotW = slots ? Math.floor((mW - mGap * (slotN - 1)) / slotN) : mW;
     return {
       shelfPanel: { x: 16, y: 50, w: 360, h: 342 },
       filters:    { x: 28, y: 82, w: 44, h: 18, gap: 4 },
@@ -5703,9 +5707,10 @@ const BaseScreen = (() => {
       x: R.barr.x, y: R.barr.y + i * R.barr.pitch, w: R.barr.w, h: R.barr.h, id: e.rec.id, cmd: e.cmd, rec: e.rec,
     }));
   }
+  const LO_CARDS = { std: true };
   function _loDeckZones(R = _loRects()) {
     const aboard = Base.crew().filter(c => _picked.has(c.id));
-    const cols = aboard.length > 4 ? 3 : 2;
+    const cols = LO_CARDS.std || aboard.length > 4 ? 3 : 2;                    // the men's cards one size too (update381)
     const gap = 6, w = Math.floor((R.crewArea.w - gap * (cols - 1)) / cols), h = 32;
     const vis = cols * 2;
     _deckScroll = Utils.clamp(_deckScroll, 0, Math.max(0, Math.ceil((aboard.length - vis) / cols)));
@@ -7655,7 +7660,7 @@ const BaseScreen = (() => {
     const t = _blink - O.t0;
     if (O.phase === 'opening' && t >= V.shake) { O.phase = 'open'; O.t0 = _blink; Audio.sfx.levelUp?.(); }
     ctx.fillStyle = 'rgba(2,4,10,0.86)'; ctx.fillRect(0, 0, W, H);
-    if (_kit) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: act ? '#ffd27a' : hcol, glass: 0.92 });
+    if (_kit) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: act ? '#ffd27a' : hcol, house: act ? null : hcol, glass: 0.92 });
     else { ctx.fillStyle = 'rgba(8,12,22,0.96)'; ctx.fillRect(P.x, P.y, P.w, P.h); ctx.strokeStyle = hcol; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1); }
     ctx.textAlign = 'center';
     ctx.fillStyle = act ? '#ffd27a' : '#e8f4ff'; ctx.font = '20px Orbitron, monospace';
@@ -7813,7 +7818,7 @@ const BaseScreen = (() => {
   }
 
   return {
-    open, update, draw, drawTips, consumeLaunch, DEPART, HELM_GATE, MOON_PICK, HANGAR_EXTRAS, keeperLine: (kp) => _keeperLine(kp, Base.get()), helmRefusal: () => _helmRefusal(), departing: () => _departing, consumeCpu, consumeLevelUp, packGrids, commitPack,
+    LO_CARDS, _mountRects: () => _loRects().mounts, open, update, draw, drawTips, consumeLaunch, DEPART, HELM_GATE, MOON_PICK, HANGAR_EXTRAS, keeperLine: (kp) => _keeperLine(kp, Base.get()), helmRefusal: () => _helmRefusal(), departing: () => _departing, consumeCpu, consumeLevelUp, packGrids, commitPack,
     liveShelf,
     // exposed for tests
     _levels: _entryLevels,

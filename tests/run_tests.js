@@ -57183,7 +57183,7 @@ section('558d. update374 (jj 22.12 — his list): one green for every lesson, th
   const man = { c: ship.crew[0], phase: 'fly', x: 0, y: 0, queue: ['a'] }; CombatManager.salvage.men.push(man); crate.by = ship.crew[0]; tick();
   ok(ModuleTips.fight().i === 1, 'he is out: his air');
   const air = JSON.stringify(ModuleTips.FIGHT_LESSONS.salvage.steps[1].lines);
-  ok(new RegExp(`Pegasus ${sb.SUIT_AIR.TANK.pegasus} s, Terra ${sb.SUIT_AIR.TANK.terra} s, others ${sb.SUIT_AIR.TANK._default} s`).test(air) && /DEAD/.test(air) && /left behind/.test(air), 'each corporation\'s bottle, that he dies without it, that a jump leaves him');
+  ok(new RegExp(`Pegasus ${sb.SUIT_AIR.TANK.pegasus} s.*Terra ${sb.SUIT_AIR.TANK.terra} s.*others ${sb.SUIT_AIR.TANK._default} s`).test(air) && /DEAD/.test(air) && /left behind/.test(air), 'each corporation\'s bottle, that he dies without it, that a jump leaves him');
   crate.state = 'taken'; crate.by = null; CombatManager.salvage.men = []; tick();
   ok(ModuleTips.fight().i === 2, 'home again: the body');
   mk = ModuleTips.drawLessonMarks(ctx, ship, null, 0).marks;
@@ -57498,6 +57498,109 @@ section('558i. update379: obsidian and gold, the glass keys');
   ok(/'Orbitron'[^}]*cinzel/.test(css) && /'Share Tech Mono'[^}]*rajdhani/.test(css), 'the new letters under the old names');
   ok(['OFL-Cinzel.txt', 'OFL-Rajdhani.txt'].every(f => /Open Font License/i.test(R('css/fonts/' + f))), 'with their licences');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.379), 'version 0.379');
+})();
+
+section('558j. update380: the houses keep their colours in the new look');
+(function testUpdate380() {
+  const sb = loadEngine(), { UIKit, Save, CORP_DEFS } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  quiet(() => { Save.reset(); Save.load(); });
+  /* jj's standard (23.12): Terra orange, Phoenix red, Aquarius blue, Pegasus light blue */
+  const hue = (c) => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return { r, g, b }; };
+  const C = Object.fromEntries(['terra', 'phoenix', 'aquarius', 'pegasus'].map(k => [k, hue(CORP_DEFS[k].color)]));
+  ok(C.terra.r > 220 && C.terra.g > 120 && C.terra.b < 100, 'Terra is orange');
+  ok(C.phoenix.r > 220 && C.phoenix.g < 110 && C.phoenix.b < 110, 'Phoenix is red');
+  ok(C.aquarius.b > 220 && C.aquarius.r < 110, 'Aquarius is blue');
+  ok(C.pegasus.b > 220 && C.pegasus.r > 130 && C.pegasus.g > 200, 'Pegasus is light blue');
+  const frames = (fn) => { const a = [], sr = ctx.strokeRect; ctx.strokeRect = () => a.push(String(ctx.strokeStyle)); try { quiet(fn); } finally { ctx.strokeRect = sr; } return a; };
+  UIKit.SKIN.on = true; UIKit.V57.corp = true;
+  try {
+    T._openCorpPick();
+    const f = frames(() => T._drawCorpPick(ctx));
+    ok(['terra', 'phoenix', 'aquarius', 'pegasus'].every(k => f.includes(CORP_DEFS[k].color)) && !f.includes('#c79a3f'), 'each house\'s card in its own frame, not in gold');
+    ok(frames(() => UIKit.panel(ctx, 0, 0, 200, 100, { accent: '#ff9a40' })).includes('#c79a3f'), 'a window of no house is gold');
+    ok(UIKit.keyLook('#ff7c20', 'normal', { main: true }).ink === UIKit.keyLook('#4db8ff', 'normal', { main: true }).ink, 'DEPART\'s orange is not the red of danger');
+    ok(UIKit.keyLook('#ff5566', 'normal').edge === '#ff7a70', 'red still is');
+  } finally { UIKit.SKIN.on = false; UIKit.V57.corp = false; }
+})();
+
+section('558k. update381: jj\'s list of 23.12 — the wheel, the houses, the drifting crates, chapter 1 first');
+(function testUpdate381() {
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, Base, BaseScreen, Camera, Renderer, Story, ModuleTips, CombatManager, Eva, CORP_DEFS, CORP_KEYS, SUIT_AIR, MISSIONS, FIRST_RUN } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  quiet(() => { Save.reset(); Save.load(); });
+  /* ── the pause ── */
+  Camera.shake(20, 1); Camera.update(0.05); const j0 = JSON.stringify(Camera.jolt());
+  Camera.update(0); Camera.update(0);
+  ok(JSON.stringify(Camera.jolt()) === j0, 'the clock stands: the picture does not move');
+  for (let i = 0; i < 40; i++) Camera.update(0.05);
+  ok(Camera.jolt().x === 0 && Camera.jolt().y === 0, 'and it dies out when the clock runs');
+  /* ── the wheel ── */
+  Renderer.RADIAL.on = true;
+  try {
+    const bad = [];
+    [['feed'], ['feed', 'heal'], ['feed', 'heal', 'freeze'], ['search', 'eject', 'bag']].forEach(acts => [[640, 360], [5, 5], [1275, 715], [5, 715], [200, 30]].forEach(([x, y]) => {
+      const R = Renderer.bodyMenuRects(x, y, acts);
+      if (R.items.map(i => i.act).join() !== acts.join()) bad.push('acts');
+      R.items.forEach((a, i) => { if (a.x < 0 || a.y < 0 || a.x + a.w > 1280 || a.y + a.h > 720) bad.push(`off ${x},${y}`);
+        R.items.slice(i + 1).forEach(b => { if (Math.hypot(a.cx - b.cx, a.cy - b.cy) < 2 * Renderer.RADIAL.D) bad.push('overlap'); }); });
+    }));
+    ok(!bad.length, `every order its own disc, all on the screen (${[...new Set(bad)].join()})`);
+    ok(['treat', 'medkit', 'heal', 'feed', 'freeze', 'thaw', 'eject', 'bag', 'cell', 'search', 'finish', 'board', 'fout', 'frecall', 'feject'].every(a => Renderer.RADIAL_LOOK[a]?.length === 3), 'each with its word, colour and icon');
+    const said = [], ft = ctx.fillText; ctx.fillText = (s) => said.push(String(s));
+    try { const R = Renderer.bodyMenuRects(640, 360, ['feed', 'heal']); sb.Input.mouse.x = R.items[1].cx; sb.Input.mouse.y = R.items[1].cy; Renderer.drawBodyMenu(ctx, 640, 360, 'Ada', (a) => a === 'heal' ? 'no medkit aboard' : null, ['feed', 'heal'], { level: () => 0.5 }); } finally { ctx.fillText = ft; }
+    ok(said.includes('FEED') && said.includes('HEAL') && said.some(s => /HEAL — no medkit aboard/.test(s)), 'a hollow one says why under the pointer');
+  } finally { Renderer.RADIAL.on = false; }
+  /* ── the houses ── */
+  ok(CORP_KEYS.length === 4 && CORP_KEYS.every(k => UIKit.HOUSES.includes(k)), 'a mark for each of the four');
+  { const L = UIKit.logo, seen = []; const cols = CORP_KEYS.map(k => { const c = new Set(), f = ctx.fill; ctx.fill = () => c.add(String(ctx.fillStyle)); try { UIKit.icon(ctx, 'corp_' + k, 50, 50, 40); } finally { ctx.fill = f; } return c.has(CORP_DEFS[k].color); });
+    ok(cols.every(Boolean), 'each drawn in its own colour, wherever its icon is asked for'); }
+  ok(CORP_KEYS.every(k => { const p = UIKit.richPieces(`a ${CORP_DEFS[k].label} ship`, '#fff').find(q => q.t === CORP_DEFS[k].label); return p && p.ic === 'corp_' + k && p.col === CORP_DEFS[k].color; }), 'its name in a text: the mark and the colour');
+  ok(['MEDBAY', 'medbay', 'heal', 'medkit', 'air'].every(w => UIKit.richPieces(`the ${w} now`, '#fff').some(q => q.t === w && q.ic)), 'the medbay, heal, a medkit, air: each with its icon');
+  { const F = CORP_KEYS.map(k => [k, T._houseFacts(k)]);
+    ok(F.every(([k, f]) => f.hp === (CORP_DEFS[k].maxHp ?? 100) && f.air === (SUIT_AIR.TANK[k] ?? SUIT_AIR.TANK._default) && f.fast.join() === Object.keys(CORP_DEFS[k].xpBonus).join()), 'the four cards read their numbers from the rules');
+    UIKit.V57.corp = UIKit.V57.houses = true;
+    const said = [], ft = ctx.fillText; ctx.fillText = (s) => said.push(String(s));
+    try { quiet(() => { T._openCorpPick(); T._drawCorpPick(ctx); }); } finally { ctx.fillText = ft; UIKit.V57.corp = UIKit.V57.houses = false; }
+    ok(CORP_KEYS.every(k => said.includes(CORP_DEFS[k].label.toUpperCase())) && said.filter(s => s === 'SUIT AIR').length === 4 && said.filter(s => s === 'HEALTH').length === 4, 'the same rows on all four'); }
+  /* ── the loadout's cards ── */
+  { const w = [1, 2, 3].map(n => { const real = Base.shipSlotCount; Base.shipSlotCount = () => n; try { return BaseScreen._mountRects()[0].w; } finally { Base.shipSlotCount = real; } });
+    BaseScreen.LO_CARDS.std = true;
+    const v = [1, 2].map(n => { const real = Base.shipSlotCount; Base.shipSlotCount = () => n; try { return BaseScreen._mountRects()[0].w; } finally { Base.shipSlotCount = real; BaseScreen.LO_CARDS.std = n < 2; } });
+    BaseScreen.LO_CARDS.std = false;
+    ok(v[0] === v[1] && v[0] < w[0], `one gun's card as wide as one of two (${v.join()})`); }
+  /* ── the wreckage ── */
+  T.DRIFTING.on = true;
+  const real = Math.random;
+  try {
+    const crate = (id, x, y, o) => ({ id, x, y, phase: 0, state: 'sealed', cutT: 0, by: null, ...o });
+    let a = crate('a', 600, 250, { dvx: 10, dvy: 0 }), c = crate('b', 600 + sb.EVA.CRATE_W * 0.92 + 2, 250, { dvx: -10, dvy: 0 });
+    CombatManager.school = 0; CombatManager.salvage = { crates: [a, c], debris: [], men: [] };
+    Math.random = () => 0.99;
+    for (let i = 0; i < 30; i++) T._salvageDrift(0.05);
+    ok(a.dvx < 0 && c.dvx > 0, 'two crates that meet part again');
+    const p = JSON.stringify([a.x, c.x]); T._salvageDrift(0); ok(JSON.stringify([a.x, c.x]) === p, 'and hang still in a pause');
+    /* a hard knock */
+    const knock = (o = {}) => { a = crate('a', 600, 250, { dvx: 10, dvy: 0, ...(o.a ?? {}) }); c = crate('b', 640, 250, { dvx: -10, dvy: 0, ...(o.b ?? {}) }); CombatManager.school = o.school ?? 0;
+      CombatManager.salvage = { crates: o.one ? [a] : [a, c], debris: o.one ? [{ id: 'd', x: 640, y: 250, r: 20, dvx: -10, dvy: 0 }] : [], men: [], driftT: 99 }; Math.random = () => 0; quiet(() => T._salvageDrift(0.05)); return CombatManager.salvage.crates.filter(k => k.away); };
+    const gone = knock();
+    ok(gone.length === 1, 'once in a while one is thrown clear, never both');
+    for (let i = 0; i < 1200; i++) quiet(() => T._salvageDrift(0.05));
+    ok(CombatManager.salvage.crates.length === 1, 'and nobody going for it, it is lost off the screen');
+    ok(!knock({ one: true }).length, 'the last crate never');
+    ok(!knock({ school: 1 }).length, 'nor in the school fights');
+    const hand = { name: 'Ada' }; const g2 = knock()[0]; g2.by = hand; quiet(() => T._salvageDrift(0.05)); ok(!g2.away, 'a hand on his way to it stops it');
+  } finally { Math.random = real; CombatManager.salvage = null; CombatManager.school = 0; T.DRIFTING.on = false; }
+  ok(/if \(CUT_BAR\.TOP\) CombatManager\.salvage\.crates\.forEach/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js/game.js'), 'utf8')), 'the cut\'s bar is drawn after the men');
+  /* ── chapter 1 first ── */
+  { const act = ModuleTips.active, nx = Story.next, dn = Story.isDone; FIRST_RUN.on = true;
+    try {
+      ModuleTips.active = () => true; Story.next = () => ({ id: 'ch1' }); Story.isDone = () => false;
+      ok(/FIRST RUN first/.test(sb.missionRefusal(MISSIONS.courier) ?? ''), 'a new game: the contracts wait for FIRST RUN');
+      ok(!sb.missionRefusal(MISSIONS.courier, null, 'ch1'), 'chapter 1 itself flies');
+      ModuleTips.active = () => false; ok(!sb.missionRefusal(MISSIONS.courier), 'the tutorial off: everything as before');
+      ModuleTips.active = () => true; Story.next = () => ({ id: 'ch2' }); Story.isDone = (i) => i === 'ch1'; ok(!sb.missionRefusal(MISSIONS.courier), 'chapter 1 flown: the contracts open');
+    } finally { ModuleTips.active = act; Story.next = nx; Story.isDone = dn; FIRST_RUN.on = false; } }
 })();
 
 section('27. Engine boots and runs a frame');

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.379';
+const GAME_VERSION = '0.381';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -948,7 +948,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.lineWidth = hover ? 2 : 1; ctx.stroke();
       }
       ctx.fillStyle = shut ? '#56657a' : wipe ? (hover ? '#ffb070' : (_bt ? '#e8946a' : '#a07060')) : (hover ? (_bt ? '#9fe0ff' : '#4db8ff') : (_bt ? '#e8f0ff' : '#c8d8f0'));   // brighter on the painted plate (update325); grey with nothing to continue (update329)
-      ctx.font = '15px Orbitron, monospace';
+      ctx.font = '15px "Title Plate", Orbitron, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(lbl, bx + bw / 2, by + 26);
       if (i === 0) {
@@ -977,7 +977,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      korporacji … statki z kapitanem tej samej korporacji: nie będzie walk, jak będzie takie spotkanie, będzie można
      pohandlować") ══ Before the base first opens — a new game, or a save from before the houses — four cards; a click
      is the answer (Base.setCorp), ESC goes back to the title. */
-  const CORP_PICK = { W: 250, H: 330, GAP: 22, Y: 200 };
+  const CORP_PICK = { W: 268, H: 416, GAP: 16, Y: 180 };
   let _corpPick = null;                      // { t, hover }
   function _corpPickDue() { return typeof Base !== 'undefined' && Base.corp && !Base.corp() && typeof CORP_KEYS !== 'undefined'; }
   function _openCorpPick() { _corpPick = { t: 0, hover: null }; STATE = 'corp'; _beginFade(); }
@@ -1002,6 +1002,64 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _openBase();
     }
   }
+  /* ══ THE FOUR HOUSES, SIDE BY SIDE (update381, jj 23.12: „słabo wyglądają te opisy … potrzebujemy ikonki i lepiej
+     przedstawione techniczne różnice między korporacjami … zamiast tych postaci loga”) ══ Each card: the house's mark, its
+     trade, its people's gift, then the same rows on all four — HP, the suit's bottle, what they learn twice as fast, what
+     their yard's ships are known for — every number read from the rules (CORP_DEFS, SUIT_AIR), the best one marked. */
+  const HOUSE_CARD = {
+    aquarius: { gift: ['FIREPROOF', 'fire', 'Puts fires out and takes no burns.'], yard: ['medbay', 'HOSPITAL SHIPS', 'better medbay, more medkits'], play: 'Steady: keeps the ship and the crew alive.' },
+    pegasus:  { gift: ['VACUUM-BORN', 'oxygen', 'Holes in the hull and boarding do not choke them.'], yard: ['shield', 'SHIELDED SHIPS', 'shields early, then a second layer'], play: 'Safe: longest outside, best at the helm.' },
+    terra:    { gift: ['CYBORG', 'power', 'Powers the module he stands in: +1, even with a dead reactor.'], yard: ['reactor', 'STRONG REACTORS', 'more power, better engines'], play: 'Power: more modules running at once.' },
+    phoenix:  { gift: ['BORN TO FIGHT', 'weapon', 'Guns, melee and fires: learnt twice as fast.'], yard: ['weapon', 'BETTER GUNS', 'burst and heavy lasers'], play: 'Attack: kills fast, boards hard.' },
+  };
+  const HOUSE_SKILL = { shields: ['shield', 'SHIELDS'], repair: ['repair', 'REPAIR'], piloting: ['cockpit', 'PILOTING'], engines: ['engines', 'ENGINES'], weapons: ['weapon', 'GUNS'], combat: ['fist', 'MELEE'], firefight: ['fire', 'FIRES'] };
+  function _houseFacts(k) {
+    const D = CORP_DEFS[k], T = typeof SUIT_AIR !== 'undefined' ? SUIT_AIR.TANK : {};
+    return { hp: D.maxHp ?? 100, air: T[k] ?? T._default ?? 0, fast: Object.keys(D.xpBonus ?? {}) };
+  }
+  function _drawHouses(ctx, cx) {
+    const K = UIKit, caps = (Base.commanders?.() ?? []), F = CORP_KEYS.map(_houseFacts), top = { hp: Math.max(...F.map(f => f.hp)), air: Math.max(...F.map(f => f.air)) };
+    const txt = (s, x, y, col, px, al = 'left', title = false) => { ctx.font = `${px}px ${title ? 'Orbitron' : 'Share Tech Mono'}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
+    CORP_KEYS.forEach((k, i) => {
+      const r = _corpCardRect(i), D = CORP_DEFS[k], C = HOUSE_CARD[k], f = F[i], hot = _corpPick?.hover === i, col = D.color, m = r.x + r.w / 2, L = r.x + 20, R = r.x + r.w - 20, w = r.w - 40;
+      K.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, house: col, glass: 0.95 });
+      ctx.fillStyle = `${col}${hot ? '30' : '12'}`; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
+      if (hot) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 20; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.restore(); }
+      K.logo(ctx, k, m, r.y + 52, 74);
+      txt(D.label.toUpperCase(), m, r.y + 112, col, 20, 'center', true);
+      ctx.font = '10px Share Tech Mono, monospace';
+      _wrapLines(ctx, D.trade ?? '', w).slice(0, 2).forEach((l, j) => txt(l, m, r.y + 129 + j * 12, '#a8b8cc', 10, 'center'));
+      const rule = (y) => { ctx.fillStyle = `${col}66`; ctx.fillRect(L, y, w, 1); };
+      rule(r.y + 150);
+      K.icon(ctx, C.gift[1], L + 11, r.y + 172, 22, col);
+      txt(C.gift[0], L + 30, r.y + 168, '#ffffff', 13);
+      ctx.font = '11px Share Tech Mono, monospace';
+      _wrapLines(ctx, C.gift[2], w - 30).slice(0, 3).forEach((l, j) => txt(l, L + 30, r.y + 183 + j * 13, '#d8e2f0', 11));
+      rule(r.y + 218);
+      const row = (y, ic, name, val, share, best) => {
+        K.icon(ctx, ic, L + 8, y - 4, 15, '#c8d8f0'); txt(name, L + 24, y, '#a8b8cc', 11);
+        txt(val, R, y, best ? '#1aff8c' : '#ffffff', 13, 'right');
+        const bx = L + 88, bw = w - 88 - 44; ctx.fillStyle = '#232a3c'; ctx.fillRect(bx, y - 8, bw, 6); ctx.fillStyle = best ? '#1aff8c' : col; ctx.fillRect(bx, y - 8, bw * share, 6);
+      };
+      row(r.y + 238, 'heart', 'HEALTH', `${f.hp}`, f.hp / top.hp, f.hp === top.hp);
+      row(r.y + 260, 'air', 'SUIT AIR', `${f.air} s`, f.air / top.air, f.air === top.air);
+      txt('LEARNS TWICE AS FAST', L, r.y + 285, '#a8b8cc', 10);
+      const cw = w / Math.max(2, f.fast.length);
+      f.fast.forEach((s, j) => { const [ic, nm] = HOUSE_SKILL[s] ?? ['skills', s.toUpperCase()]; const x = L + j * cw; K.icon(ctx, ic, x + 8, r.y + 300, 16, '#1aff8c'); txt(nm, x + 20, r.y + 304, '#ffffff', 11); });
+      rule(r.y + 316);
+      txt('SHIPS OF THIS HOUSE', L, r.y + 332, '#a8b8cc', 10);
+      K.icon(ctx, C.yard[0], L + 9, r.y + 348, 18, col); txt(C.yard[1], L + 26, r.y + 346, '#ffffff', 12); txt(C.yard[2], L + 26, r.y + 359, '#a8b8cc', 10);
+      ctx.fillStyle = `${col}22`; ctx.fillRect(r.x + 10, r.y + 370, r.w - 20, 24);
+      txt(C.play, m, r.y + 386, col, 11, 'center');
+      if (caps.length) {
+        const mine = caps.filter(c => c.race === k).length;
+        txt(mine ? `${mine} of your captains ${mine > 1 ? 'are' : 'is'} ${D.label}` : 'none of your captains', m, r.y + r.h - 12, mine ? '#8fe0a0' : '#9a8f8f', 10, 'center');
+      }
+    });
+    const hint = 'click a house · ESC — back', y = CORP_PICK.Y + CORP_PICK.H;
+    txt(hint, cx, y + 26, '#c8d8f0', 11, 'center');
+    ctx.restore();
+  }
   function _drawCorpPick(ctx) {
     if (typeof Renderer.drawMenuSky === 'function') Renderer.drawMenuSky(Date.now() / 1000); else Renderer.drawBackground(0);   // the title's sky
     const W = Renderer.getWidth(), H = Renderer.getHeight(), cx = W / 2;
@@ -1013,12 +1071,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillStyle = '#c8d8f0'; ctx.font = '12px Share Tech Mono, monospace';
     ctx.fillText('Four corporations run the Moon. Your captains come only from your house,', cx, 140);
     ctx.fillText('and a ship of your house will not fire on you — you trade with it instead.', cx, 158);
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.houses) return _drawHouses(ctx, cx);
     const caps = (Base.commanders?.() ?? []);
     CORP_KEYS.forEach((k, i) => {
       const r = _corpCardRect(i), D = CORP_DEFS[k], hot = _corpPick?.hover === i, col = D.color;
       const kit = typeof UIKit !== 'undefined' && !!UIKit.V57?.corp;                       // update375: the house's card in the kit
       if (kit) {
-        UIKit.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, glass: 0.93 });
+        UIKit.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, house: col, glass: 0.93 });
         ctx.fillStyle = `${col}${hot ? '2c' : '14'}`; ctx.fillRect(r.x + 14, r.y + 14, r.w - 28, r.h - 28);
         ctx.fillStyle = col; ctx.fillRect(r.x + 24, r.y + 120, r.w - 48, 1); ctx.fillRect(r.x + 24, r.y + 168, r.w - 48, 1);
       } else { ctx.fillStyle = hot ? 'rgba(20,28,46,0.97)' : 'rgba(10,14,24,0.94)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
@@ -2905,7 +2964,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         }
         if (!UI.getSelectedCrewAll().length && man.alive) UI.selectCrew(man);
         // beside his row: the panel's left edge just right of the list
-        _bodyMenu = { id: man.id, x: row.x + row.w + 8 + Renderer.BODY_MENU_W / 2, y: row.y - Renderer.BODY_MENU_DROP, fromRoster: true };
+        _bodyMenu = Renderer.RADIAL?.on
+          ? { id: man.id, x: row.x + row.w + 86, y: row.y + row.h / 2 + Renderer.RADIAL.UP, fromRoster: true, t0: _prevTime }      // the wheel beside his row (update381)
+          : { id: man.id, x: row.x + row.w + 8 + Renderer.BODY_MENU_W / 2, y: row.y - Renderer.BODY_MENU_DROP, fromRoster: true };
         _pressConsumed = true;
         return;
       }
@@ -2933,7 +2994,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          the same place every time you right-click the same man. */
       const ax = body ? body.x : mx;
       const ay = body ? body.y + ((body.dead || body.down) ? CrewMember.BODY_DROP : 0) : my;
-      _bodyMenu = body ? { id: body.id, x: ax, y: ay } : null;
+      _bodyMenu = body ? { id: body.id, x: ax, y: ay, t0: _prevTime } : null;
       return;
     }
 
@@ -4180,8 +4241,60 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
   }
 
+  /* ══ THE WRECKAGE MOVES (update381, jj 23.12: „jak dryfują i się uderzą, to odpychają od siebie … rzadko, ale nieraz jak
+     szybko nie zlutujesz, jakiś kontener gdzieś odleci, zniknie”) ══ Crates, bodies and torn plates drift slowly, knock
+     into each other and part by their weight. A shut crate struck by another piece may, once in a while, be thrown clear:
+     it goes off the screen and is lost — unless a hand is already on his way to it. Never in chapter 1's school fights,
+     never the last crate, and the crate a man is working on holds still. */
+  const DRIFTING = { on: true, V: [4, 11], KICK: 0.05, GRACE: 6, AWAY: 34, MIN: 3 };
+  function _salvageDrift(dt) {
+    const S = CombatManager.salvage;
+    if (!DRIFTING.on || !S || !(dt > 0)) return;
+    S.driftT = (S.driftT ?? 0) + dt;
+    const W = Renderer.getWidth?.() ?? 1280, B = SALVAGE_SPREAD, held = new Set();
+    S.men.forEach(m => { if (['cut', 'open'].includes(m.phase) && m.queue?.[0]) held.add(m.queue[0]); });
+    const all = [...S.crates.map(o => ({ o, r: o.kind === 'body' ? 13 : EVA.CRATE_W * 0.46, crate: true })), ...(S.debris ?? []).map(o => ({ o, r: o.r, crate: false }))];
+    all.forEach(q => {
+      const o = q.o;
+      if (o.dvx == null) { const a = Math.random() * Math.PI * 2, v = Utils.randFloat(DRIFTING.V[0], DRIFTING.V[1]); o.dvx = Math.cos(a) * v; o.dvy = Math.sin(a) * v; }
+      q.held = q.crate && held.has(o.id); q.m = q.held ? 1e6 : q.r * q.r;
+      if (o.away && o.by) { o.away = false; const v = Math.hypot(o.dvx, o.dvy) || 1; o.dvx *= DRIFTING.V[1] / v; o.dvy *= DRIFTING.V[1] / v; }      // a hand is coming for it: it slows
+      if (q.held) return;
+      o.x += o.dvx * dt; o.y += o.dvy * dt;
+      if (o.away) return;
+      if ((o.x < B.side + q.r && o.dvx < 0) || (o.x > W - B.side - q.r && o.dvx > 0)) o.dvx = -o.dvx;
+      if ((o.y < B.top + q.r * 0.6 && o.dvy < 0) || (o.y > B.bottom - q.r * 0.6 && o.dvy > 0)) o.dvy = -o.dvy;
+    });
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j]; if (a.o.away || b.o.away) continue;
+      const dx = b.o.x - a.o.x, dy = b.o.y - a.o.y, d = Math.hypot(dx, dy) || 0.01, over = a.r + b.r - d;
+      if (over <= 0) continue;
+      const nx = dx / d, ny = dy / d, M = a.m + b.m, push = Math.min(over, 40 * dt);           // apart, gently
+      if (!a.held) { a.o.x -= nx * push * b.m / M; a.o.y -= ny * push * b.m / M; }
+      if (!b.held) { b.o.x += nx * push * a.m / M; b.o.y += ny * push * a.m / M; }
+      const va = a.held ? 0 : a.o.dvx * nx + a.o.dvy * ny, vb = b.held ? 0 : b.o.dvx * nx + b.o.dvy * ny;
+      if (va - vb <= 0) continue;                                                            // parting already
+      const jimp = 1.9 * (va - vb) / (1 / a.m + 1 / b.m);
+      if (!a.held) { a.o.dvx -= jimp / a.m * nx; a.o.dvy -= jimp / a.m * ny; }
+      if (!b.held) { b.o.dvx += jimp / b.m * nx; b.o.dvy += jimp / b.m * ny; }
+      Particles.repairSparks?.(a.o.x + nx * a.r, a.o.y + ny * a.r);
+      [[a, -1], [b, 1]].forEach(([q, s]) => {
+        const o = q.o;
+        if (!q.crate || q.held || o.kind === 'body' || o.state !== 'sealed' || o.by || CombatManager.school || S.driftT < DRIFTING.GRACE) return;
+        if (S.crates.filter(k => k.kind !== 'body' && k.state === 'sealed' && !k.away).length < 2 || Math.random() >= DRIFTING.KICK) return;
+        o.away = true; o.dvx = nx * s * DRIFTING.AWAY; o.dvy = ny * s * DRIFTING.AWAY;
+        if (Math.abs(o.dvx) < DRIFTING.AWAY * 0.5) o.dvx = (o.x > W / 2 ? 1 : -1) * DRIFTING.AWAY;            // off to a side, where there is an edge
+        UI.notify('A crate was knocked loose — it is drifting away! Send a hand now or lose it.', 'warn');
+      });
+    }
+    all.forEach(q => { const v = Math.hypot(q.o.dvx, q.o.dvy); if (!q.o.away && v > DRIFTING.V[1] * 1.6) { q.o.dvx *= 0.985; q.o.dvy *= 0.985; } else if (v < DRIFTING.MIN && v > 0) { q.o.dvx *= 1.02; q.o.dvy *= 1.02; } });
+    const gone = S.crates.filter(k => k.away && !k.by && (k.x < -40 || k.x > W + 40 || k.y < -40 || k.y > (Renderer.getHeight?.() ?? 720) + 40));
+    if (gone.length) { S.crates = S.crates.filter(k => !gone.includes(k)); UI.notify('A crate drifted off into the dark — lost.', 'warn'); }
+  }
+
   function _updateSalvage(dt) {
     if (!CombatManager.salvage) return;
+    _salvageDrift(dt);
     const speed = SALVAGE.SPEED;
     const debris = CombatManager.salvage.debris ?? [];
     const step = (m, tx0, ty0) => {
@@ -4441,7 +4554,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.restore();
   }
 
-  const CUT_BAR = { W: 36, H: 3, GAP: 8 };   // the cutting's progress over a crate or a body (update369)
+  const CUT_BAR = { W: 36, H: 3, GAP: 8, TOP: true };   // the cutting's progress over a crate or a body (update369)
   function _drawSalvage(ctx) {
     if (!CombatManager.salvage) return;
     const t = (_prevTime ?? 0) / 1000;
@@ -4488,7 +4601,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // cut progress / label
       /* update369 (jj 18.12: „za duży pasek pokazujący czas lutowania — zrób mały bar postępu”): a small bar over the crate
          or the body, not a ring round all of it */
-      if (k.cutT > 0 && k.state === 'sealed') {
+      if (!CUT_BAR.TOP) if (k.cutT > 0 && k.state === 'sealed') {
         const p = Utils.clamp(k.cutT / (body ? EVA.BODY_CUT : SALVAGE.CUT_SECONDS), 0, 1);
         const bw = CUT_BAR.W, bx = Math.round(k.x - bw / 2), by = Math.round(y - CH / 2 - CUT_BAR.GAP);
         ctx.fillStyle = 'rgba(7,8,15,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, CUT_BAR.H + 2);
@@ -4514,6 +4627,17 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         ctx.fillStyle = f < 0.34 ? '#ff2d44' : '#4db8ff';
         ctx.fillRect(m.c.x - 12, m.c.y - 30, 24 * f, 4);
       }
+    });
+    /* THE CUT'S BAR LAST, OVER HIS HEAD (update381, jj 23.12: „ten bar lutowania jest zasłonięty przez załoganta”): it was
+       drawn with the crate, and the man at the crate stood on it. Above his air, a little bigger, a torch before it. */
+    if (CUT_BAR.TOP) CombatManager.salvage.crates.forEach(k => {
+      if (!(k.cutT > 0) || k.state !== 'sealed') return;
+      const p = Utils.clamp(k.cutT / (k.kind === 'body' ? EVA.BODY_CUT : SALVAGE.CUT_SECONDS), 0, 1);
+      const w = 52, h = 6, x = Math.round(k.x - w / 2) + 7, y = Math.round(k.y - 48);
+      ctx.fillStyle = 'rgba(7,8,15,0.92)'; ctx.fillRect(x - 18, y - 5, w + 21, h + 10);
+      ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+      ctx.fillStyle = '#ffd700'; ctx.fillRect(x, y, Math.round(w * p), h);
+      if (typeof UIKit !== 'undefined') UIKit.icon(ctx, k.kind === 'body' ? 'info' : 'fire', x - 10, y + h / 2, 12, '#ffd27a');
     });
   }
 
@@ -6246,13 +6370,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  empty patch of deck is the sort of thing that outlives its
    *  subject and then takes a click meant for something else. */
   function _drawBodyMenu(ctx) {
+    if (Renderer.RADIAL) Renderer.RADIAL.open = !!_bodyMenu;      // his CREW FILE keeps away while the wheel is up (update381)
     if (_fighterMenu && _playerShip) Renderer.drawBodyMenu(ctx, _fighterMenu.x, _fighterMenu.y, 'FIGHTER', _fighterMenuRefusal, _fighterMenuActs());
     if (!_bodyMenu) return;
     const body = _bodyMenuBody();
     if (!body) { _bodyMenu = null; return; }
     Renderer.drawBodyMenu(ctx, _bodyMenu.x, _bodyMenu.y, body.name,
                           (act) => _menuRefusal(body, act),
-                          _menuActsFor(body));
+                          _menuActsFor(body), {
+      age: _bodyMenu.t0 != null ? ((_prevTime ?? 0) - _bodyMenu.t0) / 1000 : 1,
+      level: (act) => body.dead || body.isRobot ? null : act === 'feed' ? (body.hunger ?? 100) / 100 : act === 'heal' && body.maxHp > 0 ? body.hp / body.maxHp : null,
+      face: _bodyMenu.fromRoster && Renderer.drawCrewPortrait ? (c, x, y) => Renderer.drawCrewPortrait(c, body, x - 17, y - 17, 34, typeof CORP_DEFS !== 'undefined' ? CORP_DEFS[body.race]?.color : undefined) : null,
+    });
   }
 
   /**

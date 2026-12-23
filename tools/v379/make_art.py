@@ -1,5 +1,5 @@
 """update379 — the painted UI pieces in jj's new look (obsidian, gold, the glass buttons with cut corners).
-Draws art/base_ui_header.png, art/base_ui_footer.png and art/menu_buttons.png at the old files' sizes and slots,
+Draws art/base_ui_header.png, art/base_ui_footer.png and art/base_ui_tabs.png at the old files' sizes and slots,
 so nothing that reads them moves. Run from the repo's root: python3 tools/v379/make_art.py"""
 from PIL import Image, ImageDraw
 S = 4
@@ -38,15 +38,6 @@ poly(F, box(0, 0, 1920, 2), (GOLD, DIM))
 plate(F, 24, 18, 924, 173); plate(F, 942, 18, 1512, 173)
 poly(F, box(43, 32, 174, 162), (hexa('#0a0c18'), hexa('#0a0c18')), GOLD, 1.5)
 F.convert('RGB').save('art/base_ui_footer.png')
-# the title screen's buttons: normal, hover, pressed, danger
-M = Image.new('RGBA', (1024, 512))
-for (x, y), (a, b), u in (((56, 60), ('#284468', '#162640'), '#58c8ff'), ((568, 60), ('#3f86b4', '#235a86'), '#b8f2ff'),
-                          ((56, 300), ('#0e5d86', '#0b4a6c'), '#58c8ff'), ((568, 300), ('#7c2f34', '#491920'), '#ff7a70')):
-    x0, y0, x1, y1, c = x + 4, y + 6, x + 396, y + 74, 18
-    P = [(x0 + c, y0), (x1, y0), (x1, y1 - c), (x1 - c, y1), (x0, y1), (x0, y0 + c)]
-    poly(M, P, (hexa(a, 244), hexa(b, 244)))
-    poly(M, [(x0, y1 - 4), (x1 - c + 4, y1 - 4), (x1 - c, y1), (x0, y1)], (hexa(u), hexa(u)))
-M.save('art/menu_buttons.png')
 # the building buttons along the top: normal, hover, here
 T = Image.new('RGBA', (1024, 256))
 for x, (a, b), u in ((32, ('#22395a', '#142236'), '#58c8ff'), (362, ('#3f86b4', '#235a86'), '#b8f2ff'), (692, ('#9df4ff', '#2cbcf5'), '#ffffff')):

@@ -11,6 +11,8 @@
 @font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; size-adjust: 104%; src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2'); }
+/* the title screen's own buttons keep their old letters with their old plates (update381, jj 23.12: „tam te stare przyciski były lepsze”) */
+@font-face { font-family: 'Title Plate'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/orbitron-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Share Tech Mono'; font-style: normal; font-weight: 400; font-display: swap; size-adjust: 112%; src: url('fonts/rajdhani-latin-600-normal.woff2') format('woff2'); }
 
 /* ── Reset ─────────────────────────────────────────────── */

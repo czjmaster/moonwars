@@ -53,6 +53,7 @@ const Camera = (() => {
   // ── Update ───────────────────────────────────────────────
 
   function update(dt) {
+    if (!(dt > 0)) return;                       // the clock stands: so does the picture (update381, jj 23.12: „jak damy pauzę, statek dalej drga”)
     // Smooth follow
     _cx = Utils.lerp(_cx, _x, Utils.clamp(SMOOTH * dt, 0, 1));
     _cy = Utils.lerp(_cy, _y, Utils.clamp(SMOOTH * dt, 0, 1));

@@ -307,7 +307,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_openHold', '_openWreckLoot', '_updateLoot', '_unpackCargo', '_holdBtnRect',
      '_mapToggleRect', '_drawMapToggle', '_drawObjectives', '_drawMenuConfirm',
      '_openWeaponLocker', '_queueWeaponLocker', '_syncAmmo', '_addMissiles',
-     '_openPackScreen', '_openCpuBoard', '_awardChip', '_bossJustBeaten',
+     '_openPackScreen', 'DRIFTING', '_salvageDrift', 'CUT_BAR', '_houseFacts', 'CORP_PICK', '_openCpuBoard', '_awardChip', '_bossJustBeaten',
      '_payBossChip',
      '_recoverBoarders', '_finishDowned',
      '_saveStations', '_returnToStations', '_updateStation', '_saveShip', '_continueRun',
@@ -403,6 +403,12 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Renderer?.HUD_LOOK) sandbox.Renderer.HUD_LOOK.on = false;
   if (sandbox.MoonView?.BG) sandbox.MoonView.BG.on = false;   // update361: no moon painted in the background of a test
   if (sandbox.UIKit?.SKIN && !process.env.GOLD) sandbox.UIKit.SKIN.on = false;   // update379: obsidian and gold; its own tests switch it on
+  if (sandbox.Renderer?.RADIAL) sandbox.Renderer.RADIAL.on = false;      // update381: the wheel, one size of card, the drifting wreckage, chapter 1 first, icons in the tips — their own tests switch them on
+  if (sandbox.BaseScreen?.LO_CARDS) sandbox.BaseScreen.LO_CARDS.std = false;
+  if (sandbox.Game?.__test?.DRIFTING) sandbox.Game.__test.DRIFTING.on = false;
+  if (sandbox.Game?.__test?.CUT_BAR) sandbox.Game.__test.CUT_BAR.TOP = false;
+  if (sandbox.FIRST_RUN) sandbox.FIRST_RUN.on = false;
+  if (sandbox.ModuleTips?.WORDS) sandbox.ModuleTips.WORDS.icons = false;
   if (sandbox.UIKit?.V57) Object.keys(sandbox.UIKit.V57).forEach(k => { sandbox.UIKit.V57[k] = false; });   // the v57 windows (update357+): the old suites read them as they were; their own tests switch each on   // the top plate, the objectives and the log in her frame (update356): its own tests switch it on   // the guns on a plate (update355): the old suites read the loose cards; its own tests switch it on   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
   if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;

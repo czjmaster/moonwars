@@ -147,9 +147,11 @@ const UIKit = (() => {
       const a = Math.min(1, glass + 0.06);
       ctx.fillStyle = _grad(ctx, x, y, w, h, `rgba(25,28,50,${a})`, `rgba(8,9,16,${a})`); ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
     }
-    ctx.strokeStyle = GOLD.hi; ctx.lineWidth = 1.5; ctx.strokeRect(x - 3.25, y - 3.25, w + 6.5, h + 6.5);
-    ctx.strokeStyle = rgba(GOLD.hi, 0.4); ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-    if (w > 60 && h > 40) [[x - 3, y - 3], [x + w + 3, y - 3], [x - 3, y + h + 3], [x + w + 3, y + h + 3]].forEach(([a, b]) => _gem(ctx, a, b, 3));
+    /* A HOUSE'S WINDOW WEARS THE HOUSE'S COLOUR (update380, jj 23.12: „kolory korporacyjne zawsze są te same … to jest nasz
+       standard i tego się trzymamy zawsze"): `house` — its frame and its gems; else gold, the inner line in the accent */
+    ctx.strokeStyle = o.house ?? GOLD.hi; ctx.lineWidth = o.house ? 2 : 1.5; ctx.strokeRect(x - 3.25, y - 3.25, w + 6.5, h + 6.5);
+    ctx.strokeStyle = o.house ? rgba(o.house, 0.5) : rgba(o.accent ?? GOLD.hi, 0.4); ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    if (w > 60 && h > 40) [[x - 3, y - 3], [x + w + 3, y - 3], [x - 3, y + h + 3], [x + w + 3, y + h + 3]].forEach(([a, b]) => _gem(ctx, a, b, 3, o.house));
     if (glass > 0 && !o.title && w >= 280 && h >= 400) {                          // a big window wears the sun on its top edge
       ctx.fillStyle = '#12142a'; ctx.fillRect(x + w / 2 - 12, y - 6, 24, 6);
       _sun(ctx, x + w / 2, y - 3, 110);
@@ -162,7 +164,7 @@ const UIKit = (() => {
   /** Which key it is: its glass, its lit edge and its ink. Red accents are the dangerous ones. */
   function keyLook(acc, st, o = {}) {
     const n = parseInt(String(acc).slice(1, 7), 16), R0 = n >> 16, G0 = (n >> 8) & 255, B0 = n & 255;
-    const red = R0 > 200 && G0 < 130 && B0 < 150, hot = st === 'hover', down = st === 'pressed';
+    const red = R0 > 200 && G0 < 110 && B0 < 150, hot = st === 'hover', down = st === 'pressed';
     if (st === 'disabled') return { a: '#1c212d', b: '#141823', edge: null, ink: BTN.OFF, sub: BTN.OFF_SUB };
     if (red) return { a: down ? '#64222a' : hot ? '#b0434a' : '#7c2f34', b: down ? '#64222a' : hot ? '#7a2830' : '#491920', edge: '#ff7a70', ink: '#ffe9e6', sub: '#f3c3bf' };
     if (down) return { a: '#0e5d86', b: '#0b4a6c', edge: acc, ink: '#ffffff', sub: '#c8e6f5' };
@@ -473,7 +475,12 @@ const UIKit = (() => {
     ['WEAPONS', 'weapon', '#ff7c20'], ['WEAPON', 'weapon', '#ff7c20'], ['WPN', 'weapon', '#ff7c20'],
     ['GUNS', 'weapon', '#ff7c20'], ['GUN', 'weapon', '#ff7c20'], ['guns', 'weapon', '#ff7c20'], ['gun', 'weapon', '#ff7c20'],
     ['SHIELDS', 'shield', '#4db8ff'], ['SHIELD', 'shield', '#4db8ff'], ['shields', 'shield', '#4db8ff'],
-    ['MEDBAY', 'medbay', '#f2f6fa'], ['HULL', 'hull', '#c8d8e8'], ['hull', 'hull', '#c8d8e8'],
+    ['MEDBAY', 'medbay', '#ff8fa0'], ['medbay', 'medbay', '#ff8fa0'], ['MEDKIT', 'medkit', '#1aff8c'], ['medkit', 'medkit', '#1aff8c'],
+    ['HEALS', 'heart', '#ff8fa0'], ['heals', 'heart', '#ff8fa0'], ['HEAL', 'heart', '#ff8fa0'], ['heal', 'heart', '#ff8fa0'], ['suit', 'air', '#8fd4ff'], ['bottle', 'air', '#8fd4ff'],
+    ['FEED', 'ration', '#ffb020'], ['rations', 'ration', '#ffb020'],
+    /* a house by its name: its mark and its colour, always (update381) */
+    ['PEGASUS', 'corp_pegasus', '#9fdcff'], ['Pegasus', 'corp_pegasus', '#9fdcff'], ['TERRA', 'corp_terra', '#ff9a40'], ['Terra', 'corp_terra', '#ff9a40'],
+    ['AQUARIUS', 'corp_aquarius', '#4db8ff'], ['Aquarius', 'corp_aquarius', '#4db8ff'], ['PHOENIX', 'corp_phoenix', '#ff5544'], ['Phoenix', 'corp_phoenix', '#ff5544'], ['HULL', 'hull', '#c8d8e8'], ['hull', 'hull', '#c8d8e8'],
     ['power', 'power', '#ffd27a'], ['POWER', 'power', '#ffd27a'],
     ['He2', 'he2', '#ff6b8a'], ['CC', 'money', '#ffd700'],
     ['CREW', 'crew', '#1aff8c'], ['crew', 'crew', '#1aff8c'], ['hands', 'crew', '#1aff8c'], ['hand', 'crew', '#1aff8c'],
@@ -533,7 +540,53 @@ const UIKit = (() => {
                   font: ctx.font };
     return rich(dry, text, x, y, { ...o, icons: o.icons });
   }
+  /* ══ THE FOUR HOUSES' MARKS (update381, jj 23.12: „oprócz tych kolorów wszędzie musimy i loga powsadzać”) ══ A ring in
+     the house's colour (always `CORP_DEFS[k].color`) with its sign: Aquarius a drop with two waves, Pegasus a wing,
+     Terra a cog with a bolt in it, Phoenix a bird going up. Under 18 px the ring goes and the sign fills the place. */
+  const HOUSES = ['aquarius', 'pegasus', 'terra', 'phoenix'];
+  const houseCol = (k) => (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[k]?.color) || '#9fb4d0';
+  function logo(ctx, k, cx, cy, size, o = {}) {
+    if (!HOUSES.includes(k)) return false;
+    const col = o.col ?? houseCol(k), small = size < 18, u = size / (small ? 74 : 100), dark = o.dark ?? '#0a0c18';
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(u, u); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (!small) {
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(0, 0, 47, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = col; ctx.strokeStyle = dark;
+    if (k === 'aquarius') {
+      ctx.beginPath(); ctx.moveTo(0, -36); ctx.bezierCurveTo(12, -16, 24, -4, 24, 11); ctx.bezierCurveTo(24, 26, 13, 34, 0, 34); ctx.bezierCurveTo(-13, 34, -24, 26, -24, 11); ctx.bezierCurveTo(-24, -4, -12, -16, 0, -36); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 5;
+      for (const y of [6, 19]) { ctx.beginPath(); ctx.moveTo(-17, y); ctx.bezierCurveTo(-11, y - 8, -6, y - 8, 0, y); ctx.bezierCurveTo(6, y + 8, 11, y + 8, 17, y); ctx.stroke(); }
+    } else if (k === 'pegasus') {
+      for (const [x, y, w, h] of [[-30, 20, 62, 40], [-26, 24, 46, 26], [-20, 28, 30, 14]]) {        // three feathers, longest on top
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.bezierCurveTo(x + w * 0.1, y - h, x + w * 0.5, y - h * 1.15, x + w, y - h * 1.28);
+        ctx.bezierCurveTo(x + w * 0.86, y - h * 0.55, x + w * 0.5, y - 2, x + 6, y + 2); ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 3.5; ctx.stroke();
+      }
+    } else if (k === 'terra') {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {                                                                   // the cog
+        const a = i * Math.PI / 4, q = (r, d) => [Math.cos(a + d) * r, Math.sin(a + d) * r];
+        [[26, -0.30], [35, -0.20], [35, 0.20], [26, 0.30]].forEach(([r, d], j) => { const [x, y] = q(r, d); (i || j) ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); [[4, -17], [-10, 3], [-1, 3], [-4, 17], [10, -3], [1, -3]].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+    } else {
+      for (const s of [-1, 1]) {                                                                      // the wings, up
+        ctx.beginPath(); ctx.moveTo(0, 12); ctx.bezierCurveTo(s * 10, 8, s * 15, -4, s * 12, -16); ctx.lineTo(s * 20, -8); ctx.lineTo(s * 21, -26); ctx.lineTo(s * 28, -14); ctx.lineTo(s * 33, -27);
+        ctx.bezierCurveTo(s * 37, -4, s * 26, 14, 0, 24); ctx.closePath(); ctx.fill();
+      }
+      ctx.beginPath(); ctx.moveTo(0, -30); ctx.bezierCurveTo(9, -20, 7, -8, 5, 2); ctx.bezierCurveTo(12, 16, 7, 28, 0, 38); ctx.bezierCurveTo(-7, 28, -12, 16, -5, 2); ctx.bezierCurveTo(-7, -8, -9, -20, 0, -30); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    ctx.restore();
+    return true;
+  }
+
   function icon(ctx, key, cx, cy, size, col = '#d8e2f0') {
+    if (typeof key === 'string' && key.startsWith('corp_')) return logo(ctx, key.slice(5), cx, cy, size);
     const h = ICONS_H.indexOf(key);
     if (h >= 0) {                                            // the hold's sheet (update366)
       const S = _img(ART.iconsH.name);
@@ -637,7 +690,7 @@ const UIKit = (() => {
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
      only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
      window as it was (the suites written before it switch them all off). */
-  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true, houses: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
   const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
 
   /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).
@@ -744,5 +797,5 @@ const UIKit = (() => {
   }
 
   return { SKIN, BTN, twoLines, get STEEL() { return _S(); }, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE };
+           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE, logo, HOUSES };
 })();

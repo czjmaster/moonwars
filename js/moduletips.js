@@ -424,7 +424,7 @@ const ModuleTips = (() => {
           marks: (s) => flThen(s, flCrateRect(flShut(false)), 'CLICK') },
         { key: 'air', get lines() {                                 // read when it is told: the bottles are crew.js's numbers
             return [[['Out there he lives on his ', COL.text], ['suit', '#8fd4ff'], [', the blue bar over him: ', COL.text],
-                     [`Pegasus ${flAir('pegasus')} s, Terra ${flAir('terra')} s, others ${flAir('_default')} s.`, '#8fd4ff']],
+                     [`Pegasus ${flAir('pegasus')} s`, '#9fdcff'], [', ', COL.text], [`Terra ${flAir('terra')} s`, '#ff9a40'], [`, others ${flAir('_default')} s of air.`, COL.text]],
                     [['Empty, the void takes his HP — then he is DEAD. Jump while he is out: he is left behind for good.', COL.aim]]]; },
           ok: () => !flOut(), wait: 60,
           marks: () => { const m = (flSalv()?.men ?? []).find(q => q.phase !== 'muster'); return m ? [{ r: { x: m.c.x - 14, y: m.c.y - 40, w: 28, h: 44 }, col: MARK, word: 'HIS AIR' }] : []; } },
@@ -776,7 +776,7 @@ const ModuleTips = (() => {
     let ly = y + 48;
     lines.forEach(([txt, col]) => {
       ctx.fillStyle = col;
-      _wrap(ctx, txt, w - 80).slice(0, 2).forEach(l => { ctx.fillText(l, x + 70, ly); ly += 12; });
+      ly = _iconLines(ctx, txt, x + 70, ly, w - 80, col, y + h - 6);
     });
     /* the time it has left, a thin bar under it */
     ctx.fillStyle = 'rgba(200,168,96,0.5)';
@@ -805,12 +805,24 @@ const ModuleTips = (() => {
     let ly = y + 48;
     M.lines.forEach((txt, i) => {
       ctx.fillStyle = i ? '#e8d8b0' : '#d8e2f0';
-      _wrap(ctx, txt, w - 80).slice(0, 2).forEach(l => { ctx.fillText(l, x + 70, ly); ly += 12; });
+      ly = _iconLines(ctx, txt, x + 70, ly, w - 80, i ? '#e8d8b0' : '#d8e2f0', y + h - 6);
     });
     ctx.fillStyle = 'rgba(200,168,96,0.5)';
     ctx.fillRect(x, y + h - 2, Math.round(w * Math.max(0, 1 - _cur.t / CARD.LIFE)), 2);
     ctx.restore();
     return { moment: _cur.moment, rect: _rect };
+  }
+  /** A line of a card with the icon and the colour of every thing it names (update381, jj 23.12: „jak jest medbay, to ikonka
+   *  medbayu, heal — ikonka, medkit — ikonka”). Where the icons would not fit the card, the words alone. Returns the next y. */
+  const WORDS = { icons: true };
+  function _iconLines(ctx, txt, x, y, maxW, col, bottom) {
+    if (WORDS.icons && typeof UIKit !== 'undefined' && UIKit.rich && UIKit.richEnd) {
+      const o = { maxW, lh: 12, size: 10, col }, end = UIKit.richEnd(ctx, txt, x, y, o).y;
+      if (end <= bottom) { UIKit.rich(ctx, txt, x, y, o); return end + 12; }
+    }
+    ctx.fillStyle = col;
+    _wrap(ctx, txt, maxW).slice(0, 2).forEach(l => { ctx.fillText(l, x, y); y += 12; });
+    return y;
   }
   function _wrap(ctx, text, maxW) {
     const out = []; let cur = '';
@@ -819,7 +831,7 @@ const ModuleTips = (() => {
     return out;
   }
 
-  return { TIPS, AT, CARD, active, enabled, seen, due, beginFight, update, draw,
+  return { WORDS, TIPS, AT, CARD, active, enabled, seen, due, beginFight, update, draw,
            LESSON, gunNeeds, lessonTarget, drawLessonMarks, lesson: () => (_lesson ? { ..._lesson } : null),   // update333
            /** A gun of ours was just given a room of theirs (game.js, the targeted click). */
            noteAimed: () => { if (_lesson) _lesson.aimed = true; },

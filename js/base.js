@@ -207,7 +207,18 @@ function sectorsCleared() {
     return st.bestSectors ?? ((st.victories ?? 0) > 0 ? 1 : 0);     // a save from before: a won contract counts as one sector
   } catch (e) { return 0; }
 }
+/* MARCUS FIRST (update381, jj 23.12: „ten tutorial … coś tu jest nie tak”): a new game with the tutorial on could take
+   COURIER RUN before chapter 1 and never see the drill nor the two school fights. Every contract waits for FIRST RUN. */
+const FIRST_RUN = { on: true };
+function firstRunWaits() {
+  if (!FIRST_RUN.on) return false;
+  try {
+    return typeof Story !== 'undefined' && Story.next?.()?.id === 'ch1' && !Story.isDone('ch1')
+        && typeof ModuleTips !== 'undefined' && ModuleTips.active();
+  } catch (e) { return false; }
+}
 function missionRefusal(m, karma = null, story = null) {
+  if (m && !story && firstRunWaits()) return 'Locked — fly CHAPTER 1 · FIRST RUN first: Marcus shows you the ship.';
   /* TWO SECTORS AND MORE WAIT FOR THEIR CHAPTER (update301, js/story.js 'long'): a new game flies one-sector
      contracts until ACT I · CHAPTER 7 (BORDER PATROL) — except the chapter itself, on its own contract (`story`). */
   if (m && (m.sectors ?? 1) > 1 && typeof Story !== 'undefined' && !Story.on('long')) {

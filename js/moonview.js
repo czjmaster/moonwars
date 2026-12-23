@@ -823,7 +823,8 @@ const MoonView = (() => {
     const h = Moon.houses();
     _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(9)); y += 4;
     [['YOURS', h.mine], ['AT WAR', h.enemyA], ['AT WAR', h.enemyB], ['STANDS ASIDE', h.neutral]].forEach(([w, k]) => {
-      ctx.fillStyle = Moon.houseColor(k); ctx.fillRect(X + 18, y + 6, 10, 10);
+      if (_kit() && UIKit.SKIN?.on && UIKit.logo) UIKit.logo(ctx, k, X + 23, y + 11, 18);
+      else { ctx.fillStyle = Moon.houseColor(k); ctx.fillRect(X + 18, y + 6, 10, 10); }
       _text(ctx, Moon.houseLabel(k).toUpperCase(), X + 36, y + 15, '#dfe8f4', FONT_T(9));
       _text(ctx, w, X + W - 18, y + 15, w === 'YOURS' ? '#1aff8c' : w === 'AT WAR' ? '#ff6a5a' : '#9fb4d0', FONT_M(9), 'right');
       y += 18;
@@ -859,6 +860,17 @@ const MoonView = (() => {
     while (line.length > 8 && (ctx.measureText?.(line)?.width ?? 0) > C.w - 24) line = line.slice(0, -2).trimEnd() + '…';
     _text(ctx, line, C.x + 12, C.y + 50, shut ? '#ff8a95' : '#9fb4d0', FONT_M(9));
   }
+  /* THE CARD SAYS IT CHANGED (update381, jj 23.12: „zmienia się info, mało to trochę widoczne”): a flash round it, dying in a second */
+  let _cardWas, _cardT = -9;
+  function _cardFlash(ctx) {
+    if (!_kit() || !UIKit.SKIN?.on) return;
+    if (_cardWas !== _sel) { if (_cardWas !== undefined) _cardT = _t; _cardWas = _sel; }
+    const a = 1 - (_t - _cardT) / 1.1;
+    if (!(a > 0)) return;
+    ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.shadowColor = '#7cf5ff'; ctx.shadowBlur = 18; ctx.strokeStyle = '#7cf5ff'; ctx.lineWidth = 3;
+    ctx.strokeRect(CARD.x - 4, CARD.y - 4, CARD.w + 8, CARD.h + 8);
+    ctx.globalAlpha *= 0.18; ctx.fillStyle = '#7cf5ff'; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.restore();
+  }
   function _drawCard(ctx) {
     const c = _sel && String(_sel).startsWith('contract:') ? (Moon.contractSites?.(_key) ?? []).find(q => q.id === _sel) : null;
     if (c) { _drawContractCard(ctx, c); return; }
@@ -893,7 +905,7 @@ const MoonView = (() => {
     _drawContracts(ctx, zones);                          // update351: the contracts, where each flies from
     _drawSectorNames(ctx);
     _drawInfo(ctx);
-    _drawCard(ctx);
+    _drawCard(ctx); _cardFlash(ctx);
     const cap = capturing();
     if (cap && cap.phase !== 'turn') {
       /* the banner over the globe: what was taken, for whom */

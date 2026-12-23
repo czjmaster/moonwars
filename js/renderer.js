@@ -1972,7 +1972,69 @@ const Renderer = (() => {
      has ever been drawn on a row. */
   const BODY_MENU_W = 50, BODY_MENU_ROW = 15, BODY_MENU_PAD = 3;
   const BODY_MENU_DROP = 12;              // below his feet, clear of the sprite
+  /* ══ THE WHEEL (update381, jj 23.12: „prawym przyciskiem klikniesz, to masz wokoło takie kółeczko i wszystkie funkcje …
+     klikamy na niego i wokół niego się otwierają … tam też należałoby dać ikonkę”) ══ What can be done with a man, round
+     him: a disc an order, its icon and its word; what can be done now is filled in its colour, what cannot is hollow and
+     says why under the pointer. FEED's rim is how full he is, HEAL's how much HP he has. `x, y` as before: his feet. */
+  const RADIAL = { on: true, R: 50, D: 21, UP: 16, PAD: 26, OPEN: 0.14, SPREAD: 1.05 };
+  const RADIAL_LOOK = {
+    treat: ['TREAT', '#1aff8c', 'medbay'], medkit: ['MEDKIT', '#1aff8c', 'medkit'], heal: ['HEAL', '#ff8fa0', 'heart'], feed: ['FEED', '#ffb020', 'ration'],
+    freeze: ['FREEZE', '#7fd4ff', 'carbonite'], thaw: ['THAW', '#ffb020', 'fire'], eject: ['EJECT', '#ff5566', 'h_overboard'], bag: ['BAG', '#ffd700', 'bodybag'],
+    cell: ['CELL', '#4db8ff', 'handcuffs'], search: ['SEARCH', '#ffd780', 'info'], finish: ['FINISH', '#ff5566', 'skull'],
+    board: ['BOARD', '#1aff8c', 'crew'], fout: ['OUT', '#ffb020', 'back'], frecall: ['RECALL', '#4db8ff', 'back'], feject: ['EJECT', '#ff5566', 'h_overboard'],
+  };
+  function _radialRects(x, y, acts) {
+    const Q = RADIAL, n = acts.length, m = Q.R + Q.D + Q.PAD;
+    const cx = Utils.clamp(x, m + 4, _W - m - 4), cy = Utils.clamp(y - Q.UP, Q.R + Q.D + 6, _H - m - 10);
+    const step = n > 5 ? Math.PI * 2 / n : Q.SPREAD, a0 = n > 5 ? -Math.PI / 2 : -Math.PI / 2 - step * (n - 1) / 2;
+    return { panel: { x: cx - m, y: cy - m, w: 2 * m, h: 2 * m }, cx, cy, radial: true,
+             items: acts.map((act, i) => { const a = a0 + i * step, ix = cx + Math.cos(a) * Q.R, iy = cy + Math.sin(a) * Q.R;
+               return { act, cx: ix, cy: iy, x: ix - Q.D, y: iy - Q.D, w: 2 * Q.D, h: 2 * Q.D }; }) };
+  }
+  function _drawRadial(ctx, R, name, refusal, o) {
+    const Q = RADIAL, k = Math.min(1, 0.35 + 0.65 * (o.age ?? 1) / Q.OPEN), kit = typeof UIKit !== 'undefined';
+    const gold = kit && UIKit.SKIN?.on ? '#c79a3f' : '#4db8ff';
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.strokeStyle = 'rgba(8,9,16,0.55)'; ctx.lineWidth = 2 * Q.D + 10; ctx.lineCap = 'round';
+    if (R.items.length > 1) {                                       // the dark band they stand on
+      const A = R.items.map(i => Math.atan2(i.cy - R.cy, i.cx - R.cx));
+      ctx.beginPath(); ctx.arc(R.cx, R.cy, Q.R * k, A[0], A[0] + (R.items.length > 5 ? Math.PI * 2 : Q.SPREAD * (R.items.length - 1))); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    if (o.face) o.face(ctx, R.cx, R.cy);
+    ctx.strokeStyle = gold; ctx.globalAlpha = 0.7 * k; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(R.cx, R.cy, Q.R - Q.D - 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = k; ctx.textAlign = 'center';
+    let said = null;
+    R.items.forEach(it => {
+      const why = refusal ? refusal(it.act) : null, [word, col, ic] = RADIAL_LOOK[it.act] ?? [String(it.act).toUpperCase(), '#c8d8f0', 'pin'];
+      const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, it.x, it.y, it.w, it.h);
+      const x = R.cx + (it.cx - R.cx) * k, y = R.cy + (it.cy - R.cy) * k, r = Q.D + (hot ? 2 : 0);
+      ctx.fillStyle = '#0d0f1b'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      if (!why) { ctx.save(); ctx.globalAlpha *= hot ? 0.6 : 0.3; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.strokeStyle = why ? '#56607a' : col; ctx.lineWidth = hot ? 2.5 : 1.5; ctx.beginPath(); ctx.arc(x, y, r - 1, 0, Math.PI * 2); ctx.stroke();
+      const lv = o.level?.(it.act);
+      if (lv != null) {                                             // how much of it he has: the rim
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, r - 2, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = lv > 0.5 ? '#1aff8c' : lv > 0.25 ? '#ffb020' : '#ff4a55'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, lv))); ctx.stroke();
+      }
+      if (kit) { ctx.save(); if (why) ctx.globalAlpha *= 0.4; UIKit.icon(ctx, ic, x, y - 4, 19, col); ctx.restore(); }
+      ctx.fillStyle = why ? '#a3afc2' : '#ffffff'; ctx.font = '8px Share Tech Mono, monospace'; ctx.fillText(word, x, y + 13);
+      if (hot && why) said = `${word} — ${why}`;
+    });
+    const line = said ?? name;
+    if (line) {
+      ctx.font = '10px Share Tech Mono, monospace';
+      const w = (ctx.measureText(line)?.width ?? 60) + 14, tx = Utils.clamp(R.cx, w / 2 + 4, _W - w / 2 - 4), ty = R.cy + Q.R - Q.D + 14;
+      ctx.fillStyle = 'rgba(8,9,16,0.9)'; ctx.fillRect(tx - w / 2, ty - 11, w, 16);
+      ctx.fillStyle = said ? '#ffb0a0' : '#e8f0ff'; ctx.fillText(line, tx, ty + 1);
+    }
+    ctx.restore();
+    return R;
+  }
   function bodyMenuRects(x, y, acts = ['treat', 'eject', 'bag']) {
+    if (RADIAL.on) return _radialRects(x, y, acts);
     const h = BODY_MENU_PAD * 2 + acts.length * BODY_MENU_ROW;
     const px = Utils.clamp(x - BODY_MENU_W / 2, 4, _W - BODY_MENU_W - 4);
     const py = Utils.clamp(y + BODY_MENU_DROP, 4, _H - h - 4);
@@ -1994,8 +2056,9 @@ const Renderer = (() => {
    * the click will answer — so a row can never look live and then do
    * nothing, and the reason is printed rather than left to be guessed.
    */
-  function drawBodyMenu(ctx, x, y, name, refusal, acts) {
+  function drawBodyMenu(ctx, x, y, name, refusal, acts, o = {}) {
     const R = bodyMenuRects(x, y, acts);
+    if (RADIAL.on) return _drawRadial(ctx, R, name, refusal, o);
     const p = R.panel;
     ctx.fillStyle = 'rgba(8,12,22,0.96)';
     ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, 4); ctx.fill();
@@ -5890,6 +5953,8 @@ const Renderer = (() => {
   }
 
   function drawStatIcon(ctx, kind, x, y, size, col) {
+    /* a house's mark: one picture everywhere (update381) */
+    if (typeof UIKit !== 'undefined' && UIKit.SKIN?.on && UIKit.logo && String(kind).startsWith('corp_')) { if (_hudIcons.length < 400) _hudIcons.push(kind); UIKit.logo(ctx, kind.slice(5), x + size / 2, y + size / 2, size); return; }
     const art = statArt(kind, col);
     if (art) {
       if (_hudIcons.length < 400) _hudIcons.push(kind);
@@ -6801,7 +6866,7 @@ const Renderer = (() => {
     drawNebula, drawAsteroidField,
     drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
-    bodyMenuRects, drawBodyMenu, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
+    bodyMenuRects, drawBodyMenu, RADIAL, RADIAL_LOOK, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
     drawPips, PIP_HP,
     // ONE crew card, ONE weapon card (update112)
     CARD_SIZES, drawCrewCard, drawCrewPortrait, crewCardFacts, drawWeaponCard, drawWeaponChips,

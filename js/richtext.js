@@ -73,6 +73,12 @@ const RichText = (() => {
     intelligence: { col: '#8fc8ff', icon: 'intelligence', words: ['intelligence'] },
     leadership:   { col: '#ffd060', icon: 'leadership',   words: ['leadership'] },
     endurance:    { col: '#ff9a6a', icon: 'endurance',    words: ['endurance'] },
+    /* the houses in their own colours, with their marks (update381) */
+    corp_aquarius: { col: '#4db8ff', icon: 'corp_aquarius', words: ['Aquarius'] },
+    corp_pegasus:  { col: '#9fdcff', icon: 'corp_pegasus',  words: ['Pegasus'] },
+    corp_terra:    { col: '#ff9a40', icon: 'corp_terra',    words: ['Terra'] },
+    corp_phoenix:  { col: '#ff5544', icon: 'corp_phoenix',  words: ['Phoenix'] },
+    medkit:  { col: '#1aff8c', icon: 'medical', words: ['medkit', 'medkits'] },
     robot:   { col: '#9fb4d0', icon: 'robot',   words: ['robot', 'robots'] },
     fighter: { col: '#8fd4ff', icon: 'fighter', words: ['fighter', 'fighters'] },
     cargo:   { col: '#d8b47a', icon: 'cargo',   words: ['cargo'] },
