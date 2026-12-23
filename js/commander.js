@@ -647,6 +647,20 @@ const Commander = (() => {
    * would be a second opinion about the same reputation, and the two
    * would drift the first time either was balanced.
    */
+  /* ══ THE PIRATES ARE THE CRIME SYNDICATE (update383, jj 23.12: „tak, zrób tak jak mówiłeś z tymi piratami”) ══ Every man on
+     the WANTED board, the warlord in his chair and whoever asks a toll on the lane fly for the Syndicate: its skull, its red.
+     A look and a name — no rule reads it, but one: a toll ship is never a trader of your own house. An ordinary fight stays
+     with its house. `isSyndicate` takes a hull (`syndicate`, set as the fight opens), a commander or a captive (`wantedId`). */
+  const SYNDICATE = { on: true, name: 'Crime Syndicate', short: 'Syndicate', col: '#ff3b3b' };
+  function isSyndicate(x) {
+    if (!SYNDICATE.on || !x || x.isPlayer) return false;
+    return !!(x.syndicate || x.wantedId || x.commander?.wantedId);
+  }
+  /** The skull, where the Syndicate is on; false where it is not (the caller then draws what it drew before). */
+  function skull(ctx, cx, cy, size, o) {
+    return SYNDICATE.on && typeof UIKit !== 'undefined' && !!UIKit.logo?.(ctx, 'crime', cx, cy, size, o);
+  }
+
   function pirateWillDeal(karma = karmaNow()) { return priceSurcharge(karma) > 0; }
 
   /** How far under the port price he sells. Deeper for a man no
@@ -1222,7 +1236,7 @@ const Commander = (() => {
     // The world reads karma (update61)
     KARMA_BANDS, KARMA_SHUNNED, karmaNow, band, priceSurcharge, priceFactor,
     reputationLabel, portRefuses, recruitFactor, recruitInterest, surrenderChance,
-    pirateWillDeal, pirateDiscount, KARMA_SHUNNED,
+    pirateWillDeal, pirateDiscount, KARMA_SHUNNED, SYNDICATE, isSyndicate, skull,
     karmaWorldLines,
     bonusFor, podSeconds, reseatMaxHp,
     shift, preview, KARMA,

@@ -44,6 +44,7 @@ const NodeView = (() => {
     exit:      ['The way out of this sector.', 'The next one is deeper and harder.'],
     exitLast:  ['The way out — and home.', 'The contract ends here.'],
     boss:      ['The contract\'s target.', 'Everything you brought, you will need.'],
+    ally:      ['A ship of your own house. No fight here.', 'She trades at house prices.'],
     prison:    ['A prison block: convicts and captives', 'signed in — and maps, for a price.'],
     /* the warden's secret (update166), by what it is */
     cache:     ["The smugglers' cache the warden sold you.", 'A hold nobody has touched, and no danger.'],
@@ -66,6 +67,7 @@ const NodeView = (() => {
   function kindOf(node, sectorMap) {
     if (!node) return 'empty';
     if (node.wanted) return 'wanted';
+    if (node.ally) return 'ally';                      // update384
     if (node.type === 'exit') {
       const last = sectorMap && (sectorMap.sector >= (sectorMap.finalSector ?? 3));
       return last ? 'exitLast' : 'exit';
@@ -139,7 +141,11 @@ const NodeView = (() => {
     _stars(ctx, P, seed, t);
     const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
 
-    if (kind === 'combat' || kind === 'elite' || kind === 'wanted') {
+    if (kind === 'ally') {
+      const hx = P.x + P.w * 0.62, hy = cy + Math.sin(t * 1.3) * 2, col = node.color ?? '#4db8ff';
+      _hull(ctx, hx, hy, 1, '#33455c', col, seed, -1);
+      if (typeof UIKit !== 'undefined') UIKit.logo?.(ctx, node.ally, P.x + 34, cy, 44);
+    } else if (kind === 'combat' || kind === 'elite' || kind === 'wanted') {
       const bob = Math.sin(t * 1.3) * 2;
       const hx = P.x + P.w * 0.64, hy = cy + bob;
       _hull(ctx, hx, hy, 1, kind === 'wanted' ? '#7a4a2a' : '#5a2a30', kind === 'wanted' ? '#c07a3a' : '#8a3a44', seed, -1);
@@ -297,6 +303,7 @@ const NodeView = (() => {
     }
     ctx.fillStyle = '#ff9a4d'; ctx.font = 'bold 8px Share Tech Mono, monospace'; ctx.textAlign = 'center';
     ctx.fillText('WANTED', x + 24, y + 58);
+    if (typeof Commander !== 'undefined') Commander.skull?.(ctx, x + 40, y + 40, 18);      // update383
   }
 
   /* WHAT A LINE OF THE CARD STRESSES (update277, C18) — phrase → markup; the rest goes through RichText.auto */
@@ -305,7 +312,7 @@ const NodeView = (() => {
     ['Sensors are blind', '[!]Sensors are blind[/]'], ['Ambush risk', '[!]Ambush risk[/]'],
     ['fought under falling rock', '[!]fought under falling rock[/]'],
     ['{knowledge:knowledge} full', '[+]{knowledge:knowledge} full[/]'], ['new hands', '[+]new hands[/]'],   // knowledge has its icon (update283)
-    ['no danger', '[+]no danger[/]'], ['before the clock runs out', '[!]before the clock runs out[/]'],
+    ['no danger', '[+]no danger[/]'], ['No fight here.', '[+]No fight here.[/]'], ['house prices', '[+]house prices[/]'], ['before the clock runs out', '[!]before the clock runs out[/]'],
     ["The contract's target.", "[*]The contract's target.[/]"], ['deeper and harder', '[!]deeper and harder[/]'],
     ['The contract ends here.', '[+]The contract ends here.[/]'], ['for a price', '[!]for a price[/]'],
     ['shuts its dock on nobody', '[+]shuts its dock on nobody[/]'],

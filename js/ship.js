@@ -6489,6 +6489,7 @@ class Ship {
    */
   _pestVsCat(p, dt) {
     if (p._climb) return false;          // in the shaft: nobody can reach it there
+    if (this.isPlayer && Ship.huntHeld()) return false;      // the lesson is still telling what it is (update383)
     let cat = p._catId ? this.crew.find(c => c && c.id === p._catId) : null;
     if (cat && !(cat.alive && cat.roomId === p.roomId && !cat._waypoints?.length && !cat.busy)) {
       this._catLetGo(cat);
@@ -6503,6 +6504,7 @@ class Ship {
         !c._waypoints?.length && !c._ductPestId);
       if (!cat) return false;
       p._catId = cat.id;
+      if (this.isPlayer && typeof Audio !== 'undefined') Audio.sfx?.cat?.(true);
       p._via = null; p._tx = null; p._pounce = null;
       p._biteBackT = 0;
       cat._ductPestId = p.id;
@@ -6539,6 +6541,9 @@ class Ship {
     return true;
   }
 
+  /** Does Mei's lesson hold the cat back (update383, ModuleTips `hopper`)? */
+  static huntHeld() { return typeof ModuleTips !== 'undefined' && !!ModuleTips.huntHeld?.(); }
+
   /** She comes back down to the deck — the fight is over either way. */
   _catLetGo(cat) {
     if (!cat) return;
@@ -6573,6 +6578,7 @@ class Ship {
     if (room) Particles.floatText?.(p.x, room.ventY, 'CAUGHT', '#ffc861', 10);
     if (this.isPlayer && typeof UI !== 'undefined') {
       UI.notify?.(`${cat.name} caught the ${p.label.toLowerCase()}.`, 'good');
+      if (typeof Audio !== 'undefined') Audio.sfx?.cat?.();
     }
   }
 
@@ -6744,6 +6750,7 @@ class Ship {
    * the body is hidden, the consequence is not.
    */
   pestVisible(roomId) {
+    if (this.isPlayer && typeof ModuleTips !== 'undefined' && ModuleTips.huntOn?.()) return true;      // the lesson shows them (update383)
     return this.crew.some(c => c && (c.isPlayer || c.isPet) && c.alive && !c.frozen &&
                                c.inRoom !== false && c.roomId === roomId);
   }
@@ -6891,6 +6898,7 @@ class Ship {
     }
     if (this.isPlayer && typeof UI !== 'undefined') {
       UI.notify(`Squeaking in the ducts over the ${room.system?.label ?? 'deck'} — a litter of ${n}.`, 'alert');
+      if (typeof Audio !== 'undefined') Audio.sfx?.squeak?.(0.8);
     }
     return n;
   }
@@ -7249,7 +7257,7 @@ class Ship {
       /* A FED CAT DOES NOT HUNT (update90b) — the player's rule: she goes
          up after them when she has room for one, which is what the prey
          points in HUNGER.PREY are for. */
-      const live = (cat.hunger ?? 0) >= H.FED ? [] : this.pests.filter(p => p.alive);
+      const live = (cat.hunger ?? 0) >= H.FED || (this.isPlayer && Ship.huntHeld()) ? [] : this.pests.filter(p => p.alive);
       const prey = live.find(p => p.roomId === cat.roomId) || live[0] || null;
       const hurt = this.crew.find(c => c.isPlayer && c.down && !c.dead && c.inRoom !== false);
       const starving = cat.hunger < H.HUNGRY;
@@ -8347,8 +8355,37 @@ class Ship {
       ctx.lineWidth = 1;
       this.rooms.forEach(r => ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1));
     }
+    this._drawSkull(ctx, 'roof');
     ctx.globalAlpha = was;          // by hand as well: restore() is not always a real one
     ctx.restore();
+  }
+
+  /** THE SYNDICATE'S SKULL ON HER (update383): big over her roof while it is on; with it off, on the plating before
+   *  the deck that reaches furthest forward. */
+  _drawSkull(ctx, where) {
+    if (typeof Commander === 'undefined' || !Commander.isSyndicate?.(this)) return null;
+    const P = this.skullSpot(where);
+    if (!P) return null;
+    ctx.save();
+    if (where === 'roof') ctx.globalAlpha *= 0.85;
+    Commander.skull(ctx, P.x + 1.5, P.y + 1.5, P.size, { col: 'rgba(0,0,0,0.55)' });
+    Commander.skull(ctx, P.x, P.y, P.size);
+    ctx.restore();
+    return P;
+  }
+  skullSpot(where) {
+    /* deck by deck: the one that reaches furthest forward has solid plating before it, the widest one a whole roof */
+    const D = {};
+    this.rooms.forEach(r => { const d = D[r.y] ??= { y: r.y, h: r.h, l: Infinity, r: -Infinity }; d.l = Math.min(d.l, r.x); d.r = Math.max(d.r, r.x + r.w); });
+    const decks = Object.values(D);
+    if (!decks.length) return null;
+    const b = this.roomBounds(), mid = b.y + b.h / 2, off = d => Math.abs(d.y + d.h / 2 - mid);
+    if (where === 'roof') {
+      const d = decks.sort((p, q) => (q.r - q.l) - (p.r - p.l) || off(p) - off(q))[0];
+      return { x: (d.l + d.r) / 2, y: d.y + d.h / 2, size: Math.min(100, d.h * 1.1) };
+    }
+    const fwd = d => this.facesRight ? d.r : -d.l, d = decks.sort((p, q) => fwd(q) - fwd(p) || p.y - q.y)[0];
+    return { x: this.facesRight ? d.r + 24 : d.l - 24, y: d.y + d.h * 0.5, size: 32 };
   }
 
   /* ── AN EGG CASE IS A THING IN A ROOM (update69) ───────────
@@ -9255,6 +9292,7 @@ class Ship {
     /* THE LIFT UNDER THE KEEL (update250): a hangar's platform out under the ship on its posts, the fighter on it —
        it went down behind the duct and the keel and comes out here (js/fighters.js) */
     if (typeof Fighters !== 'undefined') Fighters.drawBelow(ctx, this);
+    if (!(this.roofAlpha >= 1)) this._drawSkull(ctx, 'bow');
     if (this.roofAlpha > 0) this._drawRoof(ctx, Math.min(1, this.roofAlpha));
 
     const cloakAlpha = ctx.globalAlpha;

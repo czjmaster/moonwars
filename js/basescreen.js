@@ -1586,6 +1586,10 @@ const BaseScreen = (() => {
     const fs = Math.min(W - 50, H - 110), fx = x + W / 2 - fs / 2, fy = y + 46;
     const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
     if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
+    if (typeof Commander !== 'undefined' && Commander.SYNDICATE?.on) {      // whose man he is: the skull, stamped in red ink over the paper (update383)
+      ctx.save(); ctx.translate(x + W - 34, fy + fs - 20); ctx.rotate(0.16); ctx.globalAlpha = 0.9;
+      Commander.skull(ctx, 0, 0, 44, { col: '#b3201a' }); ctx.restore();
+    }
     if (Save.isHunted?.(w.id) && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, fx + fs / 2, fy + fs / 2, fs / 2 - 6, 'rgba(200,40,30,0.9)');
     ctx.font = 'bold 15px Share Tech Mono, monospace';
     T(_clip(ctx, String(w.name).toUpperCase(), W - 20), x + W / 2, fy + fs + 18, '#2a1a10', 15, 'center', true);
@@ -1666,7 +1670,13 @@ const BaseScreen = (() => {
     if (hunted && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, Fc.x + Fc.w / 2, Fc.y + Fc.h / 2, Fc.w / 2 - 8, 'rgba(255,124,32,0.9)');
     ctx.font = 'bold 19px Share Tech Mono, monospace';
     T(_clip(ctx, w.name, C.x + C.w - 14 - L), L, C.y + 58, '#f4ead0', 19, 'left', true);
-    T(`${(typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]?.label) || w.race}`, L, C.y + 78, '#a8b4c4', 12);
+    const house = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]?.label) || w.race;
+    if (typeof Commander !== 'undefined' && Commander.skull?.(ctx, L + 8, C.y + 74, 20)) {      // update383: he left his house for the skull
+      const was = 'Syndicate · once';                          // …and the house he left by its logo
+      T(was, L + 22, C.y + 78, '#ff7a7a', 12);
+      ctx.font = '12px Share Tech Mono, monospace';
+      UIKit.logo(ctx, w.race, L + 34 + (ctx.measureText?.(was)?.width ?? was.length * 7), C.y + 74, 18);
+    } else T(`${house}`, L, C.y + 78, '#a8b4c4', 12);
     T(`Level ${w.level}${w.escapes ? ` · escaped ${w.escapes}×` : ''}`, L, C.y + 94, '#a8b4c4', 12);
     if (w.boss) {
       T(`${Math.round(w.bounty / 2)} CC BODY`, L, C.y + 126, '#f0c060', 18, 'left', true, 'Orbitron');

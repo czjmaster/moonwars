@@ -516,7 +516,20 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. ZMIANY update382 (NAJNOWSZE — WŁASNE LOGA KORPORACJI Z PHASE 1, LAUNCH OD RAZU, MAPA ZIELONA I CZERWONA)
+## 5-0. update384 (23.12) — BARWY I LUDZIE KORPORACJI, SOJUSZNIK NA MAPIE, OKNO REZULTATU I RAPORT
+- `UIKit.HOUSE_PAINT / housePaint(im, dom, klucz) / houseWash(ctx, dom, x,y,w,h)`: przebarwienie samym `globalCompositeOperation` (hue + soft-light), bez czytania pikseli. Budynki miasta (`TownView._houseImg`), dźwig, port (tło, kadłub stacji, pokoje, rękaw `DockArt.bridgeHouse`). Terra = obrazy jak są. Hangar bazy = hangar własnej korporacji (`_homeYard`).
+- `TownView.OURS` — cała obsługa bazy (Marcus, Mei, Harold…) z korporacji gracza; `Story.OURS` — rozmówcy rozdziałów (`_ourEvent`, `_ourWords`): rola, mundur i nazwa domu w tekście. Wyjątki: celnicy i kutry Phoenix, zdania z dwoma domami, miejsce z nazwą domu, rozdział z licencją. Wrogie głosy = Syndykat (`crime`).
+- `ALLY`, `_allyNode(n)`, `MapNode.ally`: swój statek na węźle wynika z ziarna mapy; logo, barwa, „YOUR HOUSE · TRADES”. Czerwony węzeł to zawsze walka.
+- `RESULT_COL` — rezultat w jednej kolumnie; `Renderer.REPORT` — raport bez złotych ramek.
+- W harness wyłączone: ALLY, RESULT_COL, REPORT, OURS (oba), HOUSE_PAINT.
+
+## 5-0a00. update383 (23.12) — PIRACI = CRIME SYNDICATE, PAUZA W SAMOUCZKU, HOPPERY WIDAĆ I SŁYCHAĆ
+- `Commander.SYNDICATE` / `isSyndicate(x)` / `skull(ctx,…)`: poszukiwani z WANTED, warlord i kutry od myta (`ship.syndicate`, `opts.syndicate`). Czaszka na plakacie, w aktach, na węźle mapy, w rozmowie, na kadłubie (`Ship.skullSpot`), w konsoli (`ShipConsole.CRIME_YARD`). Zwykłe walki zostają przy korporacjach. Jedyna reguła: kuter od myta nigdy nie jest „swoim” (`_houseMeets`).
+- Samouczek: kroki `pause` i `run` w `Drill.STEPS`; pierwsza walka zaczyna się lekcją `pause` (`FIGHT_LESSONS.pause`, `FL.pause`). Lekcje idą dalej pod pauzą (`_held`, `STILL`), pole `shown` steruje wygaszaniem kart.
+- Hoppery: skok tylko losuje (`run.stow`), wchodzą, gdy widać statek (`STOW`, `_stowTick`); pierwsza para — na mapie, widok sam przechodzi na statek, lekcja Mei `hopper` (`beginHunt/huntOn/huntHeld`), kot czeka na koniec pierwszej karty. Dźwięki `Audio.sfx.squeak`, `Audio.sfx.cat(pounce)`.
+- W testach wyłączone w harness: `SYNDICATE.on`, `FL.pause`, `STOW.on`.
+
+## 5-0a0. ZMIANY update382 (NAJNOWSZE — WŁASNE LOGA KORPORACJI Z PHASE 1, LAUNCH OD RAZU, MAPA ZIELONA I CZERWONA)
 
 - **Loga** (`UIKit.LOGO`, `UIKit.logo`): stare loga firmy od jj (Phase 1) przerysowane na wektory: fale Aquariusa, skrzydlaty koń Pegasusa, glob Terry, feniks Phoenix, czaszka CRIME SYNDICATE (`crime`, czerwień #ff3b3b). Źródła i skrypt: `tools/v382/`. Barwy z `CORP_DEFS`. Logo Syndykatu na razie tylko przy słowie „Syndicate” w tekstach.
 - **LAUNCH na księżycu od razu** (`MOON_PICK.auto`, `_autoPick`): po wlocie wybrana jest misja aktu; klik w kartę rozdziału też ją wybiera; kontrakt wybiera się jednym kliknięciem.

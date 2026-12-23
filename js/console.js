@@ -58,13 +58,17 @@ const ShipConsole = (() => {
                 dial: { face: '#160c0a', ink: '#ffcf8a', rim: '#7a3424', needle: '#ff5a2a', unit: '#ffcf8a' }, lampOff: '#2a1614', box: '#0c0606', manCol: '#ffb020' },
   };
 
+  /** …and nobody's yard: a hull that flies for the Crime Syndicate (update383) — black iron, its red, its skull on the plate. */
+  const CRIME_YARD = { label: 'CRIME SYNDICATE', logo: 'crime', motif: 'radar', f0: '#2c0f12', f1: '#0c0608', edge: '#b8262c', chamfer: true, rivets: '#6a2a2e', labelCol: '#ff5a5a', well: '#12080a', pipe: ['#3a0e12', '#8a262c', '#e07a7a'],
+    dial: { face: '#14080a', ink: '#ff9a9a', rim: '#7a2428', needle: '#ff3b3b', unit: '#ffb0b0' }, lampOff: '#2a1416', box: '#0c0506', manCol: '#ffb020' };
+
   /** Which yard built her — the one in her layout; a hull nobody built
    *  wears Pegasus on our side and Phoenix on theirs. */
   function yardOf(ship) {
     const b = (typeof hullBuilder === 'function') ? hullBuilder(ship?.layoutKey) : null;
     return YARDS[b] ? b : (ship?.isPlayer ? 'pegasus' : 'phoenix');
   }
-  function yard(ship) { return YARDS[yardOf(ship)]; }
+  function yard(ship) { return typeof Commander !== 'undefined' && Commander.isSyndicate?.(ship) ? CRIME_YARD : YARDS[yardOf(ship)]; }
 
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
   const flash = (t, hz = 2.2) => Math.sin(t * TAU * hz) > -0.2;
@@ -116,11 +120,12 @@ const ShipConsole = (() => {
       ctx.restore();
     }
     if (opts.label !== false) {
-      const L = Y.label, pw = L.length * 6 + 14;
+      const L = Y.label, mark = Y.logo && typeof UIKit !== 'undefined' ? 16 : 0, pw = L.length * 6 + 14;
       ctx.fillStyle = '#0c0f15'; ctx.fillRect(x + w / 2 - pw / 2, y - 5, pw, 10);
       ctx.strokeStyle = Y.edge; ctx.lineWidth = 1; ctx.strokeRect(x + w / 2 - pw / 2 + 0.5, y - 4.5, pw - 1, 9);
       ctx.font = 'bold 7px Share Tech Mono, monospace'; ctx.textAlign = 'center';
       ctx.fillStyle = Y.labelCol ?? '#8a96ac'; ctx.fillText(L, x + w / 2, y + 2.5);
+      if (mark) { UIKit.logo(ctx, Y.logo, x + w / 2 - pw / 2 - 9, y + 1, mark); UIKit.logo(ctx, Y.logo, x + w / 2 + pw / 2 + 9, y + 1, mark); }
       ctx.textAlign = 'left';
     }
     ctx.restore();
@@ -731,7 +736,7 @@ const ShipConsole = (() => {
     return { bpm: rate, col };
   }
 
-  return { YARDS, MOD_COL, modColor, yardOf, yard, readings, drawFrame, drawDial, drawArcGauge, drawPipe, GAUGE, drawReadout, drawLamp, drawLampIcon, LAMP_ICON, drawBottle, drawGlass, feeds, drawFeedLever, LEVER,
+  return { YARDS, CRIME_YARD, MOD_COL, modColor, yardOf, yard, readings, drawFrame, drawDial, drawArcGauge, drawPipe, GAUGE, drawReadout, drawLamp, drawLampIcon, LAMP_ICON, drawBottle, drawGlass, feeds, drawFeedLever, LEVER,
            drawMotif, drawHeart, drawInstruments, drawMFD, mfd, mfdPages, mfdPage, mfdStep, mfdSet, MFD_HEAD, drawFoeStrip, drawCrewHeart, bpm, hullRate, lamps, beginFrame, BLOCK, STRIP_H, FOE_BLOCK, drawFoeBlock };
 })();
 

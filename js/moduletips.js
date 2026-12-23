@@ -119,7 +119,7 @@ const ModuleTips = (() => {
   /* the card up now runs its clock; a click on it, or its time, lets it go — shared by the fight and the map */
   function _advance(dt, click) {
     if (!_cur) return false;
-    _cur.t += dt;
+    _cur.t += _held && _cur.t < 1 ? STILL : dt;
     const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
     if (_cur.t >= CARD.LIFE || (on && _cur.t > 0.4)) { _cur = null; _gap = 0; }
     return !!(on && _cur === null);
@@ -127,11 +127,13 @@ const ModuleTips = (() => {
   /** Off a fight (update313): only the crew's firsts come up — on the map, in the hold, at a port. */
   function tick(dt, click = null, ship = null) {
     if (!active()) { _cur = null; _queue = []; _fl = null; return false; }
+    _held = !(dt > 0);
     /* her tanks from the hold can be learnt on the map as well (update374) — the only fight lesson that comes up here */
-    if (_fl && (_fl.key !== 'tanks' || !ship)) _fl = null;
+    if (huntOn()) { _hunt.away = !ship; if (!ship) return false; }      // on the chart: the hunt waits (update383)
+    if (_fl && ((_fl.key !== 'tanks' && _fl.key !== 'hopper') || !ship)) _fl = null;
     if (_fl) {
       const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
-      if (on && _fl.total > 0.4) { _fl = null; _gap = 0; return true; }
+      if (on && (_fl.shown ?? 0) > 0.4) { _fl = null; _gap = 0; return true; }
       flStep(dt, ship);
       return false;
     }
@@ -179,7 +181,7 @@ const ModuleTips = (() => {
     return rooms.find(r => r.system?.type === 'weapons') ?? rooms.find(r => r.system) ?? rooms[0] ?? null;
   }
   function _lessonStep(dt, ship, ctx2) {
-    const L = _lesson; L.t += dt; L.total += dt;
+    const L = _lesson; L.t += _held && L.t < LESSON.LOAD_MIN ? STILL : dt; L.total += dt; L.shown = (L.shown ?? 0) + (dt > 0 ? dt : STILL);
     const n = gunNeeds(ship);
     if (L.step === 'load' && L.t >= LESSON.LOAD_MIN && n.power && n.gun) { L.step = 'pick'; L.t = 0; }
     else if (L.step === 'pick' && ctx2.aiming) { L.step = 'aim'; L.t = 0; }
@@ -187,26 +189,34 @@ const ModuleTips = (() => {
     if ((L.step === 'pick' || L.step === 'aim') && (ctx2.aimed || L.aimed)) { L.step = 'done'; L.t = 0; }
     if ((L.step === 'done' && L.t >= LESSON.DONE_S) || L.total >= LESSON.MAX_S) { _lesson = null; _cur = null; _gap = 0; }
   }
+  /* UNDER A PAUSE THE LESSON GOES ON (update383): the fight's clock stands and `dt` is 0, but the player is giving the very
+     orders the card asks for — so the card's own clock runs (`STILL` a frame), up to the gunnery; the time a lesson has
+     (`total`) and the fight's own do not. */
+  const STILL = 1 / 60;
+  let _held = false;
   function update(dt, ship, click = null, ctx2 = {}) {
     if (!active()) { _cur = null; _queue = []; _lesson = null; _fl = null; return; }
-    _fightT += dt;
+    _held = !!ctx2.paused;
+    _fightT += _held && _fightT < AT.weapons ? STILL : dt;
+    /* THE PAUSE BEFORE THE FIRST SHOT (update383, jj: „taki trik, żeby przed walką nacisnąć spację na pauzę”) */
+    if (FL.on && FL.pause && ship && !_fl && !_lesson && !seen('L_pause') && !seen('weapons')) { _cur = null; flBegin('pause'); return false; }
     /* the wreckage does not wait behind another card (update374): the men who could go are free now */
     if (FL.on && _fl?.key !== 'salvage' && !seen('L_salvage') && seen('weapons') && FIGHT_LESSONS.salvage.when(ship)) { _lesson = null; _cur = null; _fl = null; flBegin('salvage'); return false; }
     if (_lesson) {
       const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
-      if (on && _lesson.total > 0.4) { _lesson = null; _cur = null; _gap = 0; return true; }
+      if (on && (_lesson.shown ?? 0) > 0.4) { _lesson = null; _cur = null; _gap = 0; return true; }
       _lessonStep(dt, ship, ctx2);
       return false;
     }
     if (_fl) {                                                   // a fight lesson (update370): its card, its steps
       const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
-      if (on && _fl.total > 0.4) { _fl = null; _cur = null; _gap = 0; return true; }
+      if (on && (_fl.shown ?? 0) > 0.4) { _fl = null; _cur = null; _gap = 0; return true; }
       flStep(dt, ship);
       if (!_fl) _gap = 0;
       return false;
     }
     if (_cur) return _advance(dt, click);
-    _gap += dt;
+    _gap += _held && !seen('weapons') ? STILL : dt;
     if (_queue.length && _gap >= 1) { _cur = _queue.shift(); return false; }      // a crew's first before a module (update313)
     if (_gap < CARD.GAP && _fightT > 2) return false;
     { const k = flDue(ship); if (k) { flBegin(k); return false; } }   // update370: a fight lesson before a module's plain card
@@ -236,7 +246,7 @@ const ModuleTips = (() => {
      of hers is hit, FIRE when a room of hers burns, BOARDERS when theirs stand on her deck. Each step frames what to click
      and goes on by itself when it is done; a click on the card skips the lesson. Seen once a game (`L_<key>`); a module's
      plain card is marked seen with it. */
-  const FL = { on: true, DONE_S: 6, MAX_S: 70, H: 112, W: 440 };
+  const FL = { on: true, pause: true, DONE_S: 6, MAX_S: 70, H: 112, W: 440 };
   const flSys = (ship, t) => ship?.getSystem?.(t) ?? null;
   const flRoom = (ship, t) => { const s = flSys(ship, t); return s?.roomId ? ship.getRoomById(s.roomId) : null; };
   const flHand = (ship, room) => !!room && !!ship.consoleOperator?.(room.id);
@@ -414,6 +424,16 @@ const ModuleTips = (() => {
     },
   };
   const FIGHT_LESSONS = {
+    pause: {
+      head: 'BEFORE THE FIRST SHOT', module: null, max: 20, doneS: 3.5,
+      steps: [
+        { key: 'space', cap: true, lines: [[['Press ', COL.text], ['SPACE', COL.power], [': the fight stands still. That is the trick — ', COL.text], ['stop before the first shot', COL.hand], ['.', COL.text]],
+                                           [['You lose nothing by it. Do it before every fight.', COL.dim]]],
+          ok: () => _held, wait: 14 },
+      ],
+      done: [[['Now your orders: ', COL.text], ['hands', COL.hand], [' to their posts, ', COL.text], ['power', COL.power], [', a gun and its target.', COL.text]],
+             [['They all count while the clock stands. SPACE again — and it runs.', COL.dim]]],
+    },
     salvage: {
       head: 'THE WRECKAGE', module: null, max: 240, at: { x: 150, y: 60, w: 400, h: 132 }, first: true,
       when: () => !!flShut(false) || !!flShut(true),
@@ -515,6 +535,39 @@ const ModuleTips = (() => {
              [['the one they wreck is the one they stand in.', COL.dim]]],
     },
   };
+  /* ══ THE CAT AND THE HOPPERS (update383, jj 23.12: „jakoś to usprawnić, żeby gościu zobaczył, o co chodzi z tym kotem i
+     łapaniem szczurów”) ══ Begun by the game when the first pair comes aboard, on her decks (game.js `_stowTick`). While the
+     first card is read the cat waits (`huntHeld`), then she goes; both are framed. On the chart (no `ship`) it all waits. */
+  const flPet = (s) => (s?.crew ?? []).find(c => c && c.isPet && c.alive) ?? null;
+  const flHops = (s) => (s?.pests ?? []).filter(p => p && p.isRat && p.alive);
+  const flHopBox = (s) => { const p = flHops(s)[0], r = p && s.getRoomById(p.roomId); return r ? { x: p.x - 16, y: Pest.ductFloor(r) - 22, w: 32, h: 26 } : null; };
+  let _hunt = { kills: 0, away: false };
+  FIGHT_LESSONS.hopper = {
+    head: 'HOPPERS IN THE DUCTS', from: 'mei', module: null, max: 90, at: { x: 420, y: 92, w: 440, h: 124 }, doneS: 9,
+    when: () => false,                                          // never by itself: the game begins it
+    steps: [
+      { key: 'see', lines: [[['Hear the squeaking? ', COL.text], ['DUST HOPPERS', COL.aim], [' in the ', COL.text], ['DUCT', COL.power], [', the crawlway under the deck.', COL.text]],
+                            [['They eat the food in your hold, grow, breed — and then they chew the wiring.', COL.dim]]],
+        ok: (s) => !flHops(s).length, wait: 10,
+        marks: (s) => [{ r: flHopBox(s), col: COL.aim, word: 'HOPPER' }] },
+      { key: 'cat', get lines() { return _hunt.cat === false
+          ? [[['No ', COL.text], ['CAT', COL.hand], [' aboard, and the crew cannot get in there.', COL.text]], [['Without air in the room the duct empties too — that kills them, slowly.', COL.dim]]]
+          : [[['Now watch the ', COL.text], ['CAT', COL.hand], [': hungry, she finds them, goes into the duct and ', COL.text], ['catches them herself', COL.hand], ['.', COL.text]],
+             [['Fed, she only sits and stares at the grille. The crew cannot get in there — she can.', COL.dim]]]; },
+        ok: (s) => !flHops(s).length || (flPet(s)?.kills ?? 0) > _hunt.kills, wait: 45,
+        marks: (s) => { const c = flPet(s); return [{ r: c ? { x: c.x - 14, y: (c._ductY ?? c.y) - 24, w: 28, h: 28 } : null, col: COL.hand, word: c?._ductPestId ? 'CATCHING' : 'THE CAT' }, { r: c?._ductPestId ? null : flHopBox(s), col: COL.aim, word: 'HOPPER' }]; } },
+    ],
+    done: [[['Keep her ', COL.text], ['a little hungry', COL.hand], [' and your ducts stay clean.', COL.text]],
+           [['Every catch is a meal for her. A hold full of rations draws more hoppers in.', COL.dim]]],
+  };
+  function beginHunt(ship) {
+    if (!FL.on || !active() || seen('L_hopper')) return false;
+    _hunt = { kills: flPet(ship)?.kills ?? 0, away: false, cat: !!flPet(ship), sq: 0 };
+    _cur = null; flBegin('hopper'); return true;
+  }
+  const huntOn = () => _fl?.key === 'hopper';
+  /** The cat waits while the first card is read, and while the player looks at the chart. */
+  const huntHeld = () => huntOn() && !_fl.done && (_fl.i === 0 || _hunt.away);
   Object.assign(FIGHT_LESSONS, LATER);
   const FL_ORDER = ['salvage', 'shields', 'evade', 'boarders', 'fire', 'hole', 'beaten', 'repair', 'medbay', 'fighter', 'cloak', 'prisoners', 'board', 'tanks'];
   let _fl = null;    // { key, i, t, total, done }
@@ -533,9 +586,10 @@ const ModuleTips = (() => {
   }
   function flStep(dt, ship) {
     const L = _fl, D = FIGHT_LESSONS[L.key];
-    L.t += dt; L.total += dt;
-    if (L.done) { if (L.t >= FL.DONE_S) _fl = null; return; }
+    L.t += _held && L.t < LESSON.LOAD_MIN ? STILL : dt; L.total += dt; L.shown = (L.shown ?? 0) + (dt > 0 ? dt : STILL);
+    if (L.done) { if (L.t >= (D.doneS ?? FL.DONE_S)) _fl = null; return; }
     const st = D.steps[L.i];
+    if (st.key === 'see' && L.t > 3.5 && !_hunt.sq) { _hunt.sq = 1; if (typeof Audio !== 'undefined') Audio.sfx?.squeak?.(0.7); }
     if ((st.ok(ship) && L.t > 0.3) || (st.wait && L.t >= st.wait)) {
       L.i++; L.t = 0;
       if (L.i >= D.steps.length) { L.done = true; }
@@ -549,9 +603,9 @@ const ModuleTips = (() => {
     return out;
   }
   function _drawFight(ctx, face) {
-    if (typeof face === 'function') face = face('marcus');
     const L = _fl, D = FIGHT_LESSONS[L.key];
-    const a = Math.min(1, L.total / CARD.FADE, L.done ? (FL.DONE_S - L.t) / CARD.FADE : 1);
+    if (typeof face === 'function') face = face(D.from ?? 'marcus');
+    const a = Math.min(1, (L.shown ?? 0) / CARD.FADE, L.done ? (FL.DONE_S - L.t) / CARD.FADE : 1);
     const w = D.at?.w ?? FL.W, x = D.at?.x ?? Math.round(CARD.X + CARD.W / 2 - w / 2), y = D.at?.y ?? CARD.Y, h = D.at?.h ?? FL.H;     // clear of JUMP after a win (update374)
     _rect = { x, y, w, h };
     ctx.save();
@@ -560,7 +614,7 @@ const ModuleTips = (() => {
     ctx.textAlign = 'left';
     const n = D.steps.length, k = L.done ? n : L.i;
     ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
-    ctx.fillText(`MARCUS · ${D.head} · ${Math.min(n, k + 1)} / ${n}`, x + 70, y + 16);
+    ctx.fillText(`${GIVER_NAME[D.from ?? 'marcus']} · ${D.head} · ${Math.min(n, k + 1)} / ${n}`, x + 70, y + 16);
     ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893'; ctx.fillText('click here to skip', x + w - 10, y + 16); ctx.textAlign = 'left';
     const lines = L.done ? D.done : D.steps[L.i].lines;
     const R = typeof UIKit !== 'undefined' && UIKit.rich;
@@ -570,7 +624,8 @@ const ModuleTips = (() => {
       ctx.font = i === 0 ? '12px Share Tech Mono, monospace' : '11px Share Tech Mono, monospace';
       yy = (R ? UIKit.rich(ctx, runs, x + 70, yy, { maxW: w - 82, lh: 15, size: 11 }).y : (_runs(ctx, runs, x + 70, yy), yy)) + (i === 0 ? 20 : 16);
     });
-    if (!L.done) { ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText('do it — the card goes on by itself · SPACE pauses the fight', x + 70, y + h - 10); }
+    if (!L.done) { ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(D.steps[L.i].cap ? 'press the key' : L.key === 'hopper' ? (L.i ? 'watch her' : 'look at the ducts') : 'do it — the card goes on by itself · SPACE pauses the fight', x + 70, y + h - 10);
+      if (D.steps[L.i].cap && typeof Drill !== 'undefined') Drill.spaceKey(ctx, x + w - 142, y + h - 32, 130, 24, _held ? 0 : L.total); }
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = i < k ? COL.hand : i === k ? '#ffd27a' : '#2a3448';
       ctx.beginPath(); ctx.arc(x + 22 + i * 14, y + h - 14, 4, 0, Math.PI * 2); ctx.fill();
@@ -687,7 +742,7 @@ const ModuleTips = (() => {
   function _drawLesson(ctx, face, ship) {
     if (typeof face === 'function') face = face('marcus');
     const L = _lesson, n = gunNeeds(ship);
-    const a = Math.min(1, L.total / CARD.FADE, L.step === 'done' ? (LESSON.DONE_S - L.t) / CARD.FADE : 1);
+    const a = Math.min(1, (L.shown ?? 0) / CARD.FADE, L.step === 'done' ? (LESSON.DONE_S - L.t) / CARD.FADE : 1);
     const x = CARD.X - 30, y = CARD.Y, w = CARD.W + 60, h = LESSON.H;
     _rect = { x, y, w, h };
     ctx.save();
@@ -837,6 +892,7 @@ const ModuleTips = (() => {
            noteAimed: () => { if (_lesson) _lesson.aimed = true; },
            MOMENTS, moment, seenMoment, tick, queued: () => _queue.slice(),                  // update313
            MARK, outline: _outline,                                                                               // update374
+           beginHunt, huntOn, huntHeld,                                                                           // update383
            FL, FIGHT_LESSONS, FL_ORDER, flDue, fight: () => (_fl ? { ..._fl } : null),                       // update370
            current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; _fl = null; } };
 })();

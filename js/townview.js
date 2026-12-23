@@ -105,6 +105,10 @@ const TownView = (() => {
     const im = Assets.get(n);
     return im && im.width > 0 ? im : null;
   };
+  /** A building's picture in the colours of the house the base belongs to (update384); the hill's rock stays rock. */
+  const _house = () => { try { return typeof Base !== 'undefined' ? Base.corp?.() ?? null : null; } catch (e) { return null; } };
+  const _houseImg = (n) => { const im = _artImg(n), k = _house();
+    return im && k && !/_hill$/.test(n) && typeof UIKit !== 'undefined' && UIKit.housePaint ? UIKit.housePaint(im, k, n) : im; };
   const paintedTown = () => _artImg('bg_town');
   const paintedHill = () => _artImg('bg_hill');
   const _px = (r) => ({ x: Math.round(r[0] * V55.K), y: Math.round(r[1] * V55.K), w: Math.round(r[2] * V55.K), h: Math.round(r[3] * V55.K) });
@@ -892,7 +896,7 @@ const TownView = (() => {
   /** Where the gantry's middle stands for the trolley over `mx` (painting units): as near as its rails let it. */
   const gantryAt = (mx) => Math.max(CRANE.gantry[0], Math.min(CRANE.gantry[1], mx));
   function _drawCrane(ctx, T, hot = null) {
-    const g = _artImg('town55_crane'), tr = _artImg('town55_crane_trolley'), mg = _artImg('town55_crane_magnet');
+    const g = _houseImg('town55_crane'), tr = _houseImg('town55_crane_trolley'), mg = _houseImg('town55_crane_magnet');
     if (!g || !tr || !mg) return;
     const dt = _craneT == null ? 0 : Math.max(0, Math.min(0.25, T - _craneT)); _craneT = T;
     const c = craneStep(hot === 'supply' ? dt : 0), K = V55.K, C = CRANE, X = (v) => v * K;
@@ -1019,14 +1023,14 @@ const TownView = (() => {
     ctx.drawImage(art, 0, 0, PW * 2, PH * 2);
     if (sun != null) _drawSun(ctx, sun);
     const K = V55.K;
-    V55.layers.forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
+    V55.layers.forEach(L => { const im = _houseImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
     _drawBays(ctx, T, ship);                                 // update361: our ship in the hangar, the air shields
     _drawCrane(ctx, T, hot);                                 // update351: over SUPPLY's apron; update365: it works while SUPPLY is hot
     nightWash(ctx, n * PAINT_NIGHT);
     if (hot) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.16 + 0.08 * Math.sin(t * 4);
-      _layersOf(hot).forEach(L => { const im = _artImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
+      _layersOf(hot).forEach(L => { const im = _houseImg('town55_' + L.art); if (im) ctx.drawImage(im, L.x * K, L.y * K, L.w * K, L.h * K); });
       ctx.globalAlpha = 1;
     }
     ctx.restore();
@@ -1364,6 +1368,7 @@ const TownView = (() => {
     } catch (e) { /* a keeper still has his own line */ }
     return null;
   }
+  const OURS = { on: true };
   /** Who keeps a building: a name and a face of their own, the same every visit. */
   function keeper(tab) {
     const k = KEEPERS[tab];
@@ -1375,7 +1380,9 @@ const TownView = (() => {
     const corps = (typeof CORP_DEFS !== 'undefined') ? Object.keys(CORP_DEFS).filter(c => !CORP_DEFS[c].pet) : [];
     const said = k.said ? _said(k) : null;
     return { ...k, tab, name: k.name ?? pool[seed % pool.length], faceSeed: k.faceSeed ?? (seed & 0x7fffffff),
-             race: k.race ?? (corps.length ? corps[seed % corps.length] : null), isPlayer: true,
+             /* EVERYBODY IN YOUR BASE IS OF YOUR HOUSE (update384, jj: „powinni nas informować nasi … a nie, że ktoś, z kim
+                walczymy, mówi nam, co mamy robić”) */
+             race: (OURS.on && _house()) || (k.race ?? (corps.length ? corps[seed % corps.length] : null)), isPlayer: true,
              ...(said ? { line: said, own: k.line } : {}) };
   }
 
@@ -1519,7 +1526,7 @@ const TownView = (() => {
     YARD, crateRects: _crateRects,                                                     // update352: the crates earned      // update336; update349: the v55 town, jj's hill
     BARRACK_WINDOWS,
     /** Inside a building (update152). */
-    room, drawRoom, painted, ROOM_ART, keeper, KEEPERS, NOX, drawNox: _drawNox,
+    room, drawRoom, painted, ROOM_ART, keeper, KEEPERS, OURS, NOX, drawNox: _drawNox,
     /** The ruined Earth (update153) — the only Earth anywhere in the game. */
     ruinedEarth,
   };

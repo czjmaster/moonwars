@@ -333,7 +333,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_step', '_canPause', '_drawPause', '_relieveInRoom', '_openCpuBoard',
      '_drawMenu', '_updateMenu', '_menuRect', '_menuStatus', '_menuHullKey', '_menuFlyby', '_menuShipFor',
      '_newGame', '_menuHasGame', '_startNewGame', '_menuConfirmRects', '_filmsOn', '_optFilmsRect', '_optTutorialRect', 'OPT_KIT', '_optRowRect', 'OPT_SW', '_drawOptionsKit', '_optShakeRect', '_shakeOn', '_tutorialOn', '_hitsCrew', '_crewMid', '_menuFoeShip', '_menuFightTick', '_menuFight', '_menuFightCfg', '_menuHullRect', '_menuToConvoy', '_menuShipSource', '_menuChaseCfg', '_menuChaserKey', '_updateSalvage', '_openPort', '_openStall', '_openCounter', '_openBroker', '_openGunsmith', '_hireAtBar', '_portService', '_leavePort', '_redock', '_atPort', '_dockRect', '_portRecord', '_finishMercy', '_awardRecord', '_payBossChip', '_spawnSalvage', '_salvageCrateAt', '_drawSalvage', '_crateArtState', '_crateLights', '_drawPaintedCrate', '_orderSalvage', '_searchBody', '_orderSearch', '_searchErrandTick', '_probeBtnRect', '_launchProbe', '_probesAboard', '_castOff', '_airlockRoute', '_sideLocks', '_salvageHatch', '_wreckDockRoomIds', '_survivorTick', '_updateLanding', '_drawLanding', '_homeLanding', '_landing', '_sortDockLeft', '_dockLeft', '_updateOutcome', '_leavePrison', '_prisonLeaving', '_showShipAfterTakeOff', '_mapNudge', '_foeBodyUnderCursor', '_foeHands', '_bodyGrid', '_addAir', '_fuelGainMessage', '_patrolEvent', '_fitPatrol', '_veteranPatrol', '_drawTractor', '_jumpMotto', '_homeAgain', '_haroldCount', '_drawHaroldRadio', '_chroniclePage', '_storyCard', '_drawStoryCard', '_runStory', '_storyBoarders', '_storyRecord', '_storyPurse', '_storyMortal', '_storyFinale', '_storyFinishPending', '_storyScene', '_updateStoryScene', '_tree', '_openTree', '_updateTree', '_drawTree',
-     '_seatWantedPirate', '_lockUpCommander', '_bagCommander', '_seatWarlord', '_wantedOnThisNode', '_maybeNegotiate', '_runTaken', '_takeMercyPrisoners', '_treePurse', '_promo', '_fightersHome', '_fighterJumpOk', '_leaveFight', '_offerCards', '_offerWords', '_storyBeat', '_storyGoal', '_storyPay', '_drawObjectives', '_corpPickDue', '_openCorpPick', '_updateCorpPick', '_drawCorpPick', '_corpCardRect', '_houseMeets', '_houseEvent'].map(T_REF).join(',\n  ')},
+     '_seatWantedPirate', '_lockUpCommander', '_bagCommander', '_seatWarlord', '_wantedOnThisNode', '_maybeNegotiate', 'STOW', 'ALLY', '_allyNode', '_meetAlly', 'RESULT_COL', '_resultWords', '_stowTick', '_runTaken', '_takeMercyPrisoners', '_treePurse', '_promo', '_fightersHome', '_fighterJumpOk', '_leaveFight', '_offerCards', '_offerWords', '_storyBeat', '_storyGoal', '_storyPay', '_drawObjectives', '_corpPickDue', '_openCorpPick', '_updateCorpPick', '_drawCorpPick', '_corpCardRect', '_houseMeets', '_houseEvent'].map(T_REF).join(',\n  ')},
   get menuConfirm() { return typeof _menuConfirm !== 'undefined' ? _menuConfirm : undefined; },
   set menuConfirm(v) { try { _menuConfirm = v; } catch (e) {} },
   get paused() { return _paused; },          set paused(v) { _paused = v; },
@@ -407,6 +407,16 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.BaseScreen?.LO_CARDS) sandbox.BaseScreen.LO_CARDS.std = false;
   if (sandbox.Game?.__test?.DRIFTING) sandbox.Game.__test.DRIFTING.on = false;
   if (sandbox.Game?.__test?.CUT_BAR) sandbox.Game.__test.CUT_BAR.TOP = false;
+  if (sandbox.Commander?.SYNDICATE) sandbox.Commander.SYNDICATE.on = false;      // update383: the pirates' skull; its own tests switch it on
+  if (sandbox.ModuleTips?.FL) sandbox.ModuleTips.FL.pause = false;      // update383: SPACE before the first shot; its own tests switch it on
+  if (sandbox.Game?.__test?.STOW) sandbox.Game.__test.STOW.on = false;      // update383: stowaways at once, as the old suites have it
+  /* update384: the houses' paint and people, the ally on the chart, the two new windows; its own tests switch them on */
+  if (sandbox.Game?.__test?.ALLY) sandbox.Game.__test.ALLY.on = false;
+  if (sandbox.Game?.__test?.RESULT_COL) sandbox.Game.__test.RESULT_COL.on = false;
+  if (sandbox.Renderer?.REPORT) sandbox.Renderer.REPORT.on = false;
+  if (sandbox.Story?.OURS) sandbox.Story.OURS.on = false;
+  if (sandbox.TownView?.OURS) sandbox.TownView.OURS.on = false;
+  if (sandbox.UIKit?.HOUSE_PAINT) sandbox.UIKit.HOUSE_PAINT.on = false;
   if (sandbox.FIRST_RUN) sandbox.FIRST_RUN.on = false;
   if (sandbox.ModuleTips?.WORDS) sandbox.ModuleTips.WORDS.icons = false;
   if (sandbox.UIKit?.V57) Object.keys(sandbox.UIKit.V57).forEach(k => { sandbox.UIKit.V57[k] = false; });   // the v57 windows (update357+): the old suites read them as they were; their own tests switch each on   // the top plate, the objectives and the log in her frame (update356): its own tests switch it on   // the guns on a plate (update355): the old suites read the loose cards; its own tests switch it on   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on

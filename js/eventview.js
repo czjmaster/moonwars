@@ -347,6 +347,7 @@ const EventView = (() => {
       ctx.fillStyle = 'rgba(255,255,255,0.05)';
       ctx.fillRect(fx + 6, fy + 6 + roll, PORTRAIT, 6);
     }
+    _crimeMark(ctx, sp, fx + 6, fy + 6);
     _bracket(ctx, fx - 3, fy - 3, fw + 6, fw + 6, talking ? accent : COL.line, 8);
     // name and role
     const cx = at.x + COL_W / 2;
@@ -380,6 +381,14 @@ const EventView = (() => {
      pointer glowing gold (or in its karma's colour). */
   const KIT_ON = () => typeof UIKit !== 'undefined' && UIKit.V57 && UIKit.V57.event;
 
+  /** The Syndicate's skull in the corner of his picture (update383): a toll collector, a man off the WANTED board. */
+  function _crimeMark(ctx, sp, x, y) {
+    if (typeof Commander === 'undefined' || !(sp?.crime || Commander.isSyndicate?.(sp?.rec) || sp?.role === 'WANTED')) return;
+    if (!Commander.SYNDICATE?.on) return;
+    ctx.fillStyle = 'rgba(8,4,6,0.8)'; ctx.fillRect(x + PORTRAIT - 34, y, 34, 34);
+    Commander.skull(ctx, x + PORTRAIT - 17, y + 17, 30);
+  }
+
   function _portraitKit(ctx, who, sp, at) {
     const v = _v, K = UIKit;
     const accent = _accentOf(who, sp);
@@ -405,6 +414,7 @@ const EventView = (() => {
       ctx.fillStyle = 'rgba(255,255,255,0.05)';
       ctx.fillRect(fx, fy + (v.t * 40) % PORTRAIT, PORTRAIT, 6);
     }
+    _crimeMark(ctx, sp, fx, fy);
     const cx = at.x + COL_W / 2, ny = fy + PORTRAIT + 8;
     K.namePlate(ctx, cx, ny, COL_W - 6, (sp.name || sp.role || '—').toUpperCase(), { size: 12 });
     ctx.textAlign = 'center';

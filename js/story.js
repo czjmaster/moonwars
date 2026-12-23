@@ -474,28 +474,60 @@ const Story = (() => {
     });
     return { lines, pay: Object.keys(pay).length ? pay : null };
   }
+  /* ══ OUR OWN PEOPLE TELL US (update384, jj 23.12: „jak już mamy tę wojnę … powinni nam mówić, informować nas nasi”) ══
+     The keepers of the places a chapter flies to, and those who call on the way, are of the player's house: their role,
+     their uniform and the house's name in what they say. Left as written: Phoenix's customs and cutters (a stop by another
+     house is what those calls are), a line that names two houses or more, a place with a house in its name and the chapter of
+     the Phoenix licence. Whoever comes shooting out of the dark flies for the Syndicate. */
+  const OURS = { on: true };
+  const HOUSE_WORD = { terra: 'Terra', aquarius: 'Aquarius', pegasus: 'Pegasus', phoenix: 'Phoenix' };
+  const _WORDS = /\b(Terra|Aquarius|Pegasus|Phoenix)\b/g;
+  const _mine = () => { try { return OURS.on && typeof Base !== 'undefined' ? Base.corp?.() ?? null : null; } catch (e) { return null; } };
+  /** The house a scene's man swaps for ours, or null. */
+  function _swapOf(ch, sc, kind) {
+    const w = sc?.who, k = _mine();
+    if (!k || !w || w.hostile || !w.race || w.race === k || !HOUSE_WORD[w.race] || !String(w.role ?? '').includes(HOUSE_WORD[w.race])) return null;
+    if (kind === 'beat' && w.race === 'phoenix') return null;
+    if (/TERRA|AQUARIUS|PEGASUS|PHOENIX/.test(sc.place ?? '') || /licen[cs]e/i.test(sc.text ?? '')) return null;
+    return w.race;
+  }
+  function _ourWords(text, from) {
+    const k = _mine(), t = String(text ?? '');
+    if (!k || !from.length || new Set(t.match(_WORDS) ?? []).size !== 1) return t;
+    return t.replace(_WORDS, (m) => from.some(f => HOUSE_WORD[f] === m) ? HOUSE_WORD[k] : m).replace(/\b([Aa])n (Terra|Pegasus|Phoenix)\b/g, '$1 $2').replace(/\b([Aa]) (Aquarius)\b/g, '$1n $2');
+  }
+  function _ourEvent(ev, ch, sc, kind) {
+    if (ev.speaker?.hostile && OURS.on) ev.speaker.crime = true;
+    const f = _swapOf(ch, sc, kind);
+    if (!f || !ev.speaker) return ev;
+    ev.speaker.race = _mine(); ev.speaker.role = _ourWords(ev.speaker.role, [f]);
+    ev.text = _ourWords(ev.text, [f]);
+    ev.choices.forEach(c => { c.label = _ourWords(c.label, [f]); if (c.result?.storySaid) c.result.storySaid = _ourWords(c.result.storySaid, [f]); });
+    return ev;
+  }
   /** The call on the way. */
   function beatEvent(ch) {
     const b = ch?.beat;
     if (!b) return null;
     const r = _remembered(b.after);
-    return { id: `story_beat_${ch.id}`, title: b.title, story: true, speaker: speakerOf(b.who), text: [b.text, ...r.lines].join(' '),
-             choices: b.choices.map(c => _choice(c, 'beat', r.pay)) };
+    return _ourEvent({ id: `story_beat_${ch.id}`, title: b.title, story: true, speaker: speakerOf(b.who), text: [b.text, ...r.lines].join(' '),
+             choices: b.choices.map(c => _choice(c, 'beat', r.pay)) }, ch, b, 'beat');
   }
   /** The arrival: the keeper of the place, what he remembers of the way, the answer. */
   function arrivalEvent(ch) {
     const g = ch?.goal;
     if (!g) return null;
     const r = _remembered(g.after, picks(ch.id).beat ?? null);
-    return { id: `story_goal_${ch.id}`, title: g.title ?? g.place.split(' ').map(w => w[0] + w.slice(1).toLowerCase()).join(' '), story: true,
+    return _ourEvent({ id: `story_goal_${ch.id}`, title: g.title ?? g.place.split(' ').map(w => w[0] + w.slice(1).toLowerCase()).join(' '), story: true,
              speaker: speakerOf(g.who), text: [g.text, ...r.lines].join(' '),
-             choices: g.choices.map(c => _choice(c, 'goal', r.pay)) };
+             choices: g.choices.map(c => _choice(c, 'goal', r.pay)) }, ch, g, 'goal');
   }
   /** The chapter's closing words, with what came of the answers. */
   function doneText(ch) {
     if (!ch) return '';
     const p = picks(ch.id), by = ch.doneBy ?? {};
-    return [ch.done, by[p.goal], by[p.beat]].filter(Boolean).join(' ');
+    const from = [_swapOf(ch, ch.goal, 'goal'), _swapOf(ch, ch.beat, 'beat')].filter(Boolean);      // update384
+    return [ch.done, _ourWords(by[p.goal] ?? '', from), _ourWords(by[p.beat] ?? '', from)].filter(Boolean).join(' ');
   }
   /* THE OBJECTIVES (update322): what this chapter asks, each ticked when it is done — the card on the map reads it.
      The same conditions `unmet` checks, in the player's words. */
@@ -890,7 +922,7 @@ const Story = (() => {
         'THE HUNT — HUNT HIM takes the bounty on him. Two hunts at once at most; GIVE UP THE HUNT lets one go.',
         'THE CROSSHAIR — on his contract\'s map a man you hunt takes the poster\'s node first, and wears the crosshair.',
         'HIS SHIP — a wanted man flies two different guns, a laser and a missile launcher, and a bubble if he had none.',
-        'THE TOLL — pirates on the lane may hail you for a toll: pay, hand somebody over, or refuse. A wanted man never asks — his node is a fight.',
+        'THE TOLL — the Syndicate may hail you for a toll: pay, hand somebody over, or refuse. A wanted man never asks — his node is a fight.',
       ],
       done: 'You looked at him. Most hunters never get that far. Next time, bring one back.' },
     /* COLD SLABS: Marcus fits a carbonite bay (`moduleGift`, update315's `_storyModule`); the contract flies a hull with one
@@ -1651,7 +1683,7 @@ const Story = (() => {
     return s.done.includes(t.id);
   }
 
-  return { MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
+  return { OURS, MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
            giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
            ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
            LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310

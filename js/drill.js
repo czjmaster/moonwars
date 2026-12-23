@@ -15,7 +15,7 @@
  * on the crew list, the module, its power column), and waits for the player to do it.
  * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
 const Drill = (() => {
-  const DRILL = { on: true, AIR: 0.7, CARD: { X: 380, Y: 92, W: 520 }, FADE: 0.3 };
+  const DRILL = { on: true, AIR: 0.7, CARD: { X: 380, Y: 92, W: 520 }, FADE: 0.3, STILL: 1 / 60 };
   const GOLD = '#ffd27a', TXT = '#d8e2f0', DIM = '#8aa0b8', ACC = { crew: '#1aff8c', power: '#ffd27a', mod: '#4dc8ff' };
 
   let _d = null;      // { i, t, ids: [a, b, c], spare, rects }
@@ -87,6 +87,12 @@ const Drill = (() => {
     { key: 'hello', head: 'BEFORE THE FIRST JUMP', next: true,
       lines: [[['Three green hands, all standing in the spare compartment. A module works better — some work at all — only with ', TXT], ['somebody at its console', ACC.crew], ['.', TXT]],
               [['Let us put them where she needs them. Nothing out here shoots yet.', DIM]]] },
+    /* THE PAUSE FIRST (update383, jj 23.12: „na samym początku … powinno być na temat pauzy — wcisnąć pauzę i wtedy wydawać
+       rozkazy”): SPACE, the first two orders given with the clock stopped, SPACE again — and she carries them out */
+    { key: 'pause', head: 'STOP THE CLOCK — SPACE', cap: true,
+      lines: [[['Press ', TXT], ['SPACE', GOLD], [' now. Everything stands still — and your ', TXT], ['orders still work', ACC.crew], ['.', TXT]],
+              [['Any time, on the map or in a fight. The best trick out here: stop, think, give every order, let it run.', DIM]]],
+      ok: (s, paused) => paused },
     { key: 'pick', head: 'YOUR CREW', who: 0,
       lines: [[['The ', TXT], ['CREW LIST', ACC.crew], [' is top left. Click the first name on it — or the man himself on her deck.', TXT]],
               [['Selected, his row lights up. TAB walks down the list.', DIM]]],
@@ -95,6 +101,10 @@ const Drill = (() => {
       lines: [[['Now click the ', TXT], ['COCKPIT', ACC.mod], ['. A pilot at the yokes: she ', TXT], ['dodges', ACC.mod], [' (EVD) and she can ', TXT], ['jump', ACC.mod], ['.', TXT]],
               [['Nobody in the cockpit: no dodging at all, and no jump — in a fight and on the map.', DIM]]],
       ok: (s) => man(s, 0)?.homeRoomId === roomOf(s, 'piloting')?.id },
+    { key: 'run', head: 'LET IT RUN — SPACE', cap: true,
+      lines: [[['The order is given, and he has not moved a step. Press ', TXT], ['SPACE', GOLD], [' again and ', TXT], ['he goes', ACC.crew], ['.', TXT]],
+              [['Do the same before every fight: SPACE before the first shot, all your orders, SPACE.', DIM]]],
+      ok: (s, paused) => !paused },
     { key: 'engines', head: 'THE ENGINES', who: 1, room: 'engines',
       lines: [[['Pick the second man, then click the ', TXT], ['ENGINES', ACC.mod], ['. More power in them — more of their shots ', TXT], ['miss you', ACC.mod], ['.', TXT]],
               [['A hand at the drive adds to it. They also carry her out of a fight when you jump away.', DIM]]],
@@ -121,7 +131,7 @@ const Drill = (() => {
       ok: (s) => { const e = sys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower); } },
     { key: 'done', head: 'THAT IS HER', next: true, last: true, badge: 'piloting',
       lines: [[['Every module has its ', TXT], ['icon', ACC.mod], [' — click one, hers or theirs, for what it does. Upgrades work the same for every module.', TXT]],
-              [['Open the MAP (M) and jump. In a fight, SPACE pauses: give orders, then let it run.', DIM]]] },
+              [['Open the MAP (M) and jump. When she meets somebody: SPACE first, then your orders.', DIM]]] },
   ];
 
   function _finish(skipped = false, ship = null) {
@@ -144,10 +154,10 @@ const Drill = (() => {
     if (skipped && typeof UI !== 'undefined') UI.notify?.('Drill skipped — the map is yours.', 'info');
   }
   /** Each frame on the map's ship view. `click`: {x, y} when the mouse went down. Returns true when it took the click. */
-  function update(dt, ship, click = null) {
+  function update(dt, ship, click = null, paused = false) {
     if (!_d) return false;
     if (!ship) { _d = null; return false; }
-    _d.t += dt;
+    _d.t += dt > 0 ? dt : DRILL.STILL;                 // the card's own clock runs on under a pause (update383)
     const st = STEPS[_d.i];
     const hit = (r) => r && click && click.x >= r.x && click.x <= r.x + r.w && click.y >= r.y && click.y <= r.y + r.h;
     if (click && _card) {
@@ -158,7 +168,7 @@ const Drill = (() => {
       }
       if (hit(_card)) return true;                   // a click on the card is not a click on her deck
     }
-    if (!st.next && st.ok && st.ok(ship) && _d.t > 0.2) { _d.i++; _d.t = 0; }
+    if (!st.next && st.ok && st.ok(ship, paused) && _d.t > 0.2) { _d.i++; _d.t = 0; }
     return false;
   }
 
@@ -216,6 +226,15 @@ const Drill = (() => {
     if (typeof ModuleTips !== 'undefined' && ModuleTips.outline) { ModuleTips.outline(ctx, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 6 }, null, b.tag || null, t); return; }
     ctx.strokeStyle = ACC.crew; ctx.lineWidth = 2; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
   }
+  /** The SPACE bar, going down and up (update383): what to press, as a key. */
+  function spaceKey(ctx, x, y, w, h, t = 0) {
+    const down = (t % 1.2) < 0.25 ? 2 : 0;
+    ctx.save();
+    ctx.fillStyle = '#6a4f1c'; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 5); ctx.fill();
+    ctx.fillStyle = down ? '#ffe2a0' : GOLD; ctx.beginPath(); ctx.roundRect(x, y + down, w, h, 5); ctx.fill();
+    ctx.fillStyle = '#1a1206'; ctx.font = 'bold 13px Orbitron, monospace'; ctx.textAlign = 'center'; ctx.fillText('SPACE', x + w / 2, y + down + h / 2 + 5);
+    ctx.textAlign = 'left'; ctx.restore();
+  }
   function draw(ctx, faceFn = null, ship = null) {
     if (!_d) return null;
     const st = STEPS[_d.i], C = DRILL.CARD, T = _d.t;
@@ -228,7 +247,7 @@ const Drill = (() => {
     const R = typeof UIKit !== 'undefined' && UIKit.rich;
     let hy = y + 54;                                            // how tall its lines make it (update369: icons in them)
     st.lines.forEach((runs, k) => { hy = (R ? UIKit.richEnd(ctx, runs, x + 72, hy, { maxW: w - 84, lh: 15 }).y : _runs(ctx, runs, x + 72, hy, w - 84, 14)) + (k === 0 ? 18 : 15); });
-    const h = Math.max(118, hy - y + (st.next ? 26 : 12));
+    const h = Math.max(118, hy - y + (st.next || st.cap ? 26 : 12));
     const a = Math.min(1, T / DRILL.FADE);
     ctx.save(); ctx.globalAlpha = a;
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
@@ -254,7 +273,8 @@ const Drill = (() => {
       } else { ctx.strokeStyle = GOLD; ctx.strokeRect(next.x, next.y, next.w, next.h); ctx.fillStyle = GOLD; ctx.fillText(st.last ? 'GOT IT' : 'NEXT ▶', next.x + 30, next.y + 15); }
     } else {
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#7a90a8';
-      ctx.fillText('do it on her deck — the card goes on by itself', x + 72, y + h - 10);
+      ctx.fillText(st.cap ? 'press the key — the card goes on by itself' : 'do it on her deck — the card goes on by itself', x + 72, y + h - 10);
+      if (st.cap) spaceKey(ctx, x + w - 142, y + h - 34, 130, 24, T);
     }
     ctx.restore();
     _card = { x, y, w, h, skip, next };
@@ -440,7 +460,7 @@ const Drill = (() => {
     ctx.save(); _point(ctx, { x: rect.x - 3, y: rect.y - 3, w: rect.w + 6, h: rect.h + 6, tag: 'CLICK' }, t); ctx.restore();
   }
 
-  return { DRILL, STEPS, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null), _jump: (i) => { if (_d) { _d.i = Math.min(STEPS.length - 1, i); _d.t = 0; } },
+  return { DRILL, STEPS, spaceKey, ROUTE, probeWanted, drawProbe, PROBE_NOTE, routeWanted, schoolFight, drawNote, eventNote, portArrive, portList, drawPortList, stockSchoolPort, isSchoolPort, plansCoach, drawPlansCoach, lootCoach, wanted, begin, active, blocksJump, update, draw, targets, step: () => (_d ? STEPS[_d.i].key : null), _jump: (i) => { if (_d) { _d.i = Math.min(STEPS.length - 1, i); _d.t = 0; } },
            _reset: () => { _d = null; _card = null; _boxes = []; }, card: () => _card };
 })();
 

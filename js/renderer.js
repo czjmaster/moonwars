@@ -2826,9 +2826,10 @@ const Renderer = (() => {
     const corp = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]) || {};
     ctx.font = 'bold 13px Share Tech Mono, monospace';
     T(fit(w.name.toUpperCase(), PW - 120), 112, 50, '#2a1a10', 13, 'left', true);
-    if (typeof drawCorpGlyph === 'function') drawCorpGlyph(ctx, { race: w.race, name: w.name }, x + 112, y + 58, 12);
+    const crime = typeof Commander !== 'undefined' && !!Commander.skull?.(ctx, x + 118, y + 64, 17, { col: '#a01c18' });      // update383
+    if (!crime && typeof drawCorpGlyph === 'function') drawCorpGlyph(ctx, { race: w.race, name: w.name }, x + 112, y + 58, 12);
     ctx.font = '10px Share Tech Mono, monospace';
-    T(fit(`${corp.label || w.race} · lvl ${w.level}`, PW - 136), 128, 68, '#5a4030', 10);
+    T(fit(`${crime ? 'Syndicate' : corp.label || w.race} · lvl ${w.level}`, PW - 136), 128, 68, '#5a4030', 10);
     const job = (typeof MISSIONS !== 'undefined' && MISSIONS[w.mission]?.label) || 'any contract';
     ctx.font = 'bold 10px Share Tech Mono, monospace';
     T(fit(`on ${job}`, PW - 120), 112, 86, '#1a4a7a', 10, 'left', true);
@@ -3040,13 +3041,15 @@ const Renderer = (() => {
       ctx.beginPath(); ctx.roundRect(x2, y2, w2, 20, 3); ctx.stroke();
       ctx.fillStyle = crewColor(foe);
       ctx.fillRect(x2 + 3, y2 + 3, 14, 14);
-      drawCorpGlyph(ctx, foe, x2 + 3, y2 + 3, 14);      // his house's sign (update133)
+      const crime = Commander.isSyndicate?.(foe) || Commander.isSyndicate?.(foeShip);      // the skull instead of a house (update383)
+      if (crime) { ctx.fillStyle = '#12080a'; ctx.fillRect(x2 + 3, y2 + 3, 14, 14); Commander.skull(ctx, x2 + 10, y2 + 10, 17); }
+      else drawCorpGlyph(ctx, foe, x2 + 3, y2 + 3, 14);      // his house's sign (update133)
       ctx.fillStyle = '#ff8a95';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'left';
-      const corp = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[foe.race]?.label)
+      const corp = crime ? 'SYNDICATE' : (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[foe.race]?.label)
         || foe.race || '?';
-      ctx.fillText(`${String(corp).slice(0, 8)} L${foe.level}`, x2 + 21, y2 + 13);
+      ctx.fillText(`${String(corp).slice(0, 9)} L${foe.level}`, x2 + 21, y2 + 13);
     }
 
   }
@@ -5405,7 +5408,111 @@ const Renderer = (() => {
      CONTRACT COMPLETE on a long plate, the mission and the money on a thin one under it; the four cards as the kit's
      panels, each with its icon and its colour, the numbers on ruled rows; the crew who came home as small faces, the
      fallen under them; SCORE and the GRADE in its own framed box; the biggest parts on a strip; the motto; CONTINUE. */
+  /* ══ THE REPORT WITH ROOM IN IT (update384, jj 23.12: „ciemne niebieskie tła są fajne, ale te ramki pomarańczowe … za blisko
+     siebie, kontrakt +500 i grade D strasznie blisko się stykają … żeby ładniej i czytelniej”) ══ The dark blue stays, the
+     gold frames go: a card is a quiet plate with its colour along the top; the title has no box; the score, what made it
+     and the grade share one wide bar, each in its own third. */
+  const REPORT = { on: true, CW: 278, CH: 300, GAP: 22, Y: 34 };
+  function _drawReport(ctx, won, T, t) {
+    const W = _W, H = _H, cx = W / 2, K = UIKit, G = REPORT, F = (s, b) => `${b ? 'bold ' : ''}${s}px Share Tech Mono, monospace`;
+    const up = (v) => Math.round((v ?? 0) * Math.min(1, Math.max(0, (t - 0.3) / 1.2)));
+    const tone = won ? '#1aff8c' : '#ff4a5a', full = G.CW * 4 + G.GAP * 3, x0 = cx - full / 2;
+    const width = (s) => ctx.measureText?.(s)?.width ?? String(s).length * 7;
+    const plate = (x, y, w, h, col) => {
+      const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(24,34,62,0.96)'); g.addColorStop(1, 'rgba(10,14,30,0.96)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,150,200,0.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 8); ctx.stroke();
+      ctx.fillStyle = col; ctx.fillRect(x + 14, y, w - 28, 2);
+    };
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,7,14,0.88)'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.save(); ctx.shadowColor = tone; ctx.shadowBlur = 16; ctx.fillStyle = tone; ctx.font = '34px Orbitron, monospace';
+    ctx.fillText(won ? 'CONTRACT COMPLETE' : 'SHIP DESTROYED', cx, G.Y + 38); ctx.restore();
+    ctx.fillStyle = '#d8e2f0'; ctx.font = F(15);
+    ctx.fillText([T.missionLabel, `sector ${T.sector}`, !won && T.lostShip ? `${T.lostShip} lost` : null].filter(Boolean).join('   ·   '), cx, G.Y + 66);
+    const y0 = G.Y + 90;
+    const card = (i, title, col, icon) => {
+      const x = x0 + i * (G.CW + G.GAP); plate(x, y0, G.CW, G.CH, col);
+      K.icon(ctx, icon, x + 30, y0 + 30, 22, col);
+      ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.font = '17px Orbitron, monospace'; ctx.fillText(title, x + 50, y0 + 36);
+      return x;
+    };
+    const row = (x, y, label, val, col = '#ffffff') => {
+      ctx.textAlign = 'left'; ctx.fillStyle = '#aebdd2'; ctx.font = F(14); ctx.fillText(label, x + 20, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = F(17, true); ctx.fillText(String(val), x + G.CW - 20, y);
+    };
+    const list = (x, y, items, max, empty) => {
+      ctx.textAlign = 'left'; ctx.font = F(13);
+      if (!items.length) { ctx.fillStyle = '#6a7e98'; ctx.fillText(empty, x + 20, y); return; }
+      items.slice(0, max).forEach(([txt, col, right], i) => {
+        ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(txt, x + 20, y + i * 24);
+        if (right == null) return;
+        ctx.textAlign = 'right'; let rt = String(right); const room = G.CW - 52 - width(txt);
+        while (width(rt) > room && rt.length > 4) rt = rt.replace(/.\u2026?$/, '') + '\u2026';
+        ctx.fillText(rt, x + G.CW - 20, y + i * 24);
+      });
+      if (items.length > max) { ctx.textAlign = 'left'; ctx.fillStyle = '#6a7e98'; ctx.fillText(`+${items.length - max} more`, x + 20, y + max * 24); }
+    };
+    let x = card(0, 'COMBAT', '#ff9a4d', 'weapon');
+    row(x, y0 + 80, 'fights won', up(T.wins)); row(x, y0 + 114, 'enemies killed', up(T.kills)); row(x, y0 + 148, 'modules wrecked', up(T.wrecked));
+    if (won) { row(x, y0 + 182, 'prisoners handed over', up(T.prisoners)); row(x, y0 + 216, 'bounties', `${up(T.bounty)} CC`, '#ffd700'); }
+    x = card(1, 'COMBOS', '#ff6a7a', 'power');
+    const combos = Object.entries(T.combos ?? {}).sort((a, b) => b[1] - a[1]), hot = (k) => /MASSACRE|TRIPLE/.test(k) ? '#ff7a86' : /OVERKILL/.test(k) ? '#ffb060' : '#9fd8ff';
+    row(x, y0 + 80, 'combos landed', up(combos.reduce((a, c) => a + c[1], 0)));
+    list(x, y0 + 116, combos.map(([k, n]) => [k, hot(k), `×${n}`]), 6, 'none this time');
+    x = card(2, 'JOBS', '#4db8ff', 'cargo');
+    const jobs = T.jobs ?? [], done = jobs.filter(j => j.state === 'delivered'), failed = jobs.filter(j => j.state === 'failed');
+    row(x, y0 + 80, 'delivered', `${done.length} / ${jobs.length}`, done.length === jobs.length && jobs.length ? '#1aff8c' : '#ffffff');
+    list(x, y0 + 116, [...done.map(j => [`✓ ${j.client}`, '#5dff9e', `${j.pay} CC`]), ...failed.map(j => [`✗ ${j.client}`, '#ff7a86', j.why ? String(j.why) : 'failed'])], 6, 'no jobs taken');
+    x = card(3, 'CREW', '#1aff8c', 'crew');
+    row(x, y0 + 80, 'XP earned', `+${up(T.xp)}`, '#1aff8c'); row(x, y0 + 114, 'rescued', up(T.rescued)); if (won) row(x, y0 + 148, 'came home', up(T.crewHome));
+    const home = won ? ((_hudShip?.crew ?? []).filter(c => c && c.isPlayer && !c.dead && !c.isPet && !c.isPrisoner && !c.isPassenger)).slice(0, 4) : [];
+    _reportFaces = [];
+    home.forEach((c, i) => {
+      const fx = x + 20 + i * 62, fy = y0 + 168;
+      ctx.fillStyle = '#0a1220'; ctx.beginPath(); ctx.roundRect(fx, fy, 50, 50, 5); ctx.fill();
+      drawCrewPortrait(ctx, c, fx + 1, fy + 1, 48); _reportFaces.push(c);
+    });
+    const dead = [...new Set(T.fallen ?? [])];
+    const fallen = [...dead.map(n => [`✝ ${n}`, '#ff7a86', null]), ...[...new Set(T.lostWith ?? [])].filter(n => dead.indexOf(n) < 0).map(n => [`✝ ${n} — with the ship`, '#ff7a86', null])];
+    const fy0 = home.length ? y0 + 246 : y0 + 186;
+    if (fallen.length) { ctx.textAlign = 'left'; ctx.fillStyle = '#ff7a86'; ctx.font = F(14, true); ctx.fillText(`FALLEN  ${fallen.length}`, x + 20, fy0); list(x, fy0 + 24, fallen, home.length ? 1 : 3, ''); }
+    else { ctx.textAlign = 'left'; ctx.fillStyle = '#8fb8a4'; ctx.font = F(13); ctx.fillText('nobody lost', x + 20, fy0); }
+    /* the bar: the money and the score | what made it | the grade */
+    const S = T.score ?? (typeof RunTally !== 'undefined' && RunTally.score ? RunTally.score(T) : null);
+    let y = y0 + G.CH + 24;
+    const bar = { x: x0, y, w: full, h: 96 };
+    if (S) {
+      const gc = { S: '#ffd700', A: '#1aff8c', B: '#4db8ff', C: '#c8d8f0', D: '#ff7a6a' }[S.grade] ?? '#c8d8f0';
+      plate(bar.x, y, bar.w, bar.h, gc);
+      const cell = (px, label, val, col, size = 28) => { ctx.textAlign = 'left'; ctx.fillStyle = '#8ea4bd'; ctx.font = F(12); ctx.fillText(label, px, y + 32); ctx.fillStyle = col; ctx.font = `${size}px Orbitron, monospace`; ctx.fillText(val, px, y + 68); };
+      if (won) cell(bar.x + 28, 'BANKED', `${up(T.banked ?? 0)} CC`, '#ffd27a');
+      cell(bar.x + (won ? 218 : 28), 'SCORE', up(S.total).toLocaleString('en'), '#ffffff');
+      const sep = (px) => { ctx.fillStyle = 'rgba(140,170,210,0.22)'; ctx.fillRect(px, y + 18, 1, bar.h - 36); };
+      sep(bar.x + 400); sep(bar.x + bar.w - 210);
+      const parts = S.parts.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6), pw = (bar.w - 210 - 400 - 40) / 3;
+      parts.forEach(([k, v], i) => {
+        const px = bar.x + 424 + (i % 3) * pw, py = y + 40 + Math.floor(i / 3) * 30;
+        ctx.textAlign = 'left'; ctx.fillStyle = '#aebdd2'; ctx.font = F(13); ctx.fillText(k, px, py);
+        ctx.textAlign = 'right'; ctx.fillStyle = v < 0 ? '#ff7a86' : '#ffffff'; ctx.font = F(14, true); ctx.fillText(`${v > 0 ? '+' : ''}${v}`, px + pw - 26, py);
+      });
+      ctx.textAlign = 'left'; ctx.fillStyle = '#8ea4bd'; ctx.font = F(12); ctx.fillText('GRADE', bar.x + bar.w - 178, y + 53);
+      ctx.save(); ctx.shadowColor = gc; ctx.shadowBlur = 14; ctx.textAlign = 'center'; ctx.fillStyle = gc; ctx.font = 'bold 54px Orbitron, monospace'; ctx.fillText(S.grade, bar.x + bar.w - 66, y + 68); ctx.restore();
+      y += bar.h;
+    }
+    y += 30;
+    if (T.motto && T.motto.text) {
+      ctx.globalAlpha = Math.min(1, Math.max(0, (t - 1.2) / 0.8)); ctx.textAlign = 'center'; ctx.fillStyle = '#aebdd2'; ctx.font = F(14);
+      ctx.fillText(`\u201C${T.motto.text}\u201D${T.motto.by ? `  \u2014 ${T.motto.by}` : ''}`, cx, y); ctx.globalAlpha = 1;
+    }
+    K.button(ctx, cx - 130, Math.min(H - 56, y + 20), 260, 42, 'CONTINUE [ENTER]', { accent: '#ffb020', main: true, size: 15 });
+    ctx.restore();
+    _reportBox = { cards: { x: x0, y: y0, w: full, h: G.CH }, bar: S ? bar : null, foot: y };
+  }
+  let _reportBox = null;
   function _drawRunSummaryKit(ctx, won, scrap, T, t) {
+    if (REPORT.on) return _drawReport(ctx, won, T, t);      // update384
     const W = _W, H = _H, cx = W / 2, K = UIKit;
     const up = (v) => Math.round((v ?? 0) * Math.min(1, Math.max(0, (t - 0.3) / 1.2)));
     const F = (s, b) => `${b ? 'bold ' : ''}${s}px Share Tech Mono, monospace`;
@@ -6882,7 +6989,7 @@ const Renderer = (() => {
     drawCombatLayout,
     drawRetreatBar,
     drawEventPopup,
-    drawOutcome,
+    drawOutcome, REPORT, reportBox: () => _reportBox,
     drawShipThumb, shipThumbArt, shipThumbRoof, repairFill, sabotageOf, sabotageFill, switchLamp, SWITCH_LAMP, systemGlyph, drawSystemIcon, statIcons, statIconCol, drawHullGlyph, orderPanelHeight, he2Litres, runGoalsRect, runGoalsBox,
     drawWeaponIcon, weaponIconURL, weaponColor, weaponStyleColor, weaponStyle,
     drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, drawMaatBoardBar, maatBoardX, maatWord, maatCol,

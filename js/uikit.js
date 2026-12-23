@@ -554,6 +554,43 @@ const UIKit = (() => {
   const HOUSES = ['aquarius', 'pegasus', 'terra', 'phoenix'];
   const SYNDICATE = '#ff3b3b';
   const houseCol = (k) => k === 'crime' ? SYNDICATE : (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[k]?.color) || '#9fb4d0';
+  /* ══ A PICTURE IN A HOUSE'S COLOURS (update384, jj 23.12: „outposty … niebieskie z czerwonym się mieszają, zrób, żeby
+     kolorystycznie było dobrze do korporacji; tak samo budynki w głównej bazie”) ══ The painted buildings and ports are lit in
+     one yard's lamps; here the hue goes to the house's and the paint stays: `housePaint` gives a copy of a picture (kept, one
+     a house), `houseWash` turns what is already on the canvas inside a rectangle. Terra is the painting as it is. No pixel is
+     read back, so it works from a plain folder too; without a canvas (the suites) the picture itself comes back. */
+  const HOUSE_PAINT = { on: true,
+    aquarius: { hue: '#1f7dff', body: 'rgba(20,90,220,0.30)', light: 0 },
+    pegasus:  { hue: '#7ab4ff', body: 'rgba(200,222,255,0.34)', light: 0.15 },
+    phoenix:  { hue: '#ff2d1f', body: 'rgba(200,40,30,0.16)', light: 0 },
+    terra:    { hue: '#ff9a40', body: null, light: 0 } };
+  const _paints = new Map();
+  function housePaint(im, house, key) {
+    const H = HOUSE_PAINT[house];
+    if (!HOUSE_PAINT.on || !im || !H || house === 'terra' || typeof document === 'undefined' || !document.createElement) return im;
+    const id = `${house}|${key ?? im.src}`;
+    if (_paints.has(id)) return _paints.get(id);
+    let c = im;
+    try {
+      const w = im.width, h = im.height, q = document.createElement('canvas'), g = (q.width = w, q.height = h, q.getContext('2d'));
+      g.drawImage(im, 0, 0, w, h);
+      g.globalCompositeOperation = 'hue'; g.fillStyle = H.hue; g.fillRect(0, 0, w, h);
+      if (H.body) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = H.body; g.fillRect(0, 0, w, h); g.fillRect(0, 0, w, h); }
+      if (H.light) { g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(160,200,255,${H.light})`; g.fillRect(0, 0, w, h); }
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0, w, h);
+      c = q;
+    } catch (e) { c = im; }
+    _paints.set(id, c);
+    return c;
+  }
+  function houseWash(ctx, house, x, y, w, h, a = 1) {
+    const H = HOUSE_PAINT[house];
+    if (!HOUSE_PAINT.on || !H || typeof document === 'undefined') return false;
+    ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = 'hue'; ctx.fillStyle = H.hue; ctx.fillRect(x, y, w, h);
+    if (H.body) { ctx.globalAlpha = a * 0.6; ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = H.body; ctx.fillRect(x, y, w, h); }
+    ctx.restore();
+    return true;
+  }
   const _logoOps = {};
   function _logoPath(k) {
     return _logoOps[k] ??= (LOGO[k].match(/[MLCZ][^MLCZ]*/g) ?? []).map(t => [t[0], ...(t.slice(1).match(/-?[\d.]+/g) ?? []).map(Number)]);
@@ -784,5 +821,5 @@ const UIKit = (() => {
   }
 
   return { SKIN, BTN, twoLines, get STEEL() { return _S(); }, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE, logo, LOGO, HOUSES };
+           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE, logo, LOGO, HOUSES, HOUSE_PAINT, housePaint, houseWash };
 })();

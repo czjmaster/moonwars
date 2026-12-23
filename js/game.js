@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.382';
+const GAME_VERSION = '0.384';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1125,10 +1125,31 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                              'needsBroughtIn', 'needsParley', 'needsOrder', 'needsSpecialOrder', 'needsTabletUse', 'needsDeath', 'wounds', 'promise', 'needsCarrier'];
   function _houseMeets(cap, opts = {}) {
     const k = Base.corp?.();
-    if (!k || !cap || cap.race !== k || cap.wantedId || opts.patrol || BossManager.isActive) return false;
+    if (!k || !cap || cap.race !== k || cap.wantedId || opts.patrol || opts.syndicate || BossManager.isActive) return false;
     const ch = typeof Story !== 'undefined' ? Story.current() : null;
     if (ch && STORY_FIGHT_NEEDS.some(f => ch[f])) return false;
     return true;
+  }
+  /* SHE IS ON THE CHART AS YOUR OWN (update384, jj 23.12: „jak spotykamy naszą jednostkę … na mapie dalej jest zaznaczona jako
+     enemy — to mylące”): which fight nodes hold a ship of your house is settled by the map's seed, not rolled at the door —
+     so the chart, its card and a probe show her sign and her colour, and a red node is always a fight. As often as before. */
+  const ALLY = { on: true, SHARE: 0.25 };
+  function _allyNode(n, map = _sectorMap) {
+    if (!ALLY.on || !n || (n.type !== 'combat' && n.type !== 'elite') || n.wantedId || n.storyGoal || !map || map.drillLane) return null;
+    const k = Base.corp?.(); if (!k) return null;
+    const ch = typeof Story !== 'undefined' ? Story.current() : null;
+    if (ch && STORY_FIGHT_NEEDS.some(f => ch[f])) return null;
+    const sec = map.sector ?? 1, odds = Math.min(0.55, 0.12 + sec * 0.12) * ALLY.SHARE;
+    let h = 2166136261; for (const c of `ally|${map.seed}|${sec}|${n.id}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+    return ((h >>> 0) % 10000) / 10000 < odds ? k : null;
+  }
+  if (typeof MapNode !== 'undefined') MapNode.allyOf = (n) => _allyNode(n);
+  function _meetAlly(k) {
+    const sec = Save.getRun?.()?.sector ?? 1;
+    Commander.setEnemy?.(null); _enemyShip = null; _clearFight();
+    _event = _houseEvent(Commander.rollEnemy(sec, { race: k }));
+    STATE = 'event'; _beginFade();
   }
   function _houseEvent(cap) {
     const run = Save.getRun?.(), cc = run?.scrap ?? 0, T = HOUSE_TRADE, D = CORP_DEFS[cap.race] ?? {};
@@ -1637,6 +1658,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     if (_sosQuiet > 0) _sosQuiet = Math.max(0, _sosQuiet - dt);      // the channel comes back (update259)
     _watchPassengers();
+    _stowTick(dt);
     _searchErrandTick(dt);
     /* THE TANKS RUN ON THE MAP TOO (update222, jj: "paliwo i powietrze nie zużywa się na mapie, powinno się
        zużywać bez względu na walkę lub nie, w każdym miejscu na mapie oprócz portów"): the O2 module makes its
@@ -1682,7 +1704,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (Drill.active()) {
         _mapView = 'ship';
         const m = Input.mouse;
-        if (Drill.update(dt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null)) { m.leftPressed = false; _pressConsumed = true; }
+        if (Drill.update(dt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null, _paused)) { m.leftPressed = false; _pressConsumed = true; }
       }
     }
     // What an event did (update106): the window takes the map's input until closed.
@@ -5526,6 +5548,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     if (t === 'combat' || t === 'elite') {
       const diff = t === 'elite' ? 'hard' : 'normal';
+      { const k = _allyNode(node); if (k) { _meetAlly(k); return; } }      // on the chart as your own (update384)
       /* A NAME OFF THE BOARD MAY TALK FIRST (update70) — but only to a
          commander the honest ports already distrust. Asked before the
          extortion roll below: this is HIS node, and a random toll
@@ -5642,9 +5665,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* MARCUS ON A MODULE (update304, js/moduletips.js): the first time one of hers matters, in a new game; a click on
        the card puts it away and goes no further */
     if (typeof ModuleTips !== 'undefined') {
-      const m = Input.mouse, took = ModuleTips.update(realDt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null, { aiming: !!_selectedWeapon });   // update333: the gunnery lesson watches the aim
+      const m = Input.mouse, took = ModuleTips.update(realDt, _playerShip, m.leftPressed ? { x: m.x, y: m.y } : null, { aiming: !!_selectedWeapon, paused: _paused });   // update333: the gunnery lesson watches the aim
       if (took) m.leftPressed = false;
     }
+    _stowTick(dt);
     _playerShip.update(dt);
     _enemyShip.update(dt);
 
@@ -7868,7 +7892,69 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (d.item) out.push({ icon: 'cargo', text: String((typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS[d.item]?.label) || d.item).toUpperCase(), col: '#ffd27a' });
     return out.slice(0, RESULT_TILE.max);
   }
+  /* ONE COLUMN (update384, jj 23.12: „żeby był bardziej prostokątny, wszystko jedno pod drugim … teraz dużo pustej przestrzeni
+     w środku i po prawej”): the title in the middle under RESULT, the picture, what came and went as tiles, the words —
+     all on one axis, and only the words the tiles do not already say. */
+  const RESULT_COL = { on: true, W: 440, ART: 190, COLS: 2, LINE: 18 };
+  const _resultCol = () => RESULT_COL.on && typeof UIKit !== 'undefined' && !!UIKit.V57?.result;
+  function _resultWords(w) {
+    const ctx = Renderer.getCtx(), out = [], tiles = _eventResult?.tiles ?? [];
+    const said = new Set(tiles.flatMap(t => String(t.text).match(/\d+/g) ?? []));
+    ctx.font = '14px Share Tech Mono, monospace';
+    (_eventResult?.lines ?? []).forEach(({ m, t }) => {
+      const nums = String(m).match(/\d+/g) ?? [];
+      if (nums.length && nums.every(n => said.has(n)) && String(m).split(/\s+/).length <= 6) return;      // the tile says it
+      let line = '';
+      const rows = [];
+      String(m).split(' ').forEach(q => { const z = line ? line + ' ' + q : q; if (line && (ctx.measureText(z)?.width ?? z.length * 7) > w) { rows.push(line); line = q; } else line = z; });
+      if (line) rows.push(line);
+      out.push({ t, rows });
+    });
+    return out.slice(0, 5);
+  }
+  function _resultColRects() {
+    const W = Renderer.getWidth(), H = Renderer.getHeight(), C = RESULT_COL, n = _eventResult?.tiles?.length ?? 0;
+    const rows = Math.ceil(n / C.COLS), words = _resultWords(C.W - 72), wh = words.reduce((a, q) => a + q.rows.length * C.LINE + 8, 0);
+    const PH = 60 + (_eventResult?.choice ? 22 : 0) + C.ART + 24 + rows * RESULT_TILE.rowH + (rows ? 10 : 0) + (wh ? wh + 10 : 0) + 62;
+    const px = Math.round(W / 2 - C.W / 2), py = Math.round(Math.max(24, H / 2 - PH / 2));
+    let y = py + 60 + (_eventResult?.choice ? 22 : 0);
+    const art = { x: Math.round(W / 2 - C.ART / 2), y, w: C.ART, h: C.ART }; y += C.ART + 24;
+    const tiles = rows ? { x: px + 32, y, w: C.W - 64, rows, cols: C.COLS } : null; y += rows * RESULT_TILE.rowH + (rows ? 10 : 0);
+    return { panel: { x: px, y: py, w: C.W, h: PH }, art, tiles, words: { y: y + 12, list: words }, close: { x: W / 2 - 80, y: py + PH - 50, w: 160, h: 32 } };
+  }
+  function _drawEventResultCol(ctx) {
+    const R = _resultColRects(), P = R.panel, A = R.art, K = UIKit, cx = P.x + P.w / 2;
+    const fit = (s, w) => { let q = String(s); while (q.length > 4 && (ctx.measureText(q)?.width ?? q.length * 7) > w) q = q.slice(0, -2).trimEnd() + '\u2026'; return q; };
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,6,12,0.62)'; ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
+    K.modal(ctx, P.x, P.y, P.w, P.h, { title: 'RESULT', titleCol: '#ffd27a', accent: '#ffb020' });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#eef4ff'; ctx.font = '18px Orbitron, monospace';
+    ctx.fillText(fit(_eventResult.title, P.w - 48), cx, P.y + 42);
+    if (_eventResult.choice) { ctx.fillStyle = '#8a9ab0'; ctx.font = '12px Share Tech Mono, monospace'; ctx.fillText(fit(_eventResult.choice, P.w - 64), cx, P.y + 64); }
+    K.card(ctx, A.x - 4, A.y - 4, A.w + 8, A.h + 8, { accent: '#ffb020' });
+    ctx.fillStyle = 'rgba(8,12,22,0.95)'; ctx.fillRect(A.x, A.y, A.w, A.h);
+    const img = _eventResult.art && typeof Assets !== 'undefined' ? Assets.get?.(_eventResult.art) : null;
+    if (img) ctx.drawImage(img, A.x, A.y, A.w, A.h);
+    else if (_eventResult.pic && typeof RewardView !== 'undefined') {
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      if (RewardView.drawAll && _eventResult.pics) RewardView.drawAll(ctx, _eventResult.pics, A, t); else RewardView.draw(ctx, _eventResult.pic, A, t);
+    }
+    if (R.tiles) _drawResultTiles(ctx, R.tiles, _eventResult.tiles);
+    const COL = { good: '#1aff8c', warn: '#ffb020', alert: '#ff7a86', info: '#c8d8f0' };
+    let y = R.words.y;
+    ctx.textAlign = 'center';
+    R.words.list.forEach(({ t, rows }) => {
+      ctx.fillStyle = COL[t] || '#c8d8f0'; ctx.font = '14px Share Tech Mono, monospace';
+      rows.forEach((l, k) => ctx.fillText(l, cx, y + k * RESULT_COL.LINE));
+      y += rows.length * RESULT_COL.LINE + 8;
+    });
+    const c = R.close, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
+    K.button(ctx, c.x - 20, c.y - 4, c.w + 40, c.h + 8, 'CONTINUE [ENTER]', { accent: '#ffb020', state: hot ? 'hover' : 'normal', main: true, size: 13 });
+    ctx.restore();
+  }
   function _eventResultRects() {
+    if (_resultCol()) return _resultColRects();
     const W = Renderer.getWidth(), H = Renderer.getHeight();
     const n = (typeof UIKit !== 'undefined' && UIKit.V57?.result) ? (_eventResult?.tiles?.length ?? 0) : 0;
     const rows = Math.ceil(n / RESULT_TILE.cols);
@@ -7880,9 +7966,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   /** The tiles under the picture and the words: four to a row, each a sunk steel box. */
   function _drawResultTiles(ctx, T, tiles) {
-    const K = UIKit, C = RESULT_TILE, tw = (T.w - (C.cols - 1) * C.gap) / C.cols;
+    const K = UIKit, C = RESULT_TILE, cols = T.cols ?? C.cols, tw = (T.w - (cols - 1) * C.gap) / cols, n = tiles.length;
     tiles.forEach((t, i) => {
-      const x = Math.round(T.x + (i % C.cols) * (tw + C.gap)), y = T.y + Math.floor(i / C.cols) * C.rowH;
+      const r = Math.floor(i / cols), odd = T.cols && r === Math.ceil(n / cols) - 1 ? (cols * (r + 1) - n) * (tw + C.gap) / 2 : 0;      // a short last row stands in the middle
+      const x = Math.round(T.x + odd + (i % cols) * (tw + C.gap)), y = T.y + r * C.rowH;
       ctx.fillStyle = 'rgba(8,12,22,0.96)'; ctx.fillRect(x, y, tw, C.h);
       ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, tw - 1.5, C.h - 1.5);
       ctx.fillStyle = t.col; ctx.fillRect(x + 2, y + 2, 3, C.h - 4);
@@ -7910,6 +7997,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  title, the picture in a card frame, every line on a rail in its colour, CONTINUE [ENTER] in the kit's button —
    *  the same rectangles as before, so the click and the keys are unchanged. */
   function _drawEventResultKit(ctx) {
+    if (_resultCol()) return _drawEventResultCol(ctx);      // update384
     const R = _eventResultRects(), P = R.panel, A = R.art, K = UIKit;
     ctx.save();
     ctx.fillStyle = 'rgba(4,6,12,0.62)';
@@ -8249,7 +8337,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (result.startPending && _pendingCombat) {
       const pc = _pendingCombat; _pendingCombat = null;
       _event = null;
-      _startCombat(pc.difficulty, pc.nebula);
+      _startCombat(pc.difficulty, pc.nebula, pc.syndicate ? { syndicate: true } : {});
       return;
     }
     if (result.schoolPick) Save.updateRun({ schoolPick: result.schoolPick });   // chapter 1's first surrender: which door (update369)
@@ -8445,6 +8533,47 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return Utils.clamp(p, 0, 0.6);
   }
 
+  /* THEY COME ABOARD WHILE YOU LOOK AT HER (update383, jj 23.12: „ten szczur pierwszy powinien się pojawić w momencie, kiedy
+     widzimy statek … zanim przyszedłem na statek, już było po akcji”): the jump only decides that there are stowaways
+     (`run.stow`); they are put in the ducts when her decks are on the screen — in a fight, or on the map's ship view. The
+     first pair of a new game waits for a quiet moment on the map, turns the view to her decks by itself, and Mei tells
+     what is going on (ModuleTips, `hopper`) while the cat waits for the word. */
+  const STOW = { on: true, VIEW: 1.2, TURN: 0.7, CAT_FED: 60 };
+  let _stowT = 0;
+  function _stowTick(dt) {
+    if (!STOW.on) return false;
+    const s = Save.getRun?.()?.stow, ship = _playerShip;
+    if (!s || !ship) { _stowT = 0; return false; }
+    const map = STATE === 'map' && !_event && !_storyCard && !_dossier && !_tree && !_eventResult;
+    const fight = STATE === 'combat' && !s.first && !!_enemyShip && !_enemyShip.destroyed;
+    if (!map && !fight) { _stowT = 0; return false; }
+    _stowT += dt;
+    if (map && _mapView !== 'ship') {
+      if (s.first && _stowT >= STOW.TURN) { _mapView = 'ship'; _stowT = 0; }
+      return false;
+    }
+    if (_stowT < STOW.VIEW) return false;
+    _stowT = 0;
+    Save.updateRun({ stow: null });
+    const cat = ship.crew.find(c => c && c.isPet && c.alive);
+    let rooms = ship.rooms.filter(r => r.system); if (!rooms.length) rooms = ship.rooms;
+    if (!rooms.length) return false;
+    if (cat && s.first) rooms = rooms.filter(r => r.id !== cat.roomId).sort((a, b) => Math.abs(a.cx - cat.x) - Math.abs(b.cx - cat.x));
+    for (let i = 0; i < s.n; i++) {
+      const room = s.first ? rooms[Math.min(rooms.length - 1, 1 + i * 2)] : rooms[(i + Utils.randInt(0, rooms.length)) % rooms.length];
+      ship.addPest(new Pest({ kind: 'rat', roomId: room.id, level: s.first ? 1 : Utils.randInt(1, 3), x: room.cx + Utils.randFloat(-16, 16) }));
+    }
+    Audio.sfx.squeak?.();
+    if (s.first) {
+      if (cat) cat.hunger = Math.min(cat.hunger ?? 0, STOW.CAT_FED);          // hungry enough to go up: this is what she is for
+      UI.notify(`Dust hoppers in the ducts \u2014 ${s.n} of them, out of the Aquarius seed crates. Mei warned you.`, 'alert');
+      if (typeof ModuleTips !== 'undefined') ModuleTips.beginHunt?.(ship);
+    } else UI.notify(s.n > 1 ? `Dust hoppers in the ducts — ${s.n} of them, came aboard with the cargo.`
+                             : 'Something is hopping in the ducts. A dust hopper came aboard with the cargo.', 'alert');
+    if (STATE === 'map') _saveShip();
+    return true;
+  }
+
   /** Roll for stowaways. Called once per real jump. */
   function _rollForRats() {
     const ship = _playerShip;
@@ -8459,6 +8588,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const ch = typeof Story !== 'undefined' ? Story.current() : null, run = Save.getRun?.();
       if (ch?.stowaways && run && !run.storyStowed) {
         Save.updateRun({ storyStowed: true });
+        if (STOW.on) { Save.updateRun({ stow: { n: ch.stowaways, first: true } }); return ch.stowaways; }
         const rooms = ship.rooms.filter(r => r.system).length ? ship.rooms.filter(r => r.system) : ship.rooms;
         if (rooms.length) {
           for (let i = 0; i < ch.stowaways; i++) {
@@ -8466,7 +8596,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
             ship.addPest(new Pest({ kind: 'rat', roomId: room.id, level: 1, x: room.cx + Utils.randFloat(-16, 16) }));
           }
           UI.notify(`Dust hoppers in the ducts \u2014 ${ch.stowaways} of them, out of the Aquarius seed crates. Mei warned you.`, 'alert');
-          Audio.sfx.bossWarning?.();
+          Audio.sfx.squeak?.();
           return ch.stowaways;
         }
       }
@@ -8476,10 +8606,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        meal, and grows on it: Ship._ratLife. Two ways for a rat to take
        food would have been two answers to how much it costs you.) */
 
-    if (aboard >= RAT_MAX_ABOARD) return 0;
+    if (aboard >= RAT_MAX_ABOARD || Save.getRun?.()?.stow) return 0;
     if (Math.random() >= _ratChance(hold)) return 0;
 
     const n = Math.min(Utils.randInt(1, 3), RAT_MAX_ABOARD - aboard);   // 1..2
+    if (STOW.on) { Save.updateRun({ stow: { n } }); return n; }
     const rooms = ship.rooms.filter(r => r.system).length
                 ? ship.rooms.filter(r => r.system) : ship.rooms;
     if (!rooms.length) return 0;
@@ -8498,7 +8629,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ? `Dust hoppers in the ducts — ${n} of them, came aboard with the cargo.`
       : 'Something is hopping in the ducts. A dust hopper came aboard with the cargo.',
       'alert');
-    Audio.sfx.bossWarning?.();
+    Audio.sfx.squeak?.();
     return n;
   }
 
@@ -9045,6 +9176,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        a derelict always has one unit of power, and it runs life
        support (see wreck.js makeDerelict).
        NOTHING IS BURNING EITHER (update39) — see wreck.js. */
+    if (nest === 'rat') Audio.sfx.squeak?.();
     UI.notify(nest === 'rat'
       ? 'Docked. Her hull is cold and the ducts are squeaking — dust hoppers have had this one. '
         + 'Send a boarding party through every compartment.'
@@ -11091,6 +11223,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       let boss = Math.random() < chance
         ? Commander.rollEnemy(sec, BossManager.isActive ? { level: 6 + sec } : {})
         : null;
+      if (ALLY.on && boss && !BossManager.isActive && !opts.patrol && boss.race === Base.corp?.() && ['combat', 'elite'].includes(_sectorMap?.current?.()?.type))
+        boss = Commander.rollEnemy(sec, { race: Utils.pick(CORP_KEYS.filter(c => c !== boss.race)) });      // a red node is a fight, never a cousin
       if (_first) boss = null;                           // the first fight: a lone scout (update233)
       /* THE PATROL ALWAYS HAS ONE, AND A GOOD ONE (update231). */
       if (opts.patrol) boss = Commander.rollEnemy(sec, { level: PATROL.CAPTAIN_LEVEL + 2 * sec,
@@ -11120,6 +11254,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         _enemyShip.commander = boss;
         Commander.reseatMaxHp?.(_enemyShip.crew);
       }
+      if (_enemyShip) _enemyShip.syndicate = !!(Commander.SYNDICATE?.on && (opts.syndicate || boss?.wantedId));   // whose skull she flies (update383)
     }
 
     STATE = 'combat'; _beginFade(); _combatTimer = 0; _combatFired = false;
@@ -11468,6 +11603,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         : '"This is our territory. Pay the toll — minerals or a pair of hands — or we open fire."',
       choices,
     };
+    if (typeof Commander !== 'undefined' && Commander.SYNDICATE?.on) {      // who collects tolls out here (update383)
+      _pendingCombat.syndicate = true;
+      _event.speaker = { ..._event.speaker, role: 'CRIME SYNDICATE', crime: true };
+      if (!nebula) _event.text = '"This is Syndicate territory. Pay the toll — minerals or a pair of hands — or we open fire."';
+    }
     STATE = 'event';
   }
 

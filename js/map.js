@@ -347,11 +347,14 @@ class MapNode {
     });
     ctx.restore();
   }
-  get color() { return this.storyGoal ? '#ffd27a' : this.wanted ? '#ff9a4d' : this.def.color; }
+  /** A ship of the player's own house waits here (update384): the game tells (`MapNode.allyOf`), nothing is stored. */
+  get ally() { return MapNode.allyOf ? MapNode.allyOf(this) : null; }
+  get color() { if (this.ally) return '#1aff8c'; return this.storyGoal ? '#ffd27a' : this.wanted ? '#ff9a4d' : this.def.color; }
   get icon()  { return this.storyGoal ? '★' : this.wanted ? '☠' : this.def.icon; }
   get label() {
     if (this.storyGoal) return this.storyGoal.place;            // a chapter's place (update322)
     if (this.type === 'secret') return SECRET_LABEL[this.secretKind] ?? this.def.label;
+    if (this.ally) return `${(typeof CORP_DEFS !== 'undefined' && CORP_DEFS[this.ally]?.label) || 'Friendly'} ship`;
     return this.wanted ? this.wanted.name : (this.type === 'store' && this.portType ? PORT_KIND_LABEL[this.portType] : this.def.label);
   }
 
@@ -403,7 +406,10 @@ class MapNode {
     ctx.fillStyle = live || cur ? col : muted;
     ctx.font = `${live || cur ? 14 : 12}px monospace`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(this.icon, this.x, this.y + 0.5);
+    const ally = this.ally;
+    if (ally && typeof UIKit !== 'undefined' && UIKit.logo?.(ctx, ally, this.x, this.y, R * 1.45, live || cur ? {} : { col: muted })) { /* your own sign on it */ }
+    else if (!(this.wanted && !this.storyGoal && typeof Commander !== 'undefined'
+        && Commander.skull?.(ctx, this.x, this.y, R * 1.5, live || cur ? {} : { col: '#a04a4a' }))) ctx.fillText(this.icon, this.x, this.y + 0.5);   // the Syndicate's own (update383)
     ctx.textBaseline = 'alphabetic';
 
     /* THE NAME, where it matters — on a dark plate, so it reads on the rock */
@@ -436,6 +442,13 @@ class MapNode {
       ctx.fillText(tag, this.x, below + 9);
     }
 
+    if (ally && !this.visited) {                               // no enemy: she trades (update384)
+      ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+      const tag = 'YOUR HOUSE · TRADES', w = ctx.measureText(tag).width + 8;
+      ctx.fillStyle = 'rgba(8,12,22,0.8)'; ctx.fillRect(this.x - w / 2, below, w, 12);
+      ctx.fillStyle = '#1aff8c'; ctx.fillText(tag, this.x, below + 9);
+    }
+
     /* A CHAPTER'S PLACE WEARS A GOLD RING AND SAYS SO (update322) */
     if (this.storyGoal) {
       ctx.save();
@@ -463,7 +476,7 @@ class MapNode {
   static get NAMED_KINDS() { return ['store', 'prison', 'secret', 'boss', 'exit']; }
   /** Does this place carry its name on the chart? */
   static named(n, currentId) {
-    return n.id === currentId || (!n.locked && !n.visited) || MapNode.NAMED_KINDS.includes(n.type) || !!n.wanted;
+    return n.id === currentId || (!n.locked && !n.visited) || MapNode.NAMED_KINDS.includes(n.type) || !!n.wanted || !!n.ally;
   }
   /** A colour pulled towards grey — the quiet marker. */
   static mute(hex, k = 0.55) {

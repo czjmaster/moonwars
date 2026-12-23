@@ -51816,7 +51816,7 @@ section('493. update304 (jj 6.12 02:12: „na razie użyj grafiki modułów z Te
   ok(!ModuleTips.active() && ModuleTips.current() === null, 'an older save: nothing — its captain knows his ship');
   /* in the game */
   const g = read('js/game.js');
-  ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null(, \{ aiming: !!_selectedWeapon \})?\);[^\n]*\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
+  ok(/ModuleTips\.update\(realDt, _playerShip, m\.leftPressed \? \{ x: m\.x, y: m\.y \} : null(, \{ aiming: !!_selectedWeapon, paused: _paused \})?\);[^\n]*\n      if \(took\) m\.leftPressed = false;/.test(g) && /ModuleTips\.beginFight\(\);/.test(g)
      && g.indexOf("if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined')") > g.indexOf('UI.draw(ctx, { playerShip: _playerShip'), 'each frame of a fight, its clock from each fight\'s start, drawn over the HUD');
   ok(/<script src="js\/moduletips\.js"><\/script>/.test(read('index.html')) && /\{ name: 'ModuleTips', src: 'js\/moduletips\.js' \}/.test(g), 'registered');
   ok(ModuleTips.CARD.X > 300, 'top middle, clear of the crew list');
@@ -54885,7 +54885,7 @@ section('521. update333 (jj 15.12 — a list after a round of play): the title r
       ok(ModuleTips.lesson().step === 'done', 'a room of theirs given to the gun: done');
       quiet(() => ModuleTips.update(ModuleTips.LESSON.DONE_S + 0.1, player, null, {}));
       ok(ModuleTips.lesson() === null, 'and it goes');
-      ok(/if \(room && typeof ModuleTips !== 'undefined'\) ModuleTips\.noteAimed\?\.\(\);/.test(read('js/game.js')) && /\{ aiming: !!_selectedWeapon \}/.test(read('js/game.js')), 'the fight tells it about the aim');
+      ok(/if \(room && typeof ModuleTips !== 'undefined'\) ModuleTips\.noteAimed\?\.\(\);/.test(read('js/game.js')) && /\{ aiming: !!_selectedWeapon, paused: _paused \}/.test(read('js/game.js')), 'the fight tells it about the aim');
       /* the switch */
       quiet(() => Save.setSetting('tutorial', false));
       ok(!ModuleTips.active() && !T._tutorialOn(), 'OPTIONS → TUTORIAL OFF: no cards at all');
@@ -56696,13 +56696,16 @@ section('553. update366 (jj 17.12 22:23 — Moon_Wars_v61 + „w pierwszym chapt
     const step = (fn, n = 6) => { fn(); for (let i = 0; i < n; i++) quiet(() => Drill.update(0.1, s)); };
     const nx = () => { const c = card(); for (let i = 0; i < 4; i++) quiet(() => Drill.update(0.1, s)); quiet(() => Drill.update(0.1, s, { x: c.next.x + 4, y: c.next.y + 4 })); };
     nx();
-    ok(Drill.step() === 'pick', 'NEXT: pick the first man');
+    ok(Drill.step() === 'pause', 'NEXT: the pause, before anything else (update383)');
+    for (let i = 0; i < 30; i++) quiet(() => Drill.update(0, s, null, false)); ok(Drill.step() === 'pause', 'it waits for SPACE');
+    for (let i = 0; i < 30; i++) quiet(() => Drill.update(0, s, null, true));
+    ok(Drill.step() === 'pick', 'paused: pick the first man, the clock standing');
     const roster = sb.Renderer.crewRoster({ playerShip: s }).filter(c => men.includes(c));
     const room = (t) => t === 'weapons' ? s.weaponRooms[0] : s.getRoomById(s.getSystem(t).roomId);
     step(() => UI.selectCrew(roster[0]));
     ok(Drill.step() === 'cockpit' && Drill.targets(s).some(b => b.tag === 'CLICK' && b.x === room('piloting').x), 'picked: the finger on the cockpit');
     step(() => { roster[0].homeRoomId = room('piloting').id; });
-    ok(Drill.step() === 'engines', 'sent: the second man, to the engines');
+    ok(Drill.step() === 'engines', 'sent, and the clock let go: the second man, to the engines');
     step(() => { roster[1].homeRoomId = room('engines').id; });
     ok(Drill.step() === 'oxygen', 'the third to the broken O₂');
     step(() => { roster[2].homeRoomId = room('oxygen').id; o2.damagedLevels = 0; });
@@ -57633,6 +57636,170 @@ section('558l. update382: the company\'s own logos, LAUNCH at once, open green a
     ok(w.some(([s, c]) => s === 'LUNA' && c === '#1aff8c'), 'Luna open: green');
     ok(locks.length >= 5 && locks.every(c => c === '#ff5566'), `the shut moons: red locks (${locks.length})`);
   } finally { UIKit.SKIN.on = false; }
+})();
+
+section('558m. update383: the pirates are the Crime Syndicate');
+(function testUpdate383() {
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, Base, BaseScreen, Commander, ShipConsole, Ship, Game, EventView, MapNode, CORP_DEFS } = sb, ctx = initRenderer(sb), T = Game.__test;
+  const skulls = (fn) => { const got = [], real = UIKit.logo; UIKit.logo = (c, k, x, y, size, o) => { got.push({ k, x, y, size }); return real(c, k, x, y, size, o); }; try { quiet(fn); } finally { UIKit.logo = real; } return got; };
+  const crime = (fn) => skulls(fn).filter(q => q.k === 'crime').length;
+  const S = Commander.SYNDICATE, foe = new Ship('enemy_raider', false, 700, 200), mine = new Ship('scout', true, 0, 0);
+  foe.syndicate = true;
+  ok(!Commander.isSyndicate(foe), 'switched off: nobody is');
+  S.on = true;
+  try {
+    ok(Commander.isSyndicate(foe) && Commander.isSyndicate({ wantedId: 'w1' }) && Commander.isSyndicate({ commander: { wantedId: 'w1' } }) && !Commander.isSyndicate({ race: 'terra' }), 'a toll ship, a man off the board and his hull are; an ordinary commander is not');
+    mine.syndicate = true; ok(!Commander.isSyndicate(mine), 'never your own ship'); mine.syndicate = false;
+    ok(ShipConsole.yard(foe).label === 'CRIME SYNDICATE' && ShipConsole.yard(mine).label !== 'CRIME SYNDICATE' && !ShipConsole.YARDS.crime, 'her console: black iron and the skull, and no fifth yard to buy from');
+    /* on the hull: on solid ground, whichever way she faces */
+    const bad = [];
+    ['enemy_frigate', 'enemy_gunship', 'enemy_raider', 'enemy_ra', 'enemy_khnum', 'enemy_hathor', 'enemy_montu', 'enemy_geb', 'enemy_tefnut', 'enemy_sopdet'].forEach(k => {
+      const e = new Ship(k, false, 700, 200), r = e.skullSpot('roof'), b = e.skullSpot('bow'), B = e.hullArtGeometry?.()?.box;
+      if (!e.rooms.some(q => r.x >= q.x - 40 && r.x <= q.x + q.w + 40 && r.y >= q.y && r.y <= q.y + q.h)) bad.push(k + ' roof');
+      if (e.rooms.some(q => b.x > q.x && b.x < q.x + q.w && b.y > q.y && b.y < q.y + q.h)) bad.push(k + ' over a room');
+      if (B && !(b.x > B.x && b.x < B.x + B.w)) bad.push(k + ' off the hull');
+    });
+    ok(!bad.length, `the skull sits on a deck's roof, and on the bow outside the rooms (${bad.join(', ') || 'ten hulls'})`);
+    foe.roofAlpha = 0; const open = crime(() => foe.draw(ctx)); foe.roofAlpha = 1; const shut = crime(() => foe.draw(ctx));
+    foe.syndicate = false; const plain = crime(() => foe.draw(ctx)); foe.syndicate = true;
+    ok(open === 2 && shut === 2 && plain === 0, `drawn once with its shadow, roof on or off; never on an ordinary hull (${open}/${shut}/${plain})`);
+    /* the board */
+    quiet(() => { Save.reset(); Save.load(); Base.setCorp?.('terra'); });
+    if (!Save.wanted().length) quiet(() => Save.addWanted());
+    const w = Save.wanted()[0];
+    ok(w && crime(() => sb.Renderer.drawWantedPoster(ctx, w, 10, 10)) === 1, 'the poster wears it');
+    BaseScreen.V59.wanted = true; BaseScreen.KIT.on = true;
+    try { quiet(() => BaseScreen.open()); quiet(() => BaseScreen._set({ tab: 'WANTED', screen: null, town: false }));
+      const g = skulls(() => BaseScreen.draw(ctx)); ok(g.filter(q => q.k === 'crime').length === Save.wanted().length + 1, `on the big board: a stamp on each poster and one in his file (${g.filter(q => q.k === 'crime').length})`);
+      ok(g.some(q => q.k === (Save.wanted()[0].race)), 'his file still shows the house he left');
+    } finally { BaseScreen.V59.wanted = false; BaseScreen.KIT.on = false; }
+    /* the toll, and the fight it turns into */
+    quiet(() => { Save.startRun?.({ mission: 'courier' }); T.playerShip = mine; });
+    ok(T.playerShip === mine, 'premise: a ship to fly');
+    quiet(() => T._startCombat('normal', false, {}));
+    quiet(() => T._maybeNegotiate('normal', false));
+    const ev = T.event ?? T._event;
+    ok(ev && ev.speaker.crime && ev.speaker.role === 'CRIME SYNDICATE' && /Syndicate territory/.test(ev.text), 'the toll is asked by the Syndicate, by name');
+    quiet(() => T._startCombat('normal', false, { syndicate: true }));
+    ok(T.enemyShip?.syndicate === true, 'refused: she fights under the skull');
+    quiet(() => T._startCombat('normal', false, {}));
+    ok(T.enemyShip ? T.enemyShip.syndicate === false : true, 'an ordinary fight stays with its house');
+    const k = Base.corp?.();
+    ok(T._houseMeets ? T._houseMeets({ race: k }, { syndicate: true }) === false : true, 'a toll ship is never a trader of your own house');
+  } finally { S.on = false; }
+  /* the order given under a pause, then SPACE */
+  const run = sb.Drill.STEPS, i = (k) => run.findIndex(x => x.key === k);
+  ok(i('pause') === 1 && i('run') === i('cockpit') + 1 && !run[i('run')].ok(null, true) && run[i('run')].ok(null, false), 'the drill: SPACE first, two orders with the clock standing, SPACE again');
+  /* the first fight */
+  const MT = sb.ModuleTips; MT.FL.pause = true;
+  try {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+    const ship = new Ship('scout', true, 0, 0), up = (dt, n, paused) => { for (let q = 0; q < n; q++) quiet(() => MT.update(dt, ship, null, { paused })); };
+    MT.beginFight(); up(0.05, 4, false);
+    ok(MT.fight()?.key === 'pause', 'the first card of the first fight: SPACE before the first shot');
+    up(0, 60, true); ok(MT.fight()?.done, 'pressed: now the orders');
+    up(0, 700, true); ok(MT.seen('weapons') && MT.current()?.type === 'weapons', 'and the gunnery lesson comes up with the clock still standing');
+    { const al = []; const ga = ctx.fillText; ctx.fillText = () => al.push(ctx.globalAlpha); quiet(() => { MT.update(0, ship, null, { paused: true }); up(0, 60, true); MT.draw(ctx, () => null, null, ship); }); ctx.fillText = ga; ok(al.length && Math.max(...al.filter(Number.isFinite)) > 0.9, 'and it can be read: the card fades in under the pause'); }
+
+  } finally { MT.FL.pause = false; }
+  /* the hoppers come when her decks are seen, and the cat waits for the word */
+  T.STOW.on = true;
+  try {
+    quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.earn(5000); Base.get().story.done = ['ch1']; Base.fillShipTanks(0, 'full:he2'); Base.fillShipTanks(0, 'full:air');
+      T._startContract(Base.launch({ shipIndex: 0, mission: 'courier', story: 'ch2', fuel: 4 })); T._storyCard = null; T.event = null;
+      if (!T.playerShip.crew.some(c => c.isPet)) T.playerShip.addCrew(new sb.CrewMember({ name: 'Nox', race: 'cat_black', isPlayer: true }), true); });
+    const P = T.playerShip, rats = () => P.pests.filter(p => p.isRat && p.alive).length, cat = P.crew.find(c => c.isPet), snd = [];
+    const A = sb.Audio.sfx, keep = { squeak: A.squeak, bossWarning: A.bossWarning, cat: A.cat }; A.squeak = () => snd.push('squeak'); A.bossWarning = () => snd.push('boss'); A.cat = (q) => snd.push(q ? 'pounce' : 'miaow');
+    try {
+      ok(!!cat, 'premise: the kitten is aboard');
+      quiet(() => T._rollForRats());
+      ok(rats() === 0 && Save.getRun().stow?.n === 2 && !snd.length, 'the jump only decides it: nothing aboard, nothing heard');
+      T.STATE = 'combat'; T.enemyShip = foe; ok(T.enemyShip === foe, 'premise: somebody to fight'); quiet(() => T._stowTick(5)); ok(rats() === 0, 'not into the noise of a fight, the first time');
+      T.STATE = 'event'; quiet(() => T._stowTick(5)); ok(rats() === 0, 'nor behind an event');
+      T.STATE = 'map'; quiet(() => { for (let i = 0; i < 30; i++) T._stowTick(0.1); });
+      ok(rats() === 2 && !Save.getRun().stow && snd[0] === 'squeak' && !snd.includes('boss'), `on the map: her decks shown, two hoppers, a squeak and no alarm (${snd})`);
+      ok(MT.huntOn() && MT.huntHeld() && P.pestVisible(P.pests[0].roomId), 'Mei tells what it is, the hoppers shown, the cat held back');
+      quiet(() => { for (let i = 0; i < 60; i++) { MT.tick(0.1, null, P); P.pestTick(0.1); P.petTick?.(0.1); } });
+      ok(rats() === 2, 'nothing caught while the first card is read');
+      { const h = P.pests.find(p => p.isRat); cat.roomId = h.roomId; cat._waypoints = []; cat.inRoom = true; cat.x = h.x; h._climb = null; cat.hunger = 50;
+        ok(quiet(() => P._pestVsCat(h, 0.1)) === false && !cat._ductPestId, 'not even with one right under her nose'); }
+      quiet(() => { for (let i = 0; i < 60; i++) MT.tick(0.1, null, P); });
+      ok(!MT.huntHeld() && MT.fight()?.i === 1, 'then she is let go');
+      quiet(() => MT.tick(0.1, null, null)); ok(MT.huntOn() && MT.huntHeld(), 'the player on the chart: the hunt waits for him'); quiet(() => MT.tick(0.1, null, P));
+      const h = P.pests.find(p => p.isRat); cat.roomId = h.roomId; cat._waypoints = []; cat.inRoom = true; cat.x = h.x; h._climb = null;
+      quiet(() => { for (let i = 0; i < 600 && rats() === 2; i++) { P._pestVsCat(h, 0.1); if (!h.alive) break; } P.pestTick(0.01); MT.tick(0.5, null, P); });
+      ok(rats() === 1 && snd.includes('pounce') && snd.includes('miaow') && MT.fight()?.done, `caught, heard, and the last word (${snd})`);
+    } finally { Object.assign(A, keep); }
+  } finally { T.STOW.on = false; }
+})();
+
+section('558n. update384: the houses in their own colours and voices, the ally on the chart, two windows with room in them');
+(function testUpdate384() {
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, Base, Story, TownView, Commander, Game, MapNode, SectorMap, NodeView, CORP_DEFS, Renderer } = sb, ctx = initRenderer(sb), T = Game.__test;
+  const words = (fn) => { const o = [], f = ctx.fillText; ctx.fillText = (s, x, y) => o.push({ s: String(s), x, y, al: ctx.textAlign }); try { quiet(fn); } finally { ctx.fillText = f; } return o; };
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); Base.setCorp('pegasus'); });
+  /* the people */
+  Story.OURS.on = TownView.OURS.on = true;
+  try {
+    for (const k of ['pegasus', 'aquarius', 'phoenix', 'terra']) {
+      Base.setCorp(k);
+      const kp = ['HANGAR', 'MESS', 'GATE', 'WANTED', 'SUPPLY'].map(t => TownView.keeper(t));
+      ok(kp.every(q => q.race === k) && kp[0].name === 'Marcus' && kp[1].name === 'Mei', `${k}: Marcus, Mei and the rest of the base are of your house`);
+      const L = CORP_DEFS[k].label, arr = Story.CHAPTERS.filter(c => c.goal).map(c => [c, Story.arrivalEvent(c)]);
+      const wrong = arr.filter(([c, e]) => /Terra|Aquarius|Pegasus|Phoenix/.test(c.goal.who.role) && !/licen/i.test(c.goal.text) && (e.speaker.race !== k || !e.speaker.role.includes(L))).map(([c]) => c.id);
+      ok(arr.length > 5 && !wrong.length, `…and so is whoever waits at the end of a chapter (${wrong.join(',') || arr.length})`);
+    }
+    Base.setCorp('terra');
+    const zep = Story.arrivalEvent(Story.chapterById('ch3'));
+    ok(/Terra/.test(zep.text) && !/Pegasus/.test(zep.text), 'and says our house\'s name, not the enemy\'s');
+    const cust = Story.beatEvent(Story.chapterById('ch4')); ok(cust.speaker.race === 'phoenix' && /Phoenix customs/.test(cust.text), 'Phoenix\'s customs stay Phoenix');
+    const vo = Story.beatEvent(Story.chapterById('ch5')); ok(vo.speaker.hostile && vo.speaker.crime, 'whoever comes shooting wears the skull');
+    ok(Story.CHAPTERS.find(c => c.id === 'ch3').goal.who.race === 'pegasus', 'the chapters themselves are not rewritten');
+  } finally { Story.OURS.on = TownView.OURS.on = false; }
+  /* the chart */
+  T.ALLY.on = true;
+  try {
+    let n = 0, all = 0, bad = 0, same = true;
+    for (let s = 1; s <= 60; s++) { const m = quiet(() => new SectorMap(2, s * 977)); m.nodes.forEach(q => { const a = T._allyNode(q, m); if (['combat', 'elite'].includes(q.type)) all++; if (a) { n++; if (!['combat', 'elite'].includes(q.type) || q.wantedId) bad++; } if (a !== T._allyNode(q, m)) same = false; }); }
+    ok(n > 0 && !bad && same && n / all > 0.04 && n / all < 0.16, `ships of your house among the fights, settled by the map (${n} of ${all})`);
+    const M = quiet(() => { let q, s = 1; do { q = new SectorMap(2, s++ * 977); } while (!q.nodes.some(x => T._allyNode(x, q))); return q; });
+    T.sectorMap = M; const node = M.nodes.find(q => T._allyNode(q, M));
+    if (T.sectorMap === M) {
+      node.locked = false;
+      ok(node.label === 'Terra ship' && node.color === '#1aff8c', `on the chart: ${node.label}, a green ring — not „Enemy”`);
+      ok(words(() => node.draw(ctx, 'x')).some(w => w.s === 'YOUR HOUSE · TRADES'), 'and it says she trades');
+      ok(/No fight here/.test(NodeView.blurb(node, M).join(' ')), 'her card too');
+      /* a red node: whoever is rolled there, he is not of your house */
+      { const red = M.nodes.find(q => q.type === 'combat' && !T._allyNode(q, M)), roll = Commander.rollEnemy, rnd = Math.random; T.playerShip = new sb.Ship('scout', true, 0, 0); quiet(() => { Save.startRun?.({ mission: 'courier' }); Save.updateRun({ fights: 5, sector: 2 }); });
+        M.currentId = red.id; Commander.rollEnemy = (l, o = {}) => roll(l, { ...o, race: o.race ?? 'terra' }); T.event = null; T.STATE = 'map'; let k = 0;
+        try { for (let i = 0; i < 30; i++) { quiet(() => T._startCombat('normal', false, {})); if (T.STATE !== 'combat' || Commander.enemy?.()?.race === 'terra') k++; T.STATE = 'map'; T.event = null; } } finally { Commander.rollEnemy = roll; }
+        ok(k === 0, `a red node is a fight, thirty times of thirty (${k})`); }
+      quiet(() => T._meetAlly('terra')); ok(T.event?.house && T.STATE === 'event', 'there: the talk and the trade, at once');
+    }
+  } finally { T.ALLY.on = false; }
+  /* the result in one column */
+  UIKit.V57.result = true; T.RESULT_COL.on = true;
+  try {
+    T.eventResult = { title: 'Micrometeorite Swarm', choice: 'Brace for impact', lines: [{ m: '\u221220 CC', t: 'alert' }, { m: 'The swarm raked the port side.', t: 'warn' }], art: null, pic: null, pics: null,
+      tiles: [{ icon: 'money', text: '\u221220 CC', col: '#ff5566' }, { icon: 'he2', text: '\u221210 L He2', col: '#ff5566' }, { icon: 'damage', text: 'SHIELDS HIT', col: '#ff5566' }] };
+    const w = words(() => T._drawEventResult(ctx)), at = (s) => w.find(q => q.s === s);
+    const cx = Renderer.getWidth() / 2;
+    ok(at('Micrometeorite Swarm')?.x === cx && at('Brace for impact')?.x === cx && at('The swarm raked the port side.')?.x === cx, 'title, choice and words on one axis');
+    ok(at('Micrometeorite Swarm').y < at('Brace for impact').y && at('Brace for impact').y < at('The swarm raked the port side.').y, 'one under the other');
+    ok(!at('\u221220 CC') || w.filter(q => q.s === '\u221220 CC').length === 1, 'what a tile says is not said twice');
+  } finally { UIKit.V57.result = false; T.RESULT_COL.on = false; T.eventResult = null; }
+  /* the report */
+  UIKit.V57.report = true; Renderer.REPORT.on = true;
+  try {
+    const tally = { missionLabel: 'Courier Run', sector: 1, banked: 500, wins: 3, kills: 7, wrecked: 2, prisoners: 1, bounty: 0, combos: {}, jobs: [], xp: 140, rescued: 0, crewHome: 3, fallen: [], lostWith: [], score: { total: 1240, grade: 'D', parts: [['contract', 500], ['kills', 140]] } };
+    const w = words(() => Renderer.drawOutcome('victory', 500, tally, 99)), B = Renderer.reportBox();
+    const g = w.find(q => q.s === 'D'), c = w.find(q => q.s === '+500');
+    ok(g && c && g.x - c.x > 200, `the grade stands clear of „contract +500” (${Math.round(g?.x - c?.x)} px)`);
+    ok(B.bar.y - (B.cards.y + B.cards.h) >= 20 && B.cards.x >= 24 && B.foot + 62 <= 720, 'room between the cards and the bar, all on the screen');
+    ok(w.some(q => q.s === '500 CC') && w.some(q => q.s === 'CONTRACT COMPLETE'), 'the money said once, big');
+  } finally { UIKit.V57.report = false; Renderer.REPORT.on = false; }
 })();
 
 section('27. Engine boots and runs a frame');

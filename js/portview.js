@@ -311,7 +311,7 @@ const PortView = (() => {
 
   /* ── WHAT PEOPLE SAY AT THE BAR ─────────────────────────── */
   const RUMOURS = [
-    'Pirates sit on the nebula lane. A raider took a hauler\'s cargo last week.',
+    'The Syndicate sits on the nebula lane. A raider took a hauler\'s cargo last week.',
     'The patrol boss changes course when his shields go down. Hit him early.',
     'A derelict out past the belt still has her hold sealed. Nobody came back.',
     'Somebody is paying in He-3 for bodies. Science post, they say.',

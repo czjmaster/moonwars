@@ -596,7 +596,8 @@ const DockArt = (() => {
   function bridgeArt() {
     if (typeof Assets === 'undefined' || !Assets.has) return null;
     if (!JB_PARTS.every(n => Assets.has('jb_' + n))) return null;
-    return Object.fromEntries(JB_PARTS.map(n => [n, Assets.get('jb_' + n)]));
+    const paint = (im, k) => _bridgeHouse && typeof UIKit !== 'undefined' && UIKit.housePaint ? UIKit.housePaint(im, _bridgeHouse, k) : im;      // the port's own colours (update384)
+    return Object.fromEntries(JB_PARTS.map(n => [n, paint(Assets.get('jb_' + n), 'jb_' + n)]));
   }
   let _bridgeDrawn = null;
   function bridgeDrawn() { return _bridgeDrawn ? { ..._bridgeDrawn } : null; }
@@ -849,7 +850,9 @@ const DockArt = (() => {
      first, then the window of the contract, then the hold if the shelf is short — and LAUNCH lifts
      off in it. The suites written before it skip it (tests/harness.js). */
   const HOME_SEQ = { on: true };
-  return { draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, PAD_FROM_FOOT, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, cuesOf, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
+  let _bridgeHouse = null;
+  const bridgeHouse = (k) => { _bridgeHouse = k ?? null; };
+  return { bridgeHouse, draw, drawOver, bay, moorings, tubeArt, TUBE, padArt, PAD_FROM_FOOT, shiftFor, standFor, drawLegs, drawGear, gearArt, gearDrawn, dropOf, drawPads, drawStrut, floorOf, phase, cuesOf, arrive, depart, departing, departDone, endSequence, SEQ, SEQ_TOTAL, PORT_SEQ, HOME_SEQ, bridgeArt, bridgeDrawn, JB, LEG, hullFrame };
 })();
 
 if (typeof window !== 'undefined') window.DockArt = DockArt;

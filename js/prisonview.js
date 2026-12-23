@@ -418,6 +418,7 @@ const PrisonView = (() => {
       ctx.font = 'bold 12px Share Tech Mono, monospace';
       const tag = r.kind === 'job' ? 'JOB' : r.kind === 'wanted' ? 'WANTED' : 'CAUGHT';
       T(tag, x + 56 + ctx.measureText(r.name).width, ry + 18, r.kind === 'job' ? '#7ad0ff' : '#ff9a4d', 9, 'left', true);
+      if (r.kind === 'wanted' && typeof Commander !== 'undefined') Commander.skull?.(ctx, x + 32, ry + 32, 16);      // update383
       const what = r.kind === 'job' ? (r.ok ? `${r.job?.client ?? 'the court'} — for this prison` : r.why)
                  : r.kind === 'wanted' ? 'WANTED — the full bounty, here and now' : 'a captive — his price, here and now';
       T(what.length > 40 ? what.slice(0, 39) + '…' : what, x + 48, ry + 34, r.ok ? _kit() ? '#9fb2c8' : '#7a90a8' : '#ff7c20', 9);

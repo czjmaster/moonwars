@@ -461,6 +461,11 @@ const StationScene = (() => {
   let _gateDrawn = null;
   const GATE_DY = 6;            // the gate tube a little under the gate room's middle: level with its floor's doorway
 
+  /** One yard, one colour (update384): the port's picture, its rooms and its bridge in the hue of the house that built it. */
+  function _wash(ctx, yard, x, y, w, h, a = 1) {
+    return typeof UIKit !== 'undefined' && !!UIKit.houseWash?.(ctx, yard, x, y, w, h, yard === 'terra' ? a * 0.6 : a);
+  }
+  const _homeYard = () => { try { return (typeof UIKit !== 'undefined' && UIKit.HOUSE_PAINT?.on && typeof Base !== 'undefined' && Base.corp?.()) || 'terra'; } catch (e) { return 'terra'; } };
   function draw(ctx, station, ship, hotStall = null, t = 0, opts = {}) {
     if (typeof Ship === 'undefined' || typeof STRUCTURE_LAYOUTS === 'undefined') return false;
     _win = opts.win ?? WIN;
@@ -475,7 +480,12 @@ const StationScene = (() => {
     const A = _L.art;
     const ph = opts.phase !== undefined ? opts.phase
              : (typeof DockArt !== 'undefined' && DockArt.phase && DockArt.PORT_SEQ?.on !== false ? DockArt.phase() : null);
-    if (A) _backdrop(ctx, A, ph);
+    if (A) {
+      _backdrop(ctx, A, ph);
+      /* …Phoenix's hangar is red as painted, its amber lamps its own: washed, the night behind its windows went red */
+      if (A.yard === 'pegasus' || A.yard === 'aquarius') { _wash(ctx, A.yard, 0, _drawn.hangar.y, _dock.w + 16, wh); _wash(ctx, A.yard, _dock.w + 16, _L.feet - 22, ww, wh); }      // the hangar and the deck; the sky stays the sky
+      if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A.yard);
+    }
     // the sky: stars
     if (!A) for (let i = 0; i < 120; i++) {
       const x = (i * 137 + seed) % ww, y = 2 + (i * 71) % (wh * 0.85);
@@ -516,7 +526,15 @@ const StationScene = (() => {
     for (let y = gTop + 8; y < gBot; y += 18) { ctx.fillStyle = '#1e2636'; ctx.fillRect(gx - 4, y, 16, 3); }
     ctx.fillStyle = Math.sin(t * 2) > -0.5 ? '#1aff8c' : '#0e4a2a'; ctx.fillRect(gx + 1, gTop + 3, 4, 4);
     }
+    if (A && !opts.people && _st._painted !== A.yard && typeof UIKit !== 'undefined' && UIKit.housePaint) {      // her walls in her yard's hue, one copy kept (update384)
+      const y = _st._painted = A.yard;
+      _st.hullArt = function () { const a = Ship.prototype.hullArt.call(this); return a ? { ...a, img: UIKit.housePaint(a.img, y, 'hull_' + this.layoutKey) } : a; };
+    }
     _st.roofAlpha = 0; try { _st.draw(ctx); } catch (e) { /* a picture */ }
+    if (A && !opts.people) {
+      ctx.save(); ctx.beginPath(); _st.rooms.forEach(r => ctx.rect(r.x - 3, r.y - 3, r.w + 6, r.h + 6)); (_st.elevators?.shafts ?? []).forEach(q => ctx.rect(q.x - 17, _st.roomBounds().y, 34, _st.roomBounds().h)); ctx.clip();
+      _wash(ctx, A.yard, 0, 0, ww, wh, 0.8); ctx.restore();
+    }      // her rooms with her walls (update384)
     if (opts.people) { try { opts.people(ctx, _st, t, dt); } catch (e) { /* a picture */ } }   // the prison draws its own (update209)
     else _people(ctx, t, dt, seed);
     // the stall under the pointer lights its room, in its colour
@@ -532,6 +550,7 @@ const StationScene = (() => {
       ctx.fillStyle = '#161c2a'; ctx.fillRect(PB.x - 16, gy, 14, 52); ctx.fillStyle = '#2a3448'; ctx.fillRect(PB.x - 16, gy, 2, 52);
     }
     ctx.restore();
+    if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(null);
     ctx.fillStyle = '#2a2e3a'; ctx.fillRect(0, _win.y + _win.h, W, 6);
     return true;
   }
@@ -540,7 +559,7 @@ const StationScene = (() => {
      spójność z portami"). The picture behind her in a stage `rect`: its deck's surface on the
      stage's floor line (DockArt.floorOf), as tall as the stage over it and as wide, its roof
      airlock over `cx` as far as the picture allows. false = no picture (the painted bay stands). */
-  function drawHangarBack(ctx, rect, cx, p = 0, yard = 'terra') {
+  function drawHangarBack(ctx, rect, cx, p = 0, yard = _homeYard()) {
     const A = portArt(yard);
     if (!A || !rect) return false;
     const H = PORT_ART.HANGAR, floor = rect.y + rect.h - 6;
@@ -550,6 +569,7 @@ const StationScene = (() => {
     ctx.save(); ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
     const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     hangarPic(ctx, A, p, hx, top, hw, H.h * s);
+    if (A.yard === 'pegasus' || A.yard === 'aquarius') _wash(ctx, A.yard, rect.x, rect.y, rect.w, rect.h);
     ctx.imageSmoothingEnabled = was;
     ctx.restore();
     _back = { x: hx, y: top, w: hw, h: H.h * s, s, floor };
@@ -570,7 +590,7 @@ const StationScene = (() => {
     ctx.beginPath(); ctx.rect(win.x, win.y, win.w, win.h); ctx.clip();
     ctx.fillStyle = '#04050a'; ctx.fillRect(win.x, win.y, win.w, win.h);
     if (!ship || typeof ship.roomBounds !== 'function') { ctx.restore(); _home = null; return false; }
-    const A = portArt('terra'), H = PORT_ART.HANGAR;
+    const A = portArt(_homeYard()), H = PORT_ART.HANGAR;
     const orr = ship.roomBounds(), ob = _box(ship) ?? orr;
     const JB = (typeof DockArt !== 'undefined' && DockArt.JB) ? DockArt.JB.CAB + DockArt.JB.FULL + DockArt.JB.WALL + 10 : 200;
     const k = Math.min(MAX_K, win.w / (ob.w + JB + 160), win.h / (ob.h + 300));
@@ -592,6 +612,7 @@ const StationScene = (() => {
       const hx = Math.max(ww - hw, Math.min(0, cx - HT.mid * s));        // the airlock over her, the picture over the hall
       _sky(ctx, 0, 0, ww, head, 3, A, s);
       hd = hangarPic(ctx, A, hatchP(ph), hx, head, hw, H.h * s, t);
+      if (A.yard === 'pegasus' || A.yard === 'aquarius') _wash(ctx, A.yard, 0, head, ww, wh);
       ctx.imageSmoothingEnabled = was;
     }
     const out = ry + keelOff + 70;
@@ -599,6 +620,7 @@ const StationScene = (() => {
     const dockLocal = { x: -ox, y: -oy, w: ww, h: A ? feet + 6 : wh };
     const was = { moored: ship.moored, roof: ship.roofAlpha };
     ship.moored = fp ? !fp.engines : true; ship.roofAlpha = 1;
+    if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A ? A.yard : null);
     _drawBerthed(ctx, ship, fp, dockLocal, A ? { hangar: true, shaft: false } : {}, ox, oy, A && fp?.lift > 0 ? hd : null, ww, wh);
     ship.moored = was.moored; ship.roofAlpha = was.roof;
     ctx.restore();

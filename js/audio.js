@@ -460,6 +460,38 @@ const Audio = (() => {
       _tone({ freq: 220, type: 'sine', duration: 0.4, gain: 0.2, attack: 0.01, release: 0.15 });
     },
 
+    /* A RODENT IN THE DUCT (update383, jj 23.12: „odgłos, jak się pojawia szczur, jest nieadekwatny … powinno być słychać
+       szczura czy gryzonia”; it had the boss's alarm): claws on thin steel, then a run of squeaks — each a quick rise and a
+       longer fall between 2.4 and 5 kHz, uneven, the last one drawn out. `k`: how loud. */
+    squeak(k = 1) {
+      if (!ctx) return;
+      const t0 = ctx.currentTime, R = (a, b) => a + Math.random() * (b - a);
+      for (let i = 0, t = 0; i < 9; i++, t += R(0.035, 0.075)) {
+        _noise({ duration: 0.022, gain: R(0.05, 0.1) * k, filter: 'bandpass', freq: R(3200, 6200), Q: 3, attack: 0.001, release: 0.018, when: t0 + t });
+      }
+      let t = 0.3;
+      for (let i = 0; i < 5; i++) {
+        const last = i === 4, base = R(2500, 3000), top = base * R(1.45, 1.7), up = 0.022, down = last ? 0.17 : R(0.05, 0.085), g = (last ? 0.17 : R(0.11, 0.16)) * k;
+        _tone({ freq: base, freqEnd: top, type: 'triangle', duration: up, gain: g, attack: 0.004, release: 0.006, when: t0 + t });
+        _tone({ freq: top, freqEnd: base * (last ? 0.82 : 0.95), type: 'triangle', duration: down, gain: g, attack: 0.004, release: down * 0.6, when: t0 + t + up - 0.006 });
+        _tone({ freq: top * 1.51, freqEnd: base * 1.45, type: 'sine', duration: down, gain: g * 0.3, attack: 0.004, release: down * 0.6, when: t0 + t + up - 0.006 });
+        t += up + down + (i === 1 ? R(0.13, 0.2) : R(0.03, 0.07));
+      }
+    },
+    /** The ship's cat: `pounce` — a spit and a short yowl as she goes up; else a pleased miaow. */
+    cat(pounce = false) {
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      const say = (f0, f1, f2, a, b, g, at) => [[1, 1], [2, 0.5], [3, 0.28]].forEach(([h, q]) => {
+        _tone({ freq: f0 * h, freqEnd: f1 * h, type: 'triangle', duration: a, gain: g * q, attack: 0.03, release: 0.02, when: t0 + at });
+        _tone({ freq: f1 * h, freqEnd: f2 * h, type: 'triangle', duration: b, gain: g * q, attack: 0.015, release: b * 0.7, when: t0 + at + a - 0.018 });
+      });
+      if (pounce) {
+        _noise({ duration: 0.28, gain: 0.1, filter: 'bandpass', freq: 5200, freqEnd: 3600, Q: 1.2, attack: 0.015, release: 0.16 });
+        say(620, 980, 700, 0.1, 0.2, 0.1, 0.2);
+      } else say(480, 760, 430, 0.14, 0.34, 0.11, 0);
+    },
+
     /* DOCKING BY HAND (update309): a thruster's short hiss; the sleeve running out (a motor's whir, rising); the collar
        biting her plate (a deep clunk and the hiss of the seal). */
     thrusterPuff() {
