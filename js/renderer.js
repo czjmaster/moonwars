@@ -5822,6 +5822,7 @@ const Renderer = (() => {
     const race = rec?.race;
     const key = race ? `corp_${race}` : null;
     if (!key || !STAT_ICONS[key]) return false;
+    if (typeof UIKit !== 'undefined' && UIKit.SKIN?.on && UIKit.logo?.(ctx, race, x + size / 2, y + size / 2, size * 1.35)) { if (_hudIcons.length < 400) _hudIcons.push(key); return true; }      // the logo fills its place, no plate under it (update382)
     ctx.save();
     ctx.fillStyle = 'rgba(6,9,16,0.88)';
     ctx.beginPath(); ctx.roundRect(x, y, size, size, Math.max(1, size / 5)); ctx.fill();

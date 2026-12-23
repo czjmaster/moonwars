@@ -176,7 +176,19 @@ const BaseScreen = (() => {
   /* THE MISSION IS PICKED ON THE MAP (update333, jj 15.12: „tam, gdzie zdobywamy teren, tam jest akt na mapie … trzeba
      zaznaczyć dany akt na mapie, aby zacząć”): on the moon nothing is lit when you fly in — LAUNCH waits for a click on the
      act's ◈ mark (the chapter) or on a contract's card. `MOON_PICK.on` (the old suites, written before it, switch it off). */
-  const MOON_PICK = { on: true };
+  /* …AND THE NEXT CHAPTER IS PICKED FOR YOU (update382, jj 23.12: „ona mi miga, ale dalej nie mogę dać launch … powinno od razu
+     być aktywne”): flying in to the moon takes the act's mission, LAUNCH is lit at once; so does a click on its card. A contract
+     is still a click away. `auto` false: update333. */
+  const MOON_PICK = { on: true, auto: true };
+  function _autoPick() {
+    if (!MOON_PICK.on || !MOON_PICK.auto || _moonFromTown) return false;
+    try {
+      const a = Moon.active(_destMoon), ch = Story.next?.();
+      if (!a || !ch || !a.chapters?.includes(ch.id)) return false;
+      _act('story', ch.id);
+      return _story === ch.id;
+    } catch (e) { return false; }
+  }
   let _moonPicked = false;
   const _moonUnpicked = () => MOON_PICK.on && _screen === 'moon' && !_moonPicked && !_moonFromTown;
   const RACK_VIS   = 3;              // taller rows, so fewer fit
@@ -619,12 +631,13 @@ const BaseScreen = (() => {
       /* every moon can be looked at up close (update331, jj 14.12: „nowe księżyce są zablokowane, tylko można na nie zerknąć”):
          behind the Gate it is a look — no contracts in its panel, no LAUNCH */
       case 'orrZoom':     if (arg === 0) _orrZoomAt(1 / ORRERY_ZOOM.max); else _orrZoomAt(arg > 0 ? ORRERY_ZOOM.step : 1 / ORRERY_ZOOM.step); break;   // update333: − + FIT
-      case 'destZoom':    _moonFromTown = false; _moonPicked = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _destMoon = arg; _screen = 'moon'; MoonView.open(arg); } break;
+      case 'destZoom':    _moonFromTown = false; _moonPicked = false; if (typeof MoonView !== 'undefined' && typeof Moon !== 'undefined' && Moon.get(arg)) { _destMoon = arg; _screen = 'moon'; MoonView.open(arg); _autoPick(); } break;
       case 'moonBack':    _screen = _moonFromTown ? null : 'dest'; _moonFromTown = false; break;
       case 'moonLoadout': _moonFromTown = false; return _act('loadout');
       case 'moonShow': {                                 // update333: the chapter's card turns the globe to its mark — the pick is the map's
         const a = typeof Moon !== 'undefined' ? Moon.active(_destMoon) : null;
         if (a && typeof MoonView !== 'undefined') MoonView.select(a.id);
+        if (_autoPick()) break;
         _say(`${a ? a.name : 'The mission'} — click its ◈ mark on the map to take the chapter.`, true);
         break;
       }
@@ -6943,11 +6956,18 @@ const BaseScreen = (() => {
         ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
         ctx.restore();
       }
+      /* OPEN GREEN, SHUT RED (update382, jj 23.12: „kłódki na czerwono, a gdzie już nie mamy kłódek — na zielono”) */
+      const lit = typeof UIKit !== 'undefined' && !!UIKit.SKIN?.on;
+      if (lit && open) {
+        const pu = 0.5 + 0.5 * Math.sin(_blink * 3);
+        ctx.save(); ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 3, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 0.45 * (1 - pu); ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 5 + pu * 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
       _destPlanet(ctx, m.sx, m.sy, m.size, open ? '#f0f2f6' : '#8a93a6', open ? '#7a8496' : '#2c3344');
       const lx = m.sx + m.size + 5, ly = m.sy + 4;
-      if (open) label(reg.label, lx, ly, '11px Orbitron, monospace', '#e2ecf8', 'left', m.size * 2 + 10);
+      if (open) label(reg.label, lx, ly, lit ? '13px Orbitron, monospace' : '11px Orbitron, monospace', lit ? '#1aff8c' : '#e2ecf8', 'left', m.size * 2 + 10);
       else label(reg.label, lx + 10, ly, '9px Share Tech Mono, monospace', '#a3afc2', 'left', m.size * 2 + 10,
-                 (ix, iy) => _destLock(ctx, ix, iy, '#7a8aa0'));
+                 (ix, iy) => _destLock(ctx, ix, iy, lit ? '#ff5566' : '#7a8aa0'));
       const z = R.moons.find(q => q.key === m.key);
       _zones.push({ ...z, act: 'destMoon', arg: m.key });
     });

@@ -78,6 +78,7 @@ const RichText = (() => {
     corp_pegasus:  { col: '#9fdcff', icon: 'corp_pegasus',  words: ['Pegasus'] },
     corp_terra:    { col: '#ff9a40', icon: 'corp_terra',    words: ['Terra'] },
     corp_phoenix:  { col: '#ff5544', icon: 'corp_phoenix',  words: ['Phoenix'] },
+    corp_crime:    { col: '#ff3b3b', icon: 'corp_crime',    words: ['Syndicate'] },
     medkit:  { col: '#1aff8c', icon: 'medical', words: ['medkit', 'medkits'] },
     robot:   { col: '#9fb4d0', icon: 'robot',   words: ['robot', 'robots'] },
     fighter: { col: '#8fd4ff', icon: 'fighter', words: ['fighter', 'fighters'] },

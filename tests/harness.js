@@ -411,7 +411,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.ModuleTips?.WORDS) sandbox.ModuleTips.WORDS.icons = false;
   if (sandbox.UIKit?.V57) Object.keys(sandbox.UIKit.V57).forEach(k => { sandbox.UIKit.V57[k] = false; });   // the v57 windows (update357+): the old suites read them as they were; their own tests switch each on   // the top plate, the objectives and the log in her frame (update356): its own tests switch it on   // the guns on a plate (update355): the old suites read the loose cards; its own tests switch it on   // the crew list and his card in the console's dress (update354): the old suites read them as they were; its own tests switch it on
   if (sandbox.Renderer?.FOE_CONSOLE) sandbox.Renderer.FOE_CONSOLE.mini = false;   // her minimal console (update333): the old suites read the full block; its own tests switch it on
-  if (sandbox.BaseScreen?.MOON_PICK) sandbox.BaseScreen.MOON_PICK.on = false;
+  if (sandbox.BaseScreen?.MOON_PICK) { sandbox.BaseScreen.MOON_PICK.on = false; sandbox.BaseScreen.MOON_PICK.auto = false; }
   if (sandbox.BaseScreen?.V59) Object.keys(sandbox.BaseScreen.V59).forEach(k => { sandbox.BaseScreen.V59[k] = false; });   // the v59 rooms (update362)
   if (sandbox.Drill?.DRILL) sandbox.Drill.DRILL.on = false;
   if (sandbox.PortView?.KIT) sandbox.PortView.KIT.on = false;   // update368: the port's windows in the kit; its own tests switch it on   // update366: chapter 1's drill on her decks; its own tests switch it on

@@ -57603,6 +57603,38 @@ section('558k. update381: jj\'s list of 23.12 — the wheel, the houses, the dri
     } finally { ModuleTips.active = act; Story.next = nx; Story.isDone = dn; FIRST_RUN.on = false; } }
 })();
 
+section('558l. update382: the company\'s own logos, LAUNCH at once, open green and shut red');
+(function testUpdate382() {
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { UIKit, Save, Base, BaseScreen, Story, CORP_DEFS } = sb, ctx = initRenderer(sb);
+  quiet(() => { Save.reset(); Save.load(); Base.setCorp?.('terra'); BaseScreen.open(); });
+  const box = (k) => { const P = [], keep = {}; ['moveTo', 'lineTo', 'bezierCurveTo'].forEach(f => { keep[f] = ctx[f]; ctx[f] = (...q) => { P.push(q.slice(-2)); }; });
+    let ok1; try { ok1 = UIKit.icon(ctx, 'corp_' + k, 100, 100, 40); } finally { Object.assign(ctx, keep); } return { ok1, n: P.length, bad: P.filter(([x, y]) => !(Math.abs(x) <= 51 && Math.abs(y) <= 51)).length }; };
+  const all = ['aquarius', 'pegasus', 'terra', 'phoenix', 'crime'].map(k => [k, box(k)]);
+  ok(all.every(([, b]) => b.ok1 && b.n >= 20 && b.bad === 0), `five logos, each whole inside its square (${all.map(([k, b]) => `${k} ${b.n}/${b.bad}`).join(', ')})`);
+  ok(UIKit.richPieces('a Syndicate cutter', '#fff').some(p => p.t === 'Syndicate' && p.ic === 'corp_crime'), 'the Syndicate by its name: its skull');
+  /* LAUNCH at once */
+  const P = BaseScreen.MOON_PICK; P.on = true;
+  try {
+    const next = Story.next?.()?.id;
+    P.auto = false; quiet(() => { BaseScreen._set({ screen: 'dest', story: null }); BaseScreen._act('destZoom', 'luna'); });
+    ok(!BaseScreen._state().story, 'before: nothing taken when you fly in');
+    P.auto = true; quiet(() => { BaseScreen._set({ screen: 'dest' }); BaseScreen._act('destZoom', 'luna'); });
+    ok(next && BaseScreen._state().story === next, `now the act's mission is taken (${next})`);
+    quiet(() => BaseScreen._act('mission', 'courier')); ok(!BaseScreen._state().story && BaseScreen._state().mission === 'courier', 'a contract is still a click away');
+    quiet(() => BaseScreen._act('moonShow', next)); ok(BaseScreen._state().story === next, 'and the chapter\'s card takes it back');
+  } finally { P.on = false; P.auto = false; }
+  /* the orrery */
+  UIKit.SKIN.on = true;
+  try {
+    quiet(() => BaseScreen._set({ screen: 'dest' }));
+    const w = [], locks = [], ft = ctx.fillText, fr = ctx.fillRect; ctx.fillText = (s) => w.push([String(s), String(ctx.fillStyle)]); ctx.fillRect = (x, y, a, b) => { if (a === 10 && b === 7) locks.push(String(ctx.fillStyle)); };
+    try { quiet(() => BaseScreen.draw(ctx)); } finally { ctx.fillText = ft; ctx.fillRect = fr; }
+    ok(w.some(([s, c]) => s === 'LUNA' && c === '#1aff8c'), 'Luna open: green');
+    ok(locks.length >= 5 && locks.every(c => c === '#ff5566'), `the shut moons: red locks (${locks.length})`);
+  } finally { UIKit.SKIN.on = false; }
+})();
+
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

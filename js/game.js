@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.381';
+const GAME_VERSION = '0.382';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1025,7 +1025,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       K.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, house: col, glass: 0.95 });
       ctx.fillStyle = `${col}${hot ? '30' : '12'}`; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
       if (hot) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 20; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.restore(); }
-      K.logo(ctx, k, m, r.y + 52, 74);
+      K.logo(ctx, k, m, r.y + 52, 84);
       txt(D.label.toUpperCase(), m, r.y + 112, col, 20, 'center', true);
       ctx.font = '10px Share Tech Mono, monospace';
       _wrapLines(ctx, D.trade ?? '', w).slice(0, 2).forEach((l, j) => txt(l, m, r.y + 129 + j * 12, '#a8b8cc', 10, 'center'));

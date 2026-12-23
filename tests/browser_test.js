@@ -571,8 +571,8 @@ async function session1(browser) {
     // LAUNCH — the orrery's flies in to Luna (update329), the contracts and the real LAUNCH are on the moon
     ok(await clickBaseAct(page, 'destZoom', 'luna'), 'the orrery\'s LAUNCH flies in to Luna');
     await page.waitForTimeout(300);
-    /* THE MISSION PICKED ON THE MAP (update333): nothing is lit on the moon until its mark — or a contract card — is clicked */
-    ok(await page.evaluate(() => !BaseScreen._zonesFor('launch').length), 'on the moon LAUNCH waits for a pick (update333)');
+    /* the act's own mission is taken as you fly in (update382; update333 had it wait for a click) */
+    ok(await page.evaluate(() => !!BaseScreen._zonesFor('launch').length && BaseScreen._state().story === Story.next()?.id), 'on the moon the act\'s mission is taken and LAUNCH lit at once (update382)');
     {
       const act = await page.evaluate(() => (typeof Moon !== 'undefined' && Moon.active('luna')) ? Moon.active('luna').id : null);
       const picked = (act && await clickBaseAct(page, 'moonPick', act)) || await clickBaseAct(page, 'mission');

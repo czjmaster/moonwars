@@ -823,7 +823,7 @@ const MoonView = (() => {
     const h = Moon.houses();
     _text(ctx, 'THE HOUSES', X + 16, y, '#4db8ff', FONT_T(9)); y += 4;
     [['YOURS', h.mine], ['AT WAR', h.enemyA], ['AT WAR', h.enemyB], ['STANDS ASIDE', h.neutral]].forEach(([w, k]) => {
-      if (_kit() && UIKit.SKIN?.on && UIKit.logo) UIKit.logo(ctx, k, X + 23, y + 11, 18);
+      if (_kit() && UIKit.SKIN?.on && UIKit.logo) UIKit.logo(ctx, k, X + 23, y + 11, 20);
       else { ctx.fillStyle = Moon.houseColor(k); ctx.fillRect(X + 18, y + 6, 10, 10); }
       _text(ctx, Moon.houseLabel(k).toUpperCase(), X + 36, y + 15, '#dfe8f4', FONT_T(9));
       _text(ctx, w, X + W - 18, y + 15, w === 'YOURS' ? '#1aff8c' : w === 'AT WAR' ? '#ff6a5a' : '#9fb4d0', FONT_M(9), 'right');
