@@ -57972,6 +57972,76 @@ section('558q. update388 (jj 26.12 02:48): every ending painted its own way — 
 })();
 
 // ============================================================
+section('558r. update389 (jj 26.12 04:58): the boss is a building on the plain — whole walls, its foot in the dust, our ship higher and further off; the captain\'s logo seen; the spare bay has a name');
+// ============================================================
+(function testUpdate389() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const sb = loadEngine();
+  const { Ship, CombatGround, BossManager, CrewMember, Assets } = sb;
+  const rd = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  const { readPng } = require('./pngread');
+  /* with the pictures on disk, as in the game */
+  const drawn = (fn) => { const so = Assets.source, ge = Assets.get; Assets.source = () => 'file'; Assets.get = () => ({ width: 1, height: 1 }); try { return fn(); } finally { Assets.source = so; Assets.get = ge; } };
+
+  /* UP AND DOWN: a ship moved there is the ship built there */
+  const facts = (sh) => JSON.stringify([sh.worldY, sh.rooms.map(r => [r.x, r.y, r.cy, r.floorTop]), sh.doors.map(d => [d.x, d.y]),
+    sh.elevators.shafts.map(e => [e.floorYs, e.doorYs, e._pairs, e.topY, e.bottomY, e._cabinY, e._targetY, e.extentTop, e.extentBottom]),
+    Object.values(sh.systems).map(q => q && [q.roomY, q.cy])]);
+  ['isis', 'frigate', 'scout', 'osiris', 'boss_station'].forEach(k => {
+    ok(facts(new Ship(k, true, 80, 168).shiftY(-48)) === facts(new Ship(k, true, 80, 120)), `${k}: moved up 48 she is what she would be built there — rooms, doors, lifts, modules`);
+  });
+  { const sh = new Ship('isis', true, 80, 168), c = new CrewMember({ name: 'Noor', race: 'pegasus', isPlayer: true }); sh.addCrew(c);
+    const r = sh.rooms[0]; c.x = r.cx; c.y = r.cy; c.targetY = r.cy + 4; c._waypoints = [{ x: 1, y: 300 }]; sh.fires.start(r.id, r.cx, r.cy);
+    const fy = sh.fires.fires[0].y, cy = c.y; sh.shiftY(-48);
+    ok(c.y === cy - 48 && c.targetY === cy - 44 && c._waypoints[0].y === 252 && sh.fires.fires[0].y === fy - 48, 'her people, where they walk to, and her fires go with her'); }
+
+  /* HIGHER over a target on the ground, once; back for a hull that flies */
+  { const sh = new Ship('isis', true, 80, 120), y = sh.worldY, tower = new Ship('boss_station', false, 850, 120), foe = new Ship('enemy_gunship', false, 780, 120);
+    sh.seatAgainst(tower); sh.seatAgainst(tower);
+    ok(sh.worldY === y - Ship.GROUND_LIFT && Ship.GROUND_LIFT >= 40, `over the tower ${Ship.GROUND_LIFT} px higher — once, however often it is asked`);
+    sh.seatAgainst(foe); ok(sh.worldY === y, 'against a hull that flies: her own height');
+    sh.seatAgainst(tower); sh.seatAgainst(null); ok(sh.worldY === y, 'and back when the fight is over'); }
+  const g = rd('game.js');
+  ok((g.match(/seatAgainst\?\.\(_enemyShip\);[^\n]*\n\s*CombatManager\.begin\(_playerShip, _enemyShip/g) ?? []).length === 4 && /function _updateMap\(dt\) \{\n\s*_playerShip\?\.seatAgainst\?\.\(null\)/.test(g), 'every fight seats her, the map puts her back');
+
+  /* THE BOSS'S PLACE */
+  ok(!/BossManager\.(start|nextPhase)\([^)]*850, 120\)/.test(g) && (g.match(/Ship\.bossStation\(BossManager\.variantDef\.layout\)/g) ?? []).length === 3, 'every phase of the boss asks for its place');
+  { const a = Ship.bossStation('boss_station'); ok(a.x === 850 && a.y === 120, 'no picture: the old place'); }
+  drawn(() => {
+    const a = Ship.bossStation('boss_station'), sh = new Ship('boss_station', false, a.x, a.y), b = sh.roomBounds(), F = CombatGround.footOf(sh);
+    ok(F.drawn && Math.abs(F.y - Ship.TOWER_STATION.foot) <= 1 && F.y > b.y + b.h + 30, `its foot — the picture's, ${Math.round(F.y - b.y - b.h)} px under the lowest floor — is on the plain (${Math.round(F.y)})`);
+    ok(b.x + b.w <= 1230 && b.x >= 870 && b.y + b.h < 580, `every room on the screen and clear of the weapons panel (${b.x}…${b.x + b.w}, down to ${b.y + b.h})`);
+    ok(b.y - 45 >= 170, `the guns on its roof under their status panel, not behind it (${b.y - 45})`);
+    const st = Ship.stationFor('isis', true), us = new Ship('isis', true, st.x, st.y); us.seatAgainst(sh);
+    const ub = us.hullArtGeometry().box, tb = sh.hullArtGeometry().box, ur = us.roomBounds();
+    ok(ur.y + ur.h < b.y + b.h - 100 && b.x - (ub.x + ub.w) > 200, `our ship above it and ${Math.round(b.x - ub.x - ub.w)} px off its rooms`);
+    ok(tb.x > ub.x + ub.w + 60, `the rubble of its foot does not reach her (${Math.round(tb.x - ub.x - ub.w)} px)`);
+    const c = Ship.bossStation('enemy_geb'), s2 = Ship.stationFor('enemy_geb', false); ok(c.x === s2.x && c.y === s2.y, 'a boss that flies stands where such a hull stands');
+    /* the ground along ITS foot: nothing of it across the walls */
+    const ctx = initRenderer(sb), ys = []; const keep = {};
+    ['moveTo', 'lineTo', 'fillRect'].forEach(k => { keep[k] = ctx[k]; ctx[k] = function (x, y) { ys.push(y); return keep[k]?.apply(this, arguments); }; });
+    try { CombatGround.over(ctx, sh); } finally { Object.assign(ctx, keep); }
+    ok(ys.length > 40 && Math.min(...ys) > F.y - 20, `the dust lies along the foot (from ${Math.round(Math.min(...ys))}), no band across the building`);
+  });
+
+  /* THE PICTURES: no Moon through the walls */
+  ['boss_station', 'bunker_small'].forEach(k => ['', '_enemy'].forEach(side => {
+    const im = readPng(path.join(ROOT, 'art', `hull_${k}${side}_roof.png`)), W = im.w, H = im.h, out = new Uint8Array(W * H), st = [];
+    const clear = (i) => im.px[i * 4 + 3] < 60;
+    for (let x = 0; x < W; x++) [x, (H - 1) * W + x].forEach(i => { if (clear(i) && !out[i]) { out[i] = 1; st.push(i); } });
+    for (let y = 0; y < H; y++) [y * W, y * W + W - 1].forEach(i => { if (clear(i) && !out[i]) { out[i] = 1; st.push(i); } });
+    while (st.length) { const i = st.pop(), x = i % W; [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W].forEach(j => { if (j >= 0 && j < W * H && !out[j] && clear(j)) { out[j] = 1; st.push(j); } }); }
+    let holes = 0; for (let i = 0; i < W * H; i++) if (clear(i) && !out[i]) holes++;
+    let foot = 0; const y0 = Math.round(H * 0.965); for (let x = Math.round(W * 0.12); x < W * 0.88; x++) if (clear(y0 * W + x)) foot++;
+    ok(holes < 60 && foot < W * 0.06, `hull_${k}${side}: whole — ${holes} px of holes in the walls, ${foot} open along the foot`);
+  }));
+
+  /* the captain's house on a dark plate, not a square of its own colour */
+  ok(/UIKit\.SKIN\?\.on\) \{ ctx\.fillStyle = '#0b1120'; ctx\.fillRect\(x2 \+ 3, y2 \+ 3, 14, 14\); \}\s*\n\s*drawCorpGlyph\(ctx, foe, x2 \+ 3, y2 \+ 3, 14\)/.test(rd('renderer.js')), 'their captain\'s logo stands on a dark plate');
+  ok(/room\?\.type === 'empty' && !room\.system \? 'the spare bay'/.test(rd('crewtalk.js')) && /toUpperCase\(\) \+ a\.sys\.slice\(1\)\} is burning/.test(rd('crewtalk.js')), '"Fire in the spare bay!", not "Fire in Empty!"');
+})();
+
+// ============================================================
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

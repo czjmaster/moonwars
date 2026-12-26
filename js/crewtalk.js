@@ -140,7 +140,7 @@ const CrewTalk = (() => {
     boarders:     { pri: 90, sev: 'alert', say: a => a.deck ? [`Boarders on deck ${a.deck}!`, `Intruders — deck ${a.deck}!`] : ['Boarders incoming!', 'They are coming across!'] },
     hullLow:      { pri: 85, sev: 'alert', say: () => ["Hull critical — we can't take much more!", 'Hull is failing!'] },
     breach:       { pri: 75, sev: 'alert', say: a => [`Breach in ${a.sys} — O₂ falling!`, `Hull breach, ${a.sys}!`] },
-    fire:         { pri: 70, sev: 'alert', say: a => [`Fire in ${a.sys}!`, `${a.sys} is burning!`] },
+    fire:         { pri: 70, sev: 'alert', say: a => [`Fire in ${a.sys}!`, `${a.sys[0].toUpperCase() + a.sys.slice(1)} is burning!`] },
     medic:        { pri: 65, sev: 'warn',  say: () => ['I need a medic!', "I'm hit — medbay!"] },
     shieldsDown:  { pri: 60, sev: 'warn',  say: () => ['Shields down!', "We're open — shields are gone!"] },
     wrecked:      { pri: 55, sev: 'warn',  say: a => [`${a.sys} wrecked — on it.`, `Lost ${a.sys}!`] },
@@ -231,7 +231,7 @@ const CrewTalk = (() => {
   const _alive = (ship) => (ship?.crew ?? []).filter(c => c && c.alive !== false && !c.dead);
   const _ours  = (ship) => _alive(ship).filter(c => c.isPlayer && !c.isPet);
   const _roomOf = (ship, x, y) => (ship?.rooms ?? []).find(r => r.contains?.(x, y)) ?? null;
-  const _sysName = (room) => room?.system?.label ?? (room?.type ? room.type[0].toUpperCase() + room.type.slice(1) : 'the hold');
+  const _sysName = (room) => room?.type === 'empty' && !room.system ? 'the spare bay' : room?.system?.label ?? (room?.type ? room.type[0].toUpperCase() + room.type.slice(1) : 'the hold');
 
   /** The man of ours nearest a room on our ship — the one who sees it. */
   function _nearest(ship, room) {

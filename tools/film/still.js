@@ -1,0 +1,6 @@
+// node still.js scene out js [dsf] [x y w h]
+const fs=require('fs');let src=fs.readFileSync('/tmp/film/film.js','utf8');
+const [,,scene,out,code,dsf='3',crop='0 0 1280 720']=process.argv;
+src=src.replace("deviceScaleFactor:seg?(seg.dsf??2):mode==='film'?1.5:1","deviceScaleFactor:"+dsf).replace("let [,,mode,name,A,B]=process.argv;","let mode='x',name="+JSON.stringify(scene)+",A='0',B='1';");
+src=src.replace("const grab=","{await p.waitForTimeout(800);await p.evaluate(c=>{try{return new Function(c)()}catch(e){return e.message}},"+JSON.stringify(code)+");await p.waitForTimeout(2500);const r=await p.evaluate(async([code,crop])=>{const AF=Object.getPrototypeOf(async function(){}).constructor;const v=await new AF(code)();const c=document.getElementById('game-canvas');const [x,y,w,h]=crop.split(' ').map(Number),R=c.width/1280;const d=document.createElement('canvas');d.width=w*R;d.height=h*R;d.getContext('2d').drawImage(c,x*R,y*R,w*R,h*R,0,0,d.width,d.height);return [d.toDataURL('image/jpeg',.93),v]},["+JSON.stringify(code)+","+JSON.stringify(crop)+"]);fs.writeFileSync("+JSON.stringify(out)+",Buffer.from(r[0].split(',')[1],'base64'));console.log(JSON.stringify(r[1]));process.exit()}\nconst grab=");
+fs.writeFileSync('/tmp/film/_still.js',src);require('/tmp/film/_still.js');

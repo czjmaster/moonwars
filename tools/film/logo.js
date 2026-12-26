@@ -1,0 +1,5 @@
+// the tag under jj's logo, as a transparent picture
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch().catch(()=>chromium.launch({executablePath:'/opt/pw-browsers/chromium'}));const p=await b.newPage({viewport:{width:1920,height:1080}});
+const f=n=>'data:font/woff2;base64,'+fs.readFileSync('/home/claude/czjmaster/moonwars/css/fonts/'+n).toString('base64');
+const V=fs.readFileSync('/home/claude/czjmaster/moonwars/js/game.js','utf8').match(/GAME_VERSION = '([^']+)'/)[1];
+await p.setContent(`<style>@font-face{font-family:R;src:url(${f('rajdhani-latin-600-normal.woff2')})}body{margin:0;background:transparent;font-family:R;color:#e9e4f6;text-align:center;width:1920px}div{position:absolute;left:0;width:1920px}</style><div style="top:838px;font-size:44px;letter-spacing:9px">DEMO PHASE 3 &nbsp;·&nbsp; V${V}</div><div style="top:898px;font-size:32px;letter-spacing:7px;color:#a98ae0">WORK IN PROGRESS</div>`);await p.waitForTimeout(500);await p.screenshot({path:'tag.png',omitBackground:true});await b.close()})()

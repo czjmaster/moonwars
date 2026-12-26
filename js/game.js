@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.388';
+const GAME_VERSION = '0.389';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -1652,6 +1652,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _updateMap(dt) {
+    _playerShip?.seatAgainst?.(null);                      // the fight over: back at her own height (update389)
     /* the crew's firsts off a fight (update313): a click on the card puts it away and is not a click on the map */
     if (typeof ModuleTips !== 'undefined' && ModuleTips.tick) {
       const m = Input.mouse;
@@ -5623,7 +5624,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     } else if (t === 'boss') {
       // Resume at the phase already reached — fleeing and coming back
       // does NOT reset Apophis to phase I.
-      _enemyShip = BossManager.start(BossManager.phase, 850, 120);
+      const at = Ship.bossStation(BossManager.variantDef.layout);      // on the plain, or in the air (update389)
+      _enemyShip = BossManager.start(BossManager.phase, at.x, at.y);
       /* THE WARLORD IN THE CHAIR (update316, Act IV): a boss off the board sits in this one's — the boss has nobody else */
       const lord = _seatWarlord(null, Save.getRun()?.sector ?? 1);
       if (lord && typeof Commander !== 'undefined') {
@@ -5639,7 +5641,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       STATE = 'combat'; _beginFade();
       _combatTimer = 0;
       _combatFired = false;
-      CombatManager.begin(_playerShip, _enemyShip, 'boss');
+      _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
+        CombatManager.begin(_playerShip, _enemyShip, 'boss');
       if (typeof JumpScene !== 'undefined') JumpScene.arrive(_playerShip, _enemyShip);   // update118
       Audio.resume(); Audio.playMusic('boss');
       UI.notify(`WARNING: ${String(BossManager.currentPhaseDef?.label ?? 'Apophis').toUpperCase()}`, 'alert');   // update258
@@ -5680,8 +5683,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const bres = BossManager.update(dt);
       if (bres === 'next_phase') {
         CombatManager.end();
-        _enemyShip = BossManager.nextPhase(850, 120);
+        { const at = Ship.bossStation(BossManager.variantDef.layout); _enemyShip = BossManager.nextPhase(at.x, at.y); }
         _combatTimer = 0; _combatFired = false;
+        _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
         CombatManager.begin(_playerShip, _enemyShip, 'boss');
         UI.notify(`MOTHERSHIP — PHASE ${BossManager.phase + 1}/${BossManager.totalPhases}: "${BossManager.currentPhaseDef.taunt}"`, 'alert');
         Audio.sfx.bossWarning();
@@ -6127,8 +6131,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (bres === 'next_phase') {
         CombatManager.end();
         UI.notify(`MOTHERSHIP — PHASE ${BossManager.phase + 2}`, 'alert');
-        _enemyShip = BossManager.nextPhase(850, 120);
+        { const at = Ship.bossStation(BossManager.variantDef.layout); _enemyShip = BossManager.nextPhase(at.x, at.y); }
         _combatTimer = 0; _combatFired = false;
+        _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
         CombatManager.begin(_playerShip, _enemyShip, 'boss');
         Audio.sfx.bossWarning();
         return;
@@ -11271,6 +11276,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
 
     STATE = 'combat'; _beginFade(); _combatTimer = 0; _combatFired = false;
+    _playerShip.seatAgainst?.(_enemyShip);                 // update389
     CombatManager.begin(_playerShip, _enemyShip, difficulty === 'hard' ? 'hard' : _difficulty());
     /* SHE TALKS FIRST (update231): js/patrol.js runs the calls. */
     if (opts.patrol && typeof Patrol !== 'undefined') {

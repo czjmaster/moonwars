@@ -3053,7 +3053,12 @@ const Renderer = (() => {
       ctx.fillRect(x2 + 3, y2 + 3, 14, 14);
       const crime = Commander.isSyndicate?.(foe) || Commander.isSyndicate?.(foeShip);      // the skull instead of a house (update383)
       if (crime) { ctx.fillStyle = '#12080a'; ctx.fillRect(x2 + 3, y2 + 3, 14, 14); Commander.skull(ctx, x2 + 10, y2 + 10, 17); }
-      else drawCorpGlyph(ctx, foe, x2 + 3, y2 + 3, 14);      // his house's sign (update133)
+      else {
+        /* ON A DARK PLATE (update389): the drawn logo is in the house's own colour, and so was the square under it —
+           one plain blue square where his house should be */
+        if (typeof UIKit !== 'undefined' && UIKit.SKIN?.on) { ctx.fillStyle = '#0b1120'; ctx.fillRect(x2 + 3, y2 + 3, 14, 14); }
+        drawCorpGlyph(ctx, foe, x2 + 3, y2 + 3, 14);      // his house's sign (update133)
+      }
       ctx.fillStyle = '#ff8a95';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'left';

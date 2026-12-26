@@ -516,7 +516,15 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update388 (26.12) — KAŻDE ZAKOŃCZENIE WALKI PO SWOJEMU, BEZ CZARNEJ TARCZY
+## 5-0. update389 (26.12) — BOSS JEST BUDYNKIEM NA KSIĘŻYCU, NASZ STATEK WYŻEJ I DALEJ
+- Obrazki wieży i bunkra (`hull_boss_station*`, `hull_bunker_small*`) naprawione: wycięcie tła zjadło ciemne części ścian. `tools/v389/mend_tower.py` (drugi raz nic nie zmienia). Po ponownym wycinaniu puścić jeszcze raz.
+- `CombatGround.footOf(ship)`: ziemia leży wzdłuż PODSTAWY OBRAZKA, nie wzdłuż najniższej podłogi (`bankBehind`, `dustInFront`). Bez obrazka po staremu.
+- `Ship.bossStation(układ)` / `TOWER_STATION`: miejsce bossa (start i każda faza). Boss latający stoi jak zwykły kadłub.
+- `Ship.shiftY`, `Ship.seatAgainst(wróg)`: nad celem na ziemi nasz statek leci o `GROUND_LIFT` (48) wyżej; mapa przywraca wysokość.
+- Kapitan wroga: logo korporacji na ciemnym tle (było kwadratem w kolorze korporacji). Załoga mówi „Fire in the spare bay!” zamiast „Fire in Empty!”.
+- Film i logo: `tools/film/` — animacja logo jj (`logo_mmhe3.mp4`), sceny, lista ujęć, muzyka. Gra tego nie ładuje. Uruchamianie: `tools/film/README.md`.
+
+## 5-0a0000000. update388 (26.12) — KAŻDE ZAKOŃCZENIE WALKI PO SWOJEMU, BEZ CZARNEJ TARCZY
 - Nazwy: strona zła — słowo ECLIPSE na ekranie (w kodzie `fatality`, przedmiot PAPYRUS); dobra — QUARTER (`mercy`, SEAL); wołanie „CHOOSE HER FATE!”.
 - `js/finishfx.js` (`FinishFX`): `HULL[klucz]` maluje kadłub zamiast zwykłego rysunku (ze zdjęcia kadłuba z tej klatki), `OVER` to, co na wierzchu, `after` po zniknięciu, `screen` na cały ekran, `blast` wybuch, `CUES` dźwięki (`Audio.sfx.fin*`). Reguły, zegar i napis zostają w `finish.js`. Bez płótna (testy, brak document) zwraca false i kadłub rysuje się zwyczajnie.
 - MELTDOWN pęka na pół (`BREAK`, `halves`), VAPORIZED (nowy, 5. papirus: wiązka + inne działo w ten sam moduł w 0,6 s) wyparowuje do bieli i zostaje obłok, CLIPPED WINGS spada (`wings`, `HIT`, `GROUND`) i zostaje wrak, HINDENBURG od REAKTORA moduł po module (`Finish.fireOrder`, `catches`), ASHES rozsypuje się w popiół. VAPORIZED i ASHES bez wybuchu (`Finish.goesUp`).

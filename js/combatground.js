@@ -209,6 +209,54 @@ const CombatGround = (() => {
     ctx.fillStyle = 'rgba(8,12,22,0.35)'; ctx.fillRect(0, HORIZON, W, H - HORIZON);
   }
 
+  /** Where a grounded hull MEETS the plain, and how wide it stands (update389). A drawn bunker has its own foot — walls,
+   *  doors and rubble 40–50 px under its lowest floor — so the ground is laid along the PICTURE's bottom; laid along the
+   *  floor, as before, it was a grey band across the building and the building hung over the plain. No picture: the rooms. */
+  function footOf(ship) {
+    const b = ship.roomBounds(), g = ship.layout?.tracks ? null : ship.hullArtGeometry?.();
+    return g?.shaped ? { x: g.box.x, w: g.box.w, y: g.box.y + g.box.h, drawn: true } : { x: b.x, w: b.w, y: b.y + b.h, drawn: false };
+  }
+  /** The plain round a DRAWN bunker (update389): behind it the bank it is dug into, in front the dust its foot lies in. */
+  function bankBehind(ctx, F, now) {
+    const r = rnd(389), x0 = F.x - 70, x1 = F.x + F.w + 70, y = F.y;
+    ctx.save();
+    let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);                       // its shadow, long to the right
+    g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(0.7, 'rgba(0,0,0,0.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.translate(F.x + F.w * 0.56, y - 4); ctx.scale(F.w * 0.72, 34); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    for (let k = 0; k < 9; k++) {                                             // the ground has been fought over
+      const x = x0 - 40 + r() * (x1 - x0 + 80), cy = y + 14 + r() * 40, rad = 12 + r() * 24;
+      ctx.fillStyle = 'rgba(8,8,12,0.42)'; ctx.beginPath(); ctx.ellipse(x, cy, rad, rad * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(200,200,210,0.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, cy, rad, rad * 0.3, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+    }
+    g = ctx.createLinearGradient(0, y - 34, 0, y + 14);                       // the bank it was dug into
+    g.addColorStop(0, '#4a4a4c'); g.addColorStop(1, 'rgba(48,48,50,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 - 50, y + 14);
+    for (let x = x0 - 50; x <= x1 + 50; x += 10) { const u = (x - (x0 - 50)) / (x1 - x0 + 100); ctx.lineTo(x, y + 12 - 34 * Math.pow(Math.sin(Math.PI * u), 0.55) - r() * 4); }
+    ctx.lineTo(x1 + 50, y + 14); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7c8089'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(F.x - 22, y + 2); ctx.lineTo(F.x - 22, y - 58); ctx.stroke();      // the sensor mast, its lamp blinking
+    ctx.fillStyle = ((now / 500) | 0) % 2 ? '#ff4030' : '#601810'; ctx.fillRect(F.x - 24, y - 62, 4, 4);
+    ctx.restore();
+  }
+  function dustInFront(ctx, F) {
+    const r = rnd(391), y = F.y;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, y - 12, 0, y + 20);
+    g.addColorStop(0, 'rgba(66,65,66,0.96)'); g.addColorStop(0.45, 'rgba(58,57,59,0.9)'); g.addColorStop(1, 'rgba(48,47,50,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(F.x - 60, y + 20);
+    for (let x = F.x - 60, i = 0; x <= F.x + F.w + 60; x += 9, i++) {
+      const out = x < F.x ? (F.x - x) / 60 : x > F.x + F.w ? (x - F.x - F.w) / 60 : 0;
+      ctx.lineTo(x, y - 8 + 20 * out + 3 * Math.sin(i * 0.53) + 2.5 * Math.sin(i * 1.31) + r() * 2);
+    }
+    ctx.lineTo(F.x + F.w + 60, y + 20); ctx.closePath(); ctx.fill();
+    for (let k = 0; k < 46; k++) {                                            // stones, lit from the upper left
+      const x = F.x - 40 + r() * (F.w + 80), sy = y - 5 + r() * 16, w = 2 + Math.floor(r() * 7), h = Math.max(1, Math.round(w * 0.5));
+      ctx.fillStyle = '#2a2a2d'; ctx.fillRect(x + 1, sy + 1, w, h);
+      ctx.fillStyle = r() < 0.5 ? '#6b6a6a' : '#57565a'; ctx.fillRect(x, sy, w, h);
+      if (w > 4) { ctx.fillStyle = '#8f8d8a'; ctx.fillRect(x, sy, w - 2, 1); }
+    }
+    ctx.restore();
+  }
+
   /** Before a hull is drawn: its shadow, and the ground round a grounded one.
    *  Everything of the ground goes BEHIND the hull (jj, 25.10: "regolit
    *  nie powinien zasłaniać modułów, bo to wygląda, jakby w środku był
@@ -224,6 +272,8 @@ const CombatGround = (() => {
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx + 30, sy, b.w * 0.55, 18, 0, 0, Math.PI * 2); ctx.fill();
       return;
     }
+    const F = footOf(ship);
+    if (F.drawn) { bankBehind(ctx, F, now); return; }
     const r = rnd(91);
     // shell craters round it: the ground has been fought over
     for (let k = 0; k < 7; k++) {
@@ -268,6 +318,8 @@ const CombatGround = (() => {
   function over(ctx, ship) {
     if (!ctx || !ship || ship.destroyed || !ship.layout?.grounded || typeof ship.roomBounds !== 'function') return;
     if (ship.layout.tracks) return;          // a mech's treads are under its foot: no rubble on them
+    const F = footOf(ship);
+    if (F.drawn) { dustInFront(ctx, F); return; }
     const b = ship.roomBounds(), fy = b.y + b.h, r = rnd(5), top = fy + LIP_GAP;
     ctx.fillStyle = '#26282d'; ctx.beginPath(); ctx.moveTo(b.x - 20, top + 16);
     for (let x = b.x - 20; x <= b.x + b.w + 20; x += 10) ctx.lineTo(x, top + 2 + Math.sin(x * 0.27) * 2 + r() * 3);
@@ -278,7 +330,7 @@ const CombatGround = (() => {
     }
   }
 
-  return { SKY, skyStrip, HORIZON, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, moving, drawnPace: () => _drawnPace, _key: () => _key };
+  return { SKY, skyStrip, HORIZON, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, footOf, moving, drawnPace: () => _drawnPace, _key: () => _key };
 })();
 
 if (typeof window !== 'undefined') window.CombatGround = CombatGround;

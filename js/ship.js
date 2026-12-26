@@ -7156,6 +7156,20 @@ class Ship {
   /** Where a hull of this layout is put, flown by you or at you: the
    *  station, or for a SHAPED hull with her picture on disk, her picture
    *  against the edge of the screen. */
+  /** THE BOSS'S PLACE (update389, jj 26.12: „boss leży w złym miejscu, wygląda jakby był statkiem, a nie budynkiem"): the
+   *  tower stands ON the plain — its foot at `foot`, so low that its guns clear their status panel — and as far to the right
+   *  as its rooms allow; the rubble of its foot runs off the screen. A boss that flies is placed as any shaped hull is.
+   *  No picture: the old place. */
+  static get TOWER_STATION() { return { roomRight: 1226, foot: 622 }; }
+  static bossStation(layoutKey) {
+    const old = { x: 850, y: 120 }, fr = hullFacesRight(layoutKey, false), L = layoutFor(layoutKey, fr);
+    if (!L || !HULL_SHAPED[layoutKey]) return old;
+    if (!L.grounded) return Ship.stationFor(layoutKey, false);
+    const g = HULL_ART.withPicture(hullArtGeometry(L.rooms, (L.elevators ?? []).map(e => e.x), fr, !!L.isStation), layoutKey, fr);
+    if (!g?.shaped) return old;
+    const S = Ship.TOWER_STATION;
+    return { x: Math.round(S.roomRight - Math.max(...L.rooms.map(r => r.x + r.w))), y: Math.round(S.foot - (g.box.y + g.box.h)) };
+  }
   static stationFor(layoutKey, isPlayer = true) {
     const base = isPlayer ? Ship.PLAYER_STATION : Ship.ENEMY_STATION;
     const fr = hullFacesRight(layoutKey, isPlayer);                       // a fleeing enemy (update215)
@@ -8246,6 +8260,47 @@ class Ship {
       if (typeof sys.roomX === 'number') sys.roomX += dx;
       if (typeof sys.cx === 'number') sys.cx += dx;
     });
+    return this;
+  }
+
+  /**
+   * …AND UP OR DOWN (update389): over a target on the ground she flies higher than she fights another hull (jj 26.12: „walka
+   * z bossem — statek nasz wyżej i dalej trochę od bossa"). Everything `shiftX` moves, by its height; the lifts have the most
+   * of it — their stops, their landing plates, the trunk's two ends and the cabin on its way.
+   */
+  shiftY(dy) {
+    if (!dy) return this;
+    this.worldY += dy;
+    this.rooms.forEach(r => { r.y += dy; r.cy += dy; });
+    (this.doors ?? []).forEach(d => { d.y += dy; });
+    (this.elevators?.shafts ?? []).forEach(s => {
+      s.floorYs = s.floorYs.map(y => y + dy);
+      if (s.doorYs) s.setDoorYs(s.doorYs.map(y => y + dy));
+      s.topY += dy; s.bottomY += dy; s._cabinY += dy; s._targetY += dy;
+      if (s.extentTop != null) s.extentTop += dy;
+      if (s.extentBottom != null) s.extentBottom += dy;
+    });
+    (this.crew ?? []).forEach(c => {
+      c.y += dy; if (typeof c.targetY === 'number') c.targetY += dy;
+      (c._waypoints ?? []).forEach(w => { w.y += dy; });
+    });
+    (this.fires?.fires ?? []).forEach(f => { f.y += dy; });
+    (this.breaches?.breaches ?? []).forEach(b => { b.y += dy; });
+    (this.pests ?? []).forEach(p => { if (typeof p.y === 'number') p.y += dy; });
+    (this.systems ? Object.values(this.systems) : []).forEach(sys => {
+      if (!sys) return;
+      if (typeof sys.roomY === 'number') sys.roomY += dy;
+      if (typeof sys.cy === 'number') sys.cy += dy;
+    });
+    return this;
+  }
+
+  /** How much higher our hull flies over a target on the ground (update389). */
+  static get GROUND_LIFT() { return 48; }
+  /** Fly at the height this fight wants: higher over a bunker or the boss's tower, her own place against a hull that flies. */
+  seatAgainst(foe) {
+    const want = foe?.layout?.grounded ? Ship.GROUND_LIFT : 0, have = this._groundLift ?? 0;
+    if (want !== have) { this.shiftY(have - want); this._groundLift = want; }
     return this;
   }
 
