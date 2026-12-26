@@ -7167,11 +7167,14 @@ class Ship {
     if (!L.grounded) return Ship.stationFor(layoutKey, false);
     const g = HULL_ART.withPicture(hullArtGeometry(L.rooms, (L.elevators ?? []).map(e => e.x), fr, !!L.isStation), layoutKey, fr);
     if (!g?.shaped) return old;
-    const S = Ship.TOWER_STATION;
-    return { x: Math.round(S.roomRight - Math.max(...L.rooms.map(r => r.x + r.w))), y: Math.round(S.foot - (g.box.y + g.box.h)) };
+    const S = Ship.TOWER_STATION, V = typeof Lens !== 'undefined' && Lens.VIEW.on ? Lens.at(Lens.VIEW.towerRight, Lens.VIEW.foot) : { x: S.roomRight, y: S.foot };      // the same place on the screen, seen through the fight's lens (update391)
+    return { x: Math.round(V.x - Math.max(...L.rooms.map(r => r.x + r.w))), y: Math.round(V.y - (g.box.y + g.box.h)) };
   }
   static stationFor(layoutKey, isPlayer = true) {
-    const base = isPlayer ? Ship.PLAYER_STATION : Ship.ENEMY_STATION;
+    /* THEIRS FURTHER RIGHT (update391, js/lens.js): the fight is drawn smaller, and the room that makes goes between the two —
+       the edge of their picture stands where the screen's edge is, not where the world's 1276 is */
+    const lens = !isPlayer && typeof Lens !== 'undefined' && Lens.VIEW.on, right = lens ? Lens.at(Lens.VIEW.foeRight).x : Ship.SHAPED_STATION.enemyRight;
+    const old = isPlayer ? Ship.PLAYER_STATION : Ship.ENEMY_STATION, base = lens ? { x: Math.round(old.x + right - Ship.SHAPED_STATION.enemyRight), y: old.y } : old;
     const fr = hullFacesRight(layoutKey, isPlayer);                       // a fleeing enemy (update215)
     const L = layoutFor(layoutKey, fr);
     if (!L || !HULL_SHAPED[layoutKey]) return base;
@@ -7181,7 +7184,7 @@ class Ship {
     const S = Ship.SHAPED_STATION;
     return isPlayer
       ? { x: Math.round(S.playerLeft - g.box.x), y: Math.round(S.playerTop - g.box.y) }
-      : { x: Math.round(S.enemyRight - (g.box.x + g.box.w)), y: Math.round(S.enemyBottom - (g.box.y + g.box.h)) };
+      : { x: Math.round(right - (g.box.x + g.box.w)), y: Math.round(S.enemyBottom - (g.box.y + g.box.h)) };
   }
   /* Out the airlock is free in CC and costs you your name. The other
      half of this pair is the burial at the dock — see base.js.

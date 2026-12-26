@@ -157,7 +157,10 @@ const LightFX = (() => {
   /* ONE LIGHT MAP A PASS, a quarter of the screen's size: every light is put into it (screened, so two never blow out), and
      the picture is dodged ONCE by the part of it that is lit. Fourteen full-size blends a frame were too dear for a
      machine without a good card; one is a constant. */
-  const MAP = { k: 0.25, w: 1280, h: 720 };
+  /* 1520 × 880 since update391: through the fight's lens a wider piece of the world is on the screen, and its corner is up and
+     to the left of 0, 0 (`wide`) — a map of the screen's own size cut a blast's light off along a straight line. */
+  const MAP = { k: 0.25, w: 1520, h: 880 }, SCREEN_H = 720;
+  const wide = (top = -80) => (typeof Lens !== 'undefined' && Lens.live() ? { x: -16, y: -80, top: Math.max(0, top + 80) } : null);
   let _map = null, _mg = null;
   function _lightMap() {
     if (_map || typeof document === 'undefined' || !document.createElement) return _mg;
@@ -170,7 +173,7 @@ const LightFX = (() => {
     const g = _lightMap();
     if (!g?.drawImage || !spots.length) return null;
     /* `at`: a scene of its own scale and place (a dock, update375) — the map's corner stands there */
-    if (at) { spots = spots.map(s => ({ ...s, x: s.x - at.x, y: s.y - at.y })); top = 0; }
+    if (at) { spots = spots.map(s => ({ ...s, x: s.x - at.x, y: s.y - at.y })); top = at.top ?? 0; }
     let x0 = MAP.w, y0 = MAP.h, x1 = 0, y1 = top;
     spots.forEach(s => { x0 = Math.min(x0, s.x - s.rx); x1 = Math.max(x1, s.x + s.rx); y0 = Math.min(y0, s.y - s.ry); y1 = Math.max(y1, s.y + s.ry); });
     const q = 1 / MAP.k, dn = (v) => Math.floor(v / q) * q, up = (v) => Math.ceil(v / q) * q;
@@ -196,7 +199,7 @@ const LightFX = (() => {
     const on = (L ?? []).filter(l => !l.pool && l.a > 0.01);
     if (!on.length) return null;
     ctx.save(); ctx.imageSmoothingEnabled = true;
-    const box = _dodge(ctx, on.map(l => ({ l, a: l.a, x: l.x, y: l.y, rx: l.r, ry: l.r })));
+    const box = _dodge(ctx, on.map(l => ({ l, a: l.a, x: l.x, y: l.y, rx: l.r, ry: l.r })), 0, wide());
     ctx.globalCompositeOperation = 'lighter';                 // the small halo on the source itself
     on.forEach(l => {
       const d = disc(l.col), h = Math.min(l.r * 0.45, 130);
@@ -211,13 +214,13 @@ const LightFX = (() => {
     if (!LIGHT.on || !ctx) return null;
     const spots = (L ?? []).filter(l => l.kind !== 'fire' && l.a > 0.01)     // a fire is inside her: her deck keeps it off the plain
       .map(l => {
-        const y = clamp(l.y + POOL.drop, horizon + 50, MAP.h - 90), far = clamp((y - l.y) / 420, 0, 0.7);
+        const y = clamp(l.y + POOL.drop, horizon + 50, SCREEN_H - 90), far = clamp((y - l.y) / 420, 0, 0.7);
         const rx = l.r * POOL.wide * (1 + far * 0.4);
         return { l, a: l.a * POOL.k * (1 - far), x: l.x, y, rx, ry: rx * POOL.flat };
       });
     if (!spots.length) return null;
     ctx.save(); ctx.imageSmoothingEnabled = true;
-    const box = _dodge(ctx, spots, horizon);
+    const box = _dodge(ctx, spots, horizon, wide(horizon));
     ctx.restore();
     return box;
   }

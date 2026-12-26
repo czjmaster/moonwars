@@ -1170,7 +1170,7 @@ step('base MEMORIAL — an NN stake for one of theirs, unlike any of ours (updat
     const seen = captureStyled(ctx, () => BaseScreen.draw(ctx));
     const nn = seen.text.find(o => o.t === 'NN');
     assert(nn && nn.fill === '#ff4444', `NN burnt into a red board (${nn && nn.fill})`);
-    assert(seen.text.some(o => /1 brought home and buried · 1 of theirs, no name/.test(o.t)),
+    assert(seen.text.some(o => /^1 brought home and buried/.test(o.t)) && seen.text.some(o => /^1 of theirs, no name/.test(o.t)),
       'the heading counts ours and theirs apart');
     const stake = graves.find(x => x.name === 'NN');
     Input.mouse.x = stake.x + stake.w / 2; Input.mouse.y = stake.y + stake.h / 2;
@@ -1446,7 +1446,7 @@ step('CPU board — the wall, the two sides and a dead chip all render', () => {
        anything else on the screen. */
     assert(/wall in column 3/.test(labels),
       `the subtitle names the wall column: ${labels.slice(0, 200)}`);
-    assert(/8\/25 cells \(level 8\)/.test(labels),
+    assert(/8\/25 cells open — one more at commander level 9/.test(labels),
       `and how many CELLS his level has opened, not a row count: ${labels.slice(0, 200)}`);
     /* update318: the Ma'at scale laid under the board names its ends — SUMER on the left, EGYPT on the right */
     assert(/SUMER/.test(labels) && /EGYPT/.test(labels) && labels.indexOf('SUMER') < labels.indexOf('EGYPT'),

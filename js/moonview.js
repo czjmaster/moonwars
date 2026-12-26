@@ -636,6 +636,24 @@ const MoonView = (() => {
   /** Where a label may stand off its dot, nearest first: rows up and down, then the same further out to the side. */
   const LABEL_SPOTS = [0, 30, 60].flatMap(dx => [0, -18, 18, -34, 34, -50, 50, -66, 66, -82, 82].map(dy => [dx, dy]))
     .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+  /* …and when the moon is full of names — every place taken, and the contracts — the same spots again with a hair of room
+     round them, then further out (update391): a name was put on another one's when nothing with four pixels round it was free. */
+  const LABEL_FAR = [90, 120, 150].flatMap(dx => [0, -18, 18, -34, 34, -50, 50, -66, 66, -82, 82, -100, 100].map(dy => [dx, dy]))
+    .sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+  /** The first spot for a label w × LH off the mark `p` that meets no other: { lx, left, dy, r } — or null. */
+  function _spotFor(p, w, LH, off) {
+    const prefLeft = p.x > VIEW.cx + _r * 0.3;
+    for (const [spots, pad] of [[LABEL_SPOTS, LABEL_GAP.pad], [LABEL_SPOTS, 0], [LABEL_FAR, 0]]) {
+      for (const [dx, dy] of spots) {
+        for (const left of prefLeft ? [true, false] : [false, true]) {
+          const lx = left ? p.x - off - dx : p.x + off + dx, rx = left ? lx - w : lx;
+          const r = { x: rx - 2 - pad, y: p.y + dy - 12 - pad, w: w + 4 + 2 * pad, h: LH + 2 * pad };
+          if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) return { lx, left, dy, r };
+        }
+      }
+    }
+    return null;
+  }
   function _lerpCol(c1, c2, k) {
     const h = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
     const A = h(c1), B = h(c2);
@@ -691,15 +709,7 @@ const MoonView = (() => {
       ctx.font = FONT_T(sel ? 11 : 10); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
       ctx.font = FONT_M(8); const wS = full ? (ctx.measureText?.(sub)?.width ?? sub.length * 5) : 0;
       const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
-      let spot = null;
-      for (const [dx, dy] of LABEL_SPOTS) {                  // more rows since every chapter shows (update351); further out too (update361)
-        for (const left of prefLeft ? [true, false] : [false, true]) {
-          const lx = left ? p.x - 16 - dx : p.x + 16 + dx, rx = left ? lx - w : lx;
-          const r = { x: rx - 2 - LABEL_GAP.pad, y: p.y + dy - 12 - LABEL_GAP.pad, w: w + 4 + 2 * LABEL_GAP.pad, h: LH + 2 * LABEL_GAP.pad };
-          if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
-        }
-        if (spot) break;
-      }
+      let spot = _spotFor(p, w, LH, 16);                     // more rows since every chapter shows (update351); further out too (update361)
       if (!spot) spot = { lx: prefLeft ? p.x - 16 : p.x + 16, left: prefLeft, dy: 0, r: null };
       if (spot.r) _placed.push(spot.r);
       const ly = p.y + spot.dy;
@@ -759,15 +769,7 @@ const MoonView = (() => {
       ctx.font = FONT_T(9); const wN = ctx.measureText?.(name)?.width ?? name.length * 7;
       ctx.font = FONT_M(8); const wS = full ? (ctx.measureText?.(sub)?.width ?? sub.length * 5) : 0;
       const w = Math.max(wN, wS) + 4, prefLeft = p.x > VIEW.cx + _r * 0.3;
-      let spot = null;
-      for (const [dx, dy] of LABEL_SPOTS) {
-        for (const left of prefLeft ? [true, false] : [false, true]) {
-          const lx = left ? p.x - 14 - dx : p.x + 14 + dx, rx = left ? lx - w : lx;
-          const r = { x: rx - 2 - LABEL_GAP.pad, y: p.y + dy - 12 - LABEL_GAP.pad, w: w + 4 + 2 * LABEL_GAP.pad, h: LH + 2 * LABEL_GAP.pad };
-          if (!_placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y)) { spot = { lx, left, dy, r }; break; }
-        }
-        if (spot) break;
-      }
+      let spot = _spotFor(p, w, LH, 14);
       if (!spot) spot = { lx: prefLeft ? p.x - 14 : p.x + 14, left: prefLeft, dy: 0, r: null };   // never left without its name
       {
         if (spot.r) _placed.push(spot.r);

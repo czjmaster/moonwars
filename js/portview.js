@@ -1203,6 +1203,8 @@ const PortView = (() => {
       /* in the game's colours (update277, C18): the same width, at most the same lines */
       if (typeof RichText !== 'undefined') {
         const L = RichText.layout(ctx, RichText.auto(String(t)), n * px * 0.56, { size: px, col, lineH: px + 5 });
+        const cut = L.lines.length > lines, last = L.lines[lines - 1];
+        if (cut && last) last.items.push({ t: '…', col, x: last.w + 1, w: px * 0.6 });      // said to go on, not broken off (update391)
         L.lines = L.lines.slice(0, lines);
         L.h = L.lines.length * L.lh;
         RichText.drawLayout(ctx, L, x, y - px);
@@ -1305,11 +1307,12 @@ const PortView = (() => {
     offers.slice(0, n).forEach((o, i) => {
       const r = planSaleRect(i, n), col = PLAN_COL[o.type] ?? '#1aff8c', sel = o.key === _plan.offer, can = cc >= o.cost;
       box(r, sel ? 'rgba(26,255,140,0.12)' : hot(r) && can ? 'rgba(26,40,60,0.95)' : 'rgba(14,20,34,0.95)', sel ? '#1aff8c' : '#1e2d4a');
-      ctx.fillStyle = '#05070d'; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, 70);
+      /* what it does in three lines, the card's whole width (update391: two were not enough — „tap to vanish for a few seconds, then”) */
+      ctx.fillStyle = '#05070d'; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, 60);
       const img = art(o.type);
-      if (img) { const ah = 70, aw = Math.min(r.w - 16, ah * img.width / img.height); card(o.type, img, r.x + (r.w - aw) / 2, r.y + 8, aw, aw * img.height / img.width); }
-      _text(ctx, o.label.toUpperCase(), r.x + 10, r.y + 96, col, 12, 'left', 'bold');
-      wrap(o.line, r.x + 10, r.y + 112, Math.floor((r.w - 20) / 5.6), '#9fb4d0', 9, 2);
+      if (img) { const ah = 60, aw = Math.min(r.w - 16, ah * img.width / img.height); card(o.type, img, r.x + (r.w - aw) / 2, r.y + 8, aw, aw * img.height / img.width); }
+      _text(ctx, o.label.toUpperCase(), r.x + 10, r.y + 84, col, 12, 'left', 'bold');
+      wrap(o.line, r.x + 10, r.y + 98, (r.w - 18) / 5.04, '#9fb4d0', 9, 3);
       const br = { x: r.x + 10, y: r.y + 132, w: r.w - 20, h: 26 };
       box(br, sel ? 'rgba(26,255,140,0.25)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', can ? '#1aff8c' : '#3a3a4a', false);
       _text(ctx, sel ? '▶ PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, br.x + br.w / 2, br.y + 17, can ? '#1aff8c' : '#6a6a7a', 11, 'center', 'bold');

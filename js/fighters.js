@@ -1082,7 +1082,7 @@ const Fighters = (() => {
     f._cov = f._cov == null ? want : (want > f._cov ? Math.min(want, f._cov + k) : Math.max(want, f._cov - k));
     return f._cov;
   }
-  const _mouse = () => (typeof Input !== 'undefined' && Input.mouse) ? Input.mouse : null;
+  const _mouse = () => (typeof Input === 'undefined' || !Input.mouse) ? null : typeof Lens !== 'undefined' ? Lens.mouse() : Input.mouse;      // among the hulls (update391)
 
   // ── drawing ─────────────────────────────────────────────────
   function img(name) {

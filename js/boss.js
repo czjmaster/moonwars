@@ -163,7 +163,11 @@ class BossBattle {
   _seatCommander() {
     if (typeof Commander === 'undefined' || !Commander.rollEnemy || !this._ship) return null;
     const sec = (typeof Save !== 'undefined' ? (Save.getRun()?.sector ?? 1) : 1);
-    if (!this.captain) this.captain = Commander.rollEnemy(sec, { level: 6 + sec, chips: 2 });
+    /* OF THE HOUSE THAT BUILT HER, NEVER OF YOURS (update391): he was rolled out of all four, and one time in four your own
+       house's man sat in a Phoenix tower — a ship of your house does not fight you (update327) */
+    const own = typeof Base !== 'undefined' ? Base.corp?.() ?? null : null, yard = typeof hullBuilder === 'function' ? hullBuilder(this._ship.layoutKey) : null;
+    const race = yard && yard !== own ? yard : typeof CORP_KEYS !== 'undefined' ? Utils.pick(CORP_KEYS.filter(k => k !== own)) : undefined;
+    if (!this.captain) this.captain = Commander.rollEnemy(sec, { level: 6 + sec, chips: 2, race });
     Commander.setEnemy(this.captain);
     this._ship.commander = this.captain;
     Commander.reseatMaxHp?.(this._ship.crew);

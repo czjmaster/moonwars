@@ -559,10 +559,15 @@ const UIKit = (() => {
      one yard's lamps; here the hue goes to the house's and the paint stays: `housePaint` gives a copy of a picture (kept, one
      a house), `houseWash` turns what is already on the canvas inside a rectangle. Terra is the painting as it is. No pixel is
      read back, so it works from a plain folder too; without a canvas (the suites) the picture itself comes back. */
-  const HOUSE_PAINT = { on: true,
-    aquarius: { hue: '#1f7dff', body: 'rgba(20,90,220,0.30)', light: 0 },
-    pegasus:  { hue: '#7ab4ff', body: 'rgba(200,222,255,0.34)', light: 0.15 },
-    phoenix:  { hue: '#ff2d1f', body: 'rgba(200,40,30,0.16)', light: 0 },
+  /* ONLY WHAT WAS ORANGE (update391, jj 26.12: „oryginał mamy pomarańczowy Terry, ale reszta jest za bardzo przekolorowana —
+     powinny być tylko pomarańczowe elementy, nie całe kolory budynków, i zastąpić je odpowiednimi kolorami korporacji, delikatnie”):
+     a building with a mask (`mask_<name>`, tools/v391/paint_masks.py: its lamps, windows, stripes and rails) keeps its grey
+     steel, and the hue is turned through the mask alone: `sat` pales it (Pegasus is light blue, nearly white), `deep` darkens
+     it (red and blue of an orange's brightness are pink and sky). A picture without a mask is washed whole, as before. */
+  const HOUSE_PAINT = { on: true, masks: true,
+    aquarius: { hue: '#1f7dff', body: 'rgba(20,90,220,0.30)', light: 0, deep: '#c2d8ff', pool: '#7ca4dc' },
+    pegasus:  { hue: '#7ab4ff', body: 'rgba(200,222,255,0.34)', light: 0.15, sat: '#8db4dc', pool: '#8db4dc' },
+    phoenix:  { hue: '#ff2d1f', body: 'rgba(200,40,30,0.16)', light: 0, deep: '#ff9c8e', pool: '#c08a80' },
     terra:    { hue: '#ff9a40', body: null, light: 0 } };
   const _paints = new Map();
   function housePaint(im, house, key) {
@@ -573,8 +578,20 @@ const UIKit = (() => {
     let c = im;
     try {
       const w = im.width, h = im.height, q = document.createElement('canvas'), g = (q.width = w, q.height = h, q.getContext('2d'));
+      const mask = HOUSE_PAINT.masks && key ? _img('mask_' + key) : null;
+      const over = (op, col) => { g.globalCompositeOperation = op; g.fillStyle = col; g.fillRect(0, 0, w, h); };
       g.drawImage(im, 0, 0, w, h);
-      g.globalCompositeOperation = 'hue'; g.fillStyle = H.hue; g.fillRect(0, 0, w, h);
+      over('hue', H.hue);
+      if (mask) {                                             // the lamps and the stripes in her colour, over the walls as they are
+        const ground = /^bg_/.test(key);                      // the pools those lamps throw on the deck: her light, faint
+        if (ground ? H.pool : H.sat) over('saturation', ground ? H.pool : H.sat);
+        if (H.deep && !ground) over('multiply', H.deep);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, 0, 0, w, h);
+        const c2 = document.createElement('canvas'), g2 = (c2.width = w, c2.height = h, c2.getContext('2d'));
+        g2.drawImage(im, 0, 0, w, h); g2.drawImage(q, 0, 0);
+        _paints.set(id, c2);
+        return c2;
+      }
       if (H.body) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = H.body; g.fillRect(0, 0, w, h); g.fillRect(0, 0, w, h); }
       if (H.light) { g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(160,200,255,${H.light})`; g.fillRect(0, 0, w, h); }
       g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0, w, h);
@@ -697,7 +714,7 @@ const UIKit = (() => {
     [/LOCKED/, 'padlock'], [/^◀?\s*TOWN|^BACK/, 'town'], [/^LAUNCH|^FLY\b/, 'launch'], [/^REPAIR|^PATCH|^WELD/, 'repair'],
     [/^SELL/, 'sell'], [/^UPGRADE|^LEVEL UP/, 'upgrade'], [/^INTERIOR/, 'interior'], [/^HUNT/, 'wanted'], [/CHRONICLE/, 'chronicle'],
     [/WORD WITH|COFFEE/, 'coffee'], [/ADOPT|\bCAT\b/, 'cat'], [/^HIRE|RECRUIT/, 'crew'], [/BERTH/, 'berth'], [/BUNK|\bPODS?\b/, 'pod'],
-    [/COMMANDER|CHAIR|DESK/, 'commander'], [/SHELF LEVEL|\+1 LEVEL/, 'shelflevel'], [/BRIBE/, 'bribe'], [/CONTRACT/, 'contract'], [/^CANCEL|^NO\b|^KEEP MY|^LATER|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
+    [/COMMANDER|CHAIR|DESK/, 'commander'], [/SHELF LEVEL|\+1 LEVEL/, 'shelflevel'], [/BRIBE/, 'bribe'], [/CONTRACT/, 'contract'], [/^CANCEL|^NO\b|^KEEP MY|^LATER$|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
     [/^BUILD|^\+\d|UPGRADE|^ADD\b/, 'plus'], [/^WIPE|^SCRAP|^DISMISS|^FIRE\b|^DROP/, 'warning'], [/^RENAME/, 'pencil'],
     [/^HIRE|RECRUIT/, 'crew'], [/^REPAIR|^PATCH/, 'hull'], [/^LAUNCH|^FLY\b/, 'engines'], [/^PACK|LOADOUT|^HOLD/, 'cargo'],
     [/^TAKE|^OK$|^YES|^CONFIRM|^ACCEPT|^OPEN|^CONTINUE/, 'check'], [/He2|^FUEL/, 'he2'], [/\bAIR\b/, 'air'],
@@ -714,7 +731,7 @@ const UIKit = (() => {
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
      only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
      window as it was (the suites written before it switch them all off). */
-  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true, houses: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true, houses: true, book: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
   const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
 
   /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).

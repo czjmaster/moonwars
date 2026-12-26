@@ -71,7 +71,7 @@ const ModuleTips = (() => {
   const OTHER_AT = 6, OTHER_STEP = 12;
   /* top middle, under the top bar — clear of the crew list (left) and the enemy's panel (right) */
   /* update305 (jj 6.12: „tekst za szybko znika, gracz może nie zdążyć przeczytać"): 18 s on screen (was 11), a click still puts it away */
-  const CARD = { W: 360, H: 104, X: 460, Y: 60, Y_MAP: 108, LIFE: 18, GAP: 5, FADE: 0.35 };   // Y_MAP: off a fight (update313)
+  const CARD = { W: 360, H: 104, X: 460, Y: 68, Y_MAP: 108, LIFE: 18, GAP: 5, FADE: 0.35 };   // Y_MAP: off a fight (update313)
 
   let _cur = null;            // { type, t }
   /* ══ THE GUNNERY LESSON (update333, jj 15.12: „jak Marcus mówi o strzelaniu, to powinien powiedzieć dokładnie, że aby
@@ -289,7 +289,7 @@ const ModuleTips = (() => {
   const flCrateRect = (k) => {
     if (!k) return null;
     const w = typeof EVA !== 'undefined' ? EVA.CRATE_W : 44, h = typeof EVA !== 'undefined' ? EVA.CRATE_H : 30;
-    return { x: k.x - w / 2, y: k.y - h / 2, w, h };
+    return { x: k.x - w / 2, y: k.y - h / 2, w, h, deck: true };
   };
   const flOut = () => (flSalv()?.men ?? []).length > 0;
   const flAir = (race) => Math.round(typeof SUIT_AIR !== 'undefined' ? (SUIT_AIR.TANK[race] ?? SUIT_AIR.TANK._default) : 16);
@@ -317,14 +317,14 @@ const ModuleTips = (() => {
   const flHole = (s) => (s?.rooms ?? []).find(q => s.breaches?.hasBreachInRoom?.(q.id)) ?? null;
   const flHurt = (s) => (s?.crew ?? []).filter(c => c && c.isPlayer && !c.isPet && !c.isRobot && !c.dead && !c.down && c.maxHp > 0 && c.hp < c.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] ?? null;
   const flBeaten = (s) => (s?.crew ?? []).find(c => c && !c.isPlayer && !c.isPet && !c.isPrisoner && !c.isPassenger && !c.dead && !c.dying && c.down) ?? null;
-  const flMan = (c) => (c ? { x: c.x - 14, y: c.y - 36, w: 28, h: 40 } : null);
+  const flMan = (c) => (c ? { x: c.x - 14, y: c.y - 36, w: 28, h: 40, deck: true } : null);
   const flAway = () => (flCM()?.enemyShip?.crew ?? []).filter(c => c && c.isPlayer && !c._survivor && !c.dead).length;
   const flOver = (s) => !!(typeof Game !== 'undefined' && Game.boardingOut?.()) || flAway() > 0;
   const flSelected = (c) => { try { return !!UI.getSelectedCrewAll?.().includes(c); } catch (e) { return false; } };
   const flRow = (c) => (c && typeof Renderer !== 'undefined' && Renderer.crewRowRect ? Renderer.crewRowRect(c) : null);
   const flHangar = (s) => { const sys = flSys(s, 'hangar'); return sys && typeof Fighters !== 'undefined' ? { sys, f: Fighters.of?.(sys), act: Fighters.iconAct?.(s, sys) } : null; };
   /** The craft on her platform, as the right click finds her. */
-  const flCraft = (s) => { const h = flHangar(s); return h?.f ? Fighters.seatRect?.(s, h.sys) ?? flRoom(s, 'hangar') : null; };
+  const flCraft = (s) => { const h = flHangar(s), q = h?.f ? Fighters.seatRect?.(s, h.sys) ?? null : null; return q ? { ...q, deck: true } : h?.f ? flRoom(s, 'hangar') : null; };
   const LATER = {
     hole: {
       head: 'A HOLE IN THE HULL', module: null,
@@ -444,7 +444,7 @@ const ModuleTips = (() => {
              [['They all count while the clock stands. SPACE again — and it runs.', COL.dim]]],
     },
     salvage: {
-      head: 'THE WRECKAGE', module: null, max: 240, at: { x: 150, y: 60, w: 400, h: 132 }, first: true,
+      head: 'THE WRECKAGE', module: null, max: 240, at: { x: 174, y: 68, w: 380, h: 132 }, first: true,
       when: () => !!flShut(false) || !!flShut(true),
       steps: [
         { key: 'send', lines: [[['She is gone — her ', COL.text], ['CARGO', COL.power], [' drifts. Pick a ', COL.text], ['hand', COL.hand], [', then click a CRATE: he flies out and cuts it open.', COL.text]],
@@ -456,7 +456,7 @@ const ModuleTips = (() => {
                      [`Pegasus ${flAir('pegasus')} s`, '#9fdcff'], [', ', COL.text], [`Terra ${flAir('terra')} s`, '#ff9a40'], [`, others ${flAir('_default')} s of air.`, COL.text]],
                     [['Empty, the void takes his HP — then he is DEAD. Jump while he is out: he is left behind for good.', COL.aim]]]; },
           ok: () => !flOut(), wait: 60,
-          marks: () => { const m = (flSalv()?.men ?? []).find(q => q.phase !== 'muster'); return m ? [{ r: { x: m.c.x - 14, y: m.c.y - 40, w: 28, h: 44 }, col: MARK, word: 'HIS AIR' }] : []; } },
+          marks: () => { const m = (flSalv()?.men ?? []).find(q => q.phase !== 'muster'); return m ? [{ r: { x: m.c.x - 14, y: m.c.y - 40, w: 28, h: 44, deck: true }, col: MARK, word: 'HIS AIR' }] : []; } },
         { key: 'body', lines: [[['Now the ', COL.text], ['BODY', '#ffb0a0'], [': the same way — pick a hand, click him. His weapon may still be on him.', COL.text]],
                                [['Two things on one trip: click the second one while he is out. Mind his air.', COL.dim]]],
           ok: () => !flShut(true) || flOut(),
@@ -466,7 +466,7 @@ const ModuleTips = (() => {
              [['What you leave out there stays there.', COL.dim]]],
     },
     tanks: {
-      head: 'FILL HER TANKS', module: null, max: 120, at: { x: 150, y: 60, w: 400, h: 124 },
+      head: 'FILL HER TANKS', module: null, max: 120, at: { x: 174, y: 68, w: 380, h: 124 },
       when: (s) => flQuiet() && !flOut() && (flFillable(s, 'he2') || flFillable(s, 'air')) && !!(flLever('he2') || flLever('air')),
       steps: [tankStep('he2', 'He2', '#ff8a95', 'No He2, no jump.'), tankStep('air', 'AIR', '#8fd4ff', 'No air, nobody breathes.')],
       done: [[['Any time there is no fight: ', COL.text], ['on the map, in a port, after a win.', COL.hand]],
@@ -549,10 +549,10 @@ const ModuleTips = (() => {
      first card is read the cat waits (`huntHeld`), then she goes; both are framed. On the chart (no `ship`) it all waits. */
   const flPet = (s) => (s?.crew ?? []).find(c => c && c.isPet && c.alive) ?? null;
   const flHops = (s) => (s?.pests ?? []).filter(p => p && p.isRat && p.alive);
-  const flHopBox = (s) => { const p = flHops(s)[0], r = p && s.getRoomById(p.roomId); return r ? { x: p.x - 16, y: Pest.ductFloor(r) - 22, w: 32, h: 26 } : null; };
+  const flHopBox = (s) => { const p = flHops(s)[0], r = p && s.getRoomById(p.roomId); return r ? { x: p.x - 16, y: Pest.ductFloor(r) - 22, w: 32, h: 26, deck: true } : null; };
   let _hunt = { kills: 0, away: false };
   FIGHT_LESSONS.hopper = {
-    head: 'HOPPERS IN THE DUCTS', from: 'mei', module: null, max: 90, at: { x: 420, y: 92, w: 440, h: 124 }, doneS: 9,
+    head: 'HOPPERS IN THE DUCTS', from: 'mei', module: null, max: 90, at: { x: 420, y: 110, w: 440, h: 124 }, doneS: 9,
     when: () => false,                                          // never by itself: the game begins it
     steps: [
       { key: 'see', lines: [[['Hear the squeaking? ', COL.text], ['DUST HOPPERS', COL.aim], [' in the ', COL.text], ['DUCT', COL.power], [', the crawlway under the deck.', COL.text]],
@@ -564,7 +564,7 @@ const ModuleTips = (() => {
           : [[['Now watch the ', COL.text], ['CAT', COL.hand], [': hungry, she finds them, goes into the duct and ', COL.text], ['catches them herself', COL.hand], ['.', COL.text]],
              [['Fed, she only sits and stares at the grille. The crew cannot get in there — she can.', COL.dim]]]; },
         ok: (s) => !flHops(s).length || (flPet(s)?.kills ?? 0) > _hunt.kills, wait: 45,
-        marks: (s) => { const c = flPet(s); return [{ r: c ? { x: c.x - 14, y: (c._ductY ?? c.y) - 24, w: 28, h: 28 } : null, col: COL.hand, word: c?._ductPestId ? 'CATCHING' : 'THE CAT' }, { r: c?._ductPestId ? null : flHopBox(s), col: COL.aim, word: 'HOPPER' }]; } },
+        marks: (s) => { const c = flPet(s); return [{ r: c ? { x: c.x - 14, y: (c._ductY ?? c.y) - 24, w: 28, h: 28, deck: true } : null, col: COL.hand, word: c?._ductPestId ? 'CATCHING' : 'THE CAT' }, { r: c?._ductPestId ? null : flHopBox(s), col: COL.aim, word: 'HOPPER' }]; } },
     ],
     done: [[['Keep her ', COL.text], ['a little hungry', COL.hand], [' and your ducts stay clean.', COL.text]],
            [['Every catch is a meal for her. A hold full of rations draws more hoppers in.', COL.dim]]],
@@ -605,10 +605,13 @@ const ModuleTips = (() => {
     }
     if (L.total >= (D.max ?? FL.MAX_S)) _fl = null;
   }
+  /** Where a frame goes on the screen (update391): a room, and what is marked `deck` — a man, a crate, a craft — stand among
+   *  the hulls, seen through the fight's lens; a row, a pip, a button are the screen's own. */
+  const _seen = (r) => (typeof Lens !== 'undefined' && r && (r.deck || r.cx !== undefined) ? Lens.rect({ x: r.x, y: r.y, w: r.w, h: r.h, id: r.id }) : r);
   function flMarks(ctx, ship, now) {
     if (!_fl || _fl.done || !ship) return [];
     const st = FIGHT_LESSONS[_fl.key].steps[_fl.i], out = [];
-    (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { _outline(ctx, m.r, m.col, m.word, now); out.push({ what: m.word, ...m.r }); } });
+    (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { const r = _seen(m.r); _outline(ctx, r, m.col, m.word, now); out.push({ what: m.word, ...r }); } });
     return out;
   }
   function _drawFight(ctx, face) {
@@ -706,8 +709,9 @@ const ModuleTips = (() => {
     if (!_lesson) return null;
     const n = gunNeeds(ship), out = { step: _lesson.step, marks: [] };
     if (_lesson.step === 'load' && n.room) {
-      _outline(ctx, n.room, n.power && n.hand ? COL.hand : COL.power, n.power ? (n.hand ? 'CHARGING' : 'A HAND HERE') : '⚡ POWER', now);
-      out.marks.push({ what: 'bay', ...n.room });
+      const bay = _seen(n.room);
+      _outline(ctx, bay, n.power && n.hand ? COL.hand : COL.power, n.power ? (n.hand ? 'CHARGING' : 'A HAND HERE') : '⚡ POWER', now);
+      out.marks.push({ what: 'bay', ...bay });
     }
     if (_lesson.step === 'pick') {
       const cards = (typeof Renderer !== 'undefined' && Renderer.weaponCards) ? Renderer.weaponCards() : [];
@@ -715,7 +719,7 @@ const ModuleTips = (() => {
       if (c) { _outline(ctx, c, COL.gun, 'CLICK YOUR GUN', now); out.marks.push({ what: 'gun', x: c.x, y: c.y, w: c.w, h: c.h }); }
     }
     if (_lesson.step === 'aim') {
-      const r = lessonTarget(enemy);
+      const r = _seen(lessonTarget(enemy));
       if (r) {
         _outline(ctx, r, COL.aim, 'CLICK — FIRE HERE', now, true);
         ctx.save(); _sight(ctx, r.x + r.w / 2, r.y + r.h / 2, 9 + 2 * Math.sin(now * 6), MARK, 2); ctx.restore();
@@ -726,7 +730,7 @@ const ModuleTips = (() => {
        one icon of hers and one of theirs */
     if (_lesson.step === 'done') {
       [n.room?.system, lessonTarget(enemy)?.system].forEach(sys => {
-        const b = sys?.badgeRect?.();
+        const q = sys?.badgeRect?.(), b = q ? _seen({ ...q, deck: true }) : null;
         if (b) { _outline(ctx, b, '#4dc8ff', 'INFO', now); out.marks.push({ what: 'badge', ...b }); }
       });
     }

@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.390';
+const GAME_VERSION = '0.391';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -407,6 +407,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Screens with no deck of ours under them — no fire roar, no hiss (update250). */
   const AMBIENCE_SILENT_STATES = new Set(['menu', 'options', 'outcome', 'base', 'promo']);
   function _update(dt) {
+    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');        // the pointer over the hulls reads through it (update391)
     if (_fadeT > 0) _fadeT = Math.max(0, _fadeT - dt);
     UI.update(dt);
     Camera.update(dt);
@@ -459,6 +460,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   // ── Draw ──────────────────────────────────────────────────
   function _draw() {
     const ctx = Renderer.getCtx();
+    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');
     Renderer.clear();
     // The jump fills the screen until its flash (update118).
     if (typeof JumpScene !== 'undefined' && JumpScene.covers()) {
@@ -489,10 +491,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                      // …and of theirs (update242, jj: „jak najedziesz na ikonkę modułu na statku wroga, też info")
                      enemyShip: STATE === 'combat' && _enemyShip && !_enemyShip.destroyed ? _enemyShip : null,
                      // the log window, in a fight and on the map (update90a)
-                     logPanel: (STATE === 'combat' && !(typeof Finish !== 'undefined' && Finish.filmK?.() > 0.5)) || STATE === 'map',      // not over the finishing film (update388)
+                     logPanel: (STATE === 'combat' && !(typeof Finish !== 'undefined' && Finish.filmK?.() > 0.5)) || (STATE === 'map' && !_tree && !_dossier),      // not over the finishing film (update388), nor over the captain's road and his file (update391)
                      logCompact: STATE === 'map' && _mapView !== 'ship',
                      // hover a module of ours for what it does (update88)
                      moduleTips: STATE === 'combat' || (STATE === 'map' && _mapView === 'ship'),
+                     // his karma's scale when it moves: under the bars of a fight, under the chart's title, under the report (update391)
+                     maatY: STATE === 'combat' ? _underPlate().end : STATE === 'map' ? 140 : STATE === 'outcome' ? 652 : null,
                      // in a base building, over the contract card — not the building buttons (update216)
                      notifBox: STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen.notifBox ? BaseScreen.notifBox() : null });
     }
@@ -518,7 +522,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                       STATE === 'combat' || ModuleTips.fight?.() ? _playerShip : null);
     }
     _drawFade(ctx);
-    if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight());
+    if (typeof JumpScene !== 'undefined') JumpScene.drawOverlay(ctx, Renderer.getWidth(), Renderer.getHeight(), STATE === 'combat');
     if (_paused) _drawPause(ctx);
     if (_fatal) _drawFatal(ctx);
   }
@@ -1878,7 +1882,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * a button that moves depending on whether this contract carries
    * objectives is a button the hand has to look for.
    */
-  const _TOP_BTN_W = 150, _TOP_BTN_H = 17, _TOP_BTN_GAP = 6;   // 17 high since update220: between the contract's line and the chart
+  const _TOP_BTN_W = 150, _TOP_BTN_H = 20, _TOP_BTN_GAP = 6;   // 20 high since update391: in the chart's title row
   function _topBtnY() {
     // `runGoalsBox`, not `runGoalsRect`: where the line LIVES, not
     // whether it has anything on it today. Asking the second question
@@ -1910,10 +1914,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   /* UNDER THE MINERALS, IN THE MIDDLE (update220, jj: "przyciski na mapie SHOW SHIP i CARGO przesuń na środek
      ekranu pod minerały info"): the pair centred under the resource bar at the top. */
+  /* IN THE CHART'S TITLE ROW (update391, jj: „na mapie sektorów przyciski show ship i cargo, jak również job trade nachodzą
+     na siebie z mapą"): between the plate and the chart there were 34 px for the jobs' line AND the pair, so one lay on the
+     other and the pair cut the chart's gold frame. The row held three numbers the plate over it shows already; they went,
+     and the pair (and the probe beside it) took the place. The same spot over the ship: a button does not walk. */
   function _mapToggleRect() {
-    /* under the contract's line (y 40-57, `Renderer.runGoalsBox`) and over the chart's panel (from 76) */
-    const W = Renderer.getWidth?.() ?? 1280, pair = 2 * _TOP_BTN_W + _TOP_BTN_GAP;
-    return { x: Math.round(W / 2 - pair / 2), y: 58, w: _TOP_BTN_W, h: _TOP_BTN_H };
+    const pair = 2 * _TOP_BTN_W + _TOP_BTN_GAP;
+    const top = typeof SectorMap !== 'undefined' ? SectorMap.panelOf(SectorMap.origin(Renderer.getWidth(), Renderer.getHeight())).y : 76;
+    const mid = 430 + 233;                                         // the plate's middle: `resX` and half its width (renderer.js)
+    return { x: Math.round(mid - pair / 2), y: top + 7, w: _TOP_BTN_W, h: _TOP_BTN_H };
   }
   /* THE PROBE FROM THE CHART (update220, jj: "jak mamy probę odkrywającą mapę, to przycisk powinien być, aby go
      użyć bez wchodzenia do ładowni"): in the chart's title row while the sector is dark and a probe is aboard. */
@@ -1922,8 +1931,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   function _probeBtnRect() {
     if (!_sectorMap || _sectorMap.revealed || _mapView !== 'map' || !_probesAboard().length || typeof SectorMap === 'undefined') return null;
-    const o = SectorMap.origin(Renderer.getWidth(), Renderer.getHeight()), P = SectorMap.panelOf(o);
-    return { x: P.x + P.w - 400, y: P.y + 6, w: 190, h: 22 };          // in the chart's title row, clear of the HUD
+    const c = _holdBtnRect();
+    return { x: c.x + c.w + _TOP_BTN_GAP, y: c.y, w: 176, h: c.h };    // in the chart's title row, the third of the row (update391)
   }
   function _launchProbe() {
     const it = _probesAboard()[0];
@@ -1938,6 +1947,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const r = _probeBtnRect();
     if (!r) return;
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    if (_hudPlateBtn(ctx, r, `◎ LAUNCH PROBE (${_probesAboard().length})  [V]`, '#4dffd0', hot)) return;      // a plate like the two beside it (update391)
     ctx.save();
     ctx.fillStyle = hot ? 'rgba(77,255,208,0.18)' : 'rgba(8,20,22,0.92)';
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
@@ -1960,7 +1970,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ShipConsole.drawFrame(ctx, r.x, r.y, r.w, r.h, { ...Y, screws: false, rivets: null, stripe: null, hazard: false }, { label: false, alpha: 0.95 });
     if (hot) { ctx.fillStyle = Utils.rgba(col, 0.16); ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4); }
     ctx.fillStyle = col; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
-    ctx.fillText(text, r.x + r.w / 2, r.y + 13);
+    ctx.fillText(text, r.x + r.w / 2, r.y + Math.round(r.h / 2) + 4);
     return true;
   }
   function _drawMapToggle(ctx) {
@@ -1988,7 +1998,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
     const used = hold ? `${hold.usedCells()}/${hold.capacity}` : '—';
-    ctx.fillText(`${warn ? '⚠' : '▣'} CARGO ${used}  [C]`, hb.x + hb.w / 2, hb.y + 13);
+    ctx.fillText(`${warn ? '⚠' : '▣'} CARGO ${used}  [C]`, hb.x + hb.w / 2, hb.y + 14);
 
     const b = _mapToggleRect();
     ctx.fillStyle = 'rgba(13,17,32,0.92)';
@@ -1998,7 +2008,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
     ctx.fillText(_mapView === 'map' ? '⇄ SHOW SHIP  [M]' : '⇄ SHOW MAP  [M]',
-                 b.x + b.w / 2, b.y + 13);
+                 b.x + b.w / 2, b.y + 14);
     if (_mapNudge && _mapView === 'ship') {          // the chart is one press away (update214)
       const k = 0.5 + 0.5 * Math.sin((performance.now() % 100000) * 0.006);
       ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * k; ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2;
@@ -2010,8 +2020,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _jumpPromptRect() {
     // under the chart's panel, clear of its title row and of the HUD below
     const W = Renderer.getWidth(), H = Renderer.getHeight();
-    const G = SectorMap.GRID, o = SectorMap.origin(W, H);
-    return { x: W / 2 - 170, y: SectorMap.panelOf(o).y + SectorMap.panelOf(o).h + 6, w: 340, h: 28 };   // under the chart (update167)
+    const P = SectorMap.panelOf(SectorMap.origin(W, H));
+    return { x: Math.round(P.x + P.w / 2) - 170, y: P.y + P.h + 6, w: 340, h: 28 };   // under the chart (update167), its middle (update391)
   }
   function _drawJumpPrompt(ctx) {
     const r = _jumpPromptRect();
@@ -2081,7 +2091,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const W = Renderer.getWidth(), H = Renderer.getHeight();
     if (_mapView === 'map') {
       const P = SectorMap.panelOf(SectorMap.origin(W, H));
-      return StoryView.drawObjectives(ctx, ch, list, P.x + P.w / 2, P.y + 30, { compact: true, w: 560 });
+      return StoryView.drawObjectives(ctx, ch, list, P.x + P.w / 2, P.y + 36, { compact: true, w: 560 });      // under the title row and its buttons (update391)
     }
     const yard = (Renderer.HUD_LOOK?.on && typeof ShipConsole !== 'undefined' && _playerShip) ? ShipConsole.yard(_playerShip) : null;   // update356
     return StoryView.drawObjectives(ctx, ch, list, W - StoryView.OBJ.W - 16, 96, yard ? { yard } : {});
@@ -2589,10 +2599,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return _fighterJumpOk();
   }
 
+  /** THE POINTER AMONG THE HULLS (update391): a fight is drawn through the lens (js/lens.js), and every hit on a room, a
+   *  hatch, a man, a crate asks here; the panels and the lists go on reading `Input.mouse`. */
+  const _onScreen = (r) => (typeof Lens !== 'undefined' && r ? Lens.rect({ x: r.x, y: r.y, w: r.w, h: r.h }) : r);
+  const _worldMouse = () => (typeof Lens !== 'undefined' ? Lens.mouse() : { x: Input.mouse.x, y: Input.mouse.y });
+
   /** THE HANGAR'S BUTTONS (update256): LAUNCH · RECALL · PILOT OUT · HOLD on the bay's wall. */
   function _handleFighterClick() {
     if (!_playerShip || _bodyMenu || typeof Fighters === 'undefined') return false;
-    const b = Fighters.buttonAt(_playerShip, Input.mouse.x, Input.mouse.y);
+    const at = _worldMouse(), b = Fighters.buttonAt(_playerShip, at.x, at.y);
     if (!b) return false;
     if (_needCommander?.(b.label)) return true;
     const fighting = STATE === 'combat' && (CombatManager.isActive?.() || CombatManager.state === 'active');
@@ -2698,7 +2713,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Click near a door toggles it (interior: auto→open→closed; airlock: closed↔open) */
   function _handleDoorClick() {
     if (!_playerShip) return false;
-    const mx = Input.mouse.x, my = Input.mouse.y;
+    const { x: mx, y: my } = _worldMouse();
     /* THE MENU OWNS ITS OWN PRESS (update69). A hatch under an open
        body menu used to swallow the click that was aimed at a row —
        the player gave VENT and the door opened instead. An open menu
@@ -2934,7 +2949,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  rectangle, and click-vs-drag resolution on release. */
   function _crewMouseUpdate() {
     if (!_playerShip) return;
-    const mx = Input.mouse.x, my = Input.mouse.y;
+    const mx = Input.mouse.x, my = Input.mouse.y;               // on the screen: the list, the menus
+    const { x: wx, y: wy } = _worldMouse();                     // among the hulls: the band round the crew, a man, a fighter (update391)
     /* The wheel over the crew list scrolls it (update97). */
     {
       const wheel = Input.mouse.scrollDelta || 0, box = Renderer.rosterBox?.();
@@ -2950,12 +2966,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // _crewClickResolve, hit no room, and cleared the selection.
       _pressConsumed = _handlePowerBarClick() || _handleFighterClick() || _handleDoorClick() || _pressConsumed;
       _pressHadWeapon = !!_selectedWeapon;   // weapon targeting wins the click
-      _dragStart  = _pressConsumed ? null : { x: mx, y: my };
+      _dragStart  = _pressConsumed ? null : { x: wx, y: wy };
       _dragActive = false;
     }
 
     if (_dragStart && Input.mouse.leftDown &&
-        Utils.dist(mx, my, _dragStart.x, _dragStart.y) > 8) {
+        Utils.dist(wx, wy, _dragStart.x, _dragStart.y) > 8) {
       _dragActive = true;
     }
 
@@ -3004,20 +3020,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
          LEFT CLICK (update268, jj 27.11: „BOARD i OUT nie działa, nie odpowiada płynnie i nie za każdym razem, zamula"):
          the right press marked itself spent, and the left release on BOARD/OUT that followed was read as part of it and
          dropped — every first click on the menu went nowhere. OUT needs nobody selected; BOARD says „select a hand". */
-      const fbay = typeof Fighters !== 'undefined' ? Fighters.boardAt(_playerShip, mx, my) : null;
+      const fbay = typeof Fighters !== 'undefined' ? Fighters.boardAt(_playerShip, wx, wy) : null;
       if (fbay) { _bodyMenu = null; _fighterMenu = { roomId: fbay.roomId, x: mx, y: my }; return; }
       /* …AND IN THE AIR (update291): a right click on ours out there — RECALL her, or EJECT her pilot and her robot */
-      const fair = typeof Fighters !== 'undefined' && Fighters.airAt ? Fighters.airAt(_playerShip, mx, my) : null;
+      const fair = typeof Fighters !== 'undefined' && Fighters.airAt ? Fighters.airAt(_playerShip, wx, wy) : null;
       if (fair) { _bodyMenu = null; _fighterMenu = { roomId: fair.roomId, x: mx, y: my, air: true }; return; }
       _fighterMenu = null;
-      const body = sel.length ? _bodyUnderCursor(mx, my) : null;
+      const body = sel.length ? _bodyUnderCursor(wx, wy) : null;
       /* ANCHORED ON THE MAN, NOT ON THE CURSOR (update69). The menu
          opened wherever the mouse happened to be, which on a hull this
          tight is usually a wall — and walls are where the doors are.
          Hanging it under his feet puts it over floor, and it lands in
          the same place every time you right-click the same man. */
-      const ax = body ? body.x : mx;
-      const ay = body ? body.y + ((body.dead || body.down) ? CrewMember.BODY_DROP : 0) : my;
+      const feet = body ? { x: body.x, y: body.y + ((body.dead || body.down) ? CrewMember.BODY_DROP : 0) } : null;
+      const { x: ax, y: ay } = !feet ? { x: mx, y: my } : typeof Lens !== 'undefined' ? Lens.screen(feet.x, feet.y) : feet;      // the wheel is a thing of the screen (update391)
       _bodyMenu = body ? { id: body.id, x: ax, y: ay, t0: _prevTime } : null;
       return;
     }
@@ -3026,8 +3042,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const additive = Input.isHeld('ShiftLeft') || Input.isHeld('ShiftRight');
       if (_dragActive && _dragStart) {
         // Rubber-band: select every living crew member inside the box
-        const x0 = Math.min(_dragStart.x, mx), x1 = Math.max(_dragStart.x, mx);
-        const y0 = Math.min(_dragStart.y, my), y1 = Math.max(_dragStart.y, my);
+        const x0 = Math.min(_dragStart.x, wx), x1 = Math.max(_dragStart.x, wx);
+        const y0 = Math.min(_dragStart.y, wy), y1 = Math.max(_dragStart.y, wy);
         const pool = [..._playerShip.crew.filter(c => c.isPlayer),
           ...(_enemyShip ? _enemyShip.crew.filter(c => c.isPlayer && !c._survivor) : [])];
         const hit = pool.filter(c => !c.dead && !c.dying &&
@@ -3145,6 +3161,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       return;
     }
 
+    if (typeof Lens !== 'undefined') ({ x: mx, y: my } = Lens.world(mx, my));      // the menus are done with: from here it is the deck (update391)
     const c = _crewUnderCursor(mx, my);
 
     /* CLICKING A CREWMAN ALWAYS PICKS HIM UP.
@@ -3329,7 +3346,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        along the edge of his body (CrewMember.drawOutline). The CLICK target stays _hitsCrew's, body-sized. */
     UI.getSelectedCrewAll().forEach(c => { c.drawOutline?.(ctx); });
     if (_dragActive && _dragStart) {
-      const mx = Input.mouse.x, my = Input.mouse.y;
+      const { x: mx, y: my } = _worldMouse();
       ctx.fillStyle   = 'rgba(26,140,255,0.12)';
       ctx.strokeStyle = '#4db8ff';
       ctx.lineWidth   = 1;
@@ -3886,8 +3903,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const SALVAGE_SPREAD = { padX: 0.25, padY: 0.6, minGap: 110, top: 120, bottom: 455, side: 24 };   // bottom: above the log window; minGap a container's length apart (update353, was 70)
   function _salvageSpot(b, taken) {
     const S = SALVAGE_SPREAD, W = Renderer.getWidth?.() ?? 1280;
-    const x0 = Math.max(S.side, b.x - b.w * S.padX), x1 = Math.min(W - S.side, b.x + b.w * (1 + S.padX));
-    const y0 = Math.max(S.top, b.y - b.h * S.padY), y1 = Math.min(S.bottom, b.y + b.h * (1 + S.padY));
+    const at = typeof Lens !== 'undefined' && STATE === 'combat' ? Lens.at : (x, y) => ({ x, y });      // the edges are the screen's, the crates the world's (update391)
+    const lo = at(S.side, S.top), hi = at(W - S.side, S.bottom);
+    const x0 = Math.max(lo.x, b.x - b.w * S.padX), x1 = Math.min(hi.x, b.x + b.w * (1 + S.padX));
+    const y0 = Math.max(lo.y, b.y - b.h * S.padY), y1 = Math.min(hi.y, b.y + b.h * (1 + S.padY));
     let best = null, bestD = -1;
     for (let k = 0; k < 24; k++) {
       const p = { x: Utils.randFloat(x0, x1), y: Utils.randFloat(y0, y1) };
@@ -4581,7 +4600,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const CUT_BAR = { W: 36, H: 3, GAP: 8, TOP: true };   // the cutting's progress over a crate or a body (update369)
   function _drawSalvage(ctx) {
     if (!CombatManager.salvage) return;
-    const t = (_prevTime ?? 0) / 1000;
+    const t = (_prevTime ?? 0) / 1000, at = _worldMouse();
     const sel = UI.getSelectedCrewAll?.() ?? [];
     // the torn plates first: they are what you fly round (update187)
     (CombatManager.salvage.debris ?? []).forEach(d => Eva.drawDebris(ctx, d, t));
@@ -4592,7 +4611,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const done = k.state === 'taken';
       const body = k.kind === 'body';
       const y = k.y + Math.sin(t * 1.3 + k.phase) * 2;
-      const hot = !done && Math.abs(Input.mouse.x - k.x) <= CW / 2 + 2 && Math.abs(Input.mouse.y - k.y) <= CH / 2 + 2;
+      const hot = !done && Math.abs(at.x - k.x) <= CW / 2 + 2 && Math.abs(at.y - k.y) <= CH / 2 + 2;
       ctx.save();
       if (done) ctx.globalAlpha = 0.7;
       ctx.translate(k.x, y);
@@ -5996,7 +6015,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // Targeted fire: selected weapon + click on enemy room.
     // The room is REMEMBERED — subsequent shots hit the same module.
     if (_selectedWeapon && Input.mouse.leftPressed && _enemyShip) {
-      const wx = Input.mouse.x, wy = Input.mouse.y;
+      const { x: wx, y: wy } = _worldMouse();
       /* a mini module of their fighter in the air first — she flies over and under their hull (update252) */
       const room = (typeof Fighters !== 'undefined' ? Fighters.targetAt(_enemyShip, wx, wy) : null)
                 ?? _enemyShip.rooms.find(r => r.contains(wx, wy));
@@ -6115,7 +6134,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* A CRATE IN THE WRECKAGE IS AN ORDER (update93b): the click goes to
        the salvage, not to "move the selection here". */
     if (CombatManager.salvage && Input.mouse.leftPressed && !_pressConsumed) {
-      const crate = _salvageCrateAt(Input.mouse.x, Input.mouse.y);
+      const { x: wx, y: wy } = _worldMouse(), crate = _salvageCrateAt(wx, wy);
       if (crate) { _pressConsumed = true; _orderSalvage(crate); }
     }
 
@@ -6420,6 +6439,21 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * corners, and the banner — who holds us, the inspection's clock, the way
    * out. Their tractor room is marked by its own module art and icon.
    */
+  /* UNDER THE PLATE, ONE AFTER ANOTHER (update391, „posprawdzaj ogólnie UI"): the jump's bar, the pod's, the patrol's
+     banner and the rocks' line each had a height typed in — 42, 70, 54, 116 — and the jobs' line at 46 lay under three of
+     them. Whoever is up now takes the next place under that line. */
+  function _underPlate() {
+    const box = Renderer.runGoalsBox?.() ?? { y: 46, h: 17 }, out = {};
+    let y = box.y + box.h + 5;
+    const take = (key, h) => { out[key] = y; y += h + 5; };
+    if (CombatManager.retreatProgress > 0) take('jump', 22);
+    if (_boardingParty) take('pod', 22);
+    const talk = typeof Patrol !== 'undefined' && _playerShip ? Patrol.bannerLines(_playerShip) : null;
+    if (talk || CombatManager.tractorLocked?.()) take('patrol', talk?.bar != null ? 52 : 44);
+    if (CombatManager.asteroids) take('rocks', 12);
+    out.end = y;
+    return out;
+  }
   function _drawTractor(ctx) {
     if (!_playerShip || !_enemyShip) return;
     const E = _enemyShip, P = _playerShip;
@@ -6466,8 +6500,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const title = talk ? talk.title : (E.layout?.customs ? 'TRACTOR LOCK — LUNAR PATROL' : 'TRACTOR LOCK');
     const sub = talk ? talk.sub
       : `holds ENGINES ≤ ${hold} · yours ${drive} · break the TRACTOR or power ENGINES to ${hold + 1}`;
+    const banner = () => _drawPatrolBanner(ctx, talk, title, sub);
+    if (typeof Lens !== 'undefined') Lens.flat(ctx, banner); else banner();        // a plate of the screen (update391)
+  }
+  function _drawPatrolBanner(ctx, talk, title, sub) {
     ctx.save();
-    const bw = 500, bh = talk?.bar != null ? 52 : 44, bx = Math.round(Renderer.getWidth() / 2 - bw / 2), by = 54;
+    const bw = 500, bh = talk?.bar != null ? 52 : 44, bx = Math.round(Renderer.getWidth() / 2 - bw / 2), by = _underPlate().patrol ?? 68;
     ctx.fillStyle = 'rgba(6,22,30,0.94)'; ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#5fe8ff'; ctx.lineWidth = 1.5; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
     ctx.textAlign = 'center';
@@ -6490,7 +6528,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const _cine = (typeof Finish !== 'undefined' && Finish.cinema) ? Finish.cinema() : null;
     if (_cine) {
       const CW = Renderer.getWidth(), CH = Renderer.getHeight();
-      const fx = _cine.x, fy = _cine.y, drift = 0.25 * _cine.k;
+      const { x: fx, y: fy } = typeof Lens !== 'undefined' ? Lens.screen(_cine.x, _cine.y) : _cine, drift = 0.25 * _cine.k;
       ctx.save();
       /* never past the painted edge (update388: a dark strip showed on the right) */
       const tx = Utils.clamp(fx + (CW / 2 - fx) * drift, CW - (CW - fx) * _cine.zoom, fx * _cine.zoom);
@@ -6512,7 +6550,6 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_ground) CombatGround.draw(ctx, Save.getRun()?.sector ?? 1, _chaseScroll.ground, CombatGround.moving(_playerShip, _enemyShip));
     /* THE LIGHT OF THE FIGHT (update372): what burns lights the plain here, the hulls below; and the world jolts */
     const _light = typeof LightFX !== 'undefined' ? LightFX.scene(_playerShip, _enemyShip, (_prevTime ?? 0) * 0.001) : null;
-    if (_light && _ground) LightFX.ground(ctx, _light, CombatGround.HORIZON);
     const _jolt = typeof LightFX !== 'undefined' ? LightFX.shake() : null;
     if (_jolt) { ctx.save(); ctx.translate(_jolt.x, _jolt.y); }
     // (crew selection visuals drawn after ships, see below)
@@ -6521,6 +6558,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_nebulaCombat) Renderer.drawNebula(ctx, _prevTime * 0.001);
     // …or the rocks of an asteroid field (update100)
     if (CombatManager.asteroids) Renderer.drawAsteroidField(ctx, _prevTime * 0.001);
+    /* THE LENS (update391, js/lens.js): the sky, the plain and the clouds fill the screen; the hulls and everything that
+       happens round them are drawn a little smaller, so the two stand further apart. It ends with the sparks. */
+    const _lens = typeof Lens !== 'undefined' && Lens.begin(ctx);
+    if (_light && _ground) LightFX.ground(ctx, _light, _lens ? Lens.world(0, CombatGround.HORIZON).y : CombatGround.HORIZON);
 
     /* Both hulls go through the film (update118): while a fight opens,
        you slide in from the jump and he drops out of his. */
@@ -6574,7 +6615,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     /* THE FIGHTERS IN THE AIR (update250): both sides', and the tracers of a dogfight — over both hulls */
     if (typeof Fighters !== 'undefined') Fighters.drawAir(ctx, [_playerShip, _enemyShip && !_enemyShip.destroyed ? _enemyShip : null],
-                                                          { aiming: !!_selectedWeapon, mouse: (typeof Input !== 'undefined') ? Input.mouse : null });
+                                                          { aiming: !!_selectedWeapon, mouse: (typeof Input !== 'undefined') ? _worldMouse() : null });
     // FATALITY / MERCY scenes (update183) — and the ECLIPSE's shockwave after her hull has gone (update193)
     if (_enemyShip && typeof Finish !== 'undefined') Finish.drawScene(ctx);
     // A survivor lying on a wreck says so (update90b).
@@ -6599,19 +6640,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _drawTractor(ctx);
     _drawHorusEye(ctx);
     _drawCrewSelection(ctx);
-    _drawBodyMenu(ctx);
+    const _flat = (fn) => (_lens ? Lens.flat(ctx, fn) : fn());        // the screen's own things in the middle of the world's
+    _flat(() => _drawBodyMenu(ctx));
 
     // Nebula haze in front — the battle feels buried in the cloud
-    if (_nebulaCombat) {
+    if (_nebulaCombat) _flat(() => {
       ctx.fillStyle = 'rgba(140,60,200,0.07)';
       ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
-    }
+    });
 
     // Victory: JUMP button (player leaves when ready)
     // (Boss phase machine moved to _updateCombat — it used to race
     //  the victory screen here in draw, which looked like a restart.)
 
-    if (CombatManager.isVictory() && !(typeof Finish !== 'undefined' && Finish.holdVictory?.())) {
+    if (CombatManager.isVictory() && !(typeof Finish !== 'undefined' && Finish.holdVictory?.())) _flat(() => {
       const W = Renderer.getWidth();
       const hover = Utils.pointInRect(Input.mouse.x, Input.mouse.y, W/2 - 80, 90, 160, 40);
       ctx.fillStyle = hover ? 'rgba(26,255,140,0.3)' : 'rgba(13,17,32,0.9)';
@@ -6621,11 +6663,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.font = '14px Orbitron, monospace';
       ctx.textAlign = 'center';
       ctx.fillText('JUMP [ENTER]', W/2, 115);
-    }
+    });
     if (_light) { LightFX.hulls(ctx, _light); if (typeof PixFX !== 'undefined') LightFX.rings(ctx, PixFX.active(), PixFX.now()); }
     CombatManager.draw(ctx);
     CombatManager.drawBeams(ctx);
     Particles.draw(ctx, 1);
+    if (_lens) Lens.end(ctx, _lens);
     if (_jolt) ctx.restore();
     if (_cine) ctx.restore();                      // the film's camera ends with the world (update193)
     /* THE PANELS MAKE ROOM FOR THE FILM (update388): they draw back to the top and the bottom edge as the black bars
@@ -6652,7 +6695,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const W = Renderer.getWidth();
       const prog = CombatManager.retreatProgress;
       if (prog > 0) {
-        const rb = { x: W / 2 - 90, y: 42, w: 180, h: 22 };
+        const rb = { x: W / 2 - 90, y: _underPlate().jump ?? 68, w: 180, h: 22 };
         ctx.fillStyle = 'rgba(13,17,32,0.85)';
         ctx.beginPath(); ctx.roundRect(rb.x, rb.y, rb.w, rb.h, 4); ctx.fill();
         ctx.fillStyle = 'rgba(255,124,32,0.35)';
@@ -6666,7 +6709,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         ctx.textAlign = 'left';
       }
       if (_boardingParty) {
-        const bb = { x: W / 2 - 90, y: prog > 0 ? 70 : 42, w: 180, h: 22 };
+        const bb = { x: W / 2 - 90, y: _underPlate().pod ?? 68, w: 180, h: 22 };
         ctx.fillStyle = 'rgba(13,17,32,0.85)';
         ctx.beginPath(); ctx.roundRect(bb.x, bb.y, bb.w, bb.h, 4); ctx.fill();
         ctx.strokeStyle = '#ff2d44'; ctx.lineWidth = 1;
@@ -6754,7 +6797,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (!anchored) {
         ['piloting', 'engines'].forEach(type => {
           const sys = _enemyShip.getSystem(type);
-          const r = sys ? _enemyShip.getRoomById(sys.roomId) : null;
+          const r = _onScreen(sys ? _enemyShip.getRoomById(sys.roomId) : null);
           if (!r) return;
           ctx.globalAlpha = pulse;
           ctx.strokeStyle = '#ff2d44'; ctx.lineWidth = 2;
@@ -6770,7 +6813,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // Targeting mode — highlight enemy rooms
     if (_selectedWeapon && _enemyShip) {
       ctx.save();
-      _enemyShip.rooms.forEach(r => {
+      _enemyShip.rooms.map(_onScreen).forEach(r => {
         const hover = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
         ctx.strokeStyle = hover ? '#ff2d44' : 'rgba(255,45,68,0.4)';
         ctx.lineWidth = hover ? 3 : 1.5;
@@ -7441,8 +7484,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.textAlign = 'center';
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillStyle = '#c08a52';
-    ctx.fillText(A.warn ? '◆ ASTEROID FIELD — ROCK INCOMING' : `◆ ASTEROID FIELD — next rock in ${Math.max(0, Math.ceil(A.t))} s`,
-                 W / 2, 116);
+    const word = () => ctx.fillText(A.warn ? '◆ ASTEROID FIELD — ROCK INCOMING' : `◆ ASTEROID FIELD — next rock in ${Math.max(0, Math.ceil(A.t))} s`,
+                                    W / 2, (_underPlate().rocks ?? 106) + 10);
+    if (typeof Lens !== 'undefined') Lens.flat(ctx, word); else word();      // a line of the screen, not of the world (update391)
     if (A.warn) {
       const ship = A.warn.side === 'player' ? _playerShip : _enemyShip;
       const room = ship?.getRoomById?.(A.warn.roomId);
@@ -9888,7 +9932,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       title: `DESTINY TABLETS — ${cap.name}`,
       subtitle: `Karma ${Math.round(cap.karma ?? 50)} · wall in column ${wall}`
               + ` · ${wall - 1} good / ${Chips.COLS - wall} evil`
-              + ` · ${Chips.cellsFor(cap.level)}/25 cells (level ${cap.level})`,
+              + ` · ${Chips.cellsFor(cap.level)}/25 cells open${Chips.cellsFor(cap.level) < 25 ? ` — one more at commander level ${Chips.cellsFor(cap.level) + 1}` : ''}`,
       leftLabel: 'BASE WAREHOUSE',
       holdLabel: 'TABLETS',
       portType: 'general',

@@ -516,7 +516,23 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update390 (26.12) — RADIO I WŁĄCZANIE MODUŁÓW PRZY STARCIE, NAGRODY NIE ZNIKAJĄ, BROŃ I ZAŁOGA BEZ RAMEK, TŁO BEZ LINII
+## 5-0. update391 (26.12) — SZERSZY WIDOK W WALCE, KRÓTKIE DZIAŁA, NIŻSZA LISTA ZAŁOGI, JEDNA LICZBA KRESEK, MAPA BEZ NACHODZENIA, LAMPY BAZY W KOLORZE DOMU
+- `js/lens.js` (`Lens`): walka rysowana w skali `VIEW.z` (0,86) wokół punktu (`ax`, `ay`), wróg stoi dalej w prawo. **Dwa miejsca:** ŚWIAT (kadłuby, ludzie, pociski, skrzynie) i EKRAN (panele, lista, kursor). Trafianie myszą w cokolwiek na statku: `Lens.mouse()` albo `_worldMouse()` w game.js. Ramka, dymek, menu nad czymś ze świata: `Lens.screen` / `Lens.rect` (`_onScreen`). Napis ekranu w środku rysowania świata: `Lens.flat(ctx, fn)`. Poza walką wszystko oddaje to, co dostało. Zasady gry tego nie czytają.
+- Miejsca kadłubów: `Ship.stationFor` / `bossStation` liczą się przez `Lens.at` (`foeRight`, `towerRight`, `foot`). Granica ucieczki w pościgu i brzegi łupu też.
+- Światło walki: mapa `LightFX.MAP` 1520×880, `wide()` — inaczej blask ucięty prostą linią przy brzegu.
+- Broń: `GUN_BAR` 204×32 (było 312×42), ładunek jest dolną krawędzią paska, stan pod nazwą (READY / sekundy / NO CREW! / NO AMMO!), AUTO przełącznikiem.
+- Lista załogi: `CREW_LOOK.bare` wiersz 30 px, broń na rogu portretu bez ramki, ikonki stanu z prawej strony wiersza; karta załoganta otwiera się za nimi (`crewPanelX`). Mapa sektora przesunięta o `SectorMap.ASIDE` (40), żeby ikonki się zmieściły.
+- **Jedna liczba kresek**: `Renderer.crewPips(c)`, `pipsLit`, `hpCol`, `drawPipRow` — lista, karta (HP, AIR, FOOD, ENERGY), nad głową, koszary, okno rozmowy. Nowe miejsce z HP załoganta ma ich używać.
+- Mapa: SHOW SHIP, CARGO i sonda w pasku tytułu mapy (`_mapToggleRect`), zlecenia w osobnym rzędzie nad mapą (`RUN_GOALS_BOX`, chipy z rysowaną ikonką), pieniądze i paliwo tylko na górnej płycie, miejsce na Księżycu w rogu, polowania na lewo od płyty, CARB na osobnej płytce.
+- `_underPlate()` w game.js: skok, kapsuła, patrol i asteroidy jedno pod drugim pod rzędem zleceń. Skala karmy: `maatY` w stanie dla `UI.draw`.
+- Budynki bazy: `tools/v391/paint_masks.py` robi z obrazka maskę tego, co pomarańczowe (`art/mask_town55_*.webp`, `mask_bg_town.webp`). `UIKit.housePaint` z maską zmienia tylko te miejsca, ściany zostają szare. To samo okucia rękawa w hangarze i loadoucie (`mask_jb_*`, `DockArt.bridgeHouse(dom)`); w portach rękaw cały w kolorze portu (`bridgeHouse(dom, true)`). Bez maski (hangary portów, mostki) po staremu. **Po podmianie obrazka budynku albo rękawa puścić skrypt.**
+- `art/manifest.json` „version” dokłada się do adresu każdego obrazka: **po zmianie jakiejkolwiek grafiki podbić**, inaczej przeglądarka pokazuje starą (tak było z tłem w 390).
+- Przegląd 89 ekranów: THE BOOK w ramce bazy (`V57.book`), nazwy na Księżycu nie nachodzą (`_spotFor`), znak stoczni przy nazwie statku, MAIN MENU obok LOADOUT, ramka wybranego zlecenia pod zakładką, opisy modułów w porcie w 3 linijkach, plakietka kapitana wroga nad ikonami.
+- Kapitan bossa: z domu, który zbudował statek, nigdy z domu gracza (`BossBattle._seatCommander`; był losowany z czterech).
+- `tools/film/film.js` korzysta z widoku gry (`Lens.VIEW`), swojej kamery już nie ma.
+- Testy: stare zestawy mają `Lens.VIEW.on = false` i `V57.book = false` (harness); sekcja 558t; `browser_test` SESSION 10 (prawdziwa mysz przez soczewkę, piksele budynków).
+
+## 5-0a000000000. update390 (26.12) — RADIO I WŁĄCZANIE MODUŁÓW PRZY STARCIE, NAGRODY NIE ZNIKAJĄ, BROŃ I ZAŁOGA BEZ RAMEK, TŁO BEZ LINII
 - Nagrody ze skrzyń: `Base.openCrate` pisał do półki w zapisie, a `BaseScreen` trzymał starą siatkę i `_commitPack` ją nadpisywał. Teraz `_freshStore()` (co klatkę, przed wypożyczeniem i przed startem) porównuje `_storeOf` z półką w zapisie i czyta ją od nowa. Co się nie mieści, zostaje w skrzyni (`crate.left`), skrzynia stoi dalej na placu.
 - `js/radio.js` (`Radio`): kwestie na dole ekranu — kto mówi, głos jako słupki, tekst wypisywany w tempie mowy (`LOOK.cps`). Teksty: `LAUNCH` (4 zestawy), `PORT` (3). Głos: `Audio.radioVoice(sekundy, wysoki)` → `{ stop }`. Harold przy lądowaniu mówi tym samym głosem (`_haroldSays`).
 - `js/preflight.js` (`Preflight`): po LAUNCH dach zdjęty, wszystko ciemne, moduły zapalają się po kolei (`ORDER`, „… ONLINE”), potem dach i dopiero `DockArt.depart()`. Moduł bez energii zostaje ciemny. Klik: od razu wylot, drugi klik: mapa. Tylko obraz: moce statku podmieniane na czas rysowania i przywracane (`ship._lampsOf`).

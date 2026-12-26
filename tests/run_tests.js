@@ -13548,12 +13548,13 @@ section('198. The ore you are carrying is on the screen');
        'and it is an ore shape of its own, not the warhead the missiles use');
   }
 
-  // The map screen carries it too — that is where salvage detours are decided.
+  // The map screen carries it too — that is where salvage detours are decided. On the plate over the chart; the chart's own
+  // second copy of the money, the fuel and the ore went in update391 (its title row is the buttons').
   {
     const map = new SectorMap(1, 99);
-    const seen = captureText(ctx, () =>
-      Renderer.drawMapScreen(map, null, ship.cargo)).map(d => d.t).join(' | ');
-    ok(/He3 10/.test(seen), `the map shows the ore as well (${seen.slice(0, 120)})`);
+    const chart = captureText(ctx, () => Renderer.drawMapScreen(map, null, ship.cargo)).map(d => d.t).join(' | ');
+    const seen = chart + ' | ' + captureText(ctx, () => Renderer.drawHUD({ playerShip: ship })).map(d => d.t).join(' | ');
+    ok(/He3 10/.test(seen) && !/He3/.test(chart), `the map shows the ore as well (${seen.slice(0, 120)})`);
   }
 })();
 
@@ -33691,7 +33692,7 @@ section('318. A longer, wider sector (132): nine columns by five rows, eight jum
   /* ── 5. THE SCREEN AND THE CLICK ON ONE RECTANGLE ────────── */
   const W = Renderer.getWidth(), H = Renderer.getHeight();
   const org = SectorMap.origin(W, H);
-  ok(org.x === Math.round((W - G.w) / 2), 'the map is centred');
+  ok(org.x === Math.round((W - G.w) / 2) + SectorMap.ASIDE && SectorMap.ASIDE === 40 && SectorMap.panelOf(org).x + SectorMap.panelOf(org).w <= W - 90, 'the map stands 40 px right of the middle (update391: the marks beside the crew list), clear of the right edge');
   const m = new SectorMap(1, 99, null, 3, true);
   const shifts = [];
   const realT = ctx.translate;
@@ -37220,7 +37221,7 @@ section('347. DISPATCH: jobs instead of side objectives — taken at the base, t
   /* ── 8. THE JOBS LINE, AND ITS TIP ── */
   Save.updateRun({ jobs: [J({ id: 'jt', crates: 3, port: 'science', sector: 2, state: 'aboard' })] });
   t = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: ship })));
-  ok(t.some(o => o.t === 'JOBS') && t.some(o => o.t === '▣×3 → science post · s2'), 'where OBJ was: JOBS and a chip for each');
+  ok(t.some(o => o.t === 'JOBS') && t.some(o => o.t === '×3 → science post · s2'), 'where OBJ was: JOBS and a chip for each');      // update391: a drawn crate before it, not the sign
   const chip = Renderer.jobChipRects()[0];
   Input.mouse.x = chip.x + 3; Input.mouse.y = chip.y + 3;
   let id = null; t = captureText(ctx, () => { id = Renderer.drawJobTip(ctx); });
@@ -37311,7 +37312,7 @@ section('348. A passenger: on the bridge, one of ours to every hazard and nobody
   Save.updateRun({ jobs: [{ ...job, id: 'jy', state: 'aboard' }] });
   const man4 = quiet(() => T._boardPassenger({ ...job, id: 'jy' })); man4.hp = 40;
   let t = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: player })));
-  ok(t.some(o => o.t === '☺ Marrow → science post · s1 · 40hp'), 'his chip: name, where, HP');
+  ok(t.some(o => o.t === 'Marrow → science post · s1 · 40hp'), 'his chip: name, where, HP');
   const chip = Renderer.jobChipRects()[0]; Input.mouse.x = chip.x + 2; Input.mouse.y = chip.y + 2;
   t = captureText(ctx, () => Renderer.drawJobTip(ctx));
   ok(t.some(o => o.t === 'PASSENGER · Dr. Ilse Marrow') && t.some(o => /HP 40\/\d+ · fed \d+%/.test(o.t)), 'his tip: HP and how fed he is');
@@ -37454,7 +37455,7 @@ section('349. The prison: a node of its own, built as a hull (the standard for s
   ok(player.getSystem('carbonite').power >= 1, 'and the bay lit for them, as far as the reactor has spare');
   T.playerShip = player;
   let t = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: player })));
-  ok(t.some(o => o.t === '⛓×2/2 → prison · s1'), 'the JOBS chip: men aboard, of how many, where to');
+  ok(t.some(o => o.t === '×2/2 → prison · s1'), 'the JOBS chip: men aboard, of how many, where to');
 
   /* ── 7. THE INTAKE ── */
   while (Save.wanted().length < 1) Save.addWanted(1);
@@ -43521,7 +43522,7 @@ section('403. The demo review\'s leftovers (216): the full title; texts inside t
   const patrol = sb.EVENTS?.find?.(e => e.id === 'rebel_patrol') ?? null;
   ok(/label: 'Pay the toll — 10–20 CC', result: \{ scrap: \[-20,-10\] \}/.test(read('js/map.js')) && (!patrol || /CC/.test(patrol.choices[0].label)), 'Rebel Patrol: how much, on the button');
   ok(/'Ambush risk: −2 power for BOTH ships\.'/.test(read('js/nodeview.js')), 'the nebula\'s card: a risk, not a promise');
-  ok(/`He2 \$\{he2Litres\(run, ship\)\}L`/.test(r) && /`He2 \$\{he2Litres\(run, _hudShip\)\} L`/.test(r), 'He2 in litres up top and on the chart — the gauge\'s unit (the tank itself since 225)');
+  ok(/`He2 \$\{he2Litres\(run, ship\)\}L`/.test(r) && !/`He2 \$\{he2Litres\(run, _hudShip\)\} L`/.test(r), 'He2 in litres up top — the gauge\'s unit (the tank itself since 225); once, not on the chart again (update391)');
   /* she stands on her gear */
   const S = DockArt.SEQ;
   ok(S.HOVER > 0, `she hovers ${S.HOVER} px with her gear in`);
@@ -43853,7 +43854,7 @@ section('406. jj 9.11 (220): no buttons in the header, the way round in the card
     finally { UI.notify = realN; }
     ok(T._probeBtnRect() === null, 'surveyed: the button goes');
     const tg = T._mapToggleRect(), hb = T._holdBtnRect(), box = sb.Renderer.runGoalsBox();
-    ok(Math.abs((tg.x + hb.x + hb.w) / 2 - 640) <= 1 && tg.y >= box.y + box.h && tg.y + tg.h <= P.y, `SHOW SHIP and CARGO centred under the minerals and the contract's line, over the chart (${tg.x}..${hb.x + hb.w}, y ${tg.y})`);
+    ok(Math.abs((tg.x + hb.x + hb.w) / 2 - 663) <= 1 && tg.y >= box.y + box.h && tg.y >= P.y + 4 && tg.y + tg.h <= P.y + 32, `SHOW SHIP and CARGO centred under the minerals, in the chart's title row (update391) (${tg.x}..${hb.x + hb.w}, y ${tg.y})`);
   }
   /* ── 6. ESC SHUTS THE HOLD ── */
   {
@@ -44096,7 +44097,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 40e6, `the art is light (update371: the limit 36 → 40 MB — the port's v62 rooms, stalls and windows; update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -47312,7 +47313,7 @@ section('442. jj 22.11 22:27 (256): the fighter on orders — BOARD a selected h
   // ── 5. THE WIRING ──
   const G = read('js/game.js');
   ok((G.match(/_fighterJumpOk\(\)/g) ?? []).length >= 3, 'both jumps (the map and a retreat) ask about her first');
-  ok(/_handleFighterClick\(\) \|\| _handleDoorClick\(\)/.test(G) && /Fighters\.boardAt\(_playerShip, mx, my\)/.test(G), 'the bay\'s buttons and the BOARD click');
+  ok(/_handleFighterClick\(\) \|\| _handleDoorClick\(\)/.test(G) && /Fighters\.boardAt\(_playerShip, wx, wy\)/.test(G), 'the bay\'s buttons and the BOARD click');
   ok(/Fighters\.idle\(dt, _playerShip\)/.test(G), 'her lift runs on the map');
   ok(/planFighter\(selRoom\)/.test(read('js/portview.js')) && /op === 'fighterBuy' \|\| a\.op === 'fighterUp'/.test(G), 'the yard: the bay on the left, her fighter on the right');
   ok(/p\.fromFighter && p\.pilot/.test(read('js/combat.js')), 'her pilot learns from her hits');
@@ -47923,7 +47924,7 @@ section('449. jj 26.11 (263): the fighter on the hangar\'s icon (LAUNCH · RECAL
   ok(/if \(c && !c\.isRobot\) board\(ship, f, c\); \}\s+\/\/ a robot does not fly her/.test(read('js/fighters.js')), 'their robot at the console does not climb in to fly');
   /* 7. the menu */
   const G = read('js/game.js');
-  ok(/const fbay = typeof Fighters !== 'undefined' \? Fighters\.boardAt\(_playerShip, mx, my\) : null;/.test(G), 'right-click on her opens her menu (update268: with nobody selected too)');
+  ok(/const fbay = typeof Fighters !== 'undefined' \? Fighters\.boardAt\(_playerShip, wx, wy\) : null;/.test(G), 'right-click on her opens her menu (update268: with nobody selected too)');
   ok(/function _fighterMenuActs\(\) \{ return _fighterMenu\?\.air \? \['frecall', 'feject'\] : \['board', 'fout'\]; \}/.test(G) && /board: 'BOARD', fout: 'OUT'/.test(read('js/renderer.js')), 'two rows: BOARD and OUT (update291: RECALL and EJECT in the air)');
   ok(/const bay = null;/.test(G), 'a left click on her is a click on the bay (no BOARD there any more)');
   /* 8. a carrier from the yard */
@@ -50168,7 +50169,7 @@ section('478. update291 (jj 3.12 9:20, part 2): the fighter — her skin over he
     Fighters.settle(player);
     ok(player.crew.includes(man) && player.crew.includes(bot) && man.hp <= Math.round(man.maxHp * FIGHTER.EJECT_HP), 'they are picked up after the fight, hurt');
     ok(/if \(f\.state === 'crashing'\) \{ drawCrash\(ctx, f, G, T, !ship\.isPlayer, now\); return; \}/.test(FI), 'her fall is drawn');
-    ok(/_fighterMenuActs\(\) \{ return _fighterMenu\?\.air \? \['frecall', 'feject'\]/.test(GM) && /Fighters\.airAt\(_playerShip, mx, my\)/.test(GM), 'a right click on her in the air: RECALL, EJECT');
+    ok(/_fighterMenuActs\(\) \{ return _fighterMenu\?\.air \? \['frecall', 'feject'\]/.test(GM) && /Fighters\.airAt\(_playerShip, wx, wy\)/.test(GM), 'a right click on her in the air: RECALL, EJECT');
   });
 
   /* ── 6. NEVER FORGOTTEN; HOME WITH US IN PORT ── */
@@ -50507,7 +50508,7 @@ section('483. update294 (jj 3.12 14:41 — „zróbmy b fabułę"): the LUNAR CL
     Base.get().lunarDay = 27.5;
     const box = Renderer.drawLunarClock(ctx, 430 + 462, 54, { align: 'right', size: 11 });
     ok(box && box.x + box.w <= 430 + 466 && box.x > 430 + 390, `on the HUD under the plate's end, clear of the goals line (${box?.x.toFixed(0)}…${(box?.x + box?.w).toFixed(0)}, ${box?.label})`);
-    ok(/drawLunarClock\(ctx, resX \+ 462, 54, \{ align: 'right', size: 11 \}\)/.test(read('js/renderer.js')), 'the HUD draws it there');
+    ok(/drawLunarClock\(ctx, resX \+ 462, RUN_GOALS_BOX\.y \+ 12, \{ align: 'right', size: 11 \}\)/.test(read('js/renderer.js')), 'the HUD draws it there');
   });
 
   /* NIGHT OVER THE BASE */
@@ -54035,7 +54036,7 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
     let box = null;
     const tx = captureText(ctx, () => { box = T._drawObjectives(ctx); }).map(o => o.t);
     const P0 = SectorMap.panelOf(SectorMap.origin(1280, 720));
-    ok(T._mapView === 'map' && box && box.h === 20 && box.y === P0.y + 30 && tx.length === 1 && /^★ FIRST RUN — Reach KESTREL RELAY/.test(tx[0]), `over the chart: one line in its top band (${tx[0]})`);
+    ok(T._mapView === 'map' && box && box.h === 20 && box.y === P0.y + 36 && tx.length === 1 && /^★ FIRST RUN — Reach KESTREL RELAY/.test(tx[0]), `over the chart: one line in its top band (${tx[0]})`);
     let card = null;
     const ct = captureText(ctx, () => { card = StoryView.drawObjectives(ctx, Story.chapterById('ch1'), Story.tasks(Story.chapterById('ch1'), Save.getRun()), 1280 - StoryView.OBJ.W - 16, 96); }).map(o => o.t);
     ok(card && ct.some(t => /^OBJECTIVES · ACT I · CHAPTER 1/.test(t)) && ct.some(t => /Reach KESTREL RELAY/.test(t)) && ct.includes('○'), 'over the ship: the card, the place, not yet ticked');
@@ -57025,7 +57026,7 @@ section('558. update371 (jj 18.12: „ok załadowane i grafiki” — GPT v62): 
   const ROOMS = ['customs', 'broker', 'gate', 'storage', 'bar', 'dock', 'quarters', 'lab'], STALLS = ['drydock', 'guns', 'qm', 'bar', 'clinic', 'broker'];
   const names = [...ROOMS.map(k => 'room_st_' + k), ...STALLS.map(k => 'stall_' + k), ...STALLS.map(k => 'room_bg_port_' + k)];
   ok(names.every(n => man.sprites.includes(n) && man.webp.includes(n) && fs.existsSync(path.join(__dirname, '..', 'art', n + '.webp'))), `the twenty v62 pictures in the art, named in the manifest as WebP (${names.filter(n => !man.webp.includes(n)).join(', ') || 'all'})`);
-  ok(man.version === 'update371', 'the manifest\'s version moves, so the browsers fetch them');
+  ok(+man.version.replace('update', '') >= 371, 'the manifest\'s version moves, so the browsers fetch them');
   const sb = loadEngine();
   const { Save, PortView, Station, Ship, Assets } = sb, ctx = initRenderer(sb);
   quiet(() => { Save.reset(); Save.load(); Save.startRun(); });
@@ -57102,7 +57103,7 @@ section('558b. update372 (jj 22.12: „ui grafika głównie nas interesuje”): 
   const G = R('js/game.js');
   const i0 = G.indexOf('  function _drawCombat(ctx)'), body = G.slice(i0, i0 + 14000);
   const pos = (s) => body.indexOf(s);
-  ok(pos('LightFX.ground(ctx, _light, CombatGround.HORIZON)') > 0 && pos('LightFX.ground(') < pos('_drawHull(_playerShip)'), 'the pools lie under the hulls');
+  ok(pos('LightFX.ground(ctx, _light, ') > pos('Lens.begin(ctx)') && pos('Lens.begin(ctx)') > 0 && pos('LightFX.ground(') < pos('_drawHull(_playerShip)'), 'the pools lie under the hulls');      // update391: inside the lens, like the lights they come from
   ok(pos('if (_light) { LightFX.hulls(ctx, _light);') > pos('_drawHull(_enemyShip)') && pos('LightFX.hulls(') < pos('CombatManager.draw(ctx)'), 'the light on the hulls, under the shots');
   ok(pos('ctx.translate(_jolt.x, _jolt.y)') > 0 && pos('if (_jolt) ctx.restore();') < pos('Renderer.drawHUD({'), 'the shake moves the world, never the panels');
   /* one Earth */
@@ -58092,7 +58093,7 @@ section('558s. update390 (jj 26.12 06:31): the rewards stay on the shelf, her mo
     const rows = Renderer.getPowerClickZones().filter(z => z.crewRef), box = Renderer.crewListRect();
     ok(!frames.some(f => /^CREW/.test(f)) && !frames.some(f => /^WEAPONS/.test(f)), `no frame round the list, none round the guns (${frames.join(', ')})`);
     ok(rows.length === 3 && rows.every(z => z.x === L.bare.x && z.w === L.bare.w) && rows[1].y - rows[0].y === rows[0].h + L.bare.gap, 'his row on its own at the edge, the next one three pixels under it');
-    ok(box && box.x === L.bare.x && box.w < 136 && box.x + box.w < Renderer.crewPanelX() && Renderer.crewPanelX() < L.cardX, `narrower than the plate, and his card comes closer (${box?.w} px, card at ${Renderer.crewPanelX()})`);
+    ok(box && box.x === L.bare.x && box.w < 136 && box.x + box.w < Renderer.crewPanelX() && Renderer.crewPanelX() < L.cardX + 40, `narrower than the plate, and his card opens past the marks beside it (update391) (${box?.w} px, card at ${Renderer.crewPanelX()})`);
     ok(L.hpPer === Renderer.PIP_HP && pipsOf.length === 3 * Math.ceil(100 / Renderer.PIP_HP), `as many boxes as over his head: ${pipsOf.length / 3} for a hundred`);
 
     /* ── 3. ONE TO THREE GUNS BESIDE THE CONSOLE ── */
@@ -58222,6 +58223,356 @@ section('558s. update390 (jj 26.12 06:31): the rewards stay on the shelf, her mo
     }
   }
   ok((+(rd('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.390), 'version 0.390');
+})();
+
+// ============================================================
+section('558t. update391 (jj 26.12 07:47): the fight seen from further away, the guns short and slim, the crew in low rows with their marks beside them, one count of boxes for one man, a chart nothing lies on, each house\'s own lamps on grey walls');
+// ============================================================
+(function testUpdate391() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Lens, Renderer, Ship, Weapon, UI, Input, SectorMap, ShipConsole, Base, BaseScreen, Save, CrewTalk, ModuleTips, LightFX, UIKit, Chase, CombatManager, CombatGround, CrewMember, Assets, Patrol, JumpScene } = sb;
+  const ctx = initRenderer(sb), T = sb.Game.__test, V = Lens.VIEW;
+  const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+  const meet = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const point = (p) => { Input.mouse.x = p.x; Input.mouse.y = p.y; };
+  const mouse0 = { x: Input.mouse.x, y: Input.mouse.y };
+  const words = (fn) => { const out = [], ft = ctx.fillText; ctx.fillText = function (s, x, y) { out.push({ s: String(s), x, y, al: ctx.textAlign, col: ctx.fillStyle }); }; try { fn(); } finally { ctx.fillText = ft; } return out; };
+  quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  ok(['js/lens.js'].every(f => rd('index.html').includes(f)) && /const VIEW = \{ on: true, /.test(rd('js/lens.js')), 'the lens is in the page, and on in the game');
+
+  /* ── 1. TWO PLACES FOR EVERYTHING ── */
+  {
+    const r = { x: 300, y: 200, w: 100, h: 50, id: 'r1' };
+    Lens.set(true);                                                     // switched off (the older suites): one and the same place
+    ok(Lens.rect(r) === r && Lens.world(500, 300).x === 500 && Lens.at(500, 300).x === 500 && Lens.begin(ctx) === false, 'the lens off: everything where it was');
+    V.on = true; Lens.set(false);
+    ok(Lens.rect(r) === r && Lens.screen(500, 300).x === 500 && Lens.begin(ctx) === false && Lens.at(500, 300).x !== 500, 'no fight: the same — only where a hull is to stand is worked out beforehand');
+    Lens.set(true);
+    let bad = 0; [[0, 0], [640, 360], [1280, 720], [30, 400], [-90, 810]].forEach(([x, y]) => { const w = Lens.world(x, y), s = Lens.screen(w.x, w.y); if (!near(s.x, x) || !near(s.y, y)) bad++; });
+    const q = Lens.rect(r), a = Lens.screen(V.ax, V.ay);
+    ok(!bad && near(a.x, V.ax) && near(a.y, V.ay), 'there and back again, and one point stays where it was');
+    ok(near(q.w, 100 * V.z) && near(q.h, 50 * V.z) && q.id === 'r1' && V.z > 0.8 && V.z < 0.92, `a room is ${Math.round(V.z * 100)}% of its size on the screen, and it is still that room`);
+    point({ x: 900, y: 250 }); const m = Lens.mouse(); ok(near(m.x, Lens.world(900, 250).x) && near(m.y, Lens.world(900, 250).y), 'the pointer among the hulls');
+    /* what is drawn between begin and end stands where Lens.screen says; `flat` is the screen again */
+    let M = [1, 0, 0]; const st = [], keep = {}; ['save', 'restore', 'translate', 'scale'].forEach(k => { keep[k] = ctx[k]; });
+    ctx.save = () => st.push(M); ctx.restore = () => { M = st.pop(); }; ctx.translate = (x, y) => { M = [M[0], M[1] + M[0] * x, M[2] + M[0] * y]; }; ctx.scale = (k) => { M = [M[0] * k, M[1], M[2]]; };
+    const put = (x, y) => ({ x: M[0] * x + M[1], y: M[0] * y + M[2] });
+    try {
+      const was = Lens.begin(ctx), w = put(700, 260), s = Lens.screen(700, 260); let f = null; Lens.flat(ctx, () => { f = put(700, 260); });
+      const deep = Lens.depth; Lens.end(ctx, was); const after = put(700, 260); let g = null; Lens.flat(ctx, () => { g = put(700, 260); });
+      ok(was && near(w.x, s.x) && near(w.y, s.y), 'the canvas is in world pixels between the two');
+      ok(near(f.x, 700, 1e-6) && near(f.y, 260, 1e-6) && near(f.x, g.x, 1e-6), 'and a word of the screen keeps its place inside it');
+      ok(deep === 1 && Lens.depth === 0 && st.length === 0 && after.x === 700, 'nothing left on the canvas afterwards');
+    } finally { Object.assign(ctx, keep); }
+  }
+
+  /* ── 2. THEIRS FURTHER AWAY ── */
+  {
+    const side = (k, lens) => { V.on = lens; const s = Ship.stationFor(k, false), e = new Ship(k, false, s.x, s.y); const b = e.roomBounds(); V.on = true; Lens.set(lens); const r = Lens.rect(b); Lens.set(true); return { at: s, right: r.x + r.w, left: r.x }; };
+    const ours = (lens) => { V.on = lens; const s = Ship.stationFor('frigate', true); V.on = true; return s; };
+    ok(ours(true).x === ours(false).x && ours(true).y === ours(false).y, 'ours stands where she stood');
+    ['enemy_gunship', 'enemy_frigate'].forEach(k => {
+      const a = side(k, false), b = side(k, true), P0 = new Ship('frigate', true, ours(true).x, ours(true).y).roomBounds();
+      const gap0 = a.left - (P0.x + P0.w), gap1 = b.left - Lens.rect(P0).x - Lens.rect(P0).w;
+      ok(gap1 > gap0 + 60 && b.right <= 1280, `${k}: ${Math.round(gap0)} → ${Math.round(gap1)} px between the two, and still on the screen`);
+    });
+    /* with her picture: its edge at the screen's; a tower's rooms and its foot where they were on the screen */
+    const so = Assets.source, ge = Assets.get; Assets.source = () => 'file'; Assets.get = () => ({ width: 1, height: 1 });
+    try {
+      const pic = (k) => { const s = Ship.stationFor(k, false), g = Lens.rect(new Ship(k, false, s.x, s.y).hullArtGeometry().box); return g.x + g.w; };
+      const right = ['enemy_gunship', 'enemy_frigate'].map(pic); ok(right.every(x => near(x, V.foeRight, 1.5)), `the edge of their picture at the screen's edge (${right.map(Math.round).join(', ')})`);
+      const s = Ship.bossStation('boss_station'), e = new Ship('boss_station', false, s.x, s.y), r = Lens.rect(e.roomBounds()), F = CombatGround.footOf(e);
+      ok(near(r.x + r.w, V.towerRight, 1.5) && near(Lens.screen(0, F.y).y, V.foot, 1.5), `a tower's rooms end at ${Math.round(r.x + r.w)}, its foot at ${Math.round(Lens.screen(0, F.y).y)} — on the plain, all of it on the screen`);
+    } finally { Assets.source = so; Assets.get = ge; }
+    /* the chase: her way out is the screen's edge */
+    const seen = [], st = Chase.step; Chase.step = (c, p, e, dt, W) => { seen.push(W); return null; };
+    try { const c = makeCombat(sb); T.STATE = 'combat'; Lens.set(true); CombatManager.chase = { mode: 'x' }; quiet(() => CombatManager.update(0.02)); } finally { Chase.step = st; CombatManager.chase = null; }
+    ok(seen.length > 0 && near(seen[0], Lens.at(1280).x), `she has got away when she is off the SCREEN (${seen[0]?.toFixed?.(0)} of the world)`);
+  }
+
+  /* ── 3. A CLICK FINDS WHAT IS UNDER IT ── */
+  {
+    const { player: P, enemy: E } = makeCombat(sb); T.STATE = 'combat'; Lens.set(true);
+    const far = (list, f) => list.slice().sort((a, b) => f(b) - f(a))[0], off = (p) => Math.hypot(p.x - V.ax, p.y - V.ay);
+    const d = far(P.doors.filter(q => !q.isAirlock), off), m0 = d.mode;
+    point({ x: d.x, y: d.y }); quiet(() => T._handleDoorClick()); const raw = d.mode;
+    point(Lens.screen(d.x, d.y)); quiet(() => T._handleDoorClick());
+    ok(off(d) * (1 - V.z) > 30 && raw === m0 && d.mode !== m0, `a hatch opens where it is seen (${m0} → ${d.mode}), not ${Math.round(off(d) * (1 - V.z))} px beside it`);
+    const c = far(P.crew.filter(q => !q.isPet), off);
+    point(Lens.screen(c.x, c.y + CrewMember.HIT.cy)); ok(c.nameShown() === true, 'his name under the pointer');
+    point({ x: c.x, y: c.y + CrewMember.HIT.cy }); UI.deselectCrew?.(); ok(c.nameShown() === false, 'and not where he would have stood');
+    const s = far(P.systems.filter(q => q.badgeRect?.()), q => off(q.badgeRect())), b = s.badgeRect();
+    point(Lens.screen(b.x + b.w / 2, b.y + b.h / 2)); ok(UI.moduleUnderMouse(P) !== null, 'a module\'s badge under the pointer');
+    /* his words over his head, their size kept */
+    const man = c, tip = Lens.screen(man.x, man.y - 18), box = CrewTalk.bubbleRect(ctx, { crew: man, key: 'x', text: 'Quiet out here.', t: 0 }, [P]);
+    ok(near(box.tipX, tip.x, 1) && near(box.tipY, tip.y, 1) && box.y + box.h < tip.y && box.x < tip.x && box.x + box.w > tip.x, `what he says over his head on the screen (${Math.round(box.tipX)}, ${Math.round(box.tipY)})`);
+    /* the band, the wheel, the aim: the mouse as it comes */
+    const press = (o) => { ['leftPressed', 'leftDown', 'leftReleased', 'rightPressed'].forEach(k => { Input.mouse[k] = !!o[k]; }); };
+    const bnd = P.roomBounds(), a0 = Lens.screen(bnd.x - 12, bnd.y - 12), a1 = Lens.screen(bnd.x + bnd.w + 12, bnd.y + bnd.h + 12);
+    UI.deselectCrew?.();
+    point(a0); press({ leftPressed: true, leftDown: true }); quiet(() => T._crewMouseUpdate());
+    point(a1); press({ leftDown: true }); quiet(() => T._crewMouseUpdate());
+    press({ leftReleased: true }); quiet(() => T._crewMouseUpdate()); press({});
+    ok(UI.getSelectedCrewAll().length === P.crew.filter(q => q.isPlayer && !q.isPet && !q.dead).length, `a band drawn round her on the screen takes everybody (${UI.getSelectedCrewAll().length})`);
+    UI.deselectCrew?.(); point(Lens.screen(c.x + 12, c.y + 14)); press({ leftPressed: true, leftDown: true }); quiet(() => T._crewMouseUpdate());      // …from his far corner, round him alone
+    point(Lens.screen(c.x - 12, c.y - 34)); press({ leftDown: true }); quiet(() => T._crewMouseUpdate()); press({ leftReleased: true }); quiet(() => T._crewMouseUpdate()); press({});
+    ok(UI.getSelectedCrewAll().includes(c), 'and one drawn round one man takes him');
+    UI.deselectCrew?.(); const hand = P.crew.find(q => q !== c && !q.isPet); UI.selectCrew(hand);
+    point(Lens.screen(c.x, c.y + CrewMember.HIT.cy)); press({ rightPressed: true }); quiet(() => T._crewMouseUpdate()); press({});
+    const menu = T.bodyMenu, foot = Lens.screen(c.x, c.y); ok(!!menu && near(menu.x, foot.x, 1) && near(menu.y, foot.y, 1), `the wheel opens on the man where he is seen (${menu && Math.round(menu.x)}, ${menu && Math.round(menu.y)})`);
+    T.bodyMenu = null; UI.deselectCrew?.();
+    const gun = new Weapon('laser_basic'), ip = Input.isPressed; P.weapons = [gun]; gun.armed = false; gun.charge = 0; T.derelictOffered = true; T.STATE = 'combat'; Lens.set(true);
+    const want = far(E.rooms.filter(q => q.system), q => Math.hypot(q.cx - V.ax, q.cy - V.ay));
+    try {
+      Input.isPressed = (k) => k === 'Digit1'; quiet(() => T._updateCombat(0.016)); Input.isPressed = () => false;
+      point(Lens.screen(want.cx, want.cy)); press({ leftPressed: true }); quiet(() => T._updateCombat(0.016)); press({});
+    } finally { Input.isPressed = ip; }
+    ok(gun.targetRoom === want, `a gun is aimed at the room it is pointed at (${want.system.type})`);
+    /* the wreckage: on the screen, all of it, and further to the right than the old edge */
+    const spots = Array.from({ length: 60 }, () => T._salvageSpot({ x: 1040, y: 160, w: 330, h: 230 }, [])), on = spots.map(p => Lens.screen(p.x, p.y));
+    ok(on.every(p => p.x >= 23 && p.x <= 1257 && p.y >= 119 && p.y <= 456) && spots.some(p => p.x > 1262), `a wreck's crates drift inside the screen, up to its own edge (${Math.round(Math.max(...spots.map(p => p.x)))} of the world)`);
+    /* the picture through it: the sky and the plain fill the screen, the hulls are inside */
+    const order = [], bg = Lens.begin, en = Lens.end, gd = CombatGround.draw, od = P.draw; Lens.begin = function () { order.push('begin'); return bg.apply(this, arguments); }; Lens.end = function () { order.push('end'); return en.apply(this, arguments); };
+    CombatGround.draw = function () { order.push('plain'); return gd.apply(this, arguments); }; P.draw = function () { order.push('hull'); return od.apply(this, arguments); };
+    try { quiet(() => T._drawCombat(ctx)); } finally { Lens.begin = bg; Lens.end = en; CombatGround.draw = gd; delete P.draw; }
+    const o = order.join(' '); ok(/begin (?!.*plain).*hull.*end/.test(o) && Lens.depth === 0, `the plain, then the hulls through the lens, then the screen again (${o})`);
+  }
+
+  /* ── 4. THE LIGHT OF A FIGHT REACHES THE CORNERS ── */
+  {
+    const di = ctx.drawImage; let was = LightFX.LIGHT.on; LightFX.LIGHT.on = true;
+    const big = []; ctx.drawImage = function (...a) { if (a.length === 9) big.push(a); };
+    const B0 = Lens.bounds(1280, 720);
+    try {
+      const l = [{ x: 60, y: -20, r: 200, a: 1, col: '#ffb020' }]; quiet(() => LightFX.hulls(ctx, l)); const live = big.slice(); big.length = 0;
+      Lens.set(false); quiet(() => LightFX.hulls(ctx, l)); const flat = big.slice(); Lens.set(true);
+      ok(live.length === 1 && flat.length === 1 && live[0][6] <= B0.top && flat[0][6] >= 0, `a blast up in the corner is not cut off along the old edge (${live[0][6]} / ${flat[0][6]})`);
+      const B = Lens.bounds(1280, 720); ok(LightFX.MAP.w >= B.right + 16 && LightFX.MAP.h >= B.bottom + 80, `the light map holds the whole of what is seen (${LightFX.MAP.w} × ${LightFX.MAP.h} for ${Math.round(B.right)} × ${Math.round(B.bottom - B.top)})`);
+    } finally { ctx.drawImage = di; LightFX.LIGHT.on = was; }
+  }
+
+  /* ── 5. THE GUNS, SHORT AND SLIM ── */
+  const L = Renderer.CREW_LOOK, B = L.bare, G = Renderer.GUN_BAR, lay = Renderer.reactorLayout?.();
+  Renderer.setReactorLayout('S'); L.on = true; Renderer.CONSOLE_LOOK.on = true; Renderer.HUD_LOOK.on = true;
+  const ship = new Ship('frigate', true, 80, 120);
+  quiet(() => { ship._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); }); ship.crew.forEach(c => { c.hp = c.maxHp = 100; });
+  const hud = () => words(() => Renderer.drawHUD({ playerShip: ship }));
+  try {
+    const set = (w, o) => Object.entries(o).forEach(([k, v]) => Object.defineProperty(w, k, { configurable: true, get: () => v, set() {} }));
+    ship.weapons = ['laser_heavy', 'missile_basic', 'beam_basic'].map((k, i) => new Weapon(k, i));
+    const [g1, g2, g3] = ship.weapons;
+    set(g1, { powered: true, unmanned: false, armed: false, charge: 0.5, autoFire: false }); set(g2, { powered: true, unmanned: true, armed: false, charge: 0, autoFire: false }); set(g3, { powered: true, unmanned: false, armed: true, charge: 1, autoFire: true });
+    const seen = hud(), c = Renderer.weaponCards(), z = Renderer.getPowerClickZones(), P = Renderer.sysPanelRect();
+    ok(c.length === 3 && c.every(q => q.w === G.w && q.h === G.h) && G.w <= 210 && G.h <= 34, `two thirds of the length and three quarters of the height (${c[0].w} × ${c[0].h}, they were 312 × 42)`);
+    const at = (i, re) => seen.some(o => re.test(o.s) && o.y >= c[i].y && o.y <= c[i].y + c[i].h && o.x >= c[i].x && o.x <= c[i].x + c[i].w);
+    ok(at(0, /^\d+s$/) && at(1, /^NO CREW!$/) && at(2, /^READY$/) && !at(2, /^\d+s$/), 'charging: its seconds; nobody at it: NO CREW!; charged: READY');
+    ok(c.every((q, i) => at(i, /^[⚡]\d$/) || i === 1) && c.every((q, i) => at(i, /^AUTO$/)), 'what it draws beside them, AUTO under its switch');
+    const hits = z.filter(q => q.weapon !== undefined), autos = z.filter(q => q.weaponAuto !== undefined);
+    ok(autos.every((a, i) => a.h === c[i].h && a.y === c[i].y && a.w >= 28 && near(a.x + a.w, c[i].x + c[i].w, 1) && a.x >= hits[i].x + hits[i].w && !meet(a, hits[i])), `AUTO is pressed anywhere at the bar's end (${autos[0].w} × ${autos[0].h}), the gun anywhere else`);
+    const long = seen.filter(o => o.y >= c[0].y && o.y <= c[0].y + c[0].h && o.x > P.x + P.w && o.al === 'left').map(o => o.x + o.s.length * 6);
+    ok(long.every(x => x <= autos[0].x + 1), 'and a long name stops before it');
+    /* the charge is the bar's own lower edge */
+    const boxes = []; const fr = ctx.fillRect; ctx.fillRect = function (x, y, w, h) { if (h === 3 && x >= c[0].x && x <= c[0].x + c[0].w) boxes.push({ x, y, w, c: String(ctx.fillStyle) }); };
+    try { Renderer.drawHUD({ playerShip: ship }); } finally { ctx.fillRect = fr; }
+    const row = boxes.filter(q => q.y > c[0].y && q.y < c[0].y + c[0].h), y0 = [...new Set(row.map(q => q.y))];
+    ok(y0.length === 1 && c[0].y + c[0].h - y0[0] <= 6 && row.length >= 6, `its charge along its foot, a box a second (${row.length} strokes, ${c[0].y + c[0].h - y0[0]} px from the edge)`);
+  } finally { ship.weapons = []; }
+
+  /* ── 6. THE CREW: LOW ROWS, THE MARKS BESIDE THEM, THE WEAPON ON THE FACE ── */
+  {
+    ship.crew[0].sidearm = 'laser_knife'; ship.crew[1].sidearm = null;
+    ship.crew[0].infected = true; ship.crew[0].hunger = 5; ship.crew[0].air = 0.5;
+    hud();
+    const rows = ship.crew.map(c => Renderer.crewRowRect(c)), z = Renderer.getCrewMarkZones(), arm = z.filter(q => q.arm), marks = z.filter(q => !q.arm);
+    ok(rows.every(r => r.h === 30 && r.w === B.w) && rows[1].y - rows[0].y === 32, `rows of ${rows[0].h}, 32 apart (they were 45)`);
+    const mine = marks.filter(q => q.y >= rows[0].y - 2 && q.y + q.h <= rows[0].y + rows[0].h + 2);
+    ok(mine.length >= 3 && marks.every(q => q.x >= rows[0].x + rows[0].w) && mine.every((q, i) => !i || q.x > mine[i - 1].x), `what is true of him to the right of his row (${mine.length}), none on it`);
+    ok(near(mine[0].y + mine[0].h / 2, rows[0].y + rows[0].h / 2, 1.5), 'in the middle of its height');
+    ok(Renderer.crewPanelX() >= Math.max(...marks.map(q => q.x + q.w)), `his card opens past them (${Renderer.crewPanelX()})`);
+    const face = { x: rows[0].x + 5, y: rows[0].y + 1, w: B.face, h: B.face };
+    ok(sb.CrewArms.of(ship.crew[0]) === 'laser_knife' && arm.length >= 1 && meet(arm[0], face) && arm[0].x > face.x + B.face / 3 && arm[0].y > face.y + B.face / 2, 'what he holds over the lower right corner of his face');
+    ship.crew[0].infected = false; ship.crew[0].hunger = 100; ship.crew[0].air = undefined; hud();
+    ok(Renderer.crewPanelX() === B.x + B.w + B.sideX + B.room * B.markStep + 2, 'with nothing to say: room for two is always kept, so the card does not jump about');
+  }
+
+  /* ── 7. ONE COUNT OF BOXES FOR ONE MAN ── */
+  {
+    ok(Renderer.crewPips({ maxHp: 100 }) === 5 && Renderer.crewPips({ maxHp: 80 }) === 4 && Renderer.crewPips({ maxHp: 150 }) === 8 && Renderer.crewPips(null) === 5, 'a box for every twenty of his: five for a hundred, four for eighty');
+    ok(Renderer.pipsLit(0, 5) === 0 && Renderer.pipsLit(0.01, 5) === 1 && Renderer.pipsLit(0.55, 5) === 3 && Renderer.pipsLit(1, 5) === 5, 'one as long as there is anything left, all of them only when he is whole');
+    const man = ship.crew[1]; let n = 0;
+    for (const [max, hp] of [[80, 80], [100, 55], [150, 40]]) {
+      man.maxHp = max; man.hp = hp;
+      const want = Renderer.crewPips(man), lit = Renderer.pipsLit(hp / max, want), col = Renderer.hpCol(hp / max);
+      const fr = ctx.fillRect, rects = []; ctx.fillRect = function (x, y, w, h) { rects.push({ x, y, w, h, c: ctx.fillStyle }); };
+      let list = [], card = [], head = null, bunk = null;
+      const pr = Renderer.drawPipRow, dp = Renderer.drawPips;
+      try {
+        Renderer.drawHUD({ playerShip: ship }); const r = Renderer.crewRowRect(man);
+        list = rects.filter(q => q.h === 7 && q.y >= r.y && q.y < r.y + r.h && q.x >= r.x + B.textX && q.x < r.x + r.w); rects.length = 0;
+        Renderer.drawPipRow = function (c, x, y, w, h, frac, k, cc) { card.push({ k, cc, lit: Renderer.pipsLit(frac, k) }); return pr.apply(this, arguments); };
+        UI._skillPanel(ctx, man, ship);
+        Renderer.drawPips = function (c, x, y, w, h, v, m, cc, per = Renderer.PIP_HP) { head = { k: Math.ceil(m / per), cc }; };
+        man.x = 200; man.y = 200; man._setAnim?.('idle'); quiet(() => man.draw(ctx));
+      } finally { ctx.fillRect = fr; Renderer.drawPipRow = pr; Renderer.drawPips = dp; }
+      bunk = BaseScreen._crewHp?.({ hp, maxHp: max }) ?? null;
+      const good = list.length === want && list.filter(q => q.c === col).length === lit && card.length === 3 && card.every(q => q.k === want) && card[0].lit === lit && card[0].cc === col && head?.k === want && head.cc === col && (!bunk || (bunk.n === want && near(bunk.lit * want, lit) && bunk.col === col));
+      if (good) n++; else console.error(`   ${max}/${hp}: list ${list.length}, card ${card.map(q => q.k)}, head ${head?.k}, bunk ${bunk?.n} (want ${want}, ${lit} lit)`);
+    }
+    ok(n === 3, 'on the list, in his card (hit points, air and food), over his head and in the barracks: as many boxes, as many lit, one colour');
+    man.maxHp = man.hp = 100;
+    { const pw = UIKit.pips, at = [], v5 = UIKit.V57.event, EV = sb.EventView; UIKit.V57.event = true; UIKit.pips = (c, x, y, k, lit, cc) => { at.push({ k, lit, cc }); return 0; };
+      const talk = { title: 'A VOICE', text: 'Nothing.', choices: [{ label: 'OK', result: {} }], speaker: { seed: 3, role: 'PILOT' } }, me = { name: 'Noor', role: 'COMMANDER', rec: { id: 9, name: 'Noor', race: 'terra', hp: 40, maxHp: 80 } };
+      try { EV.reset(); quiet(() => EV.draw(ctx, talk, { reporter: me })); } finally { UIKit.pips = pw; UIKit.V57.event = v5; EV.reset(); }
+      ok(at.some(q => q.k === 4 && q.lit === 2 && q.cc === Renderer.hpCol(0.5)), `and under his face when he talks to somebody (${at.map(q => `${q.lit}/${q.k}`).join(', ')})`); }
+    const bs = rd('js/basescreen.js'); ok((bs.match(/K\.bar\(ctx, [^;]*hp\.lit, \{ col: hp\.col, segments: hp\.n \}\)/g) ?? []).length === 2, 'both pictures of the barracks draw that count');
+    const rims = []; const sr = ctx.strokeRect; ctx.strokeRect = function (x, y, w, h) { rims.push({ x, w, h }); }; try { Renderer.drawPipRow(ctx, 0, 0, 100, 7, 0.4, 5, '#1aff8c'); } finally { ctx.strokeRect = sr; }
+    ok(rims.length === 3, 'and the dark ones have a rim, so they can be counted');
+  }
+
+  /* ── 8. THE CHART: NOTHING ON ANYTHING ── */
+  {
+    const was = T.STATE; T.STATE = 'map'; Lens.set(false);
+    const jobs = [{ id: 'a', kind: 'cargo', port: 'trade', sector: 1, crates: 4, state: 'aboard' }, { id: 'b', kind: 'vip', port: 'science', sector: 1, state: 'aboard', who: { name: 'Quist' } }, { id: 'c', kind: 'convict', port: 'prison', sector: 2, state: 'aboard', count: 2 }];
+    quiet(() => { Save.updateRun({ jobs }); T.sectorMap = new SectorMap(1, 8003, null, 2, true); T.playerShip = ship; });
+    try {
+      const pan = SectorMap.panelOf(SectorMap.origin(1280, 720)), show = T._mapToggleRect(), hold = T._holdBtnRect(), goals = Renderer.runGoalsBox();
+      ship.cargo.autoPlace(new sb.CargoItem('survey_probe')); const probe = T._probeBtnRect(), c2 = [show, hold, probe]; ok(!!probe, 'a probe aboard and the sector dark: its button is up');
+      const plate = Renderer.topPlateRect() ?? { x: 430, y: 4, w: 466, h: 38 };
+      ok(c2.every(r => r.y >= pan.y + 4 && r.y + r.h <= pan.y + 32 && r.x > pan.x + 280 && r.x + r.w < pan.x + pan.w - 30) && !meet(show, hold) && !meet(hold, probe), `SHOW SHIP, CARGO and the probe in the chart's title row, side by side (${c2.map(r => r.x).join('/')}, y ${show.y})`);
+      ok(near((show.x + hold.x + hold.w) / 2, plate.x + plate.w / 2, 6), 'the pair under the middle of the plate');
+      const line = { x: plate.x, y: goals.y, w: plate.w, h: goals.h };
+      ok(goals.y >= plate.y + plate.h && goals.y + goals.h <= pan.y && c2.every(r => !meet(r, line)), `the jobs' line between the plate and the chart, on neither (${plate.y + plate.h} < ${goals.y}–${goals.y + goals.h} < ${pan.y})`);
+      const seen = words(() => { Renderer.drawHUD({ playerShip: ship }); }), chips = Renderer.jobChipRects();
+      ok(chips.length === 3 && chips.every(r => r.x + r.w <= goals.x + goals.w + 1 || goals.x === undefined) && chips.every((r, i) => !i || r.x >= chips[i - 1].x + chips[i - 1].w) && chips.every(r => r.x + r.w <= 430 + 390), `three jobs on one line, clear of the day (${chips.map(r => r.txt).join(' | ')})`);
+      ok(!chips.some(r => /[▣☺⛓]/.test(r.txt)), 'a drawn picture for each, not a letter of the font');
+      const chart = words(() => Renderer.drawMapScreen(T.sectorMap, null, ship.cargo)), t = chart.map(o => o.s);
+      ok(!t.some(s => /\bCC$|^He2 |^He3 /.test(s)), 'the money and the fuel are on the plate over it, not a second time on the chart');
+      const place = chart.find(o => o.s === sb.MapTerrain.placeOf(1)); ok(!!place && place.y > pan.y + pan.h - 20 && place.x < pan.x + 40, 'the place on the moon in the chart\'s lower corner');
+      const id0 = T.sectorMap.currentId; T.sectorMap.currentId = null; const lane = words(() => Renderer.drawMapScreen(T.sectorMap, null, ship.cargo)).find(o => /CHOOSE YOUR STARTING LANE/.test(o.s)); T.sectorMap.currentId = id0;
+       ok(!!lane && lane.y > pan.y + pan.h, 'the lane\'s word under the chart, off the objective');
+      const jump = T._jumpPromptRect(); ok(jump.y >= pan.y + pan.h && near(jump.x + jump.w / 2, pan.x + pan.w / 2, 1), 'JUMP under the middle of the chart');
+      ok(pan.x >= B.x + B.w + B.sideX + B.room * B.markStep, `the chart begins past the marks beside the crew (${pan.x})`);
+      ok(pan.x + pan.w <= 1280 - 60, 'and ends on the screen');
+      const gm = rd('js/game.js'); ok(/StoryView\.drawObjectives\(ctx, ch, list, P\.x \+ P\.w \/ 2, P\.y \+ 36,/.test(gm) && show.y + show.h <= pan.y + 36, 'the chapter\'s objective under the row of buttons');
+    } finally { T.STATE = was; quiet(() => Save.updateRun({ jobs: [] })); }
+    /* the hunts: away from the plate */
+    const hs = Save.hunts; Save.hunts = () => [{ id: 1 }, { id: 2 }, { id: 3 }];
+    try { const r = Renderer.huntChipRects(); ok(r.length === 3 && r.every(q => q.x + q.size <= 430) && r[1].x + r[1].size <= r[0].x, `three hunts, all left of the plate (${r.map(q => q.x).join('/')})`); } finally { Save.hunts = hs; }
+    /* the slabs' readout on a plate of its own */
+    const cc = ship.carboniteCapacity; ship.carboniteCapacity = () => 2;
+    try { hud(); const s = Renderer.slabPlateRect(), p = Renderer.topPlateRect(); ok(!!s && !!p && s.x >= p.x + p.w && s.x + s.w < 1010, `CARB beside the plate, not over SEC (${s?.x} after ${p?.x + p?.w})`); } finally { ship.carboniteCapacity = cc; }
+    hud(); ok(Renderer.slabPlateRect() === null, 'no carbonite aboard: no plate');
+  }
+
+  /* ── 9. UNDER THE PLATE, ONE AFTER ANOTHER ── */
+  {
+    makeCombat(sb); T.STATE = 'combat'; Lens.set(true);
+    const goals = Renderer.runGoalsBox(), y0 = goals.y + goals.h;
+    const pin = (o, k, v) => { const d = Object.getOwnPropertyDescriptor(o, k); Object.defineProperty(o, k, { configurable: true, get: () => v }); return () => { if (d) Object.defineProperty(o, k, d); else delete o[k]; }; };
+    const none = T._underPlate(); ok(none.jump === undefined && none.end > y0, 'nothing going on: nothing there');
+    const undo = [pin(CombatManager, 'retreatProgress', 0.4), pin(CombatManager, 'asteroids', { t: 5, warn: null })], bl = Patrol.bannerLines, bp = T.boardingParty;
+    Patrol.bannerLines = () => ({ title: 'LUNAR PATROL', sub: '', bar: 0.5 }); T.boardingParty = { members: [], state: 'x' };
+    try {
+      const u = T._underPlate(), H = { jump: 22, pod: 22, patrol: 52, rocks: 12 }, ks = ['jump', 'pod', 'patrol', 'rocks'].filter(k => u[k] !== undefined);
+      ok(ks.length === 4 && u.jump >= y0 + 4 && ks.every((k, i) => !i || u[k] >= u[ks[i - 1]] + H[ks[i - 1]] + 4) && u.end >= u.rocks + 12, `the jump, the pod, the patrol, the rocks: each under the last, all under the jobs' line (${ks.map(k => u[k]).join('/')})`);
+    } finally { undo.forEach(f => f()); Patrol.bannerLines = bl; T.boardingParty = bp; }
+    /* his scale where nothing else stands */
+    const at = []; const db = Renderer.drawMaatBar; Renderer.drawMaatBar = (c, x, y) => at.push(y);
+    try { quiet(() => { UI.showMaat(50, 40); UI.update(0.4); UI.draw(ctx, { maatY: 300 }); UI.draw(ctx, {}); }); } finally { Renderer.drawMaatBar = db; }
+    ok(at.length === 2 && at[0] > 300 && at[0] < 350 && at[1] < 200, `his karma's scale goes where the screen has room for it (${at.join('/')})`);
+    const g = rd('js/game.js');
+    ok(/maatY: STATE === 'combat' \? _underPlate\(\)\.end : STATE === 'map' \? 140 : STATE === 'outcome' \? 652 : null,/.test(g), 'under the bars of a fight, under the chart\'s row, under the report');
+    ok(/\(STATE === 'map' && !_tree && !_dossier\),/.test(g), 'the log is not laid over the captain\'s road or his file');
+  }
+
+  /* ── 10. EACH HOUSE'S OWN LAMPS, THE WALLS AS THEY ARE ── */
+  {
+    const man = JSON.parse(rd('art/manifest.json')), files = fs.readdirSync(path.join(ROOT, 'art')), H = UIKit.HOUSE_PAINT;
+    const town = man.sprites.filter(n => /^town55_/.test(n) && n !== 'town55_hill');
+    ok(town.length >= 15 && [...town, 'bg_town'].every(n => man.sprites.includes('mask_' + n) && man.webp.includes('mask_' + n) && files.includes(`mask_${n}.webp`)), `every building and the deck has its mask (${town.length} + 1), the hill is rock`);
+    const jb = man.sprites.filter(n => /^jb_/.test(n)); ok(jb.length === 7 && jb.every(n => man.sprites.includes('mask_' + n) && files.includes(`mask_${n}.webp`)), 'and every piece of the boarding bridge');
+    { const keys = [], hp = UIKit.housePaint, ga = Assets.get, ha = Assets.has, DA = sb.DockArt; UIKit.housePaint = (im, h, k) => { keys.push(`${h}:${k}`); return im; }; Assets.has = () => true; Assets.get = () => ({ width: 100, height: 60, complete: true });
+      const berth = (own) => { keys.length = 0; DA.bridgeHouse('phoenix', !own); DA.bridgeArt(); return keys.slice(); };
+      try { const home = berth(true), port = berth(false); ok(home.includes('phoenix:jb_tube') && port.includes('phoenix:port_jb_tube') && !port.includes('phoenix:jb_tube'), 'at home its brackets alone take the colour, in a port all of it, like the hall round it'); }
+      finally { UIKit.housePaint = hp; Assets.get = ga; Assets.has = ha; DA.bridgeHouse(null); } }
+    ok(/DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, R\.dock, sh, seq\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, bay, sh, ph\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(A\.yard, true\);/.test(rd('js/stationhull.js')), 'the hangar and the loadout give it the house, the ports their yard');
+    ok(+(String(man.version).match(/\d+/) ?? [0])[0] >= 391, `the pictures are fetched afresh (${man.version})`);
+    const ops = [], cd = sb.document.createElement; let im = null;
+    const canv = () => { const c = { width: 0, height: 0 }; let op = 'source-over'; c.getContext = () => ({ set globalCompositeOperation(v) { op = v; }, get globalCompositeOperation() { return op; }, set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; }, set globalAlpha(v) {}, set imageSmoothingEnabled(v) {},
+      drawImage(i) { ops.push(`${op}:${i === im ? 'picture' : i?._mask ? 'mask' : 'painted'}`); }, fillRect() { ops.push(`${op}:${this._f}`); } }); return c; };
+    const get = Assets.get, has = Assets.has; const w0 = H.on; H.on = true;
+    sb.document.createElement = (k) => (k === 'canvas' ? canv() : cd.call(sb.document, k));
+    const paint = (house, key, masked) => { ops.length = 0; im = { width: 40, height: 40, complete: true }; Assets.has = (n) => masked && n === 'mask_' + key; Assets.get = (n) => (Assets.has(n) ? { width: 40, height: 40, _mask: true, complete: true } : null); quiet(() => UIKit.housePaint(im, house, key)); return ops.slice(); };
+    try {
+      const a = paint('phoenix', 'town55_t1', true), i = a.findIndex(o => o === 'destination-in:mask');
+      ok(a[0] === 'source-over:picture' && a[1] === `hue:${H.phoenix.hue}` && i > 1 && a[i + 1] === 'source-over:picture' && a[i + 2] === 'source-over:painted' && a.length === i + 3, `red only through the mask, over the building as it was painted (${a.join(', ')})`);
+      ok(!a.some(o => o.startsWith('soft-light')), 'no wash over its walls');
+      const b = paint('phoenix', 'ship_t1', false); ok(b.some(o => o.startsWith('soft-light')) && !b.some(o => /:mask$/.test(o)), 'a picture without a mask: washed whole, as before');
+      const c = paint('aquarius', 'bg_t1', true); ok(c.includes(`saturation:${H.aquarius.pool}`) && !c.some(o => o.startsWith('multiply')), 'the light on the deck: the house\'s, and faint');
+      ok(paint('terra', 'town55_t2', true).length === 0, 'Terra is the painting itself');
+    } finally { sb.document.createElement = cd; Assets.get = get; Assets.has = has; H.on = w0; }
+    ok(/const paintedTown = \(\) => _houseImg\('bg_town'\);/.test(rd('js/townview.js')), 'and the town\'s ground goes the same way');
+  }
+
+  /* ── 11. THE LESSONS AND THE TABLETS ── */
+  {
+    const D = sb.Drill.DRILL.CARD, C = ModuleTips.CARD, goals = Renderer.runGoalsBox();
+    ok(C.Y >= goals.y + goals.h && D.Y >= goals.y + goals.h, `the cards of the lessons begin under the jobs' line (${C.Y}, ${D.Y})`);
+    const mt = rd('js/moduletips.js'); ok(/const _seen = \(r\) => \(typeof Lens !== 'undefined' && r && \(r\.deck \|\| r\.cx !== undefined\) \? Lens\.rect\(/.test(mt) && (mt.match(/deck: true/g) ?? []).length >= 7, 'what they frame among the hulls is framed where it is seen');
+    const g = rd('js/game.js'), ls = rd('js/lootscreen.js');
+    ok(/cells open\$\{Chips\.cellsFor\(cap\.level\) < 25 \? ` — one more at commander level/.test(g) && !/one more at commander level/.test(ls), 'the tablets: how many squares are open is in the line under the title');
+    ok(/const foot = wh === 'hold' && _opts\?\.board \? 58 : 16;/.test(ls), 'and his scale stands inside their panel');
+    ok(/if \(hint\) ctx\.fillText\(SKIP_HINT, W \/ 2, H - 134\)/.test(rd('js/renderer.js')) && /JumpScene\.drawOverlay\(ctx, Renderer\.getWidth\(\), Renderer\.getHeight\(\), STATE === 'combat'\)/.test(g), 'ENTER — skip: over the console, not on it, and only while the fight is on the screen');
+  }
+
+  /* ── 12. EVERY SCREEN LOOKED AT: NOTHING ON ANYTHING ── */
+  {
+    const V7 = UIKit.V57, BS = rd('js/basescreen.js'), sk = UIKit.SKIN.on;
+    /* the Book in the base's frame: the same places, the same clicks */
+    const cap = { id: 'c', name: 'Mira Vance', race: 'pegasus', level: 9, karma: 50, chips: [], attrs: {} };
+    const book = (kit, o = {}) => { V7.book = kit; let r; const w = words(() => { r = quiet(() => Renderer.drawTabletBook(ctx, cap, { tab: 'all', where: 'map', ...o })); }); V7.book = false; return { r, w }; };
+    const panels = [], pn = UIKit.panel; UIKit.panel = function (...a) { panels.push(a.slice(1, 5)); return pn.apply(this, a); };
+    let oldB, newB; try { oldB = book(false); const n0 = panels.length; newB = book(true); ok(n0 === 0 && panels.length === 1, 'the Book stands in the kit\'s frame, like the Chronicle in it'); } finally { UIKit.panel = pn; }
+    ok(JSON.stringify([oldB.r.tabs, oldB.r.close, oldB.r.panel]) === JSON.stringify([newB.r.tabs, newB.r.close, newB.r.panel]), 'its tabs and CLOSE where they were');
+    const say = newB.w.find(o => /No Destiny Tablets mounted/.test(o.s)); ok(!!say && say.al === 'center' && Math.abs(say.x - 640) < 2 && Math.abs(say.y - 360) < 12, 'nothing in it: said in the middle of the page');
+    ok(/book: true/.test(rd('js/uikit.js')), 'on in the game');
+    /* the moon full of names: every place taken, and the contracts */
+    const M = sb.Moon, MV = sb.MoonView, vis = M.visible, act = M.active, fr = ctx.fillRect, labels = [];
+    M.visible = () => true; M.active = () => null;
+    try { quiet(() => MV.open('luna')); ctx.fillRect = function (x, y, w, h) { if (ctx.fillStyle === 'rgba(4,8,16,0.62)' && h === 16) labels.push({ x, y, w, h }); }; quiet(() => MV.draw(ctx, 1280, 720)); }
+    finally { ctx.fillRect = fr; M.visible = vis; M.active = act; }
+    let over = 0; labels.forEach((a, i) => labels.slice(i + 1).forEach(b => { if (a.x + 1 < b.x + b.w - 1 && b.x + 1 < a.x + a.w - 1 && a.y + 1 < b.y + b.h - 1 && b.y + 1 < a.y + a.h - 1) over++; }));
+    ok(labels.length >= 24 && over === 0, `the moon with every place on it: ${labels.length} names, ${over} on another`);
+    /* the small ones, each where it was seen */
+    ok(UIKit.iconFor('LATER ▼') === null && UIKit.iconFor('LATER') === 'cross', 'LATER ▼ turns a page: no cross on it');
+    ok(/const M = flying \? TOWN_HEAD\.menu : TOWN_HEAD\.cont;/.test(BS), 'MAIN MENU beside LOADOUT, off the gate');
+    ok(/if \(sign\) UIKit\.logo\(ctx, yard, C\.x \+ 18 \+ ctx\.measureText\(nm\)\.width \+ 24, C\.y \+ 26, 28\);/.test(BS), 'her yard\'s sign by her name, off the hull\'s number');
+    ok(BS.indexOf("ctx.strokeRect(c.x - 4, c.y - 4, c.w + 8, c.h + 8); ctx.restore(); }      // under the card") > 0 && BS.indexOf('// under the card') < BS.indexOf('{ title: kindName, icon:'), 'the picked job\'s frame under its tab');
+    ok(/ctx\.fillRect\(A\.x \+ 18, A\.y \+ 42, Math\.ceil\(ctx\.measureText\(GATE_LINE\)\.width\) \+ 12, 18\)/.test(BS), 'the strip under the gate\'s words as wide as they are');
+    /* a rank cut to a stub is not written */
+    const rec = { id: 5, name: 'Mira Vance', race: 'pegasus', level: 24, hp: 100, maxHp: 100, skills: {}, xp: 0 };
+    const long = 'click: his file · back to mess', ws = words(() => quiet(() => Renderer.drawCrewCard(ctx, rec, 20, 20, 'M', { w: 300, commander: true, hint: long }))).map(o => o.s);
+    ok(ws.includes(long) && !ws.some(s => /…$/.test(s) && s.length < 8), `no stub of a rank beside the hint (${ws.filter(s => /…/.test(s)).join(', ') || 'none'})`);
+    /* what a module on sale does is not broken off in the middle */
+    const pv = rd('js/portview.js'); ok(/if \(cut && last\) last\.items\.push\(\{ t: '…'/.test(pv) && /wrap\(o\.line, r\.x \+ 10, r\.y \+ 98, \(r\.w - 18\) \/ 5\.04, '#9fb4d0', 9, 3\);/.test(pv), 'a module on sale: three lines, and a sign when there is more');
+    /* their captain's badge clear of the icons under it */
+    const rn = rd('js/renderer.js'), top = +rn.match(/_drawFoeBadge\(ctx, state, x0 \+ 10, y0 \+ (\d+) \+ grow\)/)[1]; ok(6 + top - 14 + 20 <= 6 + 64 - 14 + 24 - 8 - 2, `a captain's badge ends over the module icons (${6 + top - 14 + 20})`);
+    UIKit.SKIN.on = sk;
+  }
+
+  /* ── 13. A BOSS'S CAPTAIN IS NEVER ONE OF YOURS ── */
+  {
+    const BM = sb.BossManager, was = Base.corp?.(), out = {};
+    try { ['terra', 'aquarius', 'pegasus', 'phoenix'].forEach(k => { quiet(() => Base.setCorp(k)); const got = new Set(); for (let i = 0; i < 12; i++) quiet(() => { BM.reset?.(); BM.captain = null; BM.start(0, 850, 120, 'station'); got.add(BM.captain?.race); }); out[k] = [...got]; }); }
+    finally { quiet(() => { BM.reset?.(); Base.setCorp?.(was ?? 'terra'); }); }
+    ok(['terra', 'aquarius', 'pegasus'].every(k => out[k].length === 1 && out[k][0] === 'phoenix') && !out.phoenix.includes('phoenix') && out.phoenix.every(Boolean), `the tower's captain is of the house that built it, and never of yours (${Object.entries(out).map(([k, v]) => `${k}: ${v}`).join(' · ')})`);
+  }
+
+  L.on = false; Renderer.CONSOLE_LOOK.on = false; Renderer.HUD_LOOK.on = false; if (lay) Renderer.setReactorLayout(lay);
+  V.on = false; Lens.set(false); point(mouse0);
+  ok((+(rd('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.391), 'version 0.391');
 })();
 
 // ============================================================

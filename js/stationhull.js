@@ -484,7 +484,7 @@ const StationScene = (() => {
       _backdrop(ctx, A, ph);
       /* …Phoenix's hangar is red as painted, its amber lamps its own: washed, the night behind its windows went red */
       if (A.yard === 'pegasus' || A.yard === 'aquarius') { _wash(ctx, A.yard, 0, _drawn.hangar.y, _dock.w + 16, wh); _wash(ctx, A.yard, _dock.w + 16, _L.feet - 22, ww, wh); }      // the hangar and the deck; the sky stays the sky
-      if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A.yard);
+      if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A.yard, true);
     }
     // the sky: stars
     if (!A) for (let i = 0; i < 120; i++) {

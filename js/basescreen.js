@@ -1958,6 +1958,7 @@ const BaseScreen = (() => {
     };
   }
 
+  const GATE_LINE = 'A ring wide enough to throw a hull at another moon. Every part you bring home wakes a little more of it.';
   function _drawGate(ctx, px, py, pw, ph) {
     const G = gateRects(), A = G.area, t = _blink;
     const { cx, cy, r: RR, seg: SEG } = G.ring;
@@ -1965,7 +1966,8 @@ const BaseScreen = (() => {
     if (G.v60 && _kitOn()) {
       UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'MOON GATE', { icon: 'reactor', accent: KIT_ACC.GATE, size: 14 });
       UIKit.panel(ctx, G.parts[0].x - 10, A.y + 52, G.parts[0].w + 20, A.h - 52, { accent: KIT_ACC.GATE, glass: 0.82 });
-      ctx.fillStyle = 'rgba(4,4,10,0.78)'; ctx.fillRect(A.x + 18, A.y + 42, 640, 18);
+      ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillStyle = 'rgba(4,4,10,0.78)'; ctx.fillRect(A.x + 18, A.y + 42, Math.ceil(ctx.measureText(GATE_LINE).width) + 12, 18);      // as wide as the words (update391): it ran over the console beside it
     } else
     if (_kitOn()) UIKit.panel(ctx, A.x, A.y + 12, A.w, A.h - 12, { title: 'MOON GATE', icon: 'reactor', accent: KIT_ACC.GATE, glass: 0.7 });   // update342
     else {
@@ -1974,7 +1976,7 @@ const BaseScreen = (() => {
       ctx.textAlign = 'left'; ctx.fillStyle = '#c06bff'; ctx.font = '18px Orbitron, monospace';
       ctx.fillText('MOON GATE', A.x + 24, A.y + 34);
     }
-    T('A ring wide enough to throw a hull at another moon. Every part you bring home wakes a little more of it.', A.x + 24, A.y + 54, '#9a88b8', 11);
+    T(GATE_LINE, A.x + 24, A.y + 54, '#9a88b8', 11);
 
     /* The lit share is the FRACTION of the whole job on the shelf — the same numbers as
        the sockets on the right, drawn round. It moves as you play. */
@@ -2459,7 +2461,7 @@ const BaseScreen = (() => {
     const seq = sh && !_yardPick && typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
     /* NO HULL IN THE CRADLE (update364): with the v60 hangar the painting's own empty cradle shows instead of the dock */
     const bareCradle = !sh && !!R.v60;
-    if (typeof DockArt !== 'undefined' && !bareCradle) DockArt.draw(ctx, R.dock, sh, seq);
+    if (typeof DockArt !== 'undefined' && !bareCradle) { DockArt.bridgeHouse?.(Base.corp?.() ?? null); DockArt.draw(ctx, R.dock, sh, seq); }      // the bridge's brackets in the house's colour (update391)
     _hangarStage = { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND };
     if (sh) {
       const onStage = Utils.pointInRect(Input.mouse.x, Input.mouse.y, _hangarStage.x, _hangarStage.y, _hangarStage.w, _hangarStage.h);
@@ -2551,10 +2553,12 @@ const BaseScreen = (() => {
     const C = R.card, f = hullFacts(sh, entry.key);
     const yard = typeof hullBuilder === 'function' ? hullBuilder(entry.key) : null, ycol = CORP_DEFS[yard]?.color ?? '#4db8ff';
     if (_kitOn()) UIKit.panel(ctx, C.x, C.y, C.w, C.h, { accent: ycol, house: ycol, glass: 0.9 });
-    if (_kitOn() && UIKit.SKIN?.on && yard) UIKit.logo(ctx, yard, C.x + C.w - 34, C.y + 62, 34);   // update338
-    else { box(C, 'rgba(8,12,22,0.93)', ycol + '88'); ctx.fillStyle = ycol; ctx.fillRect(C.x, C.y, 3, C.h); }
+    const sign = _kitOn() && UIKit.SKIN?.on && yard;
+    if (!sign) { box(C, 'rgba(8,12,22,0.93)', ycol + '88'); ctx.fillStyle = ycol; ctx.fillRect(C.x, C.y, 3, C.h); }
     ctx.font = '18px Orbitron, monospace'; ctx.fillStyle = '#e8f4ff'; ctx.textAlign = 'left';
-    ctx.fillText((SHIP_CATALOG[entry.key]?.label ?? entry.key).toUpperCase(), C.x + 18, C.y + 32);
+    const nm = (SHIP_CATALOG[entry.key]?.label ?? entry.key).toUpperCase();
+    ctx.fillText(nm, C.x + 18, C.y + 32);
+    if (sign) UIKit.logo(ctx, yard, C.x + 18 + ctx.measureText(nm).width + 24, C.y + 26, 28);      // by the name (update391: it stood on the hull's own number)
     T(`BERTH ${_shipIdx + 1}`, C.x + C.w - 18, C.y + 30, '#7a90a8', 11, 'right', true);
     const vet = !!(entry.flown || entry.data?.flown);
     T(vet ? 'veteran hull — upgrades kept' : 'factory fresh', C.x + 18, C.y + 50, vet ? '#1aff8c' : '#7a90a8', 10);
@@ -3053,10 +3057,9 @@ const BaseScreen = (() => {
     const max = Math.max(1, Math.round(c?.maxHp ?? 100));
     const hp  = Math.max(0, Math.round(c?.hp ?? max));
     const pct = Utils.clamp(hp / max, 0, 1);
-    return {
-      hp, max, pct,
-      col: pct > 0.6 ? '#1aff8c' : pct > 0.3 ? '#ffb020' : '#ff2d44',
-    };
+    /* the boxes and the colour he has everywhere (update391: Renderer.crewPips, pipsLit, hpCol) */
+    const n = Renderer.crewPips({ maxHp: max });
+    return { hp, max, pct, n, lit: Renderer.pipsLit(pct, n) / n, col: Renderer.hpCol(pct) };
   }
 
   /* ── THE BARRACKS: SLEEPING PODS (update155) ─────────────────────────
@@ -3146,7 +3149,7 @@ const BaseScreen = (() => {
                take: { x: card.x + 18, w: card.w - 36, y: card.y + 228, h: 40 },      // his file as in the kit's barracks
                rename: { x: card.x + 18, w: card.w - 36, y: card.y + 278, h: 28 },
                arm: { x: card.x + 18, w: 120, y: card.y + 334, h: 52 },
-               disarm: { x: card.x + 150, w: 100, y: card.y + 366, h: 20 },
+               disarm: { x: card.x + 150, w: 100, y: card.y + 369, h: 20 },
                shelf: _armShelfRects(card),
                hire: { x: card.x + 18, w: card.w - 36, y: card.y + card.h - 56, h: 40 } };
     }
@@ -3171,7 +3174,7 @@ const BaseScreen = (() => {
              /* HIS SIDEARM (update174, mk_174_koszary): the slot, TAKE OFF,
                 and one box for each kind of crew weapon on the shelf. */
              arm: { x: card.x + 18, y: card.y + 334, w: 120, h: 52 },
-             disarm: { x: card.x + 150, y: card.y + 366, w: 100, h: 20 },
+             disarm: { x: card.x + 150, y: card.y + 369, w: 100, h: 20 },
              shelf: _armShelfRects(card),
              hire: { x: card.x + 18, y: card.y + card.h - 56, w: card.w - 36, h: 40 } };
   }
@@ -3411,7 +3414,7 @@ const BaseScreen = (() => {
         const hp = _crewHp(rec);
         T(_clip(ctx, rec.name, w - 30), x + 10, py + 15, aboard ? '#1aff8c' : '#e2ecf8', 12, 'left', true);
         if (aboard) K.icon(ctx, 'check', x + w - 17, py + 10, 12, '#1aff8c');
-        K.bar(ctx, x + 10, py + 20, w - 20, 7, hp.pct, { col: hp.pct > 0.6 ? '#1aff8c' : hp.pct > 0.3 ? '#ffb020' : '#ff5566', segments: 5 });
+        K.bar(ctx, x + 10, py + 20, w - 20, 7, hp.lit, { col: hp.col, segments: hp.n });
         Renderer.drawSkillStrip?.(ctx, rec, x + 10, py + 33, w - 36);
         if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 18, py + 36, 1);
         _zones.push({ x, y, w, h, act: 'bunk', arg: rec.id });
@@ -3491,7 +3494,7 @@ const BaseScreen = (() => {
         const on = _picked.has(rec.id), hp = _crewHp(rec);
         T(_clip(ctx, rec.name, w - 26), x + 8, y + h + 16, on ? '#1aff8c' : '#e2ecf8', 12, 'left', true);
         if (on) K.icon(ctx, 'check', x + w - 13, y + h + 11, 12, '#1aff8c');
-        K.bar(ctx, x + 7, y + h + 21, w - 14, 7, hp.pct, { col: hp.pct > 0.6 ? '#1aff8c' : hp.pct > 0.3 ? '#ffb020' : '#ff5566', segments: 5 });
+        K.bar(ctx, x + 7, y + h + 21, w - 14, 7, hp.lit, { col: hp.col, segments: hp.n });
         Renderer.drawSkillStrip?.(ctx, rec, x + 7, y + h + 36, w - 30);
         if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 14, y + h + 38, 1);
         _zones.push({ x, y, w, h: p.h, act: 'bunk', arg: rec.id });   // the pod is the button
@@ -4033,7 +4036,6 @@ const BaseScreen = (() => {
     const v60 = kit && _v59on('supply');
     if (v60) {
       UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'THE SHELF', { icon: 'shelf', accent: KIT_ACC.SUPPLY, size: 14 });
-      F(A.x + 8, A.y + 28, 300, 32, 'rgba(4,6,10,0.78)');
     } else
     if (kit) UIKit.panel(ctx, A.x, A.y + 12, SH, A.h - 12, { title: 'THE SHELF', icon: 'shelf', accent: KIT_ACC.SUPPLY, glass: 0.62 });
     // ── the hall: corrugated wall, lamps, the bay's number painted on ──
@@ -4050,6 +4052,7 @@ const BaseScreen = (() => {
     }
     const used = g.usedCells(), cap = g.capacity, worth = g.items.reduce((n, it) => n + it.value('general'), 0);
     if (!kit) T('THE SHELF', A.x + 14, A.y + 22, '#ffd780', 13, 'left', false, 'Orbitron');
+    if (v60) { ctx.font = '11px Share Tech Mono, monospace'; F(A.x + 8, A.y + 28, Math.ceil(Math.max(ctx.measureText(`${used} / ${cap} places · ~${worth} CC`).width, 130)) + 14, 32, 'rgba(4,6,10,0.78)'); }      // as wide as its words (update391)
     T(`${used} / ${cap} places · ~${worth} CC`, A.x + (kit ? 14 : 120), A.y + (kit ? 42 : 21), used >= cap ? '#ffd700' : '#a8b8cc', 11);
     T('double-click: into her hold', A.x + 14, A.y + (kit ? 55 : 40), '#5f7893', 9);
     /* THE SAME THINGS TOGETHER (update220, jj: "w supply powinniśmy mieć również możliwość łączenia tych samych
@@ -4471,12 +4474,13 @@ const BaseScreen = (() => {
     /* Ours and theirs counted apart (update93a): an NN stake is not one
        of the men this line is about. */
     const ours = graves.filter(g => !g.enemy).length, nn = graves.length - ours;
-    ctx.fillText(graves.length
-      ? `${ours} brought home and buried${nn ? ` · ${nn} of theirs, no name` : ''}. Hover a marker to read the name.`
-      : 'Nobody is buried here yet. Keep it that way.', 40, 250);
+    /* short lines, one under another: the hill's edge begins 210 px from here (update391) */
+    const said = graves.length ? [`${ours} brought home and buried.`, ...(nn ? [`${nn} of theirs, no name.`] : []), 'Hover a marker to read the name.']
+                               : ['Nobody is buried here yet.', 'Keep it that way.'];
+    said.forEach((s, i) => ctx.fillText(s, 40, 250 + i * 15));
     if (graves.length > slots.length) {
       ctx.fillStyle = '#5f7893';
-      ctx.fillText(`(${graves.length - slots.length} more lie further up the hill)`, 40, 266);
+      ctx.fillText(`(${graves.length - slots.length} more lie further up the hill)`, 40, 251 + said.length * 15);
     }
 
     /* ── WHO NEVER CAME BACK (update68) ──────────────────────
@@ -5098,8 +5102,8 @@ const BaseScreen = (() => {
       const vip = j.kind === 'vip', con = j.kind === 'convict', kc = vip ? '#4db8ff' : con ? '#c9a6ff' : '#ffd780';
       const kindName = vip ? 'PASSENGER' : con ? 'PRISONERS' : 'SEALED CARGO';
       if (kit) {
+        if (sel) { ctx.save(); ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 10; ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(c.x - 4, c.y - 4, c.w + 8, c.h + 8); ctx.restore(); }      // under the card (update391): it ran across the tab
         UIKit.panel(ctx, c.x, c.y, c.w, c.h, { title: kindName, icon: vip ? 'crew' : con ? 'padlock' : 'cargo', accent: j.taken ? '#1aff8c' : kc, glass: 0.86, titleSize: 13 });
-        if (sel) { ctx.save(); ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 10; ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(c.x - 4, c.y - 4, c.w + 8, c.h + 8); ctx.restore(); }
       } else {
         F(c.x + 3, c.y + 4, c.w, c.h, 'rgba(0,0,0,0.4)');
         F(c.x, c.y, c.w, c.h, j.taken ? '#16261c' : '#121826');
@@ -5931,9 +5935,9 @@ const BaseScreen = (() => {
     // ── header ──
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e2ecf8'; ctx.font = '20px Orbitron, monospace';
-    ctx.fillText('LOADOUT', 24, 31);
+    ctx.fillText('LOADOUT', 24, 28);
     ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
-    ctx.fillText('drag: shelf ⇄ hold · rack ⇄ mounts · barracks ⇄ deck · a man onto a room', 24, 44);   // clear of the toast (update234)
+    ctx.fillText('drag: shelf ⇄ hold · rack ⇄ mounts · barracks ⇄ deck · a man onto a room', 24, 40);   // clear of the toast (update234), and of the panels under it (update391)
     const entry = b.ships[_shipIdx];
     const def = entry ? (SHIP_CATALOG[entry.key] || { label: entry.key }) : null;
     if (b.ships.length > 1) {
@@ -6296,7 +6300,7 @@ const BaseScreen = (() => {
       if (v.k !== 1) { ctx.translate(v.cx, v.cy); ctx.scale(v.k, v.k); ctx.translate(-v.cx, -v.cy); }
       const ph = typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
       // moored in the bay (update148)
-      if (typeof DockArt !== 'undefined') DockArt.draw(ctx, bay, sh, ph);
+      if (typeof DockArt !== 'undefined') { DockArt.bridgeHouse?.(Base.corp?.() ?? null); DockArt.draw(ctx, bay, sh, ph); }
       sh.roofAlpha = 0;              // men are posted to rooms here: always the cutaway (update118)
       if (ph) sh.moored = !ph.engines;
       ctx.save(); if (ph?.lift) ctx.translate(0, -ph.lift);
@@ -6331,8 +6335,10 @@ const BaseScreen = (() => {
       }
       ctx.restore();
     }
-    ctx.fillStyle = '#4a6080'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'center';
-    ctx.fillText('drop a man on a room to post him there · a gun on her roof to fit it', S.x + S.w / 2, S.y + S.h - 8);
+    ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    { const say = 'drop a man on a room to post him there · a gun on her roof to fit it', sw = Math.ceil(ctx.measureText(say).width) + 14;      // on a strip: over the painted floor nobody could read it (update391)
+      ctx.fillStyle = 'rgba(5,8,14,0.72)'; ctx.fillRect(Math.round(S.x + S.w / 2 - sw / 2), S.y + S.h - 18, sw, 14);
+      ctx.fillStyle = '#a8bdd6'; ctx.fillText(say, S.x + S.w / 2, S.y + S.h - 8); }
     ctx.textAlign = 'left';
   }
 
@@ -7813,7 +7819,7 @@ const BaseScreen = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText('click a place  ·  keys 1-9', W - 26, TOWN_HEAD_H + 18);
     /* the way out to the main menu (update253) */
-    const M = TOWN_HEAD.menu;
+    const M = flying ? TOWN_HEAD.menu : TOWN_HEAD.cont;      // beside LOADOUT unless CONTINUE stands there (update391): it lay on the gate's top
     _btn(ctx, M.x, M.y, M.w, M.h, '◂ MAIN MENU', { act: 'mainMenu', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
     _drawTownLaunch(ctx, W, H, b, flying);
     ctx.textAlign = 'right';
@@ -7897,6 +7903,7 @@ const BaseScreen = (() => {
     _crateView: () => _crateOpen, CRATE_VIEW,        // update352 (tests)
     _yardOrder,                                      // update353 (tests)
     _briefingChecks,                                 // update316 (tests)
+    _crewHp,                                         // update391 (tests)
     _storyCarrier, _storyModule, _storyPoster, _storyApprentice, _storySidearm, _storyItem, _storyTablet, _storyLevel, _laterLine, _news: () => _news, _actEndInfo, _destRects,   // update301/302 (tests), update311
     _state: () => ({ tab: _tab, town: _town, shipIdx: _shipIdx, picked: [..._picked],
                      commanderId: _commanderId, petId: _petId,

@@ -1682,12 +1682,14 @@ const UI = (() => {
   }
   function _maatWaits() { return _maat?.t === 0 && typeof Finish !== 'undefined' && !!Finish.banner?.(); }
   function maatShown() { return _maat ? { ..._maat } : null; }
-  function _drawMaat(ctx, W) {
+  /* …where nothing else stands (update391): it came up under the notices' place, which in a fight is the jobs' line, on the
+     chart its buttons and on the report the title itself. The game says where on each of them (`maatY`). */
+  function _drawMaat(ctx, W, at = null) {
     if (!_maat || _maatWaits() || typeof Renderer === 'undefined' || !Renderer.drawMaatBar) return;
     const m = _maat, k = Math.min(1, m.t / MAAT_SLIDE), e = 1 - Math.pow(1 - k, 3);
     const now = m.from + (m.to - m.from) * e, d = Math.round(m.to - m.from);
     const a = Math.min(1, m.t / 0.25, (MAAT_SHOW - m.t) / 0.5);
-    const B = { w: 300, h: 48 }; B.x = Math.round(W / 2 - B.w / 2); B.y = (_notifAt ?? NOTIF_BOX).y + (_notifAt ?? NOTIF_BOX).h + 6;
+    const B = { w: 300, h: 48 }; B.x = Math.round(W / 2 - B.w / 2); B.y = at ?? (_notifAt ?? NOTIF_BOX).y + (_notifAt ?? NOTIF_BOX).h + 6;
     ctx.save();
     ctx.globalAlpha = Utils.clamp(a, 0, 1);
     ctx.fillStyle = 'rgba(13,17,32,0.94)';
@@ -1729,7 +1731,7 @@ const UI = (() => {
     } else {
       _drawNotifs(ctx, W);
     }
-    _drawMaat(ctx, W);                // the scale, when his Ma'at has just moved (update288)
+    _drawMaat(ctx, W, state?.maatY);                // the scale, when his Ma'at has just moved (update288)
     _drawTooltip(ctx, W, H);
 
     // Skill panel — LEFT side, below crew roster (crew roster drawn by Renderer HUD)
@@ -1754,7 +1756,7 @@ const UI = (() => {
    *  its way to giving an order — "przeszkadza". */
   function moduleUnderMouse(ship) {
     if (!ship || typeof Input === 'undefined') return null;
-    const mx = Input.mouse.x, my = Input.mouse.y;
+    const { x: mx, y: my } = typeof Lens !== 'undefined' ? Lens.mouse() : Input.mouse;      // the badge is on the hull (update391)
     const room = ship.rooms.find(r => {
       const b = r.system?.badgeRect?.();
       return b && mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
@@ -1885,31 +1887,27 @@ const UI = (() => {
 
     // ── his hit points, in pips ──
     const f = crew.hp / Math.max(1, crew.maxHp);
-    const hpCol = f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44';
+    const hpCol = Renderer.hpCol(f);
     if (typeof ShipConsole !== 'undefined' && !crew.isRobot) ShipConsole.drawHeart(ctx, PX + 13, sy + 6, 2.6, crew.dead ? '#3a4252' : '#ff5a6e');
     txt(crew.isRobot ? 'FRAME' : 'HP', PX + 22, sy + 9, '#8ba0b8', 10);
     txt(`${Math.ceil(crew.hp)}/${crew.maxHp}`, PX + PW - 8, sy + 9, hpCol, 10, 'right');
-    Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, crew.hp, crew.maxHp, hpCol, L.hpPer);
+    const nP = Renderer.crewPips(crew), pips = (frac, col) => Renderer.drawPipRow(ctx, PX + 8, sy + 12, PW - 16, 6, frac, nP, col);      // every row of his has as many boxes (update391)
+    pips(f, hpCol);
     sy += ROW;
 
     // ── AIR and FOOD (a robot: its ENERGY), each with its icon ──
     const icon = (k, col) => (typeof UIKit !== 'undefined') ? UIKit.icon(ctx, k, PX + 13, sy + 5, 12, col) : null;
-    const channel = (frac, col) => {
-      ctx.fillStyle = '#05080e'; ctx.fillRect(PX + 8, sy + 12, PW - 16, 6);
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1; ctx.strokeRect(PX + 8.5, sy + 12.5, PW - 17, 5);
-      ctx.fillStyle = col; ctx.fillRect(PX + 9, sy + 13, (PW - 18) * Utils.clamp(frac, 0, 1), 4);
-    };
     if (crew.isRobot && typeof Robots !== 'undefined') {
       const e = Robots.energyFrac(crew), col = e < 0.2 ? '#ff2d44' : e < 0.5 ? '#ffb020' : '#ffd84a';
       icon('power', col); txt('ENERGY', PX + 22, sy + 9, '#8ba0b8');
       txt(`${Math.round(e * 100)}%`, PX + PW - 8, sy + 9, col, 10, 'right');
-      Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, e * 100, 100, col, L.hpPer);
+      pips(e, col);
       sy += ROW;
     } else if (hasAir) {
       const a = crew.airFrac(), col = a < SUIT_AIR.LOW_FRACTION ? '#ff2d44' : '#4db8ff';
       icon('air', col); txt('AIR', PX + 22, sy + 9, '#8ba0b8');
-      txt(`${Math.ceil(crew.air ?? 0)}s / ${Math.round(crew.airMax())}s`, PX + PW - 8, sy + 9, col, 10, 'right');   // seconds — stays a bar
-      channel(a, col);
+      txt(`${Math.ceil(crew.air ?? 0)}s / ${Math.round(crew.airMax())}s`, PX + PW - 8, sy + 9, col, 10, 'right');
+      pips(a, col);                                  // the seconds are written over it; the row counts like his hit points (update391)
       sy += ROW;
     }
     if (hasFood) {
@@ -1917,7 +1915,7 @@ const UI = (() => {
       const col = h <= HUNGER.STARVING ? '#ff2d44' : h < HUNGER.HUNGRY ? '#ffb020' : '#1aff8c';
       icon('ration', col); txt('FOOD', PX + 22, sy + 9, '#8ba0b8');
       txt(h <= HUNGER.STARVING ? 'STARVING' : h < HUNGER.HUNGRY ? 'hungry' : 'fed', PX + PW - 8, sy + 9, col, 10, 'right');
-      Renderer.drawPips(ctx, PX + 8, sy + 12, PW - 16, 6, Utils.clamp(h, 0, 100), 100, col, L.hpPer);
+      pips(Utils.clamp(h, 0, 100) / 100, col);
       sy += ROW;
     }
     sy += 4;

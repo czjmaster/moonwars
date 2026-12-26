@@ -446,7 +446,8 @@ class Combat {
        room off the right edge of the screen and she has got away. */
     if (typeof Chase !== 'undefined' && this.chase) {
       if (this._ai === AI_DEFS.boss) this.enemyShip.isBoss = true;
-      const W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
+      let W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
+      if (typeof Lens !== 'undefined') W = Lens.at(W).x;                     // the screen's edge, in the hulls' own pixels (update391)
       if (Chase.step(this.chase, this.playerShip, this.enemyShip, dt, W) === 'escaped') {
         this.state = COMBAT_STATE.ENEMY_FLED;
         this.escapeWhy = 'outrun';

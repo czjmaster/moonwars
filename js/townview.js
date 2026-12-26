@@ -109,7 +109,7 @@ const TownView = (() => {
   const _house = () => { try { return typeof Base !== 'undefined' ? Base.corp?.() ?? null : null; } catch (e) { return null; } };
   const _houseImg = (n) => { const im = _artImg(n), k = _house();
     return im && k && !/_hill$/.test(n) && typeof UIKit !== 'undefined' && UIKit.housePaint ? UIKit.housePaint(im, k, n) : im; };
-  const paintedTown = () => _artImg('bg_town');
+  const paintedTown = () => _houseImg('bg_town');            // the lamps' light on the deck is the house's too (update391)
   const paintedHill = () => _artImg('bg_hill');
   const _px = (r) => ({ x: Math.round(r[0] * V55.K), y: Math.round(r[1] * V55.K), w: Math.round(r[2] * V55.K), h: Math.round(r[3] * V55.K) });
   const _layersOf = (key) => V55.layers.filter(L => L.key === key);

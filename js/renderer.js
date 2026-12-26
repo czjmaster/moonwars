@@ -829,8 +829,15 @@ const Renderer = (() => {
      the rows stand on their own along the left edge, a bar of his house's colour on each; `plate` brings the frame and
      its tab back. ONE COUNT OF PIPS (update390, jj: „bar z HP powinien mieć tyle samo pipów co info przy załogancie"): the
      list and the card count hit points in the same boxes as the bar over his head (PIP_HP) — five for a hundred. */
+  /* LOWER ROWS (update391, jj: „ikonkę broni w liście załogantów przeniósłbym jakoś delikatnie na ikonę załoganta, w prawy
+     dolny róg, bez kwadratowej obramówki, a info dla załogantów — aby wyświetlało się z prawej strony, na liście przy
+     załogancie; w ten sposób zwężymy góra–dół listę, więcej miejsca"): the bare row is his face, his name and his hit
+     points — 30 px, not 42. What he holds lies over the corner of his face; what is true of him stands to the right of his
+     row (`side`), in the middle of its height, each mark on a dark disc of its own, and his card opens past them. */
   const CREW_LOOK = { on: true, plate: false, x: 10, w: 128, pad: 8, face: 32, textX: 41, mark: 12, markStep: 13, markTop: 26,
-                      get hpPer() { return PIP_HP; }, cardX: 146, cardW: 184, bare: { x: 8, w: 122, gap: 3, cardX: 136 } };
+                      get hpPer() { return PIP_HP; }, cardX: 146, cardW: 184,
+                      bare: { x: 8, w: 122, gap: 2, h: 30, face: 28, textX: 38, drop: 1, side: true, sideX: 4, mark: 14, markStep: 17, room: 2 } };
+  let _sideMarks = 0;                       // the most marks beside one row this frame: his card opens past them
   const _crewPlate = () => CREW_LOOK.on && CREW_LOOK.plate;
   /* THE GUNS ON A PLATE OF THEIR OWN (update355, stage two of jj's GPT battle screen: „panel broni” beside the console):
      the cards stand in her yard's frame — the console's, the list's — with WEAPONS on its tab, each card a well like a
@@ -841,13 +848,16 @@ const Renderer = (() => {
      guns are low bars stacked beside the console, first at the top, their feet on its foot, three as tall as it is.
      `stack` false: the plate of update355. */
   const CONSOLE_LOOK = { on: true, stack: true, lift: 8, pad: 8, top: 10 };
-  const GUN_BAR = { w: 312, gap: 4, side: 8, auto: 46, art: 62, most: 3 };
+  const GUN_BAR = { w: 204, h: 32, gap: 5, side: 8, auto: 26, art: 56, most: 3 };      // 312 × 42 before update391
   /* THE TOP OF THE SCREEN IN THE SAME DRESS (update356, stage three of jj's GPT battle screen: „górny pasek, karta celu
      ACT/CHAPTER, LOG w ramce”): the supplies plate in her yard's frame with a well for every group, the chapter's
      objectives card and the log window framed the same way. `on` off: all three as before (the old suites). */
   const HUD_LOOK = { on: true, cuts: [0, 76, 160, 226, 296, 390, 466] };
   let _weaponPlate = null;
   let _topPlate = null;
+  let _slabPlate = null;
+  /** The slabs' readout beside it this frame, or null (update391). */
+  function slabPlateRect() { return _slabPlate; }
   /** The supplies plate at the top this frame (null in the old look). */
   function topPlateRect() { return _topPlate; }
   /** The weapons' plate this frame (null without guns or in the old look). */
@@ -858,7 +868,12 @@ const Renderer = (() => {
   function crewRowRect(c) { return _rosterRects.get(c) ?? null; }
   /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
   function crewListRect() { return _crewListRect; }
-  function crewPanelX() { return CREW_LOOK.on ? (CREW_LOOK.plate ? CREW_LOOK.cardX : CREW_LOOK.bare.cardX) : CREW_PANEL_X; }
+  function crewPanelX() {
+    if (!CREW_LOOK.on) return CREW_PANEL_X;
+    if (CREW_LOOK.plate) return CREW_LOOK.cardX;
+    const B = CREW_LOOK.bare;
+    return B.x + B.w + B.sideX + Math.max(B.room, _sideMarks) * B.markStep + 2;      // past the marks beside the rows (update391)
+  }
 
   /* ONE ROW, INSIDE THE CARD (update80).
    *
@@ -1056,13 +1071,22 @@ const Renderer = (() => {
     return out.slice(0, MARK_MAX);
   }
   const PIP_HP = 20;          // hit points per box
+  /* ONE COUNT FOR ONE MAN (update391, jj: „jak najeżdżamy na listę, to info pipów energii taki sam jak na liście, i info nad
+     załogantem na statku — musi być uniwersalna ilość pipów wszędzie przy danym załogancie"): his hit points decide it —
+     a box for every PIP_HP of his `maxHp`, five for a hundred, four for a Terra hand's eighty — and every other row of his
+     (air, food, a robot's energy; the list, his card, the bar over his head, his pod in the barracks) has as many. */
+  function crewPips(c) { return Math.max(1, Math.ceil((c?.maxHp || 100) / PIP_HP)); }
+  /** …and one colour: green, yellow under half, red under a quarter — on the list, his card, over his head, in the base. */
+  function hpCol(frac) { return frac > 0.5 ? '#1aff8c' : frac > 0.25 ? '#ffd700' : '#ff2d44'; }
+  /** How many of `n` boxes are lit at `frac`: whole boxes, and one as long as there is anything left. */
+  function pipsLit(frac, n) { return !(frac > 0) ? 0 : Math.max(1, Math.round(Math.min(1, frac) * n)); }
 
   /** ONE ROW OF THE LIST IN THE PLATE (update354): a well sunk into her yard's frame, his face in a frame of its own,
    *  his house's sign and name, his insignia in the corner, his hit points in pips (one for every `hpPer`) with his
    *  heart at their end — or the word that replaces them (DEAD, DECAYING, INJURED). The marks and the click zone are
    *  the caller's, as before. */
-  function _crewRowKit(ctx, c, ship, cx, y, cw, ch, sel, away) {
-    const K = CREW_LOOK, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
+  function _crewRowKit(ctx, c, ship, cx, y, cw, ch, sel, away, K = CREW_LOOK) {
+    const oy = K.drop ?? 0, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
     const edge = Y?.edge ?? '#2a3d5c';
     ctx.save();
     ctx.fillStyle = sel && K.plate ? 'rgba(26,140,255,0.22)' : Utils.rgba(Y?.well ?? '#080c14', 0.92);
@@ -1077,20 +1101,33 @@ const Renderer = (() => {
     }
     // his face, in a frame of the yard's metal
     const s = K.face, fx = cx + (K.plate ? 4 : 5), fy = y + Math.round((ch - s) / 2);
-    ctx.fillStyle = '#05080e'; ctx.fillRect(fx - 2, fy - 2, s + 4, s + 4);
-    ctx.strokeStyle = sel ? '#4db8ff' : edge; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, s + 3, s + 3);
+    const fr = s > 28 ? 2 : 1;                                                        // the frame round it: thinner in a low row
+    ctx.fillStyle = '#05080e'; ctx.fillRect(fx - fr, fy - fr, s + 2 * fr, s + 2 * fr);
+    ctx.strokeStyle = sel ? '#4db8ff' : edge; ctx.lineWidth = 1; ctx.strokeRect(fx - fr + 0.5, fy - fr + 0.5, s + 2 * fr - 1, s + 2 * fr - 1);
     ctx.restore();
-    drawCrewPortrait(ctx, c, fx, fy, s, sel ? '#4db8ff' : null);
+    drawCrewPortrait(ctx, c, fx, fy, s, sel ? '#4db8ff' : null, true);
     if (c.dead || c.decaying) { ctx.fillStyle = 'rgba(10,12,18,0.62)'; ctx.fillRect(fx, fy, s, s); }
+    /* WHAT HE HOLDS, OVER THE CORNER OF HIS FACE (update391): the picture alone, no box round it — a soft shadow keeps it
+       off the portrait, its rarity glows by itself; pointing at it says which */
+    if (K.side && !c.isPet && !c.dead && typeof CrewArms !== 'undefined' && CrewArms.of(c)) {
+      const key = CrewArms.of(c), rar = CrewArms.rarityOf(c), gw = 19, gh = 11, gx = fx + s - gw + 5, gy = fy + s - gh + 1;
+      ctx.save();
+      const sh = ctx.createRadialGradient(gx + gw / 2, gy + gh / 2, 1, gx + gw / 2, gy + gh / 2, gw * 0.62);
+      sh.addColorStop(0, 'rgba(4,6,12,0.88)'); sh.addColorStop(0.6, 'rgba(4,6,12,0.62)'); sh.addColorStop(1, 'rgba(4,6,12,0)');
+      ctx.fillStyle = sh; ctx.fillRect(gx - 4, gy - 4, gw + 8, gh + 6);
+      try { CrewArms.icon(ctx, key, gx + gw / 2, gy + gh / 2, CrewArms.iconScale(key, gw, gh), { w: gw, h: gh }, rar); } catch (e) { /* a picture */ }
+      ctx.restore();
+      _crewMarkZones.push({ x: gx, y: gy, w: gw, h: gh, tip: CrewArms.labelOf(key, rar), arm: key });
+    }
     // the sign of his house and his name
     const tx = cx + K.textX, rx = cx + cw - 4;
-    const gx = drawCorpGlyph(ctx, c, tx, y + 4, 9) ? 12 : 0;
+    const gx = drawCorpGlyph(ctx, c, tx, y + 4 + oy, 9) ? 12 : 0;
     ctx.fillStyle = c.dead ? '#7a8298' : '#e2ecf8';
     ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
-    ctx.fillText(c.name.slice(0, 7), tx + gx, y + 12);
+    ctx.fillText(c.name.slice(0, 7), tx + gx, y + 12 + oy);
     // his insignia in the corner — the zone opens nothing (his rank is in his card), as before
     if (!c.isRobot) {
-      const IH = RANK_ROW_H, iw = IH * 2, ix = rx - iw, iy = y + 4;
+      const IH = RANK_ROW_H, iw = IH * 2, ix = rx - iw, iy = y + 4 + oy;
       drawRankInsignia(ctx, c.rankLevel ? c.rankLevel() : 0, ix, iy, IH);
       _rankZones.push({ x: ix - 1, y: iy - 1, w: iw + 2, h: IH + 2, tip: rankTip(c), crew: c });
     }
@@ -1098,30 +1135,34 @@ const Renderer = (() => {
     if (c._rosterTag) {
       ctx.fillStyle = c._rosterTag.col;
       ctx.font = 'bold 9px Share Tech Mono, monospace';
-      ctx.fillText(c._rosterTag.t, tx, y + 23);
+      ctx.fillText(c._rosterTag.t, tx, y + 23 + oy);
     } else {
       const f = c.hp / Math.max(1, c.maxHp);
-      drawPips(ctx, tx, y + 16, rx - 10 - tx, 7, c.hp, c.maxHp, f > 0.5 ? '#1aff8c' : f > 0.25 ? '#ffd700' : '#ff2d44', K.hpPer);
+      drawPipRow(ctx, tx, y + 16 + oy, rx - 10 - tx, 7, f, crewPips(c), hpCol(f));
     }
     if (c.isRobot && typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
       c._heart = null;
-      drawRobotCell(ctx, c, rx - 7, y + 15);
+      drawRobotCell(ctx, c, rx - 7, y + 15 + oy);
     } else if (typeof ShipConsole !== 'undefined' && (!c._rosterTag || c.dead)) {
-      c._heart = ShipConsole.drawCrewHeart(ctx, c, rx - 3, y + 19.5);
+      c._heart = ShipConsole.drawCrewHeart(ctx, c, rx - 3, y + 19.5 + oy);
     }
   }
 
   function drawPips(ctx, x, y, w, h, value, max, col, per = PIP_HP, edge = null) {
-    const n = Math.max(1, Math.ceil((max || 1) / per));
+    return drawPipRow(ctx, x, y, w, h, Utils.clamp(value ?? 0, 0, max || 0) / (max || 1), Math.max(1, Math.ceil((max || 1) / per)), col, edge);
+  }
+  /** `n` boxes across `w`, `frac` of them lit — the row under every count of a man (update391: `crewPips` says how many). */
+  function drawPipRow(ctx, x, y, w, h, frac, n, col, edge = null) {
     const gap = n > 6 ? 1 : 2;
     const bw = Math.max(2, (w - gap * (n - 1)) / n);
-    const v = Utils.clamp(value ?? 0, 0, max || 0);
     // A man on his last few points still shows ONE lit box: an empty
     // row would read as dead, and he is not.
-    const lit = v <= 0 ? 0 : Math.max(1, Math.round((v / (max || 1)) * n));
+    const lit = pipsLit(frac, n);
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = i < lit ? col : '#1a2030';
       ctx.fillRect(x + i * (bw + gap), y, bw, h);
+      /* a dark box has a rim (update391): on his card's slate the empty ones ran into one dark strip, and nobody could count them */
+      if (i >= lit && h >= 6 && !edge) { ctx.strokeStyle = 'rgba(150,172,205,0.34)'; ctx.lineWidth = 1; ctx.strokeRect(x + i * (bw + gap) + 0.5, y + 0.5, bw - 1, h - 1); }
       /* A HAIRLINE ROUND EACH BOX (update128) — on a hostile, red: the
          side is read off his health row, not off a ring round his body
          that looked like a shield (jj). */
@@ -1733,28 +1774,39 @@ const Renderer = (() => {
     if (!cap || typeof Chips === 'undefined') return out;
     const tab = st.tab || 'all';
     const where = st.where || 'combat';
+    /* IN THE BASE'S FRAME (update391): the window was the last one in the violet of update99 — the Chronicle, which has a tab
+       in it, wears the kit since update358. The same places, the same clicks; the small print a size up. */
+    const kit = typeof UIKit !== 'undefined' && !!UIKit.V57?.book;
+    const px8 = kit ? 9 : 8, step = kit ? 11 : 10;
 
     ctx.fillStyle = 'rgba(4,7,14,0.72)';
     ctx.fillRect(0, 0, _W, _H);
-    ctx.fillStyle = 'rgba(16,14,26,0.98)';
-    ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
-    ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.stroke();
-
+    let hx = px + 150;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#d8c4ff';
-    ctx.font = '16px Orbitron, monospace';
-    ctx.fillText('THE BOOK', px + 20, py + 30);
-    ctx.fillStyle = '#7a90a8';
-    ctx.font = '10px Share Tech Mono, monospace';
+    if (kit) {
+      UIKit.panel(ctx, px, py, PW, PH, { accent: '#b9a6e8', glass: 0.95 });
+      const plate = UIKit.titlePlate(ctx, px + 18, py + 8, 'THE BOOK', { accent: '#eef0ff', size: 16 });
+      hx = plate.x + plate.w + 16;
+      ctx.textAlign = 'left';
+    } else {
+      ctx.fillStyle = 'rgba(16,14,26,0.98)';
+      ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.fill();
+      ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(px, py, PW, PH, 8); ctx.stroke();
+      ctx.fillStyle = '#d8c4ff';
+      ctx.font = '16px Orbitron, monospace';
+      ctx.fillText('THE BOOK', px + 20, py + 30);
+    }
+    ctx.fillStyle = kit ? '#c8d4e4' : '#7a90a8';
+    ctx.font = `${kit ? 11 : 10}px Share Tech Mono, monospace`;
     const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap);
     ctx.fillText(`${cap.name} · INT ${Commander.attr(cap, 'intelligence')} reads up to `
                + `Lv ${Chips.roman(Commander.tabletCap(cap))} · karma ${Math.round(cap.karma ?? 50)}`,
-                 px + 150, py + 28);
+                 hx, py + 28);
     _richLine(ctx, `{knowledge:KNOWLEDGE ${Math.floor(have)}/${max}}`, px + PW - 20, py + 28, 12, '#d8c4ff', 'right');
     if (st.inCombat) {
       ctx.fillStyle = '#ffd700';
-      ctx.font = '9px Share Tech Mono, monospace';
+      ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';      // to the window's edge, not over it (update391)
       ctx.fillText('THE FIGHT IS PAUSED', px + PW - 20, py + 42);
     }
     ctx.textAlign = 'left';
@@ -1764,6 +1816,10 @@ const Renderer = (() => {
       const r = { key: t.key, x: px + 20 + i * 116, y: py + 50, w: 110, h: 22 };
       out.tabs.push(r);
       const on = t.key === tab;
+      if (kit) {
+        const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+        UIKit.button(ctx, r.x, r.y, r.w, r.h, t.label, { accent: '#b9a6e8', on, state: hot ? 'hover' : 'normal', size: 11, icon: null });
+      } else {
       ctx.fillStyle = on ? 'rgba(185,166,232,0.22)' : 'rgba(20,24,40,0.9)';
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
       ctx.strokeStyle = on ? '#d8c4ff' : '#3a3f58'; ctx.lineWidth = 1;
@@ -1772,6 +1828,7 @@ const Renderer = (() => {
       ctx.font = '10px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(t.label, r.x + r.w / 2, r.y + 15);
+      }
       ctx.textAlign = 'left';
       if (t.key === 'chronicle') {                       // pages not read yet (update296)
         const n = _chronData().unread.length;
@@ -1783,7 +1840,20 @@ const Renderer = (() => {
     const COLS = 4, GAP = 12, CX = px + 20, CY = py + 86;
     const CW = Math.floor((PW - 40 - GAP * (COLS - 1)) / COLS);
     const card = (n, h) => ({ x: CX + (n % COLS) * (CW + GAP), y: CY + Math.floor(n / COLS) * (h + 10), w: CW, h });
+    /** Nothing under this tab: the words in the middle of the page. */
+    const none = (s) => {
+      if (!kit) { ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText(s, CX, CY + 20); return; }
+      ctx.fillStyle = '#a8b8cc'; ctx.font = '12px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+      _wrap(ctx, s, PW - 160).forEach((l, i) => ctx.fillText(l, px + PW / 2, py + PH / 2 + i * 18));
+      ctx.textAlign = 'left';
+    };
     const frame = (r, col, hot) => {
+      if (kit) {                                             // dark glass, a hair of a border, the family's colour down its left side
+        ctx.fillStyle = hot ? 'rgba(40,46,74,0.95)' : 'rgba(9,13,23,0.92)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = Utils.rgba(col, hot ? 0.9 : 0.4); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        ctx.fillStyle = col; ctx.fillRect(r.x, r.y, 3, r.h);
+        return;
+      }
       ctx.fillStyle = hot ? 'rgba(185,166,232,0.12)' : 'rgba(10,12,22,0.95)';
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
       ctx.strokeStyle = col; ctx.lineWidth = 1;
@@ -1806,12 +1876,7 @@ const Renderer = (() => {
          not carry — greyed, so he knows what to look for. */
       const heard = (Array.isArray(cap.heard) ? cap.heard : [])
         .filter(k => RECORD_DEFS[k] && !recs.some(r => r.key === k));
-      if (!recs.length && !heard.length) {
-        ctx.fillStyle = '#7a90a8';
-        ctx.font = '11px Share Tech Mono, monospace';
-        ctx.fillText('No records in his book. A papyrus (ECLIPSE) stands on the evil side of the wall, '
-                   + 'a seal (QUARTER) on the good side.', CX, CY + 20);
-      }
+      if (!recs.length && !heard.length) none('No records in his book. A papyrus (ECLIPSE) stands on the evil side of the wall, a seal (QUARTER) on the good side.');
       recs.forEach((rec, n) => {
         const r = card(n, 112);
         const K = Chips.RECORD_KINDS[rec.kind] || {};
@@ -1824,16 +1889,16 @@ const Renderer = (() => {
         ctx.font = '11px Share Tech Mono, monospace';
         ctx.fillText(_clipTo(ctx, rec.def.label, r.w - 40), r.x + 34, r.y + 16);
         ctx.fillStyle = '#5f7893';
-        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.font = `${px8}px Share Tech Mono, monospace`;
         ctx.fillText(_clipTo(ctx, `${K.label} · ${K.word} · karma ${rec.kind === 'fatality' ? '−' : '+'}${Chips.RECORD_KARMA}`, r.w - 44), r.x + 34, r.y + 27);
         ctx.fillStyle = '#c8d8f0';
         ctx.font = '9px Share Tech Mono, monospace';
         { const kn = (typeof Finish !== 'undefined' && Finish.recordCost) ? Finish.recordCost(rec.def) : Chips.RECORD_COST;   // a fatality is free (update254)
           ctx.fillText(rec.on ? `AT FINISH   ${kn ? `${kn} KN` : 'FREE'}` : 'DARK', r.x + 8, r.y + 44); }
         ctx.fillStyle = '#7a90a8';
-        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.font = `${px8}px Share Tech Mono, monospace`;
         _wrap(ctx, rec.on ? rec.def.recipe : rec.why, r.w - 16).slice(0, 3)
-          .forEach((l, i) => ctx.fillText(l, r.x + 8, r.y + 58 + i * 10));
+          .forEach((l, i) => ctx.fillText(l, r.x + 8, r.y + 58 + i * step));
         if (rec.on) {
           const fin = typeof Finish !== 'undefined' && Finish.finishing();
           ctx.fillStyle = !no && fin ? '#1aff8c' : '#ff7c20';
@@ -1851,22 +1916,18 @@ const Renderer = (() => {
         ctx.fillText(K.glyph ?? '', r.x + 8, r.y + 20);
         ctx.font = '11px Share Tech Mono, monospace';
         ctx.fillText(_clipTo(ctx, def.label, r.w - 40), r.x + 34, r.y + 16);
-        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.font = `${px8}px Share Tech Mono, monospace`;
         ctx.fillText(_clipTo(ctx, `HEARD OF · ${K.label} · ${K.word}`, r.w - 44), r.x + 34, r.y + 27);
         ctx.fillStyle = '#7a90a8';
-        _wrap(ctx, def.recipe, r.w - 16).slice(0, 3).forEach((l, n) => ctx.fillText(l, r.x + 8, r.y + 50 + n * 10));
+        _wrap(ctx, def.recipe, r.w - 16).slice(0, 3).forEach((l, n) => ctx.fillText(l, r.x + 8, r.y + 50 + n * step));
         ctx.fillStyle = '#ff9ad8';
         ctx.fillText(_clipTo(ctx, `find the ${String(K.label).toLowerCase()} — Mei told you`, r.w - 16), r.x + 8, r.y + r.h - 8);
       });
     } else if (tab !== 'orders') {
       const quickKeys = Chips.quick(cap).map(t => t.key);
       const list = Chips.tablets(cap).filter(t => tab === 'all' || t.def.family === tab);
-      if (!list.length) {
-        ctx.fillStyle = '#7a90a8';
-        ctx.font = '11px Share Tech Mono, monospace';
-        ctx.fillText(tab === 'all' ? 'No Destiny Tablets mounted. Mount them at base: MESS → DESTINY TABLETS.'
-                                   : 'None of this family among his Destiny Tablets.', CX, CY + 20);
-      }
+      if (!list.length) none(tab === 'all' ? 'No Destiny Tablets mounted. Mount them at base: MESS → DESTINY TABLETS.'
+                                           : 'None of this family among his Destiny Tablets.');
       list.forEach((t, n) => {
         const r = card(n, 112);
         const fam = Chips.FAMILIES[t.def.family] || {};
@@ -1880,7 +1941,7 @@ const Renderer = (() => {
         ctx.font = '11px Share Tech Mono, monospace';
         ctx.fillText(_clipTo(ctx, t.def.label, r.w - 70), r.x + 34, r.y + 16);
         ctx.fillStyle = '#5f7893';
-        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.font = `${px8}px Share Tech Mono, monospace`;
         ctx.fillText(_clipTo(ctx, `${fam.label} · ${t.def.title}`, r.w - 44), r.x + 34, r.y + 27);
         if (quickKeys.includes(t.key)) {
           ctx.textAlign = 'right'; ctx.fillStyle = '#ffd700';
@@ -1896,16 +1957,16 @@ const Renderer = (() => {
             + `   ${Chips.costOf(t.key, t.eff)} KN`
           : `Lv ${Chips.roman(t.level)} — DARK`, r.x + 8, r.y + 44);
         ctx.fillStyle = '#7a90a8';
-        ctx.font = '8px Share Tech Mono, monospace';
+        ctx.font = `${px8}px Share Tech Mono, monospace`;
         if (typeof RichText !== 'undefined') {
           /* WHAT IT DOES, IN THE GAME'S COLOURS (update277, C18 — Dune's research tree: "+7% evasion" in green) */
           const L = RichText.layout(ctx, RichText.auto(t.eff > 0 ? t.def.levels[t.eff - 1] : t.why), r.w - 16,
-                                    { size: 8, col: t.eff > 0 ? '#9fb4cc' : '#7a90a8', lineH: 10 });
+                                    { size: px8, col: t.eff > 0 ? '#9fb4cc' : '#7a90a8', lineH: step });
           L.lines = L.lines.slice(0, 3); L.h = L.lines.length * L.lh;
           RichText.drawLayout(ctx, L, r.x + 8, r.y + 50);
         } else
         _wrap(ctx, t.eff > 0 ? t.def.levels[t.eff - 1] : t.why, r.w - 16).slice(0, 3)
-          .forEach((l, i) => ctx.fillText(l, r.x + 8, r.y + 58 + i * 10));
+          .forEach((l, i) => ctx.fillText(l, r.x + 8, r.y + 58 + i * step));
         const pas = t.eff > 0 && Chips.passiveNote ? Chips.passiveNote(cap, t.key) : null;
         if (pas) {                      // update104: Re-Atum says whether the pod is there
           ctx.fillStyle = pas.ready ? '#1aff8c' : '#ff7c20';
@@ -1933,7 +1994,7 @@ const Renderer = (() => {
           _richLine(ctx, `{knowledge:${d.cost} KNOWLEDGE}${kind === 'order' ? ' · once per fight' : ' · as often as it lasts'}`,
                     r.x + 8, r.y + 30, 9, '#b9a0ff');
           ctx.fillStyle = '#7a90a8';
-          ctx.font = '8px Share Tech Mono, monospace';
+          ctx.font = `${px8}px Share Tech Mono, monospace`;
           ctx.fillText(_clipTo(ctx, kind === 'order' ? d.desc : 'from the order panel on the left', r.w - 16),
                        r.x + 8, r.y + 44);
           if (kind === 'order') {
@@ -1955,6 +2016,7 @@ const Renderer = (() => {
                  px + 20, py + PH - 20);
     const c = out.close;
     const hotC = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
+    if (kit) { UIKit.button(ctx, c.x - 14, c.y - 8, c.w + 14, c.h + 6, 'CLOSE', { accent: '#b9a6e8', state: hotC ? 'hover' : 'normal', size: 13 }); ctx.textAlign = 'left'; return out; }
     ctx.fillStyle = hotC ? 'rgba(185,166,232,0.25)' : 'rgba(20,24,40,0.9)';
     ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, 4); ctx.fill();
     ctx.strokeStyle = '#b9a6e8'; ctx.lineWidth = 1;
@@ -2305,8 +2367,8 @@ const Renderer = (() => {
     const FLOOR    = leftColumnFloor(ship);
     const listEnd  = FLOOR - orderPanelHeight();
     const plate    = _crewPlate();
-    const K        = !CREW_LOOK.on ? null : plate ? CREW_LOOK : Object.assign(Object.create(CREW_LOOK), { x: CREW_LOOK.bare.x, w: CREW_LOOK.bare.w });   // in her yard's frame (update354), or bare (update390)
-    const rowGap   = K && !plate ? CREW_LOOK.bare.gap : 4, rowPitch = CREW_ROW_H + rowGap;
+    const K        = !CREW_LOOK.on ? null : plate ? CREW_LOOK : Object.assign(Object.create(CREW_LOOK), CREW_LOOK.bare);   // in her yard's frame (update354), or bare (update390)
+    const rowGap   = K && !plate ? CREW_LOOK.bare.gap : 4, rowH = K?.h ?? CREW_ROW_H, rowPitch = rowH + rowGap;
     const fits     = Math.max(1, Math.floor((listEnd - crewY - (plate ? K.pad : 0)) / rowPitch));
     /* THE LIST SCROLLS (update97). It used to end at whoever fitted and
        say "+2 MORE" — two men you could see were there and could not
@@ -2342,8 +2404,9 @@ const Renderer = (() => {
       if (Y) ShipConsole.drawFrame(ctx, K.x - 4, top, K.w + 8, h, { ...Y, label: `CREW ${aboard}/${roster.length}` });
       else _hudPanel(ctx, K.x - 4, top, K.w + 8, h, '#4db8ff');
     }
+    _sideMarks = 0;
     shown.forEach((c, i) => {
-      const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = CREW_ROW_H;   // update54: was 120; update354: the plate's row
+      const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = rowH;   // update54: was 120; update354: the plate's row
       _rosterRects.set(c, { x: cx, y: crewY, w: cw, h: ch });   // where his row is, for the drill's finger (update366)
       const away = c._awayTeam;
       // Condition tag (drawn after the row background below)
@@ -2365,7 +2428,7 @@ const Renderer = (() => {
       c._rosterTag = tag;
       const sel = UI.getSelectedCrew && UI.getSelectedCrew() === c;
 
-      if (K) _crewRowKit(ctx, c, ship, cx, crewY, cw, ch, sel, away);   // the yard's well, a bigger face (update354)
+      if (K) _crewRowKit(ctx, c, ship, cx, crewY, cw, ch, sel, away, K);   // the yard's well, a bigger face (update354)
       else {
         ctx.fillStyle = sel ? 'rgba(26,140,255,0.25)' : 'rgba(13,17,32,0.85)';
         ctx.beginPath(); ctx.roundRect(cx, crewY, cw, ch, 3); ctx.fill();
@@ -2444,10 +2507,13 @@ const Renderer = (() => {
        * has stopped eating), and off everything that is merely true. */
       const marks = crewMarks(c, ship);
       /* in the plate (update354): beside the face, a little smaller, so six fit where the face leaves room */
-      const MS = K ? K.mark : MARK_SIZE, MP = K ? K.markStep : MARK_STEP, mx0 = cx + (K ? K.textX : 4);
-      const my = crewY + (K ? K.markTop : MARK_TOP);
+      const side = !!K?.side;                                    // to the right of the row (update391)
+      const MS = K ? K.mark : MARK_SIZE, MP = K ? K.markStep : MARK_STEP, mx0 = side ? cx + cw + K.sideX : cx + (K ? K.textX : 4);
+      const my = side ? crewY + Math.round((ch - MS) / 2) : crewY + (K ? K.markTop : MARK_TOP);
+      if (side) _sideMarks = Math.max(_sideMarks, marks.length);
       marks.forEach((m, mi) => {
         const mx = mx0 + mi * MP;
+        if (side) { ctx.fillStyle = 'rgba(6,9,16,0.78)'; ctx.beginPath(); ctx.arc(mx + MS / 2, my + MS / 2, MS / 2 + 1.5, 0, Math.PI * 2); ctx.fill(); }      // a disc of its own: the hull may be behind it
         const pulse = m.pulse
           ? 0.55 + 0.45 * (0.5 + 0.5 * Math.sin((c._rosterPulse = (c._rosterPulse ?? 0) + 0.02)))
           : 1;
@@ -2473,7 +2539,7 @@ const Renderer = (() => {
       });
       /* HIS WEAPON, AFTER THE MARKS (update210, jj: "na liście w walce ikonka, jaką broń ma — tam,
          gdzie są ikonki, co dany załogant robi"): the sidearm in its rarity's colour; pointing says which */
-      if (typeof CrewArms !== 'undefined' && CrewArms.of(c) && !c.isPet) {
+      if (!side && typeof CrewArms !== 'undefined' && CrewArms.of(c) && !c.isPet) {      // …or over his face (update391)
         const key = CrewArms.of(c), rar = CrewArms.rarityOf(c), wx = mx0 + marks.length * MP, ww = K ? 20 : 22;
         if (wx + ww <= cx + cw - 4) {
           ctx.save();
@@ -2662,7 +2728,9 @@ const Renderer = (() => {
     // CC green (money), He2 red (the thing that strands you)
     drawStatIcon(ctx, 'credits', resX + 9, 17, 12, '#1aff8c');
     ctx.fillStyle = '#1aff8c';
+    if (ctx.measureText(`${run.scrap} CC`).width > 47) ctx.font = 'bold 10px Share Tech Mono, monospace';      // five figures stay in their well (update391)
     ctx.fillText(`${run.scrap} CC`, resX + 25, 28);
+    ctx.font = 'bold 12px Share Tech Mono, monospace';
     {
       const low = run.fuel <= 2;
       const p = low ? 0.6 + 0.4 * Math.sin((typeof performance !== 'undefined' ? performance.now() : 0) * 0.008) : 1;
@@ -2742,7 +2810,7 @@ const Renderer = (() => {
     ctx.fillStyle = '#4db8ff';
     ctx.fillText(`SEC ${run.sector}`, resX + 400, 28);
     /* THE DAY, under the plate's right end (update294) — clear of the goals line (RUN_GOALS_BOX ends at +390). */
-    drawLunarClock(ctx, resX + 462, 54, { align: 'right', size: 11 });
+    drawLunarClock(ctx, resX + 462, RUN_GOALS_BOX.y + 12, { align: 'right', size: 11 });      // on the jobs' line
     ctx.font = 'bold 12px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     _drawHuntChips(ctx);                 // the hunts, beside the plate (update160)
     ctx.font = '12px Share Tech Mono, monospace';
@@ -2756,6 +2824,7 @@ const Renderer = (() => {
      * moment the brig loses power the readout goes red and counts the
      * clock down in seconds the player can act on.
      */
+    _slabPlate = null;
     const cells = ship.carboniteCapacity ? ship.carboniteCapacity() : 0;
     /* BOTH KINDS OF OCCUPANT (update77). A slab is a slab whether the
        man in it is a convict you are hauling in or your own gunner
@@ -2772,14 +2841,23 @@ const Renderer = (() => {
       const worst   = slipping
         ? Math.max(...ship.prisoners.map(p => p.escapeT ?? 0)) : 0;
       const left    = Math.max(0, Math.ceil(Ship.ESCAPE_SECONDS - worst));
-      const col     = slipping ? '#ff2d44' : held > 0 ? '#ffd700' : '#3d4a63';
-      ctx.fillStyle = 'rgba(13,17,32,0.85)';
-      ctx.beginPath(); ctx.roundRect(resX + 396, 10, 118, 26, 4); ctx.fill();
-      ctx.strokeStyle = slipping ? '#ff2d44' : '#1e2d4a';
-      ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = col;
-      ctx.font = '12px Share Tech Mono, monospace';
-      ctx.fillText(slipping ? `CARB ${left}s!` : `CARB ${held}/${cells}`, resX + 406, 28);
+      const col     = slipping ? '#ff2d44' : held > 0 ? '#ffd700' : '#5f7893';
+      /* A SMALL PLATE OF ITS OWN, AFTER THE BIG ONE (update391): it was drawn over SEC and past the plate's end */
+      const cbx = resX + 474, cbw = 92;
+      if (HUD_LOOK.on && typeof ShipConsole !== 'undefined') {
+        const Y = ShipConsole.yard(ship);
+        ShipConsole.drawFrame(ctx, cbx, 4, cbw, 38, { ...Y, screws: false, rivets: null, stripe: null, hazard: false }, { label: false });
+        ctx.fillStyle = slipping ? 'rgba(90,10,20,0.92)' : Utils.rgba(Y.well ?? '#080c14', 0.92); ctx.fillRect(cbx + 6, 11, cbw - 12, 24);
+      } else {
+        ctx.fillStyle = 'rgba(13,17,32,0.85)';
+        ctx.beginPath(); ctx.roundRect(cbx, 10, cbw, 26, 4); ctx.fill();
+        ctx.strokeStyle = slipping ? '#ff2d44' : '#1e2d4a'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      drawStatIcon(ctx, 'frozen', cbx + 10, 17, 12, col);
+      ctx.fillStyle = col; ctx.textAlign = 'left';
+      ctx.font = 'bold 11px Share Tech Mono, monospace';
+      ctx.fillText(slipping ? `CARB ${left}s!` : `CARB ${held}/${cells}`, cbx + 26, 27);
+      _slabPlate = { x: cbx, y: 4, w: cbw, h: 38 };
     }
 
     /* THE COMMANDER BAR (update98) — always, with a commander aboard
@@ -2810,7 +2888,7 @@ const Renderer = (() => {
      box means the buttons can be placed BELOW it and a test can say
      so, instead of two sets of coordinates being nudged past each
      other by eye until they happen to miss. */
-  const RUN_GOALS_BOX = { y: 40, h: 17, w: 390 };
+  const RUN_GOALS_BOX = { y: 46, h: 17, w: 390 };      // clear of the plate over it (its frame ends at 42) and of the chart (72) since update391
   /** WHERE the line lives, always — whether or not this contract has
    *  anything to put on it. Anything laid out AROUND the line wants
    *  this one, so that the layout does not move when a contract
@@ -2873,11 +2951,11 @@ const Renderer = (() => {
     ctx.textAlign = 'left';
   }
 
-  const HUNT_CHIP = { x: 398, y: 8, s: 30, gap: 4 };
+  const HUNT_CHIP = { x: 390, y: 8, s: 30, gap: 4 };      // the first one's place; the next go LEFT of it (update391: the second lay on the plate)
   /** Where each hunt's chip is (beside the resource plate). */
   function huntChipRects() {
     const hs = (typeof Save !== 'undefined' && Save.hunts) ? Save.hunts() : [];
-    return hs.map((w, i) => ({ w, x: HUNT_CHIP.x + i * (HUNT_CHIP.s + HUNT_CHIP.gap), y: HUNT_CHIP.y, size: HUNT_CHIP.s }));
+    return hs.map((w, i) => ({ w, x: HUNT_CHIP.x - i * (HUNT_CHIP.s + HUNT_CHIP.gap), y: HUNT_CHIP.y, size: HUNT_CHIP.s }));
   }
   function _drawHuntChips(ctx) {
     const run = Save.getRun?.();
@@ -2945,30 +3023,62 @@ const Renderer = (() => {
     }
     return j.state === 'delivered' ? `✓ ${what}` : j.state === 'failed' ? `✗ ${what}` : what;
   }
+  /* A PICTURE FOR THE KIND OF JOB (update391): a crate, a passenger, a pair of cuffs — in a box s high, drawn in the chip's
+     colour. */
+  function _drawJobIcon(ctx, kind, x, y, s, col) {
+    ctx.save();
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.lineCap = 'round';
+    if (kind === 'vip') {
+      ctx.beginPath(); ctx.arc(x + s / 2, y + s * 0.28, s * 0.24, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + s / 2, y + s, s * 0.42, Math.PI, Math.PI * 2); ctx.fill();
+    } else if (kind === 'convict') {
+      const r = s * 0.27;
+      ctx.beginPath(); ctx.arc(x + r + 0.5, y + s * 0.62, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + s - r - 0.5, y + s * 0.62, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + r + 0.5, y + s * 0.62 - r); ctx.quadraticCurveTo(x + s / 2, y - s * 0.12, x + s - r - 0.5, y + s * 0.62 - r); ctx.stroke();
+    } else {
+      ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+      ctx.beginPath(); ctx.moveTo(x + 1, y + s * 0.34); ctx.lineTo(x + s - 1, y + s * 0.34); ctx.stroke();
+      ctx.fillRect(x + s / 2 - 1, y + s * 0.34, 2, s * 0.24);
+    }
+    ctx.restore();
+  }
+  /** What a chip says beside its picture: `lean` 1 leaves the HP out, 2 the sector too (the tip has it all). */
+  function _jobChipWords(j, lean = 0) {
+    const s = _jobChipText(j).replace(/[▣☺⛓] ?/, '');
+    return lean > 1 ? s.replace(/ · s\d+.*$/, '') : lean ? s.replace(/ · \d+hp$/, '') : s;
+  }
+  /* THE JOBS UNDER THE PLATE (update391): no strip behind them — a chip each, its picture and its words; clear of the plate
+     over them, of the chart under them and of the day beside them (three long ones say less, the tip says the rest). */
   function _drawRunGoals(ctx, resX, y = RUN_GOALS_BOX.y) {
     _jobChips = [];
     const jobs = _runJobs();
     if (!jobs.length) return;
-    const h = RUN_GOALS_BOX.h;
-    ctx.fillStyle = 'rgba(13,17,32,0.85)';
-    ctx.beginPath(); ctx.roundRect(resX, y, RUN_GOALS_BOX.w, h, 3); ctx.fill();
-    ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = '9px Share Tech Mono, monospace';
+    const h = RUN_GOALS_BOX.h, ICON = 9;
+    ctx.save();
+    ctx.font = '10px Share Tech Mono, monospace';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#7ad0ff';
-    ctx.fillText('JOBS', resX + 6, y + 12);
-    let x = resX + 34;
-    jobs.forEach(j => {
-      const txt = _jobChipText(j), w = ctx.measureText(txt).width + 10;
+    ctx.fillText('JOBS', resX, y + 12);
+    const x0 = resX + 28, room = resX + RUN_GOALS_BOX.w - x0;
+    const row = (lean) => jobs.map(j => { const txt = _jobChipWords(j, lean); return { j, txt, w: Math.ceil(ctx.measureText(txt).width) + ICON + 14 }; });
+    const wide = (r) => r.reduce((s, c) => s + c.w + 6, -6);
+    let chips = row(0);
+    for (let lean = 1; lean < 3 && wide(chips) > room; lean++) chips = row(lean);
+    let x = x0;
+    chips.forEach(({ j, txt, w }) => {
       const man = j.kind === 'vip' ? _jobPassenger(j) : null, hurt = man && man.alive && man.hp < (man.maxHp ?? 100) * 0.5;
       const loose = j.kind === 'convict' && (_jobShip?.prisoners ?? []).some(p => p.jobId === j.id && p.escapeT > 0);
-      const col = j.state === 'delivered' ? '#3d4a63' : j.state === 'failed' ? '#ff5566' : hurt || loose ? '#ffb020'
+      const col = j.state === 'delivered' ? '#5f7893' : j.state === 'failed' ? '#ff5566' : hurt || loose ? '#ffb020'
                 : j.kind === 'vip' ? '#4db8ff' : j.kind === 'convict' ? '#c9a6ff' : '#7ad0ff';
-      ctx.strokeStyle = col; ctx.strokeRect(x + 0.5, y + 2.5, w - 1, h - 5);
-      ctx.fillStyle = col; ctx.fillText(txt, x + 5, y + 12);
-      _jobChips.push({ j, x, y: y + 2, w, h: h - 4 });
+      ctx.fillStyle = 'rgba(8,12,22,0.8)'; ctx.beginPath(); ctx.roundRect(x, y + 1, w, h - 2, 4); ctx.fill();
+      ctx.strokeStyle = Utils.rgba(col, 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 1.5, w - 1, h - 3, 4); ctx.stroke();
+      _drawJobIcon(ctx, j.kind, x + 5, y + 4, ICON, col);
+      ctx.fillStyle = col; ctx.fillText(txt, x + ICON + 9, y + 12);
+      _jobChips.push({ j, x, y: y + 1, w, h: h - 2, txt });
       x += w + 6;
     });
+    ctx.restore();
   }
   function jobChipRects() { return _jobChips.map(c => ({ ...c })); }
   /** The job under the pointer, in full, under its chip. */
@@ -3247,7 +3357,7 @@ const Renderer = (() => {
     if (!at) _enemyStripBottom = Math.max(_enemyStripBottom, baseline + 34);
     // In the panel the strip clears the hull by itself; the log still
     // must not sit on a hull that hangs low (update130).
-    else _enemyStripBottom = Math.max(_enemyStripBottom, b.y + b.h + 12);
+    else _enemyStripBottom = Math.max(_enemyStripBottom, _hullFoot(ship));
 
     let ix = x + colW / 2;
     systems.forEach(sys => {
@@ -3948,12 +4058,12 @@ const Renderer = (() => {
     else if (!C) _sysTankRow(ctx, e, x0, y0 + 48, W);
     else _foeStrip = null;
     if (extra) {
-      if (foeCap) _drawFoeBadge(ctx, state, x0 + 10, y0 + 60 + grow);
+      if (foeCap) _drawFoeBadge(ctx, state, x0 + 10, y0 + 54 + grow);      // clear of the icons under it (update391, was 60)
       if ((e.armor ?? 0) > 0) {
         ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#c8d8f0';
-        ctx.fillText(`−${e.armor} / hit`, x0 + W - 10, y0 + 74 + grow);
+        ctx.fillText(`−${e.armor} / hit`, x0 + W - 10, y0 + 68 + grow);
         ctx.fillStyle = '#7a90a8';
-        ctx.fillText('ARMOUR', x0 + W - 66, y0 + 74 + grow);
+        ctx.fillText('ARMOUR', x0 + W - 66, y0 + 68 + grow);
         ctx.textAlign = 'left';
       }
     }
@@ -3965,8 +4075,12 @@ const Renderer = (() => {
     const bar = _sysReactorRow(ctx, e, x0, fBot + 15, x0 + 12 + colsW, C ? LW : W, false);
     _enemyReactorBar = bar;
     _enemyHeatBar = { ...bar.track, heat: bar.heat, filled: bar.filled, lying: true };
-    const b = e.roomBounds();
-    _enemyStripBottom = Math.max(_enemyStripBottom, b.y + b.h + 12);
+    _enemyStripBottom = Math.max(_enemyStripBottom, _hullFoot(e));
+  }
+  /** Just under a hull, on the screen (update391: through the fight's lens). */
+  function _hullFoot(ship) {
+    const b = ship.roomBounds(), r = typeof Lens !== 'undefined' ? Lens.rect(b) : b;
+    return r.y + r.h + 12;
   }
   let _sysPanelHull = null;
   let _foeStrip = null;
@@ -4595,72 +4709,73 @@ const Renderer = (() => {
     });
   }
 
-  /** THE GUNS, ONE UNDER ANOTHER (update390): a low bar each, beside the console and never taller than it — number and
-   *  gun, name and power, the seconds in boxes, and the AUTO switch at its end. One or two guns stand at the foot; more
-   *  than three make the bars lower. The numbers come from the same gun the plate read: `chargeSeconds`, `armed`, `unmanned`. */
+  /** THE GUNS, ONE UNDER ANOTHER (update390): a low bar each, beside the console and never taller than it. One or two
+   *  guns stand at the foot; more than three make the bars lower. The numbers come from the same gun the plate read:
+   *  `chargeSeconds`, `armed`, `unmanned`.
+   *  SHORT AND SLIM (update391, jj 26.12: „broń jest już lepiej, ale za długie — skróć i zmniejsz jeszcze, musi być sexy"):
+   *  two thirds of the length, three quarters of the height, no rim — glass in the gun's own colour that thins out to the
+   *  right, one corner cut; the gun large over it, its name, what it draws and its seconds; the charge is the bar's own
+   *  lower edge, a box a second with a spark where it stands; AUTO a small switch with a knob. */
   function _drawGunBars(ctx, ship, guns, shelfEnd, secsOf) {
-    const P = _sysPanelRect, G = GUN_BAR, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
-    const n = Math.max(G.most, guns.length), bh = Math.floor((P.h - (n - 1) * G.gap) / n);
-    const bx = P.x + P.w + G.side, bw = Math.min(G.w, Math.max(200, shelfEnd - bx));
+    const P = _sysPanelRect, G = GUN_BAR, t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    const n = Math.max(G.most, guns.length), bh = Math.min(G.h, Math.floor((P.h - (n - 1) * G.gap) / n));
+    const bx = P.x + P.w + G.side, bw = Math.min(G.w, Math.max(150, shelfEnd - bx));
     const font = (z, b) => { ctx.font = `${b ? 'bold ' : ''}${z}px Share Tech Mono, monospace`; };
-    const mw = (t) => ctx.measureText?.(t)?.width ?? String(t).length * 6;
+    const mw = (s) => ctx.measureText?.(s)?.width ?? String(s).length * 6;
     guns.forEach((i, k) => {
       const w = ship.weapons[i], y = P.y + P.h - (guns.length - k) * bh - (guns.length - k - 1) * G.gap;
-      const armed = w.armed, wcol = weaponStyleColor(w.defKey, w.def.type), secs = secsOf(w), mid = y + bh / 2;
+      const armed = w.armed, wcol = weaponStyleColor(w.defKey, w.def.type), col = armed ? '#1aff8c' : wcol, secs = secsOf(w);
+      const beat = armed ? 0.75 + 0.25 * Math.sin(t * 6) : 1, cut = 9, top = bh - 7;      // `top`: the bar over its charge
       _weaponCards.push({ i, x: bx, y, w: bw, h: bh, row: guns.length - 1 - k, compact: false, slim: false, bar: true });
       ctx.save();
-      // the bar: dark glass, its left edge in the gun's colour
-      ctx.fillStyle = Utils.rgba(Y?.well ?? '#080c14', 0.9); ctx.fillRect(bx, y, bw, bh);
-      if (armed) { ctx.fillStyle = 'rgba(26,255,140,0.10)'; ctx.fillRect(bx, y, bw, bh); }
-      ctx.strokeStyle = armed ? '#1aff8c' : w.powered ? Utils.rgba(wcol, 0.6) : 'rgba(120,140,170,0.28)'; ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, bh - 1);
-      ctx.fillStyle = armed ? '#1aff8c' : w.powered ? wcol : '#3a4455'; ctx.fillRect(bx, y, 3, bh);
-      // its number and the gun itself
-      font(11, true); ctx.textAlign = 'center'; ctx.fillStyle = armed ? '#1aff8c' : w.powered ? '#e2ecf8' : '#7a8298';
-      ctx.fillText(String(i + 1), bx + 12, mid + 4);
-      const gh = Math.min(26, bh - 10);
-      drawWeaponIcon(ctx, w.defKey, bx + 21, Math.round(mid - gh / 2), G.art, gh, { dir: 1, powered: w.powered, type: w.def.type });
-      // its name — or what stops it — and what it draws from the core
+      const shape = () => { ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + bw - cut, y); ctx.lineTo(bx + bw, y + cut); ctx.lineTo(bx + bw, y + bh); ctx.lineTo(bx, y + bh); ctx.closePath(); };
+      // the glass: dark, her colour poured in from the left while she is fed
+      ctx.fillStyle = 'rgba(7,10,18,0.80)'; shape(); ctx.fill();
+      const glow = ctx.createLinearGradient(bx, y, bx + bw, y), lit = armed ? 0.34 * beat : w.powered ? 0.26 : 0.05;
+      glow.addColorStop(0, Utils.rgba(col, lit)); glow.addColorStop(0.55, Utils.rgba(col, lit * 0.35)); glow.addColorStop(1, Utils.rgba(col, 0));
+      ctx.fillStyle = glow; shape(); ctx.fill();
+      ctx.fillStyle = armed || w.powered ? col : '#3a4455'; ctx.fillRect(bx, y, 2, bh);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(bx + 2, y, bw - cut - 2, 1);
+      // the gun itself, and its number in the corner
+      const gh = top - 1;
+      if (w.powered) { ctx.shadowColor = Utils.rgba(col, armed ? 0.9 * beat : 0.55); ctx.shadowBlur = armed ? 9 : 5; }
+      drawWeaponIcon(ctx, w.defKey, bx + 13, y + 1, G.art, gh, { dir: 1, powered: w.powered, type: w.def.type });
+      ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+      font(9, true); ctx.textAlign = 'center'; ctx.fillStyle = armed ? '#1aff8c' : w.powered ? '#e2ecf8' : '#6f7c92';
+      ctx.fillText(String(i + 1), bx + 8, y + 10);
+      // its name, and under it what it draws from the core and its seconds — or what stops it
       const a = weaponAmmo(w.def), have = !a ? 0 : ship?.cargo ? ship.cargo.countOf(a.kind) : (a.kind === 'missiles' ? (Save.getRun?.()?.missiles ?? 0) : 0);
       const dry = !!a && have < a.use, state = w.unmanned ? 'NO CREW!' : dry ? 'NO AMMO!' : null;
-      const tx = bx + 21 + G.art + 7, ax = bx + bw - G.auto - 4, rx = ax - 7, ty = Math.round(y + bh * 0.38);
-      const boosted = !!w.chargeBoosted, sT = `${secs}s`, base = `${Math.max(1, Math.round(w.def.chargeTime ?? 1))}s`;
-      font(10); ctx.textAlign = 'right';
-      ctx.fillStyle = boosted ? '#1aff8c' : '#8ba0b8'; ctx.fillText(sT, rx, ty);
-      let right = rx - mw(sT) - 5;
-      if (boosted) {                       // the factory's figure, struck through: what the gunner is worth
-        ctx.fillStyle = '#4a6080'; ctx.fillText(base, right, ty);
-        ctx.fillRect(right - mw(base), ty - 4, mw(base), 1);
-        right -= mw(base) + 6;
-      }
-      ctx.fillStyle = w.powered ? '#ffb020' : '#5a6f8c'; ctx.fillText(`⚡${w.powerCost}`, right, ty);
-      right -= mw(`⚡${w.powerCost}`) + 6;
+      const tx = bx + 13 + G.art + 6, ax = bx + bw - G.auto - 5, y1 = y + Math.round(top * 0.44), y2 = y + top - 3;
       ctx.textAlign = 'left'; font(11, true);
-      ctx.fillStyle = w.unmanned ? '#ff5566' : dry ? '#ff7c20' : armed ? '#1aff8c' : w.powered ? wcol : '#8a93a8';
-      ctx.fillText(state ?? _fitText(ctx, w.label, right - tx), tx, ty);
-      // its charge, a box a second
-      const cy = Math.round(y + bh * 0.52), ch = Math.max(6, Math.round(bh * 0.26)), gap = secs > 16 ? 2 : 3;
-      const sw = Math.min(16, (rx - tx - (secs - 1) * gap) / secs), done = (w.powered ? Math.max(0, Math.min(1, w.charge)) : 0) * secs;
-      for (let q = 0; q < secs; q++) {
-        const sx = tx + q * (sw + gap), f = Utils.clamp(done - q, 0, 1);
-        ctx.fillStyle = 'rgba(4,7,13,0.9)'; ctx.fillRect(sx, cy, sw, ch);
-        if (f > 0) {
-          ctx.fillStyle = armed ? '#c8ffe0' : wcol; ctx.fillRect(sx, cy, Math.max(1, sw * f), ch);
-          ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(sx, cy, Math.max(1, sw * f), 1);
-        }
-        ctx.strokeStyle = armed ? '#1aff8c' : 'rgba(120,140,170,0.32)'; ctx.strokeRect(sx + 0.5, cy + 0.5, sw - 1, ch - 1);
+      ctx.fillStyle = armed ? '#c8ffe0' : w.powered ? '#f0f5fc' : '#8a93a8';
+      ctx.fillText(_fitText(ctx, w.label, ax - 4 - tx), tx, y1);
+      font(9, true);
+      if (state) { ctx.fillStyle = w.unmanned ? '#ff5566' : '#ff7c20'; ctx.fillText(state, tx, y2); }
+      else {
+        ctx.fillStyle = w.powered ? '#ffb020' : '#5a6f8c'; ctx.fillText(`⚡${w.powerCost}`, tx, y2);
+        ctx.fillStyle = armed ? '#1aff8c' : w.chargeBoosted ? '#1aff8c' : w.powered ? '#a9bdd6' : '#6f7c92';
+        ctx.fillText(armed ? 'READY' : `${secs}s`, tx + mw(`⚡${w.powerCost}`) + 6, y2);
       }
-      // AUTO: a switch at its end, a lamp over the word
-      const on = !!w.autoFire, ah = bh - 8;
-      ctx.fillStyle = on ? 'rgba(26,255,140,0.14)' : 'rgba(4,7,13,0.75)'; ctx.fillRect(ax, y + 4, G.auto, ah);
-      ctx.strokeStyle = on ? '#1aff8c' : (Y?.edge ?? '#3a4455'); ctx.strokeRect(ax + 0.5, y + 4.5, G.auto - 1, ah - 1);
-      ctx.fillStyle = on ? '#1aff8c' : '#1a2a20'; ctx.fillRect(ax + G.auto / 2 - 9, Math.round(mid - ah / 2 + ah * 0.2), 18, 4);
-      if (on) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(ax + G.auto / 2 - 9, Math.round(mid - ah / 2 + ah * 0.2), 18, 1); }
-      font(9); ctx.textAlign = 'center'; ctx.fillStyle = on ? '#1aff8c' : '#7a90a8';
-      ctx.fillText(on ? 'AUTO ON' : 'AUTO OFF', ax + G.auto / 2, Math.round(y + 4 + ah * 0.78));
+      // the charge: the bar's own lower edge, a box a second, a spark where it stands
+      const cx = bx + 4, cw = bw - 7, cy = y + bh - 5, gap = secs > 16 ? 1 : 2, sw = (cw - (secs - 1) * gap) / secs;
+      const done = (w.powered ? Math.max(0, Math.min(1, w.charge)) : 0) * secs;
+      for (let q = 0; q < secs; q++) {
+        const sx = cx + q * (sw + gap), f = Utils.clamp(done - q, 0, 1);
+        ctx.fillStyle = w.powered ? Utils.rgba(col, 0.20) : 'rgba(120,140,170,0.20)'; ctx.fillRect(sx, cy, sw, 3);
+        if (f > 0) { ctx.fillStyle = armed ? `rgba(120,255,190,${beat})` : col; ctx.fillRect(sx, cy, Math.max(1, sw * f), 3); }
+        if (f > 0 && f < 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + Math.max(0, sw * f - 1.5), cy - 1, 2, 5); }
+      }
+      // AUTO: a switch with a knob, the word under it
+      const on = !!w.autoFire, kw = 22, kh = 9, kx = ax + (G.auto - kw) / 2, ky = y + Math.round(top * 0.44) - 9;
+      ctx.fillStyle = on ? 'rgba(26,255,140,0.30)' : 'rgba(4,7,13,0.75)'; ctx.beginPath(); ctx.roundRect(kx, ky, kw, kh, kh / 2); ctx.fill();
+      ctx.strokeStyle = on ? '#1aff8c' : '#5a6f8c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(kx + 0.5, ky + 0.5, kw - 1, kh - 1, kh / 2); ctx.stroke();
+      ctx.fillStyle = on ? '#c8ffe0' : '#7a90a8'; ctx.beginPath(); ctx.arc(on ? kx + kw - kh / 2 : kx + kh / 2, ky + kh / 2, 3, 0, Math.PI * 2); ctx.fill();
+      font(8, true); ctx.textAlign = 'center'; ctx.fillStyle = on ? '#1aff8c' : '#7a90a8';
+      ctx.fillText('AUTO', ax + G.auto / 2, y2);
       ctx.restore();
       _powerClickZones.push({ x: bx, y, w: ax - 2 - bx, h: bh, weapon: i });
-      _powerClickZones.push({ x: ax, y: y + 4, w: G.auto, h: ah, weaponAuto: i });
+      _powerClickZones.push({ x: ax, y, w: G.auto + 5, h: bh, weaponAuto: i });
     });
   }
 
@@ -4847,29 +4962,11 @@ const Renderer = (() => {
     ctx.fillStyle = sectorMap.revealed ? '#4dffd0' : '#5f7893';
     ctx.fillText(sectorMap.revealed ? '● SURVEYED' : '◌ UNSURVEYED', P.x + 210, ty);
 
-    const run = Save.getRun();
-    if (run) {
-      ctx.font      = '13px Share Tech Mono, monospace';
-      ctx.textAlign = 'right';
-      ctx.fillStyle = run.fuel <= 2 ? '#ff2d44' : '#ff5566';
-      ctx.fillText(`He2 ${he2Litres(run, _hudShip)} L`, P.x + 480, ty);   // the tank, in litres (update216; as the gauge since 225)
-      ctx.fillStyle = '#1aff8c';
-      ctx.fillText(`${run.scrap} CC`, P.x + 390, ty);
-      // The ore rides here too — the map is where the player decides
-      // whether a detour for salvage is worth it (update58).
-      {
-        const ore = _mapHold?.countOfTag ? _mapHold.countOfTag('he3') : 0;
-        const oreCol = ore > 0 ? '#cfe4ff' : '#3d4a63';
-        ctx.fillStyle = oreCol;
-        ctx.fillText(`He3 ${ore}`, P.x + 570, ty);
-        ctx.textAlign = 'left';
-        drawStatIcon(ctx, 'he3', P.x + 574, ty - 9, 11, oreCol);
-      }
-      ctx.textAlign = 'left';
-    }
-    // where on the moon, a compass, a scale
-    ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
-    if (typeof MapTerrain !== 'undefined') ctx.fillText(MapTerrain.placeOf(sectorMap.sector), P.x + P.w - 40, ty - 1);
+    /* THE MONEY, THE FUEL AND THE ORE ARE ON THE PLATE OVER THE CHART (update391): they were here a second time, and their
+       place in the row is the buttons' now (game.js `_mapToggleRect`). */
+    // where on the moon (down in the corner since update391: the row is the buttons'), a compass, a scale
+    ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    if (typeof MapTerrain !== 'undefined') ctx.fillText(MapTerrain.placeOf(sectorMap.sector), P.x + 14, P.y + P.h - 8);
     ctx.textAlign = 'center';
     ctx.fillText('N', P.x + P.w - 22, P.y + 16); ctx.fillRect(P.x + P.w - 22.5, P.y + 19, 1, 9);
     ctx.fillStyle = '#5f7893'; ctx.fillRect(P.x + P.w - 160, P.y + P.h - 12, 100, 2);
@@ -4882,13 +4979,16 @@ const Renderer = (() => {
       /* INSIDE THE PANEL (update104): above it, the objective line now
          sits under the commander bar where this banner was. Between the
          title row and the first nodes there is a free band for it. */
-      ctx.beginPath(); ctx.roundRect(_W/2 - 190, oy0 - 6, 380, 26, 5); ctx.fill();
+      /* under the chart, where JUMP — PICK YOUR DESTINATION stands (update391): in the band over the nodes it met the
+         chapter's objective */
+      const ly = P.y + P.h + 6;
+      const lx = Math.round(P.x + P.w / 2);
+      ctx.beginPath(); ctx.roundRect(lx - 170, ly, 340, 28, 4); ctx.fill();
       ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = '#1aff8c';
       ctx.font = '12px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('⟨ CHOOSE YOUR STARTING LANE ⟩',
-                   _W/2, oy0 + 11);
+      ctx.fillText('⟨ CHOOSE YOUR STARTING LANE ⟩', lx, ly + 18);
     }
 
     if (!sectorMap.revealed) {
@@ -6588,7 +6688,7 @@ const Renderer = (() => {
   }
 
   /** A framed portrait: his own sprite, nearest-neighbour, corp band under it. */
-  function drawCrewPortrait(ctx, rec, x, y, s, frameCol = null) {
+  function drawCrewPortrait(ctx, rec, x, y, s, frameCol = null, whole = false) {
     ctx.save();
     const g = ctx.createLinearGradient ? ctx.createLinearGradient(x, y, x, y + s) : null;
     if (g) { g.addColorStop(0, '#16233a'); g.addColorStop(1, '#0a0f1c'); }
@@ -6610,9 +6710,10 @@ const Renderer = (() => {
       ctx.imageSmoothingEnabled = k > 1;
       /* Small (the fight's crew list is 20 px): just the face, so it
          still reads as somebody. The crop scales with the picture (update251, jj 21.11: „grafiki załogantów przy
-         liście są za duże, nie widzę ich poprawnie" — the 48 px crop of a 96 px face was its top-left corner). */
+         liście są za duże, nie widzę ich poprawnie" — the 48 px crop of a 96 px face was its top-left corner).
+         `whole` (update391): the low row of the fight's list, 28 px, keeps his shoulders — his gun lies over one. */
       try {
-        if (s < 32) ctx.drawImage(face, 9 * k, 6 * k, 30 * k, 30 * k, x, y, s, s);
+        if (s < 32 && !whole) ctx.drawImage(face, 9 * k, 6 * k, 30 * k, 30 * k, x, y, s, s);
         else ctx.drawImage(face, x, y, s, s);
       } catch (e) { /* a picture never kills a screen */ }
       ctx.imageSmoothingEnabled = sm;
@@ -6630,7 +6731,7 @@ const Renderer = (() => {
 
   }
 
-  function _hpCol(p) { return p > 0.6 ? '#1aff8c' : p > 0.3 ? '#ffb020' : '#ff2d44'; }
+  const _hpCol = hpCol;                    // the base's cards too (update391)
   function _clipText(ctx, t, maxW) {
     t = String(t ?? '');
     if (!ctx.measureText || (ctx.measureText(t)?.width ?? 0) <= maxW) return t;
@@ -6795,7 +6896,8 @@ const Renderer = (() => {
       const bld = (typeof CrewMember !== 'undefined' && CrewMember.buildOf && !rec?.isPet && !rec?.isRobot) ? CrewMember.buildOf(rec) : 'average';
       const fullRank = rec?.isRobot ? `ROBOT · ${F.corp}` : `${F.rank} · ${F.lvl} · ${F.corp}${bld !== 'average' ? ` · ${bld.toUpperCase()}` : ''}`;
       const rankLine = (ctx.measureText?.(fullRank)?.width ?? 0) <= textRight - tx - hintW ? fullRank : rec?.isRobot ? 'ROBOT' : `${F.rank} · ${F.lvl}`;
-      ctx.fillText(_clipText(ctx, rankLine, textRight - tx - hintW), tx, y + 33);
+      const rk = _clipText(ctx, rankLine, textRight - tx - hintW);
+      if (rk === rankLine || rk.length > 8) ctx.fillText(rk, tx, y + 33);      // never a stub — „Ma…” beside the hint (update391); his insignia says it
       ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText('HP', tx, y + 47);
       _pips(ctx, tx + 16, y + 40, 68, 7, F.hp, F.max, _hpCol(F.pct));
@@ -7074,14 +7176,14 @@ const Renderer = (() => {
     drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
     bodyMenuRects, drawBodyMenu, RADIAL, RADIAL_LOOK, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
-    drawPips, PIP_HP,
+    drawPips, drawPipRow, crewPips, pipsLit, hpCol, PIP_HP,
     // ONE crew card, ONE weapon card (update112)
     CARD_SIZES, drawCrewCard, drawCrewPortrait, crewCardFacts, drawWeaponCard, drawWeaponChips,
     weaponCol, drawCargoPict, drawItemArt, _fillBox, skillStripHits, clearSkillStripHits,
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewRowRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, GUN_BAR, PIP_HP, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
+    crewRowRect, slabPlateRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, GUN_BAR, PIP_HP, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
     drawMainMenu, SKY_MOON, drawSkyMoon, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,
@@ -7413,7 +7515,7 @@ const JumpScene = (() => {
 
   /** What the film puts OVER the game: the jump's flash fading off the
    *  far side, and the flash of a hull dropping out in front of you. */
-  function drawOverlay(ctx, W, H) {
+  function drawOverlay(ctx, W, H, hint = true) {              // `hint` false: another screen is up by now (update391)
     if (!cur) return;
     const out = OUT_T + (cur.hold ?? 0);                       // after the motto's hold (update294)
     if (cur.kind === 'jump' && cur.t >= out) {
@@ -7424,21 +7526,22 @@ const JumpScene = (() => {
       return;
     }
     if (cur.kind !== 'arrive') return;
+    const seen = (x, y) => (typeof Lens !== 'undefined' ? Lens.screen(x, y) : { x, y });      // the hulls stand behind the fight's lens (update391)
     ctx.save();
     // the arrival can be skipped too, and now it says so (update122)
     ctx.fillStyle = 'rgba(120,150,190,0.7)';
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(SKIP_HINT, W / 2, H - 28);
+    if (hint) ctx.fillText(SKIP_HINT, W / 2, H - 134);          // over the console and the guns: she drops out into a fight with its HUD up (update391)
     if (cur.player) {
-      const b = cur.player.roomBounds();
+      const b = cur.player.roomBounds(), at = seen(b.x + b.w - 260, b.y + b.h / 2);
       const k = 1 - clamp01(cur.t / 0.25);
-      _flashAt(ctx, b.x + b.w - 260, b.y + b.h / 2, k, 120);   // where her bow came out
+      _flashAt(ctx, at.x, at.y, k, 120);   // where her bow came out
     }
     if (cur.enemy && cur.enemySlides) {
-      const b = cur.enemy.roomBounds();
+      const b = cur.enemy.roomBounds(), at = seen(b.x + 300, b.y + b.h / 2);
       const k = cur.t < ARR.enemyAt ? 0 : 1 - clamp01((cur.t - ARR.enemyAt) / 0.3);
-      _flashAt(ctx, b.x + 300, b.y + b.h / 2, k, 160);
+      _flashAt(ctx, at.x, at.y, k, 160);
     }
     ctx.restore();
   }

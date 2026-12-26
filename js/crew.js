@@ -988,7 +988,8 @@ class CrewMember {
       if (typeof UI !== 'undefined' && UI.getSelectedCrewAll?.().includes(this)) return true;
       if (typeof Input === 'undefined' || !Input.mouse) return false;
       const H = this.isPet ? { cy: -1, rx: 8, ry: 14 } : CrewMember.HIT;
-      const dx = (Input.mouse.x - this.x) / H.rx, dy = (Input.mouse.y - (this.y + H.cy)) / H.ry;
+      const at = typeof Lens !== 'undefined' ? Lens.mouse() : Input.mouse;         // the pointer among the hulls (update391)
+      const dx = (at.x - this.x) / H.rx, dy = (at.y - (this.y + H.cy)) / H.ry;
       return dx * dx + dy * dy <= 1;
     } catch (e) { return false; }
   }
@@ -2513,8 +2514,8 @@ class CrewMember {
       /* IN A SLAB, ONLY UNDER THE POINTER (update128): three slabs are
          sixteen pixels apart and three names over them ran into one bar.
          The roster says who is under; the slab says it when you point. */
-      if (slab && typeof Input !== 'undefined' && Input.mouse &&
-          !Utils.pointInRect(Input.mouse.x, Input.mouse.y, slab.x, slab.y, slab.w, slab.h)) return;
+      const at = typeof Lens !== 'undefined' ? Lens.mouse() : typeof Input !== 'undefined' ? Input.mouse : null;
+      if (slab && at && !Utils.pointInRect(at.x, at.y, slab.x, slab.y, slab.w, slab.h)) return;
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
       const lw = ctx.measureText(this.name).width + 6;
@@ -2740,8 +2741,8 @@ class CrewMember {
          powinna być pokazana nie w barze, a w kwadracikach, tak jak na
          liście". The same `drawPips` the roster uses, one box per 20 hp,
          so a Terra hand is one box shorter here too. */
-      const col = frac > 0.5 ? '#1aff8c' : '#ff2d44';
-      if (typeof Renderer !== 'undefined' && Renderer.drawPips) {
+      const col = typeof Renderer !== 'undefined' && Renderer.hpCol ? Renderer.hpCol(frac) : frac > 0.5 ? '#1aff8c' : '#ff2d44';
+      if (typeof Renderer !== 'undefined' && Renderer.drawPips) {      // as many, and as green, as on the list and in his card (update391: Renderer.crewPips, hpCol)
         Renderer.drawPips(ctx, bx, by, bw, bh, this.hp, this.maxHp, col, undefined,
                           this.isPlayer ? null : CrewMember.ENEMY_COLOR);
       } else {

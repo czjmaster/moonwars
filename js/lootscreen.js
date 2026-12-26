@@ -645,7 +645,9 @@ const LootScreen = (() => {
     if (bay && bay.width > 0) {                               // update366: jj's v61 cargo bay behind the grids
       ctx.drawImage(bay, 0, 0, 1280, 720);
       ctx.fillStyle = 'rgba(5,7,14,0.35)'; ctx.fillRect(0, 0, 1280, 720);
-      ctx.fillStyle = 'rgba(5,7,14,0.75)'; ctx.fillRect(260, 28, 760, 66);   // the title and its line, readable over the crane
+      ctx.font = '12px Share Tech Mono, monospace';
+      const band = Math.min(1240, Math.max(760, Math.ceil(ctx.measureText(String(_opts.subtitle ?? '')).width) + 40));      // as wide as its line (update391)
+      ctx.fillStyle = 'rgba(5,7,14,0.75)'; ctx.fillRect(640 - band / 2, 28, band, 66);   // the title and its line, readable over the crane
     } else { ctx.fillStyle = 'rgba(5,7,14,0.82)'; ctx.fillRect(0, 0, 1280, 720); }
 
     // ── header ──
@@ -663,7 +665,9 @@ const LootScreen = (() => {
     if (_kitOn()) [['wreck', '#ff9a6b'], ['hold', '#4db8ff']].forEach(([wh, acc]) => {   // update365: each on the kit's glass
       if (wh === 'wreck' && !_wreck) return;
       const r = _gridRect(wh);
-      if (r) UIKit.panel(ctx, r.x - 16, r.y - 48, r.w + 32, r.h + 64, { accent: acc, glass: 0.88 });
+      /* his Ma'at's scale stands under the tablets: inside the panel, not across its frame (update391) */
+      const foot = wh === 'hold' && _opts?.board ? 58 : 16;
+      if (r) UIKit.panel(ctx, r.x - 16, r.y - 48, r.w + 32, r.h + 48 + foot, { accent: acc, glass: 0.88 });
     });
     if (_wreck) _drawGrid(ctx, 'wreck', _opts.leftLabel || 'DERELICT HOLD', '#ff9a6b');
     _drawGrid(ctx, 'hold', _opts.holdLabel || 'YOUR HOLD', '#4db8ff');
@@ -974,10 +978,8 @@ const LootScreen = (() => {
       /* HIS MA'AT UNDER THE SQUARES IT RULES (update318, jj 8.12: „pod DESTINY, na równo z kwadratami, Sumer po lewej,
          Egipt po prawej"): the scale laid column for column under the board (Renderer.drawMaatBoardBar) — Sumer's colour
          under the Sumerian columns, Egypt's under the Egyptian, his feather under the wall. It names the two sides now. */
-      let below = 14;
       if (typeof Renderer !== 'undefined' && Renderer.drawMaatBoardBar && r.vc === Chips.COLS) {
         Renderer.drawMaatBoardBar(ctx, r.x, r.y + r.h + 20, CELL, GAP, cap.karma ?? 50, { labels: true });
-        below = 38;
       } else {
         const wall = Chips.wallColumn(cap.karma ?? 50);
         ctx.font = '9px Share Tech Mono, monospace';
@@ -1006,19 +1008,12 @@ const LootScreen = (() => {
       if (dead.length) {
         ctx.fillStyle = '#ff5566';
         ctx.font = '10px Share Tech Mono, monospace';
+        /* over the panel, by its name: under the scale there is no room for it (update391) */
         ctx.fillText(`DARK: ${dead.length} — ${dead[0].label}: `
-                   + Chips.darkReason(cap, dead[0]), r.x, r.y + r.h + below + 16);
+                   + Chips.darkReason(cap, dead[0]), r.x - 16, r.y - 56);
       }
-
-      /* WHAT IS STILL SHUT, AND WHY (update52). One cell per level,
-         so the honest thing to quote is the count and the next step. */
-      const open = Chips.cellsFor(cap.level), all = Chips.COLS * Chips.ROWS;
-      ctx.fillStyle = '#8a93a6';
-      ctx.font = '9px Share Tech Mono, monospace';
-      ctx.fillText(open >= all
-        ? `all ${all} cells open — this commander has nothing left to unlock`
-        : `${open}/${all} cells open — one more at commander level ${open + 1}`,
-        r.x, r.y + r.h + below + (dead.length ? 30 : 16));
+      /* WHAT IS STILL SHUT, AND WHY (update52): one cell per level, the count and the next step — in the line under the
+         title since update391 (game.js `_openCpuBoard`); here it lay on the scale's own number */
     }
 
     if (ghost) {

@@ -17,6 +17,7 @@
  *   session 4 — the station shop: stat chips and the reactor quote
  *   session 5 — the shop reads karma: surcharge banner and a shut dock
  *   session 6 — real sprite pixels: what lives in the duct has to fit
+ *   session 10 — a fight through the lens with a real mouse, the houses' lamps
  *
  * Without playwright installed this exits CLEANLY (0) — it is an extra
  * pair of eyes, not a gate on machines that lack the browser.
@@ -64,7 +65,7 @@ function serve(overrides = {}) {
     let rel = decodeURIComponent(req.url.split('?')[0]);
     if (rel === '/') rel = '/index.html';
     if (overrides[rel] !== undefined) {
-      res.writeHead(200, { 'Content-Type': MIME['.html'] });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(rel)] ?? MIME['.html'] });
       res.end(overrides[rel]);
       return;
     }
@@ -1304,6 +1305,74 @@ async function session9(browser) {
   }
 }
 
+/* THE FIGHT FROM FURTHER AWAY AND THE HOUSES' LAMPS (update391): the lens and the masks live on a real canvas — the vm's
+   stub neither scales nor blends — and the clicks go in with a real mouse. The game is served with its inside open
+   (tests/harness.js), so a fight can be put on the screen without playing up to one. */
+async function session10(browser) {
+  section('SESSION 10 — a fight through the lens with a real mouse, and each house\'s own lamps on grey walls (update391)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    /* ── the lamps ── */
+    const paint = await page.evaluate(() => {
+      const px = (im) => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; };
+      const hue = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; if (d < 24) return null; const h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return h * 60; };
+      const out = {};
+      for (const key of ['town55_hangar', 'town55_barracks', 'town55_mess']) {
+        const im = Assets.get(key), a = px(im), m = px(Assets.get('mask_' + key));
+        for (const house of ['aquarius', 'pegasus', 'phoenix']) {
+          const p = px(UIKit.housePaint(im, house, key)); let wall = 0, moved = 0, lamp = 0; const H = [];
+          for (let i = 0; i < a.length; i += 4) {
+            if (a[i + 3] < 200) continue;
+            if (m[i + 3] < 3) { wall++; if (Math.max(Math.abs(p[i] - a[i]), Math.abs(p[i + 1] - a[i + 1]), Math.abs(p[i + 2] - a[i + 2])) > 4) moved++; }
+            else if (m[i + 3] > 240 && Math.max(a[i], a[i + 1], a[i + 2]) > 120) { lamp++; const h = hue(p[i], p[i + 1], p[i + 2]); if (h !== null) H.push(h); }
+          }
+          H.sort((x, y) => x - y); out[`${key.slice(7)} ${house}`] = { wall, moved: moved / wall, share: wall / (wall + lamp), hue: H[H.length >> 1] };
+        }
+      }
+      return out;
+    });
+    const P = Object.entries(paint), of = (h) => P.filter(([k]) => k.endsWith(h)).map(([, v]) => v);
+    ok(P.every(([, v]) => v.moved < 0.002 && v.wall > 5000), `the walls of every building stay as they were painted (${P.map(([k, v]) => `${k} ${(v.moved * 100).toFixed(2)}%`).join(', ')})`);
+    ok(of('phoenix').every(v => v.hue < 20 || v.hue > 345) && of('aquarius').every(v => v.hue > 200 && v.hue < 230) && of('pegasus').every(v => v.hue > 195 && v.hue < 225), `its lamps in the colour of the house (${P.map(([k, v]) => `${k} ${Math.round(v.hue)}°`).join(', ')})`);
+
+    /* ── a fight ── */
+    await page.evaluate(() => {
+      const T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; Base.setCorp('terra'); Save.startRun();
+      const a = Ship.stationFor('frigate', true), b = Ship.stationFor('enemy_frigate', false), p = new Ship('frigate', true, a.x, a.y), e = new Ship('enemy_frigate', false, b.x, b.y);
+      p._allocateDefaultPower(); e._allocateDefaultPower?.(); makeStartingCrew().forEach(c => p.addCrew(c));
+      p.weapons = [new Weapon('laser_basic', 0)]; e.weapons = []; e.crew = [];
+      T.playerShip = p; T.enemyShip = e; T.derelictOffered = true; T.STATE = 'combat'; CombatManager.begin(p, e, 'normal');
+      window.__p = p; window.__e = e; window.__T = T;
+    });
+    await page.waitForFunction(() => CombatManager.isActive() && Game.state() === 'combat', null, { timeout: 15000 });
+    await page.waitForTimeout(400);
+    const at = (fn) => page.evaluate(fn), click = async (p) => clickCanvas(page, p.x, p.y);
+    const gap = await at(() => { const a = Lens.rect(__p.hullArtGeometry().box), b = Lens.rect(__e.hullArtGeometry().box); return { gap: b.x - a.x - a.w, right: b.x + b.w, live: Lens.live() }; });
+    ok(gap.live && gap.gap > 90 && gap.right <= 1280, `the two pictures ${Math.round(gap.gap)} px apart, both on the screen (${Math.round(gap.right)})`);
+    await click(await at(() => { const c = Renderer.weaponCards()[0]; return { x: c.x + 60, y: c.y + 14 }; }));
+    await click(await at(() => { const r = window.__r = __e.rooms.filter(q => q.system).sort((a, b) => b.cx - a.cx)[0]; return Lens.screen(r.cx, r.cy); }));
+    ok(await at(() => __p.weapons[0].targetRoom === __r), 'a gun picked on its bar, then their room: she is aimed at that very room');
+    await at(() => { const m = window.__m = __p.crew[1]; UI.deselectCrew(); m._waypoints = []; });
+    await click(await at(() => Lens.screen(__m.x, __m.y + CrewMember.HIT.cy)));
+    ok(await at(() => UI.getSelectedCrew() === __m), 'a man picked where he is seen');
+    await click(await at(() => { const r = window.__h = __p.rooms.find(q => q.system && q.id !== __m.roomId && !__p.crew.some(c => c.roomId === q.id)) ?? __p.rooms[0]; return Lens.screen(r.x + r.w * 0.3, r.y + r.h - 9); }));
+    ok(await at(() => __m.targetRoomId === __h.id || __m.homeRoomId === __h.id || __m.roomId === __h.id), 'and sent to the room that is clicked');
+    /* what is drawn is where the lens says it is: the light of a man's name plate, the edge of a selected man */
+    const seen = await at(() => { const c = document.getElementById('game-canvas'), k = c.width / 1280, g = c.getContext('2d'), b = Lens.rect(__e.roomBounds()), d = g.getImageData(Math.round((b.x + b.w * 0.5) * k), Math.round((b.y + b.h * 0.3) * k), 24, 24).data, s = g.getImageData(Math.round((b.x + b.w * 0.5) * k), Math.round((b.y + b.h + 60) * k), 24, 24).data; const sum = (a) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - a[i + 2]); return n / (a.length / 4); }; return [sum(d), sum(s)]; });
+    ok(seen[0] > seen[1] + 4, `their red hull is drawn where the lens puts it (${seen.map(v => v.toFixed(0)).join(' / ')})`);
+    ok(errors.length === 0, 'no page errors in the fight' + (errors.length ? ':\n       ' + errors.join('\n       ') : ''));
+  } finally {
+    await page.close();
+    await host.close();
+  }
+}
+
 // ════════════════════════════════════════════════════════════
 
 /** Launch Chromium.
@@ -1340,6 +1409,7 @@ async function launchBrowser() {
     await session7(browser);
     await session8(browser);
     await session9(browser);
+    await session10(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

@@ -15,7 +15,7 @@
  * on the crew list, the module, its power column), and waits for the player to do it.
  * ══════════════════════════════════════════════════════════════════════════════════════════════════ */
 const Drill = (() => {
-  const DRILL = { on: true, AIR: 0.7, CARD: { X: 380, Y: 92, W: 520 }, FADE: 0.3, STILL: 1 / 60 };
+  const DRILL = { on: true, AIR: 0.7, CARD: { X: 380, Y: 110, W: 520 }, FADE: 0.3, STILL: 1 / 60 };
   const GOLD = '#ffd27a', TXT = '#d8e2f0', DIM = '#8aa0b8', ACC = { crew: '#1aff8c', power: '#ffd27a', mod: '#4dc8ff' };
 
   let _d = null;      // { i, t, ids: [a, b, c], spare, rects }

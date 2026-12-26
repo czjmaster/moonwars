@@ -548,6 +548,8 @@ class SectorMap {
   /* BIGGER SINCE update167 (jj: „natłok ikonek … większa mapa”): 920 × 376
      (was 900 × 330) — the chart of the moon's surface (js/mapterrain.js). */
   static get GRID() { return { cols: 9, rows: 5, w: 920, h: 376, margin: 35 }; }
+  /** How far right of the screen's middle the chart stands (update391): room for the marks beside the crew list. */
+  static get ASIDE() { return 40; }
   /** The chart's panel round the map, from the map's origin: the title band above, the scale below. */
   static panelOf(o) { const G = SectorMap.GRID; return { x: o.x - 40, y: o.y - 52, w: G.w + 80, h: G.h + 84 }; }
   /** Where the map's (0, 0) sits on a screen W × H (drawing and clicks).
@@ -556,8 +558,10 @@ class SectorMap {
   static origin(W, H) {
     const G = SectorMap.GRID;
     /* 128 since update167: the bigger chart's panel runs from 76 to 536, clear of the
-       top bar and its buttons, the crew list, the power panel, the gun cards and the log. */
-    return { x: Math.round((W - G.w) / 2), y: Math.round(H * 0.178) };
+       top bar and its buttons, the crew list, the power panel, the gun cards and the log.
+       RIGHT OF THE MIDDLE since update391: what a man is doing stands beside his row on the crew list now, and that is
+       where the chart began. Its right side had 140 px of empty sky. */
+    return { x: Math.round((W - G.w) / 2) + SectorMap.ASIDE, y: Math.round(H * 0.178) };
   }
   /** Old 6 × 3 maps had about 10 middle nodes; this one about 28. The
    *  station's weight is scaled by `STORE_THIN` so a sector still holds

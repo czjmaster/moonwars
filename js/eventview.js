@@ -424,12 +424,13 @@ const EventView = (() => {
     }
     ctx.textAlign = 'left';
     /* the pips: ours his hit points, theirs the voice while it speaks */
-    const N = 7;
+    const own = who === 'us' && sp.rec && sp.rec.maxHp && typeof Renderer !== 'undefined' && Renderer.crewPips;
+    const N = own ? Renderer.crewPips(sp.rec) : 7;                     // as many as on the list and over his head, their colour too (update391)
     let lit;
-    if (who === 'us' && sp.rec && sp.rec.maxHp) lit = Math.max(0, Math.round(N * Math.max(0, sp.rec.hp) / sp.rec.maxHp));
+    if (own) lit = Renderer.pipsLit(sp.rec.hp / sp.rec.maxHp, N);
     else lit = talking ? 2 + Math.round(Math.abs(Math.sin(v.t * 7 + seed % 5)) * (N - 2)) : 0;
     const pw = N * 10 - 2;
-    K.pips(ctx, Math.round(cx - pw / 2), ny + 44, N, lit, accent, 8, 2);
+    K.pips(ctx, Math.round(cx - pw / 2), ny + 44, N, lit, own ? Renderer.hpCol(sp.rec.hp / sp.rec.maxHp) : accent, 8, 2);
   }
 
   function _drawKit(ctx, ev, v, L, opts) {

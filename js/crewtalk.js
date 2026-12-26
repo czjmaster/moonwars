@@ -444,10 +444,13 @@ const CrewTalk = (() => {
     ctx.font = F(9, true);
     const w = Math.round(Math.min(maxW, Math.max(nameW, ...lines.map(l => ctx.measureText(l).width)) + 12));
     const h = 13 + lines.length * 10;
-    let x = c.x;
-    if (room) x = Math.max(room.x + w / 2 + 2, Math.min(room.x + room.w - w / 2 - 2, x));
-    const tipY = c.y - 18;
-    return { x: Math.round(x - w / 2), y: Math.round(tipY - h - 6), w, h, tipX: c.x, tipY, lines, room };
+    /* on the screen, over his head where the fight's lens shows it (update391): the words keep their size */
+    const L = typeof Lens !== 'undefined' ? Lens : null, tip = L ? L.screen(c.x, c.y - 18) : { x: c.x, y: c.y - 18 };
+    const box = room && L ? L.rect({ x: room.x, y: room.y, w: room.w, h: room.h }) : room;
+    let x = tip.x;
+    if (box && box.w >= w + 4) x = Math.max(box.x + w / 2 + 2, Math.min(box.x + box.w - w / 2 - 2, x));
+    const tipY = tip.y;
+    return { x: Math.round(x - w / 2), y: Math.round(tipY - h - 6), w, h, tipX: tip.x, tipY, lines, room };
   }
 
   function draw(ctx, ships = []) {
@@ -472,7 +475,7 @@ const CrewTalk = (() => {
     }
     if (_banner) {
       const W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
-      const cx = W / 2, y = 92, b = _banner;
+      const cx = W / 2, y = 150, b = _banner;      // clear of the bars under the plate and of JUMP (update391: 92 lay on both)
       const pop = b.t < 0.15 ? 1.35 - (b.t / 0.15) * 0.35 : 1;
       const a = Math.max(0, Math.min(1, (STREAK.LIFE - b.t) / 0.4));
       const hot = b.tier >= 4 ? ['#ffd0d0', '#ff3048'] : b.tier === 3 ? ['#fff3a0', '#ff7a1a'] : ['#e0f4ff', '#3ab0ff'];
