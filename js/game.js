@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.389';
+const GAME_VERSION = '0.390';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -9435,7 +9435,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* CASTING OFF (update205): nothing answers while she lifts off the pad;
        at the end of it the map */
     if (_portLeaving) {
-      if (typeof DockArt === 'undefined' || DockArt.departDone()) { _portLeaving = false; DockArt?.endSequence?.(); _leavePort(); }
+      if (typeof Radio !== 'undefined') Radio.update(dt);
+      if (typeof DockArt === 'undefined' || DockArt.departDone()) { _portLeaving = false; DockArt?.endSequence?.(); if (typeof Radio !== 'undefined') Radio.clear(); _leavePort(); }
       return;
     }
     const stEl = document.getElementById('station-screen');
@@ -9492,6 +9493,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_portLeaving) return;
     if (typeof DockArt !== 'undefined' && DockArt.depart && DockArt.PORT_SEQ?.on !== false) {
       DockArt.depart(); _portLeaving = true;
+      if (typeof Radio !== 'undefined') Radio.queue(Radio.portLines(SHIP_CATALOG[_playerShip?.layoutKey]?.label ?? 'Ship'));      // the port lets her go (update390)
       Audio.sfx?.uiClick?.();
       return;
     }
@@ -9711,6 +9713,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _drawStation(ctx) {
     if (_portMode && typeof PortView !== 'undefined' && PortView.isOpen()) {
       PortView.draw(ctx);
+      if (_portLeaving) { if (typeof Radio !== 'undefined') Radio.draw(ctx, Renderer.getWidth(), Renderer.getHeight()); return; }      // update390
       if (typeof Drill !== 'undefined') {                                       // chapter 1's school port: what to do here (update366)
         if (PortView.view() === 'port') Drill.drawPortList(ctx, _playerShip);  // the list on the promenade only (update367)
         else if (PortView.view() === 'plans') Drill.drawPlansCoach(ctx, _playerShip, (_prevTime ?? 0) / 1000);   // and the drydock step by step
@@ -11758,10 +11761,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _updateLanding(dt) {
     if (!_landing || _landing === 'done') return;
     _landing.t += dt;
+    /* his voice with his words (update390): over the pad's channel, as long as they are */
+    if (!_landing.voice && _landing.t > 0.7 && _landing.harold?.text && Audio.radioVoice) _landing.voice = Audio.radioVoice(_haroldSays(_landing.harold.text), true) ?? {};
     const ph = DockArt.phase();
     const hurry = _landing.t > 1 && (Input.mouse.leftPressed || Input.isPressed('Enter') || Input.isPressed('NumpadEnter') || Input.isPressed('Escape'));
     if ((_landing.t > 0.3 && ph.kind === null) || hurry) {
       DockArt.endSequence();
+      _landing.voice?.stop?.();
       _landing = 'done';
       _finishContract();
     }
@@ -11791,14 +11797,19 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   /** HIS LINE IN THE v57 KIT (update358, jj's GPT `v57_radio_kronika`): a steel strip across the top — his face in a
    *  card frame, HAROLD on a gold plate, the channel, a bar, his words — in after a beat, as before. */
-  function _drawHaroldRadioKit(ctx, W, said, a) {
+  /** Seconds he takes to say it (update390): the radio's pace, a long one a little faster. */
+  const _haroldSays = (text) => String(text).length / Math.max(typeof Radio !== 'undefined' ? Radio.LOOK.cps : 34, String(text).length / 2.6);
+  function _drawHaroldRadioKit(ctx, W, said, a, t = 99) {
     const K = UIKit;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.font = '13px Share Tech Mono, monospace';
     const lines = [];
     let cur = '';
-    `\u201C${said.text}\u201D`.split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 470) { lines.push(cur); cur = w; } else cur = t2; });
+    /* the checkpoint's man of this house by his own name BEFORE it is typed: letter by letter it read „Harol…” and then
+       jumped to the other name when the word was whole (update390) */
+    const words = typeof Story !== 'undefined' && Story.say ? Story.say(said.text) : said.text;
+    `\u201C${words}\u201D`.split(' ').forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > 470) { lines.push(cur); cur = w; } else cur = t2; });
     if (cur) lines.push(cur);
     const L = lines.slice(0, 3), FACE = 54;
     const w = Math.min(W - 40, 1010), h = Math.max(FACE + 16, 22 + L.length * 18), x = Math.round(W / 2 - w / 2), y = 12;
@@ -11818,16 +11829,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillStyle = '#ffb84a'; ctx.fillRect(bx, y + 10, 2, h - 20);
     ctx.fillStyle = '#eef4ff'; ctx.font = '13px Share Tech Mono, monospace';
     const ty = y + h / 2 - (L.length - 1) * 9 + 4;
-    L.forEach((l, i) => ctx.fillText(l, bx + 14, ty + i * 18));
+    /* typed out as he speaks, his voice a row of bars under the channel's name (update390) */
+    const all = L.join('').length, out = typeof Radio === 'undefined' || !Radio.LOOK.on ? all : Math.floor(Math.max(0, t - 0.7) / Math.max(0.1, _haroldSays(said.text)) * all);
+    let left = out;
+    L.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); left -= l.length; if (s) ctx.fillText(s, bx + 14, ty + i * 18); });
+    if (typeof Radio !== 'undefined' && Radio.LOOK.on) Radio.bars(ctx, nx + 100, ny + 29, t, out < all, '#ffb84a', 22, 9);
     ctx.restore();
-    return { x, y, w, h, lines: L, kit: true };
+    return { x, y, w, h, lines: L, kit: true, out: Math.min(out, all) };
   }
   /** His line over the landing, as a radio caption at the top of the sky: in after a beat, held. */
   function _drawHaroldRadio(ctx, W, said, t) {
     if (!said?.text) return null;
     const a = Math.max(0, Math.min(1, (t - 0.7) / 0.5));
     if (a <= 0) return null;
-    if (typeof UIKit !== 'undefined' && UIKit.V57?.radio) return _drawHaroldRadioKit(ctx, W, said, a);   // update358
+    if (typeof UIKit !== 'undefined' && UIKit.V57?.radio) return _drawHaroldRadioKit(ctx, W, said, a, t);   // update358
     ctx.save();
     ctx.globalAlpha = a;
     ctx.font = '13px Share Tech Mono, monospace';

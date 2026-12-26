@@ -678,26 +678,41 @@ const Base = (() => {
     Save.save?.();
     return c;
   }
-  /** Open one: what was in it, all of it put away (the shelf, the rack, the purse) — a full shelf says so. */
+  /** Open one: what was in it, all of it put away (the shelf, the rack, the purse) — a full shelf says so.
+   *  WHAT DOES NOT FIT STAYS IN IT (update390, jj: „przedmioty znikają z nagród ze skrzyń"): the card said „left in the
+   *  crate" while the crate was gone, and a gun with no room was shown as taken and was nowhere. Now the crate keeps the
+   *  rest (`left`) and stands in the yard until there is room; opened again it gives only that. */
   function openCrate(id) {
     const b = get(), i = (b.crates ?? []).findIndex(c => c.id === id);
     if (i < 0) return null;
-    const c = b.crates[i], T = CRATE_TIERS[c.tier], got = [];
-    const cc = Utils.randInt(T.cc[0], T.cc[1]);
-    earn(cc); got.push({ kind: 'cc', n: cc, label: `${cc} CC` });
-    const pool = CRATE_STOCK.slice();
-    for (let k = 0; k < T.stock && pool.length; k++) {
-      const s = pool.splice(Utils.randInt(0, pool.length - 1), 1)[0];
-      const put = store(s.kind, s.n);
-      got.push(put > 0 ? { kind: 'stock', key: s.kind, n: put, label: s.label(put) }
-                       : { kind: 'lost', key: s.kind, n: 0, label: `${s.label(s.n)} — no room on the shelf` });
+    const c = b.crates[i], T = CRATE_TIERS[c.tier], got = [], left = [];
+    const goods = [];                                     // what is in it: rolled when it is first opened, then what stayed
+    if (c.left) goods.push(...c.left);
+    else {
+      const cc = Utils.randInt(T.cc[0], T.cc[1]);
+      earn(cc); got.push({ kind: 'cc', n: cc, label: `${cc} CC` });
+      const pool = CRATE_STOCK.slice();
+      for (let k = 0; k < T.stock && pool.length; k++) { const s = pool.splice(Utils.randInt(0, pool.length - 1), 1)[0]; goods.push({ kind: s.kind, n: s.n }); }
+      if (Math.random() < T.gun && typeof randomWeaponDrop === 'function') {
+        const sector = (typeof Story !== 'undefined' && Story.next?.()) ? (Story.actOf?.(Story.next())?.n ?? 1) : 1;
+        const wk = randomWeaponDrop(Math.max(1, sector));
+        if (wk) goods.push({ gun: wk });
+      }
     }
-    if (Math.random() < T.gun && typeof randomWeaponDrop === 'function') {
-      const sector = (typeof Story !== 'undefined' && Story.next?.()) ? (Story.actOf?.(Story.next())?.n ?? 1) : 1;
-      const wk = randomWeaponDrop(Math.max(1, sector));
-      if (wk) { storeWeapon(wk); got.push({ kind: 'gun', key: wk, label: (typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[wk]?.name) || wk }); }
-    }
-    b.crates.splice(i, 1);
+    goods.forEach(q => {
+      if (q.gun) {
+        const D = typeof WEAPON_DEFS !== 'undefined' ? WEAPON_DEFS[q.gun] : null, label = D?.label ?? D?.name ?? q.gun;
+        if (storeWeapon(q.gun)) got.push({ kind: 'gun', key: q.gun, label });
+        else { left.push(q); got.push({ kind: 'lost', key: q.gun, n: 0, label: `${label} — no room on the shelf` }); }
+        return;
+      }
+      const s = CRATE_STOCK.find(e => e.kind === q.kind), put = s ? store(q.kind, q.n) : 0;
+      if (!s) return;
+      if (put < q.n) left.push({ kind: q.kind, n: q.n - put });
+      got.push(put > 0 ? { kind: 'stock', key: q.kind, n: put, label: s.label(put), ...(put < q.n ? { rest: q.n - put } : {}) }
+                       : { kind: 'lost', key: q.kind, n: 0, label: `${s.label(q.n)} — no room on the shelf` });
+    });
+    if (left.length) c.left = left; else b.crates.splice(i, 1);
     Save.save?.();
     return { crate: c, tier: T, got };
   }

@@ -825,13 +825,23 @@ const Renderer = (() => {
      his insignia in the corner, and what he is doing in a row of icons beside the face. His card opens beside the
      plate, level with its top: a big face, AIR and FOOD with their icons, every skill with its three squares.
      One table of numbers; `on` off: the list and the card as they were (the old suites, written before it). */
-  const CREW_LOOK = { on: true, x: 10, w: 128, pad: 8, face: 32, textX: 41, mark: 12, markStep: 13, markTop: 26, hpPer: 10,
-                      cardX: 146, cardW: 184 };
+  /* …and WITHOUT THE PLATE (update390, jj 26.12: „tracimy miejsce, jak mamy listę załogantów w kontenerze dodatkowym"):
+     the rows stand on their own along the left edge, a bar of his house's colour on each; `plate` brings the frame and
+     its tab back. ONE COUNT OF PIPS (update390, jj: „bar z HP powinien mieć tyle samo pipów co info przy załogancie"): the
+     list and the card count hit points in the same boxes as the bar over his head (PIP_HP) — five for a hundred. */
+  const CREW_LOOK = { on: true, plate: false, x: 10, w: 128, pad: 8, face: 32, textX: 41, mark: 12, markStep: 13, markTop: 26,
+                      get hpPer() { return PIP_HP; }, cardX: 146, cardW: 184, bare: { x: 8, w: 122, gap: 3, cardX: 136 } };
+  const _crewPlate = () => CREW_LOOK.on && CREW_LOOK.plate;
   /* THE GUNS ON A PLATE OF THEIR OWN (update355, stage two of jj's GPT battle screen: „panel broni” beside the console):
      the cards stand in her yard's frame — the console's, the list's — with WEAPONS on its tab, each card a well like a
      crew row, its AUTO switch inside the plate, the console's pipe running on along the plate's foot. `lift` raises
      the cards above that pipe. `on` off: the cards loose on the floor as before (the old suites). */
-  const CONSOLE_LOOK = { on: true, lift: 8, pad: 8, top: 10 };
+  /* NO PLATE, ONE UNDER ANOTHER (update390, jj 26.12: „ta grafika broni, jak mamy 3 lub 2, słabo wygląda — zrób bez
+     kontenera i tak, aby się mieściły od 1 do 3 z boku całego panelu zarządzania, muszą być wysokościowo mniejsze"): the
+     guns are low bars stacked beside the console, first at the top, their feet on its foot, three as tall as it is.
+     `stack` false: the plate of update355. */
+  const CONSOLE_LOOK = { on: true, stack: true, lift: 8, pad: 8, top: 10 };
+  const GUN_BAR = { w: 312, gap: 4, side: 8, auto: 46, art: 62, most: 3 };
   /* THE TOP OF THE SCREEN IN THE SAME DRESS (update356, stage three of jj's GPT battle screen: „górny pasek, karta celu
      ACT/CHAPTER, LOG w ramce”): the supplies plate in her yard's frame with a well for every group, the chapter's
      objectives card and the log window framed the same way. `on` off: all three as before (the old suites). */
@@ -848,7 +858,7 @@ const Renderer = (() => {
   function crewRowRect(c) { return _rosterRects.get(c) ?? null; }
   /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
   function crewListRect() { return _crewListRect; }
-  function crewPanelX() { return CREW_LOOK.on ? CREW_LOOK.cardX : CREW_PANEL_X; }
+  function crewPanelX() { return CREW_LOOK.on ? (CREW_LOOK.plate ? CREW_LOOK.cardX : CREW_LOOK.bare.cardX) : CREW_PANEL_X; }
 
   /* ONE ROW, INSIDE THE CARD (update80).
    *
@@ -1055,16 +1065,18 @@ const Renderer = (() => {
     const K = CREW_LOOK, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
     const edge = Y?.edge ?? '#2a3d5c';
     ctx.save();
-    ctx.fillStyle = sel ? 'rgba(26,140,255,0.22)' : Utils.rgba(Y?.well ?? '#080c14', 0.92);
+    ctx.fillStyle = sel && K.plate ? 'rgba(26,140,255,0.22)' : Utils.rgba(Y?.well ?? '#080c14', 0.92);
     ctx.fillRect(cx, y, cw, ch);
+    if (sel && !K.plate) { ctx.fillStyle = 'rgba(26,140,255,0.24)'; ctx.fillRect(cx, y, cw, ch); }      // no plate behind it: the glass first, then the blue (update390)
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(cx, y, cw, 1); ctx.fillRect(cx, y, 1, ch);             // sunk: dark above
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(cx, y + ch - 1, cw, 1); ctx.fillRect(cx + cw - 1, y, 1, ch);
+    if (!K.plate) { ctx.fillStyle = sel ? '#4db8ff' : Utils.rgba(edge, 0.9); ctx.fillRect(cx, y, 2, ch); }      // no frame round the list: an edge of the yard's metal on every row (update390)
     if (sel || away) {
       ctx.strokeStyle = sel ? '#4db8ff' : '#ff7c20'; ctx.lineWidth = 1.5;
       ctx.strokeRect(cx + 0.75, y + 0.75, cw - 1.5, ch - 1.5);
     }
     // his face, in a frame of the yard's metal
-    const s = K.face, fx = cx + 4, fy = y + Math.round((ch - s) / 2);
+    const s = K.face, fx = cx + (K.plate ? 4 : 5), fy = y + Math.round((ch - s) / 2);
     ctx.fillStyle = '#05080e'; ctx.fillRect(fx - 2, fy - 2, s + 4, s + 4);
     ctx.strokeStyle = sel ? '#4db8ff' : edge; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, s + 3, s + 3);
     ctx.restore();
@@ -2284,7 +2296,7 @@ const Renderer = (() => {
     // ════ LEFT: Crew portraits with HP bars & CONDITION tags ════
     let crewY = _reactorLayout === 'S' ? 14 : 108;   // the top-left panel moved into the systems panel (update134)
     // …and the commander's panel is there now (update138): the crew start under it
-    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8 + (CREW_LOOK.on ? 7 : 0); }   // the plate's tab clear of his bar (update354)
+    if (_compactCmd() && _commanderBarShown(state)) { const cb = commanderBarRects().bar; crewY = cb.y + cb.h + 8 + (_crewPlate() ? 7 : CREW_LOOK.on ? -2 : 0); }   // the plate's tab clear of his bar (update354)
     const roster = crewRoster(state);
     /* HOW MANY CARDS FIT ABOVE THE ORDER PANEL. The panel is anchored
        to the floor rather than trailing the list, which also stops the
@@ -2292,9 +2304,10 @@ const Renderer = (() => {
        recruited or dies — a fixed target for the hand. */
     const FLOOR    = leftColumnFloor(ship);
     const listEnd  = FLOOR - orderPanelHeight();
-    const rowPitch = CREW_ROW_H + 4;
-    const K        = CREW_LOOK.on ? CREW_LOOK : null;          // the list in her yard's frame (update354)
-    const fits     = Math.max(1, Math.floor((listEnd - crewY - (K ? K.pad : 0)) / rowPitch));
+    const plate    = _crewPlate();
+    const K        = !CREW_LOOK.on ? null : plate ? CREW_LOOK : Object.assign(Object.create(CREW_LOOK), { x: CREW_LOOK.bare.x, w: CREW_LOOK.bare.w });   // in her yard's frame (update354), or bare (update390)
+    const rowGap   = K && !plate ? CREW_LOOK.bare.gap : 4, rowPitch = CREW_ROW_H + rowGap;
+    const fits     = Math.max(1, Math.floor((listEnd - crewY - (plate ? K.pad : 0)) / rowPitch));
     /* THE LIST SCROLLS (update97). It used to end at whoever fitted and
        say "+2 MORE" — two men you could see were there and could not
        click. Now the wheel over the list moves a window down it; the
@@ -2320,7 +2333,8 @@ const Renderer = (() => {
     /* THE PLATE FIRST (update354): her yard's frame round the rows and the line under them, its tab saying how many
        are aboard of how many listed — the console's frame, so the two read as one instrument. */
     _crewListRect = null; _rosterRects = new Map();
-    if (K && shown.length) {
+    if (K && !plate && shown.length) _crewListRect = { x: K.x, y: crewY, w: K.w, h: shown.length * rowPitch - rowGap + (hidden > 0 ? 14 : 0) };
+    if (plate && shown.length) {
       const top = crewY - K.pad, h = K.pad + shown.length * rowPitch - 4 + (hidden > 0 ? 14 : 0) + K.pad;
       _crewListRect = { x: K.x - 4, y: top, w: K.w + 8, h };
       const Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
@@ -2476,7 +2490,7 @@ const Renderer = (() => {
       // boarders started appearing in it from the enemy hull.
       _powerClickZones.push({ x: cx, y: crewY, w: cw, h: ch, crewIndex: i, crewRef: c });
 
-      crewY += ch + 4;
+      crewY += ch + rowGap;
     });
 
     /* ════ THE ORDER PANEL (rebuilt in update53) ═══════════
@@ -4390,6 +4404,7 @@ const Renderer = (() => {
        yard's frame round all of them — the pipe along its foot, a flange under every card. */
     const CL = CONSOLE_LOOK.on && _guns.length ? CONSOLE_LOOK : null;
     _weaponPlate = null;
+    if (CL?.stack && _reactorLayout === 'S' && _sysPanelRect) { _drawGunBars(ctx, ship, _guns, _shelfEnd, _secsOf); return; }
     const _plateY = CL ? (typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null) : null;
     if (CL) {
       const pre = [];
@@ -4577,6 +4592,75 @@ const Renderer = (() => {
       });
 
       ix += ww + 12;
+    });
+  }
+
+  /** THE GUNS, ONE UNDER ANOTHER (update390): a low bar each, beside the console and never taller than it — number and
+   *  gun, name and power, the seconds in boxes, and the AUTO switch at its end. One or two guns stand at the foot; more
+   *  than three make the bars lower. The numbers come from the same gun the plate read: `chargeSeconds`, `armed`, `unmanned`. */
+  function _drawGunBars(ctx, ship, guns, shelfEnd, secsOf) {
+    const P = _sysPanelRect, G = GUN_BAR, Y = typeof ShipConsole !== 'undefined' ? ShipConsole.yard(ship) : null;
+    const n = Math.max(G.most, guns.length), bh = Math.floor((P.h - (n - 1) * G.gap) / n);
+    const bx = P.x + P.w + G.side, bw = Math.min(G.w, Math.max(200, shelfEnd - bx));
+    const font = (z, b) => { ctx.font = `${b ? 'bold ' : ''}${z}px Share Tech Mono, monospace`; };
+    const mw = (t) => ctx.measureText?.(t)?.width ?? String(t).length * 6;
+    guns.forEach((i, k) => {
+      const w = ship.weapons[i], y = P.y + P.h - (guns.length - k) * bh - (guns.length - k - 1) * G.gap;
+      const armed = w.armed, wcol = weaponStyleColor(w.defKey, w.def.type), secs = secsOf(w), mid = y + bh / 2;
+      _weaponCards.push({ i, x: bx, y, w: bw, h: bh, row: guns.length - 1 - k, compact: false, slim: false, bar: true });
+      ctx.save();
+      // the bar: dark glass, its left edge in the gun's colour
+      ctx.fillStyle = Utils.rgba(Y?.well ?? '#080c14', 0.9); ctx.fillRect(bx, y, bw, bh);
+      if (armed) { ctx.fillStyle = 'rgba(26,255,140,0.10)'; ctx.fillRect(bx, y, bw, bh); }
+      ctx.strokeStyle = armed ? '#1aff8c' : w.powered ? Utils.rgba(wcol, 0.6) : 'rgba(120,140,170,0.28)'; ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, y + 0.5, bw - 1, bh - 1);
+      ctx.fillStyle = armed ? '#1aff8c' : w.powered ? wcol : '#3a4455'; ctx.fillRect(bx, y, 3, bh);
+      // its number and the gun itself
+      font(11, true); ctx.textAlign = 'center'; ctx.fillStyle = armed ? '#1aff8c' : w.powered ? '#e2ecf8' : '#7a8298';
+      ctx.fillText(String(i + 1), bx + 12, mid + 4);
+      const gh = Math.min(26, bh - 10);
+      drawWeaponIcon(ctx, w.defKey, bx + 21, Math.round(mid - gh / 2), G.art, gh, { dir: 1, powered: w.powered, type: w.def.type });
+      // its name — or what stops it — and what it draws from the core
+      const a = weaponAmmo(w.def), have = !a ? 0 : ship?.cargo ? ship.cargo.countOf(a.kind) : (a.kind === 'missiles' ? (Save.getRun?.()?.missiles ?? 0) : 0);
+      const dry = !!a && have < a.use, state = w.unmanned ? 'NO CREW!' : dry ? 'NO AMMO!' : null;
+      const tx = bx + 21 + G.art + 7, ax = bx + bw - G.auto - 4, rx = ax - 7, ty = Math.round(y + bh * 0.38);
+      const boosted = !!w.chargeBoosted, sT = `${secs}s`, base = `${Math.max(1, Math.round(w.def.chargeTime ?? 1))}s`;
+      font(10); ctx.textAlign = 'right';
+      ctx.fillStyle = boosted ? '#1aff8c' : '#8ba0b8'; ctx.fillText(sT, rx, ty);
+      let right = rx - mw(sT) - 5;
+      if (boosted) {                       // the factory's figure, struck through: what the gunner is worth
+        ctx.fillStyle = '#4a6080'; ctx.fillText(base, right, ty);
+        ctx.fillRect(right - mw(base), ty - 4, mw(base), 1);
+        right -= mw(base) + 6;
+      }
+      ctx.fillStyle = w.powered ? '#ffb020' : '#5a6f8c'; ctx.fillText(`⚡${w.powerCost}`, right, ty);
+      right -= mw(`⚡${w.powerCost}`) + 6;
+      ctx.textAlign = 'left'; font(11, true);
+      ctx.fillStyle = w.unmanned ? '#ff5566' : dry ? '#ff7c20' : armed ? '#1aff8c' : w.powered ? wcol : '#8a93a8';
+      ctx.fillText(state ?? _fitText(ctx, w.label, right - tx), tx, ty);
+      // its charge, a box a second
+      const cy = Math.round(y + bh * 0.52), ch = Math.max(6, Math.round(bh * 0.26)), gap = secs > 16 ? 2 : 3;
+      const sw = Math.min(16, (rx - tx - (secs - 1) * gap) / secs), done = (w.powered ? Math.max(0, Math.min(1, w.charge)) : 0) * secs;
+      for (let q = 0; q < secs; q++) {
+        const sx = tx + q * (sw + gap), f = Utils.clamp(done - q, 0, 1);
+        ctx.fillStyle = 'rgba(4,7,13,0.9)'; ctx.fillRect(sx, cy, sw, ch);
+        if (f > 0) {
+          ctx.fillStyle = armed ? '#c8ffe0' : wcol; ctx.fillRect(sx, cy, Math.max(1, sw * f), ch);
+          ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(sx, cy, Math.max(1, sw * f), 1);
+        }
+        ctx.strokeStyle = armed ? '#1aff8c' : 'rgba(120,140,170,0.32)'; ctx.strokeRect(sx + 0.5, cy + 0.5, sw - 1, ch - 1);
+      }
+      // AUTO: a switch at its end, a lamp over the word
+      const on = !!w.autoFire, ah = bh - 8;
+      ctx.fillStyle = on ? 'rgba(26,255,140,0.14)' : 'rgba(4,7,13,0.75)'; ctx.fillRect(ax, y + 4, G.auto, ah);
+      ctx.strokeStyle = on ? '#1aff8c' : (Y?.edge ?? '#3a4455'); ctx.strokeRect(ax + 0.5, y + 4.5, G.auto - 1, ah - 1);
+      ctx.fillStyle = on ? '#1aff8c' : '#1a2a20'; ctx.fillRect(ax + G.auto / 2 - 9, Math.round(mid - ah / 2 + ah * 0.2), 18, 4);
+      if (on) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(ax + G.auto / 2 - 9, Math.round(mid - ah / 2 + ah * 0.2), 18, 1); }
+      font(9); ctx.textAlign = 'center'; ctx.fillStyle = on ? '#1aff8c' : '#7a90a8';
+      ctx.fillText(on ? 'AUTO ON' : 'AUTO OFF', ax + G.auto / 2, Math.round(y + 4 + ah * 0.78));
+      ctx.restore();
+      _powerClickZones.push({ x: bx, y, w: ax - 2 - bx, h: bh, weapon: i });
+      _powerClickZones.push({ x: ax, y: y + 4, w: G.auto, h: ah, weaponAuto: i });
     });
   }
 
@@ -6997,7 +7081,7 @@ const Renderer = (() => {
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
     getPowerClickZones,
-    crewRowRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
+    crewRowRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, GUN_BAR, PIP_HP, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
     drawMainMenu, SKY_MOON, drawSkyMoon, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,
     drawMapScreen,

@@ -42233,7 +42233,7 @@ section('387. Home and away (201, jj 5.11): the painted sky and moon under the f
 
   /* ── 1. THE PAINTED BACKGROUND ── */
   ok(['sky', 'far', 'mid', 'near'].every(l => man.includes('bg_combat_' + l) && fs.existsSync(require('./pngread').artFile(ROOT, `bg_combat_${l}`))), 'the four painted layers in art/ and the manifest');
-  ok(png('bg_combat_near').h === 688 && png('bg_combat_far').h === 340 && png('bg_combat_mid').h === 260 && png('bg_combat_sky').h === 1440, 'each at twice the height it is drawn at');
+  ok(png('bg_combat_near').h === 606 /* update390: its own black band and dunes cut off */ && png('bg_combat_far').h === 340 && png('bg_combat_mid').h === 260 && png('bg_combat_sky').h === 1440, 'each at twice the height it is drawn at');
   const A = Object.fromEntries(CombatGround.ART.map(a => [a.n, a]));
   ok(A.bg_combat_far.top < A.bg_combat_mid.top && A.bg_combat_mid.top < A.bg_combat_near.top && A.bg_combat_mid.top + A.bg_combat_mid.h > A.bg_combat_near.top,
      'far over the middle hills, the hills just over the plain\'s edge');
@@ -42328,7 +42328,7 @@ section('387. Home and away (201, jj 5.11): the painted sky and moon under the f
     /* the base screen holds the map until she is up */
     BaseScreen.DEPART.on = true;
     try {
-      ok(/DockArt\.depart\(\); _departing = true;/.test(read('js/basescreen.js')) && /DockArt\.departDone\(\)\) \{ _departing = false; DockArt\?\.endSequence\?\.\(\); return 'launch'; \}/.test(read('js/basescreen.js')),
+      ok(/_departing = true; _departT = 0;[\s\S]{0,420}DockArt\.depart\(\);\n\s*return null;/.test(read('js/basescreen.js')) && /const gone = \(\) => \{ _departing = false; DockArt\?\.endSequence\?\.\(\);[^\n]*return 'launch'; \};\n\s*if \(typeof DockArt === 'undefined' \|\| DockArt\.departDone\(\)\) return gone\(\);/.test(read('js/basescreen.js')),
          'START → she takes off in the hangar → then the map');
       ok(/DockArt\.arrive\?\.\(\);\s*\n\s*const rep = Base\.returnFromRun/.test(read('js/game.js')), 'home from a run: she lands');
     } finally { BaseScreen.DEPART.on = false; }
@@ -43350,7 +43350,7 @@ section('401. Take-off and landing everywhere (214, jj 6.11): the roof\'s leaves
   const bs = read('js/basescreen.js');
   ok(/if \(_departing && typeof StationScene !== 'undefined' && StationScene\.drawHome\)/.test(bs) && /StationScene\.drawHome\(ctx, sh, ph, \{ win: \{ x: 0, y: 0, w: W, h: H \}/.test(bs),
      'while she lifts off the base screen is the home bay, the whole screen');
-  ok(/_departT > 1 && \(Input\.mouse\.leftPressed/.test(bs), 'a click after the first second sends her on');
+  ok(/const hurry = Input\.mouse\.leftPressed/.test(bs) && /_departT > 1 && hurry\) return gone\(\);/.test(bs), 'a click after the first second sends her on');
   Save.reset(); Save.load();
   Base.earn(1000);
   DockArt.HOME_SEQ.on = true;
@@ -53719,7 +53719,7 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     ok(s.lightsOn() === false, '…dark when the reactor is scrammed');
     s.reactor.offline = false; s.isDerelict = true;
     ok(s.lightsOn() === false, '…and in a dead hull');
-    ok(/drawModuleLights\(ctx, moduleLights\(room\.art \?\? 'empty', artYard\(this\.layoutKey\)\), x, y, w, h, this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
+    ok(/drawModuleLights\(ctx, moduleLights\(room\.art \?\? 'empty', artYard\(this\.layoutKey\)\), x, y, w, h, this\._lampsOf \? this\._lampsOf\(room\) : this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
   }
 
   /* ── 9. THE YOKE AND THE THRUSTER ── */
@@ -55775,7 +55775,7 @@ section('541. update354 (jj 16.12 15:33, his GPT battle screen — stage one: �
     try { fn(); } finally { ctx.fillRect = fr; ctx.roundRect = rr; ctx.fillText = ft; ctx.strokeRect = sr; }
     return out;
   };
-  L.on = true;
+  L.on = true; L.plate = true;      // the plate itself; without it: update390
   try {
     const ship = new Ship('frigate', true, 80, 120);
     quiet(() => sb.makeStartingCrew().forEach(c => ship.addCrew(c)));
@@ -55874,7 +55874,7 @@ section('542. update355 (jj 16.12 20:05: „zrób 1 i 2 od razu" — stage two o
   };
   const was = Renderer.reactorLayout?.();
   Renderer.setReactorLayout('S');
-  L.on = true;
+  L.on = true; L.stack = false;      // the plate itself; the bars beside the console: update390
   try {
     const ship = new Ship('frigate', true, 80, 120);
     quiet(() => { ship._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); });
@@ -58039,6 +58039,189 @@ section('558r. update389 (jj 26.12 04:58): the boss is a building on the plain �
   /* the captain's house on a dark plate, not a square of its own colour */
   ok(/UIKit\.SKIN\?\.on\) \{ ctx\.fillStyle = '#0b1120'; ctx\.fillRect\(x2 \+ 3, y2 \+ 3, 14, 14\); \}\s*\n\s*drawCorpGlyph\(ctx, foe, x2 \+ 3, y2 \+ 3, 14\)/.test(rd('renderer.js')), 'their captain\'s logo stands on a dark plate');
   ok(/room\?\.type === 'empty' && !room\.system \? 'the spare bay'/.test(rd('crewtalk.js')) && /toUpperCase\(\) \+ a\.sys\.slice\(1\)\} is burning/.test(rd('crewtalk.js')), '"Fire in the spare bay!", not "Fire in Empty!"');
+})();
+
+// ============================================================
+section('558s. update390 (jj 26.12 06:31): the rewards stay on the shelf, her modules wake before the lift-off and the tower talks, a lamp heard where it lights, the guns and the crew without their frames, no line across the plain');
+// ============================================================
+(function testUpdate390() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Base, BaseScreen, Renderer, Ship, Weapon, ShipConsole, CombatGround, Radio, Preflight, DockArt, StationScene, CrewMember, CargoGrid } = sb, ctx = initRenderer(sb);
+  const Aud = sb.Audio, T = sb.Game.__test;
+  quiet(() => { sb.Save.reset?.(); sb.Save.load?.(); sb.Save.startRun?.(); Base.setCorp?.('terra'); });
+
+  /* ── 1. THE REWARD STAYS ── */
+  const count = () => Base.storeGrid().items.reduce((a, i) => a + (i.qty ?? 1), 0);
+  quiet(() => { Base.earn(500); BaseScreen.open(); BaseScreen.packGrids(); });
+  const before = count();
+  quiet(() => { const c = Base.awardCrate('act', 1); BaseScreen._act('yardCrate', c.id); BaseScreen._act('yardCrateOpen'); });
+  const after = count();
+  ok(after > before, `an act's crate puts its things on the shelf (${before} → ${after})`);
+  quiet(() => { BaseScreen._act('pack'); BaseScreen.commitPack(); });
+  ok(count() === after, `PACK THE HOLD and back: still there (${count()} / ${after})`);
+  ok(BaseScreen.packGrids().store.items.reduce((a, i) => a + (i.qty ?? 1), 0) === after, 'and the packing screen shows them');
+  { const n0 = count(); quiet(() => Base.store('missiles', 2)); const n1 = count();                       // anything Base puts there by itself
+    quiet(() => { BaseScreen.packGrids(); BaseScreen.commitPack(); });
+    ok(n1 > n0 && count() === n1, 'whoever wrote the shelf behind the screen\'s back, it is not written over'); }
+  { /* a full shelf: what does not fit waits in the crate */
+    const g = Base.storeGrid(); let guard = 0; while (guard++ < 400 && g.autoPlace(new sb.CargoItem('alien_relic'))); quiet(() => Base.commitWarehouse(g));
+    const c = quiet(() => Base.awardCrate('act', 2)), r = quiet(() => Base.openCrate(c.id)), kept = Base.crates().find(q => q.id === c.id);
+    const lost = r.got.filter(q => q.kind === 'lost');
+    ok(lost.length > 0 && !!kept && kept.left.length >= lost.length, `no room: ${lost.length} things stay in the crate, and the crate in the yard`);
+    ok(lost.some(q => sb.WEAPON_DEFS[q.key]) && !r.got.some(q => q.kind === 'gun'), 'the gun too — it is not shown as taken');
+    const cc = Base.cc(); quiet(() => Base.commitWarehouse(new CargoGrid(g.cols, g.rows)));
+    const r2 = quiet(() => Base.openCrate(c.id));
+    ok(r2.got.every(q => q.kind !== 'cc' && q.kind !== 'lost') && r2.got.some(q => q.kind === 'gun') && Base.cc() === cc && !Base.crates().some(q => q.id === c.id), 'room made: opened again it gives the rest, no second purse, and is gone');
+  }
+
+  /* ── 2. THE CREW WITHOUT THE FRAME ── */
+  const L = Renderer.CREW_LOOK, frames = [], pipsOf = [];
+  const df = ShipConsole.drawFrame, was = Renderer.reactorLayout?.();
+  const spy = (fn) => { frames.length = 0; pipsOf.length = 0; const fr = ctx.fillRect;
+    ShipConsole.drawFrame = function (c2, x, y, w, h, Y) { frames.push(String(Y?.label ?? '')); return df.apply(this, arguments); };
+    ctx.fillRect = function (x, y, w, h) { if (h === 7 && w > 10 && w < 14 && x > 40 && x < 130) pipsOf.push({ x, y, w }); return fr?.apply(this, arguments); };
+    try { fn(); } finally { ShipConsole.drawFrame = df; ctx.fillRect = fr; } };
+  Renderer.setReactorLayout('S'); L.on = true; Renderer.CONSOLE_LOOK.on = true;
+  try {
+    const ship = new Ship('frigate', true, 80, 120);
+    quiet(() => { ship._allocateDefaultPower(); sb.makeStartingCrew().forEach(c => ship.addCrew(c)); });
+    ship.crew.forEach(c => { c.hp = c.maxHp = 100; });
+    spy(() => Renderer.drawHUD({ playerShip: ship }));
+    const rows = Renderer.getPowerClickZones().filter(z => z.crewRef), box = Renderer.crewListRect();
+    ok(!frames.some(f => /^CREW/.test(f)) && !frames.some(f => /^WEAPONS/.test(f)), `no frame round the list, none round the guns (${frames.join(', ')})`);
+    ok(rows.length === 3 && rows.every(z => z.x === L.bare.x && z.w === L.bare.w) && rows[1].y - rows[0].y === rows[0].h + L.bare.gap, 'his row on its own at the edge, the next one three pixels under it');
+    ok(box && box.x === L.bare.x && box.w < 136 && box.x + box.w < Renderer.crewPanelX() && Renderer.crewPanelX() < L.cardX, `narrower than the plate, and his card comes closer (${box?.w} px, card at ${Renderer.crewPanelX()})`);
+    ok(L.hpPer === Renderer.PIP_HP && pipsOf.length === 3 * Math.ceil(100 / Renderer.PIP_HP), `as many boxes as over his head: ${pipsOf.length / 3} for a hundred`);
+
+    /* ── 3. ONE TO THREE GUNS BESIDE THE CONSOLE ── */
+    const P = Renderer.sysPanelRect(), G = Renderer.GUN_BAR;
+    const look = (keys) => { ship.weapons = keys.map((k, i) => new Weapon(k, i)); Renderer.drawHUD({ playerShip: ship }); return Renderer.weaponCards(); };
+    let h1 = 0;
+    [['laser_heavy'], ['laser_heavy', 'missile_basic'], ['laser_heavy', 'missile_basic', 'beam_basic']].forEach((k, n) => {
+      const c = look(k), z = Renderer.getPowerClickZones(), autos = z.filter(q => q.weaponAuto !== undefined), cards = z.filter(q => q.weapon !== undefined);
+      if (!n) h1 = c[0].h;
+      ok(c.length === n + 1 && c.every(q => q.x === P.x + P.w + G.side && q.h === h1 && q.y >= P.y && q.y + q.h <= P.y + P.h) && Math.abs(c[n].y + c[n].h - P.y - P.h) <= 2,
+         `${n + 1}: one under another beside the console, no taller than it, feet level (${c.map(q => q.y).join('/')}, ${h1} px each)`);
+      ok(c.every((q, i) => !i || q.y >= c[i - 1].y + c[i - 1].h + G.gap) && c.every((q, i) => q.i === i), 'the first on top, none over another');
+      ok(autos.length === n + 1 && autos.every((a, i) => a.y >= c[i].y && a.y + a.h <= c[i].y + c[i].h && a.x >= cards[i].x + cards[i].w), 'AUTO inside its bar, beside the gun\'s own button');
+    });
+    ok(h1 <= 44 && Renderer.weaponPlateRect() === null, `lower than the old card with its switch (${h1} px), no plate`);
+    { const c = look(['laser_heavy', 'missile_basic', 'beam_basic', 'laser_burst']); ok(c.length === 4 && c.every(q => q.y >= P.y && q.y + q.h <= P.y + P.h), 'a fourth: all a little lower, still no taller than the console'); }
+    { const wide = sb.UI.isLogOpen, lr = sb.UI.logRect; sb.UI.isLogOpen = () => true; sb.UI.logRect = () => ({ x: P.x + P.w + 260, y: 0, w: 10, h: 10 });
+      try { const c = look(['laser_heavy']); ok(c[0].x + c[0].w <= P.x + P.w + 260, 'and never under the log'); } finally { sb.UI.isLogOpen = wide; sb.UI.logRect = lr; } }
+  } finally { L.on = false; Renderer.CONSOLE_LOOK.on = false; if (was) Renderer.setReactorLayout(was); }
+  ok(/const CREW_LOOK = \{ on: true, plate: false,/.test(rd('js/renderer.js')) && /const CONSOLE_LOOK = \{ on: true, stack: true,/.test(rd('js/renderer.js')), 'both on in the game');
+
+  /* ── 4. THE PLAIN JOINS THE HILLS ── */
+  {
+    const fills = [], fr = ctx.fillRect, lg = ctx.createLinearGradient;
+    ctx.createLinearGradient = function (x0, y0, x1, y1) { const g = { y0, y1, stops: [], addColorStop(p, c) { this.stops.push([p, c]); } }; return g; };
+    ctx.fillRect = function (x, y, w, h) { fills.push({ x, y, w, h, f: ctx.fillStyle }); };
+    try { CombatGround.draw(ctx, 1, 0, false); } finally { ctx.fillRect = fr; ctx.createLinearGradient = lg; }
+    const wide = fills.filter(q => q.w === 1280 && q.y + q.h === 720), D = CombatGround.DIM;
+    ok(wide.length === 1 && wide[0].f?.stops && wide[0].y === D.top && /,0\)$/.test(wide[0].f.stops[0][1]) && D.full - D.top >= 120, `the plain darkens from nothing, over ${D.full - D.top} px — no plate with an edge across the screen`);
+    ok(D.top < CombatGround.HORIZON - 40, 'and it begins among the hills, above where the grounds meet');
+    const near = CombatGround.ART.find(a => a.n === 'bg_combat_near'), mid = CombatGround.ART.find(a => a.n === 'bg_combat_mid');
+    ok(near.top + near.h === 720 && mid.top + mid.h - near.top >= 28, `the near plain's soft edge lies over the hills' last ${mid.top + mid.h - near.top} px`);
+  }
+
+  /* ── 5. A LAMP IS HEARD WHERE IT LIGHTS ── */
+  {
+    const heard = [], on = Aud.sfx.lampOn; Aud.sfx.lampOn = (i, d) => heard.push({ i, d });
+    try {
+      const sh = new Ship('frigate', true, 80, 120); quiet(() => sh._allocateDefaultPower());
+      const step = (n = 1) => { for (let i = 0; i < n; i++) quiet(() => sh.update(1 / 30)); };
+      step(3); ok(heard.length === 0, 'the first look at her: silent');
+      const k = sh.systems.findIndex(s => s.type === 'oxygen'), o2 = sh.systems[k], p = o2.power || 1;
+      quiet(() => sh.setPowerAt(k, 0)); step(60); const off = heard.length;
+      quiet(() => sh.setPowerAt(k, p)); step(2);
+      ok(off === 0 && heard.length === 1 && heard[0].i === k, `switched on: its lamp, once (${heard.length})`);
+      step(60); heard.length = 0; o2.damagedLevels = o2.level; step(3); o2.damagedLevels = 0; o2.power = p; step(2);
+      ok(heard.filter(h => h.i === k).length === 1, 'repaired: the same');
+      step(60); heard.length = 0; const R = sh.systems.find(s => s.type === 'reactor');
+      if (R) { sh._lampSounds(); sh.systems.forEach(s => { s._lampWas = false; }); sh._lampSounds(); }
+      ok(heard.length > 1 && heard.every((h, i) => Math.abs(h.d - i * 0.11) < 1e-9), `all back at once: one after another (${heard.length})`);
+      heard.length = 0; sh.systems.forEach(s => { s._lampWas = false; }); sh._lampSounds(); ok(heard.length === 0, 'a flicker is not a second knock');
+      const foe = new Ship('enemy_gunship', false, 780, 120); quiet(() => foe.update(0.03)); foe.systems.forEach(s => { s._lampWas = false; }); quiet(() => foe.update(0.03));
+      ok(heard.length === 0, 'theirs we do not hear');
+    } finally { Aud.sfx.lampOn = on; }
+    ok(/lampOn\(i = 0, delay = 0\) \{/.test(rd('js/audio.js')), 'the lamp has its sound');
+  }
+
+  /* ── 6. THE RADIO ── */
+  {
+    const said = [], rv = Aud.radioVoice; let stopped = 0;
+    Aud.radioVoice = (s, hi) => { said.push({ s, hi }); return { stop() { stopped++; } }; };
+    Radio.LOOK.on = true;
+    try {
+      const end = Radio.queue([{ at: 0.2, who: 'TOWER', side: 'tower', text: 'Isis, tower. Radio check.' }, { at: 2.4, who: 'ISIS', side: 'ship', text: 'Loud and clear.' }]);
+      Radio.update(0.1); ok(Radio.current() === null && said.length === 0, 'nothing on the air before its time');
+      Radio.update(0.2); const c = Radio.current();
+      ok(c?.who === 'TOWER' && said.length === 1 && Math.abs(said[0].s - c.text.length / Radio.LOOK.cps) < 1e-9 && said[0].hi === true, 'his line, and a voice as long as the words take');
+      const seen = []; const ft = ctx.fillText; ctx.fillText = function (t) { seen.push(String(t)); };
+      try { Radio.update(0.3); Radio.draw(ctx, 1280, 720); Radio.update(1.0); Radio.draw(ctx, 1280, 720); } finally { ctx.fillText = ft; }
+      ok(seen.includes('TOWER') && seen.some(t => /^Isis, tow/.test(t) && t.length < 20) && seen.includes('Isis, tower. Radio check.'), `typed out as he speaks (${seen.filter(t => t !== 'TOWER').join(' | ')})`);
+      Radio.update(1.0); ok(Radio.current()?.who === 'ISIS' && said[1]?.hi === false && end > 2.4, 'then the ship answers, lower');
+      const st = stopped; Radio.clear(); ok(stopped === st + 1 && !Radio.busy(), 'cut off: the voice stops with it');
+      const all = [...Radio.LAUNCH.flatMap(s => [...s.wake, ...s.go]), ...Radio.PORT.flat()];
+      ok(all.every(([side, t]) => ['tower', 'ship'].includes(side) && t.length <= 52 && !/earth|omen|eclipse|quarter|traitor|syndicate/i.test(t)), 'men at work: short lines, no secrets in them');
+      let same = 0, prev = null; for (let i = 0; i < 40; i++) { const w = Radio.launchLines('Isis').wake[1].text; if (w === prev) same++; prev = w; }
+      ok(same === 0, 'never the same words twice running');
+      ok(Radio.LAUNCH.every(s => s.wake.length === 2 && s.go.length === 3) && Radio.launchLines('Isis').go.every(l => !/\{N\}/.test(l.text) && l.at + l.text.length / Radio.LOOK.cps < DockArt.SEQ_TOTAL), 'the last word is out before the roof is shut');
+      const pl = Radio.portLines('Isis'); ok(pl[0].who === 'PORT' && pl[1].who === 'ISIS', 'a port speaks as the port');
+    } finally { Aud.radioVoice = rv; Radio.LOOK.on = false; }
+  }
+
+  /* ── 7. SHE WAKES UP ── */
+  {
+    const heard = [], on = Aud.sfx.lampOn, dh = StationScene.drawHome; Aud.sfx.lampOn = (i) => heard.push(i);
+    const seen = []; let dep = 0; const dd = DockArt.depart;
+    try {
+      const sh = new Ship('frigate', true, 80, 120); quiet(() => sh._allocateDefaultPower());
+      Preflight.CFG.on = false; ok(Preflight.begin(sh, 'Isis') === false, 'off: straight to the roof');
+      Preflight.CFG.on = true;
+      const dark = sh.systems.find(s => s.type !== 'reactor' && s.power > 0); const keep = dark.power; dark.power = 0; const darkOut = dark.isDisabled();
+      Preflight.begin(sh, 'Isis'); const without = Preflight.state().lit.map(l => l.id); dark.power = keep;
+      ok(darkOut && !without.includes(dark.roomId), 'a module without power does not say ONLINE');
+      Preflight.begin(sh, 'Isis');
+      const S0 = Preflight.state(), typ = (id) => sh.rooms.find(r => r.id === id).system?.type;
+      ok(typ(S0.lit[0].id) === 'reactor' && typ(S0.lit[1].id) === 'piloting' && S0.lit[0].label === 'REACTOR ONLINE' && S0.lit[1].label === 'COCKPIT ONLINE', 'the reactor first, then the helm');
+      ok(S0.lit.every((l, i) => !i || l.at > S0.lit[i - 1].at) && S0.end < 10, `one after another, ${S0.end.toFixed(1)} s in all`);
+      StationScene.drawHome = (c, ship, ph, o) => { seen.push({ lit: ship.systems.filter(s => s.type === 'reactor' ? !s._offline : s.power > 0).length, roof: o.roof, bare: ship._lampsOf({ id: S0.lit[0].id }) }); return false; };
+      const pw = JSON.stringify(sh.systems.map(s => [s.power, s._offline]));
+      Preflight.draw(ctx, 1280, 720, null);
+      ok(seen[0].lit === 0 && seen[0].roof === 0 && seen[0].bare === false, 'before the first lamp: her roof off, everything dark');
+      ok(JSON.stringify(sh.systems.map(s => [s.power, s._offline])) === pw && !('_lampsOf' in sh), 'only the picture: her powers are as they were');
+      let done = 0, n = 0; while (!done && n++ < 600) { if (Preflight.update(1 / 30)) done = 1; else if (n === 150) Preflight.draw(ctx, 1280, 720, null); }
+      ok(seen[1].lit > 0 && done && heard.length === S0.lit.length && !Preflight.active(), `every lamp heard, then the roof (${heard.length})`);
+      /* the base screen: LAUNCH → the waking → the lift-off; a click goes on to the next */
+      const bs = rd('js/basescreen.js');
+      ok(/!Preflight\.begin\(_departShip\(\), SHIP_CATALOG\[_departEntry\?\.key\]\?\.label \?\? 'Ship'\)\) DockArt\.depart\(\);/.test(bs), 'LAUNCH wakes her before the roof opens');
+      ok(/Preflight\.update\(dt\) \|\| \(hurry && Preflight\.canSkip\(\) && Preflight\.finish\(\)\)\) \{ DockArt\.depart\(\); _departT = 0; Input\.mouse\.leftPressed = false; \}/.test(bs), 'a click: to the lift-off, and it is not the second click too');
+      Preflight.begin(sh, 'Isis'); ok(!Preflight.canSkip(), 'not by the click that launched her'); Preflight.update(0.5); ok(Preflight.canSkip() && Preflight.finish() === true && !Preflight.active(), 'after that, any time');
+    } finally { Aud.sfx.lampOn = on; StationScene.drawHome = dh; DockArt.depart = dd; Preflight.cancel(); Preflight.CFG.on = false; }
+    ok(['js/radio.js', 'js/preflight.js'].every(f => rd('index.html').includes(f)), 'both files in the page');
+  }
+
+  /* ── 8. HAROLD AND THE PORT ON THE SAME CHANNEL ── */
+  {
+    const g = rd('js/game.js');
+    ok(/_landing\.t > 0\.7 && _landing\.harold\?\.text && Audio\.radioVoice\) _landing\.voice = Audio\.radioVoice\(_haroldSays/.test(g) && /_landing\.voice\?\.stop\?\.\(\);/.test(g), 'Harold speaks when his words come, and stops when she is hurried');
+    ok(/DockArt\.depart\(\); _portLeaving = true;\n\s*if \(typeof Radio !== 'undefined'\) Radio\.queue\(Radio\.portLines/.test(g) && /if \(_portLeaving\) \{ if \(typeof Radio !== 'undefined'\) Radio\.draw\(/.test(g), 'a port lets her go with a word');
+    if (sb.UIKit?.V57?.radio !== undefined) {
+      const wasR = sb.UIKit.V57.radio; sb.UIKit.V57.radio = true; Radio.LOOK.on = true;
+      try { const h = { text: 'Four went out, four came back. That is the only number I write down with a smile.' };
+        const a = T._drawHaroldRadio(ctx, 1280, h, 1.3), b = T._drawHaroldRadio(ctx, 1280, h, 6);
+        ok(a.out > 0 && a.out < b.out && b.out === b.lines.join('').length, `his words typed as he says them (${a.out} → ${b.out})`);
+        const cs = sb.Story.CAST.on, cp = Base.corp?.(); sb.Story.CAST.on = true; quiet(() => Base.setCorp('pegasus'));
+        try { const q = T._drawHaroldRadio(ctx, 1280, { text: 'Good to see you. I am Harold.' }, 6); ok(!/Harold/.test(q.lines.join(' ')) && /Edwin/.test(q.lines.join(' ')), `the house's own man by his name, before a letter of it is typed (${q.lines.join(' ')})`); }
+        finally { sb.Story.CAST.on = cs; quiet(() => Base.setCorp(cp)); } }
+      finally { sb.UIKit.V57.radio = wasR; Radio.LOOK.on = false; }
+    }
+  }
+  ok((+(rd('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.390), 'version 0.390');
 })();
 
 // ============================================================

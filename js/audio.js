@@ -224,6 +224,46 @@ const Audio = (() => {
                                                     gain: [[0, gain * 0.25 / (1 + i)], [0.35 / (1 + i * 0.4), 0]] }));
   }
 
+  /* A VOICE OVER A BAD CHANNEL (update390, jj 26.12: „podoba mi się głos… dodaj to też do gry"; from the trailer). Not words:
+     a buzz at a man's pitch through two throats' worth of formants, syllable by syllable, squeezed and cut to a radio's
+     band, a squelch on either side of it. One buzz, one breath and two filters are moved along the line — a dozen nodes,
+     however long it is. `hi`: the tower's pitch, else the ship's. Returns { stop }, for a line cut short. */
+  const FORMANTS = [[730, 1090], [530, 1840], [390, 1990], [570, 840], [440, 1020], [640, 1190]];
+  const LAMP_NOTES = [50, 53, 57, 60, 62, 65, 69, 74];
+  let _squash = null;
+  function radioVoice(seconds = 1.5, hi = false) {
+    if (!_enabled || !ctx || _hush > 0 || !ctx.createWaveShaper) return null;
+    const t0 = ctx.currentTime + 0.05, d = Math.max(0.3, Math.min(6, seconds)), R = (a, b) => a + Math.random() * (b - a);
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(sfxGain);
+    const pre = ctx.createGain(), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), sh = ctx.createWaveShaper(), post = ctx.createGain();
+    if (!_squash) { _squash = new Float32Array(257); for (let i = 0; i < 257; i++) _squash[i] = Math.tanh((i - 128) / 128 * 5); }
+    hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 2500; sh.curve = _squash; post.gain.value = 0.1;
+    pre.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(post); post.connect(out);
+    const buzz = ctx.createOscillator(), breath = ctx.createBufferSource(), bg = ctx.createGain(), say = ctx.createGain();
+    buzz.type = 'sawtooth'; breath.buffer = _noiseBuffer(); breath.loop = true; bg.gain.value = 0.12;
+    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g2 = ctx.createGain();
+    [f1, f2].forEach(f => { f.type = 'bandpass'; if (f.Q) f.Q.value = 3.2; f.connect(f === f1 ? say : g2); });
+    g2.gain.value = 0.7; g2.connect(say); say.connect(pre);
+    breath.connect(bg); [f1, f2].forEach(f => { buzz.connect(f); bg.connect(f); });
+    say.gain.setValueAtTime(0, t0);
+    let t = 0, n = 0;
+    while (t < d - 0.05) {
+      const m = Math.min(R(0.085, 0.17), d - t), F = FORMANTS[Math.floor(Math.random() * FORMANTS.length)], at = t0 + t;
+      if (Math.random() < 0.86) {
+        buzz.frequency.setValueAtTime((hi ? 118 : 98) * R(0.9, 1.18), at);
+        f1.frequency.setValueAtTime(F[0], at); f2.frequency.setValueAtTime(F[1], at);
+        say.gain.setValueAtTime(0, at); say.gain.linearRampToValueAtTime(1.6, at + m * 0.4); say.gain.linearRampToValueAtTime(0, at + m * 0.96);
+        n++;
+      }
+      t += m;
+    }
+    buzz.start(t0); buzz.stop(t0 + d + 0.02); breath.start(t0); breath.stop(t0 + d + 0.02);
+    // the open channel's hiss, and the squelch that opens and shuts it
+    _noise({ duration: d, gain: 0.006, filter: 'bandpass', freq: 1500, Q: 0.6, attack: 0.03, release: 0.05, when: t0, destination: out });
+    [t0 - 0.05, t0 + d].forEach(at => _noise({ duration: 0.075, gain: 0.05, filter: 'bandpass', freq: 2100, Q: 0.7, attack: 0.004, release: 0.05, when: at, destination: out }));
+    return { syllables: n, seconds: d, stop() { try { const c = ctx.currentTime; out.gain.setValueAtTime(1, c); out.gain.linearRampToValueAtTime(0, c + 0.05); buzz.stop(c + 0.06); breath.stop(c + 0.06); } catch (e) { /* already over */ } } };
+  }
+
   // ── Sound library ─────────────────────────────────────────
 
   /* EVERY GUN ITS OWN VOICE (update172). One sawtooth thunk was every
@@ -542,8 +582,17 @@ const Audio = (() => {
       if (!ctx) return;
       const t0 = ctx.currentTime;
       _tone({ freq: 2400, type: 'square', duration: 0.02, gain: 0.05, attack: 0.001, release: 0.015 });
-      _tone({ freq: 120, freqEnd: 480, type: 'sine', duration: 0.35, gain: 0.14, attack: 0.03, release: 0.12, when: t0 + 0.03 });
-      _tone({ freq: 240, freqEnd: 960, type: 'triangle', duration: 0.3, gain: 0.05, attack: 0.03, release: 0.1, when: t0 + 0.05 });
+      _tone({ freq: 120, freqEnd: 480, type: 'sine', duration: 0.35, gain: 0.08, attack: 0.03, release: 0.12, when: t0 + 0.03 });
+      _tone({ freq: 240, freqEnd: 960, type: 'triangle', duration: 0.3, gain: 0.03, attack: 0.03, release: 0.1, when: t0 + 0.05 });
+    },
+    /** A LAMP CATCHING (update390): the tube's soft knock and the note it hums, one of eight, so a row of them climbs. From the
+     *  trailer jj liked; played by the launch (preflight.js) and by every module whose light comes on (Ship._lampSounds). */
+    lampOn(i = 0, delay = 0) {
+      if (!ctx) return;
+      const t = ctx.currentTime + delay, f = 440 * Math.pow(2, (LAMP_NOTES[((i % 8) + 8) % 8] - 69) / 12);
+      _tone({ freq: 122, freqEnd: 96, type: 'sine', duration: 0.16, gain: 0.15, attack: 0.003, release: 0.14, when: t });
+      _noise({ duration: 0.09, gain: 0.07, filter: 'bandpass', freq: 900, Q: 0.8, attack: 0.002, release: 0.08, when: t });
+      _voice({ src: 'osc', type: 'sine', freq: [[0, f * 1.01], [0.4, f]], dur: 1.4, when: t, gain: [[0, 0], [0.02, 0.055], [0.35, 0.024], [0.8, 0.008], [1.4, 0]] });
     },
     /** THE DRIVE SPINNING UP (update308, jj: „taki zi, zi zi ziuu dźwięk"): three tries that catch, quicker each time, then the
      *  long rising whine as the drive takes — about ShipSystem.ENGINE_SPIN seconds in all. */
@@ -1725,7 +1774,7 @@ const Audio = (() => {
     setTrack, trackFor, playTitle,
     stinger, stingers, stingerLog,
     setAmbience, ambience,
-    fireVoice, impactVoice,
+    fireVoice, impactVoice, radioVoice,
     setMasterVolume,
     setSfxVolume,
     setMusicVolume,

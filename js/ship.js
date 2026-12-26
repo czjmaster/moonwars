@@ -8032,6 +8032,7 @@ class Ship {
     }
     this.systems.forEach(sys => sys.update(dt));
     /* the drive spinning up again (update308): its sound, ours only — „zi, zi zi ziuu" */
+    if (live && this.isPlayer) { this._lampClock = (this._lampClock ?? 0) + dt; this._lampSounds(); }
     this.systems.forEach(sys => { if (sys._spinStarted) { sys._spinStarted = false; if (this.isPlayer) Audio.sfx.engineSpinUp?.(); } });
 
     // FTL power flow: each system draws up to its DESIRED power,
@@ -8619,6 +8620,7 @@ class Ship {
     ctx.save();
     ctx.fillStyle = 'rgba(6,8,14,0.95)';
     ctx.fillRect(panel.x, panel.y, panel.w, panel.h);
+    if (this._lampsOf && !this._lampsOf({ id: sys.roomId })) { ctx.restore(); return; }      // not started yet: a dead core (update390)
     pips.forEach((r, i) => {
       const pip = list[i];
       ctx.fillStyle = pip.fill;
@@ -9381,6 +9383,22 @@ class Ship {
     }
   }
 
+  /** A LAMP COMES ON (update390, jj 26.12: „ten odgłos lamp zapalających się też super — dodaj tam, gdzie się zapala w module
+   *  światło po włączeniu lub naprawie"). The picture lights a module by one rule (ShipSystem.draw: the reactor while it
+   *  works, the others while they are not knocked out); the sound asks the same rule and plays when it turns true. Several
+   *  at once — the reactor back — catch one after another; the first look at a hull is silent, and one module is not heard
+   *  twice in a second and a half. */
+  _lampSounds() {
+    const now = this._lampClock ?? 0;
+    let n = 0;
+    this.systems.forEach((sys, i) => {
+      const lit = sys.type === 'reactor' ? (sys.workingLevels > 0 && !sys._offline) : !sys.isDisabled();
+      if (lit && sys._lampWas === false && now - (sys._lampHeard ?? -9) > 1.5) { sys._lampHeard = now; Audio.sfx.lampOn?.(i, n++ * 0.11); }
+      sys._lampWas = lit;
+    });
+    return n;
+  }
+
   /** Are her rooms lit (update318)? While she has a working reactor that is not scrammed — a wreck, a dead hull is dark. */
   lightsOn() {
     if (this.isDerelict || this.destroyed) return false;
@@ -9419,7 +9437,7 @@ class Ship {
       drawModuleArt(ctx, art, x, y, w, h);
       room._fighterArt = room.art === 'hangar';           // her fighter is drawn over the air lamps (update318)
       /* its ceiling lamps lit while the ship has power (update318) */
-      if (typeof drawModuleLights === 'function') drawModuleLights(ctx, moduleLights(room.art ?? 'empty', artYard(this.layoutKey)), x, y, w, h, this.lightsOn(), room);
+      if (typeof drawModuleLights === 'function') drawModuleLights(ctx, moduleLights(room.art ?? 'empty', artYard(this.layoutKey)), x, y, w, h, this._lampsOf ? this._lampsOf(room) : this.lightsOn(), room);
     } else if (tile) {
       ctx.save();
       ctx.globalAlpha = 0.8;

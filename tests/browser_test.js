@@ -580,9 +580,12 @@ async function session1(browser) {
       ok(picked && await page.evaluate(() => BaseScreen._zonesFor('launch').length > 0), `the mark (or a card) picked — LAUNCH lit (${act ? 'the chapter\'s mark' : 'a contract'})`);
     }
     const launched = await clickBaseAct(page, 'launch');
+    /* her modules wake first, the tower on the radio (update390): in a real browser, with a real AudioContext */
+    ok(await page.waitForFunction(() => Preflight.active() && Radio.current()?.who === 'TOWER', null, { timeout: 5000 }).then(() => true).catch(() => false), 'LAUNCH: the tower calls her while she is dark (update390)');
+    ok(await page.waitForFunction(() => (Preflight.state()?.lit ?? []).filter(l => l.on).length >= 3, null, { timeout: 12000 }).then(() => true).catch(() => false), 'and her modules come on one by one');
     const inRun = await page.waitForFunction(
       () => Save.hasActiveRun() && !!Save.getRun(),
-      null, { timeout: 12000 }).then(() => true).catch(() => false);
+      null, { timeout: 30000 }).then(() => true).catch(() => false);
     ok(inRun, 'LAUNCH starts a contract — after she takes off (update201)');
     ok(await page.evaluate(() => !!Save.getRun().commanderId),
        'and the commander sails with it');

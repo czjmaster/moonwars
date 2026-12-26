@@ -332,8 +332,23 @@ const BaseScreen = (() => {
 
   /** Write BOTH halves of the one store back to the save. */
   function _commitPack() {
-    if (_store) Base.commitWarehouse?.(_store);
+    if (_store) { Base.commitWarehouse?.(_store); _noteStore(); }
     Base.commitPackedHold?.(_hold);
+  }
+
+  /* THE SHELF WRITTEN BEHIND OUR BACK (update390, jj: „przedmioty znikają z nagród ze skrzyń, jak wejdziemy do pack the
+     hold"). A reward crate is opened by Base: its takings go into the SAVE's shelf, while this screen keeps the grid it
+     read when the base was opened — and the next `_commitPack` (PACK THE HOLD, a launch) wrote that old grid back over
+     them. The same waited for anything else Base puts on the shelf by itself. So the grid is asked every frame, and
+     before it is lent or written, whether the save's shelf is still the one it came from; if somebody else has written it,
+     it is read again. Every change made here is committed the moment it is made, so nothing of ours is lost by that —
+     only a crate in the hand waits until it is put down. */
+  let _storeOf = null;               // the save's record our grid was read from or written to
+  const _noteStore = () => { _storeOf = Base.get?.()?.store ?? null; };
+  function _freshStore() {
+    if (typeof CargoGrid === 'undefined' || !_store || _hand) return false;
+    if (_storeOf && (Base.get?.()?.store ?? null) !== _storeOf) { _syncStore(); return true; }
+    return false;
   }
 
   /** The base changed under us (a purchase, a gun fitted, a hull sold) —
@@ -341,7 +356,7 @@ const BaseScreen = (() => {
    *  any more: an item is on the shelf or in the hold, never both. */
   function _syncStore() {
     if (typeof CargoGrid === 'undefined') return;
-    _store = Base.storeGrid();
+    _store = Base.storeGrid(); _noteStore();
   }
 
   /** What the packed hold is worth to the run, in plain numbers. */
@@ -384,7 +399,8 @@ const BaseScreen = (() => {
    * two copies of one thing will always drift apart.
    */
   function liveShelf() {
-    if (!_store) _store = Base.storeGrid();
+    if (!_store) { _store = Base.storeGrid(); _noteStore(); }
+    _freshStore();
     return _store;
   }
 
@@ -447,19 +463,29 @@ const BaseScreen = (() => {
   }
   let _departing = false, _departT = 0;
   let _departEntry = null;     // the hull lifting off, already checked out of her berth (update208)
+  /** What a click does, small in the corner, while the radio has the foot of the screen (update390). */
+  function _hurryHint(ctx, W, H, t) {
+    ctx.save(); ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillText(t, W - 18, H - 12); ctx.restore();
+  }
   /** The hull the home bay shows lifting off (update214): the one the loadout drew, crew and all, or her record built. */
   function _departShip() { return _preview ?? _entryShip(_departEntry); }
   function update(dt) {
     if (_departing) {                       // nothing answers while she lifts off
       _roofStep = dt;
-      if (typeof DockArt === 'undefined' || DockArt.departDone()) { _departing = false; DockArt?.endSequence?.(); return 'launch'; }
+      const hurry = Input.mouse.leftPressed || Input.isPressed('Enter') || Input.isPressed('Escape');
+      if (typeof Preflight !== 'undefined' && Preflight.active()) {      // her modules waking (update390): a click goes to the lift-off
+        if (Preflight.update(dt) || (hurry && Preflight.canSkip() && Preflight.finish())) { DockArt.depart(); _departT = 0; Input.mouse.leftPressed = false; }
+        return null;
+      }
+      if (typeof Radio !== 'undefined') Radio.update(dt);
+      const gone = () => { _departing = false; DockArt?.endSequence?.(); if (typeof Radio !== 'undefined') Radio.clear(); return 'launch'; };
+      if (typeof DockArt === 'undefined' || DockArt.departDone()) return gone();
       /* a click hurries it (update214): after the first second, she is gone */
       _departT += dt;
-      if (_departT > 1 && (Input.mouse.leftPressed || Input.isPressed('Enter') || Input.isPressed('Escape'))) {
-        _departing = false; DockArt?.endSequence?.(); return 'launch';
-      }
+      if (_departT > 1 && hurry) return gone();
       return null;
     }
+    _freshStore();                       // the save's shelf changed by somebody else? (update390)
     if (_flashT > 0) _flashT -= dt;
     _blink += dt;
     _liftUpdate(dt);                     // the warehouse forklift (update159)
@@ -675,13 +701,14 @@ const BaseScreen = (() => {
         if (!_crateOpen || _crateOpen.phase !== 'sealed') break;
         const res = Base.openCrate?.(_crateOpen.id);
         if (!res) { _crateOpen = null; break; }
+        _syncStore();                                    // what was in it is on the shelf we hold (update390)
         _crateOpen.res = res; _crateOpen.phase = 'opening'; _crateOpen.t0 = _blink;
         Audio.sfx.dockClunk?.();
         break;
       }
       case 'yardCrateClose': _crateOpen = null; break;
       case 'yardCrateNext': {
-        const c = (Base.crates?.() ?? [])[0];
+        const c = (Base.crates?.() ?? []).find(q => q.id !== _crateOpen?.id);      // not the one that kept what did not fit (update390)
         _crateOpen = c ? { id: c.id, crate: c, phase: 'sealed', t0: _blink, res: null } : null;
         break;
       }
@@ -934,7 +961,7 @@ const BaseScreen = (() => {
       /* BACK TO THE MAIN MENU (update253, jj 22.11: „wyjście do głównego menu — teraz tylko F5 działa") */
       case 'mainMenu': return 'mainMenu';
       case 'doLaunch': {
-        _commitPack();
+        _freshStore(); _commitPack();
         _departEntry = Base.get().ships[_shipIdx] ?? null;
         _storyKitten();
         _storyCarrier();
@@ -957,8 +984,10 @@ const BaseScreen = (() => {
         /* SHE TAKES OFF (update201): the bridge rolls back, the engines spool
            up, the gear comes in, she lifts — in the hangar, then the map. */
         if (DEPART.on && typeof DockArt !== 'undefined' && DockArt.depart) {
-          DockArt.depart(); _departing = true; _departT = 0;
+          _departing = true; _departT = 0;
           _screen = null; _town = false; _tab = 'HANGAR'; _yardPick = null;
+          /* SHE WAKES UP FIRST (update390): the tower's radio check, her modules coming on one by one — then the roof */
+          if (typeof Preflight === 'undefined' || !Preflight.begin(_departShip(), SHIP_CATALOG[_departEntry?.key]?.label ?? 'Ship')) DockArt.depart();
           return null;
         }
         return 'launch';
@@ -1167,6 +1196,15 @@ const BaseScreen = (() => {
     if (_departing && typeof StationScene !== 'undefined' && StationScene.drawHome) {
       const sh = _departShip();
       const ph = typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
+      const said = typeof Radio !== 'undefined' && Radio.busy();
+      if (typeof Preflight !== 'undefined' && Preflight.active() && Preflight.draw(ctx, W, H, ph)) {
+        Radio.draw(ctx, W, H); _hurryHint(ctx, W, H, 'click — straight to the lift-off');
+        return;
+      }
+      if (said && StationScene.drawHome(ctx, sh, ph, { win: { x: 0, y: 0, w: W, h: H } })) {      // the tower's last words over her going
+        Radio.draw(ctx, W, H); _hurryHint(ctx, W, H, 'click — straight to the ship');
+        return;
+      }
       if (StationScene.drawHome(ctx, sh, ph, { win: { x: 0, y: 0, w: W, h: H },
           caption: `LIFT-OFF — ${(SHIP_CATALOG[_departEntry?.key]?.label ?? 'YOUR SHIP').toUpperCase()}`, hint: 'click — straight to the ship' })) return;
     }
@@ -7666,13 +7704,13 @@ const BaseScreen = (() => {
         ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = `bold ${sc < 0.8 ? 13 : 15}px Share Tech Mono, monospace`;
         ctx.fillText(_clip(ctx, name, CD.w - 12), CD.w / 2, 108);
         ctx.fillStyle = '#c8d4e4'; ctx.font = `${sc < 0.8 ? 9 : 11}px Share Tech Mono, monospace`;
-        ctx.fillText(_clip(ctx, q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : 'on the SUPPLY shelf', CD.w - 8), CD.w / 2, 130);
+        ctx.fillText(_clip(ctx, q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : q.rest ? 'the rest stays in it' : 'on the SUPPLY shelf', CD.w - 8), CD.w / 2, 130);
         ctx.restore();
         _crateCards.push({ x, y, w: CD.w, h: CD.h, kind: q.kind, label: q.label, key: q.key, name });
       });
     }
     ctx.textAlign = 'left';
-    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).length;
+    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).filter(q => q.id !== c.id).length;
     if (O.phase === 'sealed') {
       _kitBtn(ctx, { x: W / 2 - 150, y: by, w: 190, h: 46 }, 'OPEN  ▶', 'yardCrateOpen', tone, true);
       _kitBtn(ctx, { x: W / 2 + 52, y: by, w: 98, h: 46 }, 'LATER', 'yardCrateClose', '#9fb4cc', false);
@@ -7733,13 +7771,13 @@ const BaseScreen = (() => {
         ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = 'bold 12px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, q.label, CD.w - 12), x + CD.w / 2, y + 80);
         ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace';
-        ctx.fillText(q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : 'on the SUPPLY shelf', x + CD.w / 2, y + 98);
+        ctx.fillText(q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : q.rest ? 'the rest stays in it' : 'on the SUPPLY shelf', x + CD.w / 2, y + 98);
         ctx.restore();
       });
     }
     ctx.textAlign = 'left';
     // the buttons
-    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).length;
+    const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).filter(q => q.id !== c.id).length;
     if (O.phase === 'sealed') {
       _btn(ctx, W / 2 - 150, by, 190, 46, 'OPEN  ▶', { act: 'yardCrateOpen', col: act ? '#ffd27a' : '#1aff8c', font: '17px Orbitron, monospace', main: true });
       _btn(ctx, W / 2 + 52, by, 98, 46, 'LATER', { act: 'yardCrateClose', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });

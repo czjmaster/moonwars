@@ -252,7 +252,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 const LOAD_ORDER = [
   'utils', 'palette', 'richtext', 'uikit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'drill', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
-  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'moon', 'moonview',
+  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'radio', 'preflight', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
 ];
 
@@ -397,6 +397,8 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Base?.TANK_GATE) sandbox.Base.TANK_GATE.on = false;
   /* …and the take-off before the map (update201) would hold their launches 5 s */
   if (sandbox.BaseScreen?.DEPART) sandbox.BaseScreen.DEPART.on = false;
+  if (sandbox.Preflight?.CFG) sandbox.Preflight.CFG.on = false;      // update390: her modules waking before the lift-off, the radio; their own tests switch them on
+  if (sandbox.Radio?.LOOK) sandbox.Radio.LOOK.on = false;
   if (sandbox.BaseScreen?.HELM_GATE) sandbox.BaseScreen.HELM_GATE.on = false;   // nobody at the helm, no start (update208)
   if (sandbox.Renderer?.CREW_LOOK) sandbox.Renderer.CREW_LOOK.on = false;   // update354 (see below)
   if (sandbox.Renderer?.CONSOLE_LOOK) sandbox.Renderer.CONSOLE_LOOK.on = false;

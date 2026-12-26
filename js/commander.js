@@ -858,7 +858,9 @@ const Commander = (() => {
          anyone wants to meet in a fight. The count is known: one per
          level, so the loop is written with that bound. */
       for (let i = 0; i < COMMANDER_MAX_LEVEL && pointsOwed(cap) > 0; i++) {
-        spendPoint(cap, Utils.pick(trades));
+        const t = Utils.pick(trades), had = pointsOwed(cap);
+        spendPoint(cap, t);
+        if (pointsOwed(cap) === had) spendPoint(cap, trades.find(q => q !== t));      // that one is full: the other (update390 — one roll in thousands kept a point)
       }
     }
     /* NO BOARD FOR HIM (update99). The chips he used to carry are gone,

@@ -516,7 +516,17 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update389 (26.12) — BOSS JEST BUDYNKIEM NA KSIĘŻYCU, NASZ STATEK WYŻEJ I DALEJ
+## 5-0. update390 (26.12) — RADIO I WŁĄCZANIE MODUŁÓW PRZY STARCIE, NAGRODY NIE ZNIKAJĄ, BROŃ I ZAŁOGA BEZ RAMEK, TŁO BEZ LINII
+- Nagrody ze skrzyń: `Base.openCrate` pisał do półki w zapisie, a `BaseScreen` trzymał starą siatkę i `_commitPack` ją nadpisywał. Teraz `_freshStore()` (co klatkę, przed wypożyczeniem i przed startem) porównuje `_storeOf` z półką w zapisie i czyta ją od nowa. Co się nie mieści, zostaje w skrzyni (`crate.left`), skrzynia stoi dalej na placu.
+- `js/radio.js` (`Radio`): kwestie na dole ekranu — kto mówi, głos jako słupki, tekst wypisywany w tempie mowy (`LOOK.cps`). Teksty: `LAUNCH` (4 zestawy), `PORT` (3). Głos: `Audio.radioVoice(sekundy, wysoki)` → `{ stop }`. Harold przy lądowaniu mówi tym samym głosem (`_haroldSays`).
+- `js/preflight.js` (`Preflight`): po LAUNCH dach zdjęty, wszystko ciemne, moduły zapalają się po kolei (`ORDER`, „… ONLINE”), potem dach i dopiero `DockArt.depart()`. Moduł bez energii zostaje ciemny. Klik: od razu wylot, drugi klik: mapa. Tylko obraz: moce statku podmieniane na czas rysowania i przywracane (`ship._lampsOf`).
+- `Audio.sfx.lampOn`: dźwięk lampy; `Ship._lampSounds` gra go, gdy światło modułu wraca (włączenie, naprawa, reaktor); tylko nasz statek, nie częściej niż co 1,5 s na moduł.
+- Broń: `Renderer.CONSOLE_LOOK.stack`, `GUN_BAR`, `_drawGunBars` — niskie paski obok konsoli, 1–3 mieszczą się w jej wysokości, bez płyty. `stack: false` = stara płyta.
+- Lista załogi: `CREW_LOOK.plate: false`, wymiary `bare`; kreski HP liczone tak samo jak nad głową (`PIP_HP`, 5 na 100).
+- Tło walki: `tools/v390/blend_ground.py` odciął z `bg_combat_near` jej własny czarny pas i wydmy, brzeg jest miękki i nierówny; przyciemnienie równiny to gradient `CombatGround.DIM`. Po podmianie obrazka puścić skrypt jeszcze raz.
+- Stare zestawy testów mają `Preflight.CFG.on` i `Radio.LOOK.on` wyłączone (harness).
+
+## 5-0a00000000. update389 (26.12) — BOSS JEST BUDYNKIEM NA KSIĘŻYCU, NASZ STATEK WYŻEJ I DALEJ
 - Obrazki wieży i bunkra (`hull_boss_station*`, `hull_bunker_small*`) naprawione: wycięcie tła zjadło ciemne części ścian. `tools/v389/mend_tower.py` (drugi raz nic nie zmienia). Po ponownym wycinaniu puścić jeszcze raz.
 - `CombatGround.footOf(ship)`: ziemia leży wzdłuż PODSTAWY OBRAZKA, nie wzdłuż najniższej podłogi (`bankBehind`, `dustInFront`). Bez obrazka po staremu.
 - `Ship.bossStation(układ)` / `TOWER_STATION`: miejsce bossa (start i każda faza). Boss latający stoi jak zwykły kadłub.

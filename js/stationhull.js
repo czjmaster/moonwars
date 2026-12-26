@@ -619,7 +619,7 @@ const StationScene = (() => {
     const fp = ph ? { ...ph, lift: A && ph.fly != null ? ph.fly * out + (ph.hover ?? 0) : (ph.lift ?? 0) } : null;
     const dockLocal = { x: -ox, y: -oy, w: ww, h: A ? feet + 6 : wh };
     const was = { moored: ship.moored, roof: ship.roofAlpha };
-    ship.moored = fp ? !fp.engines : true; ship.roofAlpha = 1;
+    ship.moored = fp ? !fp.engines : true; ship.roofAlpha = opts.roof ?? 1;      // open while her modules wake (update390)
     if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A ? A.yard : null);
     _drawBerthed(ctx, ship, fp, dockLocal, A ? { hangar: true, shaft: false } : {}, ox, oy, A && fp?.lift > 0 ? hd : null, ww, wh);
     ship.moored = was.moored; ship.roofAlpha = was.roof;

@@ -57,8 +57,14 @@ const CombatGround = (() => {
   const ART = [
     { n: 'bg_combat_far',  top: HORIZON - 170, h: 170, sp: PACE.far },
     { n: 'bg_combat_mid',  top: HORIZON - 115, h: 130, sp: PACE.mid },   // its hills and masts over the plain's edge (update201)
-    { n: 'bg_combat_near', top: HORIZON - 24,  h: H - HORIZON + 24, sp: PACE.near },
+    /* NO LINE ACROSS THE FIGHT (update390, jj: „między podłożem a dalszym tłem jest prosta, wyraźna linia z różnymi
+       kolorami i się gryzie"): the strip had a black band and dunes of its own on top; they are cut off
+       (tools/v390/blend_ground.py) and it begins with a soft, uneven edge over the hills' last rows. */
+    { n: 'bg_combat_near', top: HORIZON - 16,  h: H - HORIZON + 16, sp: PACE.near },
   ];
+  /** The plain pushed back so the hulls sit on it: from nothing among the hills to its full tone well below them — a
+   *  flat plate from the horizon down was the second straight line. */
+  const DIM = { top: HORIZON - 70, full: HORIZON + 90, a: 0.35 };
   const _img = (n) => (typeof Assets !== 'undefined' && Assets.has?.(n) && Assets.source?.(n) === 'file') ? Assets.get(n) : null;
   function artLayers() { const L = ART.map(a => ({ ...a, img: _img(a.n) })); return L.every(a => a.img) ? L : null; }
   /** Tile `img` across the screen at height `h` from `top`, slid by `off` px. */
@@ -206,7 +212,9 @@ const CombatGround = (() => {
     const hz = ctx.createLinearGradient(0, HORIZON - 30, 0, HORIZON + 30);
     hz.addColorStop(0, 'rgba(120,150,200,0)'); hz.addColorStop(0.5, 'rgba(120,150,200,0.10)'); hz.addColorStop(1, 'rgba(120,150,200,0)');
     ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 30, W, 60);
-    ctx.fillStyle = 'rgba(8,12,22,0.35)'; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+    const dm = ctx.createLinearGradient(0, DIM.top, 0, DIM.full);
+    dm.addColorStop(0, 'rgba(8,12,22,0)'); dm.addColorStop(1, `rgba(8,12,22,${DIM.a})`);
+    ctx.fillStyle = dm; ctx.fillRect(0, DIM.top, W, H - DIM.top);
   }
 
   /** Where a grounded hull MEETS the plain, and how wide it stands (update389). A drawn bunker has its own foot — walls,
@@ -330,7 +338,7 @@ const CombatGround = (() => {
     }
   }
 
-  return { SKY, skyStrip, HORIZON, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, footOf, moving, drawnPace: () => _drawnPace, _key: () => _key };
+  return { SKY, skyStrip, HORIZON, DIM, DROP, LIP_GAP, PACE, ART, draw, drawSky, artLayers, under, over, footOf, moving, drawnPace: () => _drawnPace, _key: () => _key };
 })();
 
 if (typeof window !== 'undefined') window.CombatGround = CombatGround;
