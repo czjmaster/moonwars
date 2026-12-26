@@ -234,6 +234,7 @@ const RECORD_KINDS = {
 const RECORD_DEFS = {
   // ── FATALITY (papyri): to the target blind, as the sight aims blind ──
   meltdown:      { kind: 'fatality', label: 'MELTDOWN',      recipe: 'two different guns into their REACTOR within 2 s' },
+  vaporized:     { kind: 'fatality', label: 'VAPORIZED',     recipe: 'a BEAM and another gun into the same module in one salvo (within 0.6 s)' },
   clipped_wings: { kind: 'fatality', label: 'CLIPPED WINGS', recipe: 'their ENGINES and their COCKPIT in one salvo (within 0.6 s)' },
   hindenburg:    { kind: 'fatality', label: 'HINDENBURG',    recipe: 'two of their modules on fire, then a missile into their ENGINES' },
   ashes:         { kind: 'fatality', label: 'ASHES',         recipe: 'three different guns into their WEAPONS within 2 s' },

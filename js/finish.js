@@ -60,11 +60,15 @@ const FINISH = {
   SCENE_FATAL: 5.0,
   SCENE_MERCY: 4.2,
   AFTER:       1.8,    // s after the hull goes: the shockwave, the debris — nothing else yet
+  /* EACH ITS OWN LENGTH (update388, jj 26.12): a hull that breaks in half, burns deck by deck or falls to the Moon
+     needs the time to do it. No disc at the end of any of them — how she goes is js/finishfx.js. */
+  LENGTH: { meltdown: 5.8, vaporized: 6.0, clipped_wings: 7.0, hindenburg: 6.6, ashes: 7.0,
+            stand_down: 6.4, white_flag: 5.4, open_hand: 5.6, sanctuary: 6.2 },
+  AFTERS: { vaporized: 3.2, ashes: 2.4, clipped_wings: 2.4 },
   SLOW:        0.3,    // the fight's clock in the heart of an ECLIPSE…
   SLOW_MERCY:  0.55,   // …and of a QUARTER
   ZOOM:        1.14,   // how far the camera closes in on her
   BARS:        46,     // px: the black bars, top and bottom
-  BASE_SCENE:  2.4,    // the length the recipes' own timings were written for (update183)
 };
 
 const Finish = (() => {
@@ -159,6 +163,8 @@ const Finish = (() => {
 
   const RECIPES = {
     meltdown:      (ev) => !!ev && ev.room === 'reactor' && _guns(_recent(FINISH.WINDOW, 'reactor')) >= 2,
+    vaporized:     (ev) => !!ev && _recent(FINISH.SALVO, ev.room).some(h => h.type === 'beam')
+                          && _guns(_recent(FINISH.SALVO, ev.room)) >= 2,
     clipped_wings: (ev) => !!ev && (ev.room === 'engines' || ev.room === 'piloting')
                           && _recent(FINISH.SALVO, 'engines').length > 0 && _recent(FINISH.SALVO, 'piloting').length > 0,
     hindenburg:    (ev) => !!ev && ev.room === 'engines' && (ev.type === 'missile' || ev.type === 'torpedo') && _fires() >= 2,
@@ -229,6 +235,7 @@ const Finish = (() => {
     if (cost > 0 && !Commander.spendKnowledge(cap, cost)) return null;
     _f.used = true;
     _call = null;
+    if (typeof FinishFX !== 'undefined') FinishFX.reset();
     const kind = def.kind;
     const word = RECORD_KINDS[kind].word;
     const k = Commander.shift?.(cap, kind === 'fatality' ? -RECORD_KARMA : RECORD_KARMA);
@@ -279,7 +286,7 @@ const Finish = (() => {
   /** The scene has been played long enough for the fight to move on. */
   function sceneDone() {
     if (!_scene) return true;
-    return _scene.t >= (_scene.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY);
+    return _scene.t >= _len(_scene);
   }
 
   /** A MERCY waiting to be settled: game.js takes it once. */
@@ -292,12 +299,13 @@ const Finish = (() => {
    * runs, where the camera is and how close, how far the bars are down,
    * and whether the victory must still wait. */
   const _ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  function _len(s) { return s.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY; }
+  function _len(s) { return FINISH.LENGTH[s.key] ?? (s.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY); }
+  function _aft(s) { return FINISH.AFTERS[s.key] ?? FINISH.AFTER; }
   /** 0..1..0 over the scene and its aftermath: how much of the film is on. */
   function filmK() {
     const s = _scene;
     if (!s) return 0;
-    const L = _len(s), end = L + (s.kind === 'fatality' ? FINISH.AFTER : 0.6);
+    const L = _len(s), end = L + (s.kind === 'fatality' ? _aft(s) : 0.6);
     if (s.t >= end) return 0;
     return Math.min(_ease(s.t / 0.5), _ease((end - s.t) / 0.7));
   }
@@ -317,12 +325,13 @@ const Finish = (() => {
     if (!s || k <= 0) return null;
     const j = s.shake > 0 ? s.shake : 0;
     return { k, zoom: 1 + (FINISH.ZOOM - 1) * k, x: s.cx, y: s.cy, bars: FINISH.BARS * k,
+             down: s.kind === 'mercy' && s.key !== 'stand_down' ? 42 * k : 0,      // the good ends happen over her deck: room for them (update388)
              sx: j ? (Math.random() * 2 - 1) * j : 0, sy: j ? (Math.random() * 2 - 1) * j : 0 };
   }
   /** Must the victory wait? While an ECLIPSE plays and its aftermath runs. */
   function holdVictory() {
     const s = _scene;
-    return !!s && s.kind === 'fatality' && (!s.done || s.t < (s.killT ?? s.t) + FINISH.AFTER);
+    return !!s && s.kind === 'fatality' && (!s.done || s.t < (s.killT ?? s.t) + _aft(s));
   }
 
   function update(dt) {
@@ -345,12 +354,13 @@ const Finish = (() => {
       _scene.t += dt;
       _scene.shake = Math.max(0, (_scene.shake ?? 0) - dt * 30);
       _sceneEvents(_scene);
-      if (_scene.kind === 'fatality' && !_scene.done && (_scene.t >= FINISH.SCENE_FATAL || _scene.ship?.destroyed)) {
+      if (_scene.kind === 'fatality' && !_scene.done && (_scene.t >= _len(_scene) || _scene.ship?.destroyed)) {
         _scene.done = true;
         _scene.killT = _scene.t;
-        _scene.shake = 16;
+        const quiet = !_scene.ship?.destroyed && !goesUp();       // gone as steam or as dust: no blast (update388)
+        _scene.shake = quiet ? 0 : 16;
         if (!_scene.ship?.destroyed) _kill(_scene.ship);
-        if (typeof Audio !== 'undefined') Audio.sfx?.explosion?.();
+        if (!quiet && typeof Audio !== 'undefined') Audio.sfx?.explosion?.();
       }
     }
     if (_call) { _call.t += dt; if (_call.t >= FINISH.CALL) _call = null; }
@@ -373,43 +383,54 @@ const Finish = (() => {
   function sceneBursts(s) {
     const sh = s?.ship;
     if (!sh || s.kind !== 'fatality') return [];
-    /* the recipes were timed for 2.4 s (update183); the film is longer — every
-       burst at the same SHARE of it, the last one well before the eclipse */
-    const out0 = _bursts(s, sh), f = (FINISH.SCENE_FATAL - ECLIPSE_T) / FINISH.BASE_SCENE;
-    return out0.map(b => ({ ...b, at: b.at * f }));
+    return _bursts(s, sh);
   }
+  /** Seconds into the scene (js/finishfx.js paints to the same marks). */
   function _bursts(s, sh) {
     const R = (t) => _rooms(sh, t);
     const out = [];
     if (s.key === 'meltdown') {
       const c = _centre(R('reactor'), sh);
-      [0.8, 1.4, 2.0].forEach((at, i) => out.push({ id: 'm' + i, at, x: c.x, y: c.y, scale: 0.5 + i * 0.25 }));
+      [1.0, 2.0, 2.9, 3.4].forEach((at, i) => out.push({ id: 'm' + i, at, x: c.x, y: c.y, scale: 0.35 + i * 0.2 }));
+    } else if (s.key === 'vaporized') {
+      return out;                                      // she is boiled away: nothing goes off
     } else if (s.key === 'clipped_wings') {
       const e = _centre(R('engines'), sh), p = _centre(R('piloting'), sh);
-      [[0.3, e], [0.7, p], [1.1, e], [1.6, p]].forEach(([at, c], i) => out.push({ id: 'c' + i, at, x: c.x, y: c.y, scale: 0.6 }));
+      [[0.3, e], [0.9, p], [1.7, e], [3.0, p]].forEach(([at, c], i) => out.push({ id: 'c' + i, at, x: c.x, y: c.y, scale: 0.55 }));
     } else if (s.key === 'hindenburg') {
-      const e = _centre(R('engines'), sh);
-      out.push({ id: 'h0', at: 0.2, x: e.x, y: e.y, scale: 0.8 });
-      _fireOrder(sh).forEach((r, i, all) => out.push({ id: 'h' + r.id, at: 0.5 + 1.5 * (i / Math.max(1, all.length)), x: r.cx, y: r.cy, scale: 0.35 }));
+      _fireOrder(sh).forEach((r, i, all) => out.push({ id: 'h' + r.id, at: 0.5 + 4.1 * Math.pow(i / Math.max(1, all.length - 1), 0.85), x: r.cx, y: r.cy + r.h * 0.3, scale: 0.3 }));
     } else if (s.key === 'ashes') {
       const w = R('weapons');
       (w.length ? w : [{ cx: _centre([], sh).x, cy: _centre([], sh).y }])
-        .forEach((r, i) => out.push({ id: 'a' + i, at: 0.4 + i * 0.45, x: r.cx, y: r.cy, scale: 0.7 }));
+        .forEach((r, i) => out.push({ id: 'a' + i, at: 0.4 + i * 0.35, x: r.cx, y: r.cy, scale: 0.4 }));
     }
     return out;
   }
-  /** HINDENBURG burns from the engines outwards: rooms by distance. */
+  /** HINDENBURG burns from the REACTOR outwards (update388, jj: „ogień ma się rozprzestrzeniać po kolei od reaktora"). */
   function _fireOrder(sh) {
-    const e = _centre(_rooms(sh, 'engines'), sh);
+    const e = _centre(_rooms(sh, 'reactor'), sh);
     return (sh?.rooms ?? []).slice().sort((a, b) => Math.hypot(a.cx - e.x, a.cy - e.y) - Math.hypot(b.cx - e.x, b.cy - e.y));
   }
+  /** Does this end go up in a blast? VAPORIZED and ASHES do not. */
+  function goesUp() { return !(_scene && (_scene.key === 'vaporized' || _scene.key === 'ashes')); }
   function _sceneEvents(s) {
     if (!s.ship || s.ship.destroyed || s.done) return;
+    if (typeof FinishFX !== 'undefined') (FinishFX.CUES[s.key] ?? []).forEach((c, i) => {      // what is heard (update388)
+      if (s.t < c.at || s.fired.has('cue' + i)) return;
+      s.fired.add('cue' + i);
+      if (typeof Audio !== 'undefined') Audio.sfx?.[c.sfx]?.();
+      if (c.shake) s.shake = Math.max(s.shake ?? 0, c.shake);
+    });
+    if (s.key === 'open_hand') FIREWORKS.forEach((f, i) => {
+      if (s.t < f.at + FW_UP || s.fired.has('fw' + i)) return;
+      s.fired.add('fw' + i);
+      if (typeof Audio !== 'undefined') Audio.sfx?.finPop?.(0.2);
+    });
     sceneBursts(s).forEach(b => {
       if (s.fired.has(b.id) || s.t < b.at) return;
       s.fired.add(b.id);
       if (typeof Particles !== 'undefined') Particles.explosion?.(b.x, b.y, b.scale);
-      if (typeof Audio !== 'undefined') Audio.sfx?.explosion?.();
+      if (typeof Audio !== 'undefined') Audio.sfx?.finPop?.(b.scale);      // small and dull: the one big blast is the last (update388)
       s.shake = Math.max(s.shake ?? 0, 3 + b.scale * 7);          // the film's own shake (update193)
     });
   }
@@ -418,42 +439,27 @@ const Finish = (() => {
   function hullTransform(sh) {
     const s = _scene;
     if (!s || s.key !== 'clipped_wings' || sh !== s.ship || sh?.destroyed) return null;
-    const k = Math.min(1, s.t / FINISH.SCENE_FATAL);
     const b = sh.roomBounds?.() ?? { x: 0, y: 0, w: 0, h: 0 };
-    return { cx: b.x + b.w / 2, cy: b.y + b.h / 2, angle: 0.24 * Math.pow(k, 1.5), dy: 46 * k * k };
+    const w = (typeof FinishFX !== 'undefined') ? FinishFX.wings(s.t, b) : { angle: 0, dx: 0, dy: 0 };
+    return { cx: b.x + b.w / 2, cy: b.y + b.h / 2, angle: w.angle, dx: w.dx, dy: w.dy };
+  }
+  /** Her hull as the scene has it (js/finishfx.js), in place of her own drawing. False: nothing to paint here. */
+  function drawHull(ctx, sh) {
+    const s = _scene;
+    return !!(s && s.ship === sh && typeof FinishFX !== 'undefined' && FinishFX.hull(ctx, s, sh));
+  }
+  /** The shadow and the plain under her, for the scenes that bring her down. True: the ordinary one is not wanted. */
+  function drawUnder(ctx, sh) {
+    const s = _scene;
+    if (!s || s.ship !== sh || typeof FinishFX === 'undefined' || !['clipped_wings', 'stand_down'].includes(s.key)) return false;
+    FinishFX.under(ctx, s, sh);
+    return true;
   }
 
-  /* THE ECLIPSE ITSELF (update193): over the last ECLIPSE_T of the scene a
-     dark disc slides across a blazing corona round her — the light goes
-     out — and at the kill the corona flares. After: the shockwave rings
-     out, the debris flies, the light comes back. World space. */
-  const ECLIPSE_T = 1.4;
-  function _drawEclipse(ctx, s) {
-    const L = FINISH.SCENE_FATAL, e = Math.max(0, Math.min(1, (s.t - (L - ECLIPSE_T)) / ECLIPSE_T));
-    if (e <= 0) return;
-    const R = Math.max(60, s.r * 0.9), cx = s.cx, cy = s.cy;
-    ctx.save();
-    // the light round her, brighter as the disc closes
-    const g = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * (1.6 + 0.5 * e));
-    g.addColorStop(0, `rgba(255,248,220,${0.75 * e})`); g.addColorStop(0.35, `rgba(255,190,90,${0.45 * e})`); g.addColorStop(1, 'rgba(255,120,40,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * (1.6 + 0.5 * e), 0, Math.PI * 2); ctx.fill();
-    // the corona's rays
-    ctx.strokeStyle = `rgba(255,236,190,${0.5 * e})`; ctx.lineWidth = 2;
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * Math.PI * 2 + s.t * 0.4, l = R * (1.05 + 0.35 * e * (0.6 + 0.4 * Math.sin(s.t * 9 + i * 1.7)));
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R * 0.98, cy + Math.sin(a) * R * 0.98); ctx.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l); ctx.stroke();
-    }
-    // the dark disc, sliding in from the left until it covers her
-    const dx = (1 - _ease(e)) * R * 2.2;
-    ctx.fillStyle = `rgba(4,5,10,${0.55 + 0.45 * e})`;
-    ctx.beginPath(); ctx.arc(cx - dx, cy, R * 0.98, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = `rgba(255,250,235,${0.9 * e})`; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx - dx, cy, R * 0.98, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-  }
   function _drawAfter(ctx, s) {
     const a = s.t - (s.killT ?? s.t);
-    if (a < 0 || a > FINISH.AFTER) return;
+    if (a < 0 || a > _aft(s)) return;
+    if (typeof FinishFX !== 'undefined' && FinishFX.after(ctx, s)) return;
     const k = a / FINISH.AFTER, R = Math.max(60, s.r * 0.9), cx = s.cx, cy = s.cy;
     ctx.save();
     // the flash, gone in half a second
@@ -486,9 +492,13 @@ const Finish = (() => {
    *  Returns how many bursts are in the air (the tests read it). */
   const FIREWORKS = [
     { at: 0.15, fx: 0.22, h: 120, col: [255, 90, 90] },  { at: 0.55, fx: 0.62, h: 150, col: [90, 200, 255] },
-    { at: 0.95, fx: 0.40, h: 135, col: [255, 220, 90] }, { at: 1.35, fx: 0.80, h: 115, col: [140, 255, 150] },
-    { at: 1.75, fx: 0.30, h: 160, col: [230, 120, 255] }, { at: 2.15, fx: 0.70, h: 140, col: [255, 255, 255] },
-    { at: 2.55, fx: 0.50, h: 170, col: [255, 160, 60] },
+    { at: 0.85, fx: 0.05, h: 170, col: [140, 255, 150], big: 1.3 }, { at: 1.10, fx: 0.40, h: 125, col: [255, 220, 90] },
+    { at: 1.40, fx: 0.94, h: 160, col: [230, 120, 255], big: 1.3 }, { at: 1.75, fx: 0.30, h: 165, col: [255, 160, 60] },
+    { at: 2.05, fx: 0.70, h: 130, col: [255, 255, 255] }, { at: 2.40, fx: 0.12, h: 120, col: [90, 200, 255] },
+    /* the last volley, all along her deck (update388) */
+    { at: 3.00, fx: 0.02, h: 150, col: [255, 90, 90], big: 1.2 }, { at: 3.08, fx: 0.26, h: 180, col: [255, 220, 90], big: 1.4 },
+    { at: 3.16, fx: 0.50, h: 150, col: [255, 255, 255], big: 1.6 }, { at: 3.24, fx: 0.74, h: 180, col: [140, 255, 150], big: 1.4 },
+    { at: 3.32, fx: 0.98, h: 150, col: [90, 200, 255], big: 1.2 },
   ];
   const FW_UP = 0.7, FW_BURST = 1.3;
   function _drawFireworks(ctx, b, t) {
@@ -507,13 +517,16 @@ const Finish = (() => {
       const k = (a - FW_UP) / FW_BURST;
       if (k > 1) return;
       n++;
-      const [r, g, bl] = f.col, R = 16 + 46 * Math.sqrt(k), fall = 26 * k * k;
+      const [r, g, bl] = f.col, R = (16 + 46 * Math.sqrt(k)) * (f.big ?? 1), fall = 26 * k * k;
       if (k < 0.15) {                                        // the flash of the burst
         const fl = 1 - k / 0.15, gr = ctx.createRadialGradient(x0, apex, 0, x0, apex, 30);
         gr.addColorStop(0, `rgba(255,255,255,${0.9 * fl})`); gr.addColorStop(1, `rgba(${r},${g},${bl},0)`);
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x0, apex, 30, 0, Math.PI * 2); ctx.fill();
       }
       const fade = Math.min(1, (1 - k) * 1.6);
+      { const gr = ctx.createRadialGradient(x0, apex, 0, x0, apex, R * 1.7);      // its light on the smoke (update388)
+        gr.addColorStop(0, `rgba(${r},${g},${bl},${0.26 * fade})`); gr.addColorStop(1, `rgba(${r},${g},${bl},0)`);
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x0, apex, R * 1.7, 0, Math.PI * 2); ctx.fill(); }
       for (let j = 0; j < 34; j++) {                         // the stars, out on a ring and falling, each with its tail
         const ang = j / 34 * Math.PI * 2 + i, rr = R * (0.7 + 0.3 * ((j * 7) % 4) / 3);
         const x = x0 + Math.cos(ang) * rr, y = apex + Math.sin(ang) * rr + fall;
@@ -537,94 +550,19 @@ const Finish = (() => {
     if (!s || !s.ship) return;
     if (s.ship.destroyed) { if (s.kind === 'fatality') _drawAfter(ctx, s); return; }
     const sh = s.ship;
-    /* the recipes' pictures were timed for 2.4 s (update183): the film runs them at the share they had */
-    const t = s.kind === 'fatality' ? s.t / ((FINISH.SCENE_FATAL - ECLIPSE_T) / FINISH.BASE_SCENE) : s.t;
-    const T = s.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY;
-    const k = Math.min(1, s.t / T);
     const b = sh.roomBounds?.() ?? { x: 900, y: 200, w: 300, h: 200 };
+    const us = (typeof CombatManager !== 'undefined') ? CombatManager.playerShip?.roomBounds?.() ?? null : null;
     ctx.save();
-    if (s.key === 'meltdown') {
-      const c = _centre(_rooms(sh, 'reactor'), sh);
-      const r = 18 + 150 * k * k, fl = 0.75 + 0.25 * Math.sin(t * 40);
-      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
-      g.addColorStop(0, `rgba(255,255,255,${0.95 * fl})`); g.addColorStop(0.35, `rgba(255,220,120,${0.7 * fl})`);
-      g.addColorStop(1, 'rgba(255,90,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill();
-      if (k > 0.7) {                         // the core lets go: a white bloom over the whole hull
-        const R2 = Math.max(b.w, b.h) * (0.4 + (k - 0.7) * 2.2);
-        const w = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R2);
-        w.addColorStop(0, `rgba(255,252,240,${Math.min(1, (k - 0.7) * 3)})`); w.addColorStop(1, 'rgba(255,240,200,0)');
-        ctx.fillStyle = w; ctx.beginPath(); ctx.arc(c.x, c.y, R2, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (s.key === 'clipped_wings') {
-      const e = _centre(_rooms(sh, 'engines'), sh);
-      for (let i = 0; i < 7; i++) {          // a smoke trail from the torn engines
-        const a = ((t * 1.6 + i / 7) % 1);
-        ctx.fillStyle = `rgba(60,60,66,${0.5 * (1 - a)})`;
-        ctx.beginPath(); ctx.arc(e.x + 30 + a * 120, e.y - a * 40 + 46 * k * k, 8 + a * 22, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (s.key === 'hindenburg') {
-      _fireOrder(sh).forEach((r, i, all) => {
-        const on = Math.max(0, Math.min(1, (t - (0.5 + 1.5 * (i / Math.max(1, all.length)))) / 0.4));
-        if (on <= 0) return;
-        const fl = 0.7 + 0.3 * Math.sin(t * 23 + i * 1.7);
-        const g = ctx.createRadialGradient(r.cx, r.cy + r.h * 0.25, 0, r.cx, r.cy, Math.max(r.w, r.h) * 0.8);
-        g.addColorStop(0, `rgba(255,230,140,${0.85 * on * fl})`); g.addColorStop(0.5, `rgba(255,110,20,${0.6 * on * fl})`);
-        g.addColorStop(1, 'rgba(120,20,0,0)');
-        ctx.fillStyle = g; ctx.fillRect(r.x - 10, r.y - 16, r.w + 20, r.h + 26);
-      });
-    } else if (s.key === 'ashes') {
-      for (let i = 0; i < 46; i++) {          // ash, falling off the hull
-        const sx = (i * 53) % Math.max(1, b.w), sp = 26 + (i * 17) % 40;
-        const y = b.y + ((t * sp + (i * 31) % b.h) % (b.h + 40)) - 20;
-        ctx.fillStyle = `rgba(${150 + (i % 3) * 25},${150 + (i % 3) * 20},${150 + (i % 3) * 18},${0.55 * k + 0.2})`;
-        ctx.fillRect(b.x + sx + Math.sin(t * 2 + i) * 6, y, 2 + (i % 2), 2);
-      }
-      _rooms(sh, 'weapons').forEach((r, i) => {
-        const hot = Math.max(0, Math.min(1, (t - (0.4 + i * 0.45)) / 0.3));
-        if (hot <= 0) return;
-        ctx.fillStyle = `rgba(40,30,28,${0.6 * hot})`; ctx.fillRect(r.x, r.y, r.w, r.h);
-      });
-    } else if (s.key === 'open_hand') {
+    if (typeof FinishFX !== 'undefined') FinishFX.over(ctx, s, us);
+    if (s.key === 'open_hand') {
       /* ── OPEN HAND: FIREWORKS, NOT A FLAG (update223, jj: "biała flaga słaba — niech przeciwnik wystrzeli
          fajerwerki, a reszta załogantów staje na baczność i salutuje"). Their men salute (crew.js `saluting`);
          over her hull, rockets go up one after another and burst in the colours of a parade. */
-      _drawFireworks(ctx, b, t);
-      ctx.textAlign = 'center'; ctx.font = 'bold 11px Share Tech Mono, monospace'; ctx.fillStyle = `rgba(150,255,200,${k})`;
-      ctx.fillText('ALL HANDS — SALUTE', b.x + b.w / 2, b.y + b.h + 22);
-    } else {
-      // ── MERCY: a white flag goes up over every one of them ──
-      const fx = b.x + b.w * 0.5, top = b.y - 4, pole = 64 * Math.min(1, t / 0.8) * (s.key === 'white_flag' ? 1.4 : 1);
-      ctx.strokeStyle = '#d8dde6'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(fx, top); ctx.lineTo(fx, top - pole); ctx.stroke();
-      if (pole > 20) {
-        const W = s.key === 'white_flag' ? 54 : 34, H = s.key === 'white_flag' ? 32 : 20;
-        ctx.fillStyle = '#f4f6fa';
-        ctx.beginPath(); ctx.moveTo(fx, top - pole);
-        for (let x = 0; x <= W; x += 3) ctx.lineTo(fx + x, top - pole + Math.sin(t * 7 - x * 0.18) * 3 * (x / W));
-        for (let x = W; x >= 0; x -= 3) ctx.lineTo(fx + x, top - pole + H + Math.sin(t * 7 - x * 0.18) * 3 * (x / W));
-        ctx.closePath(); ctx.fill();
-      }
-      if (s.key === 'stand_down') {
-        ctx.textAlign = 'center'; ctx.font = 'bold 9px Share Tech Mono, monospace';
-        _rooms(sh, 'weapons').concat(_rooms(sh, 'shields')).forEach(r => {
-          ctx.fillStyle = `rgba(20,24,32,${0.55 * k})`; ctx.fillRect(r.x, r.y, r.w, r.h);
-          ctx.fillStyle = `rgba(200,210,225,${k})`; ctx.fillText('POWERED DOWN', r.cx, r.cy + 3);
-        });
-      } else if (s.key === 'sanctuary') {
-        const g = ctx.createLinearGradient(0, 0, 0, b.y + b.h);
-        g.addColorStop(0, 'rgba(255,255,240,0)'); g.addColorStop(1, `rgba(255,255,235,${0.07 * Math.min(1, t / 0.6)})`);
-        ctx.fillStyle = g;
-        for (let i = 0; i < 4; i++) {          // soft edges: four widths of the same light
-          const w = b.w * (0.35 + i * 0.22);
-          ctx.fillRect(b.x + b.w / 2 - w / 2, 0, w, b.y + b.h);
-        }
-        ctx.strokeStyle = `rgba(255,250,220,${0.6 * Math.min(1, t / 0.6)})`; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y - 26, b.w * 0.32, 9, 0, 0, Math.PI * 2); ctx.stroke();
-      }
+      _drawFireworks(ctx, b, s.t);
+      ctx.textAlign = 'center'; ctx.font = 'bold 11px Share Tech Mono, monospace'; ctx.fillStyle = `rgba(150,255,200,${Math.min(1, s.t / 1.2)})`;
+      ctx.fillText('ALL HANDS — SALUTE', b.x + b.w / 2, b.y + b.h + 62);
     }
     ctx.restore();
-    if (s.kind === 'fatality') _drawEclipse(ctx, s);
   }
 
   /* ── THE VOICE (jj: "na start z przeglądarki, później nagranie") ──
@@ -658,6 +596,7 @@ const Finish = (() => {
        come down while a scene plays; SLOW-MO in the corner while the clock
        is held back. */
     const fk = filmK();
+    if (_scene && typeof FinishFX !== 'undefined') FinishFX.screen(ctx, _scene, W, H);      // VAPORIZED's white (update388)
     if (fk > 0) {
       ctx.save();
       const v = ctx.createRadialGradient(cx, H / 2, Math.min(W, H) * 0.35, cx, H / 2, Math.max(W, H) * 0.75);
@@ -728,7 +667,7 @@ const Finish = (() => {
     begin, end, update, draw, recordCost, canChoose,
     noteHit, noteShot, noteDeath,
     finishing, fightRefusal, refusal, pending, peekPending,
-    busy, sceneDone, drawScene, hullTransform, sceneBursts, scene: () => _scene, saluting, _drawFireworks, FIREWORKS,
+    busy, sceneDone, drawScene, hullTransform, drawHull, drawUnder, goesUp, fireOrder: _fireOrder, length: _len, after: _aft, sceneBursts, scene: () => _scene, saluting, _drawFireworks, FIREWORKS,
     timeScale, cinema, filmK, holdVictory,
     RECIPES, FINISH,
     banner: () => _banner, call: () => _call, spoken: () => _spoken.slice(),

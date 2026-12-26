@@ -516,7 +516,15 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update387 (26.12) — WINDA, BROŃ W DŁONI, KOT, CMENTARZ, MUZYKA TYTUŁU
+## 5-0. update388 (26.12) — KAŻDE ZAKOŃCZENIE WALKI PO SWOJEMU, BEZ CZARNEJ TARCZY
+- Nazwy: strona zła — słowo ECLIPSE na ekranie (w kodzie `fatality`, przedmiot PAPYRUS); dobra — QUARTER (`mercy`, SEAL); wołanie „CHOOSE HER FATE!”.
+- `js/finishfx.js` (`FinishFX`): `HULL[klucz]` maluje kadłub zamiast zwykłego rysunku (ze zdjęcia kadłuba z tej klatki), `OVER` to, co na wierzchu, `after` po zniknięciu, `screen` na cały ekran, `blast` wybuch, `CUES` dźwięki (`Audio.sfx.fin*`). Reguły, zegar i napis zostają w `finish.js`. Bez płótna (testy, brak document) zwraca false i kadłub rysuje się zwyczajnie.
+- MELTDOWN pęka na pół (`BREAK`, `halves`), VAPORIZED (nowy, 5. papirus: wiązka + inne działo w ten sam moduł w 0,6 s) wyparowuje do bieli i zostaje obłok, CLIPPED WINGS spada (`wings`, `HIT`, `GROUND`) i zostaje wrak, HINDENBURG od REAKTORA moduł po module (`Finish.fireOrder`, `catches`), ASHES rozsypuje się w popiół. VAPORIZED i ASHES bez wybuchu (`Finish.goesUp`).
+- STAND DOWN gaśnie i siada na Księżycu (`standDown`, `LAND`), WHITE FLAG duża flaga z godłem w reflektorach, OPEN HAND salwa 13 rakiet, SANCTUARY złota kopuła.
+- Długości: `FINISH.LENGTH[klucz]`, po wybuchu `FINISH.AFTERS`. Czarna tarcza (`_drawEclipse`) usunięta — nie przywracać.
+- Na czas sceny panele, log i przycisk ewakuacji chowają się (`_room` w `_drawCombat`); kamera nie wychodzi poza namalowany brzeg.
+
+## 5-0a000000. update387 (26.12) — WINDA, BROŃ W DŁONI, KOT, CMENTARZ, MUZYKA TYTUŁU
 - Winda Aquarius/Pegasus: `PART_ART.cabin.aquarius.drop` 7 (krata platformy równo z podłogą modułów); pasażer cały czas na linii chodzenia (`passenger.y = _cabinY`), koniec skoku o 12 px przy zatrzymaniu.
 - Broń: `CrewArms.FIST` (pięść w każdej klatce ciosu), `AIM`, `SLUNG` (broń na plecach / przy pasie tym samym obrazkiem), `RIM` (cienka otoczka). Rękawica rysowana na uchwycie. W zwarciu broń palna na plecach, ręce wolne. `_aimDir`: z uniesioną bronią patrzy tam, gdzie strzelił.
 - Kot: `Animation.catFrames(mode, kolor, krok)`, `CAT_VISOR`, tryb `eat`; `CrewMember._catVisor` otwiera hełm na walkę i jedzenie, `_feastT` po złapaniu.

@@ -252,7 +252,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 const LOAD_ORDER = [
   'utils', 'palette', 'richtext', 'uikit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'drill', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
-  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'moon', 'moonview',
+  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
 ];
 

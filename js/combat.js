@@ -416,9 +416,11 @@ class Combat {
            asteroidy dalej działają"). Searching the wreckage is not a fight
            among the rocks; a rock already in the air still lands. */
         this.asteroids = null;
-        this._shipBoom(this.enemyShip, this.enemyShip.fatality ? 3.5 : 2.0);   // a FATALITY goes up bigger (update182)
-        Audio.sfx.explosion();
-        Camera.shake(16, 0.6);
+        /* …AND EACH IN ITS OWN WAY (update388): the halves of a MELTDOWN, the wreck on the plain — and no blast at
+           all for a hull that boiled away or fell to ash */
+        const _fs = this.enemyShip.fatality && typeof Finish !== 'undefined' ? Finish.scene() : null;
+        if (!(_fs && typeof FinishFX !== 'undefined' && FinishFX.blast(_fs))) this._shipBoom(this.enemyShip, this.enemyShip.fatality ? 3.5 : 2.0);   // a FATALITY goes up bigger (update182)
+        if (!_fs || Finish.goesUp()) { Audio.sfx.explosion(); Camera.shake(16, 0.6); }
       }
       if (!this.intrudersAboard()) {
         this._onVictory();

@@ -39822,7 +39822,7 @@ section('369. FINISH HER! — FATALITY and MERCY as records in the captain\'s bo
   /* ── 2. RECORDS ARE BOARD ITEMS: a papyrus on the evil side, a seal on the good ── */
   {
     const keys = Object.keys(Chips.RECORDS);
-    ok(keys.length === 8 && keys.filter(k => Chips.RECORDS[k].kind === 'fatality').length === 4, 'four papyri and four seals to start');
+    ok(keys.length === 9 && keys.filter(k => Chips.RECORDS[k].kind === 'fatality').length === 5, 'five papyri (VAPORIZED with update388) and four seals');
     ok(['meltdown', 'clipped_wings', 'hindenburg', 'ashes'].every(k => Chips.RECORDS[k]?.kind === 'fatality'), 'MELTDOWN, CLIPPED WINGS, HINDENBURG, ASHES are FATALITY');
     ok(['stand_down', 'white_flag', 'open_hand', 'sanctuary'].every(k => Chips.RECORDS[k]?.kind === 'mercy'), 'STAND DOWN, WHITE FLAG, OPEN HAND, SANCTUARY are MERCY');
     const pap = new CargoItem('record_meltdown'), seal = new CargoItem('record_open_hand');
@@ -39901,7 +39901,7 @@ section('369. FINISH HER! — FATALITY and MERCY as records in the captain\'s bo
     ok(out?.key === 'meltdown' && out.kind === 'fatality', 'two guns into the reactor within 2 s: MELTDOWN');
     ok(enemy.doomed && enemy.hull > 0 && !enemy.destroyed, 'update183: DOOMED first — the scene is played');
     ok(/they are finished/.test(CombatManager.fireRefusal(enemy.weapons[0] ?? { def: {} }) ?? ''), 'and our guns hold while it plays');
-    tick(FINISH.SCENE_FATAL + 0.1);
+    tick(FINISH.LENGTH.meltdown + 0.1);
     ok(enemy.hull === 0 && enemy.destroyed && enemy.fatality && !enemy.doomed, 'then their ship goes — the ordinary victory follows');
     ok(Commander.knowledge(cap) === k0, `update254: a FATALITY costs no knowledge (${k0} → ${Commander.knowledge(cap)})`);
     ok(cap.karma === karma0 - 2, `karma −2 (${karma0} → ${cap.karma})`);
@@ -40079,7 +40079,7 @@ section('369. FINISH HER! — FATALITY and MERCY as records in the captain\'s bo
     ok(Commander.knowledge(cap) === kM, `a seal costs no knowledge any more (update259: ${kM} → ${Commander.knowledge(cap)})`);
     quietly(() => T._updateCombat(0.5));
     ok(T.STATE === 'combat' && Finish.peekPending(), 'a beat first: the banner is seen before they strike');
-    for (let i = 0; i < Math.ceil(FINISH.SCENE_MERCY / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
+    for (let i = 0; i < Math.ceil(Math.max(...Object.values(FINISH.LENGTH)) / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
     ok(T.STATE === 'event' && /^QUARTER — OPEN HAND$/.test(T.event?.title ?? ''), `then their surrender, once its scene is played: ${T.event?.title}`);
     const res = T.event.choices[0].result;
     ok(res.scrap === 33 && res.acceptSurrender && !res.karma, 'the fight\'s CC, the surrender door — and no second karma (the seal paid it)');
@@ -40216,7 +40216,7 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
     const real = Math.random; Math.random = () => 0;
     try { quietly(() => CombatManager.update(0.05)); } finally { Math.random = real; }
     ok(!CombatManager.surrenderOffer, 'nor is a surrender offered over the scene');
-    tick(FINISH.SCENE_FATAL - 0.4);
+    tick(FINISH.LENGTH.meltdown - 0.4);
     ok(enemy.hull > 0 && enemy.doomed, 'still afloat while the scene plays');
     tick(0.6);
     ok(enemy.destroyed && enemy.hull === 0 && enemy.fatality && !Finish.busy(), 'then the hull goes, and the fight moves on');
@@ -40246,8 +40246,8 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
         booms = [];
         const s = fire(cap, enemy, key);
         const plan = Finish.sceneBursts(s);
-        ok(plan.length >= (key === 'ashes' ? 1 : 3) && plan.every(b => b.at < FINISH.SCENE_FATAL), `${key}: ${plan.length} bursts, all inside the scene`);
-        tick(FINISH.SCENE_FATAL - 0.05);
+        ok(plan.length >= (key === 'ashes' ? 1 : 3) && plan.every(b => b.at < FINISH.LENGTH[key]), `${key}: ${plan.length} bursts, all inside the scene`);
+        tick(FINISH.LENGTH[key] - 0.05);
         ok(booms.length === plan.length, `${key}: each burst goes off once (${booms.length}/${plan.length})`);
         const T2 = captureText(ctx, () => Finish.drawScene(ctx));
         ok(Array.isArray(T2), `${key}: the scene draws`);
@@ -40273,9 +40273,9 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
     fire(cap, enemy, 'clipped_wings');
     tick(0.5); const a1 = Finish.hullTransform(enemy);
     tick(1.5); const a2 = Finish.hullTransform(enemy);
-    ok(a1 && a2 && a2.angle > a1.angle && a2.dy > a1.dy && a2.angle <= 0.25, `she lists and sinks as the scene runs (${a1?.angle.toFixed(3)} → ${a2?.angle.toFixed(3)})`);
+    ok(a1 && a2 && a2.angle !== a1.angle && a2.dy > a1.dy && Math.abs(a2.angle) <= 0.25, `she lists and sinks as the scene runs (${a1?.angle.toFixed(3)} → ${a2?.angle.toFixed(3)})`);
     ok(Finish.hullTransform(player) === null, 'our own hull never');
-    tick(FINISH.SCENE_FATAL);
+    tick(FINISH.LENGTH.clipped_wings);
     ok(Finish.hullTransform(enemy) === null, 'and nothing once she is gone');
     ok(/Finish\.hullTransform\(_enemyShip\)/.test(src('js/game.js')) && /Finish\.drawScene\(ctx\)/.test(src('js/game.js')), 'the fight draws the scene over their hull');
   }
@@ -40289,7 +40289,7 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
       const s = fire(cap, enemy, key);
       ok(s?.kind === 'mercy' && Finish.peekPending()?.key === key, `${key}: a MERCY scene`);
       ok(Finish.sceneBursts(s).length === 0, `${key}: nothing blows up`);
-      tick(1);
+      tick(3.5);
       const t = captureText(ctx, () => Finish.drawScene(ctx)).map(d => d.t);
       ok(!word || t.includes(word), `${key}: ${word ?? 'the flag and its own light'}`);
       Finish.pending(); Finish.clearBanner();
@@ -40306,7 +40306,7 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
     CombatManager.scrapReward = 20;
     toFinish(enemy);
     fire(cap, enemy, 'open_hand');
-    quietly(() => T._updateCombat(FINISH.SCENE_MERCY - 0.5));
+    quietly(() => T._updateCombat(FINISH.LENGTH.open_hand - 0.5));
     ok(T.STATE === 'combat', 'the scene first');
     quietly(() => { T._updateCombat(0.3); T._updateCombat(0.3); });
     ok(T.STATE === 'event' && /^QUARTER/.test(T.event?.title ?? ''), 'then their surrender');
@@ -40328,7 +40328,7 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
     T.STATE = 'combat';
     player.freeCells = () => 0;
     toFinish(enemy); fire(cap, enemy, 'open_hand');
-    for (let i = 0; i < Math.ceil(FINISH.SCENE_MERCY / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
+    for (let i = 0; i < Math.ceil(Math.max(...Object.values(FINISH.LENGTH)) / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
     ok(!T.event?.choices[0].result.mercyPrisoners && /no free cell/.test(T.event?.text ?? ''), 'no free cell: the rest are let go, and the window says why');
     T.event = null; T.STATE = 'combat'; Finish.clearBanner();
 
@@ -40339,7 +40339,7 @@ section('370. FINISH HER!, the scenes: a FATALITY is played before the hull goes
     const boss = { id: 'ecap', name: 'Kaa', level: 4, bounty: 0 };
     Commander.setEnemy(boss);
     toFinish(e2); fire(cap2, e2, 'open_hand');
-    for (let i = 0; i < Math.ceil(FINISH.SCENE_MERCY / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
+    for (let i = 0; i < Math.ceil(Math.max(...Object.values(FINISH.LENGTH)) / 0.5) + 2 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.5));
     quietly(() => T._resolveEvent(0));
     if (T.event?.pickOne) quietly(() => T._resolveEvent(0));         // update242: one reward picked; the prisoners go with any
     ok(p2.prisoners[0]?.name === 'Kaa', `their commander goes in first (${p2.prisoners.map(p => p.name).join(', ')})`);
@@ -40370,10 +40370,10 @@ section('371. Where records come from: wrecks and wreckage (rarely), the boss (a
     const cap = capOf();
     const g = Chips.board(cap);
     const all = Object.keys(Chips.RECORDS);
-    all.slice(0, 7).forEach((k, i) => { const it = new CargoItem(Chips.recordItemKey(k)); g.items.push(it); it.x = i % 5; it.y = Math.floor(i / 5); });
+    all.slice(0, 8).forEach((k, i) => { const it = new CargoItem(Chips.recordItemKey(k)); g.items.push(it); it.x = i % 5; it.y = Math.floor(i / 5); });
     Chips.commit(cap, g);
-    ok(Chips.recordsOwned(cap).length === 7, 'what he carries is read off his board');
-    ok([...Array(20)].every(() => Chips.rollRecord(Chips.recordsOwned(cap)) === Chips.recordItemKey(all[7])), 'a new record is one he does not carry, while one is left');
+    ok(Chips.recordsOwned(cap).length === 8, 'what he carries is read off his board');
+    ok([...Array(20)].every(() => Chips.rollRecord(Chips.recordsOwned(cap)) === Chips.recordItemKey(all[8])), 'a new record is one he does not carry, while one is left');
     ok(all.map(Chips.recordItemKey).includes(Chips.rollRecord(all)), 'and any of them once he carries all');
   }
 
@@ -41405,7 +41405,7 @@ section('379. ECLIPSE and QUARTER are a film now: slower time, the camera in, bl
     enemy.hull = 0;
     quietly(() => CombatManager.update(0.05));
     ok(enemy.hull === 1 && !enemy.destroyed, 'a doomed hull keeps its last point until the film ends');
-    tick(FINISH.SCENE_FATAL - 1.3);
+    tick(FINISH.LENGTH.meltdown - 1.3);
     ok(Finish.timeScale() > 0.9 && !enemy.destroyed, `the clock is back to speed before she goes (${Finish.timeScale().toFixed(2)})`);
     tick(0.3);
     ok(enemy.destroyed && enemy.fatality && Finish.holdVictory(), 'then her hull goes — and the victory still waits');
@@ -41422,12 +41422,12 @@ section('379. ECLIPSE and QUARTER are a film now: slower time, the camera in, bl
     const said = [];
     let t = 0;
     const step = (d) => { said.push(...quietly(() => T._updateCombat(d))); t += d; };
-    while (t < FINISH.SCENE_FATAL + 0.2) step(0.1);
+    while (t < FINISH.LENGTH.meltdown + 0.2) step(0.1);
     ok(enemy.destroyed, 'the hull went at the end of the scene');
     ok(!said.some(m => /Enemy destroyed/.test(m)) && !CombatManager._salvageRolled, 'no victory notice, no crates yet');
     const txt = captureText(ctx, () => quietly(() => T._drawCombat(ctx))).map(d => d.t);
     ok(!txt.includes('JUMP [ENTER]'), 'and no JUMP button while the shockwave plays');
-    while (t < FINISH.SCENE_FATAL + FINISH.AFTER + 0.5) step(0.1);
+    while (t < FINISH.LENGTH.meltdown + FINISH.AFTER + 0.5) step(0.1);
     ok(said.some(m => /Enemy destroyed/.test(m)), 'the victory comes up after it');
     const txt2 = captureText(ctx, () => quietly(() => T._drawCombat(ctx))).map(d => d.t);
     ok(txt2.includes('JUMP [ENTER]'), 'and only then the JUMP button');
@@ -41441,13 +41441,13 @@ section('379. ECLIPSE and QUARTER are a film now: slower time, the camera in, bl
     meltdown(enemy);
     const s = Finish.scene();
     const plan = Finish.sceneBursts(s);
-    ok(plan.length >= 3 && plan.every(b => b.at <= FINISH.SCENE_FATAL - 1.3) && plan[plan.length - 1].at > 2.4, `the recipe's bursts spread over the film, done before the eclipse (last at ${plan[plan.length - 1].at.toFixed(2)} s)`);
+    ok(plan.length >= 3 && plan.every(b => b.at <= sb.FinishFX.BREAK) && plan[plan.length - 1].at > 2.4, `the recipe's bursts spread over the film, up to the moment she breaks (last at ${plan[plan.length - 1].at.toFixed(2)} s)`);
     const arcs = (fn) => { const out = []; const k = ctx.arc; ctx.arc = function (x, y, r) { out.push({ r, f: ctx.fillStyle }); return k.apply(this, arguments); }; try { fn(); } finally { ctx.arc = k; } return out; };
     tick(1.0);
     const early = arcs(() => Finish.drawScene(ctx)).filter(a => /^rgba\(4,5,10/.test(String(a.f)));
-    tick(FINISH.SCENE_FATAL - 1.4);
+    tick(FINISH.LENGTH.meltdown - 1.4);
     const late = arcs(() => Finish.drawScene(ctx)).filter(a => /^rgba\(4,5,10/.test(String(a.f)));
-    ok(!early.length && late.length >= 1, 'the dark disc of the eclipse comes over her in the last moments');
+    ok(!early.length && !late.length, 'update388: no dark disc over her at the end');
     tick(0.6);
     ok(enemy.destroyed, 'test setup: she is gone');
     const rings = [];
@@ -41483,7 +41483,7 @@ section('379. ECLIPSE and QUARTER are a film now: slower time, the camera in, bl
     ok(Math.abs(Finish.timeScale() - FINISH.SLOW_MERCY) < 0.02 && Finish.cinema()?.bars > 40, 'a QUARTER runs slow too, between the bars');
     ok(!Finish.holdVictory(), 'it holds no victory — there is none: they strike');
     let t = 1.2;
-    while (t < FINISH.SCENE_MERCY - 0.3) { quietly(() => T._updateCombat(0.1)); t += 0.1; }
+    while (t < FINISH.LENGTH.open_hand - 0.3) { quietly(() => T._updateCombat(0.1)); t += 0.1; }
     ok(T.STATE === 'combat', `the surrender waits for the flag (${t.toFixed(1)} s in)`);
     for (let i = 0; i < 12 && T.STATE === 'combat'; i++) quietly(() => T._updateCombat(0.1));
     ok(T.STATE === 'event' && /^QUARTER/.test(T.event?.title ?? ''), 'then it is put to us');
@@ -44036,7 +44036,7 @@ section('409. jj 10.11 (223): OPEN HAND — fireworks and a salute, no white fla
     ok(Finish.FIREWORKS.length >= 5 && new Set(Finish.FIREWORKS.map(f => f.col.join())).size >= 5, 'in five colours or more');
     const fs = require('fs'), path = require('path');
     const src = fs.readFileSync(path.join(__dirname, '..', 'js/finish.js'), 'utf8');
-    const oh = src.slice(src.indexOf("} else if (s.key === 'open_hand') {"), src.indexOf("} else if (s.key === 'open_hand') {") + 600);
+    const oh = src.slice(src.indexOf("    if (s.key === 'open_hand') {\n      /* ──"), src.indexOf("    if (s.key === 'open_hand') {\n      /* ──") + 700);
     ok(/_drawFireworks/.test(oh) && !/#f4f6fa/.test(oh.split('} else {')[0]), 'OPEN HAND draws fireworks, no white flag (its cloth)');
   }
   /* ── 2. THE CONSOLE ── */
@@ -46182,7 +46182,7 @@ section('435. jj 21.11 08:56 (250): the chase glides and a full burn gathers spe
     ok(Chase.drawOffset({ on: true, carry: 0.4 }) === 0.4 && Chase.drawOffset({ on: false, carry: 0.4 }) === 0 && Chase.drawOffset(null) === 0,
        'the fraction of a pixel she has not been moved by is the draw offset — none without a chase');
     const g = src('js/game.js');
-    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /ctx\.save\(\); ctx\.translate\(_cdx, 0\);\s*\n\s*if \(_jo != null\) \{[\s\S]{0,900}?\n\s*_drawHull\(_enemyShip\);/.test(g),
+    ok(/const _cdx = .*Chase\.drawOffset\(CombatManager\.chase\)/.test(g) && /ctx\.save\(\); ctx\.translate\(_cdx, 0\);\s*\n\s*if \(_jo != null\) \{[\s\S]{0,900}?\n\s*_drawHull\(_enemyShip, _ownGround\);/.test(g),
        'her whole picture is drawn shifted by it, so she glides');
   }
 
@@ -57889,6 +57889,89 @@ section('558p. update387 (jj 26.12 01:30): the lift level with the decks, the ca
   ok(/function _updateMenu\(dt = 0\) \{\n    Audio\.playTitle\?\.\(\);/.test(rd('game.js')) && Audio.playTitle() === false, 'the title asks for it; with no file loaded, silence as before');
 })();
 
+section('558q. update388 (jj 26.12 02:48): every ending painted its own way — in half, boiled away, down to the Moon, deck by deck, to ash; the good ones as big; no black disc');
+// ============================================================
+(function testUpdate388() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const sb = loadEngine();
+  const { Commander, Chips, CargoItem, Finish, FINISH, FinishFX, CombatManager, Audio, PixFX, Game } = sb;
+  const T = Game.__test, ctx = initRenderer(sb);
+  const rd = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  const quietly = (fn) => { const n = sb.UI.notify; sb.UI.notify = () => {}; try { return fn(); } finally { sb.UI.notify = n; } };
+  const setup = (key) => {
+    const cap = Commander.fromCrew({ id: 'u388' + key, name: 'Imhotep', race: 'terra', skills: {} });
+    cap.level = 24; cap.karma = 50; cap.knowledge = 10;
+    const g = Chips.board(cap); g.place(new CargoItem(Chips.recordItemKey(key)), Chips.RECORDS[key].kind === 'fatality' ? 4 : 0, 0); Chips.commit(cap, g);
+    const q = makeCombat(sb); Commander.setActive(cap); T.commander = cap;
+    T.playerShip = q.player; T.enemyShip = q.enemy; T.STATE = 'combat'; q.enemy.hull = 5; quietly(() => Finish.update(0.01));
+    return q;
+  };
+  const R = (e, t) => e.rooms.find(x => x.type === t) ?? { type: t, id: 'x_' + t };
+  const hit = (e, t, type = 'laser', id = 1) => quietly(() => Finish.noteHit({ fromPlayer: true, type, gun: { id } }, R(e, t)));
+  const go = (key) => {
+    const q = setup(key), k = Finish.RECIPES[key];
+    Finish.RECIPES[key] = () => true;
+    try { hit(q.enemy, 'reactor'); } finally { Finish.RECIPES[key] = k; }
+    ok(Finish.scene()?.key === key, `test setup: ${key} plays`);
+    return q;
+  };
+  const tick = (s, d = 0.05) => { for (let t = 0; t < s - 1e-9; t += d) quietly(() => Finish.update(d)); };
+  const F = Object.keys(Chips.RECORDS);
+
+  /* VAPORIZED's recipe */
+  { const { enemy } = setup('vaporized');
+    hit(enemy, 'shields', 'laser', 1); hit(enemy, 'shields', 'laser', 2);
+    ok(!Finish.scene(), 'VAPORIZED: two guns, no beam — nothing');
+    tick(1); hit(enemy, 'shields', 'beam', 3);
+    ok(!Finish.scene(), 'a beam alone, a second late — nothing');
+    hit(enemy, 'shields', 'laser', 1);
+    ok(Finish.scene()?.key === 'vaporized', 'a beam and another gun into one module in one salvo: VAPORIZED'); }
+
+  /* each has its own length, its own picture, and its own sounds that exist */
+  F.forEach(k => {
+    ok(FINISH.LENGTH[k] >= 5 && (k === 'open_hand' || FinishFX.HULL[k] || FinishFX.OVER[k]), `${k}: ${FINISH.LENGTH[k]} s, painted its own way`);
+    ok(FinishFX.CUES[k]?.length > 0 && FinishFX.CUES[k].every(c => typeof Audio.sfx[c.sfx] === 'function' && c.at < FINISH.LENGTH[k]), `${k}: heard as well`);
+  });
+  ok(!/_drawEclipse|ECLIPSE_T/.test(rd('finish.js')), 'no black disc anywhere');
+
+  /* who goes up, and who does not */
+  const booms = [], sp = PixFX.spawn, rdy = PixFX.ready, ex = Audio.sfx.explosion; let bangs = 0;
+  PixFX.spawn = (n, x, y, o) => { booms.push({ n, x, y }); return {}; }; PixFX.ready = () => true; Audio.sfx.explosion = () => { bangs++; };
+  try {
+    const end = (key) => { const q = go(key); booms.length = 0; bangs = 0; tick(FINISH.LENGTH[key] + 0.1); quietly(() => CombatManager.update(0.02)); return { e: q.enemy, b: booms.filter(x => x.n === 'ship_boom'), bangs, box: q.enemy.roomBounds() }; };
+    ['vaporized', 'ashes'].forEach(k => { const x = end(k); ok(x.e.destroyed && !x.b.length && x.bangs === 0, `${k}: she is gone with no blast`); });
+    const m = end('meltdown'); const mid = m.box.x + m.box.w / 2;
+    ok(m.b.some(b => b.x < mid - 40) && m.b.some(b => b.x > mid + 40) && m.bangs > 0, 'MELTDOWN: both halves blow up, each where it drifted');
+    const w = end('clipped_wings');
+    ok(w.b.length >= 3 && w.b.every(b => b.y > w.box.y + w.box.h / 2 + 30), 'CLIPPED WINGS: she goes up down on the plain');
+    ok(end('hindenburg').b.length >= 5, 'HINDENBURG: along the whole hull');
+  } finally { PixFX.spawn = sp; PixFX.ready = rdy; Audio.sfx.explosion = ex; }
+
+  /* in half */
+  { const L = FINISH.LENGTH.meltdown, a = FinishFX.halves(FinishFX.BREAK + 0.2, L), b = FinishFX.halves(L, L);
+    ok(FinishFX.BREAK < L - 1.5 && b[1].dx - b[0].dx > a[1].dx - a[0].dx && b[1].dx - b[0].dx > 120, `the halves part (${Math.round(b[1].dx - b[0].dx)} px) well before they go`); }
+  /* down */
+  { const b = { x: 800, y: 180, w: 380, h: 160 }, at = (t) => FinishFX.wings(t, b);
+    ok(at(1).dy < at(3).dy && at(3).dy < at(FinishFX.HIT).dy && Math.abs(at(FinishFX.HIT - 0.01).dy - at(FinishFX.HIT).dy) < 3 && Math.abs(b.y + b.h + at(FinishFX.HIT).dy + 34 - FinishFX.GROUND) < 2, 'she sinks until her keel is on the plain');
+    ok([1, 1.5, 2, 2.5, 3, 3.5].some((t, i, l) => i && Math.sign(at(t).angle - at(l[i - 1]).angle) !== Math.sign(at(l[1]).angle - at(l[0]).angle)), 'and sways on the way');
+    ok(FinishFX.HIT < FINISH.LENGTH.clipped_wings - 1, 'the crash is seen before the end'); }
+  /* the fire's road */
+  { const { enemy } = go('hindenburg'), o = Finish.fireOrder(enemy), n = o.length, re = R(enemy, 'reactor');
+    ok(o[0] === re, 'HINDENBURG starts in the reactor');
+    ok(o.every((r2, i) => !i || FinishFX.catches(i, n) > FinishFX.catches(i - 1, n)) && FinishFX.catches(n - 1, n) < FINISH.LENGTH.hindenburg - 1, 'then module after module; all of them burn before she blows'); }
+  /* the panels make room */
+  { go('sanctuary'); let huds = 0; const h = sb.Renderer.drawHUD; sb.Renderer.drawHUD = () => { huds++; };
+    try { tick(1.5); quietly(() => T._drawCombat(ctx)); ok(huds === 0, 'in the heart of the film no panels over it'); tick(FINISH.LENGTH.sanctuary); quietly(() => T._drawCombat(ctx)); ok(huds === 1, 'and back after it'); } finally { sb.Renderer.drawHUD = h; } }
+  /* nothing of it throws, at any moment */
+  F.forEach(k => { const { enemy } = go(k); let bad = null, painted = 0;
+    const f = FinishFX.HULL[k]; if (f) FinishFX.HULL[k] = function () { try { const o = f.apply(this, arguments); painted++; return o; } catch (e) { bad = e; throw e; } };
+    try { for (let t = 0; t < FINISH.LENGTH[k] + 3; t += 0.3) { Finish.drawHull(ctx, enemy); Finish.drawUnder(ctx, enemy); Finish.drawScene(ctx); Finish.draw(ctx); quietly(() => Finish.update(0.3)); } } catch (e) { bad = e; }
+    if (f) FinishFX.HULL[k] = f;
+    ok(!bad && (!f || painted > 10), `${k}: painted from its first moment to its last${bad ? ' — ' + bad.message : ''}`); });
+  quietly(() => CombatManager.end()); Commander.setActive(null);
+})();
+
+// ============================================================
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

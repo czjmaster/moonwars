@@ -2241,6 +2241,7 @@ step('update183 — every record\'s scene, every moment of it, the hull listing 
     const R = (t) => e.rooms.find(r => r.type === t) ?? e.rooms[0];
     const hit = (t, type = 'laser', id = 1) => Finish.noteHit({ fromPlayer: true, type, gun: { id } }, R(t));
     if (key === 'meltdown') { hit('reactor', 'laser', 1); hit('reactor', 'laser', 2); }
+    if (key === 'vaporized') { hit('shields', 'beam', 1); hit('shields', 'laser', 2); }
     if (key === 'clipped_wings' || key === 'white_flag') { hit('engines'); hit('piloting'); }
     if (key === 'hindenburg') { e.rooms.slice(0, 2).forEach(r => e.fires.start(r.id, r.cx, r.cy)); hit('engines', 'missile'); }
     if (key === 'ashes') { hit('weapons', 'laser', 1); hit('weapons', 'laser', 2); hit('weapons', 'laser', 3); }
@@ -2249,7 +2250,7 @@ step('update183 — every record\'s scene, every moment of it, the hull listing 
     if (key === 'sanctuary') { hit('weapons'); hit('weapons'); hit('weapons'); }
     if (key === 'white_flag') for (let i = 0; i < 33; i++) Finish.update(0.1);
     assert(Finish.scene()?.key === key, `${key}: its scene runs (${Finish.scene()?.key})`);
-    for (let t = 0; t < FINISH.SCENE_FATAL + 0.4; t += 0.35) { Finish.drawScene(ctx); T._drawCombat(ctx); Finish.update(0.35); }
+    for (let t = 0; t < FINISH.LENGTH[key] + 0.4; t += 0.35) { Finish.drawScene(ctx); T._drawCombat(ctx); Finish.update(0.35); }
     Finish.pending(); Finish.clearBanner(); CombatManager.end();
   });
   Commander.setActive(null); T.commander = null; T.enemyShip = null; T.STATE = 'map';

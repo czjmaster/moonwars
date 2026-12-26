@@ -312,6 +312,27 @@ const Audio = (() => {
       _tone({ freq: 60, freqEnd: 20, type: 'sawtooth', duration: 0.4, gain: 0.4, attack: 0.002, release: 0.35 });
     },
 
+    /* THE FINISHING SCENES (update388, js/finishfx.js): low, long and under the picture; one real blast at most. */
+    finPop(k = 0.4) { _thud(0, 0.05 + 0.08 * k); _voice({ src: 'noise', filter: { type: 'lowpass', freq: [[0, 900], [0.25, 160]] }, dur: 0.3, gain: [[0, 0.10 + 0.12 * k], [0.3, 0]] }); },
+    finHeat() { _voice({ src: 'osc', type: 'sine', freq: [[0, 48], [3.2, 118]], dur: 3.3, gain: [[0, 0], [2.6, 0.16], [3.3, 0]], lfo: { rate: 7, depth: 0.25 } });
+      _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 300], [3.2, 2600]], Q: 1.4 }, dur: 3.3, gain: [[0, 0], [2.9, 0.07], [3.3, 0]] }); },
+    finBreak() { _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 700], [1.4, 90]] }, dur: 1.6, gain: [[0, 0.4], [0.3, 0.22], [1.6, 0]] });
+      [0, 0.12, 0.31, 0.62].forEach((d, i) => _voice({ src: 'osc', type: 'sawtooth', freq: [[d, 190 - i * 26], [d + 0.5, 62]], filter: { type: 'bandpass', freq: [[0, 520]], Q: 5 }, dur: d + 0.55, gain: [[0, 0], [d, 0], [d + 0.03, 0.12], [d + 0.5, 0]] })); },
+    finVapor() { _voice({ src: 'noise', filter: { type: 'lowpass', freq: [[0, 7000], [3.6, 260]] }, dur: 3.8, gain: [[0, 0], [0.5, 0.15], [1.2, 0.1], [3.8, 0]] });
+      [523, 784, 1047].forEach((f, i) => _voice({ src: 'osc', type: 'sine', freq: [[0, f]], dur: 3.4, gain: [[0, 0], [0.6, 0.022 / (1 + i * 0.5)], [3.4, 0]] })); },
+    finPowerDown() { _voice({ src: 'osc', type: 'triangle', freq: [[0, 210], [2.2, 28]], dur: 2.3, gain: [[0, 0.10], [1.6, 0.07], [2.3, 0]] });
+      _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 500], [2, 60]] }, dur: 2.2, gain: [[0, 0.10], [2.2, 0]] }); },
+    finFall() { _voice({ src: 'noise', filter: { type: 'bandpass', freq: [[0, 240], [3.4, 820]], Q: 1.1 }, dur: 3.6, gain: [[0, 0], [3.2, 0.13], [3.6, 0]] });
+      _voice({ src: 'osc', type: 'sine', freq: [[0, 150], [3.5, 62]], dur: 3.6, gain: [[0, 0], [1.2, 0.05], [3.4, 0.08], [3.6, 0]], lfo: { rate: 1.7, depth: 0.4 } }); },
+    finCrash() { _voice({ src: 'osc', type: 'sine', freq: [[0, 82], [0.6, 26]], dur: 0.8, gain: [[0, 0.4], [0.8, 0]] });
+      _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 900], [2.2, 110]] }, dur: 2.4, gain: [[0, 0.36], [0.4, 0.2], [2.4, 0]] });
+      _voice({ src: 'osc', type: 'sawtooth', freq: [[0, 140], [1.3, 48]], filter: { type: 'bandpass', freq: [[0, 420]], Q: 4 }, dur: 1.5, gain: [[0, 0.09], [1.5, 0]] }); },
+    finFire() { _voice({ src: 'brown', filter: { type: 'lowpass', freq: [[0, 300], [1.6, 900], [3.4, 500]] }, dur: 3.6, gain: [[0, 0], [1.2, 0.2], [2.8, 0.18], [3.6, 0]], lfo: { rate: 9, depth: 0.25 } }); },
+    finAsh() { _voice({ src: 'noise', filter: { type: 'highpass', freq: [[0, 2600], [4, 1500]] }, dur: 4.4, gain: [[0, 0], [1.5, 0.045], [4.4, 0]] }); },
+    finSettle() { _thud(0, 0.14); _voice({ src: 'noise', filter: { type: 'lowpass', freq: [[0, 1400], [1.4, 300]] }, dur: 1.6, gain: [[0, 0], [0.1, 0.08], [1.6, 0]] }); },
+    finFlag() { [262, 330, 392, 523].forEach((f, i) => _voice({ src: 'osc', type: 'triangle', freq: [[0, f]], dur: 3.2, gain: [[0, 0], [i * 0.35 + 0.01, 0], [i * 0.35 + 0.4, 0.05], [3.2, 0]] })); },
+    finGrace() { [196, 294, 392, 494, 587].forEach((f, i) => _voice({ src: 'osc', type: 'sine', freq: [[0, f]], dur: 5.4, gain: [[0, 0], [i * 0.4 + 0.01, 0], [i * 0.4 + 1.1, 0.045], [4, 0.04], [5.4, 0]], lfo: { rate: 4.5 + i * 0.3, depth: 0.15 } })); },
+
     /** A shot landing on a hull (update172) — see IMPACT_VOICES. */
     hullImpact(kind = 'laser', dmg = 1) {
       const v = impactVoice(kind);

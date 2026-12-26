@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.387';
+const GAME_VERSION = '0.388';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -489,7 +489,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                      // …and of theirs (update242, jj: „jak najedziesz na ikonkę modułu na statku wroga, też info")
                      enemyShip: STATE === 'combat' && _enemyShip && !_enemyShip.destroyed ? _enemyShip : null,
                      // the log window, in a fight and on the map (update90a)
-                     logPanel: STATE === 'combat' || STATE === 'map',
+                     logPanel: (STATE === 'combat' && !(typeof Finish !== 'undefined' && Finish.filmK?.() > 0.5)) || STATE === 'map',      // not over the finishing film (update388)
                      logCompact: STATE === 'map' && _mapView !== 'ship',
                      // hover a module of ours for what it does (update88)
                      moduleTips: STATE === 'combat' || (STATE === 'map' && _mapView === 'ship'),
@@ -6487,7 +6487,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const CW = Renderer.getWidth(), CH = Renderer.getHeight();
       const fx = _cine.x, fy = _cine.y, drift = 0.25 * _cine.k;
       ctx.save();
-      ctx.translate(fx + (CW / 2 - fx) * drift + _cine.sx, fy + (CH / 2 - fy) * drift + _cine.sy);
+      /* never past the painted edge (update388: a dark strip showed on the right) */
+      const tx = Utils.clamp(fx + (CW / 2 - fx) * drift, CW - (CW - fx) * _cine.zoom, fx * _cine.zoom);
+      ctx.translate(tx + _cine.sx, fy + (CH / 2 - fy) * drift + (_cine.down ?? 0) + _cine.sy);
       ctx.scale(_cine.zoom, _cine.zoom);
       ctx.translate(-fx, -fy);
     }
@@ -6517,12 +6519,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     /* Both hulls go through the film (update118): while a fight opens,
        you slide in from the jump and he drops out of his. */
-    const _drawHull = sh => {
+    const _drawHull = (sh, own = false) => {
       /* Her shadow and her ground only once she is where she stays — not
          while the film still hides her or slides her in (update170). */
       const p = (typeof JumpScene !== 'undefined' && JumpScene.placement) ? JumpScene.placement(sh) : null;
       const settled = _ground && (!p || (p.visible && p.dx === 0 && p.sx === 1));
-      if (settled) CombatGround.under(ctx, sh, _prevTime ?? 0);
+      if (settled && !own) CombatGround.under(ctx, sh, _prevTime ?? 0);
+      /* a hull that breaks, boils away or turns to ash is painted by the scene (update388, js/finishfx.js) */
+      if (typeof Finish !== 'undefined' && Finish.drawHull?.(ctx, sh)) return;
       (typeof JumpScene !== 'undefined') ? JumpScene.drawShip(ctx, sh) : sh.draw(ctx);
       if (settled) CombatGround.over(ctx, sh);
     };
@@ -6535,7 +6539,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_enemyShip && !_enemyShip.destroyed) {
       /* CLIPPED WINGS lists the hull (update183) — the eye only. */
       const tf = (typeof Finish !== 'undefined') ? Finish.hullTransform(_enemyShip) : null;
-      if (tf) { ctx.save(); ctx.translate(tf.cx, tf.cy + tf.dy); ctx.rotate(tf.angle); ctx.translate(-tf.cx, -tf.cy); }
+      const _ownGround = typeof Finish !== 'undefined' && !!Finish.drawUnder?.(ctx, _enemyShip);      // update388
+      if (tf) { ctx.save(); ctx.translate(tf.cx + (tf.dx ?? 0), tf.cy + tf.dy); ctx.rotate(tf.angle); ctx.translate(-tf.cx, -tf.cy); }
       /* THE FRACTION OF HER SLIDE (update250): drawn, so she glides instead of stepping a pixel at a time */
       /* …and her ESCAPE (update278): a lit burn pulls her ahead, the jump-out flings her off, stretched and fading */
       const _cdx = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(CombatManager.chase) : 0)
@@ -6555,7 +6560,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
             ctx.globalAlpha = Math.max(0, 1 - Math.max(0, _jo - 0.45) / 0.55);
           }
         }
-        _drawHull(_enemyShip);
+        _drawHull(_enemyShip, _ownGround);
         if (_cdx || _jo != null) ctx.restore();
         /* the pixel warp plays it when its sheet is there (update286, CombatManager._startJumpOut) */
         if (_jo != null && !(typeof PixFX !== 'undefined' && PixFX.ready('warp_out'))) _drawJumpFlash(ctx, _enemyShip, _jo, _cdx);
@@ -6618,7 +6623,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Particles.draw(ctx, 1);
     if (_jolt) ctx.restore();
     if (_cine) ctx.restore();                      // the film's camera ends with the world (update193)
-    Renderer.drawHUD({ playerShip: _playerShip, enemyShip: _enemyShip , nebula: _nebulaCombat });
+    /* THE PANELS MAKE ROOM FOR THE FILM (update388): they draw back to the top and the bottom edge as the black bars
+       come in, and come back with the end of it — half of every scene used to play behind them. */
+    const _room = _cine ? _cine.k : 0;
+    if (_room < 0.98) {
+      if (_room > 0) { const CW = Renderer.getWidth(), CH = Renderer.getHeight(), h = CH / 2 * (1 - _room); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, CW, h); ctx.rect(0, CH - h, CW, h); ctx.clip(); }
+      Renderer.drawHUD({ playerShip: _playerShip, enemyShip: _enemyShip , nebula: _nebulaCombat });
+      if (_room > 0) ctx.restore();
+    }
     if (typeof CrewTalk !== 'undefined') CrewTalk.draw(ctx, [_playerShip, _enemyShip]);   // bubbles and the streak (update173)
     if (typeof Finish !== 'undefined') Finish.draw(ctx);    // FINISH HER! / FATALITY / MERCY (update182)
 
@@ -6630,7 +6642,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      * fight, not buttons, and they belong over the ships where the
      * player is already looking.
      */
-    _drawEvac(ctx);
+    if (_room < 0.5) _drawEvac(ctx);
     {
       const W = Renderer.getWidth();
       const prog = CombatManager.retreatProgress;
