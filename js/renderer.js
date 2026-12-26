@@ -456,7 +456,11 @@ const Renderer = (() => {
     const W = _W, H = _H;
     /* 600 across since update98 (was 520): the attribute lines say what
        each point buys, and they must clear the CPU board on the right. */
-    const PW = 600, PH = 400;
+    const dkit = typeof UIKit !== 'undefined' && !!UIKit.V57?.dossier;                      // update375: his file in the kit
+    const tidy = dkit && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy;                              // update392
+    /* 428 high (update392): room for the fullest file there is — four lines of karma, eight trades, four specialties, what
+       his road gives the ship — over one row of keys. Before, two trades and a specialty put one key on the other. */
+    const PW = 600, PH = tidy ? 428 : 400;
     const px = Math.round(W / 2 - PW / 2), py = Math.round(H / 2 - PH / 2);
     /* RENAME sits beside CLOSE (update54) — the file is where the
        player looks at a commander, so it is where he expects to be able
@@ -471,7 +475,6 @@ const Renderer = (() => {
     ctx.fillStyle = 'rgba(4,7,14,0.78)';
     ctx.fillRect(0, 0, W, H);
 
-    const dkit = typeof UIKit !== 'undefined' && !!UIKit.V57?.dossier;                      // update375: his file in the kit
     if (dkit) UIKit.panel(ctx, px - 8, py - 8, PW + 16, PH + 16, { accent: '#ffd700', glass: 0.96 });
     else {
     ctx.fillStyle = 'rgba(13,17,32,0.98)';
@@ -601,25 +604,41 @@ const Renderer = (() => {
        panel has to say so in words rather than by showing a blank. */
     head('SPECIALISATIONS');
     const spec = Array.isArray(cap.specialties) ? cap.specialties : [];
+    /* side by side, as many as go beside his board, then the next row (update392) */
+    const flow = (list) => {
+      const right = px + PW - 204; let sx = LX;
+      list.forEach(q => {
+        ctx.font = '10px Share Tech Mono, monospace';
+        const tw = ctx.measureText?.(q.t)?.width ?? 50, w = 14 + tw + (q.star ? 16 : 0);
+        if (sx > LX && sx + w > right) { sx = LX; ly += 15; }
+        q.icon(sx, ly - 9);
+        ctx.fillStyle = q.col; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left'; ctx.fillText(q.t, sx + 14, ly);
+        if (q.star) drawSpecStar(ctx, sx + 18 + tw, ly - 9, 11);
+        sx += w + 14;
+      });
+      ly += 15;
+    };
+    const skillName = (k) => (typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[k]?.label) || k;
     if (!spec.length) {
       line('none', '#ff7c20');
       line('a skill counts only at 3/3', '#5f7893');
-    } else {
+    } else if (tidy) flow(spec.map(k => ({ t: skillName(k), col: '#4dd8c0', star: SPEC.on, icon: (x, y) => drawSpecialties(ctx, [k], x, y, 10) })));
+    else {
       /* Each with its icon (update96) — the same one the roster, the
          barracks and the mess card draw. */
       spec.forEach(k => {
         drawSpecialties(ctx, [k], LX, ly - 9, 10);
         ctx.fillStyle = '#4dd8c0'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText((typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[k]?.label) || k, LX + 14, ly);
+        if (SPEC.on) drawSpecStar(ctx, LX + 18 + (ctx.measureText?.((typeof SKILL_DEFS !== 'undefined' && SKILL_DEFS[k]?.label) || k)?.width ?? 40), ly - 9, 11);
         ly += 14;
       });
     }
     /* THE CAPTAIN'S PATH (update306): what he took on the tree, in its path's colour, and the key to it */
     if (typeof Commander !== 'undefined' && Commander.TREE_PATHS) {
-      (cap.tree ?? []).forEach(k => {
-        const p = Commander.pathOf(k), o = Commander.ORDERS[k];
-        if (p && o) line(`${o.label} · ${p.label}`, p.col);
-      });
+      const road = (cap.tree ?? []).map(k => ({ p: Commander.pathOf(k), o: Commander.ORDERS[k] })).filter(q => q.p && q.o);
+      if (tidy) { if (road.length) flow(road.map(({ p, o }) => ({ t: o.label, col: p.col, icon: (x, y) => drawStatIcon(ctx, p.attr, x, y, 10, p.col) }))); }      // the sign of its path says which one
+      else road.forEach(({ p, o }) => line(`${o.label} · ${p.label}`, p.col));
       /* WHAT HIS ROAD GIVES THE SHIP (update320): one line, only what he has */
       const sb = Commander.shipBonus?.(cap);
       if (sb) {
@@ -632,14 +651,18 @@ const Renderer = (() => {
       }
       /* the button to it (update310): where his points go now */
       const owedP = Commander.pointsOwed(cap);
-      const z = { x: LX, y: ly - 11, w: 300, h: 18 };
+      const z = tidy ? { x: LX, y: out.close.y, w: 214, h: 26 } : { x: LX, y: ly - 11, w: 300, h: 18 };      // in the row of his keys (update392)
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h);
+      if (tidy) UIKit.button(ctx, z.x, z.y, z.w, z.h, owedP ? `THE CAPTAIN'S PATH (${owedP})  [T]` : `THE CAPTAIN'S PATH ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS}  [T]`,
+        { accent: '#ffd700', icon: 'upgrade', size: 12, on: !!owedP, state: hot ? 'hover' : 'normal' });
+      else {
       ctx.fillStyle = hot ? 'rgba(255,215,0,0.22)' : (owedP ? 'rgba(60,48,10,0.9)' : 'rgba(20,30,50,0.9)'); ctx.fillRect(z.x, z.y, z.w, z.h);
       ctx.strokeStyle = owedP ? '#ffd700' : '#ffd27a'; ctx.lineWidth = 1; ctx.strokeRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1);
       ctx.fillStyle = owedP ? '#ffd700' : '#ffd27a'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(owedP ? `✦ ${owedP} POINT${owedP > 1 ? 'S' : ''} — THE CAPTAIN'S PATH [T]` : `✦ THE CAPTAIN'S PATH [T] — ${Commander.knownSpecs(cap).length}/${Commander.TREE_MAX_SPECS} specialties`, z.x + 8, z.y + 13);
+      }
       out.path = z;
-      ly += 22;
+      if (!tidy) ly += 22;
     }
 
     // ── right column: the CPU board, read-only ──
@@ -705,9 +728,14 @@ const Renderer = (() => {
       _richLine(ctx, `{sumer:${wall - 1} Sumerian} columns · {egypt:${Chips.COLS - wall} Egyptian}`, bx + BW, mb + 55, 9, '#7a90a8', 'right');   // their icons (update291)
       /* read-only: said at the foot of his file, left of the buttons */
       ctx.textAlign = 'left';
+      if (tidy && opts.base) {                                  // at the base his file has the way to them (update392): it said „moved at base” there too
+        const k = out.kit = { x: LX + 222, y: out.close.y, w: 154, h: 26 }, hk = Utils.pointInRect(Input.mouse.x, Input.mouse.y, k.x, k.y, k.w, k.h);
+        UIKit.button(ctx, k.x, k.y, k.w, k.h, 'MOVE HIS TABLETS', { accent: '#4db8ff', icon: 'settings', size: 12, state: hk ? 'hover' : 'normal' });
+      } else {
       ctx.fillStyle = '#8ea4bd';
       ctx.font = '10px Share Tech Mono, monospace';
-      ctx.fillText('read-only — tablets are moved at base', LX, out.close.y + 17);
+      ctx.fillText(tidy ? 'tablets are moved at the base' : 'read-only — tablets are moved at base', LX + (tidy ? 228 : 0), out.close.y + 17);
+      }
     }
 
     // ── close ──
@@ -715,8 +743,8 @@ const Renderer = (() => {
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
     if (dkit) {
       const r2 = out.rename, h2 = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r2.x, r2.y, r2.w, r2.h);
-      UIKit.button(ctx, c.x, c.y, c.w, c.h, 'CLOSE', { accent: '#4db8ff', main: true, state: hot ? 'hover' : 'normal' });
-      UIKit.button(ctx, r2.x, r2.y, r2.w, r2.h, 'RENAME', { accent: '#9fb4cc', state: h2 ? 'hover' : 'normal' });
+      UIKit.button(ctx, c.x, c.y, c.w, c.h, 'CLOSE', { accent: '#4db8ff', main: !tidy, state: hot ? 'hover' : 'normal', ...(tidy ? { icon: 'cross', size: 12 } : {}) });      // the bright key is for what a window is for, not for leaving it
+      UIKit.button(ctx, r2.x, r2.y, r2.w, r2.h, 'RENAME', { accent: '#9fb4cc', state: h2 ? 'hover' : 'normal', ...(tidy ? { icon: 'pencil', size: 12 } : {}) });
       ctx.textAlign = 'left';
       return out;
     }
@@ -1611,12 +1639,15 @@ const Renderer = (() => {
   function _drawChronicleBody(ctx, R, st = {}) {
     const out = { cards: [], back: null, stages: [] };
     if (typeof Lore === 'undefined' || !Lore.PAGES) return out;
+    /* DOWN TO THE FOOT OF THE WINDOW (update392): the pages and the stages stopped 76 px short of it — taller, the pictures too */
+    const tidy = typeof UIKit !== 'undefined' && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy && R.h >= 330;
+    const CH = tidy ? Math.floor((R.h - 34) / 2) : CHRON.CARD_H, SP = tidy ? Math.floor((R.h + 8) / Math.max(5, _chronData().stages.length)) : 62, PH = tidy ? CH - 72 : CHRON_PIC.cardH;
     const D = _chronData(), have = new Set(D.got), unread = new Set(D.unread);
     const T = (s, x, y, col, size, al = 'left', font = 'Share Tech Mono') => { ctx.font = `${size}px ${font}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
     // ── the stages: an open one is picked by a click (update301 — with B open, A must still be readable) ──
     const shown = (st.stage && D.stages.find(s => s.key === st.stage && s.open)) || [...D.stages].reverse().find(s => s.open) || D.stages[0];
     D.stages.forEach((s, i) => {
-      const r = { x: R.x, y: R.y + i * 62, w: CHRON.LEFT, h: 54 };
+      const r = { x: R.x, y: R.y + i * SP, w: CHRON.LEFT, h: SP - 8 };
       out.stages.push({ ...r, key: s.key, open: s.open });
       const on = s.open && shown && s.key === shown.key;
       ctx.fillStyle = on ? 'rgba(185,166,232,0.22)' : s.open ? 'rgba(185,166,232,0.10)' : 'rgba(10,12,22,0.7)';
@@ -1667,9 +1698,12 @@ const Renderer = (() => {
       const b = { x: A.x + 20, y: A.y + A.h - 40, w: 150, h: 26 };
       out.back = b;
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, b.x, b.y, b.w, b.h);
+      if (tidy) UIKit.button(ctx, b.x, b.y, b.w, b.h, 'ALL PAGES', { accent: '#b9a6e8', icon: 'back', size: 12, state: hot ? 'hover' : 'normal' });
+      else {
       ctx.fillStyle = hot ? 'rgba(185,166,232,0.25)' : 'rgba(20,24,40,0.9)'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = '#b9a6e8'; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
       T('\u25C0 ALL PAGES', b.x + b.w / 2, b.y + 17, '#d8c4ff', 11, 'center');
+      }
       ctx.textAlign = 'left';
       return out;
     }
@@ -1679,7 +1713,7 @@ const Renderer = (() => {
     T(stage?.label ? `${stage.key} \u00B7 ${stage.label} \u00B7 ${stage.years}` : '', A.x, A.y + 10, '#d8c4ff', 11);
     const CW = Math.floor((A.w - (CHRON.COLS - 1) * 10) / CHRON.COLS);
     pages.forEach((p, n) => {
-      const r = { x: A.x + (n % CHRON.COLS) * (CW + 10), y: A.y + 22 + Math.floor(n / CHRON.COLS) * (CHRON.CARD_H + 10), w: CW, h: CHRON.CARD_H };
+      const r = { x: A.x + (n % CHRON.COLS) * (CW + 10), y: A.y + 22 + Math.floor(n / CHRON.COLS) * (CH + 10), w: CW, h: CH };
       if (!have.has(p.id)) {
         ctx.setLineDash?.([4, 4]); ctx.strokeStyle = '#2f3550'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash?.([]);
         T('?', r.x + r.w / 2, r.y + r.h / 2 + 6, '#2f3550', 22, 'center', 'Orbitron');
@@ -1692,7 +1726,7 @@ const Renderer = (() => {
       ctx.strokeStyle = K.col + (hot ? 'ff' : '77'); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
       const pic = chronPic(p.id);                                                       // update361
       if (pic) {
-        const ph = CHRON_PIC.cardH;
+        const ph = PH;
         ctx.save(); ctx.globalAlpha = hot ? 1 : 0.88; _coverPic(ctx, pic, r.x + 1, r.y + 1, r.w - 2, ph); ctx.restore();
         ctx.fillStyle = 'rgba(6,6,14,0.72)'; ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, 22);
         ctx.fillStyle = K.col; ctx.fillRect(r.x, r.y, r.w, 2); ctx.fillRect(r.x, r.y + ph + 1, r.w, 1);
@@ -1728,8 +1762,11 @@ const Renderer = (() => {
       const K = UIKit;
       ctx.fillStyle = 'rgba(4,7,14,0.74)'; ctx.fillRect(0, 0, _W, _H);
       K.panel(ctx, px, py, PW, PH, { accent: '#b9a6e8', glass: 0.94 });
+      const td = !!K.SKIN?.on && !!K.V57.tidy;
+      if (!td) {                                                // the lamp lay across the winged sun (update392)
       ctx.fillStyle = '#05070a'; ctx.fillRect(px + PW / 2 - 50, py - 3, 100, 6);
       ctx.save(); ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 10; ctx.fillStyle = '#ffb020'; ctx.fillRect(px + PW / 2 - 46, py - 2, 92, 4); ctx.restore();
+      }
       const plate = K.titlePlate(ctx, px + 18, py + 8, 'THE CHRONICLE', { accent: '#eef0ff', size: 16 });
       ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(plate.x + plate.w + 12, py + 12, 1, 20);
       ctx.textAlign = 'left'; ctx.fillStyle = '#c8d4e4'; ctx.font = '12px Share Tech Mono, monospace';
@@ -1738,7 +1775,7 @@ const Renderer = (() => {
       const body = _drawChronicleBody(ctx, { x: px + 20, y: py + 50, w: PW - 40, h: PH - 50 - 48 }, st);
       const close = { x: px + PW - 92, y: py + PH - 36, w: 80, h: 24 };
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, close.x, close.y, close.w, close.h);
-      K.button(ctx, close.x - 14, close.y - 8, close.w + 14, close.h + 6, 'CLOSE', { accent: '#b9a6e8', state: hot ? 'hover' : 'normal', size: 13 });
+      K.button(ctx, close.x - 14, close.y - 8, close.w + 14, close.h + 6, 'CLOSE', { accent: '#b9a6e8', state: hot ? 'hover' : 'normal', size: 13, icon: td ? 'cross' : undefined });
       ctx.fillStyle = '#8a9ab0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(CHRON_HOW, px + 20, py + PH - 20);
       return { panel: { x: px, y: py, w: PW, h: PH }, close, cards: body.cards, back: body.back,
@@ -6260,6 +6297,7 @@ const Renderer = (() => {
   }
 
   function drawStatIcon(ctx, kind, x, y, size, col) {
+    if (kind === 'spec') { drawSpecStar(ctx, x, y, size); return; }      // the specialist's star (update392)
     /* a house's mark: one picture everywhere (update381) */
     if (typeof UIKit !== 'undefined' && UIKit.SKIN?.on && UIKit.logo && String(kind).startsWith('corp_')) { if (_hudIcons.length < 400) _hudIcons.push(kind); UIKit.logo(ctx, kind.slice(5), x + size / 2, y + size / 2, size); return; }
     const art = statArt(kind, col);
@@ -6597,6 +6635,38 @@ const Renderer = (() => {
     return keys.length ? keys.length * (size + gap) - gap : 0;
   }
 
+  /* ══ THE SPECIALIST'S STAR (update392, jj 26.12: „jak jakiś załogant ma 3 paipy, powinno gdzieś obok być, że jest
+     specjalistą … dodałbym ikonkę specjalności, żeby gracz wiedział, że ta umiejętność jest wymaksowana”) ══
+     One sign wherever a skill's squares are shown: a faceted gold star between its name and its three full squares, and a
+     thin gold line round the three. `on` false: the squares alone (the suites written before it). */
+  const SPEC = { on: true, gold: '#ffd24a', STRIP: 11 };
+  const skillMax = () => (typeof MAX_SKILL_LEVEL !== 'undefined') ? MAX_SKILL_LEVEL : 3;
+  /** Is this skill at its top — a specialisation? */
+  const isMaxed = (lv) => SPEC.on && (lv ?? 0) >= skillMax();
+  function drawSpecStar(ctx, x, y, s, o = {}) {
+    if (_hudIcons.length < 400) _hudIcons.push('spec');
+    const cx = x + s / 2, cy = y + s / 2 + s * 0.03, R = s / 2, r = R * 0.46;
+    const at = (i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; };
+    const P = Array.from({ length: 10 }, (_, i) => at(i));
+    const star = () => { ctx.beginPath(); P.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.closePath(); };
+    ctx.save();
+    ctx.lineJoin = 'round';
+    if (o.glow !== false) { ctx.shadowColor = 'rgba(255,196,60,0.75)'; ctx.shadowBlur = s * 0.45; }
+    star(); ctx.strokeStyle = '#3d2706'; ctx.lineWidth = Math.max(1, s * 0.13); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#e9a92c'; ctx.fill();
+    for (let i = 0; i < 10; i++) {                               // cut like a stone: every other facet in the light
+      const a = P[i], b = P[(i + 1) % 10];
+      ctx.fillStyle = i % 2 ? '#fff0b4' : i > 2 && i < 8 ? '#b9761a' : '#ffcf4d';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  /** The gold line round a full row of squares. */
+  function drawSpecRing(ctx, x, y, w, h, a = 0.95) {
+    ctx.save(); ctx.strokeStyle = `rgba(255,210,74,${a})`; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); ctx.restore();
+  }
+
   /* WHAT HE CAN DO, IN ONE ROW (update154, jj: "w mess są ikonki umiejętności dla
      załogantów — wszędzie powinno być to info, loadout też, aby gracz widział
      umiejętności zanim da kogoś do statku, tak samo w liście na mapie kontraktów").
@@ -6613,20 +6683,31 @@ const Renderer = (() => {
       .sort((a, b) => (rec.skills[b].level - rec.skills[a].level) || (order.indexOf(a) - order.indexOf(b)));
     return keys.slice(0, Math.max(0, Math.floor((maxW + 4) / STRIP_STEP)));
   }
+  /** Is there room in `maxW` for a star after each full skill too? If not, the gold line round its ticks says it alone. */
+  function _stripStars(rec, keys, maxW) {
+    const n = keys.filter(k => isMaxed(rec.skills[k].level)).length;
+    return n > 0 && keys.length * STRIP_STEP - 4 + n * SPEC.STRIP <= maxW;
+  }
   /* where each skill was drawn this frame — a screen clears it, draws, and asks what is under the cursor (update210) */
   let _stripHits = [];
   function skillStripHits() { return _stripHits.slice(); }
   function clearSkillStripHits() { _stripHits = []; }
   function drawSkillStrip(ctx, rec, x, y, maxW, opts = {}) {
     const keys = skillStripKeys(rec, maxW);
-    const w = keys.length ? keys.length * STRIP_STEP - 4 : 0;
-    const x0 = opts.right ? x - w : x;
-    const max = (typeof MAX_SKILL_LEVEL !== 'undefined') ? MAX_SKILL_LEVEL : 3;
-    keys.forEach((k, i) => {
-      const col = SKILL_DEFS[k]?.color ?? '#c8d8f0', lv = rec.skills[k].level, bx = x0 + i * STRIP_STEP;
-      if (_stripHits.length < 400) _stripHits.push({ rec, key: k, level: lv, x: bx, y: y - 1, w: STRIP_STEP - 2, h: STRIP_ICON + 2 });   // for a hover (update210)
+    const max = skillMax(), stars = _stripStars(rec, keys, maxW);
+    const wide = (k) => stars && isMaxed(rec.skills[k].level) ? SPEC.STRIP : 0;
+    const w = keys.length ? keys.reduce((n, k) => n + STRIP_STEP + wide(k), -4) : 0;
+    let bx = opts.right ? x - w : x;
+    keys.forEach((k) => {
+      const col = SKILL_DEFS[k]?.color ?? '#c8d8f0', lv = rec.skills[k].level, more = wide(k);
+      if (_stripHits.length < 400) _stripHits.push({ rec, key: k, level: lv, x: bx, y: y - 1, w: STRIP_STEP - 2 + more, h: STRIP_ICON + 2 });   // for a hover (update210)
       if (SKILL_ICON[k] && STAT_ICONS[SKILL_ICON[k]]) drawStatIcon(ctx, SKILL_ICON[k], bx, y, STRIP_ICON, col);
       for (let l = 0; l < max; l++) { ctx.fillStyle = l < lv ? col : 'rgba(80,96,128,0.35)'; ctx.fillRect(bx + STRIP_ICON + 2 + l * 4, y + 1, 3, STRIP_ICON - 2); }
+      if (isMaxed(lv)) {                                         // a specialist (update392): the three ticks in gold, the star after them
+        drawSpecRing(ctx, bx + STRIP_ICON + 0.5, y - 0.5, max * 4 + 2, STRIP_ICON + 1, 0.85);
+        if (more) drawSpecStar(ctx, bx + STRIP_ICON + 3 + max * 4, y - 0.5, STRIP_ICON + 1, { glow: false });
+      }
+      bx += STRIP_STEP + more;
     });
     return w;
   }
@@ -6875,6 +6956,7 @@ const Renderer = (() => {
             ctx.fillStyle = l < lv ? SKILL_DEFS[k].color : '#1a2030';
             ctx.fillRect(bx + 29 + l * 6, by + 1, 5, 7);
           }
+          if (isMaxed(lv)) drawSpecRing(ctx, bx + 27.5, by - 0.5, 20, 10);
         });
       }
       ctx.font = '10px Share Tech Mono, monospace';
@@ -6946,6 +7028,7 @@ const Renderer = (() => {
           ctx.fillStyle = d < lv ? SKILL_DEFS[k].color : 'rgba(74,96,128,0.3)';
           ctx.fillRect(sx + 66 + d * 9, sy, 7, 8);
         }
+        if (isMaxed(lv)) { drawSpecStar(ctx, sx + 52, sy - 1, 11); drawSpecRing(ctx, sx + 64, sy - 2, 29, 12); }
       });
     }
     ctx.restore();
@@ -7196,7 +7279,7 @@ const Renderer = (() => {
     drawStatIcon, statIconSVG, STAT_ICONS, GLYPHS, drawCorpGlyph, drawRobotCell, drawMaatBar, drawMaatMini, drawMaatBoardBar, maatBoardX, maatWord, maatCol,
     drawLunarClock, lunarClockText,                 // update294
     RANK_INSIGNIA, INSIGNIA_TIERS, insigniaTier, insigniaParts, drawRankInsignia,
-    SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys,
+    SKILL_ICON, specialtiesOf, drawSpecialties, rankTip, drawSkillStrip, skillStripKeys, SPEC, isMaxed, drawSpecStar, drawSpecRing,
     onMenuButton,
     onEventChoice,
   });

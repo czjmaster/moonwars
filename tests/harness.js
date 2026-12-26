@@ -250,7 +250,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 }
 
 const LOAD_ORDER = [
-  'utils', 'palette', 'richtext', 'uikit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera', 'lens',
+  'utils', 'palette', 'richtext', 'uikit', 'uitrim', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera', 'lens',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'drill', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
   'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'radio', 'preflight', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
@@ -405,6 +405,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Renderer?.HUD_LOOK) sandbox.Renderer.HUD_LOOK.on = false;
   if (sandbox.MoonView?.BG) sandbox.MoonView.BG.on = false;   // update361: no moon painted in the background of a test
   if (sandbox.UIKit?.SKIN && !process.env.GOLD) sandbox.UIKit.SKIN.on = false;   // update379: obsidian and gold; its own tests switch it on
+  if (sandbox.UIKit?.SKIN && !process.env.GOLD) sandbox.UIKit.SKIN.trim = null;   // update392: the goldsmith's finish on it (js/uitrim.js); the suites of 379+ read the plain gold lines, its own tests switch it on
   if (sandbox.Renderer?.RADIAL) sandbox.Renderer.RADIAL.on = false;      // update381: the wheel, one size of card, the drifting wreckage, chapter 1 first, icons in the tips — their own tests switch them on
   if (sandbox.BaseScreen?.LO_CARDS) sandbox.BaseScreen.LO_CARDS.std = false;
   if (sandbox.Game?.__test?.DRIFTING) sandbox.Game.__test.DRIFTING.on = false;
@@ -420,6 +421,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Story?.CAST) sandbox.Story.CAST.on = false;      // update385
   if (sandbox.TownView?.OURS) sandbox.TownView.OURS.on = false;
   if (sandbox.UIKit?.HOUSE_PAINT) sandbox.UIKit.HOUSE_PAINT.on = false;
+  if (sandbox.Renderer?.SPEC) sandbox.Renderer.SPEC.on = false;   // update392: the specialist's star and ring; the old suites count what stands on the skill rows, its own tests switch it on
   if (sandbox.Lens?.VIEW) sandbox.Lens.VIEW.on = false;      // update391: the fight seen from further away; the old suites read the hulls' pixels off the screen, its own tests switch it on
   if (sandbox.FIRST_RUN) sandbox.FIRST_RUN.on = false;
   if (sandbox.ModuleTips?.WORDS) sandbox.ModuleTips.WORDS.icons = false;

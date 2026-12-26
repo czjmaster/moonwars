@@ -48,7 +48,7 @@ const ModuleTips = (() => {
     rank:     { from: 'harold', head: 'A NEW RANK',   icon: 'squares', title: (o) => `${o.name} — ${o.rank}`,
                 lines: ['Rank is the sum of the squares on the skill sheet: every square filled is a step up.',
                         'It is what a hand brings to the chair, if ever promoted in the MESS.'] },
-    mastered: { from: 'marcus', head: 'A SPECIALIST', icon: 'squares', title: (o) => `${o.name} — ${o.skill} 3/3`,
+    mastered: { from: 'marcus', head: 'A SPECIALIST', icon: 'spec', title: (o) => `${o.name} — ${o.skill} 3/3`,
                 lines: ['A skill full to its third square is a SPECIALISATION.',
                         'Keep them where it counts: that module works best with them in it.'] },
     wounded:  { from: 'mei',    head: 'HURT',         icon: 'medbay',  title: (o) => `${o.name} is hurt`,

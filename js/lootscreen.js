@@ -122,8 +122,9 @@ const LootScreen = (() => {
     } else {
       const wW = _view('wreck').vc * PITCH - GAP;
       const hW = _view('hold').vc  * PITCH - GAP;
-      const left = (1280 - (wW + SPAN + hW)) / 2;
-      x = which === 'wreck' ? left : left + wW + SPAN;
+      const span = SPAN - (_opts.leftPanel && _tidy() ? 18 : 0);         // a trader's window stands beside them: a step away from it (update392)
+      const left = (1280 - (wW + span + hW)) / 2;
+      x = which === 'wreck' ? left : left + wW + span;
     }
     const y = GRID_TOP;
     return { x, y, w, h, grid: g, sx: v.sx, sy: v.sy, vc: v.vc, vr: v.vr,
@@ -515,7 +516,8 @@ const LootScreen = (() => {
           }
           if (!_wreck.place(it, x0, y0)) _wreck.autoPlace(it);   // no room, or refused — put it back
         }
-        _say(n ? `Hauled ${n} crate${n > 1 ? 's' : ''} aboard` : 'Hold is full', !!n);
+        if (_opts.board) _say(n ? `${n} tablet${n > 1 ? 's' : ''} on the board` : 'No free cell takes any of them', !!n);
+        else _say(n ? `Hauled ${n} crate${n > 1 ? 's' : ''} aboard` : 'Hold is full', !!n);
         return null;
       }
       case 'tidy': {
@@ -647,15 +649,21 @@ const LootScreen = (() => {
       ctx.fillStyle = 'rgba(5,7,14,0.35)'; ctx.fillRect(0, 0, 1280, 720);
       ctx.font = '12px Share Tech Mono, monospace';
       const band = Math.min(1240, Math.max(760, Math.ceil(ctx.measureText(String(_opts.subtitle ?? '')).width) + 40));      // as wide as its line (update391)
+      if (_tidy() && ctx.createLinearGradient) {                 // no hard box over the crane (update392): the dark runs out to both sides, a gold line over and under it
+        const w = Math.min(1280, band + 260), x = 640 - w / 2, fade = (c, a) => { const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.18, `rgba(${c},${a})`); g.addColorStop(0.82, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); return g; };
+        ctx.fillStyle = fade('5,7,14', 0.86); ctx.fillRect(x, 26, w, 70);
+        ctx.fillStyle = fade('199,154,63', 0.9); ctx.fillRect(x, 26, w, 1.2); ctx.fillRect(x, 95, w, 1.2);
+      } else {
       ctx.fillStyle = 'rgba(5,7,14,0.75)'; ctx.fillRect(640 - band / 2, 28, band, 66);   // the title and its line, readable over the crane
+      }
     } else { ctx.fillStyle = 'rgba(5,7,14,0.82)'; ctx.fillRect(0, 0, 1280, 720); }
 
     // ── header ──
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#4db8ff';
+    ctx.fillStyle = _tidy() ? '#f6d88f' : '#4db8ff';
     ctx.font = '26px Orbitron, monospace';
     ctx.fillText(_opts.title || 'CARGO HOLD', 640, 62);
-    ctx.fillStyle = '#5f7893';
+    ctx.fillStyle = _tidy() ? '#a9bdd4' : '#5f7893';
     ctx.font = '12px Share Tech Mono, monospace';
     ctx.fillText(_opts.subtitle || 'click to pick up · click again to put down · double-click sends it across · right-click puts it back', 640, 84);
 
@@ -667,7 +675,8 @@ const LootScreen = (() => {
       const r = _gridRect(wh);
       /* his Ma'at's scale stands under the tablets: inside the panel, not across its frame (update391) */
       const foot = wh === 'hold' && _opts?.board ? 58 : 16;
-      if (r) UIKit.panel(ctx, r.x - 16, r.y - 48, r.w + 32, r.h + 48 + foot, { accent: acc, glass: 0.88 });
+      const bar = _tidy() && r && r.grid.rows > r.vr ? 10 : 0;           // the scroll bar inside the window, not on its frame (update392)
+      if (r) UIKit.panel(ctx, r.x - 16, r.y - 48, r.w + 32 + bar, r.h + 48 + foot, { accent: acc, glass: 0.88 });
     });
     if (_wreck) _drawGrid(ctx, 'wreck', _opts.leftLabel || 'DERELICT HOLD', '#ff9a6b');
     _drawGrid(ctx, 'hold', _opts.holdLabel || 'YOUR HOLD', '#4db8ff');
@@ -857,9 +866,9 @@ const LootScreen = (() => {
   const SIDE_MIN = 170;
   function sidePanels() {
     const l = _wreck ? _gridRect('wreck') : null, r = _gridRect('hold');
-    const y = 104, h = 452 - y;
-    const left = l ? { x: 16, y, w: l.x - 28 - 16, h } : null;
-    const rx = r ? r.x + r.w + 28 : 1280;
+    const y = 104, h = 452 - y, off = _tidy() ? 34 : 28;                // the grid's window reaches 16 out of its cells: 18 px of air between them (update392)
+    const left = l ? { x: 16, y, w: l.x - off - 16, h } : null;
+    const rx = r ? r.x + r.w + off : 1280;
     const right = { x: rx, y, w: 1264 - rx, h };
     return { left: left && left.w >= SIDE_MIN ? left : null, right: right.w >= SIDE_MIN ? right : null };
   }
@@ -897,7 +906,7 @@ const LootScreen = (() => {
     const worth = (g === _wreck && _opts.priceOf)
       ? g.items.reduce((n, it) => n + (_opts.priceOf(it) ?? 0), 0)
       : g.items.reduce((n, it) => n + it.value(port), 0);
-    ctx.fillStyle = '#5f7893';
+    ctx.fillStyle = _tidy() ? '#8aa0ba' : '#5f7893';
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.fillText(`${g.usedCells()}/${g.capacity} cells`, r.x, r.y - 10);
     if (worth > 0) {
@@ -1043,8 +1052,10 @@ const LootScreen = (() => {
          and his next ones can turn it back on. */
       const dead = !!cap && typeof Chips !== 'undefined'
                  && g === _hold && Chips.itemLevel(cap, it) <= 0;   // dark (update99)
+      /* the shelf beside a captain's board (update392): what is not a tablet steps back, the tablets stand out */
+      const aside = !!cap && _tidy() && g === _wreck && !it.def.chipFamily;
       _drawItem(ctx, it, r.x + (it.x - r.sx) * (CELL + GAP), r.y + (it.y - r.sy) * (CELL + GAP),
-                dead ? 0.42 : 1, false, it === _sel);
+                dead ? 0.42 : aside ? 0.26 : 1, false, it === _sel);
       /* THE PRICE ON THE CRATE (update143): on a trader's counter every
          crate wears what it costs, bottom left, where the count is not. */
       if (g === _wreck && _opts.priceOf) {
@@ -1263,8 +1274,21 @@ const LootScreen = (() => {
     ctx.restore();
   }
 
+  /** WHAT TO DO WITH A CAPTAIN'S BOARD (update392): it told him about crates, stacks and throwing overboard. */
+  function _boardHelp(ctx, x, y) {
+    const n = _wreck ? _wreck.items.filter(q => q.def.chipFamily).length : 0, F = Chips.FAMILIES, w = (t) => ctx.measureText?.(t)?.width ?? t.length * 7;
+    ctx.fillText(n ? 'Click a tablet on the shelf, then a cell of his board. A double click sends it across.'
+                   : 'No tablets on the shelf yet. They turn up in wrecks; a word with Mei in the MESS can bring a papyrus or a seal.', x + 16, y + 26);
+    let tx = x + 16;
+    const say = (t, col) => { ctx.fillStyle = col; ctx.fillText(t, tx, y + 44); tx += w(t); };
+    say('SUMER', F.sumer.col); say(' goes left of the wall, ', '#a8b8cc'); say('EGYPT', F.egypt.col); say(' right of it; the plain ones on either side.', '#a8b8cc');
+    ctx.fillStyle = '#a8b8cc';
+    ctx.fillText('The wall moves with his karma. A tablet on the wrong side sleeps until the wall lets it work again.', x + 16, y + 62);
+    if (_flashT > 0 && _flash) { ctx.fillStyle = '#4db8ff'; ctx.fillText(_flash, x + 16, y + 80); }
+  }
+
   function _drawDetail(ctx) {
-    const x = 120, y = 470, w = 1040, h = 92;
+    const x = 120, y = _tidy() ? 477 : 470, w = 1040, h = 92;           // clear of the grids' own frame (update392)
     const kit = typeof UIKit !== 'undefined' && !!UIKit.V57?.hold;                          // update375: the help was dark on dark
     if (kit) UIKit.panel(ctx, x, y, w, h, { accent: '#4db8ff', glass: 0.92 });
     else {
@@ -1290,6 +1314,7 @@ const LootScreen = (() => {
       ctx.font = '12px Share Tech Mono, monospace';
       // The old text still described dragging, which update48 removed.
       // Three short lines — the long two ran off the panel's right edge.
+      if (_opts.board && _tidy()) { _boardHelp(ctx, x, y); return; }
       ctx.fillText('Click a crate — you pick it up and it stays selected. '
                  + 'Click a cell to put it down; right-click puts it back where it was.',
                  x + 16, y + 26);
@@ -1392,11 +1417,11 @@ const LootScreen = (() => {
   const BTN_ICON = { rotate: 'h_rotate', tidy: 'h_tidy', split: 'h_split', takeAll: 'h_loadall', unpack: 'h_use', sell: 'h_sell',
                      dump: 'h_overboard', done: 'h_done', extra: 'pin' };   // update366: jj's v61 sheet
   function _btn(ctx, x, y, w, h, label, opts = {}) {
-    const { col = '#4db8ff', act = null, arg = null, enabled = true } = opts;
+    const { col = '#4db8ff', act = null, arg = null, enabled = true, main = act === 'done' || act === 'takeAll' } = opts;
     if (_kitOn()) {
       const hot = enabled && Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, h);
       UIKit.button(ctx, x, y, w, h, label, { accent: col, state: !enabled ? 'disabled' : hot ? 'hover' : 'normal',
-                                            icon: BTN_ICON[act] ?? null, main: act === 'done' || act === 'takeAll' });
+                                            icon: BTN_ICON[act] ?? null, main });
       if (hot) Audio.hoverCue?.(`l:${act}:${x},${y}`);
       if (act && enabled) _zones.push({ x, y, w, h, act, arg });
       return;
@@ -1417,7 +1442,39 @@ const LootScreen = (() => {
     if (act && enabled) _zones.push({ x, y, w, h, act, arg });
   }
 
+  /** The base's windows as they were gone over in update392 (UIKit.V57.tidy)? */
+  const _tidy = () => _kitOn() && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy;
+  /** THE ROW OF KEYS UNDER THE GRIDS (update392): one width of gap, the whole row between the edges of the window over it —
+   *  the first key on its left edge, DONE on its right. It began 33 px outside it and the gaps ran 8 to 92 px. */
   function _drawButtons(ctx) {
+    if (!_tidy()) return _drawButtonsOld(ctx);
+    const y = 590, H = 36, G = 8, L = 116, R = 1164, sel = _carry?.item || _sel, row = [], add = (w, label, o) => row.push({ w, label, o });
+    add(96, 'ROTATE  R', { act: 'rotate', enabled: !!sel });
+    add(78, 'TIDY', { act: 'tidy', col: '#4dd8ff', enabled: !!_hold.items.some(a => _hold.items.some(b => CargoGrid.canMerge(a, b))) });
+    const canSplit = !!sel && sel.isStack && !sel.isVessel && sel.qty > 1;
+    add(104, canSplit ? `SPLIT — ${Math.floor(sel.qty / 2)}` : 'SPLIT', { act: 'split', arg: sel, col: '#4dd8ff', enabled: canSplit });
+    const cap = _opts.board, tabs = !!cap && !!_wreck?.items.some(q => q.def.chipFamily);
+    if (_wreck && !(_opts.transfer && !_opts.takeAllLabel)) add(118, _opts.takeAllLabel || (cap ? 'PUT ALL ON' : 'TAKE ALL'), { act: 'takeAll', col: '#1aff8c', main: !cap && !_opts.takeAllLabel, enabled: !cap || tabs });      // the bright one after a fight; packing at home it is a help
+    const inGrid = (g) => !!sel && (g?.items.includes(sel) || (_carry?.item === sel && _carry.from === g));
+    const usable = sel && inGrid(_hold) && !sel.damaged
+                 && (['heal', 'cure', 'weapon', 'scan'].includes(sel.def.kind) || (sel.def.kind === 'sidearm' && !!_opts.armCrew)) && (!sel.isStack || sel.qty > 0);
+    const use = { heal: 'USE A DOSE', cure: 'INJECT THE SERUM', weapon: 'UNBOX & FIT', scan: 'RUN THE SURVEY', sidearm: 'ARM ▸' };
+    add(150, (sel && use[sel.def.kind]) || 'USE', { act: 'unpack', arg: sel, col: '#ffd780', enabled: !!usable });
+    if (_opts.onSell) {
+      const inHold = inGrid(_hold) || inGrid(_wreck), price = sel ? sel.value(_opts.portType || 'general') : 0;
+      add(130, sel ? `SELL — ${price} CC` : 'SELL', { act: 'sell', arg: sel, col: '#1aff8c', enabled: !!inHold });
+    }
+    add(152, 'THROW OVERBOARD', { act: 'dump', arg: sel, col: '#ff5566', enabled: !!sel && (!_opts.transfer || inGrid(_hold)) });
+    const port2 = _opts.portType || 'general', rest = (_opts.sellRestOnDone && _opts.onSell) ? _hold.items : [];
+    const end = rest.length ? { w: 214, label: `SELL THE REST — ${rest.reduce((n, it) => n + it.value(port2), 0)} CC`, o: { act: 'done', col: '#ffb020' } }
+                            : { w: 136, label: _opts.doneLabel || 'DONE', o: { act: 'done', col: '#1aff8c' } };
+    const tail = [...(_opts.extraButtons ?? []).map((b, i) => ({ w: 120, label: b.label, o: { act: 'extra', arg: i, col: b.col || '#4dd8ff' } })).reverse(), end];
+    const wide = (a) => a.reduce((n, b) => n + b.w + G, -G);
+    /* more keys than the window is wide (the dock's SELL THE REST): the row runs out to both sides evenly, inside the screen */
+    const over = Math.max(0, wide(row) + 14 + wide(tail) - (R - L)), put = (a, x) => a.forEach(b => { _btn(ctx, x, y, b.w, H, b.label, b.o); x += b.w + G; });
+    put(row, L - over / 2); put(tail, R + over / 2 - wide(tail));
+  }
+  function _drawButtonsOld(ctx) {
     const y = 588;
     // The row starts further left than it used to: SPLIT joined it and
     // the old x=120 ran the last button under DONE.

@@ -11,9 +11,10 @@
 // ── Skill definitions ─────────────────────────────────────
 
 const SKILL_DEFS = {
-  piloting:   { label: 'Piloting',   color: '#ffd700', xpPerLevel: [50,150] },
-  weapons:    { label: 'Weapons',    color: '#ff7c20', xpPerLevel: [50,150] },
-  engines:    { label: 'Engines',    color: '#1aff8c', xpPerLevel: [50,150] },
+  /* `tip` (update392): what the trade is good for, in one line — the hover of a skill anywhere */
+  piloting:   { label: 'Piloting',   color: '#ffd700', xpPerLevel: [50,150], tip: 'At the helm: she dodges more, and the jump charges.' },
+  weapons:    { label: 'Weapons',    color: '#ff7c20', xpPerLevel: [50,150], tip: 'At the guns: they charge faster.' },
+  engines:    { label: 'Engines',    color: '#1aff8c', xpPerLevel: [50,150], tip: 'In the engine room: more evasion.' },
   /* ONE SKILL FOR BOTH KINDS OF MENDING (update230, jj: „naprawianie dziur robimy jako
      naprawa"). A hole in the plating used to train its own skill, `breach`, which did
      nothing else — a man who had spent a run patching holes was no better at a broken
@@ -21,12 +22,12 @@ const SKILL_DEFS = {
      it runs off `repair` and pays into it. The freed row is CRAFTING, which the kitchen
      and the workshop will use (jj: „w przyszłości dołożymy moduły kuchni do jedzenia
      i coś do robienia rzeczy dla załogi, broni itp"); nothing trains it yet. */
-  repair:     { label: 'Repair',     color: '#4db8ff', xpPerLevel: [50,150] },
-  firefight:  { label: 'Firefight',  color: '#ff2d44', xpPerLevel: [50,150] },
-  crafting:   { label: 'Crafting',   color: '#cc44ff', xpPerLevel: [50,150] },
-  shields:    { label: 'Shields',    color: '#1a8cff', xpPerLevel: [50,150] },
+  repair:     { label: 'Repair',     color: '#4db8ff', xpPerLevel: [50,150], tip: 'Mends broken modules and patches the hull faster.' },
+  firefight:  { label: 'Firefight',  color: '#ff2d44', xpPerLevel: [50,150], tip: 'Puts fires out faster.' },
+  crafting:   { label: 'Crafting',   color: '#cc44ff', xpPerLevel: [50,150], tip: 'A trade for the workshop to come. A captain who has it can order HULL SEAL.' },
+  shields:    { label: 'Shields',    color: '#1a8cff', xpPerLevel: [50,150], tip: 'At the shields: they come back faster.' },
   // HAND-TO-HAND ONLY. Not gunnery, not defence — see meleeDamage().
-  combat:     { label: 'Combat',     color: '#ff4444', xpPerLevel: [50,150] },
+  combat:     { label: 'Combat',     color: '#ff4444', xpPerLevel: [50,150], tip: 'Hand to hand and with a sidearm: hits harder.' },
 };
 
 /* What the cat actually has. Hand to hand and

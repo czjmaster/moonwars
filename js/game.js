@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.391';
+const GAME_VERSION = '0.392';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -301,9 +301,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return true;
   }
 
+  /* THE LETTERS BEFORE THE FIRST WINDOW (update392): a canvas fetches a letter's file only when it first writes with it, so the
+     first headings of a sitting stood for a moment in the machine's own typewriter. Asked for while the pictures load. */
+  const LETTERS = ['400 20px Orbitron', '700 20px Orbitron', '900 20px Orbitron', "400 14px 'Share Tech Mono'", "400 15px 'Title Plate'"];
+  function _fetchLetters() {
+    try {
+      if (typeof document === 'undefined' || !document.fonts?.load) return Promise.resolve(0);
+      return Promise.all(LETTERS.map(f => document.fonts.load(f).then(r => r.length, () => 0))).then(n => n.reduce((a, b) => a + b, 0));
+    } catch (e) { return Promise.resolve(0); }
+  }
+
   async function init() {
     const canvas = document.getElementById('game-canvas');
     Renderer.init(canvas);
+    const letters = _fetchLetters();
     Input.init(canvas);
     Audio.init();
     Save.load();
@@ -329,6 +340,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (typeof JumpScene !== 'undefined') JumpScene.enabled = _filmsOn();
     // the colours (update137): the filter goes on the screen, the save says which
     _applyPalette();
+    await Promise.race([letters, new Promise(r => setTimeout(r, 1500))]);      // they are here by now; a slow line waits no longer than that
     Utils.setLoadingProgress(100, 'Ready.');
     await new Promise(r => setTimeout(r, 500));
     Utils.hideLoadingScreen();
@@ -1309,7 +1321,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { key: 'musicVolume',  label: 'MUSIC',   apply: v => Audio.setMusicVolume(v)  },
   ];
   const OPT_BAR = { x: 470, w: 340, h: 16, top: 222, gap: 48 };
-  const OPT_SW = { top: 412, gap: 50 };                       // the switches under the levers, a panel of their own (update373)
+  const OPT_SW = { top: 422, gap: 50 };                       // the switches under the levers, a panel of their own (update373)
   let _optDrag = null;      // key being dragged, or null
   let _optHover = null;
 
@@ -1451,12 +1463,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.fillText('OPTIONS', W / 2, 92); ctx.shadowBlur = 0;
     K.panel(ctx, P.x, OPT_BAR.top - 46, P.w, 2 * OPT_BAR.gap + 92, { title: 'SOUND', accent: '#4db8ff', glass: 0.86 });
     K.panel(ctx, P.x, OPT_SW.top - 34, P.w, 3 * OPT_SW.gap + 32, { title: 'THE GAME', accent: '#ffb020', glass: 0.86 });
+    const gild = typeof UITrim !== 'undefined' && UITrim.on();                                     // update392: the levers in the windows' own metal
     const label = (t, y, hot) => { ctx.textAlign = 'right'; ctx.font = `14px ${F}`; ctx.fillStyle = hot ? '#ffffff' : '#a8b8cc'; ctx.fillText(t, OPT_BAR.x - 20, y); };
     OPT_ROWS.forEach((row, i) => {
       const r = _optRowRect(i), v = _optValue(row.key), hot = _optHover === row.key || _optDrag === row.key, mute = _optMuted();
       label(row.label, r.y + 13, hot);
+      if (gild) UITrim.holder(ctx, r.x - 4, r.y - 3, r.w + 8, r.h + 6);
+      else {
       ctx.fillStyle = '#05080e'; ctx.fillRect(r.x - 4, r.y - 3, r.w + 8, r.h + 6);                  // the channel
       ctx.strokeStyle = hot ? '#8fa4c0' : K.STEEL.hi; ctx.lineWidth = 1.5; ctx.strokeRect(r.x - 4, r.y - 3, r.w + 8, r.h + 6);
+      }
       const n = 20, sw = (r.w - (n - 1) * 2) / n;                                                  // twenty even pips: 5% each
       for (let q = 0; q < n; q++) {
         const f = Utils.clamp(v * n - q, 0, 1), x = r.x + q * (sw + 2);
@@ -1465,9 +1481,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       const gx = Math.round(r.x + r.w * v);                                                        // the lever's knob
       ctx.fillStyle = '#0b0f18'; ctx.fillRect(gx - 6, r.y - 7, 12, r.h + 14);
-      ctx.fillStyle = hot ? '#e8f0fa' : '#a9b6c8'; ctx.fillRect(gx - 5, r.y - 6, 10, r.h + 12);
+      ctx.fillStyle = gild ? (hot ? '#fff0bf' : '#dcb158') : hot ? '#e8f0fa' : '#a9b6c8'; ctx.fillRect(gx - 5, r.y - 6, 10, r.h + 12);
       ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(gx - 5, r.y - 6, 10, 1);
-      ctx.fillStyle = '#3a4658'; ctx.fillRect(gx - 1, r.y - 2, 2, r.h + 4);
+      ctx.fillStyle = gild ? '#6e4d17' : '#3a4658'; ctx.fillRect(gx - 1, r.y - 2, 2, r.h + 4);
       ctx.textAlign = 'left'; ctx.font = `14px ${F}`; ctx.fillStyle = mute ? '#ff9a5a' : hot ? '#ffffff' : '#a8b8cc';
       ctx.fillText(mute ? 'MUTED' : `${Math.round(v * 100)}%`, r.x + r.w + 18, r.y + 13);
     });
@@ -1476,7 +1492,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      [_optShakeRect(), _shakeOn(), 'shake', 'SCREEN SHAKE', 'a hit jolts the ships \u2014 the panels stay put', 'the picture stays still in a fight']].forEach(([r, on, id, name, yes, no]) => {
       const hot = _optHover === id, col = on ? '#1aff8c' : '#ff9a5a', h = r.h - 6;
       label(name, r.y + 19, hot);
-      K.button(ctx, r.x, r.y, 92, h, on ? 'ON' : 'OFF', { accent: col, on: true, state: hot ? 'hover' : 'normal', size: 13 });
+      K.button(ctx, r.x, r.y, 92, h, on ? 'ON' : 'OFF', { accent: col, on: on || !gild, state: hot ? 'hover' : 'normal', size: 13 });      // lit only when it is on (update392)
       ctx.textAlign = 'left'; ctx.font = `11px ${F}`; ctx.fillStyle = hot ? '#c8d4e4' : '#8a9fb8';
       ctx.fillText(on ? yes : no, r.x + 106, r.y + 18);
     });
@@ -1922,7 +1938,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const pair = 2 * _TOP_BTN_W + _TOP_BTN_GAP;
     const top = typeof SectorMap !== 'undefined' ? SectorMap.panelOf(SectorMap.origin(Renderer.getWidth(), Renderer.getHeight())).y : 76;
     const mid = 430 + 233;                                         // the plate's middle: `resX` and half its width (renderer.js)
-    return { x: Math.round(mid - pair / 2), y: top + 7, w: _TOP_BTN_W, h: _TOP_BTN_H };
+    return { x: Math.round(mid - pair / 2), y: top + 9, w: _TOP_BTN_W, h: _TOP_BTN_H };
   }
   /* THE PROBE FROM THE CHART (update220, jj: "jak mamy probę odkrywającą mapę, to przycisk powinien być, aby go
      użyć bez wchodzenia do ładowni"): in the chart's title row while the sector is dark and a probe is aboard. */
@@ -1965,6 +1981,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** A small button as a plate of her yard's metal (update356): the frame, a glow under the pointer, the words in the
    *  button's own colour. Null when the old look is on or there is no ship — the caller draws it as before. */
   function _hudPlateBtn(ctx, r, text, col, hot) {
+    /* THE SAME KEYS AS EVERYWHERE (update392, jj: „buttony do ulepszenia”): glass in a gold setting, the sign at the front a
+       real icon. The console and the log stay in her yard's metal. */
+    if (typeof UITrim !== 'undefined' && UITrim.on() && _playerShip) {
+      const m = /^(\S)\s+(.*)$/.exec(text), icon = { '⇄': /MAP/.test(text) ? 'pin' : 'launch', '▣': 'cargo', '⚠': 'warning', '◎': 'wanted' }[m?.[1]] ?? null;
+      UIKit.button(ctx, r.x, r.y, r.w, r.h, icon ? m[2] : text, { accent: col, state: hot ? 'hover' : 'normal', size: 11, icon });
+      return true;
+    }
     if (!Renderer.HUD_LOOK?.on || typeof ShipConsole === 'undefined' || !_playerShip) return null;
     const Y = ShipConsole.yard(_playerShip);
     ShipConsole.drawFrame(ctx, r.x, r.y, r.w, r.h, { ...Y, screws: false, rivets: null, stripe: null, hazard: false }, { label: false, alpha: 0.95 });
@@ -2027,6 +2050,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const r = _jumpPromptRect();
     const pulse = 0.6 + 0.4 * Math.sin((performance.now() % 100000) * 0.006);
     ctx.save();
+    if (typeof UITrim !== 'undefined' && UITrim.on()) {              // a plate, for it is no button (update392)
+      UITrim.plate(ctx, r.x, r.y, r.w, r.h, { accent: '#1aff8c' });
+      ctx.globalAlpha = 0.55 + 0.45 * pulse;
+      UIKit.text(ctx, 'JUMP — PICK YOUR DESTINATION', r.x + r.w / 2, r.y + 19, { size: 13, col: '#1aff8c', align: 'center', title: true });
+      ctx.restore(); return;
+    }
     ctx.fillStyle = 'rgba(8,12,22,0.92)';
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
     ctx.globalAlpha = pulse;
@@ -2049,6 +2078,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
     const here = _station && !_station.blackMarket && _station.nodeId === _sectorMap?.currentId;
     ctx.save();
+    if (typeof UITrim !== 'undefined' && UITrim.on()) {               // update392
+      const jail = _sectorMap?.current?.()?.type === 'prison';
+      UIKit.button(ctx, r.x, r.y, r.w, r.h, jail ? `BACK TO THE GATE — ${(_prison?.name ?? 'THE PRISON').toUpperCase()}  [P]` : `DOCK AGAIN — ${(here ? _station.name : 'THE PORT').toUpperCase()}  [P]`,
+                   { accent: '#ffb020', state: hot ? 'hover' : 'normal', size: 13, icon: jail ? 'padlock' : 'pin' });
+      ctx.restore(); return;
+    }
     ctx.fillStyle = hot ? 'rgba(255,176,32,0.18)' : 'rgba(8,12,22,0.92)';
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 4); ctx.fill();
     ctx.strokeStyle = '#ffb020'; ctx.lineWidth = hot ? 1.5 : 1;
@@ -6656,6 +6691,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (CombatManager.isVictory() && !(typeof Finish !== 'undefined' && Finish.holdVictory?.())) _flat(() => {
       const W = Renderer.getWidth();
       const hover = Utils.pointInRect(Input.mouse.x, Input.mouse.y, W/2 - 80, 90, 160, 40);
+      if (typeof UITrim !== 'undefined' && UITrim.on()) { UIKit.button(ctx, W/2 - 80, 90, 160, 40, 'JUMP  [ENTER]', { accent: '#1aff8c', main: true, state: hover ? 'hover' : 'normal', size: 15, icon: 'launch' }); return; }      // update392
       ctx.fillStyle = hover ? 'rgba(26,255,140,0.3)' : 'rgba(13,17,32,0.9)';
       ctx.beginPath(); ctx.roundRect(W/2 - 80, 90, 160, 40, 5); ctx.fill();
       ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = hover ? 2 : 1.5; ctx.stroke();
@@ -7216,6 +7252,24 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.save();
     /* wide enough for its own line, and clear of the paths' names under it (update375) */
     const pk = typeof UIKit !== 'undefined' && !!UIKit.V57?.dossier, up = pk ? 9 : 0;
+    if (pk && UIKit.SKIN?.on && UIKit.V57.tidy && typeof CaptainTree !== 'undefined' && CaptainTree.G.PROMO) {
+      /* THE PROMOTION BESIDE THE HEAD (update392): the wide bar lay on LEADERSHIP's and INTELLIGENCE's plates */
+      const P = CaptainTree.G.PROMO, px = P.x + P.w / 2, house = (CORP_DEFS[cap.race] || {}).label || cap.race;
+      UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: '#ffd700', glass: 0.96 });
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd27a'; ctx.font = '14px Orbitron, monospace'; ctx.fillText('PROMOTION', px, P.y + 25);
+      const step = `${rankName(at - 1)} → ${rankName(at)}`;
+      let fs = 14; ctx.fillStyle = '#fff'; ctx.font = `${fs}px Share Tech Mono, monospace`;
+      while (fs > 10 && ctx.measureText(step).width > P.w - 28) { fs--; ctx.font = `${fs}px Share Tech Mono, monospace`; }
+      ctx.fillText(step, px, P.y + 46);
+      ctx.fillStyle = '#c8d8f0'; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillText(`LEVEL ${at} of ${Commander.MAX_LEVEL}` + (owed > 1 ? ` · ${owed - 1} more after this one` : ' · click a lit node'), px, P.y + 66);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#a8b8cc'; ctx.font = '10px Share Tech Mono, monospace';
+      ctx.fillText('one point = one small node', 30, 682);
+      ctx.fillText(`LEADERSHIP and ENDURANCE reach ${house} crew only`, 30, 696);
+      ctx.restore();
+      return;
+    }
     if (pk) UIKit.panel(ctx, cx - 400, 71, 800, 47, { accent: '#ffd700', glass: 0.96 });
     else { ctx.fillStyle = 'rgba(30,24,8,0.92)'; ctx.fillRect(cx - 330, 82, 660, 44);
     ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(cx - 329.5, 82.5, 659, 43); }

@@ -565,6 +565,7 @@ async function session1(browser) {
       const r = await page.evaluate(() => [Base.fillShipTanks(0, 'pour'), Base.fillShipTanks(0, 'air'), Base.fillShipTanks(0, 'he2')].map(x => x.ok));
       ok(await page.evaluate(() => Base.tankRefusal(0) === null), `filled in the hangar, she may go (${r.join(',')})`);
     }
+    await page.waitForTimeout(200);                                 // a frame with her tanks full: the key is dead on the one before (update392: now and then the look came between the two)
     ok(await clickBaseAct(page, 'toDest'), 'START CONTRACT is on the loadout');
     await page.waitForTimeout(250);
     ok(await page.evaluate(() => BaseScreen._state().dest), 'it opens the destination');
@@ -1373,6 +1374,160 @@ async function session10(browser) {
   }
 }
 
+/** THE BASE IN ITS NEW FRAMES (update392): the nine rooms with a real mouse, the gold and the star as pixels, and no
+ *  piece of the finish painted over and over — a colour that changes every frame would make a new picture every frame. */
+async function session11(browser) {
+  section('SESSION 11 — the base in finish A, walked with a real mouse; the star of a specialist (update392)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    await page.evaluate(() => {
+      const T = window.__T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; Base.setCorp('terra');
+      const man = (id, name, top) => ({ id, name, race: 'terra', hp: 80, maxHp: 80, kills: 0, skills: Object.fromEntries(Object.keys(SKILL_DEFS).map(k => [k, { level: top.includes(k) ? 3 : 0, xp: 0 }])) });
+      Base.get().barracks = [man('a', 'Zola', ['piloting']), man('b', 'Vega', [])];
+      T._openBase(); BaseScreen._set({ screen: null, town: false, loadout: false, tab: 'HANGAR' });
+    });
+    await page.waitForTimeout(700);
+    const at = (fn, a) => page.evaluate(fn, a);
+    ok(await at(() => UITrim.on() && UIKit.SKIN.trim === 'A'), 'the finish is on in the game itself');
+    /* the gold of a window's frame, on the screen — once the room has faded in */
+    const moulding = () => at(() => { const H = BaseScreen.hangarRects().stage, c = document.getElementById('game-canvas'), k = c.width / 1280, g = c.getContext('2d'); let best = [0, 0, 0], n = 0;
+      for (let i = 1; i < 24; i++) { let hit = false; for (let dy = -3; dy <= 3; dy++) { const d = g.getImageData(Math.round((H.x + H.w * i / 24) * k), Math.round((H.y + dy) * k), 1, 1).data; if (d[0] > d[2] + 40 && d[0] > 100) hit = true; if (d[0] + d[1] + d[2] > best[0] + best[1] + best[2] && d[0] > d[2] + 20) best = [...d].slice(0, 3); } if (hit) n++; } return { n, best }; });
+    let gold = await moulding(); for (let i = 0; i < 20 && gold.n < 20; i++) { await page.waitForTimeout(200); gold = await moulding(); }
+    ok(gold.n >= 20, `a polished gold moulding all along the dock's window (${gold.n} of 23 places, the brightest ${gold.best.join(',')})`);
+    /* the nine rooms, each by its key; standing still paints nothing new */
+    const tabs = await at(() => BaseScreen.navRects().map(r => r.tab)), went = [], still = [];
+    for (const tab of [...tabs.slice(1), tabs[0]]) {
+      const p = await at((t) => { const r = BaseScreen.navRects().find(q => q.tab === t); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }, tab);
+      await clickCanvas(page, p.x, p.y); await page.waitForTimeout(260);
+      went.push(await at(() => BaseScreen.navRects().find(r => r.here)?.tab) === tab);
+      const a = await at(() => [UITrim.kept, UITrim.pixels]); await page.waitForTimeout(350); const b = await at(() => [UITrim.kept, UITrim.pixels]);
+      still.push(b[0] - a[0]);
+    }
+    ok(went.every(Boolean), `every room by its key (${went.filter(Boolean).length} of ${went.length})`);
+    ok(still.every(n => n <= 2), `a room standing still paints no new piece (${still.join(', ')})`);
+    const room = await at(() => [UITrim.kept, UITrim.KEEP, UITrim.pixels, UITrim.BUDGET]);
+    ok(room[0] < room[1] && room[2] < room[3], `and all nine rooms' pieces fit at once (${room[0]} of ${room[1]} pictures, ${(room[2] / 1e6).toFixed(1)} of ${room[3] / 1e6} M pixels)`);
+    /* the star beside three full squares */
+    await at(() => { BaseScreen._set({ tab: 'CREW' }); BaseScreen._act('bunk', 'a'); }); await page.waitForTimeout(400);
+    const star = (dx) => at((dx) => { const C = BaseScreen.barracksRects().card, i = Object.keys(SKILL_DEFS).indexOf('piloting'), x = C.x + 18 + (i % 2) * 172 + dx, y = C.y + 125 + Math.floor(i / 2) * 22, c = document.getElementById('game-canvas'), k = c.width / 1280;
+      const d = c.getContext('2d').getImageData(Math.round(x * k), Math.round(y * k), Math.round(15 * k), Math.round(15 * k)).data; let n = 0; for (let q = 0; q < d.length; q += 4) if (d[q] > 170 && d[q + 1] > 100 && d[q + 2] < 140) n++; return n; }, dx);
+    const lit = await star(91); await at(() => BaseScreen._act('bunk', 'b')); await page.waitForTimeout(250); const dark = await star(91);
+    ok(lit > 40 && dark === 0, `a gold star before three full squares, none for the one without (${lit} / ${dark} pixels)`);
+    ok(errors.length === 0, 'no page errors in the base' + (errors.length ? ':\n       ' + errors.join('\n       ') : ''));
+  } finally {
+    await page.close();
+    await host.close();
+  }
+}
+
+/** EVERY WINDOW OF THE BASE, GONE THROUGH BY MACHINE (update392): each ship, each thing on the shelf, each man, captain, job, poster
+ *  and page picked in turn, and one draw of each written down — every word and every box, cut to what is really on the screen.
+ *  No word may lie on another or across the edge of its window, no key or card stand on a window's frame. */
+async function session12(browser) {
+  section('SESSION 12 — every window of the base through its states: no word on another, no key on a frame (update392)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.addInitScript(() => { let q = 392; Math.random = () => { q = (q * 1103515245 + 12345) & 0x7fffffff; return q / 0x7fffffff; }; });      // the same jobs and names every time
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    await page.evaluate(() => {
+      const T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; T._newGame(); Base.setCorp('terra'); Story.on = () => true; Story.isDone = () => true; Story.captainHeld = () => false;
+      const b = Base.get(); b.warehouseLvl = 2; b.barracksLvl = 6; b.messLvl = 5; b.slotsLvl = 4; b.petsLvl = 4; Base.earn(50000);
+      T._openBase(); T.STATE = 'base';
+
+      /* ── the recorder ── */
+      const ctx = Renderer.getCtx(), main = ctx.canvas, host = {}; let L = null, path = null, clip = null, odd = false, st = [], mute = 0;      // `odd`: cut to a round hole — its boxes tell nothing
+      const box = (x, y, w, h) => { const m = ctx.getTransform(), X = [m.a * x + m.c * y + m.e, m.a * (x + w) + m.c * y + m.e, m.a * x + m.c * (y + h) + m.e, m.a * (x + w) + m.c * (y + h) + m.e],
+        Y = [m.b * x + m.d * y + m.f, m.b * (x + w) + m.d * y + m.f, m.b * x + m.d * (y + h) + m.f, m.b * (x + w) + m.d * (y + h) + m.f];
+        const q = { x: Math.min(...X), y: Math.min(...Y), r: Math.max(...X), b: Math.max(...Y) };
+        return clip ? { x: Math.max(q.x, clip.x), y: Math.max(q.y, clip.y), r: Math.min(q.r, clip.r), b: Math.min(q.b, clip.b) } : q; };
+      const put = (o) => { if (L && !(odd && o.k !== 't') && o.r > o.x + 0.5 && o.b > o.y + 0.5) L.push(o); };
+      const seen = (f) => { const m = typeof f === 'string' ? /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(f) : null; return (m ? +m[1] : typeof f === 'string' && /^#[0-9a-f]{8}$/i.test(f) ? parseInt(f.slice(7), 16) / 255 : 1) * ctx.globalAlpha; };
+      const over = (k, f) => { host[k] = ctx[k]; ctx[k] = function (...a) { if (L && !mute) f(...a); return host[k].apply(ctx, a); }; };
+      ['save', 'restore', 'clip'].forEach(k => { host[k] = ctx[k]; ctx[k] = function (...a) { if (L) { if (k === 'save') st.push([clip, odd]); else if (k === 'restore') [clip, odd] = st.pop() ?? [null, false]; else if (path) clip = path; else odd = true; } return host[k].apply(ctx, a); }; });
+      over('beginPath', () => { path = null; }); over('rect', (x, y, w, h) => { path = box(x, y, w, h); }); over('roundRect', (x, y, w, h) => { path = box(x, y, w, h); });
+      over('fill', () => { if (path && seen(ctx.fillStyle) > 0.7) put({ k: 'c', ...path }); });
+      over('fillRect', (x, y, w, h) => { if (seen(ctx.fillStyle) > 0.7) put({ k: 'c', ...box(x, y, w, h) }); });
+      over('drawImage', (im, ...a) => { if (ctx.globalAlpha < 0.7) return; const [x, y, w, h] = a.length === 2 ? [a[0], a[1], im.width, im.height] : a.length === 4 ? a : a.slice(4); put({ k: 'i', ...box(x, y, w, h) }); });
+      over('fillText', (t, x, y) => { t = String(t); if (!t.trim() || seen(ctx.fillStyle) < 0.2) return; const m = ctx.measureText(t);
+        put({ k: 't', t, ...box(x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) }); });
+      /* a piece of the finish: its own box, not the picture's with the glow round it */
+      ['panel', 'plate', 'card', 'key', 'row', 'bubble', 'field', 'holder', 'rail', 'socket'].forEach(n => { const f = UITrim[n]; if (typeof f !== 'function') return;
+        UITrim[n] = function (c, x, y, w, h, ...a) { mute++; try { return f.call(this, c, x, y, w, h, ...a); } finally { mute--; if (c.canvas === main) put({ k: n === 'panel' ? 'c' : 'i', u: n, tight: !!a[0]?.tight, ...box(x, y, w, h) }); } }; });
+      ['drawCrewCard', 'drawWeaponCard'].forEach(n => { const f = Renderer[n]; Renderer[n] = function (c, q, x, y, size, o = {}) { if (c.canvas === main && o.w && o.h) put({ k: 'i', u: 'card', ...box(x, y, o.w, o.h) }); return f.apply(this, arguments); }; });
+      const lie = (a, b) => [Math.min(a.r, b.r) - Math.max(a.x, b.x), Math.min(a.b, b.b) - Math.max(a.y, b.y)], size = (a) => (a.r - a.x) * (a.b - a.y);
+      window.__look = () => {
+        BaseScreen.draw(ctx); L = []; clip = null; odd = false; st = []; path = null;
+        try { BaseScreen.draw(ctx); } finally { window.__raw = L; L = null; }
+        const o = window.__raw, words = [], out = [];
+        o.forEach((e, i) => { if (e.k === 't') { words.push({ ...e, i }); return; } if (size(e) < 200) return; words.forEach(t => { const [w, h] = lie(t, e); if (w > 0 && h > 0 && w * h > 0.55 * size(t)) t.under = true; }); });
+        const v = words.filter(t => !t.under);
+        v.forEach((a, i) => v.slice(i + 1).forEach(b => { if (a.t === b.t && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 3) return; const [w, h] = lie(a, b);
+          if (w > 1.5 && h > 1.5 && w * h > 0.06 * Math.min(size(a), size(b))) out.push(`"${a.t.slice(0, 34)}" on "${b.t.slice(0, 34)}"`); }));
+        v.forEach(t => { let on = -1; o.forEach((e, i) => { if (i < t.i && e.k !== 't' && t.x >= e.x - 1 && t.r <= e.r + 1 && t.y >= e.y - 1 && t.b <= e.b + 1) on = i; });
+          for (let i = on + 1; i < t.i; i++) { const e = o[i]; if (e.k !== 'c' || size(e) < 5000 || e.r - e.x > 1270) continue;
+            const inY = t.y > e.y && t.b < e.b, inX = t.x > e.x && t.r < e.r;
+            if ((inY && ((t.x < e.r - 4 && t.r > e.r + 4) || (t.x < e.x - 4 && t.r > e.x + 4))) || (inX && ((t.y < e.y - 1.5 && t.b > e.y + 1.5) || (t.y < e.b - 1.5 && t.b > e.b + 1.5)))) { out.push(`"${t.t.slice(0, 40)}" across an edge at ${Math.round(e.r)},${Math.round(e.b)}`); break; } } });
+        const pc = o.filter(e => e.u);
+        pc.forEach((q, i) => { if (!['key', 'card', 'row', 'field', 'bubble'].includes(q.u)) return; let P = null; const cx = (q.x + q.r) / 2, cy = (q.y + q.b) / 2;
+          pc.slice(0, i).forEach(p => { if (p.u === 'panel' && cx > p.x && cx < p.r && cy > p.y && cy < p.b && q.r - q.x < p.r - p.x) P = p; }); if (!P) return;
+          const near = Math.min(q.x - P.x, P.r - q.r, q.y - P.y, P.b - q.b); if (near < (P.tight ? 9.5 : 8.5)) out.push(`the ${q.u} "${o.find(e => e.k === 't' && e.x >= q.x - 1 && e.r <= q.r + 1 && e.y >= q.y - 1 && e.b <= q.b + 1)?.t.slice(0, 30) ?? ''}" ${near.toFixed(1)} px from its window's edge`); });
+        return { n: v.length, out };
+      };
+
+      /* ── the states ── */
+      const S = window.__states = [], add = (room, n, f) => S.push({ room, n, f }), tab = (t) => { BaseScreen._act('confirmNo'); BaseScreen._act('renameCancel'); BaseScreen._act('dossierClose'); BaseScreen._act('chronClose'); BaseScreen._set({ screen: null, town: false, tab: t }); };
+      const man = (name, race, sk, arm, rar) => { const d = new CrewMember({ name, race, isPlayer: true, skills: Object.fromEntries(Object.entries(sk).map(([k, v]) => [k, { level: v, xp: 0 }])) }).serialise(); if (arm) { d.sidearm = arm; d.sidearmRarity = rar; } return d; };
+      const all3 = Object.fromEntries(Object.keys(SKILL_DEFS).map(k => [k, 3])), names = ['Bartholomew L', 'Zola', 'Maximiliana V', 'Ed', 'Ines', 'Kai', 'Noor', 'Bran'];
+      const crew = (n) => names.slice(0, n).map((q, i) => man(q, ['terra', 'aquarius', 'pegasus', 'phoenix'][i % 4], [all3, { combat: 3 }, {}, { piloting: 3, repair: 2 }][i % 4], [undefined, 'laser_rifle', 'plasma_pistol', 'laser_knife'][i % 4], ['metal', 'gold', 'silver', 'helium'][(i >> 1) % 4]));
+      const hull = (k, guns = []) => { const s = new Ship(k, true, 80, 120); guns.forEach((g, i) => { try { s.installWeapon(g, i); } catch (e) { /* no such mount */ } }); Base.get().ships = [{ key: k, data: s.serialise() }]; Base.setCorp(houseOfHull(k) || 'terra'); BaseScreen._set({ shipIdx: 0 }); BaseScreen._act('yardView', null); };
+      Object.keys(SHIP_CATALOG).forEach((k, i) => { add('HANGAR', k, () => { tab('HANGAR'); BaseScreen._set({ interior: i % 3 === 0 }); hull(k); }); add('ARMOURY', k, () => { hull(k, ['laser_burst', 'beam_basic', 'missile_basic', 'laser_heavy']); tab('ARMOURY'); }); });
+      ['terra', 'aquarius', 'pegasus', 'phoenix'].forEach(c => Object.keys(HOUSE_YARDS[c].line).forEach(k => add('HANGAR', 'the yard: ' + k, () => { tab('HANGAR'); hull(HOUSE_YARDS[c].start); BaseScreen._act('yardView', k); })));
+      add('HANGAR', 'sell her?', () => { tab('HANGAR'); BaseScreen._act('yardView', null); BaseScreen._act('sellShip', 0); }); add('HANGAR', 'a berth?', () => { tab('HANGAR'); BaseScreen._act('upgradeAsk', 'slot'); });
+      add('ARMOURY', 'every gun', () => { Object.keys(WEAPON_DEFS).slice(0, 9).forEach(k => Base.storeWeapon(k)); tab('ARMOURY'); }); add('ARMOURY', 'sell it?', () => BaseScreen._act('sellGun', 0));
+      for (let i = 0; i < 8; i++) add('BARRACKS', names[i], () => { Base.get().barracks = crew(8); tab('CREW'); const id = Base.get().barracks[i].id; if (BaseScreen.bunkSel() !== id) BaseScreen._act('bunk', id); });
+      add('BARRACKS', 'a new name', () => BaseScreen._act('rename', Base.get().barracks[0].id)); add('BARRACKS', 'pods?', () => { tab('CREW'); BaseScreen._act('upgradeAsk', 'barracks'); }); add('BARRACKS', 'nobody', () => { Base.get().barracks = []; tab('CREW'); });
+      const cap = (i, lv) => { const c = Commander.fromCrew({ id: 'cap' + i, name: ['Mira Vance', 'Bartholomew L', 'Ed', 'Otto Reyes', 'Maximiliana V'][i], race: 'terra', skills: { combat: { level: 3, xp: 0 } } }); c.level = lv; c.karma = [50, -80, 0, 100, -30][i]; return c; };
+      [0, 1, 3, 5].forEach(n => [1, 24].forEach(lv => add('MESS', `${n} captains, level ${lv}`, () => { Base.setCorp('terra'); const b = Base.get(); b.barracks = crew(4); b.commanders = Array.from({ length: n }, (_, i) => cap(i, lv)); tab('MESS'); })));
+      for (let i = 0; i < 3; i++) add('MESS', 'his file ' + i, () => { tab('MESS'); BaseScreen._act('dossier', Base.get().commanders[i].id); });
+      [1, 4].forEach(n => add('MESS', n + ' animals', () => { tab('MESS'); Base.get().pets = []; for (let i = 0; i < n; i++) Base.adoptCat(['ginger', 'black'][i % 2], true); })); add('MESS', 'a pen?', () => { tab('MESS'); BaseScreen._act('upgradeAsk', 'pets'); });
+      Object.keys(CARGO_ITEMS).forEach(k => add('SUPPLY', k, () => { const g = Base.warehouseGrid(); g.items.length = 0; let it; try { it = new CargoItem(k, CARGO_ITEMS[k].cat === 'weapon' ? 'laser_basic' : undefined); } catch (e) { return; }
+        it.x = 0; it.y = 0; g.items.push(it); Base.commitWarehouse(g); BaseScreen._set({ shipIdx: 0 }); tab('SUPPLY'); if (BaseScreen.shelfSel() !== '0,0') BaseScreen._act(CARGO_ITEMS[k] && 'shelfPick', '0,0'); if (BaseScreen.shelfSel() !== '0,0') BaseScreen._act('shelfPick', '0,0'); }));
+      const jobs = []; for (let i = 0; i < 4; i++) { Base.get().jobs = null; jobs.push(...Base.jobs()); }
+      jobs.forEach((j, i) => add('DISPATCH', j.kind + ' ' + i, () => { Base.get().jobs = [0, 1, 2].map(q => ({ ...jobs[(i + q) % jobs.length], taken: i % 3 === 0 })); tab('DISPATCH'); BaseScreen._act('jobPick', 0); }));
+      for (let i = 0; i < 6; i++) add('WANTED', 'poster ' + i, () => { while (Save.wanted().length < 6 && Save.addWanted(1 + i % 4)); if (i === 3) Save.huntWanted(Save.wanted()[3].id); tab('WANTED'); BaseScreen._act('poster', i); }); add('WANTED', 'hunt him?', () => BaseScreen._act('huntAsk', Save.wanted()[0].id));
+      add('THE GATE', 'the board', () => tab('GATE')); [0, 1, 14].forEach(n => add('THE HILL', n + ' graves', () => { const g = Save.getGraveyard(); g.length = 0; for (let i = 0; i < n; i++) g.push({ buried: true, cause: 'boarders', date: 'day ' + i, name: names[i % 8], race: 'terra', role: 'crew', sector: 1 + i % 4, kills: i, wins: i, battles: i, skills: {} }); tab('MEMORIAL'); }));
+      Object.keys(SHIP_CATALOG).forEach((k, i) => [0, 2, 8].forEach(n => { if (n !== 8 && i % 4) return; add('LOADOUT', `${k}, ${n} aboard`, () => { tab('HANGAR'); hull(k, ['laser_burst', 'beam_basic']); while (Base.armoury().length < 5 && Base.storeWeapon('laser_basic')); const b = Base.get(); b.barracks = [...crew(n), ...crew(4).map((c, q) => ({ ...c, id: 'home' + q }))]; b.commanders = n ? [cap(0, 24)] : [];
+        BaseScreen._set({ picked: [] }); BaseScreen._act('loadout'); BaseScreen._set({ picked: b.barracks.slice(0, n).map(c => c.id), commanderId: n ? 'cap0' : null, petId: n ? b.pets[0]?.id : null }); }); }));
+      /* the captain's file, from an empty one to the fullest; the moons on the map; the town; a crate; his road */
+      const road = Object.keys(Commander.ORDERS).filter(k => Commander.pathOf(k));
+      [[0, 0, 50], [2, 1, 50], [4, 4, 100], [8, 4, 0]].forEach(([n, t, k]) => add('CAPTAIN', `${n} trades, ${t} specialties, karma ${k}`, () => { const c = cap(0, 24); c.karma = k; c.specialties = Object.keys(SKILL_DEFS).slice(0, n); c.tree = road.slice(0, t); c.attrs = { knowledge: 6, intelligence: t, leadership: t, endurance: t };
+        Base.get().commanders = [c]; tab('MESS'); BaseScreen._act('dossier', 'cap0'); }));
+      add('THE MOONS', 'the map', () => { tab('HANGAR'); BaseScreen._set({ screen: 'dest' }); }); ['phobos', 'io', 'ganymede', 'enceladus', 'triton', 'luna'].forEach(m => add('THE MOONS', m, () => BaseScreen._act('destMoon', m)));
+      ['terra', 'aquarius', 'pegasus', 'phoenix'].forEach(c => add('THE TOWN', c, () => { tab('HANGAR'); Base.setCorp(c); BaseScreen._set({ town: true }); })); add('THE TOWN', 'a sealed crate', () => { const q = Base.awardCrate('act', 1); BaseScreen._act('yardCrate', q.id); }); add('THE TOWN', 'closed again', () => BaseScreen._act('yardCrateClose'));
+      add('THE CHRONICLE', 'the pages', () => { tab('MESS'); Lore.PAGES.forEach(p => Base.notePage?.(p.id)); BaseScreen._act('chronicle'); }); Lore.PAGES.forEach(p => add('THE CHRONICLE', p.id, () => { tab('MESS'); BaseScreen._act('chronicle'); BaseScreen._act('chronPage', p.id); }));
+    });
+    const rooms = await page.evaluate(() => { const R = {}, say = console.error; __states.forEach(s => { let r; try { s.f(); r = __look(); } catch (e) { r = { n: 0, out: ['ERROR ' + e.message] }; }
+      const q = R[s.room] = R[s.room] ?? { states: 0, words: 0, out: [] }; q.states++; q.words += r.n; r.out.slice(0, 3).forEach(o => q.out.push(`${s.n}: ${o}`)); }); void say; return R; });
+    for (const [room, r] of Object.entries(rooms)) ok(r.out.length === 0 && r.words > 15 * r.states, `${room}: ${r.states} states, ${r.words} words${r.out.length ? ':\n       ' + r.out.slice(0, 8).join('\n       ') : ''}`);
+    ok(Object.keys(rooms).length === 14, `fourteen rooms and windows (${Object.keys(rooms).length})`);
+    ok(errors.length === 0, 'no page errors on the way' + (errors.length ? ':\n       ' + errors.join('\n       ') : ''));
+  } finally {
+    await page.close();
+    await host.close();
+  }
+}
+
 // ════════════════════════════════════════════════════════════
 
 /** Launch Chromium.
@@ -1410,6 +1565,8 @@ async function launchBrowser() {
     await session8(browser);
     await session9(browser);
     await session10(browser);
+    await session11(browser);
+    await session12(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

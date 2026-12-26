@@ -398,8 +398,8 @@ const PortView = (() => {
       ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
       ctx.strokeStyle = s.col + '88'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
     }
-    ctx.fillStyle = s.col; ctx.fillRect(R.x, R.y, 3, 24);
-    _text(ctx, s.name, R.x + 12, R.y + 17, s.col, 13, 'left', 'bold');
+    _tab(ctx, R.x, R.y, s.col);
+    _text(ctx, s.name, R.x + 12, R.y + (_trimOn() ? 21 : 17), s.col, 13, 'left', 'bold');
     const v = vendor(i);
     const pc = (typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(v) : null;
     const size = Math.min(88, R.w - 24);
@@ -483,8 +483,8 @@ const PortView = (() => {
       ctx.fillStyle = 'rgba(8,12,20,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h);
       ctx.strokeStyle = '#ffd70066'; ctx.lineWidth = 1; ctx.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
     }
-    ctx.fillStyle = '#ffd700'; ctx.fillRect(R.x, R.y, 3, 24);
-    _text(ctx, 'THIS VISIT', R.x + 12, R.y + 17, '#ffd700', 13, 'left', 'bold');
+    _tab(ctx, R.x, R.y, '#ffd700');
+    _text(ctx, 'THIS VISIT', R.x + 12, R.y + (_trimOn() ? 21 : 17), '#ffd700', 13, 'left', 'bold');
     let y = R.y + 42;
     if (!L.length) { _text(ctx, 'nothing has changed hands yet', R.x + 12, y, '#5a7090', 10); y += 14; }
     const room = Math.max(1, Math.floor((R.h - 120) / 14));
@@ -806,11 +806,15 @@ const PortView = (() => {
      kit's glass, the buttons the kit's plates; the old flat boxes when the kit is off (the old suites) or its art missing */
   const KIT = { on: true };
   const _kitOn = () => KIT.on && typeof UIKit !== 'undefined' && !!UIKit.panel && !!UIKit.button;
+  /** The gold finish of update392 (js/uitrim.js): here its windows stand 8–12 px apart, so they wear its narrow frame. */
+  const _trimOn = () => _kitOn() && typeof UITrim !== 'undefined' && UITrim.on();
+  /** The coloured tab at a window's corner — under the finish the corner is gold already. */
+  const _tab = (ctx, x, y, col, h = 24) => { if (_trimOn()) return; ctx.fillStyle = col; ctx.fillRect(x, y, 3, h); };
   /** A panel at x, y, w, h in the kit's glass, its rim in `col`'s hue. False when the kit is off — draw the old box. */
   function _kpanel(ctx, x, y, w, h, col) {
     if (!_kitOn()) return false;
     const m = /#([0-9a-f]{6})/i.exec(String(col ?? ''));
-    UIKit.panel(ctx, x, y, w, h, { accent: m ? '#' + m[1] : '#4db8ff', glass: 0.9 });
+    UIKit.panel(ctx, x, y, w, h, { accent: m ? '#' + m[1] : '#4db8ff', glass: 0.9, tight: true });
     return true;
   }
   /** A button in the kit's plates. False when the kit is off. */
@@ -1102,8 +1106,11 @@ const PortView = (() => {
     const R = tankStripRects();
     const one = (kind, B, F) => {
       const col = kind === 'air' ? '#8fd4ff' : '#ff6b7a', f = Tanks.frac(sh, kind), low = f < TANKS.LOW;
+      if (_trimOn()) UIKit.card(ctx, B.x, B.y, B.w, B.h, { accent: col });
+      else {
       ctx.fillStyle = 'rgba(8,12,22,0.9)'; ctx.fillRect(B.x, B.y, B.w, B.h);
       ctx.strokeStyle = col + '66'; ctx.lineWidth = 1; ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1);
+      }
       _text(ctx, kind === 'air' ? 'AIR' : 'He2', B.x + 10, B.y + 14, col, 11, 'left', 'bold');
       // the same gauges as on the console (update194): a dial for the air, a sight glass for the He2
       if (kind === 'air') Tanks.drawDial(ctx, B.x + 56, B.y + 17, 12, f, { leak: Tanks.leakRate(sh, kind) > 0 });
@@ -1225,7 +1232,7 @@ const PortView = (() => {
     };
     if (offer) {
       const col = PLAN_COL[offer.type] ?? '#1aff8c', can = cc >= offer.cost;
-      box(C, 'rgba(8,12,22,0.92)', col + '88'); ctx.fillStyle = col; ctx.fillRect(C.x, C.y, 3, C.h);
+      box(C, 'rgba(8,12,22,0.92)', col + '88'); _tab(ctx, C.x, C.y, col, C.h);
       _text(ctx, `NEW: ${offer.label.toUpperCase()}`, C.x + 18, C.y + 32, col, 18, 'left', 'bold');
       _text(ctx, 'LEVEL 1', C.x + C.w - 18, C.y + 32, '#e8f4ff', 13, 'right', 'bold');
       picture(offer.type);
@@ -1234,13 +1241,17 @@ const PortView = (() => {
       _text(ctx, empties ? 'an empty bay — click a green one on your ship' : 'an empty bay — and this hull has none', C.x + 78, C.y + 292, empties ? '#1aff8c' : '#ff5566', 11);
       _text(ctx, 'LEVELS', C.x + 18, C.y + 314, '#7a90a8', 10, 'left', 'bold');
       _text(ctx, `starts at 1 · up to ${offer.maxLevel}, upgraded here`, C.x + 78, C.y + 314, '#c8d8f0', 11);
+      const oHead = !empties ? 'NO EMPTY BAY' : can ? `PICK A GREEN BAY  ·  ${offer.cost} CC` : `NEED ${offer.cost - cc} MORE CC`;
+      if (_trimOn()) UIKit.button(ctx, PLAN_UP.x, PLAN_UP.y, PLAN_UP.w, PLAN_UP.h, oHead, { accent: '#1aff8c', on: can && !!empties, state: can && empties ? 'normal' : 'disabled', size: 15, icon: can && empties ? 'arrow' : 'padlock', sub: 'ESC puts the plans back' });
+      else {
       box(PLAN_UP, 'rgba(26,255,140,0.10)', can && empties ? '#1aff8c' : '#3a3a4a', false);
       _text(ctx, !empties ? 'NO EMPTY BAY' : can ? `PICK A GREEN BAY  ·  ${offer.cost} CC` : `NEED ${offer.cost - cc} MORE CC`, PLAN_UP.x + PLAN_UP.w / 2, PLAN_UP.y + 23, can && empties ? '#1aff8c' : '#6a6a7a', 15, 'center', 'bold');
       _text(ctx, 'ESC puts the plans back', PLAN_UP.x + PLAN_UP.w / 2, PLAN_UP.y + 41, '#5f7893', 10, 'center');
+      }
     } else if (selRoom && selRoom.type !== 'empty') {
       const col = PLAN_COL[selRoom.type] ?? '#4db8ff', L = planLevel(selRoom);
       const label = selRoom.type === 'reactor' ? 'Reactor' : (selRoom.system?.label ?? selRoom.type);
-      box(C, 'rgba(8,12,22,0.92)', col + '88'); ctx.fillStyle = col; ctx.fillRect(C.x, C.y, 3, C.h);
+      box(C, 'rgba(8,12,22,0.92)', col + '88'); _tab(ctx, C.x, C.y, col, C.h);
       _text(ctx, label.toUpperCase(), C.x + 18, C.y + 32, col, 20, 'left', 'bold');
       _text(ctx, `LEVEL ${L.l} / ${L.m}`, C.x + C.w - 18, C.y + 32, '#e8f4ff', 13, 'right', 'bold');
       picture(selRoom.type);
@@ -1277,16 +1288,23 @@ const PortView = (() => {
       const hangar = selRoom.type === 'hangar' && typeof Fighters !== 'undefined';
       const UPB = hangar ? { ...PLAN_UP, w: PLAN_UP.w / 2 - 4 } : PLAN_UP;
       const uh = can && hot(UPB);
+      const uHead = up?.top ? 'MAX LEVEL' : can ? `${hangar ? 'BAY' : 'UPGRADE'}  ▶  ${up.cost} CC` : up?.block ?? '—', uSub = up?.top ? 'nothing more a yard can do' : can ? `${cc} CC → ${cc - up.cost} CC after` : `${up?.cost ?? 0} CC`;
+      if (_trimOn()) UIKit.button(ctx, UPB.x, UPB.y, UPB.w, UPB.h, uHead, { accent: '#ffd700', main: !!can, state: !can ? 'disabled' : uh ? 'hover' : 'normal', size: hangar ? 13 : 16, icon: up?.top ? 'check' : can ? 'upgrade' : 'padlock', sub: uSub });      // the window's one bright key (update392)
+      else {
       box(UPB, uh ? 'rgba(255,215,0,0.24)' : can ? 'rgba(255,215,0,0.14)' : 'rgba(10,10,16,0.8)', can ? '#ffd700' : '#3a3a4a', false);
       _text(ctx, up?.top ? 'MAX LEVEL' : can ? `${hangar ? 'BAY' : 'UPGRADE'}  ▶  ${up.cost} CC` : up?.block ?? '—', UPB.x + UPB.w / 2, UPB.y + 23, can ? '#ffd700' : '#6a6a7a', hangar ? 13 : 16, 'center', 'bold');
       _text(ctx, up?.top ? 'nothing more a yard can do' : can ? `${cc} CC → ${cc - up.cost} CC after` : `${up?.cost ?? 0} CC`, UPB.x + UPB.w / 2, UPB.y + 41, '#9a8a50', 10, 'center');
+      }
       if (can) _zones.push({ act: 'plUp', arg: { op: up.op }, ...UPB });
       if (hangar) {
         const F = { ...PLAN_UP, x: PLAN_UP.x + PLAN_UP.w / 2 + 4, w: PLAN_UP.w / 2 - 4 }, fp = planFighter(selRoom);
         const fc = fp && !fp.block, fh = fc && hot(F);
+        if (_trimOn()) UIKit.button(ctx, F.x, F.y, F.w, F.h, fp ? (fc ? `${fp.label}  ${fp.cost} CC` : fp.block) : '—', { accent: '#9fb8ff', state: !fc ? 'disabled' : fh ? 'hover' : 'normal', size: 12, sub: fp?.sub ?? '' });
+        else {
         box(F, fh ? 'rgba(159,184,255,0.24)' : fc ? 'rgba(159,184,255,0.14)' : 'rgba(10,10,16,0.8)', fc ? '#9fb8ff' : '#3a3a4a', false);
         _text(ctx, fp ? (fc ? `${fp.label}  ${fp.cost} CC` : fp.block) : '—', F.x + F.w / 2, F.y + 23, fc ? '#cfe0ff' : '#6a6a7a', 12, 'center', 'bold');
         _text(ctx, fp?.sub ?? '', F.x + F.w / 2, F.y + 41, '#7a8ab0', 10, 'center');
+        }
         if (fc) _zones.push({ act: 'plUp', arg: { op: fp.op }, ...F });
       }
     } else {
@@ -1306,16 +1324,22 @@ const PortView = (() => {
     const n = Math.min(offers.length, 6);
     offers.slice(0, n).forEach((o, i) => {
       const r = planSaleRect(i, n), col = PLAN_COL[o.type] ?? '#1aff8c', sel = o.key === _plan.offer, can = cc >= o.cost;
-      box(r, sel ? 'rgba(26,255,140,0.12)' : hot(r) && can ? 'rgba(26,40,60,0.95)' : 'rgba(14,20,34,0.95)', sel ? '#1aff8c' : '#1e2d4a');
+      if (_trimOn()) UIKit.card(ctx, r.x, r.y, r.w, r.h, { accent: '#1aff8c', sel, hot: can && hot(r), locked: !can });
+      else box(r, sel ? 'rgba(26,255,140,0.12)' : hot(r) && can ? 'rgba(26,40,60,0.95)' : 'rgba(14,20,34,0.95)', sel ? '#1aff8c' : '#1e2d4a');
       /* what it does in three lines, the card's whole width (update391: two were not enough — „tap to vanish for a few seconds, then”) */
-      ctx.fillStyle = '#05070d'; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, 60);
+      /* …and in four under the finish of update392, its picture a little lower: CARBONITE still broke off */
+      const gild = _trimOn(), ph = gild ? 48 : 60;
+      ctx.fillStyle = '#05070d'; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, ph);
       const img = art(o.type);
-      if (img) { const ah = 60, aw = Math.min(r.w - 16, ah * img.width / img.height); card(o.type, img, r.x + (r.w - aw) / 2, r.y + 8, aw, aw * img.height / img.width); }
-      _text(ctx, o.label.toUpperCase(), r.x + 10, r.y + 84, col, 12, 'left', 'bold');
-      wrap(o.line, r.x + 10, r.y + 98, (r.w - 18) / 5.04, '#9fb4d0', 9, 3);
-      const br = { x: r.x + 10, y: r.y + 132, w: r.w - 20, h: 26 };
+      if (img) { const ah = ph, aw = Math.min(r.w - 16, ah * img.width / img.height); card(o.type, img, r.x + (r.w - aw) / 2, r.y + 8, aw, aw * img.height / img.width); }
+      _text(ctx, o.label.toUpperCase(), r.x + 10, r.y + (gild ? 71 : 84), col, 12, 'left', 'bold');
+      wrap(o.line, r.x + 10, r.y + (gild ? 85 : 98), (r.w - 18) / 5.04, gild ? '#b4c4d8' : '#9fb4d0', 9, gild ? 4 : 3);
+      const br = { x: r.x + 10, y: r.y + (gild ? 133 : 132), w: r.w - 20, h: gild ? 24 : 26 };
+      if (_trimOn()) UIKit.button(ctx, br.x, br.y, br.w, br.h, sel ? 'PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, { accent: '#1aff8c', on: sel, state: !can ? 'disabled' : hot(r) ? 'hover' : 'normal', size: 12, icon: sel ? 'check' : can ? 'cart' : 'padlock' });
+      else {
       box(br, sel ? 'rgba(26,255,140,0.25)' : can ? 'rgba(26,255,140,0.08)' : 'rgba(10,10,16,0.8)', can ? '#1aff8c' : '#3a3a4a', false);
       _text(ctx, sel ? '▶ PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, br.x + br.w / 2, br.y + 17, can ? '#1aff8c' : '#6a6a7a', 11, 'center', 'bold');
+      }
       if (can) _zones.push({ act: 'plOffer', arg: o.key, ...r });
     });
 
@@ -1326,8 +1350,11 @@ const PortView = (() => {
       box(L, 'rgba(8,12,22,0.92)', '#4db8ff66');
       _text(ctx, 'HULL — REPAIR', L.x + 14, L.y + 22, '#4db8ff', 12, 'left', 'bold');
       _text(ctx, `${hp} / ${max}`, L.x + L.w - 14, L.y + 22, col, 13, 'right', 'bold');
+      if (_trimOn()) UIKit.bar(ctx, L.x + 14, L.y + 27, L.w - 28, 18, hp / Math.max(1, max), { col, segments: Math.min(24, max) });
+      else {
       ctx.fillStyle = '#0a1018'; ctx.fillRect(L.x + 14, L.y + 32, L.w - 28, 8);
       ctx.fillStyle = col; ctx.fillRect(L.x + 14, L.y + 32, (L.w - 28) * hp / Math.max(1, max), 8);
+      }
       _text(ctx, missing ? `${missing} HP to weld · ${s.stock?.hullRepair ?? 0} HP of plate here · ${s.hullRepairCost(1)} CC a point`
                          : 'the hull is sound — nothing to weld', L.x + 14, L.y + 58, missing ? '#c8d8f0' : '#1aff8c', 10);
       const opts = weldOptions();
@@ -1495,18 +1522,27 @@ const PortView = (() => {
     ctx.restore();
     if (hull) {
       const ih = Utils.pointInRect(Input.mouse.x, Input.mouse.y, INTERIOR.x, INTERIOR.y, INTERIOR.w, INTERIOR.h);
+      if (_trimOn()) UIKit.button(ctx, INTERIOR.x, INTERIOR.y, INTERIOR.w, INTERIOR.h, _interior ? 'EXTERIOR  [I]' : 'OUR SHIP INSIDE  [I]', { accent: '#4db8ff', state: ih ? 'hover' : 'normal', size: 11, icon: 'interior' });
+      else {
       ctx.fillStyle = ih ? 'rgba(77,184,255,0.25)' : 'rgba(5,8,14,0.82)'; ctx.fillRect(INTERIOR.x, INTERIOR.y, INTERIOR.w, INTERIOR.h);
       ctx.strokeStyle = '#4db8ff'; ctx.lineWidth = 1; ctx.strokeRect(INTERIOR.x + 0.5, INTERIOR.y + 0.5, INTERIOR.w - 1, INTERIOR.h - 1);
       _text(ctx, _interior ? '◉ EXTERIOR  [I]' : '◉ OUR SHIP INSIDE  [I]', INTERIOR.x + INTERIOR.w / 2, INTERIOR.y + 17, '#4db8ff', 11, 'center', 'bold');
+      }
       _zones.push({ act: 'interior', ...INTERIOR });
       if (canPour()) {
         const h = Tanks.inHold(_ship), ph = Utils.pointInRect(Input.mouse.x, Input.mouse.y, POUR.x, POUR.y, POUR.w, POUR.h);
+        const gild = _trimOn();
+        if (!gild) {
         ctx.fillStyle = ph ? 'rgba(26,255,140,0.25)' : 'rgba(5,8,14,0.85)'; ctx.fillRect(POUR.x, POUR.y, POUR.w, POUR.h);
         ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 1; ctx.strokeRect(POUR.x + 0.5, POUR.y + 0.5, POUR.w - 1, POUR.h - 1);
+        }
         const L = (typeof TANKS !== 'undefined' ? TANKS.HE2_L : 10);
         const what = [h.he2 ? `He2 ${h.he2 * L} L` : '', h.air ? `AIR ${Math.round(h.air)} L` : ''].filter(Boolean).join(' · ');
+        if (gild) UIKit.button(ctx, POUR.x, POUR.y, POUR.w, POUR.h, 'FILL TANKS FROM HOLD — FREE', { accent: '#1aff8c', state: ph ? 'hover' : 'normal', size: 12, sub: `in the hold: ${what}` });
+        else {
         _text(ctx, 'FILL TANKS FROM HOLD — FREE', POUR.x + POUR.w / 2, POUR.y + 14, '#1aff8c', 11, 'center', 'bold');
         _text(ctx, `in the hold: ${what}`, POUR.x + POUR.w / 2, POUR.y + 27, '#9fe8c0', 9, 'center');
+        }
         _zones.push({ act: 'pour', ...POUR });
       }
     }

@@ -249,7 +249,8 @@ const Drill = (() => {
     const R = typeof UIKit !== 'undefined' && UIKit.rich;
     let hy = y + 54;                                            // how tall its lines make it (update369: icons in them)
     st.lines.forEach((runs, k) => { hy = (R ? UIKit.richEnd(ctx, runs, x + 72, hy, { maxW: w - 84, lh: 15 }).y : _runs(ctx, runs, x + 72, hy, w - 84, 14)) + (k === 0 ? 18 : 15); });
-    const h = Math.max(118, hy - y + (st.next || st.cap ? 26 : 12));
+    const kit = typeof UIKit !== 'undefined' && !!UIKit.button;
+    const h = Math.max(118, hy - y + (st.next || st.cap ? 32 : 18));                 // its last row clear of the lines over it and the frame under it (update392)
     const a = Math.min(1, T / DRILL.FADE);
     ctx.save(); ctx.globalAlpha = a;
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
@@ -263,20 +264,20 @@ const Drill = (() => {
     ctx.font = '11px Share Tech Mono, monospace';
     let yy = y + 54;
     st.lines.forEach((runs, k) => { yy = (R ? UIKit.rich(ctx, runs, x + 72, yy, { maxW: w - 84, lh: 15 }).y : _runs(ctx, runs, x + 72, yy, w - 84, 14)) + (k === 0 ? 18 : 15); });
-    ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893';
-    const skip = { x: x + w - 86, y: y + 6, w: 78, h: 16 };
-    ctx.fillText('SKIP THE DRILL', x + w - 10, y + 18); ctx.textAlign = 'left';
+    const over = (r) => typeof Input !== 'undefined' && Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+    /* a small quiet key, off the corner of the frame (update392: a dim word whose end lay on the gold step) */
+    const skip = kit ? { x: x + w - 118, y: y + 12, w: 104, h: 18 } : { x: x + w - 86, y: y + 6, w: 78, h: 16 };
+    if (kit) UIKit.button(ctx, skip.x, skip.y, skip.w, skip.h, 'SKIP THE DRILL', { accent: '#8aa0ba', size: 9, icon: false, state: over(skip) ? 'hover' : 'normal' });
+    else { ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#5f7893'; ctx.fillText('SKIP THE DRILL', x + w - 10, y + 18); }
+    ctx.textAlign = 'left';
     let next = null;
     if (st.next) {
-      next = { x: x + w - 120, y: y + h - 30, w: 108, h: 22 };
-      if (typeof UIKit !== 'undefined' && UIKit.button) {
-        const hot = typeof Input !== 'undefined' && Utils.pointInRect(Input.mouse.x, Input.mouse.y, next.x, next.y, next.w, next.h);
-        UIKit.button(ctx, next.x, next.y, next.w, next.h, st.last ? 'GOT IT' : 'NEXT  ▶', { accent: GOLD, main: true, state: hot ? 'hover' : 'normal' });
-      } else { ctx.strokeStyle = GOLD; ctx.strokeRect(next.x, next.y, next.w, next.h); ctx.fillStyle = GOLD; ctx.fillText(st.last ? 'GOT IT' : 'NEXT ▶', next.x + 30, next.y + 15); }
+      next = { x: x + w - 122, y: y + h - 35, w: 108, h: 22 };
+      if (kit) UIKit.button(ctx, next.x, next.y, next.w, next.h, st.last ? 'GOT IT' : 'NEXT  ▶', { accent: GOLD, main: true, state: over(next) ? 'hover' : 'normal' }); else { ctx.strokeStyle = GOLD; ctx.strokeRect(next.x, next.y, next.w, next.h); ctx.fillStyle = GOLD; ctx.fillText(st.last ? 'GOT IT' : 'NEXT ▶', next.x + 30, next.y + 15); }
     } else {
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#7a90a8';
-      ctx.fillText(st.cap ? 'press the key — the card goes on by itself' : 'do it on her deck — the card goes on by itself', x + 72, y + h - 10);
-      if (st.cap) spaceKey(ctx, x + w - 142, y + h - 34, 130, 24, T);
+      ctx.fillText(st.cap ? 'press the key — the card goes on by itself' : 'do it on her deck — the card goes on by itself', x + 72, y + h - 14);
+      if (st.cap) spaceKey(ctx, x + w - 144, y + h - 38, 130, 24, T);
     }
     ctx.restore();
     _card = { x, y, w, h, skip, next };
@@ -296,7 +297,7 @@ const Drill = (() => {
     words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if ((ctx.measureText?.(t)?.width ?? t.length * 6.6) > w - 84 && line) { lines.push(line); line = wd; } else line = t; });
     if (line) lines.push(line);
     const endY = R ? UIKit.richEnd(ctx, text, x + 70, y + 47, { maxW: w - 84, lh: 15 }).y : y + 47 + (lines.length - 1) * 14;
-    const h = Math.max(64, endY - y + 12);
+    const h = Math.max(66, endY - y + 16);
     if (typeof UIKit !== 'undefined' && UIKit.panel) UIKit.panel(ctx, x, y, w, h, { accent: GOLD, glass: 0.95 });
     else { ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = GOLD; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
     const face = typeof faceFn === 'function' ? faceFn('marcus') : null;

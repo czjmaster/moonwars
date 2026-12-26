@@ -34,7 +34,9 @@ const CaptainTree = (() => {
   const SMALL = [{ from: 0, to: 3 }, { from: 3, to: 6 }, null, { from: 6, to: 8 }, { from: 8, to: 10 }, null, { from: 10, to: 12 }];
   const PARENT = [-1, 0, 1, 2, 2, 3, 4];          // s1←root, s2←s1, BIG1←s2, s3←BIG1, s4←BIG1, BIG2←s3, s5←s4
   const R_SMALL = 16, R_BIG = 30;
-  const G = { ROOT, SHAPE, CLOSE: { x: 1222, y: 76, w: 40, h: 24 }, TIP: { x: 1032, w: 228, bottom: 694 } };      // TIP (update377): the empty corner under ENDURANCE — narrow and tall, no node under it
+  const G = { ROOT, SHAPE, CLOSE: { x: 1222, y: 76, w: 40, h: 24 }, TIP: { x: 1032, w: 228, bottom: 694 },
+              /* update392: a key like in the other windows of the base; and where the promotion stands (game.js `_drawPromo`) — between the head and the notes, off the paths' names */
+              CLOSE_KIT: { x: 1134, y: 62, w: 118, h: 28 }, PROMO: { x: 470, y: 20, w: 340, h: 82 } };      // TIP (update377): the empty corner under ENDURANCE — narrow and tall, no node under it
 
   /** Every node and its place. */
   function layout() {
@@ -49,7 +51,7 @@ const CaptainTree = (() => {
         else { const si = j === 2 ? 0 : 1; nodes.push({ kind: 'spec', path: p, j, key: p.specs[si], si, x, y, r: R_BIG, px: par.x, py: par.y }); }
       });
     });
-    return { nodes, close: G.CLOSE, root: ROOT };
+    return { nodes, close: _tidy() ? G.CLOSE_KIT : G.CLOSE, root: ROOT };
   }
 
   function _hit(n, x, y) { return Math.hypot(x - n.x, y - n.y) <= n.r + 5; }
@@ -74,6 +76,7 @@ const CaptainTree = (() => {
   const lit = (st) => st === 'full' || st === 'part' || st === 'on' || st === 'crew' || (st === 'next');
 
   const _kit = () => typeof UIKit !== 'undefined' && !!UIKit.V57?.tree;
+  const _tidy = () => _kit() && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy && !!UIKit.button;
   function _circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 
   /** How many of what a seal costs are at hand (update317). */
@@ -102,17 +105,19 @@ const CaptainTree = (() => {
     if (kit) UIKit.titlePlate(ctx, 26, 20, 'THE CAPTAIN — HIS ROAD', { accent: PALE, size: 16 });
     else { let hx = 28; for (const ch of 'THE CAPTAIN — HIS ROAD') { ctx.fillText(ch, hx, 42); hx += ctx.measureText(ch).width + 4; } }
     ctx.font = `12px ${MONO}`;
-    const a = `${String(cap.name).toUpperCase()} · level ${cap.level} of ${C.MAX_LEVEL} · `, b = owed ? `${owed} point${owed > 1 ? 's' : ''} to spend` : 'no points to spend';
+    const tidy = _tidy(), a = `${String(cap.name).toUpperCase()} · level ${cap.level} of ${C.MAX_LEVEL}${tidy ? '' : ' · '}`, b = owed ? `${owed} point${owed > 1 ? 's' : ''} to spend` : 'no points to spend';
     ctx.fillStyle = dim; ctx.fillText(a, 30, 64);
-    ctx.fillStyle = owed ? GOLD : dim; ctx.fillText(b, 30 + ctx.measureText(a).width, 64);
-    ctx.fillStyle = dim; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, 30 + ctx.measureText(a + b).width, 64);
+    const bx0 = tidy ? 30 : 30 + ctx.measureText(a).width, by0 = tidy ? 81 : 64;      // two short lines: a long name ran under the promotion (update392)
+    ctx.fillStyle = owed ? GOLD : dim; ctx.fillText(b, bx0, by0);
+    ctx.fillStyle = dim; ctx.fillText(` · specialties ${specs.length} of ${C.TREE_MAX_SPECS} · paths ${taken.length} of ${C.TREE_MAX_PATHS}`, bx0 + ctx.measureText(b).width, by0);
     ctx.textAlign = 'right';
     ctx.fillText('1 point a level, 25 at the top · two SPECIALTIES (big seals) on each path', 1252, 34);
     ctx.fillText('a first seal costs a tablet, a second a papyrus or a seal · two paths at most', 1252, 50);
     /* the close box */
     const cl = L.close, hotC = mx >= cl.x && mx <= cl.x + cl.w && my >= cl.y && my <= cl.y + cl.h;
     ctx.textAlign = 'center';
-    if (kit) {
+    if (tidy) UIKit.button(ctx, cl.x, cl.y, cl.w, cl.h, 'CLOSE', { accent: '#ffd27a', icon: 'cross', state: hotC ? 'hover' : 'normal', main: false, sub: '' });
+    else if (kit) {
       UIKit.card(ctx, cl.x, cl.y, cl.w, cl.h, { accent: '#ff5566', sel: hotC });
       UIKit.icon(ctx, 'cross', cl.x + cl.w / 2, cl.y + cl.h / 2, 14, hotC ? '#ff8a95' : '#ff5566');
     } else {
@@ -152,7 +157,7 @@ const CaptainTree = (() => {
       if (big && on) { ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = c; ctx.lineWidth = 2; _circle(ctx, n.x, n.y, n.r + 10); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = on || ready ? c : st === 'shut' ? (kit ? '#8a6a70' : '#4a3a3e') : off;
       ctx.font = `${big ? 24 : 15}px ${MONO}`;
-      ctx.fillText(big ? (C.ORDERS[n.key]?.glyph ?? '?') : n.icon, n.x, n.y + (big ? 9 : 6));
+      ctx.fillText(big ? (C.ORDERS[n.key]?.glyph ?? '?') : tidy && n.icon === '✋' ? '☝' : n.icon, n.x, n.y + (big ? 9 : 6));      // the raised hand came out as a yellow picture (update392)
       /* the n/m tag under it */
       const have = big ? (on ? 1 : 0) : filled(cap, n), max = big ? 1 : n.to - n.from;
       const bx = n.x - 14, by = n.y + n.r + 6;
@@ -175,6 +180,10 @@ const CaptainTree = (() => {
         const left = n.x < 640, edge = n.x < 200 || n.x > 1080;     /* at the screen's edge: under its tag, not beside it */
         ctx.textAlign = edge ? 'center' : left ? 'right' : 'left';
         ctx.fillStyle = on || ready || st === 'unpaid' ? c : kit ? '#b4c2d6' : '#8a95a8'; ctx.font = `12px ${MONO}`;
+        if (edge && tidy) {                                          // off the link that runs under it (update392)
+          const lw = ctx.measureText(C.ORDERS[n.key]?.label ?? n.key).width + 10, ly = by + (st === 'crew' ? 40 : 30), was = ctx.fillStyle;
+          ctx.fillStyle = 'rgba(11,14,22,0.9)'; ctx.fillRect(n.x - lw / 2, ly - 11, lw, 15); ctx.fillStyle = was;
+        }
         if (edge) ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x, by + (st === 'crew' ? 40 : 30));
         else ctx.fillText(C.ORDERS[n.key]?.label ?? n.key, n.x + (left ? -n.r - 12 : n.r + 12), n.y - n.r + 4);
         ctx.textAlign = 'center';
@@ -243,7 +252,7 @@ const CaptainTree = (() => {
       lines.forEach(([l, col], i) => { ctx.fillStyle = col; ctx.fillText(l, bx + 12, byy + (kit ? 35 : 38) + i * lead); });
     }
     ctx.textAlign = 'center'; ctx.fillStyle = kit ? '#b4c2d6' : '#5f6b80'; ctx.font = `10px ${MONO}`;
-    if (kit) { ctx.textAlign = 'right'; ctx.fillText('T / ESC — close', cl.x - 10, cl.y + 16); }
+    if (kit) { ctx.textAlign = 'right'; ctx.fillText(tidy ? 'T / ESC' : 'T / ESC — close', cl.x - 10, cl.y + (tidy ? 18 : 16)); }
     else ctx.fillText('T / ESC — close', 1242 - 60, 116);
     ctx.textAlign = 'left';
     ctx.restore();

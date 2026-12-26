@@ -30,7 +30,9 @@ const UIKit = (() => {
      przyciski, a ostatni image ma najlepszą grafikę … UI też tak jak te z czwartego” — the windows of picture C (black
      stone, a double gold line, lapis under what is picked, the winged sun), the buttons of picture A (dark glass, two
      cut corners, a lit lower edge; the main one filled bright). `SKIN.on` false: the riveted steel of v41. */
-  const SKIN = { on: true };
+  /* `trim` (update392): the finish of the frames and the keys — js/uitrim.js; null is the plain gold line of 379 */
+  const SKIN = { on: true, trim: 'A' };
+  const _trim = () => (SKIN.on && SKIN.trim && typeof UITrim !== 'undefined' && UITrim.on()) ? UITrim : null;
   const GOLD = { dark: '#07080e', face: '#141626', hi: '#c79a3f', mid: '#7a6231', lo: '#0b0c14', rivet: '#e9c46a',
                  copper: '#c79a3f', copperHi: '#f6d88f' };
   const _S = () => SKIN.on ? GOLD : STEEL;
@@ -187,6 +189,12 @@ const UIKit = (() => {
     warning: 'M8 2l6.500 11.500h-13zM8 6.500v3.500M8 11.900v.1', wanted: 'M8 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8 1v4M8 11v4M1 8h4M11 8h4',
     chronicle: 'M3 3h4.200c.5 0 .8.4.8.800V13.500c0-.5-.5-.8-1-.8H3zM13 3H8.800c-.5 0-.8.4-.8.800V13.500c0-.5.5-.8 1-.8h4z', interior: 'M2.500 3h11v10h-11zM8 3v4M8 10v3M2.500 8h3',
     settings: 'M3 4.500h10M3 8h10M3 11.500h10M6 3v3M10.500 6.500v3M5 10v3', arrow: 'M3 8h10M9 4l4 4-4 4',
+    /* the nine buildings (update392): the header's keys, the room's own plate, the town's signs */
+    b_hangar: 'M2 13.500V7.500a6 6 0 0 1 12 0v6M4.800 13.500V8.500h6.400v5M4.800 11h6.400M1 13.500h14', b_armoury: 'M1.500 6h8.700V4.700h2V6h2.300v2.600h-2.300V10h-2V8.600H8.300l-1.300 4.700H3.700L5 8.600H1.500z',
+    b_barracks: 'M2 3v10.500M14 8.500v5M2 11.200h12M2 8.500h12c0-1.500-.8-2.300-2.200-2.300H7.300v2.300M4.700 6.900a1.100 1.100 0 1 0 0-2.200 1.100 1.100 0 0 0 0 2.200z',
+    b_mess: 'M3 6h8v4.300a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM11 7h1.200a1.700 1.700 0 0 1 0 3.400H11M5.400 4V2.400M8.500 4V2.400', b_supply: 'M2.500 5 8 2.300 13.500 5v6.500L8 14l-5.500-2.500zM2.500 5 8 7.700 13.500 5M8 7.700V14',
+    b_works: 'M3 3.200a7.600 7.600 0 0 0 9.300 9.300zM7.600 7.800l3.600-3.600M12.200 3.200h.1M5.800 11.200 4.300 14h5.200l-1.100-1.700', b_wanted: 'M3.500 2h9v12h-9zM8 7.600a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM5.600 11.300c.2-1.500 1.100-2.200 2.400-2.200s2.200.700 2.400 2.200',
+    b_gate: 'M4.800 13.200a6 6 0 1 1 6.400 0M8 5.400a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400zM2.500 14.300h11', b_hill: 'M5 13.500V6a3 3 0 0 1 6 0v7.500M2.500 13.500h11M8 5.800v4M6.500 7.300h3',
   };
   const _paths = {};
   /** A key's icon in its own ink; false when there is no line for it (or no Path2D). */
@@ -203,7 +211,8 @@ const UIKit = (() => {
   function panel(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff', glass = o.glass ?? 0.82;
     if (SKIN.on) {
-      ctx.save(); _panelGold(ctx, x, y, w, h, glass, o);
+      const TR = _trim();
+      ctx.save(); if (TR) TR.panel(ctx, x, y, w, h, { ...o, accent: acc, glass }); else _panelGold(ctx, x, y, w, h, glass, o);
       if (o.title) titlePlate(ctx, x + 14, y - 12, o.title, { icon: o.icon, accent: acc, count: o.count, size: o.titleSize });
       ctx.restore();
       return { x, y, w, h, top: y + (o.title ? 30 : 10) };
@@ -233,18 +242,19 @@ const UIKit = (() => {
 
   /** The bevelled plate a panel's title stands on — its width follows the words. */
   function titlePlate(ctx, x, y, title, o = {}) {
-    const acc = o.accent ?? '#4db8ff', size = o.size ?? 13, ih = 28;      // update374 (jj: the windows' titles a little smaller): was 15
+    const acc = o.accent ?? '#4db8ff', size = o.size ?? 13, ih = o.h ?? 28, small = ih < 24;      // update374 (jj: the windows' titles a little smaller): was 15; `h`: a low plate (update392)
     ctx.font = `${size}px ${FONT.title}`;
     const tw = ctx.measureText?.(title)?.width ?? title.length * size * 0.7;
     ctx.font = `${size - 2}px ${FONT.data}`;
     const cw = o.count ? (ctx.measureText?.(o.count)?.width ?? 30) + 10 : 0;
-    const w = tw + cw + (o.icon ? 34 : 18) + 22;
-    const A = SKIN.on ? null : _img(ART.title.name);
-    if (SKIN.on) {
-      ctx.beginPath(); ctx.moveTo(x, y + ih / 2); ctx.lineTo(x + 9, y + 1); ctx.lineTo(x + w - 9, y + 1); ctx.lineTo(x + w, y + ih / 2); ctx.lineTo(x + w - 9, y + ih - 1); ctx.lineTo(x + 9, y + ih - 1); ctx.closePath();
+    const w = tw + cw + (small ? (o.icon ? 24 : 8) + 14 : (o.icon ? 34 : 18) + 22), sl = small ? 6 : 9;
+    const A = SKIN.on ? null : _img(ART.title.name), TR = _trim();
+    if (TR) TR.plate(ctx, x, y, w, ih, { accent: acc });
+    else if (SKIN.on) {
+      ctx.beginPath(); ctx.moveTo(x, y + ih / 2); ctx.lineTo(x + sl, y + 1); ctx.lineTo(x + w - sl, y + 1); ctx.lineTo(x + w, y + ih / 2); ctx.lineTo(x + w - sl, y + ih - 1); ctx.lineTo(x + sl, y + ih - 1); ctx.closePath();
       ctx.fillStyle = _grad(ctx, x, y, w, ih, '#1e2140', '#0c0e1a'); ctx.fill();
-      ctx.strokeStyle = GOLD.hi; ctx.lineWidth = 1.5; ctx.stroke();
-      _gem(ctx, x, y + ih / 2, 3); _gem(ctx, x + w, y + ih / 2, 3);
+      ctx.strokeStyle = GOLD.hi; ctx.lineWidth = small ? 1.2 : 1.5; ctx.stroke();
+      _gem(ctx, x, y + ih / 2, small ? 2.2 : 3); _gem(ctx, x + w, y + ih / 2, small ? 2.2 : 3);
     } else if (A) {
       const c = ART.title.cap, k = ih / A.height, dc = c * k;
       ctx.drawImage(A, 0, 0, c, A.height, x, y, dc, ih);
@@ -257,9 +267,10 @@ const UIKit = (() => {
       R(ctx, x + 14, y + 3, w - 28, 1, rgba(acc, 0.5));
       R(ctx, x + 6, y + ih - 6, 2, 2, _S().rivet); R(ctx, x + w - 8, y + ih - 6, 2, 2, _S().rivet);
     }
-    let tx = x + 14;
-    if (o.icon) { icon(ctx, o.icon, tx + 8, y + ih / 2 + 1, 16, acc); tx += 22; }
-    text(ctx, title, tx, y + ih / 2 + size * 0.36, { size, col: SKIN.on && acc === '#4db8ff' ? '#f6d88f' : acc, title: true });
+    const is0 = small ? 13 : 16, inner = tw + (o.icon ? is0 + (small ? 4 : 6) : 0) + cw;
+    let tx = SKIN.on ? x + (w - inner) / 2 : x + (small ? 9 : 14);      // in the middle of the plate (update392): it has two points now, not a slope
+    if (o.icon) { const is = is0; icon(ctx, o.icon, tx + is / 2, y + ih / 2 + (small ? 0.5 : 1), is, acc); tx += is + (small ? 4 : 6); }
+    text(ctx, title, tx, y + ih / 2 + size * 0.36, { size, col: SKIN.on && acc === '#4db8ff' ? '#f6d88f' : TR ? TR.ink(acc) : acc, title: true });
     if (o.count) text(ctx, o.count, tx + tw + 10, y + ih / 2 + size * 0.36, { size: size - 2, col: '#d8e2f0' });
     return { x, y, w, h: ih };
   }
@@ -267,6 +278,7 @@ const UIKit = (() => {
   /** A card's frame: normal, picked (lit with the room's colour), under the pointer, or locked. */
   function card(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff';
+    if (_trim()) { UITrim.card(ctx, x, y, w, h, { ...o, accent: acc }); return; }
     if (SKIN.on) {
       R(ctx, x, y, w, h, '#0d0f1b');
       ctx.fillStyle = o.sel ? _grad(ctx, x, y, w, h, 'rgba(34,82,184,0.72)', 'rgba(22,48,108,0.72)', w > h) : o.locked ? 'rgba(255,235,190,0.02)' : o.hot ? 'rgba(88,140,235,0.2)' : 'rgba(255,235,190,0.05)';
@@ -320,7 +332,10 @@ const UIKit = (() => {
     const acc = o.accent ?? '#4db8ff', st = o.state ?? 'normal', dis = st === 'disabled';
     const A = _img(ART.buttons.name), L = SKIN.on ? keyLook(acc, st, o) : null;
     ctx.save();
-    if (L) {
+    if (L && _trim()) {
+      const dy = st === 'pressed' ? 1 : 0;
+      UITrim.key(ctx, x, y + dy, w, h - dy, { accent: acc, state: st, main: o.main, on: o.on, look: L });
+    } else if (L) {
       const c = Math.min(12, h * 0.26, w * 0.2), dy = st === 'pressed' ? 1 : 0;
       _cut(ctx, x, y + dy, w, h - dy, c); ctx.fillStyle = _grad(ctx, x, y, w, h, L.a, L.b); ctx.fill();
       if (L.edge) {
@@ -428,15 +443,21 @@ const UIKit = (() => {
     const piece = SKIN.on ? () => {} : (sx0, sx1, dx, dw) => ctx.drawImage(A, sx0 * k, 0, (sx1 - sx0) * k, A.height, dx, y, dw, h);
     ctx.save(); ctx.imageSmoothingEnabled = true; if (ctx.imageSmoothingQuality !== undefined) ctx.imageSmoothingQuality = 'high';
     if (SKIN.on) {                                          // the same channel in a plain gold holder
-      const top = B.chan[1] * s - 2, hh = (B.chan[3] - B.chan[1]) * s + 4;
+      const top = B.chan[1] * s - 2, hh = (B.chan[3] - B.chan[1]) * s + 4, TR = _trim();
+      if (TR) {
+        const scx = x + (B.sock[0] + B.sock[2]) / 2 * s, r = h * 0.44, x0 = o.icon ? scx : x + 1;      // the holder runs into its socket
+        TR.holder(ctx, x0, y + top + 0.5, x + w - 1 - x0, hh - 1);
+        if (o.icon) TR.socket(ctx, scx, y + top + hh / 2, r * 2);
+      } else {
       ctx.fillStyle = '#0a0b14'; ctx.fillRect(x, y + top, w, hh); ctx.strokeStyle = rgba(GOLD.hi, 0.75); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + top + 0.5, w - 1, hh - 1);
       if (o.icon) { const r = h * 0.4, cx = x + (B.sock[0] + B.sock[2]) / 2 * s; ctx.fillStyle = '#12142a'; ctx.beginPath(); ctx.arc(cx, y + top + hh / 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      }
     }
-    const right = (B.W - B.chan[2]) * s;
+    const wall = SKIN.on && _trim() ? 3 : 0, right = wall || (B.W - B.chan[2]) * s;      // the channel from wall to wall (update392; jj 22.12: no black at the ends)
     let left;
     if (o.icon) { left = B.chan[0] * s; piece(0, B.chan[0], x, left); }
     else {
-      const a = B.capL * s, b = (B.chan[0] - B.seamL) * s; left = a + b;
+      const a = B.capL * s, b = (B.chan[0] - B.seamL) * s; left = wall || a + b;
       piece(0, B.capL, x, a); piece(B.seamL, B.chan[0], x + a, b);
     }
     piece(B.mid[0], B.mid[1], x + left - 0.5, Math.max(0, w - left - right) + 1);
@@ -712,7 +733,7 @@ const UIKit = (() => {
      button's words call for — BUY a cart, BUILD a plus, CANCEL a cross, SELL money… null when nothing fits. */
   const ICON_FOR = [
     [/LOCKED/, 'padlock'], [/^◀?\s*TOWN|^BACK/, 'town'], [/^LAUNCH|^FLY\b/, 'launch'], [/^REPAIR|^PATCH|^WELD/, 'repair'],
-    [/^SELL/, 'sell'], [/^UPGRADE|^LEVEL UP/, 'upgrade'], [/^INTERIOR/, 'interior'], [/^HUNT/, 'wanted'], [/CHRONICLE/, 'chronicle'],
+    [/^SELL/, 'sell'], [/^UPGRADE|^LEVEL UP/, 'upgrade'], [/^(IN|EX)TERIOR/, 'interior'], [/^HUNT/, 'wanted'], [/CHRONICLE/, 'chronicle'],
     [/WORD WITH|COFFEE/, 'coffee'], [/ADOPT|\bCAT\b/, 'cat'], [/^HIRE|RECRUIT/, 'crew'], [/BERTH/, 'berth'], [/BUNK|\bPODS?\b/, 'pod'],
     [/COMMANDER|CHAIR|DESK/, 'commander'], [/SHELF LEVEL|\+1 LEVEL/, 'shelflevel'], [/BRIBE/, 'bribe'], [/CONTRACT/, 'contract'], [/^CANCEL|^NO\b|^KEEP MY|^LATER$|^CLOSE/, 'cross'], [/^BUY|^BUY\b/, 'cart'], [/^SELL/, 'money'],
     [/^BUILD|^\+\d|UPGRADE|^ADD\b/, 'plus'], [/^WIPE|^SCRAP|^DISMISS|^FIRE\b|^DROP/, 'warning'], [/^RENAME/, 'pencil'],
@@ -731,7 +752,7 @@ const UIKit = (() => {
      the crate, the town's bubbles, the radio — out of the same steel as the base's windows. Every piece is a picture
      only: the caller keeps its own rectangles and zones. `V57` says which windows wear it; each `false` keeps that
      window as it was (the suites written before it switch them all off). */
-  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true, houses: true, book: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378
+  const V57 = { event: true, result: true, confirm: true, crate: true, town: true, radio: true, report: true, chapter: true, chronicle: true, tips: true, prison: true, corp: true, dossier: true, hold: true, tree: true, moon: true, jobs: true, houses: true, book: true, tidy: true };      // prison…hold: update375; tree: update376; moon: update377; jobs: update378; tidy (update392): the base's windows gone over — the header with its icons, the gaps, the small plates
   const TONE = { ours: '#4db8ff', stranger: '#ffd27a', hostile: '#ff5566', good: '#1aff8c', gold: '#ffb020' };
 
   /** A modal window: the panel, its title on a plate centred over the top edge, an optional close box (top right).
@@ -747,6 +768,12 @@ const UIKit = (() => {
     }
     if (o.close) {
       close = { x: x + w - 30, y: y + 6, w: 24, h: 24 };
+      if (_trim()) {
+        const st = o.closeHot ? 'hover' : 'normal', L = keyLook('#ff5566', st);
+        UITrim.key(ctx, close.x, close.y, close.w, close.h, { accent: '#ff5566', state: st, look: L });
+        lineIcon(ctx, 'cross', close.x + close.w / 2, close.y + close.h / 2, 15, L.ink);
+        return { x, y, w, h, close };
+      }
       R(ctx, close.x, close.y, close.w, close.h, '#141a26');
       ctx.strokeStyle = o.closeHot ? '#ff5566' : _S().mid; ctx.lineWidth = 2; ctx.strokeRect(close.x + 1, close.y + 1, close.w - 2, close.h - 2);
       icon(ctx, 'cross', close.x + close.w / 2, close.y + close.h / 2, 14, '#ff5566');
@@ -756,6 +783,11 @@ const UIKit = (() => {
 
   /** The number key of a choice: a small framed square with its digit. */
   function keyBox(ctx, x, y, s, n, col = '#c8d4e4') {
+    if (_trim()) {
+      UITrim.card(ctx, x, y, s, s, { accent: col });
+      text(ctx, String(n), x + s / 2, y + s / 2 + 4.5, { size: 13, col, align: 'center' });
+      return;
+    }
     R(ctx, x, y, s, s, '#0a0e16');
     ctx.strokeStyle = col; ctx.globalAlpha *= 0.9; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, s - 1.5, s - 1.5); ctx.globalAlpha = Math.min(1, ctx.globalAlpha / 0.9);
     text(ctx, String(n), x + s / 2, y + s / 2 + 4.5, { size: 13, col, align: 'center' });
@@ -766,6 +798,12 @@ const UIKit = (() => {
   function choiceRow(ctx, x, y, w, h, n, o = {}) {
     const st = o.state ?? 'normal', hot = st === 'hover', dis = st === 'disabled';
     const tone = o.tone ?? TONE.gold;
+    if (_trim()) {                                                       // the number in its own setting, the answer on the glass (update392)
+      const ks = Math.min(22, h - 12), kx = x + 10;
+      UITrim.row(ctx, x, y, w, h, { state: st, tone: o.tone, slot: ks + 16 });
+      text(ctx, String(n), kx + ks / 2 - 1.5, y + h / 2 + 5, { size: 14, col: dis ? BTN.OFF_SUB : hot ? '#fff0bf' : '#e9c46a', align: 'center', bold: true });
+      return kx + ks + 12;
+    }
     R(ctx, x, y, w, h, dis ? '#0c1018' : hot ? rgba(tone, 0.12) : 'rgba(14,20,34,0.96)');
     R(ctx, x, y, w, 1, 'rgba(255,255,255,0.06)');
     ctx.strokeStyle = dis ? '#252c38' : _S().mid; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
@@ -784,14 +822,18 @@ const UIKit = (() => {
   /** The dark plate a name stands on under a portrait. */
   function namePlate(ctx, cx, y, w, name, o = {}) {
     const h = o.h ?? 20, x = Math.round(cx - w / 2);
+    if (_trim()) UITrim.plate(ctx, x, y, w, h, { accent: o.col ?? '#4db8ff' });
+    else {
     R(ctx, x, y, w, h, '#0e1422');
     ctx.strokeStyle = _S().mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
     R(ctx, x + 2, y + 1, w - 4, 1, _S().hi);
     R(ctx, x + 3, y + h / 2 - 1, 2, 2, _S().rivet); R(ctx, x + w - 5, y + h / 2 - 1, 2, 2, _S().rivet);
+    }
     ctx.font = `bold ${o.size ?? 13}px ${FONT.data}`;
     let s = String(name ?? '');
-    while (s.length > 1 && (ctx.measureText?.(s)?.width ?? s.length * 7) > w - 14) s = s.slice(0, -1);
-    text(ctx, s, cx, y + h / 2 + 4.5, { size: o.size ?? 13, col: o.col ?? '#f2f6fa', align: 'center', bold: true });
+    while (s.length > 1 && (ctx.measureText?.(s)?.width ?? s.length * 7) > w - (_trim() ? 26 : 14)) s = s.slice(0, -1);
+    const nc = o.col ?? '#f2f6fa';
+    text(ctx, s, cx, y + h / 2 + 4.5, { size: o.size ?? 13, col: _trim() ? UITrim.ink(nc) : nc, align: 'center', bold: true });
   }
 
   /** A row of square pips, `lit` of `n` in `col`. */
@@ -807,6 +849,11 @@ const UIKit = (() => {
   /** A speech bubble of dark glass in steel; `tail` 'down' points at (tx, bottom), 'left' at (left, ty). */
   function bubble(ctx, x, y, w, h, o = {}) {
     const acc = o.accent ?? '#4db8ff', tail = o.tail ?? 'down';
+    if (_trim()) {
+      const at = tail === 'down' ? Math.max(18, Math.min(w - 18, (o.tx ?? x + w / 2) - x)) : tail === 'left' ? Math.max(14, Math.min(h - 14, (o.ty ?? y + h / 2) - y)) : 0;
+      UITrim.bubble(ctx, x, y, w, h, { accent: acc, tail, at });
+      return;
+    }
     ctx.save();
     ctx.fillStyle = 'rgba(10,16,28,0.95)'; ctx.strokeStyle = _S().hi; ctx.lineWidth = 2;
     ctx.beginPath();
@@ -828,9 +875,12 @@ const UIKit = (() => {
 
   /** A name field: a sunk box, its text, a caret blinking with `t`. */
   function field(ctx, x, y, w, h, value, o = {}) {
+    if (_trim()) UITrim.field(ctx, x, y, w, h, { accent: o.accent });
+    else {
     R(ctx, x, y, w, h, '#060a12');
     ctx.save(); ctx.shadowColor = o.accent ?? '#4db8ff'; ctx.shadowBlur = 6;
     ctx.strokeStyle = o.accent ?? '#4db8ff'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5); ctx.restore();
+    }
     ctx.font = `${o.size ?? 15}px ${FONT.data}`;
     const s = String(value ?? '');
     text(ctx, s, x + 12, y + h / 2 + 5, { size: o.size ?? 15, col: '#eef4ff' });

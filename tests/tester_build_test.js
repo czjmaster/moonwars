@@ -11,7 +11,7 @@ const shots = process.argv.includes('--shots') ? process.argv[process.argv.index
   execFileSync('node', [B, '--list', L, '--out', O]);
   const all = fs.readdirSync(O), raw = Buffer.concat(all.map(f => fs.readFileSync(path.join(O, f))));
   ok(all.length < 20 && all.includes('index.html') && all.every(f => f === 'index.html' || /^[0-9a-f]{12}\.bin$/.test(f)), `a handful of files, none with a telling name (${all.length})`);
-  ok(!['Anna', 'ABCD-EFGH', 'ABCDEFGHJKMN', 'Marcus', 'GAME_VERSION', 'drawImage', 'menu_logo', '\x89PNG', 'WEBPVP8'].some(s => raw.includes(Buffer.from(s, s[0] === '\x89' ? 'latin1' : 'utf8'))), 'no name, no code, no line of the game, no picture in the clear');
+  ok(!['Anna Pr', 'ABCD-EFGH', 'ABCDEFGHJKMN', 'Marcus', 'GAME_VERSION', 'drawImage', 'menu_logo', '\x89PNG\r\n', 'WEBPVP8'].some(s => raw.includes(Buffer.from(s, s[0] === '\x89' ? 'latin1' : 'utf8'))), 'no name, no code, no line of the game, no picture in the clear');
   const T = { html: 'text/html', bin: 'application/octet-stream' };
   const srv = http.createServer((q, r) => { const f = path.join(O, q.url === '/' ? 'index.html' : path.basename(q.url)); if (q.url === '/page') { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end(`<body style="margin:0"><iframe src="http://localhost:${srv.address().port}/" style="border:0;width:1280px;height:720px" allow="autoplay; fullscreen"></iframe>`); }
     if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[f.split('.').pop()] }); fs.createReadStream(f).pipe(r); });

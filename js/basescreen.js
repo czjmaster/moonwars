@@ -465,7 +465,7 @@ const BaseScreen = (() => {
   let _departEntry = null;     // the hull lifting off, already checked out of her berth (update208)
   /** What a click does, small in the corner, while the radio has the foot of the screen (update390). */
   function _hurryHint(ctx, W, H, t) {
-    ctx.save(); ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillText(t, W - 18, H - 12); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#9db1c8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'right'; ctx.fillText(t, W - 18, H - 12); ctx.restore();
   }
   /** The hull the home bay shows lifting off (update214): the one the loadout drew, crew and all, or her record built. */
   function _departShip() { return _preview ?? _entryShip(_departEntry); }
@@ -816,14 +816,14 @@ const BaseScreen = (() => {
         const e = b.ships[arg];
         const def = e ? SHIP_CATALOG[e.key] : null;
         const paid = Math.round((def?.cost ?? 0) * (typeof SHIP_RESALE !== 'undefined' ? SHIP_RESALE : 0.3));
-        _confirm = { act: 'doSellShip', arg,
+        _confirm = { act: 'doSellShip', arg, danger: true,
                      text: `Sell the ${def?.label ?? 'ship'} for ${paid} CC?`,
                      detail: 'Her guns go back on the rack. The hull does not come back.' };
         break;
       }
       case 'bayHangar': {                                  // update347: asks first, like a sale
         const o = Base.bayHangarOffer(arg);
-        if (o?.ok) _confirm = { act: 'doBayHangar', arg, text: `Fit a fighter hangar across her two free bays for ${o.cost} CC?`,
+        if (o?.ok) _confirm = { act: 'doBayHangar', arg, yes: 'FIT IT', yesCol: '#1aff8c', yesIcon: 'repair', text: `Fit a fighter hangar across her two free bays for ${o.cost} CC?`,
                                 detail: 'The two bays become one hangar room. It cannot be taken out again.' };
         break;
       }
@@ -862,7 +862,7 @@ const BaseScreen = (() => {
         const key = (Base.armoury?.() ?? [])[arg];
         const def = key ? (typeof getWeaponDef === 'function' ? getWeaponDef(key) : null) : null;
         const paid = key ? Base.weaponValue(key) : 0;
-        _confirm = { act: 'doSellGun', arg,
+        _confirm = { act: 'doSellGun', arg, danger: true,
                      text: `Sell the ${def?.label ?? 'gun'} for ${paid} CC?`,
                      detail: 'It leaves the rack for good.' };
         break;
@@ -946,7 +946,7 @@ const BaseScreen = (() => {
       case 'launch': {
         if (_moonUnpicked()) { _say('Pick the mission on the map first — click its ◈ mark (or a contract card).', false); break; }   // update333
         if (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight()) {
-          _confirm = { act: 'doLaunch',
+          _confirm = { act: 'doLaunch', yes: 'LAUNCH ANYWAY', danger: true, yesIcon: 'launch',       // it said SELL (update392)
                        text: 'A contract is still out there. Launch anyway?',
                        detail: 'That ship, her crew and her whole hold are written off. '
                              + 'CONTINUE brings you back to her instead.' };
@@ -1043,7 +1043,7 @@ const BaseScreen = (() => {
     ctx.textAlign = 'center';
     ctx.fillText(label, x + w / 2, y + h / 2 + (sub ? -2 : 4));
     if (sub) {
-      ctx.fillStyle = enabled ? (pl ? '#a8bcd4' : '#7a90a8') : '#3d4a63';
+      ctx.fillStyle = enabled ? (pl ? '#a8bcd4' : '#9db1c8') : '#3d4a63';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText(sub, x + w / 2, y + h / 2 + 12);
     }
@@ -1070,6 +1070,8 @@ const BaseScreen = (() => {
     const im = Assets.get(name);
     return im && im.width > 0 ? im : null;
   }
+  /** The frames in one of the new finishes (update392, js/uitrim.js)? */
+  const _trimOn = () => typeof UITrim !== 'undefined' && UITrim.on();
   function _plateSheet() { return _art('menu_buttons'); }
   /** A frame in nine pieces round x,y,w,h: the corners as they are, the edges stretched, the middle left alone. */
   function _nine(ctx, im, x, y, w, h, src = BASE_FRAME.src, dst = BASE_FRAME.dst) {
@@ -1146,12 +1148,12 @@ const BaseScreen = (() => {
     ctx.fillRect(x + 3, thumbY, 6, thumbH);
     ctx.globalAlpha = 1;
 
-    ctx.fillStyle = '#5f7893';
+    ctx.fillStyle = '#8aa0ba';
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
     ctx.save();
     ctx.translate(x + 6, y + h + 12);
-    ctx.fillText(`${first + 1}-${Math.min(total, first + visible)}/${total}`, 0, 0);
+    ctx.fillText(visible === 1 && _tidy() ? `${first + 1}/${total}` : `${first + 1}-${Math.min(total, first + visible)}/${total}`, 0, 0);
     ctx.restore();
     ctx.textAlign = 'left';
   }
@@ -1302,13 +1304,14 @@ const BaseScreen = (() => {
     const dossier = _dossierId ? Base.commanderById?.(_dossierId) : null;
     if (dossier) {
       _zones = [];
-      const r = Renderer.drawCommanderDossier(ctx, dossier);
+      const r = Renderer.drawCommanderDossier(ctx, dossier, { base: !dossier.away });
       _zones.push({ ...r.close, act: 'dossierClose' });
       // RENAME from the file itself (update54) — before the swallow-all
       // panel zone below, or the panel would eat the press.
       if (r.rename) _zones.push({ ...r.rename, act: 'rename', arg: _dossierId });
       // Attribute points from the file (update98), same door as the screen.
       if (r.path) _zones.push({ ...r.path, act: 'levelUp', arg: _dossierId });      // update310: his points go on the tree
+      if (r.kit) _zones.push({ ...r.kit, act: 'cpu', arg: _dossierId });            // update392: his tablets, from his file
       /* Anywhere else on the panel swallows the click; anywhere OUTSIDE
          it closes, which is what every player tries first. */
       _zones.push({ ...r.panel, act: 'noop' });
@@ -1384,7 +1387,7 @@ const BaseScreen = (() => {
       ctx.fillStyle = '#4db8ff';
       ctx.font = '14px Orbitron, monospace';
       ctx.fillText('RENAME', r.panel.x + r.panel.w / 2, r.panel.y + 30);
-      ctx.fillStyle = '#7a90a8';
+      ctx.fillStyle = '#9db1c8';
       ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(`was ${_rename.from ?? ''}`, r.panel.x + r.panel.w / 2, r.panel.y + 48);
 
@@ -1401,7 +1404,7 @@ const BaseScreen = (() => {
 
       _btn(ctx, r.ok.x, r.ok.y, r.ok.w, r.ok.h, 'OK', { act: 'renameOk' });
       _btn(ctx, r.cancel.x, r.cancel.y, r.cancel.w, r.cancel.h, 'CANCEL',
-           { act: 'renameCancel', col: '#7a90a8' });
+           { act: 'renameCancel', col: '#9db1c8' });
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'renameCancel' });
       return;      // nothing under a text field is clickable
@@ -1423,14 +1426,23 @@ const BaseScreen = (() => {
       ctx.fillRect(0, 0, W, H);
       UIKit.modal(ctx, r.panel.x, r.panel.y, r.panel.w, r.panel.h, { title: 'ARE YOU SURE?', titleCol: '#e2ecf8', accent: '#ffb020', icon: 'warning' });
       _moneyLine(ctx, _confirm.text, cx, r.panel.y + 52, 16);
-      if (_confirm.detail) {                                 // what changes, on its own sunk strip (update361)
-        ctx.font = '13px Share Tech Mono, monospace';
+      ctx.font = '13px Share Tech Mono, monospace';
+      if (_confirm.detail && _tidy() && (ctx.measureText?.(_confirm.detail)?.width ?? 0) > r.panel.w - 70) {      // two lines of it, smaller, inside the window (update392)
+        ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(r.panel.x + 24, r.panel.y + 64, r.panel.w - 48, 38);
+        ctx.strokeStyle = UIKit.STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(r.panel.x + 24.5, r.panel.y + 64.5, r.panel.w - 49, 37);
+        ctx.font = '12px Share Tech Mono, monospace'; ctx.fillStyle = '#c8d8ec';
+        const ws = _confirm.detail.split(' '), all = ctx.measureText(_confirm.detail).width; let a = '', i = 0;
+        while (i < ws.length && ctx.measureText(`${a} ${ws[i]}`).width < all / 2 + 18) a = a ? `${a} ${ws[i++]}` : ws[i++];
+        ctx.textAlign = 'center'; ctx.fillText(a, cx, r.panel.y + 79); ctx.fillText(ws.slice(i).join(' '), cx, r.panel.y + 95); ctx.textAlign = 'left';
+      } else if (_confirm.detail) {                                 // what changes, on its own sunk strip (update361)
         const dw = Math.min(r.panel.w - 60, (ctx.measureText?.(_confirm.detail)?.width ?? 120) + 40);
         ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(cx - dw / 2, r.panel.y + 66, dw, 26);
         ctx.strokeStyle = UIKit.STEEL.mid; ctx.lineWidth = 1; ctx.strokeRect(cx - dw / 2 + 0.5, r.panel.y + 66.5, dw - 1, 25);
         UIKit.text(ctx, _confirm.detail, cx, r.panel.y + 84, { size: 13, col: '#c8d8ec', align: 'center' });
       }
-      _kitBtn(ctx, r.yes, _confirm.yes ?? 'SELL', 'confirmYes', _confirm.yesCol ?? '#ffb020', true, undefined);
+      /* what cannot be taken back is asked in red (update392) */
+      const bad = _tidy() && _confirm.danger;
+      _kitBtn(ctx, r.yes, _confirm.yes ?? 'SELL', 'confirmYes', bad ? '#ff5566' : _confirm.yesCol ?? '#ffb020', true, null, _confirm.yesIcon);
       _kitBtn(ctx, r.no, 'CANCEL', 'confirmNo', '#9fb4cc', false, null, 'cross');
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'confirmNo' });
@@ -1455,7 +1467,7 @@ const BaseScreen = (() => {
       ctx.font = '12px Share Tech Mono, monospace';
       ctx.fillText(_confirm.text, r.panel.x + r.panel.w / 2, r.panel.y + 62);
       if (_confirm.detail) {
-        ctx.fillStyle = '#7a90a8';
+        ctx.fillStyle = '#9db1c8';
         ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(_confirm.detail, r.panel.x + r.panel.w / 2, r.panel.y + 82);
       }
@@ -1463,7 +1475,7 @@ const BaseScreen = (() => {
       _btn(ctx, r.yes.x, r.yes.y, r.yes.w, r.yes.h, _confirm.yes ?? 'SELL',
            { act: 'confirmYes', col: _confirm.yesCol ?? '#ffb020' });
       _btn(ctx, r.no.x, r.no.y, r.no.w, r.no.h, 'CANCEL',
-           { act: 'confirmNo', col: '#7a90a8' });
+           { act: 'confirmNo', col: '#9db1c8' });
       // Anywhere else on the panel swallows the click; outside it cancels.
       _zones.push({ ...r.panel, act: 'noop' });
       _zones.push({ x: 0, y: 0, w: W, h: H, act: 'confirmNo' });
@@ -1563,7 +1575,7 @@ const BaseScreen = (() => {
                how:  [{ x: card.x + 16, y: card.y + 290, w: 164, h: 136 }, { x: card.x + 190, y: card.y + 290, w: 164, h: 136 }],
                hunt: { x: card.x + 16, y: card.y + 442, w: card.w - 32, h: 72 },
                fly:  { x: card.x + 16, y: card.y + 442, w: card.w - 32, h: 44 },
-               drop: { x: card.x + 16, y: card.y + 492, w: card.w - 32, h: 22 } };
+               drop: { x: card.x + 16, y: card.y + 487, w: card.w - 32, h: 22 } };
     }
     const PW = Renderer.POSTER?.W ?? 250, PH = Renderer.POSTER?.H ?? 172;
     const board = { x: area.x + 146, y: area.y + 40, w: area.w - 292, h: 418 };
@@ -1762,7 +1774,7 @@ const BaseScreen = (() => {
     if (hunted) {
       _btn(ctx, R.fly.x, R.fly.y, R.fly.w, R.fly.h, `FLY THE ${job.toUpperCase()}  ▶`,
            { act: 'flyHunt', arg: w.id, col: '#ff9a4d', font: '13px Orbitron, monospace' });
-      _btn(ctx, R.drop.x, R.drop.y, R.drop.w, R.drop.h, 'GIVE UP THE HUNT', { act: 'dropAsk', arg: w.id, col: '#7a90a8', font: '10px Share Tech Mono, monospace' });
+      _btn(ctx, R.drop.x, R.drop.y, R.drop.w, R.drop.h, 'GIVE UP THE HUNT', { act: 'dropAsk', arg: w.id, col: '#9db1c8', font: '10px Share Tech Mono, monospace' });
       return;
     }
     const full = hs.length >= (Save.HUNT_MAX ?? 2), b = R.hunt;
@@ -1855,14 +1867,14 @@ const BaseScreen = (() => {
     // ── HIS FILE ──
     const w = list[_posterSel];
     const fileTitle = !w ? 'THE BOARD IS EMPTY' : Save.isHunted?.(w.id) ? 'HIS FILE · YOU HUNT HIM' : 'HIS FILE';
-    if (kit) UIKit.panel(ctx, C.x, C.y + 8, C.w, C.h - 8, { title: fileTitle, icon: 'warning', accent: KIT_ACC.WANTED, glass: 0.9, titleSize: 13 });
+    if (kit) UIKit.panel(ctx, C.x, C.y + 8, C.w, C.h - 8 - _foot(), { title: fileTitle, icon: 'warning', accent: KIT_ACC.WANTED, glass: 0.9, titleSize: 13 });
     else {
       F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)'); F(C.x, C.y, 3, C.h, '#ff7c20');
       ctx.strokeStyle = '#ff7c2066'; ctx.lineWidth = 1; ctx.strokeRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1);
     }
     if (!w) {
       if (!kit) T('THE BOARD IS EMPTY', C.x + 16, C.y + 24, '#ff9a4d', 12, 'left', false, 'Orbitron');
-      ctx.font = '11px Share Tech Mono, monospace'; ctx.fillStyle = '#7a90a8';
+      ctx.font = '11px Share Tech Mono, monospace'; ctx.fillStyle = '#9db1c8';
       _wrap(ctx, 'Finish a contract and the yard will find somebody.', C.x + 16, C.y + 52, C.w - 32, 14, 3);
       return;
     }
@@ -1880,35 +1892,35 @@ const BaseScreen = (() => {
     /* the warlord (update316): never taken alive — his body is the price */
     if (w.boss) {
       T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 116, '#c8b090', 16, 'left', true);
-      T('a warlord never strikes', C.x + 146, C.y + 134, '#7a90a8', 11);
+      T('a warlord never strikes', C.x + 146, C.y + 134, '#9db1c8', 11);
     } else {
       T(`${w.bounty} CC alive`, C.x + 146, C.y + 116, '#1aff8c', 16, 'left', true);
-      T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 134, '#7a90a8', 11);
+      T(`${Math.round(w.bounty / 2)} CC for the body`, C.x + 146, C.y + 134, '#9db1c8', 11);
     }
-    T('WHERE', C.x + 16, C.y + 184, '#5f7893', 11);
+    T('WHERE', C.x + 16, C.y + 184, '#8aa0ba', 11);
     T(_clip(ctx, w.boss ? `the carrier at the end of the ${job}` : `on the ${job} contract`, C.w - 32), C.x + 16, C.y + 202, '#4db8ff', 12, 'left', true);
     const reg = Save.REGIONS?.[w.region]?.label;
     T(w.state === 'sighted' ? `last seen: ${reg ?? '?'}${w.sector ? ', sector ' + w.sector : ''}` : 'nobody has met him yet',
-      C.x + 16, C.y + 220, w.state === 'sighted' ? '#ffd700' : '#7a90a8', 11);
+      C.x + 16, C.y + 220, w.state === 'sighted' ? '#ffd700' : '#9db1c8', 11);
     // how: alive in a cold slab, or a body in a bag — the things themselves
-    T('HOW TO BRING HIM IN', C.x + 16, C.y + 252, '#5f7893', 11);
+    T('HOW TO BRING HIM IN', C.x + 16, C.y + 252, '#8aa0ba', 11);
     R.how.forEach(h => F(h.x, h.y, h.w, h.h, 'rgba(18,22,36,0.95)'));
     const slab = typeof moduleArt === 'function' ? moduleArt('carbonite') : null;
     if (slab) { ctx.save(); ctx.imageSmoothingEnabled = moduleArtBig(slab); ctx.drawImage(slab, R.how[0].x + 8, R.how[0].y + 10, 150, 75); ctx.restore(); }   // a drawn room smoothly (update219)
     /* the warlord (update316): no slab for him — he never strikes */
     T(w.boss ? 'ALIVE · never' : 'ALIVE · ×1', R.how[0].x + 8, R.how[0].y + 100, w.boss ? '#7a5a5a' : '#1aff8c', 11, 'left', true);
-    T(w.boss ? 'a warlord never strikes' : 'a carbonite bay on the hull', R.how[0].x + 8, R.how[0].y + 114, '#7a90a8', 9);
+    T(w.boss ? 'a warlord never strikes' : 'a carbonite bay on the hull', R.how[0].x + 8, R.how[0].y + 114, '#9db1c8', 9);
     if (typeof LootScreen !== 'undefined' && typeof CargoItem !== 'undefined') {
       const bag = new CargoItem('body_bag'), P = LootScreen.CELL + 4;
       LootScreen.drawCargoItem(ctx, bag, R.how[1].x + Math.round((R.how[1].w - (bag.w * P - 4)) / 2), R.how[1].y + 30, 1, false, false);
     }
     T('BODY · ×½', R.how[1].x + 8, R.how[1].y + 100, '#c8b090', 11, 'left', true);
-    T(`${CARGO_ITEMS?.body_bag ? CARGO_ITEMS.body_bag.w * CARGO_ITEMS.body_bag.h : 2} places in the hold, home`, R.how[1].x + 8, R.how[1].y + 114, '#7a90a8', 9);
+    T(`${CARGO_ITEMS?.body_bag ? CARGO_ITEMS.body_bag.w * CARGO_ITEMS.body_bag.h : 2} places in the hold, home`, R.how[1].x + 8, R.how[1].y + 114, '#9db1c8', 9);
     // the hunt
     if (hunted) {
       _btn(ctx, R.fly.x, R.fly.y, R.fly.w, R.fly.h, `FLY THE ${job.toUpperCase()}  ▶`,
            { act: 'flyHunt', arg: w.id, col: '#ff9a4d', font: '13px Orbitron, monospace' });
-      _btn(ctx, R.drop.x, R.drop.y, R.drop.w, R.drop.h, 'GIVE UP THE HUNT', { act: 'dropAsk', arg: w.id, col: '#7a90a8', font: '10px Share Tech Mono, monospace' });
+      _btn(ctx, R.drop.x, R.drop.y, R.drop.w, R.drop.h, 'GIVE UP THE HUNT', { act: 'dropAsk', arg: w.id, col: '#9db1c8', font: '10px Share Tech Mono, monospace' });
     } else {
       const full = hs.length >= (Save.HUNT_MAX ?? 2);
       _btn(ctx, R.hunt.x, R.hunt.y, R.hunt.w, R.hunt.h, full ? `${Save.HUNT_MAX} HUNTS ALREADY` : `HUNT HIM — ${job.toUpperCase()}  ▶`,
@@ -1958,6 +1970,15 @@ const BaseScreen = (() => {
     };
   }
 
+  const MOON_COL = { luna: '#b9bcc4', phobos: '#8a6a5a', deimos: '#a08468', europa: '#d8c8a8', io: '#e8c84a', ganymede: '#9a8a78', titan: '#e09a3c', enceladus: '#e4f0f6', triton: '#d8b8b0' };
+  /** A part of the gate by its own picture (update392): grey and faint until the first one is on the shelf. */
+  function _gatePic(ctx, part, cx, cy, s, have) {
+    const im = _art('item_' + (part.key ?? { he3: 'he3_ore', rad: 'unstable_core' }[part.tag]));
+    if (!im) return;
+    const k = s / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+    ctx.save(); ctx.globalAlpha *= have ? 1 : 0.42; if (!have && 'filter' in ctx) ctx.filter = 'grayscale(1)';
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h); ctx.restore();
+  }
   const GATE_LINE = 'A ring wide enough to throw a hull at another moon. Every part you bring home wakes a little more of it.';
   function _drawGate(ctx, px, py, pw, ph) {
     const G = gateRects(), A = G.area, t = _blink;
@@ -1965,7 +1986,7 @@ const BaseScreen = (() => {
     const T = (s, x, y, col, size, al = 'left', bold = false) => { ctx.font = `${bold ? 'bold ' : ''}${size}px Share Tech Mono, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
     if (G.v60 && _kitOn()) {
       UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'MOON GATE', { icon: 'reactor', accent: KIT_ACC.GATE, size: 14 });
-      UIKit.panel(ctx, G.parts[0].x - 10, A.y + 52, G.parts[0].w + 20, A.h - 52, { accent: KIT_ACC.GATE, glass: 0.82 });
+      UIKit.panel(ctx, G.parts[0].x - 10, A.y + 52, G.parts[0].w + 20, A.h - 52 - _foot(), { accent: KIT_ACC.GATE, glass: 0.82 });
       ctx.font = '11px Share Tech Mono, monospace';
       ctx.fillStyle = 'rgba(4,4,10,0.78)'; ctx.fillRect(A.x + 18, A.y + 42, Math.ceil(ctx.measureText(GATE_LINE).width) + 12, 18);      // as wide as the words (update391): it ran over the console beside it
     } else
@@ -2041,7 +2062,18 @@ const BaseScreen = (() => {
       const D = G.dest, R = (typeof Save !== 'undefined' && Save.regions) ? Save.regions() : {};
       ctx.textAlign = 'left'; ctx.fillStyle = '#c06bff'; ctx.font = '11px Orbitron, monospace';
       ctx.fillText('DESTINATIONS', D.x, D.y);
-      Object.values(R).forEach((reg, i) => {
+      if (G.v60 && _tidy()) Object.values(R).forEach((reg, i, all) => {          // each with its own disc, down the whole screen (update392)
+        const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(reg.key) : !!reg.home;
+        const yy = D.y + 32 + i * Math.min(36, (D.h - 40) / all.length), col = MOON_COL[reg.key] ?? '#a8a0c0';
+        ctx.save(); ctx.globalAlpha = open ? 1 : 0.55;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(D.x + 11, yy - 4, 10, 0, Math.PI * 2); ctx.fill();
+        if (ctx.createRadialGradient) { const s = ctx.createRadialGradient(D.x + 7, yy - 8, 1, D.x + 12, yy - 3, 12); s.addColorStop(0, 'rgba(255,255,255,0.35)'); s.addColorStop(0.4, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,0.75)'); ctx.fillStyle = s; ctx.fill(); }
+        ctx.restore();
+        T(reg.label, D.x + 32, yy, open ? '#efe6ff' : '#c4b6e0', 13, 'left', true);
+        T(open ? 'open' : reg.body, D.x + 142, yy, open ? '#1aff8c' : '#a596c8', 11);
+        if (!open) UIKit.lineIcon(ctx, 'padlock', D.x + D.w - 10, yy - 4, 14, '#8a7ab0');
+      });
+      else Object.values(R).forEach((reg, i) => {
         const open = (typeof Save !== 'undefined' && Save.regionUnlocked) ? Save.regionUnlocked(reg.key) : !!reg.home;
         const yy = D.y + 22 + i * 20;
         T(open ? '●' : '○', D.x, yy, open ? '#1aff8c' : '#8a7ab0', 11);
@@ -2058,8 +2090,9 @@ const BaseScreen = (() => {
       ctx.save(); ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } ctx.closePath(); ctx.clip();
       ctx.fillStyle = full ? `rgba(26,255,140,${(0.45 + 0.2 * Math.sin(t * 3 + S.i)).toFixed(2)})` : `rgba(192,107,255,${(0.5 + 0.3 * Math.sin(t * 3 + S.i)).toFixed(2)})`;
       ctx.fillRect(sx - rr, sy + rr - 2 * rr * f, 2 * rr, 2 * rr * f);
+      if (_tidy()) _gatePic(ctx, part, sx, sy - 5, rr * 1.15, have > 0);
       ctx.restore();
-      T(`${have}/${part.need}`, sx, sy + 4, full ? '#1aff8c' : '#f0d8ff', 11, 'center', true);
+      T(`${have}/${part.need}`, sx, _tidy() ? sy + rr * 0.78 : sy + 4, full ? '#1aff8c' : '#f0d8ff', 11, 'center', true);
       ctx.font = '9px Share Tech Mono, monospace';
       const lw = (ctx.measureText?.(part.label)?.width ?? 60) + 10;
       ctx.fillStyle = 'rgba(4,4,10,0.8)'; ctx.fillRect(sx - lw / 2, S.y + S.h - 2, lw, 13);
@@ -2067,7 +2100,7 @@ const BaseScreen = (() => {
     });
     /* ── THE SOCKETS: one per part, filling as the shelf does ── */
     ctx.textAlign = 'left'; ctx.fillStyle = '#c06bff'; ctx.font = '11px Orbitron, monospace';
-    ctx.fillText('COMPONENTS — from the warehouse shelf', G.parts[0].x, G.parts[0].y - 12);
+    ctx.fillText('COMPONENTS — from the warehouse shelf', G.parts[0].x + (_trimOn() ? 8 : 0), G.parts[0].y - (_trimOn() ? 10 : 12));
     G.parts.forEach((P, i) => {
       const part = P.part, have = _gateHave(part), full = have >= part.need, f = Math.min(1, have / part.need);
       ctx.fillStyle = full ? 'rgba(80,40,120,0.5)' : 'rgba(20,14,32,0.85)'; ctx.fillRect(P.x, P.y, P.w, P.h);
@@ -2076,6 +2109,7 @@ const BaseScreen = (() => {
       ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20); } ctx.closePath();
       ctx.fillStyle = '#120c1e'; ctx.fill(); ctx.strokeStyle = full ? '#e0b8ff' : '#5a4680'; ctx.lineWidth = 2; ctx.stroke();
       ctx.clip(); ctx.fillStyle = `rgba(192,107,255,${(0.5 + 0.3 * Math.sin(t * 3 + i)).toFixed(2)})`; ctx.fillRect(-20, 20 - 40 * f, 40, 40 * f);
+      if (_tidy()) _gatePic(ctx, part, 0, 0, 29, have > 0);
       ctx.restore();
       T(part.label, P.x + 66, P.y + 22, full ? '#f0d8ff' : '#c8b8e0', 12, 'left', true);
       T(`${have}/${part.need}`, P.x + P.w - 14, P.y + 22, full ? '#1aff8c' : '#9a88b8', 12, 'right', true);
@@ -2317,6 +2351,10 @@ const BaseScreen = (() => {
     BAND: 34,                 // the stage's title band — the INTERIOR switch lives in it
     TILE_W: 104, TILE_H: 124, GAP: 8, ARROW: 16,
   };
+  /* THE SAME HANGAR WITH ROOM ROUND ITS FRAMES (update392): the dock a little lower in height, so BERTHS and SHIPYARD stand on
+     a line of their own (they lay on its gold edge); the card clear of the dock and of the foot */
+  const HANGAR_TIDY = { ...HANGAR, stage: { x: 16, y: 62, w: 864, h: 344 }, card: { x: 896, y: 62, w: 368, h: 522 } };
+  const _hangar = () => _tidy() ? HANGAR_TIDY : HANGAR;
   let _yardPick = null;       // the key of a hull for sale being looked at
 
   /** Every rectangle of the hangar: the drawing, the clicks and the tests read it. */
@@ -2343,7 +2381,7 @@ const BaseScreen = (() => {
       const ar = [];
       if (berthsAll > bVis) ar.push({ x: 6, y: PL[0].y + 34, w: HANGAR.ARROW, h: 56, act: 'scrollBerth', arg: _berthScroll + bVis >= berthsAll ? -1 : 1 });
       if (sale.length > yVis) ar.push({ x: PL[n - 1].x + PL[n - 1].w + 3, y: PL[0].y + 34, w: HANGAR.ARROW, h: 56, act: 'scrollYard', arg: _yardScroll + yVis >= sale.length ? -1 : 1 });
-      const C = HANGAR.card, St = HANGAR.stage, dX = Math.round((PL[bVis - 1].x + PL[bVis - 1].w + PL[bVis].x) / 2);
+      const C = _hangar().card, St = _hangar().stage, dX = Math.round((PL[bVis - 1].x + PL[bVis - 1].w + PL[bVis].x) / 2);
       return {
         stage: { ...St }, card: { ...C }, strip: { ...S }, band: { x: St.x, y: St.y, w: St.w, h: HANGAR.BAND }, v60: true,
         interior: { x: St.x + St.w - 130, w: 118, y: St.y + 7, h: 21 },
@@ -2475,9 +2513,9 @@ const BaseScreen = (() => {
       // every module tagged, the way THE PLANS does it
       if (sh.roofAlpha < 0.5) sh.rooms.forEach(room => {
         if (room.type === 'empty') {
-          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#7a90a8'; ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]); ctx.strokeStyle = '#9db1c8'; ctx.lineWidth = 1;
           ctx.strokeRect(room.x + 2.5, room.y + 2.5, room.w - 5, room.h - 5); ctx.setLineDash([]);
-          T('EMPTY BAY', room.x + room.w / 2, room.y + room.h / 2 + 4, '#7a90a8', 9, 'center', true);
+          T('EMPTY BAY', room.x + room.w / 2, room.y + room.h / 2 + 4, '#9db1c8', 9, 'center', true);
           return;
         }
         /* THE CARD'S ROW, IN HER DUCT (update176, jj: the red arrows — "info
@@ -2510,7 +2548,7 @@ const BaseScreen = (() => {
       const nameW = ctx.measureText(def.label.toUpperCase()).width;
       const yard = typeof hullBuilder === 'function' ? hullBuilder(key) : null;
       const blurb = yard ? (BUILDER_TRAITS[yard]?.blurb ?? '') : '';
-      if (yard) T(blurb, S.x + 30 + nameW, S.y + 22, CORP_DEFS[yard]?.color ?? '#7a90a8', 10);
+      if (yard) T(blurb, S.x + 30 + nameW, S.y + 22, CORP_DEFS[yard]?.color ?? '#9db1c8', 10);
       if (!_yardPick && entry) {
         const crew = sh?.crew?.length ?? 0, said = crew ? `${crew} crew aboard` : 'no crew picked — green hands sign on';
         T(said, R.interior.x - 14, S.y + 22, crew ? '#1aff8c' : '#ffb020', 10, 'right');
@@ -2526,10 +2564,16 @@ const BaseScreen = (() => {
     if (_yardPick) {
       // a showroom ticket on the cradle
       const p = 0.5 + 0.5 * Math.sin(_blink * 3), t = { x: S.x + 14, y: S.y + HANGAR.BAND + 10, w: 214, h: 40 };
+      if (_tidy()) {                                            // up in the band, off her cockpit (update392)
+        const r = R.interior.x - 14, s = 'not yours yet · ESC: back to your ship';
+        T(s, r, S.y + 22, `rgba(255,215,0,${0.6 + 0.35 * p})`, 10, 'right');
+        T('FOR SALE — ON VIEW', r - (ctx.measureText?.(s)?.width ?? 180) - 12, S.y + 22, '#ffd700', 12, 'right', true);
+      } else {
       box(t, 'rgba(40,30,0,0.9)', '#ffd700', 2);
       for (let i = 0; i < t.w; i += 14) { ctx.fillStyle = (i / 14) % 2 ? '#ffd700' : '#141414'; ctx.fillRect(t.x + i, t.y, Math.min(14, t.w - i), 5); }
       T('FOR SALE — ON VIEW', t.x + t.w / 2, t.y + 24, '#ffd700', 13, 'center', true);
       T('not yours yet · ESC: back to your ship', t.x + t.w / 2, t.y + 35, `rgba(255,215,0,${0.55 + 0.4 * p})`, 9, 'center');
+      }
     }
     ctx.restore();
     if (_kitOn()) UIKit.panel(ctx, S.x, S.y, S.w, S.h, { glass: 0, accent: _yardPick ? '#ffd700' : KIT_ACC.HANGAR });   // the kit's frame round the dock (update338)
@@ -2559,12 +2603,12 @@ const BaseScreen = (() => {
     const nm = (SHIP_CATALOG[entry.key]?.label ?? entry.key).toUpperCase();
     ctx.fillText(nm, C.x + 18, C.y + 32);
     if (sign) UIKit.logo(ctx, yard, C.x + 18 + ctx.measureText(nm).width + 24, C.y + 26, 28);      // by the name (update391: it stood on the hull's own number)
-    T(`BERTH ${_shipIdx + 1}`, C.x + C.w - 18, C.y + 30, '#7a90a8', 11, 'right', true);
+    T(`BERTH ${_shipIdx + 1}`, C.x + C.w - 18, C.y + 30, '#9db1c8', 11, 'right', true);
     const vet = !!(entry.flown || entry.data?.flown);
-    T(vet ? 'veteran hull — upgrades kept' : 'factory fresh', C.x + 18, C.y + 50, vet ? '#1aff8c' : '#7a90a8', 10);
+    T(vet ? 'veteran hull — upgrades kept' : 'factory fresh', C.x + 18, C.y + 50, vet ? '#1aff8c' : '#9db1c8', 10);
     // the hull, in plates, and the weld
     const q = Base.hullRepairQuote?.(_shipIdx), hp = q ? q.hull : f.hull, max = q ? q.hullMax : f.hull;
-    T('HULL', C.x + 18, C.y + 80, '#7a90a8', 10, 'left', true);
+    T('HULL', C.x + 18, C.y + 80, '#9db1c8', 10, 'left', true);
     T(`${hp} / ${max}`, C.x + C.w - 18, C.y + 80, hp < max ? '#ff5566' : '#1aff8c', 12, 'right', true);
     const pw = (C.w - 36 - (max - 1) * 2) / Math.max(1, max);
     /* in the kit, the v43 holder — a plate a cell, the lost ones red (update351) */
@@ -2591,7 +2635,7 @@ const BaseScreen = (() => {
     // her modules, with the icons the ship itself uses
     y += 16;
     T('MODULES', C.x + 18, y, '#4db8ff', 10, 'left', true);
-    T('levels go up at a port DRYDOCK', C.x + C.w - 18, y, '#5f7893', 9, 'right');
+    T('levels go up at a port DRYDOCK', C.x + C.w - 18, y, '#8aa0ba', 9, 'right');
     _hangarModules(ctx, hullModules(sh), C.x + 18, y + 8, C.w - 36, 2, true, T);
     /* A HANGAR IN HER TWO FREE BAYS (update347): a carrier's two empty bays side by side take one, bought here */
     R.bayHangar = null;
@@ -2602,7 +2646,7 @@ const BaseScreen = (() => {
            { act: ho.ok ? 'bayHangar' : null, arg: _shipIdx, enabled: ho.ok, col: '#4db8ff', icon: 'plus', font: '12px Share Tech Mono, monospace',
              sub: 'across her two free bays side by side' });
     } else if (!HANGAR_EXTRAS.on && sh.rooms.some(r => r.type === 'empty')) {
-      T('a free bay takes a module at a port DRYDOCK', C.x + 18, C.y + C.h - 24, '#5f7893', 9);
+      T('a free bay takes a module at a port DRYDOCK', C.x + 18, C.y + C.h - 24, '#8aa0ba', 9);
     }
     /* THE LINKS AND THE SALE ARE GONE FROM HERE (update253, jj 22.11: „w hangarze te przyciski: sell this hull, armory,
        barracks, mess, supply — wymaż stamtąd"). The buildings have their row at the top; `HANGAR_EXTRAS.on` brings
@@ -2664,7 +2708,7 @@ const BaseScreen = (() => {
       };
       say('he2', `${he} L He2`, '#ff8a6a');
       say('air', `${ai} L AIR`, '#7fd0ff');
-      ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('in stock · hold + shelf', x, beg.y + 14);
+      ctx.fillStyle = '#8aa0ba'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('in stock · hold + shelf', x, beg.y + 14);
       ctx.restore();
     }
     R.tanks = { he2: rows.he2, air: rows.air, beg };
@@ -2712,7 +2756,7 @@ const BaseScreen = (() => {
     _wrap(ctx, d.blurb ?? '', C.x + 18, C.y + 68, C.w - 36, 14, 2);
     if (yard) T(BUILDER_TRAITS[yard]?.blurb ?? '', C.x + 18, C.y + 102, ycol, 10);
     let y = C.y + 132;
-    T(entry ? (SHIP_CATALOG[entry.key]?.label ?? 'YOURS').toUpperCase() : '—', C.x + 220, y, '#5f7893', 9, 'center', true);
+    T(entry ? (SHIP_CATALOG[entry.key]?.label ?? 'YOURS').toUpperCase() : '—', C.x + 220, y, '#8aa0ba', 9, 'center', true);
     T(d.label.toUpperCase(), C.x + 310, y, '#ffd700', 9, 'center', true);
     y += 8;
     HULL_ROWS.forEach(([label, k, txt], i) => {
@@ -2730,7 +2774,7 @@ const BaseScreen = (() => {
     });
     y += 18;
     T('COMES WITH', C.x + 18, y, '#4db8ff', 10, 'left', true);
-    T('at the levels she is sold with', C.x + C.w - 18, y, '#5f7893', 9, 'right');
+    T('at the levels she is sold with', C.x + C.w - 18, y, '#8aa0ba', 9, 'right');
     /* THE LEVELS SHE COMES WITH (update278): the same pips as the card of
      * your own ship — "show the modules at the level they are bought". */
     _hangarModules(ctx, hullModules(sh), C.x + 18, y + 6, C.w - 36, 3, true, T);
@@ -2739,7 +2783,7 @@ const BaseScreen = (() => {
     _btn(ctx, R.buy.x, R.buy.y, R.buy.w, R.buy.h, lock ? `LOCKED  ·  ${lock.short}` : !free ? 'NO FREE BERTH' : can ? `BUY  ▶  ${d.cost} CC` : `NEED ${d.cost - cc} MORE CC`,
          { act: can ? 'buyShip' : null, arg: key, enabled: can, col: lock ? '#d8b04a' : '#1aff8c', font: '16px Share Tech Mono, monospace',
            sub: lock ? lock.message.replace(/^Locked — /, '') : !free ? 'a berth first — the lock in BERTHS below' : can ? `${cc} CC → ${cc - d.cost} CC · into berth ${Base.get().ships.length + 1}` : `${d.cost} CC` });
-    T('ESC — back to your own ship', C.x + C.w / 2, C.y + C.h - 12, '#5f7893', 9, 'center');
+    T('ESC — back to your own ship', C.x + C.w / 2, C.y + C.h - 12, '#8aa0ba', 9, 'center');
   }
 
   /* THE YARD IN ITS ORDER (update353, jj 16.12: „jak odkrywamy statki z danych korporacji, to po kolei od lewej do prawej, od
@@ -2766,8 +2810,13 @@ const BaseScreen = (() => {
       const pill = (x, s, col, ic) => { ctx.font = '11px Orbitron, monospace'; const w = (ctx.measureText?.(s)?.width ?? s.length * 8) + 30;
         ctx.fillStyle = 'rgba(4,6,10,0.85)'; ctx.fillRect(x, p0.y - 14, w, 16); UIKit.icon(ctx, ic, x + 10, p0.y - 6, 13, col);
         ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(s, x + 20, p0.y - 2); };
+      if (_tidy()) {                                            // on their own line between the dock and the plates (update392)
+        UIKit.titlePlate(ctx, (R.berthTiles[0]?.x ?? S.x) - 2, p0.y - 20, 'BERTHS', { icon: 'berth', accent: '#4db8ff', size: 11, h: 19, count: `${b.ships.length}/${slots}` });
+        if (R.yardTiles[0]) UIKit.titlePlate(ctx, R.yardX - 2, p0.y - 20, 'SHIPYARD — FOR SALE', { icon: 'ship', accent: '#1aff8c', size: 11, h: 19 });
+      } else {
       pill(R.berthTiles[0]?.x ?? S.x, `BERTHS ${b.ships.length}/${slots}`, '#4db8ff', 'berth');
       if (R.yardTiles[0]) pill(R.yardX, 'SHIPYARD — FOR SALE', '#1aff8c', 'ship');
+      }
     } else {
     if (kit) UIKit.panel(ctx, S.x, S.y, S.w, S.h, { accent: KIT_ACC.HANGAR, glass: 0.86 });   // update338
     else box(S, 'rgba(8,12,22,0.9)', '#1e2d4a');
@@ -2784,21 +2833,21 @@ const BaseScreen = (() => {
       if (t.kind === 'ship') {
         const e = b.ships[t.i], sel = !_yardPick && t.i === _shipIdx;
         tileBox(t, sel, '#2a3a52');
-        T(`BERTH ${t.i + 1}${t.i === _shipIdx ? ' · FLIES' : ''}`, t.x + 7, t.y + 14, t.i === _shipIdx ? '#1aff8c' : '#5f7893', 9, 'left', true);
+        T(`BERTH ${t.i + 1}${t.i === _shipIdx ? ' · FLIES' : ''}`, t.x + 7, t.y + 14, t.i === _shipIdx ? '#1aff8c' : '#8aa0ba', 9, 'left', true);
         ctx.fillStyle = '#05070d'; ctx.fillRect(t.x + 5, t.y + 20, t.w - 10, 56);
         // closed in the berth, open under the pointer (update118)
         Renderer.drawShipThumb(ctx, e.key, t.x + 8, t.y + 23, t.w - 16, 50,
                                { rooms: _entryRooms(e), levels: _entryLevels(e), roof: _roofEase(`row:${e.key}:${t.x},${t.y}`, hot(t) ? 0 : 1) });
         T(_clip(ctx, SHIP_CATALOG[e.key]?.label ?? e.key, t.w - 14), t.x + 7, t.y + 92, '#c8e8ff', 12, 'left', true);
         const q = Base.hullRepairQuote?.(t.i), sh = _entryShip(e);
-        T(q ? `hull ${q.hull}/${q.hullMax} · weld` : `hull ${sh?.hullMax ?? '?'} · sound`, t.x + 7, t.y + 108, q ? '#ff5566' : '#7a90a8', 9);
+        T(q ? `hull ${q.hull}/${q.hullMax} · weld` : `hull ${sh?.hullMax ?? '?'} · sound`, t.x + 7, t.y + 108, q ? '#ff5566' : '#9db1c8', 9);
         _zones.push({ ...t, act: 'ship', arg: t.i });
       } else if (t.kind === 'empty') {
         tileBox(t, false, '#2a3a52');
-        T(`BERTH ${t.i + 1}`, t.x + 7, t.y + 14, '#5f7893', 9, 'left', true);
+        T(`BERTH ${t.i + 1}`, t.x + 7, t.y + 14, '#8aa0ba', 9, 'left', true);
         ctx.setLineDash([5, 4]); ctx.strokeStyle = '#3d4a63'; ctx.strokeRect(t.x + 10.5, t.y + 24.5, t.w - 21, 50); ctx.setLineDash([]);
-        T('EMPTY CRADLE', t.x + t.w / 2, t.y + 53, '#5f7893', 10, 'center', true);
-        T('buy a hull →', t.x + t.w / 2, t.y + 100, '#4a6080', 10, 'center');
+        T('EMPTY CRADLE', t.x + t.w / 2, t.y + 53, '#8aa0ba', 10, 'center', true);
+        T('buy a hull →', t.x + t.w / 2, t.y + 100, '#7d94b0', 10, 'center');
       } else {
         const cost = Base.upgradeCost('slot'), can = cc >= cost;
         tileBox(t, false, can ? '#ffb02088' : '#1a2233');
@@ -2818,12 +2867,12 @@ const BaseScreen = (() => {
     if (kit) UIKit.icon(ctx, 'ship', R.yardX + 7, S.y + 15, 16, '#1aff8c');      // update361; its own icon (update362)
     ctx.font = '11px Orbitron, monospace'; ctx.fillStyle = '#1aff8c'; ctx.textAlign = 'left';
     ctx.fillText('SHIPYARD — FOR SALE', R.yardX + (kit ? 18 : 0), S.y + 19);
-    T(R.sale.length ? `${R.sale.length} hull${R.sale.length === 1 ? '' : 's'} · click one to look her over` : 'you own every hull the yard builds', S.x + S.w - 12, S.y + 19, '#5f7893', 9, 'right');
+    T(R.sale.length ? `${R.sale.length} hull${R.sale.length === 1 ? '' : 's'} · click one to look her over` : 'you own every hull the yard builds', S.x + S.w - 12, S.y + 19, '#8aa0ba', 9, 'right');
     }
     R.yardTiles.forEach(t => {
       const sel = _yardPick === t.key, can = cc >= t.def.cost, yard = typeof hullBuilder === 'function' ? hullBuilder(t.key) : null;
       tileBox(t, sel, '#2a3a52');
-      T((CORP_DEFS[yard]?.label ?? '').toUpperCase(), t.x + 7, t.y + 14, CORP_DEFS[yard]?.color ?? '#7a90a8', 9, 'left', true);
+      T((CORP_DEFS[yard]?.label ?? '').toUpperCase(), t.x + 7, t.y + 14, CORP_DEFS[yard]?.color ?? '#9db1c8', 9, 'left', true);
       ctx.fillStyle = '#05070d'; ctx.fillRect(t.x + 5, t.y + 20, t.w - 10, 56);
       Renderer.drawShipThumb(ctx, t.key, t.x + 8, t.y + 23, t.w - 16, 50, { roof: _roofEase(`row:${t.key}:${t.x},${t.y}`, hot(t) ? 0 : 1), engines: false });   // for sale: cold engines (update185)
       T(_clip(ctx, t.def.label, t.w - 14), t.x + 7, t.y + 92, '#c8e8ff', 12, 'left', true);
@@ -2931,7 +2980,7 @@ const BaseScreen = (() => {
       ctx.font = '12px Orbitron, monospace'; ctx.fillStyle = '#ff5566'; ctx.textAlign = 'left';
       ctx.fillText(`THE RACK  ${rack.length} crate${rack.length === 1 ? '' : 's'}`, A.x + 14, A.y + 22);
     }
-    T('click a crate: its gun on the right · double-click: onto the first free mount', A.x + A.w - 40, A.y + (kit ? 30 : 22), '#5f7893', 10, 'right');
+    T('click a crate: its gun on the right · double-click: onto the first free mount', A.x + A.w - 40, A.y + (kit ? 30 : 22), '#8aa0ba', 10, 'right');
     // the shelves
     for (let s = 0; s < CRATE.ROWS; s++) {
       const sy = A.y + 40 + s * CRATE.PITCH + CRATE.H - 8;
@@ -2942,8 +2991,8 @@ const BaseScreen = (() => {
       const { x, y, w } = c, hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, x, y, w, c.h);
       if (!c.key) {
         ctx.setLineDash([5, 4]); ctx.strokeStyle = '#3a4a63'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 30.5, w - 1, c.h - 31); ctx.setLineDash([]);
-        T('guns you bring home', x + w / 2, y + 76, '#4a6080', 10, 'center');
-        T('land here', x + w / 2, y + 90, '#4a6080', 10, 'center');
+        T('guns you bring home', x + w / 2, y + 76, '#7d94b0', 10, 'center');
+        T('land here', x + w / 2, y + 90, '#7d94b0', 10, 'center');
         return;
       }
       const def = getWeaponDef(c.key), sel = c.i === _crateSel;
@@ -2966,7 +3015,7 @@ const BaseScreen = (() => {
     if (R.rows > R.visRows) {
       _btn(ctx, R.up.x, R.up.y, R.up.w, R.up.h, '▲', { act: _crateRow > 0 ? 'scrollCrates' : null, arg: -1, enabled: _crateRow > 0 });
       _btn(ctx, R.down.x, R.down.y, R.down.w, R.down.h, '▼', { act: _crateRow < R.rows - R.visRows ? 'scrollCrates' : null, arg: 1, enabled: _crateRow < R.rows - R.visRows });
-      T(`shelf ${_crateRow + 1}-${Math.min(R.rows, _crateRow + R.visRows)} of ${R.rows}`, R.down.x + R.down.w, R.down.y + R.down.h + 14, '#4a6080', 9, 'right');
+      T(`shelf ${_crateRow + 1}-${Math.min(R.rows, _crateRow + R.visRows)} of ${R.rows}`, R.down.x + R.down.w, R.down.y + R.down.h + 14, '#7d94b0', 9, 'right');
     }
 
     // ── THE GUN, AND HER MOUNTS ──
@@ -2974,8 +3023,8 @@ const BaseScreen = (() => {
     const entry = b.ships[_shipIdx], fitted = entry ? Base.shipWeapons(_shipIdx) : [];
     const mountsTitle = `MOUNTS — ${entry ? (SHIP_CATALOG[entry.key]?.label ?? entry.key).toUpperCase() : 'NO HULL'}`;
     if (kit) {
-      UIKit.panel(ctx, C.x, C.y + 12, C.w, 256, { title: key ? 'FROM THE RACK' : 'THE RACK IS EMPTY', icon: 'shelf', accent: acc, glass: 0.88 });
-      UIKit.panel(ctx, C.x, C.y + 296, C.w, C.h - 296, { title: mountsTitle, icon: 'weapon', accent: acc, glass: 0.88, titleSize: 13 });
+      UIKit.panel(ctx, C.x, C.y + 12, C.w, 256, { title: key ? 'FROM THE RACK' : _tidy() ? 'NO SPARE GUNS' : 'THE RACK IS EMPTY', icon: 'shelf', accent: acc, glass: 0.88 });
+      UIKit.panel(ctx, C.x, C.y + 296, C.w, C.h - 296 - _foot(), { title: mountsTitle, icon: 'weapon', accent: acc, glass: 0.88, titleSize: 13 });
     } else {
       ctx.fillStyle = 'rgba(8,12,22,0.93)'; ctx.fillRect(C.x, C.y, C.w, C.h);
       ctx.strokeStyle = '#ff556688'; ctx.lineWidth = 1; ctx.strokeRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1);
@@ -2994,7 +3043,10 @@ const BaseScreen = (() => {
       _btn(ctx, R.sell.x, R.sell.y, R.sell.w, R.sell.h, `SELL — ${Base.weaponValue(key)} CC`,
            { act: 'sellGun', arg: _crateSel, col: '#ffb020', font: '11px Share Tech Mono, monospace' });
     } else {
-      ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';
+      ctx.fillStyle = '#9db1c8'; ctx.font = '11px Share Tech Mono, monospace';
+      if (kit && _tidy()) _emptyNote(ctx, C, C.y + 36, 'b_armoury', 'THE RACK IS EMPTY',
+        [['cargo', 'Guns you bring home in the hold end up here, each in its own crate.'], ['money', 'A spare one goes on a free mount, or is sold for CC.']], acc);
+      else
       _wrap(ctx, 'Guns you bring home in the hold end up here, each in its own crate.', C.x + 16, C.y + 52, C.w - 32, 14, 3);
     }
     if (!kit) {
@@ -3012,7 +3064,7 @@ const BaseScreen = (() => {
         }
         Renderer.drawWeaponIcon?.(ctx, f.defKey, m.x + 10, m.y + 12, 88, 28, {});
         T(`${m.slot + 1} · ${_clip(ctx, getWeaponDef(f.defKey)?.label ?? f.defKey, 130)}`, m.x + 108, m.y + 22, '#e2ecf8', 11, 'left', true);
-        T('into a crate on the rack', m.x + 108, m.y + 38, '#7a90a8', 9);
+        T('into a crate on the rack', m.x + 108, m.y + 38, '#9db1c8', 9);
         _btn(ctx, m.x + m.w - 76, m.y + 12, 66, 28, 'UNFIT', { act: 'unfit', arg: m.slot, col: '#ff7c20', font: '10px Share Tech Mono, monospace' });
       } else {
         ctx.setLineDash([5, 4]); ctx.strokeStyle = '#3a3346'; ctx.lineWidth = 1; ctx.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1); ctx.setLineDash([]);
@@ -3151,7 +3203,7 @@ const BaseScreen = (() => {
                arm: { x: card.x + 18, w: 120, y: card.y + 334, h: 52 },
                disarm: { x: card.x + 150, w: 100, y: card.y + 369, h: 20 },
                shelf: _armShelfRects(card),
-               hire: { x: card.x + 18, w: card.w - 36, y: card.y + card.h - 56, h: 40 } };
+               hire: { x: card.x + 18, w: card.w - 36, y: card.y + card.h - 61, h: 40 } };      // clear of the frame under it (update392)
     }
     const modW = 2 * POD.W + POD.GAP, rowH = POD.H + POD.PLATE + 22;
     const firstMod = _crewScroll * POD.PER_ROW;
@@ -3218,15 +3270,15 @@ const BaseScreen = (() => {
       const perk = CrewArms.perkOf?.(rec.sidearm, rar);
       if (perk) T(`HELIUM: ${perk}`, A.x + A.w + 12, A.y + 44, col, 10);
       _btn(ctx, R.disarm.x, R.disarm.y, R.disarm.w, R.disarm.h, 'TAKE OFF',
-           { act: 'disarmCrew', arg: rec.id, col: '#9fb4d0', font: '10px Share Tech Mono, monospace' });
+           { act: 'disarmCrew', arg: rec.id, col: '#9fb4d0', font: '10px Share Tech Mono, monospace', ...(_tidy() ? { icon: 'minus' } : {}) });      // the tick was TAKE's (update392)
     } else {
-      T('bare hands', A.x + A.w / 2, A.y + A.h / 2 + 4, '#4a6080', 10, 'center');
-      T(`${typeof crewPron === 'function' ? crewPron(rec).his : 'his'} fists: 7 + 3 a COMBAT level`, A.x + A.w + 12, A.y + 22, '#5f7893', 10);
+      T('bare hands', A.x + A.w / 2, A.y + A.h / 2 + 4, '#7d94b0', 10, 'center');
+      T(`${typeof crewPron === 'function' ? crewPron(rec).his : 'his'} fists: 7 + 3 a COMBAT level`, A.x + A.w + 12, A.y + 22, '#8aa0ba', 10);
     }
     /* inside the card (update216: the long line ran out of it) */
     const shelfLine = R.shelf.length ? `ON THE SHELF — click to arm ${typeof crewPron === 'function' ? crewPron(rec).him : 'him'}` : 'no crew weapons here — a port gunsmith sells them';
     ctx.font = '10px Share Tech Mono, monospace';
-    T(_clip(ctx, shelfLine, C.w - 36), C.x + 18, A.y + A.h + 20, '#5f7893', 10);
+    T(_clip(ctx, shelfLine, C.w - 36), C.x + 18, A.y + A.h + 20, '#8aa0ba', 10);
     R.shelf.forEach(r => {
       const c = (r.rar && r.rar !== 'metal' ? CrewArms.RARITY?.[r.rar]?.col : null) ?? CREW_ARMS[r.key].col,
             hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
@@ -3251,7 +3303,7 @@ const BaseScreen = (() => {
     ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1; ctx.strokeRect(A.x + 0.5, A.y + 0.5, A.w - 1, A.h - 1);
     ctx.font = '12px Orbitron, monospace'; ctx.fillStyle = '#9fe4ff'; ctx.textAlign = 'left';
     ctx.fillText(`SLEEPING PODS  ${crew.length}/${cap}`, A.x + 14, A.y + 22);
-    T('click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, A.y + 22, '#5f7893', 10, 'right');
+    T('click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, A.y + 22, '#8aa0ba', 10, 'right');
     /* under the pods, not over the modules' labels (update216) */
     if (!crew.length) {
       const bot = Math.max(A.y + 40, ...R.modules.map(M => M.y + M.h)) + 22;
@@ -3323,7 +3375,7 @@ const BaseScreen = (() => {
         // what he carries, on his plate (update174)
         if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 14, y + h + 36, 1);
         _zones.push({ x, y, w, h: p.h, act: 'bunk', arg: rec.id });
-      } else T('free pod', x + 5, y + h + 15, '#5f7893', 10);
+      } else T('free pod', x + 5, y + h + 15, '#8aa0ba', 10);
       if (sel) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(x - 3, y - 3, w + 6, p.h + 6); }
     });
     if (R.scrollMax > 0) _scrollBar(ctx, A.x + A.w - 18, A.y + 40, A.h - 60, _crewScroll, R.visRows, R.rows, 'scrollCrew');
@@ -3348,7 +3400,7 @@ const BaseScreen = (() => {
              sub: on ? `click: ${pr.he} stays home` : (_crewHp(rec).pct > 0.3 ? 'onto the deck in the loadout' : `${pr.he} is hurt — but ${pr.he} will go`) });
       _btn(ctx, R.rename.x, R.rename.y, R.rename.w, R.rename.h, 'RENAME', { act: 'rename', arg: rec.id, col: '#4db8ff', font: '11px Share Tech Mono, monospace' });
       _drawArmBlock(ctx, R, rec, T);
-    } else T('Nobody to show.', C.x + 18, C.y + 40, '#7a90a8', 11);
+    } else T('Nobody to show.', C.x + 18, C.y + 40, '#9db1c8', 11);
     const fee = Base.recruitPrice(), room = crew.length < cap, canHire = room && Base.cc() >= fee;
     _btn(ctx, R.hire.x, R.hire.y, R.hire.w, R.hire.h, `HIRE A RECRUIT — ${fee} CC`,
          { act: canHire ? 'hire' : null, enabled: canHire, col: '#1aff8c', font: '12px Share Tech Mono, monospace',
@@ -3420,7 +3472,7 @@ const BaseScreen = (() => {
         _zones.push({ x, y, w, h, act: 'bunk', arg: rec.id });
       } else {
         P(x + 4, py + plateH - 20, w - 8, 18, 'rgba(6,10,18,0.6)');
-        T('free pod', x + w / 2, py + plateH - 7, '#7a90a8', 11, 'center');
+        T('free pod', x + w / 2, py + plateH - 7, '#9db1c8', 11, 'center');
       }
     });
   }
@@ -3437,14 +3489,14 @@ const BaseScreen = (() => {
     const low = R.modules.length ? Math.max(...R.modules.map(M => M.y + M.h)) : A.y + 120;
     const pTop = A.y + 12, pBot = Math.min(A.y + A.h, low + (crew.length ? 14 : 44));
     K.panel(ctx, A.x, pTop, A.w, pBot - pTop, { title: 'SLEEPING PODS', count: `${crew.length}/${cap}`, icon: 'bed', accent: acc, titleSize: 14 });
-    T('click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, pTop + 16, '#7a90a8', 10, 'right');
+    T('click a pod: the file · double-click: flies / stays home', A.x + A.w - 14, pTop + 16, '#9db1c8', 10, 'right');
     if (!crew.length) T('Nobody in the pods — you will launch with fresh recruits.', A.x + 18, pBot - 16, '#ffd700', 12);
     const t = _blink;
     R.modules.forEach(M => {
       if (!M.built) return;
       ctx.fillStyle = 'rgba(4,8,14,0.5)'; ctx.beginPath(); ctx.roundRect(M.x, M.y, M.w, M.h, 4); ctx.fill();
       ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(M.x + 0.5, M.y + 0.5, M.w - 1, M.h - 1, 4); ctx.stroke();
-      T(`MODULE ${M.module + 1}`, M.x + M.w - 4, M.y - 3, '#7a90a8', 9, 'right', true);   // on the right: the title plate is on the left
+      T(`MODULE ${M.module + 1}`, M.x + M.w - 4, M.y - 3, '#9db1c8', 9, 'right', true);   // on the right: the title plate is on the left
     });
     const ghosts = R.pods.filter(p => p.kind === 'ghost');
     if (ghosts.length) {
@@ -3476,7 +3528,7 @@ const BaseScreen = (() => {
           T(`${typeof crewPron === 'function' ? crewPron(rec).his : 'his'} bunk waits`, x + w / 2, y + 124, '#6a8a7a', 10, 'center');   // her bunk, for a her
         } else {
           T('STAYS HOME', x + w / 2, y + 108, '#7ad0ff', 12, 'center', true);
-          T('asleep in the pod', x + w / 2, y + 124, '#5f7893', 10, 'center');
+          T('asleep in the pod', x + w / 2, y + 124, '#8aa0ba', 10, 'center');
           const zp = (t * 0.6 + String(rec.name).length * 0.37) % 1;
           T('z', x + w - 18 + zp * 8, y + 30 - zp * 14, `rgba(200,220,255,${(0.9 - zp * 0.9).toFixed(2)})`, Math.round(10 + zp * 5), 'left', true);
         }
@@ -3498,24 +3550,36 @@ const BaseScreen = (() => {
         Renderer.drawSkillStrip?.(ctx, rec, x + 7, y + h + 36, w - 30);
         if (typeof CrewArms !== 'undefined' && CrewArms.def(rec.sidearm)) CrewArms.icon(ctx, rec.sidearm, x + w - 14, y + h + 38, 1);
         _zones.push({ x, y, w, h: p.h, act: 'bunk', arg: rec.id });   // the pod is the button
-      } else T('free pod', x + w / 2, y + h + 20, '#5f7893', 11, 'center');
+      } else T('free pod', x + w / 2, y + h + 20, '#8aa0ba', 11, 'center');
     });
     }
     if (R.scrollMax > 0) _scrollBar(ctx, A.x + A.w - 18, A.y + 40, A.h - 60, _crewScroll, R.visRows, R.rows, 'scrollCrew');
 
     // ── HIS FILE: a glass panel of its own ──
     const C = R.card, rec = crew.find(c => c.id === _bunkSel);
-    K.panel(ctx, C.x, C.y + 16, C.w, C.h - 16, { accent: acc, glass: 0.86 });
+    let tip = null;
+    K.panel(ctx, C.x, C.y + 16, C.w, C.h - 16 - _foot(), { accent: acc, glass: 0.86 });
     if (rec) {
       const on = _picked.has(rec.id);
       Renderer.drawCrewCard(ctx, rec, C.x + 14, C.y + 26, 'M', { w: C.w - 28, h: 64, on });
       K.icon(ctx, 'skills', C.x + 24, C.y + 112, 14, '#4db8ff');
       T('SKILLS', C.x + 36, C.y + 117, '#4db8ff', 12, 'left', true);
+      /* what the star means, on the same line (update392) */
+      if (Renderer.SPEC?.on) {
+        const some = Object.keys(SKILL_DEFS).some(k => Renderer.isMaxed(rec.skills?.[k]?.level));
+        T(some ? 'SPECIALIST — a full skill' : 'three squares make a specialist', C.x + C.w - 20, C.y + 117, some ? Renderer.SPEC.gold : '#7a8aa4', 10, 'right');
+        const tw = ctx.measureText?.(some ? 'SPECIALIST — a full skill' : 'three squares make a specialist')?.width ?? 130;
+        Renderer.drawSpecStar(ctx, C.x + C.w - 20 - tw - 17, C.y + 106, 13, { glow: some });
+      }
       const maxL = typeof MAX_SKILL_LEVEL !== 'undefined' ? MAX_SKILL_LEVEL : 3;
       Object.keys(SKILL_DEFS).forEach((k, i) => {
         const lv = rec.skills?.[k]?.level ?? 0, col = SKILL_DEFS[k].color, x = C.x + 18 + (i % 2) * 172, y = C.y + 126 + Math.floor(i / 2) * 22;
+        if (Utils.pointInRect(Input.mouse.x, Input.mouse.y, x - 3, y - 4, 162, 21)) tip = { k, lv };   // what it is good for (update392)
         K.icon(ctx, SKILL_ICON[k] ?? 'skills', x + 7, y + 6, 13, lv ? col : '#5a6a84');
+        const top = !!Renderer.isMaxed?.(lv);
+        if (top) P(x - 3, y - 3, 162, 18, 'rgba(255,210,74,0.10)');       // a specialist's row, a little lit
         T(SKILL_DEFS[k].label, x + 18, y + 10, lv ? col : '#7a8aa4', 11);
+        if (top) { Renderer.drawSpecStar(ctx, x + 91, y - 1, 15); Renderer.drawSpecRing(ctx, x + 110, y - 1, 43, 14); }
         for (let l = 0; l < maxL; l++) P(x + 112 + l * 14, y + 1, 11, 10, l < lv ? col : 'rgba(74,96,128,0.35)');
       });
       const pr = typeof crewPron === 'function' ? crewPron(rec) : { he: 'he', HIM: 'HIM' };   // her, when it is a her (update216)
@@ -3524,11 +3588,16 @@ const BaseScreen = (() => {
              sub: on ? `click: ${pr.he} stays home` : (_crewHp(rec).pct > 0.3 ? 'onto the deck in the loadout' : `${pr.he} is hurt — but ${pr.he} will go`) });
       _btn(ctx, R.rename.x, R.rename.y, R.rename.w, R.rename.h, 'RENAME', { act: 'rename', arg: rec.id, col: '#9fb4cc', icon: 'pencil', font: '11px Share Tech Mono, monospace' });
       _drawArmBlock(ctx, R, rec, T);   // his sidearm, as before
-    } else T('Nobody to show.', C.x + 18, C.y + 50, '#7a90a8', 12);
+    } else if (_tidy()) {
+      _emptyNote(ctx, C, C.y + 62, 'b_barracks', 'NOBODY IN THE PODS',
+        [['crew', `Hire a recruit: ${Base.recruitPrice()} CC, a green hand who learns on the job.`], ['launch', 'Or fly with nobody picked: green hands sign on at LAUNCH.'],
+         ['spec', 'Whoever comes home sleeps here and keeps every skill.']], acc);
+    } else T('Nobody to show.', C.x + 18, C.y + 50, '#9db1c8', 12);
     const fee = Base.recruitPrice(), room = crew.length < cap, canHire = room && Base.cc() >= fee;
     _btn(ctx, R.hire.x, R.hire.y, R.hire.w, R.hire.h, `HIRE A RECRUIT — ${fee} CC`,
          { act: canHire ? 'hire' : null, enabled: canHire, col: '#1aff8c', main: true, icon: 'crew', font: '12px Share Tech Mono, monospace',
            sub: !room ? 'no free pod — the sergeant builds more' : 'a green hand for a free pod' });
+    if (tip) _tipBox(ctx, Input.mouse.x, Input.mouse.y, _skillTipLines(tip.k, tip.lv), SKILL_DEFS[tip.k].color);
   }
 
 
@@ -3597,6 +3666,7 @@ const BaseScreen = (() => {
     _hint59(ctx, 'one flies a contract; lost with the ship · click a commander: the file', R.office.x + R.office.w - 14, R.office.y + 22);
     const shut = (r) => { ctx.fillStyle = 'rgba(2,4,8,0.78)'; ctx.fillRect(r.x, r.y, r.w, r.h); K.icon(ctx, 'padlock', r.x + r.w / 2, r.y + r.h / 2, 16, '#4a5568'); };
     const ghostAt = (r, label, off) => {
+      if (_tidy() && !upgradeOffer(off)) return shut(r);         // nothing more to build here (update392): it still said +1, with no price
       ctx.fillStyle = 'rgba(2,4,8,0.62)'; ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ffb020aa'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.setLineDash([]);
       const cx = r.x + r.w / 2, o = upgradeOffer(off);
@@ -3608,7 +3678,7 @@ const BaseScreen = (() => {
     R.desks.forEach(D => {
       const { x, y, w, h } = D, c = crews[D.i];
       if (D.shut) return shut(D);
-      if (D.ghost) return ghostAt(D, '+1 DESK', 'mess');
+      if (D.ghost) return ghostAt(D, _tidy() ? '+1 CHAIR' : '+1 DESK', 'mess');
       const py = y + h + 4;                                   // his plate on the desk under the chair
       if (!c) {
         F(x + 4, py, w - 8, 30, 'rgba(6,8,12,0.8)');
@@ -3618,7 +3688,7 @@ const BaseScreen = (() => {
       }
       if (!c.away) _drawCommanderFigure(ctx, c, x + w / 2, y + h - 8, 3.4, t);
       F(x + 2, py, w - 4, 76, 'rgba(6,8,12,0.86)'); F(x + 2, py, w - 4, 1, acc + '99');
-      T(_clip(ctx, `★ ${c.name}`, w - 10), x + w / 2, py + 13, '#ffe9a8', 11, 'center', true);
+      T(_clip(ctx, `★ ${c.name}`, w - 24), x + w / 2, py + 13, '#ffe9a8', 11, 'center', true);
       const lvl = c.level ?? 1;
       T(c.away ? 'ON CONTRACT' : `CMDR ${lvl} · ${typeof rankName === 'function' ? rankName(lvl) : ''}`, x + w / 2, py + 25, c.away ? '#ff7c20' : '#9fb4d0', 8, 'center');
       if (typeof Commander !== 'undefined' && Commander.xpToNext) {
@@ -3739,7 +3809,7 @@ const BaseScreen = (() => {
     // ── THE OFFICE ──
     area(R.office, "THE COMMANDERS' OFFICE", `${crews.length}/${cap}`, 'crew');
     _messWindow(ctx, R.window, t);
-    T('one flies a contract; lost with the ship · click a commander: the file', R.office.x + R.office.w - 14, R.office.y + 20, '#5f7893', 10, 'right');
+    T('one flies a contract; lost with the ship · click a commander: the file', R.office.x + R.office.w - 14, R.office.y + 20, '#8aa0ba', 10, 'right');
     R.desks.forEach(D => {
       const { x, y, w } = D, c = crews[D.i];
       if (D.ghost) {
@@ -3780,8 +3850,8 @@ const BaseScreen = (() => {
       F(x + 22, y + 150, w - 44, 4, '#8a94a8');
       F(x + w - 52, y + 86, 9, 8, '#e8e8f0');
       if (!c) {
-        T('empty chair', x + w / 2, y + 66, '#5f7893', 11, 'center');
-        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? `the first captain: end of ACT ${_capRoman()}` : 'promote a veteran →', x + w / 2, y + 172, '#4a6080', 9, 'center');   // update310
+        T('empty chair', x + w / 2, y + 66, '#8aa0ba', 11, 'center');
+        T((typeof Story !== 'undefined' && Story.captainHeld?.()) ? `the first captain: end of ACT ${_capRoman()}` : 'promote a veteran →', x + w / 2, y + 172, '#7d94b0', 9, 'center');   // update310
         return;
       }
       // his plate under the desk: name, rank, the XP to his next level
@@ -3812,7 +3882,7 @@ const BaseScreen = (() => {
 
     // ── THE PEN ──
     area(R.pen, 'THE PEN', `${pets.length}/${pens}`, 'paw');
-    T('one animal per hull · it hunts vermin and sits with the wounded · click: it flies', R.pen.x + R.pen.w - 14, R.pen.y + 20, '#5f7893', 10, 'right');
+    T('one animal per hull · it hunts vermin and sits with the wounded · click: it flies', R.pen.x + R.pen.w - 14, R.pen.y + 20, '#8aa0ba', 10, 'right');
     R.baskets.forEach(B => {
       const { x, y, w } = B, p = pets[B.i];
       if (B.ghost) {
@@ -3838,10 +3908,10 @@ const BaseScreen = (() => {
         const hun = Utils.clamp((p.hunger ?? 100) / 100, 0, 1);
         F(x + 12, y + 128, w - 24, 4, '#0a1018');
         F(x + 12, y + 128, (w - 24) * hun, 4, hun > 0.4 ? '#1aff8c' : hun > 0.12 ? '#ffb020' : '#ff2d44');
-        T(picked ? '✓ FLYING' : 'stays home', x + w / 2, y + 146, picked ? '#1aff8c' : '#7a90a8', 9, 'center');
+        T(picked ? '✓ FLYING' : 'stays home', x + w / 2, y + 146, picked ? '#1aff8c' : '#9db1c8', 9, 'center');
         if (picked) { ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 152); }
         _zones.push({ x, y, w, h: 154, act: 'pickPet', arg: p.id });
-      } else T('empty basket', x + w / 2, y + 122, '#5f7893', 10, 'center');
+      } else T('empty basket', x + w / 2, y + 122, '#8aa0ba', 10, 'center');
     });
     const catPrice = Base.PRICE?.cat ?? 60, canCat = pets.length < pens && Base.cc() >= catPrice;
     _btn(ctx, R.adopt.x, R.adopt.y, R.adopt.w, R.adopt.h, `ADOPT A CAT — ${catPrice} CC`,
@@ -3872,7 +3942,7 @@ const BaseScreen = (() => {
     }
     // ── READY FOR THE CHAIR ──
     const C = R.card;
-    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'READY FOR THE CHAIR', icon: 'crew', accent: KIT_ACC.MESS, glass: 0.9, titleSize: 13 });
+    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12 - _foot(), { title: 'READY FOR THE CHAIR', icon: 'crew', accent: KIT_ACC.MESS, glass: 0.9, titleSize: 13 });
     else {
       ctx.fillStyle = 'rgba(8,12,22,0.93)'; ctx.fillRect(C.x, C.y, C.w, C.h);
       ctx.strokeStyle = '#ffb05088'; ctx.lineWidth = 1; ctx.strokeRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1);
@@ -3883,8 +3953,12 @@ const BaseScreen = (() => {
     const pool = Base.promotable?.() ?? [];
     /* THE FIRST CHAIR IS THE ACT'S (update310): a new game promotes nobody before the act pays its captain out */
     const held = typeof Story !== 'undefined' && !!Story.captainHeld?.();
-    ctx.fillStyle = held ? '#ffb050' : '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace';
-    _wrap(ctx, held ? `Not yet. Your first captain comes with the end of ACT ${_capRoman()} — the act pays him out. Till then your crew flies her on its own word.`
+    ctx.fillStyle = held ? '#ffb050' : '#9db1c8'; ctx.font = '10px Share Tech Mono, monospace';
+    if (kit && _tidy() && !pool.length) _emptyNote(ctx, C, C.y + 62, 'commander', held ? 'NO CAPTAIN YET' : 'NOBODY TO PROMOTE', [      // two lines over an empty sheet (update392)
+      held ? ['contract', `Your first captain comes with the end of ACT ${_capRoman()}: the act pays him out.`] : ['crew', 'The barracks are empty. Hire a hand, bring them home, and they can take the chair.'],
+      held ? ['crew', 'Till then your crew flies her on its own word.'] : ['commander', 'The RANK is the level a commander starts at, with that many Destiny Tablet cells open.'],
+      ['spec', 'A skill filled to 3 of 3 is a trade a commander keeps: that hand is a specialist.']], KIT_ACC.MESS);
+    else _wrap(ctx, held ? `Not yet. Your first captain comes with the end of ACT ${_capRoman()} — the act pays him out. Till then your crew flies her on its own word.`
              : pool.length ? 'He leaves the barracks for good. His RANK is what he brings: the commander starts at that level, with that many Destiny Tablet cells open.'
                            : 'The barracks are empty.', C.x + 16, C.y + 42, C.w - 32, 12, 3);
     const RH = 128, top = C.y + 84;
@@ -3896,9 +3970,17 @@ const BaseScreen = (() => {
       const mastered = (typeof Commander !== 'undefined') ? Commander.masteredOf(c) : [];
       ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillStyle = mastered.length ? '#4dd8c0' : '#ff7c20';
-      ctx.fillText(_clip(ctx, mastered.length ? `specialisations (3/3): ${mastered.map(k => SKILL_DEFS[k]?.label ?? k).join(', ')}` : 'specialisations: none — a skill counts only at 3/3', w), x, y + 76);
+      if (Renderer.SPEC?.on && mastered.length) {                // the star, then each trade with its icon in its colour (update392)
+        Renderer.drawSpecStar(ctx, x, y + 67, 12);
+        ctx.fillStyle = Renderer.SPEC.gold; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText('SPECIALIST', x + 17, y + 77);
+        let sx = x + 17 + (ctx.measureText?.('SPECIALIST')?.width ?? 52) + 10;
+        const wide = (k) => ctx.measureText?.(SKILL_DEFS[k]?.label ?? k)?.width ?? 40;
+        const named = mastered.reduce((a, k) => a + 15 + wide(k) + 12, sx) - 12 <= x + w;       // five trades and more: their signs alone, inside the sheet
+        mastered.forEach(k => { const D = SKILL_DEFS[k], col = D?.color ?? '#c8d8f0'; Renderer.drawStatIcon(ctx, Renderer.SKILL_ICON?.[k] ?? 'sk_pilot', sx, y + 68, 11, col); ctx.fillStyle = col; if (named) ctx.fillText(D?.label ?? k, sx + 15, y + 77); sx += named ? 15 + wide(k) + 12 : 19; });
+        ctx.font = '9px Share Tech Mono, monospace';
+      } else ctx.fillText(_clip(ctx, mastered.length ? `specialisations (3/3): ${mastered.map(k => SKILL_DEFS[k]?.label ?? k).join(', ')}` : 'specialisations: none — a skill counts only at 3/3', w), x, y + 76);
       const lvl = (typeof rankLevelOf !== 'undefined') ? Math.max(1, rankLevelOf(c)) : 1;
-      ctx.fillStyle = '#7a90a8';
+      ctx.fillStyle = '#9db1c8';
       ctx.fillText(_clip(ctx, `commander level ${lvl} · ${lvl}/25 tablet cells · ${lvl} level-up picks`, w), x, y + 88);
       const price = (typeof Commander !== 'undefined' && Commander.priceFor) ? Commander.priceFor(c) : (Base.PRICE?.promotion ?? 80);
       const room = crews.length < cap, can = !held && room && Base.cc() >= price;
@@ -3909,7 +3991,7 @@ const BaseScreen = (() => {
       const span = Math.max(1, pool.length - PROMO_ROWS), by = top + PROMO_ROWS * RH;
       _btn(ctx, C.x + 12, by, 84, 20, '▲ EARLIER', { act: first > 0 ? 'scrollPromo' : null, arg: -1, enabled: first > 0, col: '#b8c4d4' });
       _btn(ctx, C.x + 104, by, 84, 20, 'LATER ▼', { act: first < span ? 'scrollPromo' : null, arg: 1, enabled: first < span, col: '#b8c4d4' });
-      T(`${first + 1}–${Math.min(pool.length, first + PROMO_ROWS)} of ${pool.length}`, C.x + 196, by + 14, '#4a6080', 10);
+      T(`${first + 1}–${Math.min(pool.length, first + PROMO_ROWS)} of ${pool.length}`, C.x + 196, by + 14, '#7d94b0', 10);
     }
   }
 
@@ -3972,10 +4054,10 @@ const BaseScreen = (() => {
     const door = _v59on('supply') ? _s59(SLOTS59.door) : { x: rack.x + rack.w + 18, y: floor - 130, w: 96, h: 130 };   // the painted one (update363)
     const holdPanel = { x: door.x + door.w + 14, y: area.y, w: area.x + area.w - (door.x + door.w + 14), h: area.h };
     const lines = SUPPLY_LINES.map(([kind, label], i) => {
-      const x = card.x + 12, y = card.y + 150 + i * 74, w = card.w - 24;
+      const x = card.x + 12, y = card.y + 146 + i * 73, w = card.w - 24;      // the last one clear of the counter's frame (update392)
       /* update374 (jj 22.12: „itemy są zbyt blisko ramki dolnej, łączą się z grafiką”): 68 px a card — the thing and its
          buttons 11 px clear of the steel under them */
-      return { kind, label, x, y, w, h: 68,
+      return { kind, label, x, y, w, h: 66,
                /* one row of controls, inside the card's steel (update361, jj 17.12: „przyciski BUY krzywo albo wychodzą
                   poza ramki"): − n + and BUY, all 26 px tall, 9 px clear of the card's right edge and its bottom */
                minus: { x: x + w - 240, y: y + 28, w: 24, h: 26 }, qty: { x: x + w - 214, y: y + 28, w: 26, h: 26 },
@@ -3986,8 +4068,9 @@ const BaseScreen = (() => {
     const hw = hc * P - SHELF_GAP, hh = hr * P - SHELF_GAP;
     const hold = { x: Math.round(holdPanel.x + (holdPanel.w - hw) / 2), y: floor - hh - 10, cols: hc, rows: hr, pitch: P, cell: CELL, w: hw, h: hh };
     return { area, card, floor, door, rack, ghost, lines, holdPanel, hold,
-             thing: { x: card.x + 12, y: card.y + 36, w: 64, h: 64 },
-             pack:  { x: holdPanel.x + 10, y: holdPanel.y + 76, w: holdPanel.w - 20, h: 40 },
+             thing: { x: card.x + 12, y: card.y + 34, w: 64, h: 62 },
+             pack:  _trimOn() ? { x: holdPanel.x + 12, y: holdPanel.y + 76, w: holdPanel.w - 28, h: 40 }        // the same way off both sides of the frame (update392)
+                              : { x: holdPanel.x + 10, y: holdPanel.y + 76, w: holdPanel.w - 20, h: 40 },
              combine: { x: area.x + 290, y: area.y + 8, w: 130, h: 20 },
              left:  { x: rack.x - 30, y: floor + 8, w: 22, h: 22 },
              right: { x: rack.x + rack.w + 8, y: floor + 8, w: 22, h: 22 } };
@@ -4025,7 +4108,7 @@ const BaseScreen = (() => {
     const F = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
     const T = (s, x, y, col, size, al = 'left', bold = false, font = 'Share Tech Mono') => {
       ctx.font = `${bold ? 'bold ' : ''}${size}px ${font}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
-    if (!g || typeof LootScreen === 'undefined') { T('cargo system not loaded', A.x + 16, A.y + 30, '#7a90a8', 11); return; }
+    if (!g || typeof LootScreen === 'undefined') { T('cargo system not loaded', A.x + 16, A.y + 30, '#9db1c8', 11); return; }
     const CELL = K.cell, P = K.pitch;
 
     /* THE KIT'S SUPPLY (update337, v40_supply): the painted store shows; the shelf, the shop and her hold each a
@@ -4035,7 +4118,8 @@ const BaseScreen = (() => {
        its cells; the levels not built yet are dark, the next one carries its price; the door is the painting's */
     const v60 = kit && _v59on('supply');
     if (v60) {
-      UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'THE SHELF', { icon: 'shelf', accent: KIT_ACC.SUPPLY, size: 14 });
+      const U = g.usedCells(), full = U >= g.capacity;
+      UIKit.titlePlate(ctx, A.x + 14, A.y + 4, 'THE SHELF', { icon: 'shelf', accent: KIT_ACC.SUPPLY, size: 14, ...(_tidy() ? { count: `${U}/${g.capacity}${full ? ' FULL' : ''}` } : {}) });
     } else
     if (kit) UIKit.panel(ctx, A.x, A.y + 12, SH, A.h - 12, { title: 'THE SHELF', icon: 'shelf', accent: KIT_ACC.SUPPLY, glass: 0.62 });
     // ── the hall: corrugated wall, lamps, the bay's number painted on ──
@@ -4052,9 +4136,15 @@ const BaseScreen = (() => {
     }
     const used = g.usedCells(), cap = g.capacity, worth = g.items.reduce((n, it) => n + it.value('general'), 0);
     if (!kit) T('THE SHELF', A.x + 14, A.y + 22, '#ffd780', 13, 'left', false, 'Orbitron');
+    if (v60 && _tidy()) {                                                 // one line under the plate, clear of it (update392)
+      const s = `worth ~${worth} CC · double-click: into her hold`;
+      ctx.font = '10px Share Tech Mono, monospace'; F(A.x + 14, A.y + 37, Math.ceil(ctx.measureText?.(s)?.width ?? 200) + 14, 16, 'rgba(4,6,10,0.78)');
+      T(s, A.x + 21, A.y + 49, '#c0cfe0', 10);
+    } else {
     if (v60) { ctx.font = '11px Share Tech Mono, monospace'; F(A.x + 8, A.y + 28, Math.ceil(Math.max(ctx.measureText(`${used} / ${cap} places · ~${worth} CC`).width, 130)) + 14, 32, 'rgba(4,6,10,0.78)'); }      // as wide as its words (update391)
     T(`${used} / ${cap} places · ~${worth} CC`, A.x + (kit ? 14 : 120), A.y + (kit ? 42 : 21), used >= cap ? '#ffd700' : '#a8b8cc', 11);
-    T('double-click: into her hold', A.x + 14, A.y + (kit ? 55 : 40), '#5f7893', 9);
+    T('double-click: into her hold', A.x + 14, A.y + (kit ? 55 : 40), '#8aa0ba', 9);
+    }
     /* THE SAME THINGS TOGETHER (update220, jj: "w supply powinniśmy mieć również możliwość łączenia tych samych
        przedmiotów ze sobą"): stacks of a kind topped up, bottles of a gas poured into the fullest */
     { const n = supplyCombinable(); const B = R.combine;
@@ -4085,7 +4175,7 @@ const BaseScreen = (() => {
     }
     for (let cy = 0; cy < K.rows; cy++) {
       for (let v = 0; v < K.vis; v++) F(K.x + v * P, K.y + cy * P, CELL, CELL, 'rgba(18,22,36,0.95)');
-      T(String.fromCharCode(65 + cy), K.x - 20, K.y + cy * P + 23, '#4a6080', 10, 'center', true);
+      T(String.fromCharCode(65 + cy), K.x - 20, K.y + cy * P + 23, '#7d94b0', 10, 'center', true);
     }
     }
     // the next level: a dashed row over the top one, its price; the quartermaster asks before he builds it (update220)
@@ -4098,7 +4188,7 @@ const BaseScreen = (() => {
       if (offer.can) _zones.push({ x: G.x, y: G.y, w: G.w, h: G.h, act: 'upgradeAsk', arg: 'warehouse' });   // poor: nothing to press
     }
     const numY = (offer ? G.y : K.y) - 8;
-    if (!v60) for (let v = 0; v < K.vis; v++) T(`${K.first + v + 1}`, K.x + v * P + CELL / 2, numY, '#4a6080', 9, 'center');
+    if (!v60) for (let v = 0; v < K.vis; v++) T(`${K.first + v + 1}`, K.x + v * P + CELL / 2, numY, '#7d94b0', 9, 'center');
 
     // the goods — drawn exactly as they are drawn in a ship's hold
     if (!g.items.some(it => _placeOf(it) === _shelfSel)) _shelfSel = null;
@@ -4117,7 +4207,7 @@ const BaseScreen = (() => {
     if (K.cols > K.vis) {
       _btn(ctx, R.left.x, R.left.y, R.left.w, R.left.h, '◀', { act: K.first > 0 ? 'rackScroll' : null, arg: -1, enabled: K.first > 0 });
       _btn(ctx, R.right.x, R.right.y, R.right.w, R.right.h, '▶', { act: K.first + K.vis < K.cols ? 'rackScroll' : null, arg: 1, enabled: K.first + K.vis < K.cols });
-      T(`bays ${K.first + 1}-${K.first + K.vis} of ${K.cols}`, R.left.x + R.left.w + 8, R.left.y + 15, '#4a6080', 9);
+      T(`bays ${K.first + 1}-${K.first + K.vis} of ${K.cols}`, R.left.x + R.left.w + 8, R.left.y + 15, '#7d94b0', 9);
     }
 
     // ── the floor, the DELIVERIES door, the forklift ──
@@ -4140,11 +4230,12 @@ const BaseScreen = (() => {
     }
     _drawSupplyHold(ctx, R, b, F, T);                                   // her hold on the floor, then the robot in front (update220)
     _drawForklift(ctx, R, F);
-    T(_lift.length ? `delivering — ${_lift.length} run${_lift.length > 1 ? 's' : ''} to go` : 'what you buy comes in at the door and goes up onto the rack',
-      A.x + 14, A.y + A.h - 12, _lift.length ? '#ffd780' : '#4a6080', 10);
+    { const s = _lift.length ? `delivering — ${_lift.length} run${_lift.length > 1 ? 's' : ''} to go` : 'what you buy comes in at the door and goes up onto the rack';
+      if (v60 && _tidy()) { ctx.font = '10px Share Tech Mono, monospace'; F(A.x + 8, A.y + A.h - 25, Math.ceil(ctx.measureText?.(s)?.width ?? 300) + 14, 17, 'rgba(4,6,10,0.72)'); }      // off the painted floor (update392)
+      T(s, A.x + 14, A.y + A.h - (v60 && _tidy() ? 13 : 12), _lift.length ? '#ffd780' : v60 && _tidy() ? '#c0cfe0' : '#7d94b0', 10); }
 
     // ── THE COUNTER ──
-    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'THE SHOP', icon: 'cart', accent: KIT_ACC.SUPPLY, glass: 0.88 });
+    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12 - _foot(), { title: 'THE SHOP', icon: 'cart', accent: KIT_ACC.SUPPLY, glass: 0.88 });
     else {
     F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)'); F(C.x, C.y, 3, C.h, '#ffd780');
     ctx.strokeStyle = '#ffd78066'; ctx.lineWidth = 1; ctx.strokeRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1);
@@ -4161,22 +4252,23 @@ const BaseScreen = (() => {
       ctx.restore();
       const name = sel.meta && typeof getWeaponDef !== 'undefined' && getWeaponDef(sel.meta) ? getWeaponDef(sel.meta).label : sel.label;
       const TX = S.x + S.w + 8, TW = C.x + C.w - 10 - TX;
-      T(_clip(ctx, `${name}${sel.damaged ? ' (spoiled)' : ''}`, TW), TX, C.y + 48, '#f0e2c0', 12, 'left', true);
-      T(_supplySelWhere(sel), TX, C.y + 63, '#7a90a8', 9);
-      if (sel.isVessel) T(`${Math.round(sel.litres)} of ${Math.round(sel.litresMax)} L in this one`, TX, C.y + 78, '#ffd780', 10);
-      else if (sel.isStack) T(`${sel.qty} of ${sel.stackMax} in this one`, TX, C.y + 78, '#ffd780', 10);
-      T(`~${sel.value('general')} CC at a broker`, TX, C.y + 93, '#1aff8c', 9);
+      T(_clip(ctx, `${name}${sel.damaged ? ' (spoiled)' : ''}`, TW), TX, C.y + 46, '#f0e2c0', 12, 'left', true);
+      T(_supplySelWhere(sel), TX, C.y + 60, '#9db1c8', 9);
+      if (sel.isVessel) T(`${Math.round(sel.litres)} of ${Math.round(sel.litresMax)} L in this one`, TX, C.y + 74, '#ffd780', 10);
+      else if (sel.isStack) T(`${sel.qty} of ${sel.stackMax} in this one`, TX, C.y + 74, '#ffd780', 10);
+      T(`~${sel.value('general')} CC at a broker`, TX, C.y + 88, '#1aff8c', 9);
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#a8b8cc';
-      _wrap(ctx, sel.def.desc || '', C.x + 10, C.y + 116, C.w - 20, 11, 3);
+      _wrap(ctx, sel.def.desc || '', C.x + 12, C.y + 105, C.w - 24, 11, 3);       // three lines, clear of the line under them (update392: a crew gun's last one lay on BUY ONTO THE SHELF)
     } else {
-      ctx.font = '10px Share Tech Mono, monospace'; ctx.fillStyle = '#7a90a8'; ctx.textAlign = 'left';
+      if (_tidy()) UIKit.lineIcon(ctx, 'cargo', S.x + S.w / 2, S.y + S.h / 2, 34, 'rgba(255,215,128,0.35)');
+      ctx.font = '10px Share Tech Mono, monospace'; ctx.fillStyle = '#9db1c8'; ctx.textAlign = 'left';
       _wrap(ctx, g.items.length ? 'Click anything on the shelf or in her hold to look at it here. Double-click moves it across.' : 'The shelf is empty. Buy below.',
-            S.x + S.w + 8, C.y + 48, C.x + C.w - 18 - (S.x + S.w), 12, 5);
+            S.x + S.w + 8, C.y + 46, C.x + C.w - 18 - (S.x + S.w), 12, 5);
     }
 
     // buy onto the shelf — every line shows its own container, at its real size
-    T('BUY ONTO THE SHELF', C.x + 12, C.y + 142, '#5f7893', 10);
-    T(`${cap - used} free`, C.x + C.w - 12, C.y + 142, used >= cap ? '#ffd700' : '#4a6080', 9, 'right');
+    T('BUY ONTO THE SHELF', C.x + 12, C.y + 139, _tidy() ? '#4db8ff' : '#8aa0ba', 10, 'left', _tidy());      // a heading like the others on these sheets (update392)
+    T(`${cap - used} free`, C.x + C.w - 12, C.y + 139, used >= cap ? '#ffd700' : '#7d94b0', 9, 'right');
     const stock = Base.supply();
     R.lines.forEach(L => {
       if (kit) UIKit.card(ctx, L.x, L.y, L.w, L.h, { accent: KIT_ACC.SUPPLY });
@@ -4193,7 +4285,7 @@ const BaseScreen = (() => {
       const price = Base.unitPrice(L.kind), n = buyQty(L.kind);
       T(`${L.label} — ${price} CC`, L.x + 14, L.y + 19, it.def.col, 10, 'left', true);
       const here = L.kind === 'fuel' ? `${stock.fuel * 10} L` : L.kind === 'air' ? `${stock.air ?? 0} L` : stock[L.kind];
-      T(`${here} here`, L.x + L.w - 13, L.y + 19, '#7a90a8', 9, 'right');
+      T(`${here} here`, L.x + L.w - 13, L.y + 19, '#9db1c8', 9, 'right');
       const room = used < cap, can = room && Base.cc() >= price * n;
       _btn(ctx, L.minus.x, L.minus.y, L.minus.w, L.minus.h, kit ? '' : '−', { act: n > 1 ? 'buyQty' : null, arg: [L.kind, -1], enabled: n > 1, col: '#4db8ff', font: '11px Share Tech Mono, monospace', icon: 'minus' });
       if (kit) { ctx.fillStyle = 'rgba(6,10,18,0.9)'; ctx.fillRect(L.qty.x + 1, L.qty.y, L.qty.w - 2, L.qty.h); }
@@ -4306,15 +4398,15 @@ const BaseScreen = (() => {
     const kit = _kit && typeof UIKit !== 'undefined';                  // the kit (update337): a glass panel of its own
     const shipDef = b.ships[_shipIdx] ? SHIP_CATALOG[b.ships[_shipIdx].key] : null;
     if (kit) {
-      UIKit.panel(ctx, H.x - 4, H.y + 12, H.w + 4, R.area.y + R.area.h - H.y - 12, { title: 'HER HOLD', icon: 'cargo', accent: '#1aff8c', glass: 0.78 });
-      T(shipDef ? `the ${shipDef.label}` : 'no ship in the hangar', H.x + H.w - 10, H.y + 30, '#7a90a8', 10, 'right');
+      UIKit.panel(ctx, H.x - 4, H.y + 12, H.w + 4, R.area.y + R.area.h - H.y - 12 - _foot(), { title: 'HER HOLD', icon: 'cargo', accent: '#1aff8c', glass: 0.78 });
+      T(shipDef ? `the ${shipDef.label}` : 'no ship in the hangar', H.x + H.w - (_trimOn() ? 17 : 10), H.y + 30, '#9db1c8', 10, 'right');
     } else {
       F(H.x - 7, H.y + 6, 1, R.floor - H.y - 6, '#1aff8c33');
       T('HER HOLD', H.x + 10, H.y + 22, '#1aff8c', 13, 'left', false, 'Orbitron');
-      T(shipDef ? `the ${shipDef.label}` : 'no ship in the hangar', H.x + 104, H.y + 21, '#7a90a8', 10);
+      T(shipDef ? `the ${shipDef.label}` : 'no ship in the hangar', H.x + 104, H.y + 21, '#9db1c8', 10);
     }
     if (!_hold) return;
-    T(`${_hold.usedCells()} / ${_hold.capacity} cells · double-click: back on the shelf`, H.x + 10, H.y + (kit ? 50 : 40), '#5f7893', 9);
+    T(`${_hold.usedCells()} / ${_hold.capacity} cells · double-click: back on the shelf`, H.x + (_trimOn() ? 13 : 10), H.y + (kit ? 50 : 40), '#8aa0ba', 9);
     F(K.x - 10, K.y - 10, K.w + 20, K.h + 20, 'rgba(6,20,14,0.9)');
     ctx.strokeStyle = '#1aff8c88'; ctx.lineWidth = 2; ctx.strokeRect(K.x - 9, K.y - 9, K.w + 18, K.h + 18);
     F(K.x - 6, K.y + K.h + 10, 6, R.floor - (K.y + K.h + 10), '#2a4a3a'); F(K.x + K.w, K.y + K.h + 10, 6, R.floor - (K.y + K.h + 10), '#2a4a3a');
@@ -4328,10 +4420,16 @@ const BaseScreen = (() => {
       _zones.push({ x: px, y: py, w, h, act: 'holdPick', arg: _placeOf(it) });
     });
     const p = _holdSummary(), y0 = R.pack.y + R.pack.h + 22;
-    [['He2 PACKED', `${p.fuel * 10} L`, '#ff6b7a'], ['MISSILES', p.missiles, '#ffb347'], ['MEDKITS', _hold.countOf('heal') ?? 0, '#1aff8c'],
+    if (kit && _tidy()) [['he2', 'He2', `${p.fuel * 10} L`, '#ff6b7a'], ['missile', 'MISSILES', p.missiles, '#ffb347'], ['medkit', 'MEDKITS', _hold.countOf('heal') ?? 0, '#1aff8c'],
+      ['ration', 'RATIONS', _hold.countOf('food') ?? 0, '#ffd780']].forEach(([ic, k, v, c], i) => {
+      const x = H.x + 12 + (i % 2) * 150, y = y0 + 2 + Math.floor(i / 2) * 24;
+      UIKit.icon(ctx, ic, x + 8, y - 4, 17, c); T(String(v), x + 22, y + 1, c, 14, 'left', true);
+      T(k, x + 28 + (ctx.measureText?.(String(v))?.width ?? 10), y + 1, '#9db1c8', 10);
+    });
+    else [['He2 PACKED', `${p.fuel * 10} L`, '#ff6b7a'], ['MISSILES', p.missiles, '#ffb347'], ['MEDKITS', _hold.countOf('heal') ?? 0, '#1aff8c'],
      ['RATIONS', _hold.countOf('food') ?? 0, '#ffd780']].forEach(([k, v, c], i) => {
       const x = H.x + 10 + (i % 2) * 150, y = y0 + Math.floor(i / 2) * 18;
-      T(k, x, y, '#5f7893', 9); T(String(v), x + 84, y, c, 11, 'left', true);
+      T(k, x, y, '#8aa0ba', 9); T(String(v), x + 84, y, c, 11, 'left', true);
     });
     _btn(ctx, R.pack.x, R.pack.y, R.pack.w, R.pack.h, 'PACK THE HOLD  ▶',
          { act: 'warehouse', col: '#ffd780', font: '11px Orbitron, monospace', sub: `rotate, split · hold ${p.cells}/${p.cap}`, main: kit, icon: kit ? 'cargo' : null });
@@ -4463,9 +4561,11 @@ const BaseScreen = (() => {
 
     // ── heading ──
     ctx.textAlign = 'left';
+    if (!_tidy()) {                                             // the header says it already (update392)
     ctx.fillStyle = '#ffb84a';
     ctx.font = '13px Orbitron, monospace';
     ctx.fillText('THE HILL', 40, 232);
+    }
     ctx.fillStyle = '#c4b08c';                                        // under the planet, not across it (update375)
     ctx.font = '11px Share Tech Mono, monospace';
     /* And the heading counts what is actually on the hill. It said
@@ -4477,9 +4577,15 @@ const BaseScreen = (() => {
     /* short lines, one under another: the hill's edge begins 210 px from here (update391) */
     const said = graves.length ? [`${ours} brought home and buried.`, ...(nn ? [`${nn} of theirs, no name.`] : []), 'Hover a marker to read the name.']
                                : ['Nobody is buried here yet.', 'Keep it that way.'];
+    if (_tidy()) {                                              // on glass, not on the ridge behind it (update392)
+      const w = Math.max(...said.map(s => ctx.measureText?.(s)?.width ?? s.length * 6)) + 26;
+      UIKit.panel(ctx, 30, 232, w, 14 + said.length * 16, { accent: '#ffb84a', glass: 0.8 });
+      ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      said.forEach((s, i) => { ctx.fillStyle = i ? '#c4b08c' : '#ffe0a8'; ctx.fillText(s, 43, 250 + i * 16); });
+    } else
     said.forEach((s, i) => ctx.fillText(s, 40, 250 + i * 15));
     if (graves.length > slots.length) {
-      ctx.fillStyle = '#5f7893';
+      ctx.fillStyle = '#8aa0ba';
       ctx.fillText(`(${graves.length - slots.length} more lie further up the hill)`, 40, 251 + said.length * 15);
     }
 
@@ -4504,18 +4610,21 @@ const BaseScreen = (() => {
       const rows = Math.min(lost.length, 14);
       const boxH = 44 + Math.max(1, rows + (lost.length > rows ? 1 : 0)) * rowH;
       const y0 = H - 78 - boxH + 34;                                          // clear of TOWN under it (update375)
+      if (_tidy()) UIKit.panel(ctx, x - 12, y0 - 34, LW + 24, boxH, { accent: '#ffb84a', glass: 0.86 });      // update392
+      else {
       ctx.fillStyle = 'rgba(6,8,14,0.86)';
       ctx.fillRect(x - 12, y0 - 34, LW + 24, boxH);
       ctx.strokeStyle = 'rgba(138,122,82,0.35)'; ctx.lineWidth = 1;
       ctx.strokeRect(x - 11.5, y0 - 33.5, LW + 23, boxH - 1);
+      }
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#8a7a52';
+      ctx.fillStyle = _tidy() ? '#e0b86a' : '#8a7a52';
       ctx.font = '11px Orbitron, monospace';
       ctx.fillText('NOT RECOVERED', x, y0 - 14);
 
       if (!lost.length) {
-        ctx.fillStyle = '#5a6478';
+        ctx.fillStyle = _tidy() ? '#9db1c8' : '#5a6478';
         ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText('Everybody came home.', x, y0 + 4);
       } else {
@@ -4525,7 +4634,7 @@ const BaseScreen = (() => {
              animal is not losing your commander, and a list that made
              them look the same would be worse than no list. */
           const mark = g.commander ? '★' : g.pet ? '✦' : '·';
-          ctx.fillStyle = g.commander ? '#ffd700' : g.pet ? '#c8a06a' : '#7a90a8';
+          ctx.fillStyle = g.commander ? '#ffd700' : g.pet ? '#c8a06a' : '#9db1c8';
           ctx.font = '10px Share Tech Mono, monospace';
           ctx.fillText(mark, x, y);
           ctx.fillStyle = g.commander ? '#e8d9a8' : '#98a0b8';
@@ -4810,19 +4919,19 @@ const BaseScreen = (() => {
     ctx.font = '13px Share Tech Mono, monospace';
     ctx.fillText(_clip(ctx, g.name || 'Unknown', W - 80), x + 12, y + 22);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#7a90a8';
+    ctx.fillStyle = '#9db1c8';
     ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText(tier.label, x + W - 12, y + 22);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#7a90a8';
+    ctx.fillStyle = '#9db1c8';
     ctx.font = '10px Share Tech Mono, monospace';
     const corp = (typeof CORP_DEFS !== 'undefined' && CORP_DEFS[g.race]?.label) || g.race || '—';
     ctx.fillText(corp, x + 12, y + 38);
 
     ctx.fillStyle = '#ff8a95';
     ctx.fillText(_clip(ctx, `killed by ${g.killer || 'unknown'}`, W - 24), x + 12, y + 54);
-    ctx.fillStyle = '#5f7893';
+    ctx.fillStyle = '#8aa0ba';
     const where = g.sector ? `sector ${g.sector}` : 'off the charts';
     ctx.fillText(g.mission ? `${where} · ${g.mission}` : where, x + 12, y + 68);
 
@@ -4857,7 +4966,7 @@ const BaseScreen = (() => {
     rec.forEach(([k, v, col], i2) => {
       const cx2 = x + 12 + (i2 % 2) * ((W - 24) / 2);
       const cy2 = y + 92 + Math.floor(i2 / 2) * 15;
-      ctx.fillStyle = '#5f7893';
+      ctx.fillStyle = '#8aa0ba';
       ctx.font = '10px Share Tech Mono, monospace';
       ctx.fillText(k, cx2, cy2);
       ctx.fillStyle = col;
@@ -4881,7 +4990,7 @@ const BaseScreen = (() => {
         sx += 58;
       });
     } else {
-      ctx.fillStyle = '#4a6080';
+      ctx.fillStyle = '#7d94b0';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText('green hand — never got the chance', x + 12, y + 132);
     }
@@ -4979,7 +5088,7 @@ const BaseScreen = (() => {
       const pallets = SLOTS59.pallets.map((s, i) => ({ i, ..._s59(s) }));
       const x0 = pallets[0].x, x1 = pallets[pallets.length - 1].x + pallets[pallets.length - 1].w;
       return { area, card, cards, pallets, v60: true, bay: { x: x0, y: pallets[0].y, w: x1 - x0, h: pallets[0].h },
-               act: { x: card.x + 14, y: card.y + 448, w: card.w - 28, h: 66 } };
+               act: { x: card.x + 14, y: card.y + 446, w: card.w - 28, h: 62 } };             // clear of the frame under it (update392)
     }
     const cw = Math.floor((area.w - 32 - (n - 1) * 14) / n);
     const cards = Array.from({ length: n }, (_, i) => {
@@ -5070,32 +5179,46 @@ const BaseScreen = (() => {
     /* THE KIT'S DISPATCH (update340, v40_dispatch): no wall over the painted office — the board's title on a plate,
        each offer a panel of its own, the loading bay and the sheet on glass */
     const kit = _kitOn();
-    if (kit) UIKit.titlePlate(ctx, A.x + 14, A.y - 6, 'DISPATCH · CONTRACTS OUT OF LUNA', { icon: 'pin', accent: COL, size: 14 });   // clear of the offers' plates
+    if (kit && _tidy()) UIKit.titlePlate(ctx, A.x + 14, A.y - 4, 'CONTRACTS OUT OF LUNA', { icon: 'pin', accent: COL, size: 13, h: 26 });      // the header says DISPATCH already
+    else if (kit) UIKit.titlePlate(ctx, A.x + 14, A.y - 6, 'DISPATCH · CONTRACTS OUT OF LUNA', { icon: 'pin', accent: COL, size: 14 });   // clear of the offers' plates
     else {
       F(A.x, A.y, A.w, A.h, '#0a0e16');
       for (let x = A.x; x < A.x + A.w; x += 48) F(x, A.y, 1, A.h, 'rgba(122,208,255,0.05)');
       T('DISPATCH · CONTRACTS OUT OF LUNA', A.x + 16, A.y + 24, COL, 13, 'left', false, 'Orbitron');
     }
     /* SHUT TILL HAROLD'S CHAPTER (update299, js/story.js 'jobs'): a new game meets the jobs office in chapter 4 */
+    if (Base.jobsOpen && !Base.jobsOpen() && _tidy()) {           // in the kit's own window, and the sheet says what will hang here (update392)
+      const w = 520, x = A.x + (A.w - w) / 2, y = A.y + 168;
+      UIKit.modal(ctx, x, y, w, 128, { title: 'THE JOBS OFFICE IS SHUT', icon: 'padlock', accent: '#ffb84a', titleCol: '#ffb84a', glass: 0.95 });
+      T('No captain off the street gets a job here. Carry one crate for Harold first:', x + w / 2, y + 50, '#c8d8f0', 12, 'center');
+      T(`${Story.kick?.(Story.teacher('jobs')) ?? 'ACT I \u00B7 CHAPTER 5'} \u00B7 THE PORT`, x + w / 2, y + 80, '#ffd780', 15, 'center', false, 'Orbitron');
+      T('it waits with the contracts on the moon: LOADOUT, then START CONTRACT', x + w / 2, y + 106, '#9db1c8', 10, 'center');
+      UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12 - _foot(), { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });
+      _emptyNote(ctx, C, C.y + 62, 'cargo', 'WHAT WILL HANG HERE',
+        [['cargo', 'Sealed crates for the ports: they take cells of your hold.'], ['passenger', 'Passengers: a seat on the bridge, and they eat with the crew.'],
+         ['handcuffs', 'Convicts, frozen in a carbonite bay.'], ['money', 'Each pays on delivery. The deposit comes back with the pay.']], COL);
+      ctx.textAlign = 'left';
+      return;
+    }
     if (Base.jobsOpen && !Base.jobsOpen()) {
       F(A.x + 120, A.y + 150, A.w - 240, 170, '#141018'); F(A.x + 120, A.y + 150, A.w - 240, 4, '#ffb84a');
       ctx.strokeStyle = '#ffb84a66'; ctx.lineWidth = 1; ctx.strokeRect(A.x + 120.5, A.y + 150.5, A.w - 241, 169);
       T('THE JOBS OFFICE IS SHUT', A.x + A.w / 2, A.y + 200, '#ffb84a', 16, 'center', false, 'Orbitron');
       T('No captain off the street gets a job here. Deliver one for Harold first —', A.x + A.w / 2, A.y + 236, '#c8d8f0', 12, 'center');
       T(`${Story.kick?.(Story.teacher('jobs')) ?? 'ACT I \u00B7 CHAPTER 5'} \u00B7 THE PORT, on the DISPATCH board.`, A.x + A.w / 2, A.y + 256, '#c8d8f0', 12, 'center');   // by its number (update315)
-      T('sealed crates, passengers and convicts for the ports of the moon', A.x + A.w / 2, A.y + 292, '#5f7893', 10, 'center');
-      if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });
+      T('sealed crates, passengers and convicts for the ports of the moon', A.x + A.w / 2, A.y + 292, '#8aa0ba', 10, 'center');
+      if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12 - _foot(), { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });
       else F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)');
       ctx.textAlign = 'left';
       return;
     }
     if (R.v60) _hint59(ctx, `${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 18);
-    else T(`${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 23, '#5f7893', 10, 'right');
+    else T(`${jobs.length} offers · new ones after every contract · take up to ${max} for your next run`, A.x + A.w - 16, A.y + 23, '#8aa0ba', 10, 'right');
     R.cards.forEach(c => {
       const j = jobs[c.i];
       if (!j) {
         ctx.setLineDash([4, 4]); ctx.strokeStyle = '#2a3a5a'; ctx.lineWidth = 1; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1); ctx.setLineDash([]);
-        T('new offers after your next contract', c.x + c.w / 2, c.y + c.h / 2, '#4a6080', 10, 'center');
+        T('new offers after your next contract', c.x + c.w / 2, c.y + c.h / 2, '#7d94b0', 10, 'center');
         return;
       }
       const sel = c.i === _jobSel;
@@ -5103,6 +5226,13 @@ const BaseScreen = (() => {
       const kindName = vip ? 'PASSENGER' : con ? 'PRISONERS' : 'SEALED CARGO';
       if (kit) {
         if (sel) { ctx.save(); ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 10; ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.strokeRect(c.x - 4, c.y - 4, c.w + 8, c.h + 8); ctx.restore(); }      // under the card (update391): it ran across the tab
+        const ki = vip ? 'passenger' : con ? 'handcuffs' : 'cargo', ka = j.taken ? '#1aff8c' : kc;
+        if (_tidy()) {                                          // what it is on a band inside the card (update392): the plates on its edge ran into the board's own
+          UIKit.panel(ctx, c.x, c.y, c.w, c.h, { accent: ka, glass: 0.94, tight: true });
+          _loBand(ctx, c, ka, 28);
+          UIKit.icon(ctx, ki, c.x + 21, c.y + 16, 17, ka);
+          UIKit.text(ctx, kindName, c.x + 36, c.y + 21, { size: 13, col: ka, title: true });
+        } else
         UIKit.panel(ctx, c.x, c.y, c.w, c.h, { title: kindName, icon: vip ? 'crew' : con ? 'padlock' : 'cargo', accent: j.taken ? '#1aff8c' : kc, glass: 0.86, titleSize: 13 });
       } else {
         F(c.x + 3, c.y + 4, c.w, c.h, 'rgba(0,0,0,0.4)');
@@ -5127,7 +5257,7 @@ const BaseScreen = (() => {
         if (b) { T(_clip(ctx, a, w), c.x + 118, c.y + 43, '#e8f4ff', 11, 'left', true); T(_clip(ctx, b, w), c.x + 118, c.y + 55, '#e8f4ff', 11, 'left', true); }
         else T(_clip(ctx, a, w), c.x + 118, c.y + 52, '#e8f4ff', 11, 'left', true);
       }
-      T('deliver to', c.x + 118, c.y + 72, '#5f7893', 10);
+      T('deliver to', c.x + 118, c.y + 72, '#8aa0ba', 10);
       const where = Base.jobWhere(j).split(', ');
       T(where[0], c.x + 118, c.y + 86, '#e8f4ff', 11);
       T(`in ${where[1]}`, c.x + 118, c.y + 100, '#e8f4ff', 11);
@@ -5150,12 +5280,12 @@ const BaseScreen = (() => {
         ctx.strokeStyle = locked ? '#ff5566' : '#7ad0ff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 35, 35);
         T('SECTOR', bx + 18, by + 10, locked ? '#ff8899' : '#7ad0ff', 7, 'center', true);
         T(String(j.sector ?? 1), bx + 18, by + 31, locked ? '#ff5566' : '#e8f4ff', 18, 'center', true, 'Orbitron'); }
-      T(`needs a run of ${j.sector}+ sector${j.sector > 1 ? 's' : ''}`, c.x + 12, c.y + (vip || con ? 206 : 192), locked ? '#ff5566' : '#7a90a8', 10);
+      T(`needs a run of ${j.sector}+ sector${j.sector > 1 ? 's' : ''}`, c.x + 12, c.y + (vip || con ? 206 : 192), locked ? '#ff5566' : '#9db1c8', 10);
       if (noSlabs) T(`this hull has ${_jobSlabs()} slab${_jobSlabs() === 1 ? '' : 's'} — fit carbonite before launch`, c.x + 12, c.y + 220, '#ffb020', 9);
       _zones.push({ x: c.x, y: c.y, w: c.w, h: c.h - 44, act: 'jobPick', arg: c.i });
       const full = !j.taken && taken.length >= max;
       _btn(ctx, c.btn.x, c.btn.y, c.btn.w, c.btn.h, j.taken ? 'DROP IT' : locked ? `LOCKED — FINISH ${(j.sector ?? 1) - 1}-SECTOR FIRST` : full ? `${max} JOBS ALREADY` : 'TAKE THE JOB',
-           { act: full || locked ? null : j.taken ? 'jobDrop' : 'jobTake', arg: j.id, enabled: !full && !locked, col: j.taken ? '#7a90a8' : '#1aff8c', font: '11px Share Tech Mono, monospace' });
+           { act: full || locked ? null : j.taken ? 'jobDrop' : 'jobTake', arg: j.id, enabled: !full && !locked, col: j.taken ? '#9db1c8' : '#1aff8c', font: '11px Share Tech Mono, monospace' });
     });
 
     // ── the loading bay: what goes aboard at launch ──
@@ -5169,8 +5299,8 @@ const BaseScreen = (() => {
       T('LOADING BAY — GOES ABOARD AT LAUNCH', L.x + 12, L.y + 30, '#ffd780', 11, 'left', true);
     }
     const cells = taken.reduce((n, j) => n + j.crates * 2, 0);
-    T(`${taken.length} of ${max} jobs · ${cells} hold cells`, L.x + L.w - 12, L.y + 30, '#7a90a8', 10, 'right');
-    if (!taken.length) T('Nothing yet — take a job on the board above.', L.x + 12, L.y + 70, '#4a6080', 11);
+    T(`${taken.length} of ${max} jobs · ${cells} hold cells`, L.x + L.w - 12, L.y + 30, '#9db1c8', 10, 'right');
+    if (!taken.length) T('Nothing yet — take a job on the board above.', L.x + 12, L.y + 70, '#7d94b0', 11);
     let bx = L.x + 16;
     taken.forEach(j => {
       const w = Math.max(j.crates * (2 * P + 4), j.kind === 'vip' ? 200 : 240);
@@ -5196,14 +5326,14 @@ const BaseScreen = (() => {
     }
 
     // ── THE SHEET ──
-    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12, { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });
+    if (kit) UIKit.panel(ctx, C.x, C.y + 12, C.w, C.h - 12 - _foot(), { title: 'THE JOB', icon: 'cargo', accent: COL, glass: 0.9 });
     else {
       F(C.x, C.y, C.w, C.h, 'rgba(8,12,22,0.95)'); F(C.x, C.y, 3, C.h, COL);
       ctx.strokeStyle = COL + '66'; ctx.lineWidth = 1; ctx.strokeRect(C.x + 0.5, C.y + 0.5, C.w - 1, C.h - 1);
     }
     const j = jobs[_jobSel];
     if (!kit) T('THE JOB', C.x + 16, C.y + 24, COL, 12, 'left', false, 'Orbitron');
-    if (!j) { T('No offers on the board.', C.x + 16, C.y + 50, '#7a90a8', 11); return; }
+    if (!j) { T('No offers on the board.', C.x + 16, C.y + 50, '#9db1c8', 11); return; }
     const vip = j.kind === 'vip', con = j.kind === 'convict', nc = j.convicts?.length ?? 0;
     T(_clip(ctx, `${vip ? 'PASSENGER' : con ? 'PRISONERS' : 'SEALED CARGO'} · ${j.client}`, C.w - 32), C.x + 16, C.y + 50, '#e8f4ff', 13, 'left', true);
     ctx.font = '11px Share Tech Mono, monospace'; ctx.fillStyle = '#a8b8cc'; ctx.textAlign = 'left';
@@ -5233,7 +5363,7 @@ const BaseScreen = (() => {
       T(okk === true ? '✓' : okk === false ? '✗' : '!', C.x + 18, C.y + 274 + i * 18, okk === true ? '#1aff8c' : okk === false ? '#ff5566' : '#ffb020', 11, 'left', true);
       T(s, C.x + 34, C.y + 274 + i * 18, '#c8d8f0', 10);
     });
-    T('ON YOUR NEXT RUN', C.x + 16, C.y + 352, '#5f7893', 11);
+    T('ON YOUR NEXT RUN', C.x + 16, C.y + 352, '#8aa0ba', 11);
     T(`${taken.length} of ${max} jobs taken`, C.x + 16, C.y + 372, '#e8f4ff', 12);
     const hs = Save.hunts?.() ?? [];
     if (hs.length) T(`+ ${hs.length} hunt${hs.length > 1 ? 's' : ''} (WANTED)`, C.x + 16, C.y + 390, '#ff9a4d', 11);
@@ -5242,7 +5372,7 @@ const BaseScreen = (() => {
               && (j.sector ?? 1) > sectorsCleared() + 1;                                     // update253
     _btn(ctx, R.act.x, R.act.y, R.act.w, R.act.h, j.taken ? 'DROP THIS JOB' : shut ? `SECTOR ${j.sector} LOCKED` : full ? `${max} JOBS ALREADY` : 'TAKE THIS JOB',
          { act: full || shut ? null : j.taken ? 'jobDrop' : 'jobTake', arg: j.id, enabled: !full && !shut, col: j.taken ? '#c8d8f0' : '#1aff8c',
-           font: '14px Orbitron, monospace', sub: j.taken ? 'no fine before you launch' : full ? 'drop one first' : con ? 'into your slabs at launch' : vip ? 'he boards at launch' : 'its crates go aboard at launch' });
+           font: '14px Orbitron, monospace', ...(_tidy() ? { main: !j.taken } : {}), sub: j.taken ? 'no fine before you launch' : full ? 'drop one first' : con ? 'into your slabs at launch' : vip ? 'he boards at launch' : 'its crates go aboard at launch' });
   }
 
 
@@ -5296,7 +5426,10 @@ const BaseScreen = (() => {
       const k = Math.min(1, (maxW + G) / (vc * P), (maxH + G) / (vr * P));
       return { vc, vr, k, w: vc * P * k - G * k, h: vr * P * k - G * k, pitch: P * k };
     };
-    const SF = fit(store, 8, 6, 336, 262), HF = fit(_hold, 5, 3, 316, 222);
+    /* THE FRAMES CLEAR OF EACH OTHER (update392): the kit's frame stands 4 px out of its window, so windows 6 and 8 px apart
+       had their gold lines one on the other; and her hold in the middle of its own */
+    const td = _tidy();
+    const SF = fit(store, 8, 6, 336, td ? 254 : 262), HF = fit(_hold, 5, 3, td ? 332 : 316, td ? 184 : 222);
     const slots = Base.shipSlotCount?.(_shipIdx) ?? 0;
     const mW = 496 - 24, mGap = 8;
     /* ONE SIZE OF CARD (update381, jj 23.12: „ten laser jest na całą długość … ustandaryzować”): a gun's card is half the panel
@@ -5304,25 +5437,26 @@ const BaseScreen = (() => {
     const slotN = LO_CARDS.std ? Math.max(2, slots) : slots;
     const slotW = slots ? Math.floor((mW - mGap * (slotN - 1)) / slotN) : mW;
     return {
-      shelfPanel: { x: 16, y: 50, w: 360, h: 342 },
+      shelfPanel: { x: 16, y: 50, w: 360, h: td ? 336 : 342 },
       filters:    { x: 28, y: 82, w: 44, h: 18, gap: 4 },
       shelf:      { x: 30, y: 110, ...SF },
       rackPanel:  { x: 16, y: 400, w: 360, h: 242 },
-      rack:       { x: 28, y: 432, w: 324, h: 64, pitch: 68, vis: 3 },
-      holdPanel:  { x: 904, y: 50, w: 360, h: 262 },
-      hold:       { x: 936, y: 84, ...HF },
+      rack:       { x: 28, y: td ? 430 : 432, w: 324, h: 64, pitch: td ? 67 : 68, vis: 3 },
+      holdPanel:  { x: 904, y: 50, w: 360, h: td ? 250 : 262 },
+      hold:       { x: td ? Math.round(904 + (360 - HF.w) / 2) : 936, y: 84, ...HF },
       /* HER TANKS ON THE LOADOUT TOO (update204, jj: "tankowanie powinno być możliwe
          również w loadout") — a strip between her hold and the barracks */
-      tankPanel:  { x: 904, y: 318, w: 360, h: 62 },
-      barrPanel:  { x: 904, y: 386, w: 360, h: 256 },
-      barr:       { x: 916, y: 418, w: 324, h: 60, pitch: 64, vis: 3 },
+      tankPanel:  { x: 904, y: td ? 314 : 318, w: 360, h: 62 },
+      barrPanel:  { x: 904, y: td ? 390 : 386, w: 360, h: td ? 252 : 256 },
+      barr:       { x: 916, y: td ? 422 : 418, w: 324, h: 60, pitch: 64, vis: 3 },
       mountPanel: { x: 392, y: 50, w: 496, h: 76 },
       mounts: Array.from({ length: slots }, (_, i) => ({ x: 404 + i * (slotW + mGap), y: 78, w: slotW, h: 38, slot: i })),
       stage:      { x: 392, y: 134, w: 496, h: 330 },
       deckPanel:  { x: 392, y: 472, w: 496, h: 170 },
-      cmdSlot:    { x: 404, y: 504, w: 300, h: 60 },
-      petSlot:    { x: 712, y: 504, w: 164, h: 60 },
-      crewArea:   { x: 404, y: 570, w: 472, h: 68 },
+      /* the second row of her crew clear of the frame under it (update392: it stood on the gold line) */
+      cmdSlot:    { x: 404, y: td ? 500 : 504, w: 300, h: td ? 57 : 60 },
+      petSlot:    { x: 712, y: td ? 500 : 504, w: 164, h: td ? 57 : 60 },
+      crewArea:   { x: 404, y: td ? 561 : 570, w: 472, h: 68, gap: td ? 4 : 2 },
       footer:     { x: 0, y: 650, w: W, h: H - 650 },
       checks:     { x: 24, y: 662, w: 700, h: 46 },
       back:       { x: 760, y: 662, w: 150, h: 46 },
@@ -5781,7 +5915,7 @@ const BaseScreen = (() => {
     const vis = cols * 2;
     _deckScroll = Utils.clamp(_deckScroll, 0, Math.max(0, Math.ceil((aboard.length - vis) / cols)));
     return aboard.slice(_deckScroll * cols, _deckScroll * cols + vis).map((c, i) => ({
-      x: R.crewArea.x + (i % cols) * (w + gap), y: R.crewArea.y + Math.floor(i / cols) * (h + 2),
+      x: R.crewArea.x + (i % cols) * (w + gap), y: R.crewArea.y + Math.floor(i / cols) * (h + (R.crewArea.gap ?? 2)),
       w, h, id: c.id, rec: c,
     }));
   }
@@ -5890,7 +6024,21 @@ const BaseScreen = (() => {
 
   /* ── drawing ──────────────────────────────────────────────────────── */
 
-  function _loPanel(ctx, r, title, note, accent = '#4db8ff') {
+  function _loPanel(ctx, r, title, note, accent = '#4db8ff', ic = null) {
+    if (_tidy()) {                                              // the band inside the frame, the window's sign before its name (update392)
+      UIKit.panel(ctx, r.x, r.y, r.w, r.h, { accent, glass: 0.9, sun: false, tight: r.h < 400 });      // seven of them side by side in the loadout: the narrow frame
+      _loBand(ctx, r, accent);
+      const K = UIKit, off = r.h < 400 ? 0 : 7, tx = r.x + 12 + off + (ic ? 19 : 0);      // a tall window has the wide frame: its name off the step in the corner
+      if (ic) K.icon(ctx, ic, r.x + 19 + off, r.y + 13, 15, accent);
+      K.text(ctx, title, tx, r.y + 17, { size: 12, col: accent, title: true });
+      if (note) {
+        ctx.font = `12px ${K.FONT.title}`;
+        const tw = ctx.measureText?.(title)?.width ?? 80;
+        ctx.font = `10px ${K.FONT.data}`;
+        K.text(ctx, _clip(ctx, note, r.w - tw - (tx - r.x) - 20), tx + tw + 10, r.y + 17, { size: 10, col: '#a9bdd4' });
+      }
+      return;
+    }
     ctx.save();
     if (_kitOn()) UIKit.panel(ctx, r.x, r.y, r.w, r.h, { accent, glass: 0.88 });   // the kit's frame (update343); the title band as before
     else {
@@ -5915,6 +6063,15 @@ const BaseScreen = (() => {
     ctx.restore();
   }
 
+  /** The coloured band along a window's top edge. */
+  function _loBand(ctx, r, accent, h = 25) {
+    ctx.save();
+    if (ctx.createLinearGradient) { const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y); g.addColorStop(0, UIKit.rgba(accent, 0.24)); g.addColorStop(1, UIKit.rgba(accent, 0)); ctx.fillStyle = g; }
+    else ctx.fillStyle = UIKit.rgba(accent, 0.1);
+    const d = _trimOn() ? 5 : 3;
+    ctx.fillRect(r.x + d, r.y + d, r.w - 2 * d, h - d);
+    ctx.restore();
+  }
   function _drawLoadout(ctx, W, H, b) {
     _kit = KIT.on && KIT_TABS.has('LOADOUT') && typeof UIKit !== 'undefined';     // update343: the kit's loadout
     try { _drawLoadoutIn(ctx, W, H, b); } finally { _kit = false; }
@@ -5934,10 +6091,18 @@ const BaseScreen = (() => {
 
     // ── header ──
     ctx.textAlign = 'left';
+    const td = _tidy();
+    if (td) {                                                   // on one line, clear of the windows under it (update392)
+      UIKit.lineIcon(ctx, 'cargo', 34, 25, 22, '#f6d88f');
+      UIKit.text(ctx, 'LOADOUT', 52, 33, { size: 21, col: '#f6d88f', title: true });
+      ctx.font = `21px ${UIKit.FONT.title}`;
+      UIKit.text(ctx, 'drag: shelf ⇄ hold · rack ⇄ mounts · barracks ⇄ deck · a man onto a room', 66 + (ctx.measureText?.('LOADOUT')?.width ?? 120), 32, { size: 10, col: '#8aa0ba' });
+    } else {
     ctx.fillStyle = '#e2ecf8'; ctx.font = '20px Orbitron, monospace';
     ctx.fillText('LOADOUT', 24, 28);
-    ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
+    ctx.fillStyle = '#8aa0ba'; ctx.font = '9px Share Tech Mono, monospace';
     ctx.fillText('drag: shelf ⇄ hold · rack ⇄ mounts · barracks ⇄ deck · a man onto a room', 24, 40);   // clear of the toast (update234), and of the panels under it (update391)
+    }
     const entry = b.ships[_shipIdx];
     const def = entry ? (SHIP_CATALOG[entry.key] || { label: entry.key }) : null;
     if (b.ships.length > 1) {
@@ -5950,12 +6115,15 @@ const BaseScreen = (() => {
     ctx.fillText(def ? String(def.label).toUpperCase() : 'NO SHIP', 640, 26);
     if (entry) {
       const sh = _entryShip(entry);
-      ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace';
+      ctx.fillStyle = '#8aa0ba'; ctx.font = '9px Share Tech Mono, monospace';
       ctx.fillText(`berth ${_shipIdx + 1}/${b.ships.length} · hull ${Math.round(sh?.hull ?? 0)}/${Math.round(sh?.hullMax ?? 0)}`, 640, 39);
     }
+    if (td) _purse(ctx, W - 24, 32, 18);
+    else {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#1aff8c'; ctx.font = '16px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 24, 30);
+    }
     ctx.textAlign = 'left';
 
     _armZones = []; Renderer.clearSkillStripHits?.();
@@ -5993,16 +6161,13 @@ const BaseScreen = (() => {
     ctx.restore();
     _armZones.push({ id: z.id, rec: z.rec, card: { x: z.x, y: z.y, w: z.w, h: z.h }, ...r });
   }
-  const SKILL_TIPS = {
-    piloting: 'At the helm: she dodges more, and the jump charges.',
-    weapons: 'At the guns: they charge faster.',
-    engines: 'In the engine room: more evasion.',
-    repair: 'Mends broken modules faster.',
-    firefight: 'Puts fires out faster.',
-    breach: 'Patches hull breaches faster.',
-    shields: 'At the shields: they come back faster.',
-    combat: 'Hand to hand and with a sidearm: he hits harder.',
-  };
+  /** A skill's hover (update210; one place for it since update392): what it is good for, and what its third square means. */
+  function _skillTipLines(key, level) {
+    const D = SKILL_DEFS[key], max = typeof MAX_SKILL_LEVEL !== 'undefined' ? MAX_SKILL_LEVEL : 3;
+    return [[`${D.label} — ${level}/${max}`, D.color], [D.tip ?? '', '#c8d8f0'],
+            level >= max ? ['SPECIALIST — the skill is full: nobody does it better. Ideal for a commander.', '#ffd24a']
+                         : [`At ${max}/${max} the skill is full: a specialist, ideal for a commander.`, '#9fb4cc']];
+  }
   /** What a weapon on a card or a skill pip is, under the cursor. */
   function _loTips(ctx) {
     const mx = Input.mouse.x, my = Input.mouse.y;
@@ -6010,22 +6175,19 @@ const BaseScreen = (() => {
     let lines = null, col = '#c8d8f0';
     if (a && typeof CrewArms !== 'undefined') {
       const key = CrewArms.of(a.rec), rar = CrewArms.rarityOf(a.rec), d = key ? CrewArms.def(key) : null, R = CrewArms.RARITY[rar];
-      if (!d) lines = [[`${a.rec.name}: bare fists`, '#c8d8f0'], ['Drag a sidearm from the warehouse onto him to arm him.', '#7a90a8']];
+      if (!d) lines = [[`${a.rec.name}: bare fists`, '#c8d8f0'], ['Drag a sidearm from the warehouse onto him to arm him.', '#9db1c8']];
       else {
         col = R.col;
         const hit = d.kind === 'melee' ? `hand to hand ×${(d.mult * R.mult).toFixed(2)}` : `${Math.round(d.dmg * R.mult)} a shot (+${d.perLvl} a COMBAT level) · ${d.ammo} charges`;
         lines = [[CrewArms.labelOf(key, rar), R.col], [`${R.label} · ${d.kind === 'melee' ? 'blade' : 'gun'} · ${hit}`, '#c8d8f0'],
                  ...(CrewArms.perkOf(key, rar) ? [[`and it ${CrewArms.perkOf(key, rar)}`, CrewArms.RARITY.helium.col]] : []),
-                 [d.desc, '#9fb4cc'], ['double-click: back to the warehouse · drop another on him: swap', '#5f7893']];
+                 [d.desc, '#9fb4cc'], ['double-click: back to the warehouse · drop another on him: swap', '#8aa0ba']];
       }
     } else {
       const s = (Renderer.skillStripHits?.() ?? []).find(z => Utils.pointInRect(mx, my, z.x, z.y, z.w, z.h));
       if (s && typeof SKILL_DEFS !== 'undefined') {
-        const D = SKILL_DEFS[s.key], max = typeof MAX_SKILL_LEVEL !== 'undefined' ? MAX_SKILL_LEVEL : 3;
-        col = D.color;
-        lines = [[`${D.label} — ${s.level}/${max}`, D.color], [SKILL_TIPS[s.key] ?? '', '#c8d8f0'],
-                 s.level >= max ? ['SPECIALIST — ideal for a commander: promote him in the MESS.', '#ffd700']
-                                : [`At ${max}/${max} he becomes a specialist — ideal for a commander.`, '#9fb4cc']];
+        col = SKILL_DEFS[s.key].color;
+        lines = _skillTipLines(s.key, s.level);
       }
     }
     if (!lines) return;
@@ -6036,12 +6198,16 @@ const BaseScreen = (() => {
     ctx.font = '10px Share Tech Mono, monospace';
     const W = 300, wrapped = [];
     lines.forEach(([t, c]) => { let line = ''; for (const w of String(t).split(' ')) { if (line && ctx.measureText(line + w).width > W - 16) { wrapped.push([line.trim(), c]); line = ''; } line += w + ' '; } if (line.trim()) wrapped.push([line.trim(), c]); });
-    const H = 10 + wrapped.length * 13;
-    const x = Utils.clamp(mx + 14, 4, 1280 - W - 4), y = Utils.clamp(my + 14, 4, 720 - H - 4);
-    ctx.fillStyle = 'rgba(6,9,16,0.96)'; ctx.fillRect(x, y, W, H);
+    const gild = _trimOn(), pad = gild ? 3 : 0, H = 10 + wrapped.length * 13 + 2 * pad;
+    const x = Utils.clamp(mx + 14, 6, 1280 - W - 6), y = Utils.clamp(my + 14, 6, 720 - H - 6);
+    if (gild) UITrim.bubble(ctx, x, y, W, H, { accent: col, tail: 'none' });      // in the windows' own metal (update392)
+    else { ctx.fillStyle = 'rgba(6,9,16,0.96)'; ctx.fillRect(x, y, W, H); }
+    if (gild) { /* its frame is on it */ } else if (_tidy()) { ctx.strokeStyle = '#c79a3f'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1); ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, 3, H - 2); }      // the kit's gold, the thing's colour down its side (update392)
+    else {
     ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, W - 1, H - 1);
+    }
     ctx.textAlign = 'left';
-    wrapped.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x + 8, y + 14 + i * 13); });
+    wrapped.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, x + 8 + pad, y + 14 + pad + i * 13); });
     ctx.restore();
   }
   /** A sidearm in the hand dropped on a man (staying home or aboard): he takes it. */
@@ -6080,11 +6246,11 @@ const BaseScreen = (() => {
 
   function _loShelf(ctx, R) {
     const g = liveShelf();
-    _loPanel(ctx, R.shelfPanel, 'BASE WAREHOUSE', g ? `${g.usedCells()}/${g.capacity} cells` : '', '#ffd780');
+    _loPanel(ctx, R.shelfPanel, 'BASE WAREHOUSE', g ? `${g.usedCells()}/${g.capacity} cells` : '', '#ffd780', 'shelf');
     const F = R.filters;
     LO_FILTERS.forEach((f, i) => {
       _btn(ctx, F.x + i * (F.w + F.gap), F.y, F.w, F.h, f,
-           { act: 'loFilter', arg: f, on: _filter === f, col: _filter === f ? '#ffd780' : '#4a6080',
+           { act: 'loFilter', arg: f, on: _filter === f, col: _filter === f ? '#ffd780' : '#7d94b0',
              font: '9px Share Tech Mono, monospace' });
     });
     if (!g) return;
@@ -6106,16 +6272,21 @@ const BaseScreen = (() => {
       _btn(ctx, x, R.shelf.y, 12, 16, '▲', { act: 'scrollShelf', arg: { dx: 0, dy: -1 }, enabled: v.sy > 0, font: '8px Share Tech Mono, monospace' });
       _btn(ctx, x, R.shelf.y + R.shelf.h - 16, 12, 16, '▼', { act: 'scrollShelf', arg: { dx: 0, dy: 1 }, enabled: v.sy + v.vr < g.rows, font: '8px Share Tech Mono, monospace' });
     }
-    ctx.fillStyle = '#4a6080'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#7d94b0'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     ctx.fillText('click: take · click: put · double-click: across · R: rotate', R.shelf.x, R.shelfPanel.y + R.shelfPanel.h - 8);
   }
 
+  /** A list longer than its window says so in the window's own head (update392: the rack's „1–3 of 4 · wheel” lay on the words
+   *  beside its name, the barracks' stood on the frame, and six of eight men aboard said nothing). */
+  const _loMore = (from, vis, n) => `${from + 1}–${Math.min(n, from + vis)} shown, wheel for the rest`;
   function _loRack(ctx, R) {
     const rack = Base.armoury();
-    _loPanel(ctx, R.rackPanel, 'ARMOURY RACK', `${rack.length} gun${rack.length === 1 ? '' : 's'} on the shelf · drag onto a mount`, '#ff8a95');
     _rackScroll = Utils.clamp(_rackScroll, 0, Math.max(0, rack.length - R.rack.vis));
+    const more = rack.length > R.rack.vis, said = more && _tidy();
+    _loPanel(ctx, R.rackPanel, 'ARMOURY RACK', said ? `${rack.length} guns · ${_loMore(_rackScroll, R.rack.vis, rack.length)}`
+      : `${rack.length} gun${rack.length === 1 ? '' : 's'} on the shelf · drag onto a mount`, '#ff8a95', 'weapon');
     if (!rack.length) {
-      ctx.fillStyle = '#4a6080'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#7d94b0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText('No spare guns. Guns you bring home land here.', R.rack.x, R.rack.y + 24);
     }
     rack.slice(_rackScroll, _rackScroll + R.rack.vis).forEach((key, vi) => {
@@ -6126,8 +6297,8 @@ const BaseScreen = (() => {
         { w: R.rack.w, h: R.rack.h, corner: 'ON THE RACK' });
       ctx.restore();
     });
-    if (rack.length > R.rack.vis) {
-      ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
+    if (more && !said) {
+      ctx.fillStyle = '#8aa0ba'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
       ctx.fillText(`${_rackScroll + 1}–${Math.min(rack.length, _rackScroll + R.rack.vis)} of ${rack.length} · wheel`,
                    R.rackPanel.x + R.rackPanel.w - 12, R.rackPanel.y + 17);
       ctx.textAlign = 'left';
@@ -6135,27 +6306,37 @@ const BaseScreen = (() => {
   }
 
   function loadoutSupplyRect(R = _loRects(Renderer.getWidth(), Renderer.getHeight())) {
-    const P = R.holdPanel; return { x: P.x + P.w - 92, y: P.y + 3, w: 86, h: 19 };
+    const P = R.holdPanel; return _tidy() ? { x: P.x + P.w - 99, y: P.y + 10, w: 88, h: 18 } : { x: P.x + P.w - 92, y: P.y + 3, w: 86, h: 19 };      // inside the frame, not on its corner (update392)
   }
   function _loHold(ctx, R) {
     if (!_hold) _buildHold();
     const hc = _holdCounts();
-    _loPanel(ctx, R.holdPanel, 'SHIP HOLD', `${hc.used}/${hc.cap} cells`, '#1aff8c');
+    _loPanel(ctx, R.holdPanel, 'SHIP HOLD', `${hc.used}/${hc.cap} cells`, '#1aff8c', 'cargo');
     /* TO SUPPLY (update220, jj: "w loadout powinien być przycisk kierujący do supply"): the shelf and the shop,
        one click from her hold */
     { const B = loadoutSupplyRect(R); _btn(ctx, B.x, B.y, B.w, B.h, 'SUPPLY ▶', { act: 'loSupply', col: '#ffd780', font: '10px Share Tech Mono, monospace' }); }
     if (!_hold) return;
     _loGrid(ctx, _hold, R.hold, _holdWin(R), { sel: _sel });
     const row = R.holdPanel.y + R.holdPanel.h - 14;
+    if (_tidy()) {
+      [['he2', 'He2', 'fuel', '#ff6b7a'], ['missile', 'MISSILES', 'missiles', '#ffb347'], ['medkit', 'MEDKITS', 'heal', '#3aff6a'], ['ration', 'RATIONS', 'food', '#c8d8f0']].forEach(([ic, label, k, col], i) => {
+        const x = R.holdPanel.x + 14 + i * 86, n = hc[k], none = k === 'fuel' ? '#ff5566' : '#7f93ab';
+        UIKit.icon(ctx, ic, x + 7, row - 4, 15, col);
+        UIKit.text(ctx, String(n), x + 19, row + 1, { size: 13, col: n ? '#e9f2ff' : none });
+        ctx.font = `13px ${UIKit.FONT.data}`;
+        UIKit.text(ctx, label, x + 22 + (ctx.measureText?.(String(n))?.width ?? 8), row + 1, { size: 9, col: n ? col : none });
+      });
+      return;
+    }
     [['He2', 'fuel', '#ff6b7a'], ['MSL', 'missiles', '#ffb347'], ['MED', 'heal', '#3aff6a'], ['FOOD', 'food', '#8fa8c0']]
       .forEach(([label, k, col], i) => {
         const x = R.holdPanel.x + 18 + i * 86;
         const n = hc[k];
         ctx.textAlign = 'left';
-        ctx.fillStyle = n ? col : (k === 'fuel' ? '#ff5566' : '#5f7893');
+        ctx.fillStyle = n ? col : (k === 'fuel' ? '#ff5566' : '#8aa0ba');
         ctx.font = '10px Share Tech Mono, monospace';
         ctx.fillText(label, x, row);
-        ctx.fillStyle = n ? '#e2ecf8' : (k === 'fuel' ? '#ff5566' : '#5f7893');
+        ctx.fillStyle = n ? '#e2ecf8' : (k === 'fuel' ? '#ff5566' : '#8aa0ba');
         ctx.font = '12px Share Tech Mono, monospace';
         ctx.fillText(String(n), x + 36, row);
       });
@@ -6167,7 +6348,7 @@ const BaseScreen = (() => {
     const P = R.tankPanel;
     /* update374 (jj 22.12: „w loadout tanks na pewno wychodzi”): two halves, each tank's bar with its two buttons under it,
        all clear of the frame; what the base gives for nothing is up in the title's line */
-    const b = (x) => ({ x, y: P.y + 37, w: 78, h: 17 });
+    const b = (x) => ({ x, y: P.y + 35, w: 78, h: 17 });
     return { he2: { step: b(P.x + 12), full: b(P.x + 94) }, air: { step: b(P.x + 188), full: b(P.x + 270) },
              beg: { x: P.x + 56, y: P.y + 3, w: 104, h: 16 } };
   }
@@ -6175,13 +6356,17 @@ const BaseScreen = (() => {
     const P = R.tankPanel, t = Base.shipTanks?.(_shipIdx);
     if (!t) return;
     const dry = t.he2.amount <= 0 || t.air.amount <= 0;
-    if (_kitOn()) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: dry ? '#ff5566' : '#4db8ff', glass: 0.88 });   // update343
+    if (_kitOn()) UIKit.panel(ctx, P.x, P.y, P.w, P.h, { accent: dry ? '#ff5566' : '#4db8ff', glass: 0.88, tight: _tidy() });   // update343
     else {
       ctx.fillStyle = 'rgba(8,12,22,0.92)'; ctx.beginPath(); ctx.roundRect(P.x, P.y, P.w, P.h, 5); ctx.fill();
       ctx.strokeStyle = dry ? '#ff5566' : '#1e2d4a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1, 5); ctx.stroke();
     }
+    if (_tidy()) UIKit.text(ctx, 'TANKS', P.x + 12, P.y + 15, { size: 11, col: '#4db8ff', title: true });
+    else {
     ctx.font = 'bold 10px Share Tech Mono, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#4db8ff';
     ctx.fillText('TANKS', P.x + 12, P.y + 14);
+    }
+    if (dry) ctx.font = 'bold 10px Share Tech Mono, monospace';
     if (dry) { ctx.fillStyle = '#ff5566'; ctx.textAlign = 'right'; ctx.fillText('EMPTY — SHE CANNOT LEAVE', P.x + P.w - 12, P.y + 14); ctx.textAlign = 'left'; }
     [['he2', 'He2', '#ff6b7a', P.x + 12], ['air', 'AIR', '#8fd4ff', P.x + 188]].forEach(([k, label, col, x]) => {
       const v = t[k], f = v.cap > 0 ? v.amount / v.cap : 0, bw = 70, fc = f <= 0 ? '#ff5566' : f < 0.25 ? '#ffb020' : col;
@@ -6194,23 +6379,29 @@ const BaseScreen = (() => {
       ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = f <= 0 ? '#ff5566' : '#c8d8f0';
       ctx.fillText(`${Math.round(v.litres)}/${Math.round(v.capLitres)}L`, x + 28 + bw + 4, P.y + 31);
     });
-    const B = _loTankRects(R);
+    const B = _loTankRects(R), may = !Base.begRefusal?.(_shipIdx, _grids());
+    /* what the base gives for nothing, in the place of the two keys that can do nothing there (update392: it stood in the
+       title's line, on the frame) */
+    const side = !may || !_tidy() ? null : t.he2.amount <= 0 && _stockOf('he2') <= 0 ? 'he2' : 'air';
     [['he2', '#ff6b7a'], ['air', '#8fd4ff']].forEach(([k, col]) => {
+      if (k === side) return;
       const v = t[k], room = v.amount < v.cap - 1e-6, can = room && _stockOf(k) > 0, b = B[k];
       _btn(ctx, b.step.x, b.step.y, b.step.w, b.step.h, '+10 L', { act: can ? 'fillTanks' : null, arg: `step:${k}`, enabled: can, col, font: '9px Share Tech Mono, monospace' });
       _btn(ctx, b.full.x, b.full.y, b.full.w, b.full.h, room ? 'FULL' : 'FULL ✓', { act: can ? 'fillTanks' : null, arg: `full:${k}`, enabled: can, col, font: '9px Share Tech Mono, monospace' });
     });
-    const may = !Base.begRefusal?.(_shipIdx, _grids());
-    if (may) _btn(ctx, B.beg.x, B.beg.y, B.beg.w, B.beg.h, 'ASK THE BASE', { act: 'fillTanks', arg: 'beg', enabled: true, col: '#1aff8c', font: '9px Share Tech Mono, monospace',
+    if (side) B.beg = { x: B[side].step.x, y: B[side].step.y, w: B[side].full.x + B[side].full.w - B[side].step.x, h: B[side].step.h };
+    if (may) _btn(ctx, B.beg.x, B.beg.y, B.beg.w, B.beg.h, side ? 'ASK THE BASE — FREE' : 'ASK THE BASE', { act: 'fillTanks', arg: 'beg', enabled: true, col: '#1aff8c', font: '9px Share Tech Mono, monospace',
          sub: null });
   }
 
   function _loBarracks(ctx, R) {
     const list = _loHomeList();
-    _loPanel(ctx, R.barrPanel, 'STAYING HOME',
-      `${list.filter(e => !e.cmd).length} in the barracks · drag onto the deck or a room`, '#4db8ff');
+    _loBarrZones(R);                                                                 // it clamps the scroll
+    const more = list.length > R.barr.vis, said = more && _tidy();
+    _loPanel(ctx, R.barrPanel, 'STAYING HOME', said ? `${list.length} here · ${_loMore(_barrScroll, R.barr.vis, list.length)}`
+      : `${list.filter(e => !e.cmd).length} in the barracks · drag onto ${_tidy() ? 'her deck' : 'the deck or a room'}`, '#4db8ff', 'pod');
     if (!list.length) {
-      ctx.fillStyle = '#4a6080'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+      ctx.fillStyle = '#7d94b0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText('Everyone is aboard.', R.barr.x, R.barr.y + 24);
     }
     _loBarrZones(R).forEach(z => {
@@ -6224,8 +6415,8 @@ const BaseScreen = (() => {
          przydzielony — powinna być też, jak kapitan jest z boku w staying home") */
       else if (!inHand) _kitBadge(ctx, z.x + z.w - 30, z.y + 6, z.id);
     });
-    if (list.length > R.barr.vis) {
-      ctx.fillStyle = '#5f7893'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
+    if (more && !said) {
+      ctx.fillStyle = '#8aa0ba'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'right';
       ctx.fillText(`${_barrScroll + 1}–${Math.min(list.length, _barrScroll + R.barr.vis)} of ${list.length} · wheel`,
                    R.barrPanel.x + R.barrPanel.w - 12, R.barrPanel.y + R.barrPanel.h - 6);
       ctx.textAlign = 'left';
@@ -6234,7 +6425,7 @@ const BaseScreen = (() => {
 
   function _loMounts(ctx, R) {
     const fitted = Base.shipWeapons(_shipIdx);
-    _loPanel(ctx, R.mountPanel, 'MOUNTS', `${fitted.length} of ${R.mounts.length} fitted · double-click a gun: off`, '#ff8a95');
+    _loPanel(ctx, R.mountPanel, 'MOUNTS', `${fitted.length} of ${R.mounts.length} fitted · double-click a gun: off`, '#ff8a95', 'weapon');
     if (!R.mounts.length) {
       ctx.fillStyle = '#ff5566'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText('This hull has no weapon bay.', 404, 102);
@@ -6256,7 +6447,7 @@ const BaseScreen = (() => {
         ctx.setLineDash([5, 4]); ctx.strokeStyle = carrying ? '#ffb347' : '#2a3346'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.roundRect(z.x + 0.5, z.y + 0.5, z.w - 1, z.h - 1, 5); ctx.stroke();
         ctx.restore();
-        ctx.fillStyle = carrying ? '#ffb347' : '#4a6080'; ctx.font = '10px Share Tech Mono, monospace';
+        ctx.fillStyle = carrying ? '#ffb347' : '#7d94b0'; ctx.font = '10px Share Tech Mono, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(_clip(ctx, `MOUNT ${z.slot + 1} — drop a gun here`, z.w - 10), z.x + z.w / 2, z.y + z.h / 2 + 4);
         ctx.textAlign = 'left';
@@ -6354,7 +6545,9 @@ const BaseScreen = (() => {
 
   function _loDeck(ctx, R) {
     const aboard = Base.crew().filter(c => _picked.has(c.id));
-    _loPanel(ctx, R.deckPanel, 'ON BOARD', `${aboard.length} crew · commander · animal · ◆ = posted by you`, '#1aff8c');
+    _loDeckZones(R); const from = _deckScroll * 3;                                   // (it clamps the scroll) more than two rows of them: say so (update392)
+    _loPanel(ctx, R.deckPanel, 'ON BOARD', _tidy() && aboard.length > 6 ? `${aboard.length} crew · ${_loMore(from, 6, aboard.length)} · ◆ = posted by you`
+      : `${aboard.length} crew · commander · animal · ◆ = posted by you`, '#1aff8c', 'crew');
     // commander
     const cap = _commanderId ? Base.commanderById?.(_commanderId) : null;
     const C = R.cmdSlot;
@@ -6432,7 +6625,7 @@ const BaseScreen = (() => {
       ctx.fillText(_clip(ctx, c.text, colW - 22), x + 14, y);
     });
     _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-         { act: 'loClose', col: '#7a90a8', font: '14px Orbitron, monospace', sub: '[ESC]' });
+         { act: 'loClose', col: '#9db1c8', font: '14px Orbitron, monospace', sub: '[ESC]' });
     const ready = !!b.ships[_shipIdx] && !(Base.TANK_GATE?.on && Base.tankRefusal?.(_shipIdx))   // dry tanks: she stays (update201)
                && !(HELM_GATE.on && _helmRefusal());                                          // nobody flies her: she stays (update208)
     const worst = checks.find(c => c.level === 'bad');
@@ -7019,8 +7212,9 @@ const BaseScreen = (() => {
         ctx.globalAlpha = 0.45 * (1 - pu); ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 5 + pu * 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
       _destPlanet(ctx, m.sx, m.sy, m.size, open ? '#f0f2f6' : '#8a93a6', open ? '#7a8496' : '#2c3344');
-      const lx = m.sx + m.size + 5, ly = m.sy + 4;
-      if (open) label(reg.label, lx, ly, lit ? '13px Orbitron, monospace' : '11px Orbitron, monospace', lit ? '#1aff8c' : '#e2ecf8', 'left', m.size * 2 + 10);
+      const clear = open && _tidy() ? 8 : 0;                  // past her own rings (update392): the last letter lay on them
+      const lx = m.sx + m.size + 5 + clear, ly = m.sy + 4;
+      if (open) label(reg.label, lx, ly, lit ? '13px Orbitron, monospace' : '11px Orbitron, monospace', lit ? '#1aff8c' : '#e2ecf8', 'left', m.size * 2 + 10 + clear * 2);
       else label(reg.label, lx + 10, ly, '9px Share Tech Mono, monospace', '#a3afc2', 'left', m.size * 2 + 10,
                  (ix, iy) => _destLock(ctx, ix, iy, lit ? '#ff5566' : '#7a8aa0'));
       const z = R.moons.find(q => q.key === m.key);
@@ -7036,8 +7230,8 @@ const BaseScreen = (() => {
     }
     // the zoom, beside it (update333)
     if (R.zoomIn) {
-      _btn(ctx, R.zoomOut.x, R.zoomOut.y, R.zoomOut.w, R.zoomOut.h, '−', { act: 'orrZoom', arg: -1, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '18px Orbitron, monospace' });
-      _btn(ctx, R.zoomIn.x, R.zoomIn.y, R.zoomIn.w, R.zoomIn.h, '+', { act: 'orrZoom', arg: 1, enabled: _orrZoom < ORRERY_ZOOM.max, col: '#9fb4cc', font: '18px Orbitron, monospace' });
+      _btn(ctx, R.zoomOut.x, R.zoomOut.y, R.zoomOut.w, R.zoomOut.h, '−', { act: 'orrZoom', arg: -1, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '18px Orbitron, monospace', ...(_tidy() ? { main: false } : {}) });      // a small key, not the window's bright one (update392)
+      _btn(ctx, R.zoomIn.x, R.zoomIn.y, R.zoomIn.w, R.zoomIn.h, '+', { act: 'orrZoom', arg: 1, enabled: _orrZoom < ORRERY_ZOOM.max, col: '#9fb4cc', font: '18px Orbitron, monospace', ...(_tidy() ? { main: false } : {}) });      // a small key, not the window's bright one (update392)
       _btn(ctx, R.zoomFit.x, R.zoomFit.y, R.zoomFit.w, R.zoomFit.h, 'FIT', { act: 'orrZoom', arg: 0, enabled: _orrZoom > ORRERY_ZOOM.min, col: '#9fb4cc', font: '11px Orbitron, monospace' });
       ctx.fillStyle = '#8fa3bd'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
       ctx.fillText(`wheel to zoom${_orrZoom > 1 ? ' · drag to move' : ''} · ×${_orrZoom.toFixed(1)}`, R.zoomFit.x + R.zoomFit.w + 10, R.zoomFit.y + 24);
@@ -7067,7 +7261,7 @@ const BaseScreen = (() => {
     const steel = typeof UIKit !== 'undefined' && !!UIKit.V57?.jobs, up = steel ? 5 : 0, up2 = steel ? 3 : 0;      // the low lines clear of the cards' steel (update378)
     const slim = P.w < 360;                                 // the orrery's own panel: its lines were cut at the edge (update376)
     _loPanel(ctx, P, reg.label, `${reg.body ? reg.body + '’s moon' : ''}${reg.home && !slim ? ' · home region' : ''}`
-      + ` · ${orreryDistance(_destMoon, now)} ${slim ? 'away' : 'from Earth today'}`, '#4db8ff');
+      + ` · ${orreryDistance(_destMoon, now)}${!slim ? ' from Earth today' : _destMoon === 'luna' ? ' away' : ''}`, '#4db8ff');      // „39 light-min” says it is far: the word more did not fit
     ctx.fillStyle = '#9fb4cc'; ctx.font = '10px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     _wrap(ctx, reg.blurb || '', P.x + 14, P.y + 42, P.w - 28, 12, 2);
     ctx.fillStyle = '#9fb4cc'; ctx.font = '9px Share Tech Mono, monospace';
@@ -7122,7 +7316,8 @@ const BaseScreen = (() => {
         const act = Story.actOf?.(ch) ?? { n: 1, roman: 'I' };                    // its own act (update311)
         ctx.fillText(`ACT ${act.roman} \u00B7 from ${who}`, S.x + S.w - 12, S.y + 19);
         ctx.fillStyle = '#1aff8c'; ctx.font = '9px Share Tech Mono, monospace';
-        ctx.fillText('STORY', S.x + S.w - 12, S.y + 38 - up2);
+        const mapHint = _tidy() && !on && mode === 'moon' && MOON_PICK.on && !_moonFromTown;      // „pick it on the map” takes STORY's place, and his line is whole (update392)
+        if (!mapHint) ctx.fillText('STORY', S.x + S.w - 12, S.y + 38 - up2);
         /* the act's pay, under the card (update309) */
         if (Story.actRewardsLine && !Story.actPaid?.(act.n) && Story.actRewardsLine(act.n)) {          // its own act's (update313)
           ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace';
@@ -7131,10 +7326,10 @@ const BaseScreen = (() => {
         ctx.textAlign = 'left'; ctx.fillStyle = '#b8a888'; ctx.font = '10px Share Tech Mono, monospace';
         /* on the moon the chapter is picked on the map (update333): the card turns the globe to its ◈ and says so */
         const onMoon = mode === 'moon' && MOON_PICK.on && !_moonFromTown;
-        ctx.fillText(_clip(ctx, ch.line, S.w - (onMoon && !on ? 200 : 80)), S.x + 14, S.y + 38 - up2);
+        ctx.fillText(_clip(ctx, ch.line, S.w - (mapHint ? 130 : onMoon && !on ? 200 : 80)), S.x + 14, S.y + 38 - up2);
         if (onMoon && !on) {
           ctx.textAlign = 'right'; ctx.fillStyle = '#ffd27a'; ctx.font = '9px Share Tech Mono, monospace';
-          ctx.fillText('◈ pick it on the map', S.x + S.w - 52, S.y + 38 - up2); ctx.textAlign = 'left';
+          ctx.fillText('◈ pick it on the map', S.x + S.w - (mapHint ? 12 : 52), S.y + 38 - up2); ctx.textAlign = 'left';
         }
         _zones.push({ x: S.x, y: S.y, w: S.w, h: S.h, act: onMoon ? 'moonShow' : 'story', arg: ch.id });
       }
@@ -7241,7 +7436,7 @@ const BaseScreen = (() => {
     if (onOrrery) {
       /* the smaller panel's buttons (update333): their lines short enough for them */
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-           { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'loadout' });
+           { act: 'toLoadout', col: '#9db1c8', font: '13px Orbitron, monospace', sub: 'loadout' });
       _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, open ? 'LAUNCH  ▶' : 'LOOK CLOSER  ▶',
            { act: 'destZoom', arg: _destMoon, col: open ? '#ffd27a' : '#9fb4cc', font: '18px Orbitron, monospace',
              sub: open ? `fly in to ${reg.label}  [ENTER]` : `up close — nothing flies  [ENTER]` });
@@ -7249,7 +7444,7 @@ const BaseScreen = (() => {
     }
     if (mode === 'moon' && !open) {
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-           { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the orrery' });
+           { act: 'moonBack', col: '#9db1c8', font: '13px Orbitron, monospace', sub: 'to the orrery' });
       _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
            { act: null, enabled: false, col: '#5a6478', font: '18px Orbitron, monospace', sub: 'behind the Moon Gate — nothing flies here yet' });
       return;
@@ -7259,15 +7454,15 @@ const BaseScreen = (() => {
     const can = open && !!b.ships[_shipIdx] && mission && !S.missionClosed && !unpicked;
     if (mode === 'moon' && _moonFromTown) {
       _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-           { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the base' });
+           { act: 'moonBack', col: '#9db1c8', font: '13px Orbitron, monospace', sub: 'to the base' });
       _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LOADOUT  ▶',
            { act: 'moonLoadout', col: '#ffd27a', font: '18px Orbitron, monospace', sub: 'the ship and the crew first  [ENTER]' });
       return;
     }
     if (mode === 'moon') _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-         { act: 'moonBack', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the system' });
+         { act: 'moonBack', col: '#9db1c8', font: '13px Orbitron, monospace', sub: 'to the system' });
     else _btn(ctx, R.back.x, R.back.y, R.back.w, R.back.h, 'BACK',
-         { act: 'toLoadout', col: '#7a90a8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
+         { act: 'toLoadout', col: '#9db1c8', font: '13px Orbitron, monospace', sub: 'to the loadout' });
     const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
     _btn(ctx, R.launch.x, R.launch.y, R.launch.w, R.launch.h, 'LAUNCH  ▶',
          { act: can ? 'launch' : null, enabled: can, col: flying ? '#ffb020' : '#1aff8c',
@@ -7374,7 +7569,8 @@ const BaseScreen = (() => {
     if (cost == null) return null;
     const O = {
       slot:      { label: '+1 HANGAR BERTH', now: `${Base.shipSlots()} berths`, next: `${Base.shipSlots() + 1} berths` },
-      barracks:  { label: '+2 BUNKS',        now: `${Base.barracksCap()} bunks`, next: `${Base.barracksCap() + 2} bunks` },
+      barracks:  _tidy() ? { label: '+2 PODS', now: `${Base.barracksCap()} pods`, next: `${Base.barracksCap() + 2} pods` }        // what the room calls them (update392)
+                         : { label: '+2 BUNKS', now: `${Base.barracksCap()} bunks`, next: `${Base.barracksCap() + 2} bunks` },
       mess:      { label: '+1 COMMANDER CHAIR', now: `${Base.messCap?.() ?? 1} chairs`, next: `${(Base.messCap?.() ?? 1) + 1} chairs` },
       pets:      { label: '+1 ANIMAL PEN',   now: `${Base.petCap?.() ?? 2} pens`, next: `${(Base.petCap?.() ?? 2) + 1} pens` },
       warehouse: { label: '+1 SHELF LEVEL',  now: `${Base.warehouseCap()} places · ${Base.stashCols()}×${Base.stashRows()}`,
@@ -7385,9 +7581,10 @@ const BaseScreen = (() => {
   }
   /** Where a room's upgrade buttons stand: in the keeper's box, under his line. */
   function roomUpgradeRects(tab = _tab) {
-    const K = ROOM_BAR.keeper, kinds = ROOM_UPGRADES[tab] ?? [];
-    const w = Math.floor((K.w - 126 - (kinds.length - 1) * 8) / Math.max(1, kinds.length));
-    return kinds.map((kind, i) => ({ kind, x: K.x + 114 + i * (w + 8), y: K.y + 70, w, h: 28 }));
+    const K = ROOM_BAR.keeper, all = ROOM_UPGRADES[tab] ?? [], kinds = _tidy() ? all.filter(k => upgradeOffer(k)) : all;      // only what is for sale (update392)
+    const in_ = _trimOn() ? 8 : 0;                                          // clear of the frame's inner line (update392)
+    const w = Math.floor((K.w - 126 - in_ - (kinds.length - 1) * 8) / Math.max(1, kinds.length));
+    return kinds.map((kind, i) => ({ kind, x: K.x + 114 + i * (w + 8), y: K.y + (in_ ? 66 : 70), w, h: 28 }));
   }
 
   /* ── THE WAY ROUND THE SHIP'S ROOMS (update186, jj 31.10: "przyciski
@@ -7403,6 +7600,30 @@ const BaseScreen = (() => {
      i dodaj wszystkie od 1-9"): every building of the town in the header, in its number's order, each its
      number and name, the room you are in lit and not a button. */
   const NAV_STRIP = { x0: 344, y: 12, w: 70, h: 22, gap: 4 };
+  /* …AND WITH ITS ICON (update392, jj 26.12: „przejrzyj całe menu w bazie i zobacz, co można ulepszyć”): a little taller, each
+     building's sign before its name, all nine names in one size (they were 9 to 11 px, whatever fitted), the number small in
+     the corner */
+  const NAV_TIDY = { x0: 343, y: 11, w: 71, h: 26, gap: 3.5 };
+  /** The base's windows as they were gone over in update392? */
+  const _tidy = () => typeof UIKit !== 'undefined' && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy;
+  /** A WINDOW WITH NOTHING IN IT YET (update392) says what will stand there and how to get it: its sign in a ring, a heading,
+   *  the ways, each with its icon. It was a black field with „Nobody to show.” in the corner. */
+  function _emptyNote(ctx, C, y, ic, head, rows, acc = '#4db8ff') {
+    const K = UIKit, cx = C.x + C.w / 2;
+    ctx.save(); ctx.fillStyle = K.rgba(acc, 0.08); ctx.strokeStyle = K.rgba(acc, 0.45); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, y + 34, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    if (!K.lineIcon(ctx, ic, cx, y + 34, 36, acc)) K.icon(ctx, ic, cx, y + 34, 36, acc);
+    K.text(ctx, head, cx, y + 96, { size: 14, col: '#f6d88f', title: true, align: 'center' });
+    let ly = y + 126;
+    rows.forEach(([ri, s]) => {
+      if (ri === 'spec') Renderer.drawSpecStar?.(ctx, C.x + 28, ly - 12, 15, { glow: false }); else K.icon(ctx, ri, C.x + 36, ly - 4, 16, acc);
+      ctx.font = `11px ${K.FONT.data}`; ctx.fillStyle = '#c8d8f0';
+      ly = _wrap(ctx, s, C.x + 54, ly, C.w - 54 - 26, 15, 3) + 26;
+    });
+    return ly;
+  }
+  /** What a window by the foot gives up of its height so that its lower frame shows whole (it ran in under the foot's rail). */
+  const _foot = () => _tidy() ? 8 : 0;
   function _navBuildings() {
     return (typeof TownView !== 'undefined' ? TownView.BUILDINGS : []).slice().sort((a, b) => a.n - b.n);
   }
@@ -7411,7 +7632,7 @@ const BaseScreen = (() => {
   function navRects(tab = _tab) {
     const B = _navBuildings();
     if (!B.some(b => b.tab === tab)) return [];
-    const S = NAV_STRIP;
+    const S = _tidy() ? NAV_TIDY : NAV_STRIP;
     return B.map((b, i) => ({ x: S.x0 + i * (S.w + S.gap), y: S.y, w: S.w, h: S.h, tab: b.tab, n: b.n,
                               what: NAV_LINKS.find(L => L[1] === b.tab)?.[0] ?? '', here: b.tab === tab, back: false }));
   }
@@ -7420,10 +7641,12 @@ const BaseScreen = (() => {
     const bd = _building(_tab), col = bd?.col ?? '#4db8ff';
     /* the band under the title and the building buttons is solid (update218, the demo review C19: the room's
        painting showed through it — yellow dashes under the buttons) */
-    const hd = _art('base_ui_header');                        // the painted band (update332)
-    if (hd) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);
+    const hd = _art('base_ui_header'), TR = _trimOn();        // the painted band (update332)
+    if (TR) UITrim.header(ctx, W, ROOM_RECT.y, col);
+    else if (hd) ctx.drawImage(hd, 0, 0, W, ROOM_RECT.y);
     else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, 0, W, ROOM_RECT.y); }
-    if (!hd) { ctx.fillStyle = col; ctx.fillRect(0, 49, W, 1); }            // the painted band has its own rail (update334)
+    if (!hd && !TR) { ctx.fillStyle = col; ctx.fillRect(0, 49, W, 1); }     // the painted band has its own rail (update334)
+    if (_tidy()) { _drawHeaderTidy(ctx, W, bd, col); return; }
     ctx.textAlign = 'left';
     /* IN THE PAINTED PLATE (update334, the v39 header): its window runs y 9–38 and x 20–300 — the name smaller and the
        line under it inside the plate, not on its bottom bar */
@@ -7431,7 +7654,7 @@ const BaseScreen = (() => {
     const HP = hd ? { x: 42, name: 12, ny: 23, line: [8, 7], ly: 34, room: 246 } : { x: 24, name: 22, ny: 30, line: [11, 10, 9, 8], ly: 44, room: 310 };   // x: clear of the plate's bolts
     ctx.fillStyle = col; ctx.font = `${HP.name}px Orbitron, monospace`;
     ctx.fillText(bd?.name ?? _tab, HP.x, HP.ny);
-    ctx.fillStyle = '#7a90a8'; ctx.font = '11px Share Tech Mono, monospace';
+    ctx.fillStyle = '#9db1c8'; ctx.font = '11px Share Tech Mono, monospace';
     {
       /* short of the building buttons (update218): a smaller hand when the line is long (8 px holds the longest) */
       const line = `HOME BASE — ${bd?.blurb ?? ''}`, room = HP.room;     // short of the strip (update220: it starts at x 344)
@@ -7439,7 +7662,7 @@ const BaseScreen = (() => {
       ctx.fillText(line, HP.x, HP.ly);
     }
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#5f7893'; ctx.font = '10px Share Tech Mono, monospace';
+    ctx.fillStyle = '#8aa0ba'; ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText('ESC the town', W - 158, 30);
     ctx.fillStyle = '#1aff8c'; ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - PURSE_R, 32);
@@ -7449,7 +7672,7 @@ const BaseScreen = (() => {
       ctx.textAlign = 'right';
     }
     ctx.textAlign = 'left';
-    const tb = _art('base_ui_tabs');                          // the painted building buttons (update332)
+    const tb = TR ? null : _art('base_ui_tabs');              // the painted building buttons (update332)
     navRects().forEach(L => {
       if (tb) {
         const hot = !L.here && Utils.pointInRect(Input.mouse.x, Input.mouse.y, L.x, L.y, L.w, L.h);
@@ -7464,8 +7687,68 @@ const BaseScreen = (() => {
         return;
       }
       _btn(ctx, L.x, L.y, L.w, L.h, `${L.n} ${_building(L.tab)?.name ?? L.tab}`,
-        { act: L.here ? null : 'building', arg: L.tab, on: L.here, col: '#4db8ff', font: '9px Share Tech Mono, monospace' });
+        { act: L.here ? null : 'building', arg: L.tab, on: L.here, main: TR && L.here, col: '#4db8ff', font: '9px Share Tech Mono, monospace', ...(TR ? { icon: false } : {}) });
     });
+  }
+
+  /** The next contract at the foot of a room, every thing in it with its icon (update392): the chapter, who flies what, what
+   *  is packed — what is missing in red. */
+  function _briefTidy(ctx, B, S, flying) {
+    const K = UIKit, x0 = B.x + 18, right = B.x + B.w - (flying ? 146 : 16);
+    K.lineIcon(ctx, 'contract', x0 + 7, B.y + 18, 15, '#4db8ff');
+    K.text(ctx, 'NEXT CONTRACT', x0 + 20, B.y + 23, { size: 12, col: '#4db8ff', title: true });
+    ctx.font = `12px ${K.FONT.data}`;
+    const m = S.mission ? `${S.mission.label} · ${S.mission.sectors} sector${S.mission.sectors > 1 ? 's' : ''} · ${S.mission.boss ? 'BOSS' : 'NO BOSS'}` : 'none picked yet';
+    K.text(ctx, _clip(ctx, m, B.x + B.w - 16 - x0), x0, B.y + 45, { size: 12, col: S.missionClosed ? '#ff8a95' : '#e2efff' });
+    const row = (y, items) => {
+      let x = x0;
+      items.forEach(([ic, s, col]) => {
+        ctx.font = `11px ${K.FONT.data}`;
+        const w = 19 + (ctx.measureText?.(s)?.width ?? s.length * 6);
+        if (x + w > right) return;
+        K.icon(ctx, ic, x + 7, y - 4, 14, col); K.text(ctx, s, x + 18, y, { size: 11, col });
+        x += w + 15;
+      });
+    };
+    const ink = '#b6c8dd', bad = '#ff6b78';
+    row(B.y + 67, [['ship', S.ship || 'no ship', S.ship ? ink : bad], ['commander', S.commander || 'no commander', ink], ['crew', S.crew ? `${S.crew} crew` : 'green hands', S.crew ? ink : '#ffb020']]);
+    row(B.y + 88, [['cargo', `${S.used}/${S.cap}`, ink], ['he2', _he2Text(S).replace(/^He2\s*/, ''), (S.he2L || S.fuel) ? ink : bad], ['missile', String(S.missiles), ink], ['medkit', String(S.heal), ink], ['ration', String(S.food ?? 0), (S.food ?? 0) ? ink : '#ffb020']]);
+  }
+
+  /** The header's words and keys (update392): the room's sign and its name large enough to read, the nine buildings with
+   *  their icons, the purse. */
+  function _drawHeaderTidy(ctx, W, bd, col) {
+    const K = UIKit, T = K.text;
+    ctx.fillStyle = K.rgba(col, 0.13); ctx.fillRect(26, 11, 26, 26);
+    ctx.strokeStyle = K.rgba(col, 0.6); ctx.lineWidth = 1; ctx.strokeRect(26.5, 11.5, 25, 25);
+    K.lineIcon(ctx, 'b_' + (bd?.key ?? 'hangar'), 39, 24, 19, col);
+    T(ctx, bd?.name ?? _tab, 60, 22.5, { size: 15, col, title: true });
+    const line = bd?.blurb ?? '';
+    let px = 10;
+    for (; px > 8; px--) { ctx.font = `${px}px ${K.FONT.data}`; if ((ctx.measureText?.(line)?.width ?? 0) <= 246) break; }
+    T(ctx, line, 60, 34, { size: px, col: '#9fb2c8' });      // clear of the frame's inner line
+    navRects().forEach(L => {
+      const b = _building(L.tab), hot = !L.here && Utils.pointInRect(Input.mouse.x, Input.mouse.y, L.x, L.y, L.w, L.h);
+      const state = hot ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal';
+      K.button(ctx, L.x, L.y, L.w, L.h, '', { accent: '#4db8ff', state, main: L.here });
+      const ink = K.keyLook('#4db8ff', state, { main: L.here }).ink, name = b?.name ?? L.tab;
+      ctx.font = `9.5px ${K.FONT.data}`;
+      const tw = ctx.measureText?.(name)?.width ?? name.length * 5, x0 = L.x + (L.w - tw - 15) / 2, cy = L.y + L.h / 2 + (state === 'pressed' ? 1 : 0);
+      K.lineIcon(ctx, 'b_' + (b?.key ?? 'hangar'), x0 + 5.5, cy + 0.5, 12, ink);
+      T(ctx, name, x0 + 15, cy + 4, { size: 9.5, col: ink });
+      T(ctx, String(L.n), L.x + L.w - 4, L.y + 7.6, { size: 7, col: ink, align: 'right' });
+      if (hot) Audio.hoverCue?.(`b:building:${L.tab}:${L.x},${L.y}`);
+      if (!L.here) _zones.push({ x: L.x, y: L.y, w: L.w, h: L.h, act: 'building', arg: L.tab });
+    });
+    T(ctx, 'ESC the town', W - 158, 28, { size: 10, col: '#8aa0ba', align: 'right' });
+    _purse(ctx, W - PURSE_R, 31, 19);
+  }
+  /** The purse, its coins before it — the same in every window of the base (update392). `x`: its right edge. */
+  function _purse(ctx, x, y, size) {
+    const s = `${Base.cc()} CC`;
+    UIKit.text(ctx, s, x, y, { size, col: '#1aff8c', align: 'right' });
+    ctx.font = `${size}px ${UIKit.FONT.data}`;
+    UIKit.icon(ctx, 'money', x - (ctx.measureText?.(s)?.width ?? 60) - size * 0.74, y - size * 0.37, size * 0.95, '#1aff8c');
   }
 
   /** The keeper's line — the hangar chief says how she really is (update208, the demo
@@ -7488,14 +7771,15 @@ const BaseScreen = (() => {
          over LOADOUT — the room's painting in the gaps between the panels) */
       const fy = ROOM_RECT.y + ROOM_RECT.h;
       const ft = _art('base_ui_footer');                      // the painted foot (update332): its own plates
-      if (ft) ctx.drawImage(ft, 0, fy, W, H - fy);
+      if (_trimOn()) UITrim.footer(ctx, fy, W, H - fy, col, K, ROOM_BAR.brief);
+      else if (ft) ctx.drawImage(ft, 0, fy, W, H - fy);
       else { ctx.fillStyle = 'rgba(5,8,14,0.94)'; ctx.fillRect(0, fy, W, H - fy); }
       const kp = (typeof TownView !== 'undefined') ? TownView.keeper(_tab) : null;
       if (!ft) {
         ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(K.x, K.y, K.w, K.h);
         ctx.strokeStyle = col + '66'; ctx.lineWidth = 1; ctx.strokeRect(K.x + 0.5, K.y + 0.5, K.w - 1, K.h - 1);
       }
-      ctx.fillStyle = col; ctx.fillRect(K.x, K.y, 3, K.h);
+      if (!_trimOn()) { ctx.fillStyle = col; ctx.fillRect(K.x, K.y, 3, K.h); }      // not across the gold edge and its stones (update392)
       if (kp) {
         const pc = (typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
         if (pc) { ctx.save(); ctx.fillStyle = '#1a2436'; ctx.fillRect(K.x + 12, K.y + 8, 88, 88); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, K.x + 12, K.y + 8, 88, 88); ctx.restore(); }
@@ -7524,6 +7808,8 @@ const BaseScreen = (() => {
         ctx.fillStyle = 'rgba(8,12,20,0.9)'; ctx.fillRect(B.x, B.y, B.w, B.h);
         ctx.strokeStyle = '#1e2d4a'; ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1);
       }
+      if (_tidy()) _briefTidy(ctx, B, S, flying);
+      else {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#4db8ff'; ctx.font = '11px Orbitron, monospace';
       ctx.fillText('NEXT CONTRACT', B.x + 12, B.y + 20);
@@ -7533,11 +7819,12 @@ const BaseScreen = (() => {
       ctx.fillText(_clip(ctx, `${S.ship || 'no ship'} · ${S.commander ? 'cmdr ' + S.commander : 'no commander'} · ${S.crew ? S.crew + ' crew' : 'green hands'}`, B.w - 24), B.x + 12, B.y + 58);
       ctx.fillStyle = (S.he2L || S.fuel) ? '#9fb4d0' : '#ff5566';
       _holdLine(ctx, `hold ${S.used}/${S.cap}`, ` · ${_he2Text(S)} · missiles ${S.missiles} · medkits ${S.heal}`, B.x + 12, B.y + 76, ctx.fillStyle, flying ? B.w - 150 : B.w - 24);
-      if (flying) _btn(ctx, B.x + B.w - 134, B.y + 66, 122, 30, 'CONTINUE', { act: 'continue', col: '#1aff8c', font: '12px Orbitron, monospace', plate: true });
+      }
+      if (flying) _btn(ctx, B.x + B.w - 134, B.y + 66, 122, 30, 'CONTINUE', { act: 'continue', col: '#1aff8c', font: '12px Orbitron, monospace', plate: true, ...(_tidy() ? { main: true } : {}) });
       const L = ROOM_BAR.loadout, ready = !!b.ships[_shipIdx];
       const worst = _briefingChecks().find(c => c.level === 'bad');
       _btn(ctx, L.x, L.y, L.w, L.h, 'LOADOUT  ▶',
-           { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c', font: '16px Orbitron, monospace', plate: true,
+           { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c', font: '16px Orbitron, monospace', plate: true, ...(_tidy() ? { main: !flying } : {}),      // with a contract in the air the way back to her is the bright one (update392)
              sub: !ready ? 'no ship in the hangar' : flying ? 'a contract is still out there' : 'ship · crew · hold · guns  [ENTER]' });
     }
     const T2 = ROOM_BAR.town;
@@ -7704,13 +7991,20 @@ const BaseScreen = (() => {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = '#ffb020'; ctx.shadowBlur = 16;
         ctx.strokeStyle = 'rgba(255,190,90,0.5)'; ctx.lineWidth = 2; ctx.strokeRect(2, 2, CD.w - 4, CD.h - 4); ctx.restore();
         K.card(ctx, 0, 0, CD.w, CD.h, { accent: col, sel: q.kind === 'gun' });
+        /* WHAT DID NOT FIT SAYS SO IN TWO LINES (update392): „Ion Cannon I — no…” over a red cross, and nobody knew why */
+        const lost = q.kind === 'lost', lostGun = lost && typeof WEAPON_DEFS !== 'undefined' && !!WEAPON_DEFS[q.key];
         if (q.kind === 'gun') Renderer.drawWeaponIcon(ctx, q.key, 10, 22, CD.w - 20, 50, {});
-        else K.icon(ctx, _crateIcon(q), CD.w / 2, 52, Math.round(56 * Math.max(0.7, sc)), col);
-        const name = q.kind === 'gun' && typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[q.key]?.label ? WEAPON_DEFS[q.key].label : q.label;
-        ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = `bold ${sc < 0.8 ? 13 : 15}px Share Tech Mono, monospace`;
+        else if (lostGun) {
+          ctx.save(); ctx.globalAlpha = a * 0.45; Renderer.drawWeaponIcon(ctx, q.key, 10, 22, CD.w - 20, 50, {}); ctx.restore();
+          K.icon(ctx, 'cross', CD.w - 16, 18, 16, col);
+        } else K.icon(ctx, _crateIcon(q), CD.w / 2, 52, Math.round(56 * Math.max(0.7, sc)), col);
+        const name = q.kind === 'gun' && typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[q.key]?.label ? WEAPON_DEFS[q.key].label : lost ? String(q.label).split(' — ')[0] : q.label;
+        ctx.textAlign = 'center'; ctx.fillStyle = col;
+        let nf = sc < 0.8 ? 13 : 15; ctx.font = `bold ${nf}px Share Tech Mono, monospace`;
+        while (nf > 9 && (ctx.measureText?.(name)?.width ?? 0) > CD.w - 12) { nf--; ctx.font = `bold ${nf}px Share Tech Mono, monospace`; }      // the whole name (update392): „Ion Cannon I…”
         ctx.fillText(_clip(ctx, name, CD.w - 12), CD.w / 2, 108);
         ctx.fillStyle = '#c8d4e4'; ctx.font = `${sc < 0.8 ? 9 : 11}px Share Tech Mono, monospace`;
-        ctx.fillText(_clip(ctx, q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : q.rest ? 'the rest stays in it' : 'on the SUPPLY shelf', CD.w - 8), CD.w / 2, 130);
+        ctx.fillText(_clip(ctx, q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : lost ? 'no room · stays in it' : q.rest ? 'the rest stays in it' : 'on the SUPPLY shelf', CD.w - 8), CD.w / 2, 130);
         ctx.restore();
         _crateCards.push({ x, y, w: CD.w, h: CD.h, kind: q.kind, label: q.label, key: q.key, name });
       });
@@ -7776,7 +8070,7 @@ const BaseScreen = (() => {
         else if (typeof UIKit !== 'undefined') UIKit.icon(ctx, _crateIcon(q), x + CD.w / 2, y + 38, 40, col);
         ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.font = 'bold 12px Share Tech Mono, monospace';
         ctx.fillText(_clip(ctx, q.label, CD.w - 12), x + CD.w / 2, y + 80);
-        ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace';
+        ctx.fillStyle = '#9db1c8'; ctx.font = '9px Share Tech Mono, monospace';
         ctx.fillText(q.kind === 'cc' ? 'in the purse' : q.kind === 'gun' ? 'on the ARMOURY rack' : q.kind === 'lost' ? 'left in the crate' : q.rest ? 'the rest stays in it' : 'on the SUPPLY shelf', x + CD.w / 2, y + 98);
         ctx.restore();
       });
@@ -7786,7 +8080,7 @@ const BaseScreen = (() => {
     const by = P.y + P.h - 64, more = (Base.crates?.() ?? []).filter(q => q.id !== c.id).length;
     if (O.phase === 'sealed') {
       _btn(ctx, W / 2 - 150, by, 190, 46, 'OPEN  ▶', { act: 'yardCrateOpen', col: act ? '#ffd27a' : '#1aff8c', font: '17px Orbitron, monospace', main: true });
-      _btn(ctx, W / 2 + 52, by, 98, 46, 'LATER', { act: 'yardCrateClose', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
+      _btn(ctx, W / 2 + 52, by, 98, 46, 'LATER', { act: 'yardCrateClose', col: '#9db1c8', font: '12px Orbitron, monospace', sub: '[ESC]' });
     } else if (open) {
       _btn(ctx, W / 2 - (more ? 200 : 95), by, 190, 46, 'TAKE', { act: 'yardCrateClose', col: '#1aff8c', font: '17px Orbitron, monospace', main: true });
       if (more) _btn(ctx, W / 2 + 10, by, 190, 46, `NEXT CRATE  (${more})`, { act: 'yardCrateNext', col: '#7fe0ff', font: '13px Orbitron, monospace' });
@@ -7804,28 +8098,39 @@ const BaseScreen = (() => {
     ctx.fillStyle = 'rgba(4,6,12,.72)';
     ctx.fillRect(0, 0, W, TOWN_HEAD_H);
     ctx.textAlign = 'left';
+    const td = _tidy();
+    if (td) {                                                   // the house's mark by its name, a rail under the band like the rooms' (update392)
+      if (_trimOn()) UITrim.rail(ctx, 0, TOWN_HEAD_H - 5, W);
+      else { ctx.fillStyle = '#c79a3f'; ctx.fillRect(0, TOWN_HEAD_H - 2, W, 1.5); }
+      UIKit.logo(ctx, Base.corp?.() ?? 'terra', 40, 25, 32);
+      UIKit.text(ctx, 'HOME BASE', 64, 33, { size: 21, col: '#f6d88f', title: true });
+    } else {
     ctx.fillStyle = '#4db8ff';
     ctx.font = '22px Orbitron, monospace';
     ctx.fillText('HOME BASE', 26, 35);
+    }
     const flying = (typeof Save !== 'undefined' && Save.hasShipInFlight && Save.hasShipInFlight());
     if (!flying) {
-      ctx.fillStyle = '#7a90a8';
+      ctx.fillStyle = '#9db1c8';
       ctx.font = '11px Share Tech Mono, monospace';
-      ctx.fillText(_clip(ctx, 'Everything you fly out with can be lost. Everything you bring back is kept.', TOWN_HEAD.menu.x - 222), 210, 33);
+      ctx.fillText(_clip(ctx, 'Everything you fly out with can be lost. Everything you bring back is kept.', TOWN_HEAD.menu.x - (td ? 230 : 222)), td ? 222 : 210, td ? 32 : 33);
     }
     /* the hint under the band, on the sky over the hill (update351) */
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#5f7893';
+    ctx.fillStyle = '#8aa0ba';
     ctx.font = '10px Share Tech Mono, monospace';
     ctx.fillText('click a place  ·  keys 1-9', W - 26, TOWN_HEAD_H + 18);
     /* the way out to the main menu (update253) */
     const M = flying ? TOWN_HEAD.menu : TOWN_HEAD.cont;      // beside LOADOUT unless CONTINUE stands there (update391): it lay on the gate's top
-    _btn(ctx, M.x, M.y, M.w, M.h, '◂ MAIN MENU', { act: 'mainMenu', col: '#7a90a8', font: '12px Orbitron, monospace', sub: '[ESC]' });
+    _btn(ctx, M.x, M.y, M.w, M.h, '◂ MAIN MENU', { act: 'mainMenu', col: '#9db1c8', font: '12px Orbitron, monospace', sub: '[ESC]' });
     _drawTownLaunch(ctx, W, H, b, flying);
+    if (td) _purse(ctx, W - 26, 33, 19);
+    else {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#1aff8c';
     ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - 26, 35);
+    }
     ctx.textAlign = 'left';
     /* THE DAY OVER CENTRAL DOME (update294): a chip under the title — DAY 10 · 4 to night. */
     if (Renderer.drawLunarClock) {
@@ -7848,10 +8153,11 @@ const BaseScreen = (() => {
      będzie dźwig i kontenery — usuń, nie potrzebujemy tego infa tam"). The strip under the town went; LOADOUT and
      CONTINUE are in the title band — the contract itself is read in the LOADOUT and at the foot of every room. */
   const TOWN_HEAD_H = 52;
+  /* …and room for a full purse beside them (update392): with five figures in it the coins lay on LOADOUT */
   const TOWN_HEAD = {
-    menu:     { x: 676, y: 10, w: 140, h: 32 },
-    cont:     { x: 826, y: 10, w: 140, h: 32 },
-    loadout:  { x: 976, y: 8,  w: 180, h: 36 },
+    get menu()    { return _tidy() ? { x: 686, y: 10, w: 124, h: 32 } : { x: 676, y: 10, w: 140, h: 32 }; },
+    get cont()    { return _tidy() ? { x: 818, y: 10, w: 124, h: 32 } : { x: 826, y: 10, w: 140, h: 32 }; },
+    get loadout() { return _tidy() ? { x: 950, y: 8,  w: 164, h: 36 } : { x: 976, y: 8,  w: 180, h: 36 }; },
   };
   function _drawTownLaunch(ctx, W, H, b, flying) {
     const ready = !!b.ships[_shipIdx];
@@ -7859,11 +8165,11 @@ const BaseScreen = (() => {
     const L = TOWN_HEAD.loadout, C = TOWN_HEAD.cont;
     _btn(ctx, L.x, L.y, L.w, L.h, 'LOADOUT  ▶',
          { act: 'loadout', col: flying ? '#ffb020' : worst ? '#ffd700' : '#1aff8c',
-           font: '14px Orbitron, monospace', plate: true,
+           font: '14px Orbitron, monospace', plate: true, ...(_tidy() ? { main: !flying } : {}),      // the bright one, as at the foot of every room (update392)
            sub: !ready ? 'no ship in the hangar' : flying ? 'a contract is still out there' : null });
     if (flying) {
       _btn(ctx, C.x, C.y, C.w, C.h, 'CONTINUE',
-           { act: 'continue', col: '#1aff8c', font: '13px Orbitron, monospace', sub: 'back to the contract', plate: true });
+           { act: 'continue', col: '#1aff8c', font: '13px Orbitron, monospace', sub: 'back to the contract', plate: true, ...(_tidy() ? { main: true } : {}) });
     }
   }
 

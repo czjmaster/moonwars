@@ -1646,8 +1646,8 @@ const Story = (() => {
   /* THE MODULE A HINT IS ABOUT (update305, jj 6.12: „info w tekście też powinny zawierać ikony — shield czy innych"): the
      briefing draws that module's icon in front of the hint. By the word the hint opens with. */
   const HINT_ICON = { 'POWER': 'reactor', 'SHIELDS': 'shields', 'GUNS': 'weapons', 'THE HELM': 'piloting', 'THE COCKPIT': 'piloting', 'ENGINES': 'engines',
-                      'AIR': 'oxygen', 'VENT': 'oxygen', 'BREACH': 'oxygen', 'REPAIRS': 'autorepair', 'THE HANGAR': 'hangar',
-                      'THE PILOT': 'piloting', 'PRISONERS': 'carbonite', 'BOARD': 'weapons', 'FIRE': 'oxygen',
+                      'AIR': 'oxygen', 'VENT': 'i_air', 'BREACH': 'i_breach', 'REPAIRS': 'autorepair', 'THE HANGAR': 'hangar',
+                      'THE PILOT': 'piloting', 'PRISONERS': 'carbonite', 'BOARD': 'weapons', 'FIRE': 'i_fire',
                       'FUEL': 'engines', 'THEIR FIGHTERS': 'weapons', 'THE DROID': 'autorepair', 'THE ROBOT': 'autorepair',
                       'RECALL': 'hangar', 'THEIR STORM': 'weapons', 'THE VOID': 'oxygen' };
   /* update308 (jj 7.12: „jak jest info hopper, kot, food — wszędzie mają być ikonki, nie tylko tekst"): the creatures and the food
@@ -1655,7 +1655,7 @@ const Story = (() => {
   Object.assign(HINT_ICON, { 'HOPPERS': 'hopper', 'THE CAT': 'cat', 'FOOD': 'food' });
   /* Act II's are about people (update311): a face, a skill's squares, a coin (StoryView.drawHintIcon) */
   Object.assign(HINT_ICON, { 'THE CRATER': 'crew', 'THE FEE': 'cc', 'HOUSES': 'crew', 'RANK': 'squares', 'THE CREW': 'crew',
-                             'SKILLS': 'squares', 'THE SQUARES': 'squares', 'WHERE THEY STAND': 'crew', '3/3': 'squares', 'THE APPRENTICE': 'crew' });
+                             'SKILLS': 'squares', 'THE SQUARES': 'squares', 'WHERE THEY STAND': 'crew', '3/3': 'spec', 'THE APPRENTICE': 'crew' });
   /* …the houses by their glyphs, a robot, the sidearms by their own pictures (update312) */
   Object.assign(HINT_ICON, { 'TERRA': 'house_terra', 'PEGASUS': 'house_pegasus', 'AQUARIUS': 'house_aquarius', 'PHOENIX': 'house_phoenix',
                              'ROBOTS': 'robot', 'THREE HOUSES': 'crew', 'SIDEARMS': 'arm_plasma_pistol', 'THE KNIFE': 'arm_laser_knife',

@@ -209,7 +209,8 @@ const StoryView = (() => {
 
   /** A HINT'S ICON (update305; 308: not only modules). A module → its system icon; a hopper or a cat → its own sprite, the one
    *  that runs in the ducts; food → a ration from the hold. Returns true when something was drawn. */
-  const CREATURE_ICONS = { hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, cc: 1,   // + Act II's people (update311)
+  const CREATURE_ICONS = { i_fire: 1, i_breach: 1, i_air: 1,      // update392: a flame, a hole, a breath of air — three hints wore the same fan
+                           hopper: 1, cat: 1, food: 1, crew: 1, squares: 1, spec: 1, cc: 1,   // + Act II's people (update311)
                            house_terra: 1, house_pegasus: 1, house_aquarius: 1, house_phoenix: 1, robot: 1,          // update312
                            arm_laser_knife: 1, arm_plasma_pistol: 1, arm_laser_rifle: 1,
                            tablet: 1, scale: 1, scroll: 1,                                                     // update314
@@ -230,7 +231,12 @@ const StoryView = (() => {
         if (typeof Palette !== 'undefined' && Palette.raw) Palette.raw(paint); else paint();
         return true;
       }
-      if (key === 'squares') {
+      if (key === 'spec' && typeof Renderer !== 'undefined' && Renderer.SPEC?.on) { Renderer.drawSpecStar(ctx, cx, cy, Math.round(s * 1.5)); return true; }      // the specialist's star (update392)
+      if (key.startsWith('i_') && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) {      // one of the small signs of the console (update392)
+        const z = Math.round(s * 1.25); Renderer.drawStatIcon(ctx, key.slice(2), Math.round(cx - z / 2), Math.round(cy - z / 2), z, { i_fire: '#ff8a3c', i_breach: '#ff6b7a', i_air: '#8fd4ff' }[key] ?? col);
+        return true;
+      }
+      if (key === 'squares' || key === 'spec') {
         const q = Math.max(3, Math.round(s * 0.42)), gap = 2, x0 = Math.round(cx - (3 * q + 2 * gap) / 2), y0 = Math.round(cy - q / 2);
         for (let i = 0; i < 3; i++) {
           ctx.fillStyle = i < 2 ? col : 'rgba(255,210,122,0.18)'; ctx.fillRect(x0 + i * (q + gap), y0, q, q);

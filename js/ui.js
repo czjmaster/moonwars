@@ -1923,14 +1923,22 @@ const UI = (() => {
     // ── SKILLS: an icon, a name, three squares ──
     if (skills.length) {
       txt('SKILLS', PX + 8, sy + 9, '#4db8ff', 9, 'left', true);
-      ctx.fillStyle = Utils.rgba('#4db8ff', 0.35); ctx.fillRect(PX + 48, sy + 5, PW - 56, 1);
+      /* what the star means, on the heading's line — only when one of his is full (update392) */
+      const spec = !!Renderer.isMaxed && skills.some(([, s]) => Renderer.isMaxed(s.level)), sw = spec ? 72 : 0;
+      ctx.fillStyle = Utils.rgba('#4db8ff', 0.35); ctx.fillRect(PX + 48, sy + 5, PW - 56 - sw, 1);
+      if (spec) { txt('SPECIALIST', PX + PW - 8, sy + 9, Renderer.SPEC.gold, 9, 'right', true); Renderer.drawSpecStar(ctx, PX + PW - 8 - (ctx.measureText?.('SPECIALIST')?.width ?? 52) - 14, sy - 1, 11); }
       sy += SKH;
       const SQ = { w: 14, h: 9, gap: 3 }, n = MAX_SKILL_LEVEL, sqW = n * SQ.w + (n - 1) * SQ.gap, qx = PX + PW - 8 - sqW;
       skills.forEach(([key, sk]) => {
         const def = SKILL_DEFS[key], lv = sk.level ?? 0, col = lv > 0 ? def.color : '#4a5a70';
         const ik = Renderer.SKILL_ICON?.[key];
         if (ik) Renderer.drawStatIcon(ctx, ik, PX + 8, sy + 1, 10, col);
+        /* A FULL SKILL IS A SPECIALISATION (update392, jj: „między ikoną i tekstem umiejętności a 3 paipami … ikonka
+           specjalności”): the gold star before the three squares, the gold line round them, the row a little lit */
+        const top = !!Renderer.isMaxed?.(lv);
+        if (top) { ctx.fillStyle = 'rgba(255,210,74,0.10)'; ctx.fillRect(PX + 5, sy - 3, PW - 10, SQ.h + 6); }
         txt(def.label.slice(0, 10), PX + 22, sy + 9, lv > 0 ? def.color : '#5a6a84', 10);
+        if (top) { Renderer.drawSpecStar(ctx, qx - 18, sy - 2, 13); Renderer.drawSpecRing(ctx, qx - 2, sy - 2, sqW + 4, SQ.h + 4); }
         for (let l = 0; l < n; l++) {
           const x = qx + l * (SQ.w + SQ.gap);
           if (l < lv) {
@@ -2140,6 +2148,11 @@ const UI = (() => {
         const d = W_DIET_NOTE[crew._diet] ?? '';
         stats.push(['last meal', `{${crew._diet}:${crew._diet[0].toUpperCase() + crew._diet.slice(1)}}${d ? ' — ' + d : ''}`]);
       }
+    }
+    /* what he is a specialist in, and what that is good for (update392) */
+    if (Renderer.SPEC?.on && !crew.isPet) {
+      const top = Renderer.specialtiesOf(crew).filter(k => SKILL_DEFS[k]);
+      if (top.length) stats.unshift(['specialist', top.map(k => `[*]${SKILL_DEFS[k].label}[/] — ${SKILL_DEFS[k].tip ?? ''}`).join('\n')]);
     }
     /* how he is */
     const how = [];

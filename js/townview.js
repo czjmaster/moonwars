@@ -568,12 +568,16 @@ const TownView = (() => {
   }
 
   /* ── the labels, the hit test, the tooltip ─────────────── */
-  const LABEL_FONT = (on) => `${on ? 12 : 10}px Orbitron, monospace`;
+  /* THE SIGNS WITH THEIR BUILDINGS' ICONS (update392): a step larger, the icon of the header's keys between the number and the name */
+  const _tidy = () => typeof UIKit !== 'undefined' && !!UIKit.SKIN?.on && !!UIKit.V57?.tidy && !!UIKit.lineIcon;
+  const LABEL_FONT = (on) => _tidy() ? `${on ? 13 : 11}px Orbitron, monospace` : `${on ? 12 : 10}px Orbitron, monospace`;
+  const _trimmed = () => typeof UITrim !== 'undefined' && UITrim.on();
   function _labelRect(ctx, b, on) {
     ctx.font = LABEL_FONT(on);
-    const tw = (ctx.measureText?.(b.name)?.width ?? b.name.length * 7) + 30;
+    const td = _tidy(), tr = td && _trimmed(), tw = (ctx.measureText?.(b.name)?.width ?? b.name.length * 7) + (tr ? 58 : td ? 46 : 30);      // a plate with points needs room for them
     let x = b.at[0] * 2, y = b.at[1] * 2;
     if (paintedTown() && labelAt(b.key)) { const a = labelAt(b.key); x = a.x; y = Math.max(76, a.y - 2); }   // over its picture (update336, update349)
+    if (td) return { x: Math.round(Math.max(4, Math.min(PW * 2 - tw - 4, x - tw / 2))), y: y - 18, w: Math.round(tw), h: on ? 24 : 21 };
     return { x: Math.round(x - tw / 2), y: y - 16, w: Math.round(tw), h: on ? 22 : 18 };
   }
   const _in = (mx, my, r) => mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
@@ -717,7 +721,7 @@ const TownView = (() => {
     /* the name on its plate */
     const X = tx + TX;
     ctx.font = 'bold 14px Share Tech Mono, monospace';
-    const label = `${b.n} \u00B7 ${b.name}`, nw = Math.min(textW, ctx.measureText(label).width + 26);
+    const label = `${b.n} \u00B7 ${b.name}`, nw = Math.min(textW, ctx.measureText(label).width + (_trimmed() ? 40 : 26));
     K.namePlate(ctx, X + nw / 2, ty + 10, nw, label, { col: b.col, size: 14, h: 22 });
     const kp = keeper(b.tab);
     if (kp) {                                                                            // update361: who keeps it
@@ -1074,6 +1078,21 @@ const TownView = (() => {
         ctx.strokeStyle = '#3a4252'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
         ctx.textAlign = 'center'; ctx.fillStyle = '#5a6478'; ctx.font = LABEL_FONT(false);
         ctx.fillText(b.name, r.x + r.w / 2 + 5, r.y + r.h - 5);
+        return;
+      }
+      if (_tidy()) {
+        const TRm = _trimmed(), in0 = TRm ? 6 : 0;
+        if (TRm) UITrim.plate(ctx, r.x, r.y, r.w, r.h, { accent: b.col });
+        else {
+          ctx.fillStyle = on ? 'rgba(5,8,14,.94)' : 'rgba(5,8,14,.78)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+          ctx.fillStyle = b.col; ctx.fillRect(r.x, r.y, 2, r.h);
+          ctx.strokeStyle = b.col + (on ? 'ff' : '88'); ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        }
+        const ic = TRm ? UITrim.ink(b.col) : b.col, base = r.y + r.h / 2 + (on ? 4.6 : 4);
+        ctx.textAlign = 'left'; ctx.font = `${on ? 10 : 9}px Share Tech Mono, monospace`; ctx.fillStyle = b.col + 'cc'; ctx.fillText(String(b.n), r.x + 9 + in0, base - 0.5);
+        UIKit.lineIcon(ctx, 'b_' + b.key, r.x + 25 + in0, r.y + r.h / 2 + 0.5, on ? 15 : 13, ic);
+        ctx.fillStyle = ic; ctx.font = LABEL_FONT(on); ctx.fillText(b.name, r.x + 36 + in0, base);
+        zones.push({ ...r, key: b.key, tab: b.tab });
         return;
       }
       ctx.fillStyle = on ? 'rgba(5,8,14,.94)' : 'rgba(5,8,14,.7)';

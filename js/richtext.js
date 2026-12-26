@@ -66,6 +66,7 @@ const RichText = (() => {
     /* MA'AT (update288): what karma is called now — her feather */
     maat:    { col: '#e8c46a', icon: 'maat',    words: ["Ma'at", 'karma', 'Karma', 'KARMA'] },
     xp:      { col: '#ffd700', icon: 'xp',      words: ['XP'] },
+    spec:    { col: '#ffd24a', icon: 'spec',    words: [] },            // a full skill: the specialist's star (update392)
     /* THE TWO ENDS OF THE SCALE, THE COMMANDER'S ATTRIBUTES (update291, jj 3.12: „papirusy i pieczątki — info, że to Sumer
        lub Egipt"; „atrybuty kapitana też z ikonkami, wszędzie") — the bar's colours, the bar's icons */
     egypt:   { col: '#ff5a4a', icon: 'egypt',   words: ['Egypt', 'Egyptian', 'Egyptians'] },
@@ -111,7 +112,7 @@ const RichText = (() => {
   const termCol = (k) => TERMS[k]?.col ?? COL.text;
   /* A ROW'S NAME AS A TERM (update291): the words of TERMS, and the few row names that mean one of them */
   const LABEL_TERM = { ammo: 'missile', crew: 'hp', stun: 'power', module: 'repair', stomach: 'food', 'last meal': 'food',
-                       hp: 'hp', frame: 'hull', energy: 'power', weapon: 'dmg', knowledge: 'knowledge', xp: 'xp' };
+                       hp: 'hp', frame: 'hull', energy: 'power', weapon: 'dmg', knowledge: 'knowledge', xp: 'xp', specialist: 'spec' };
   function labelTerm(label) {
     const w = String(label ?? '').trim().toLowerCase();
     if (!w) return null;
