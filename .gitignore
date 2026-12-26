@@ -8,3 +8,8 @@ Claude outputs/MoonWars-Windows*.zip
 
 # autoplay (update259) — the bot's report, made fresh every run
 tools/autoplay-report.json
+
+# lista testerow z kodami i zbudowana paczka testowa (update386) — NIGDY na GitHub
+testers*.json
+testerzy*.json
+testers-out/

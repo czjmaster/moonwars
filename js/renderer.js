@@ -41,11 +41,21 @@ const Renderer = (() => {
 
   // ── Init ────────────────────────────────────────────────
 
+  /** The words on the screen with the player's own people in them (update385, Story.say) — drawn and measured the same. */
+  function _castNames(ctx) {
+    if (!ctx || ctx._cast || typeof Story === 'undefined' || !Story.say) return;
+    ctx._cast = true;
+    ['fillText', 'strokeText', 'measureText'].forEach(f => {
+      const real = ctx[f]; if (typeof real !== 'function') return;
+      ctx[f] = function (s, ...a) { return real.call(this, Story.say(s), ...a); };
+    });
+  }
   function init(canvasEl) {
     _canvas = canvasEl;
     _ctx    = _canvas.getContext('2d');
     /* the colour filter (update137): CLASSIC passes everything through */
     if (typeof Palette !== 'undefined') Palette.install(_ctx);
+    _castNames(_ctx);
     _resize();
     window.addEventListener('resize', _resize);
     return _ctx;

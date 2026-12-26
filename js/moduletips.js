@@ -252,13 +252,22 @@ const ModuleTips = (() => {
   const flHand = (ship, room) => !!room && !!ship.consoleOperator?.(room.id);
   const flSent = (ship, room) => !!room && (ship.crew ?? []).some(c => c && c.isPlayer && !c.dead && !c.isPet && (c.homeRoomId === room.id || c.roomId === room.id));
   /** A module's power column on the console, from the power bar's click zones. */
-  function flPips(ship, t) {
+  /** THE ONE BOX TO CLICK (update385, jj 23.12: the box of the level that will have the power, for the guns and for the
+   *  engines): the lowest dark one, or the one that gives `want` bars at once; the whole column when none is dark. */
+  function pipZones(z, sys, want = 0) {
+    if (!sys || !z.length) return z;
+    const top = sys.workingLevels ?? sys.maxPower ?? 99, k = Math.min(Math.max(sys.power ?? 0, want - 1), top - 1);
+    const one = (sys.power ?? 0) < top ? z.filter(q => q.pip === k) : [];
+    return one.length ? one : z;
+  }
+  function flPips(ship, t, want = 0) {
     const i = (ship?.systems ?? []).findIndex(s => s.type === t);
     if (i < 0 || typeof Renderer === 'undefined' || !Renderer.getPowerClickZones) return null;
-    const z = Renderer.getPowerClickZones().filter(q => q.sysIndex === i);
+    const z = pipZones(Renderer.getPowerClickZones().filter(q => q.sysIndex === i), ship.systems[i], want);
     if (!z.length) return null;
     const x0 = Math.min(...z.map(q => q.x)), y0 = Math.min(...z.map(q => q.y));
-    return { x: x0 - 2, y: y0 - 2, w: Math.max(...z.map(q => q.x + q.w)) - x0 + 4, h: Math.max(...z.map(q => q.y + q.h)) - y0 + 4 };
+    const m = z.length === 1 ? -2 : 2;
+    return { x: x0 - m, y: y0 - m, w: Math.max(...z.map(q => q.x + q.w)) - x0 + 2 * m, h: Math.max(...z.map(q => q.y + q.h)) - y0 + 2 * m };
   }
   const flBroken = (ship) => (ship?.systems ?? []).find(s => (s.damagedLevels ?? 0) > 0 && s.roomId) ?? null;
   const flFire = (ship) => (ship?.rooms ?? []).find(r => ship.fires?.hasFireInRoom?.(r.id)) ?? null;
@@ -410,7 +419,7 @@ const ModuleTips = (() => {
         { key: 'ready', lines: [[['Now a ', COL.text], ['hand', COL.hand], [' at the launch console in the hangar, and ', COL.text], ['2 power', COL.power], ['.', COL.text]],
                                 [['The word under HGR says what is missing: NO OP, 2 PWR.', COL.dim]]],
           ok: (s) => { const h = flHangar(s); return !h?.f || h.f.state !== 'docked' || !!h.act?.on; },
-          marks: (s) => (flHangar(s)?.act?.text === '2 PWR' ? [{ r: flPips(s, 'hangar'), col: MARK, word: 'CLICK' }] : flThen(s, flRoom(s, 'hangar'), 'CLICK')) },
+          marks: (s) => (flHangar(s)?.act?.text === '2 PWR' ? [{ r: flPips(s, 'hangar', 2), col: MARK, word: 'CLICK' }] : flThen(s, flRoom(s, 'hangar'), 'CLICK')) },
         { key: 'go', lines: [[['LAUNCH', COL.hand], [' — the button of the hangar on the console. The lift takes her down and she flies at them.', COL.text]],
                              [['With a gun picked you can also click one of theirs in the air.', COL.dim]]],
           ok: (s) => { const f = flHangar(s)?.f; return !f || f.state !== 'docked' || f.order === 'launch'; },
@@ -470,7 +479,7 @@ const ModuleTips = (() => {
         { key: 'power', lines: [[['SHIELDS', '#4db8ff'], [' need ', COL.text], ['2 power', COL.power], [' bars for one layer. Click the dark bars under SHD.', COL.text]],
                                 [['No free power? Take a bar from another module — click its lit bar.', COL.dim]]],
           ok: (s) => (flSys(s, 'shields')?.power ?? 0) >= 2,
-          marks: (s) => [{ r: flPips(s, 'shields'), col: COL.power, word: 'CLICK' }] },
+          marks: (s) => [{ r: flPips(s, 'shields', 2), col: COL.power, word: 'CLICK' }] },
         { key: 'hand', lines: [[['A ', COL.text], ['hand', COL.hand], [' at the SHIELDS console brings a layer back faster. Pick a man, click SHIELDS.', COL.text]],
                                [['He holds it while you fight — power and a hand, like the guns.', COL.dim]]],
           ok: (s) => flHand(s, flRoom(s, 'shields')) || flSent(s, flRoom(s, 'shields')),
@@ -892,7 +901,7 @@ const ModuleTips = (() => {
            noteAimed: () => { if (_lesson) _lesson.aimed = true; },
            MOMENTS, moment, seenMoment, tick, queued: () => _queue.slice(),                  // update313
            MARK, outline: _outline,                                                                               // update374
-           beginHunt, huntOn, huntHeld,                                                                           // update383
+           pipZones, beginHunt, huntOn, huntHeld,                                                                           // update383
            FL, FIGHT_LESSONS, FL_ORDER, flDue, fight: () => (_fl ? { ..._fl } : null),                       // update370
            current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; _fl = null; } };
 })();

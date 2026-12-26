@@ -213,7 +213,10 @@ const CrewArms = (() => {
   function tick(man, dt) {
     const d = def(of(man));
     if (man._shot) { man._shot.t += dt; if (man._shot.t >= man._shot.life) man._shot = null; }
-    if (man._aimT > 0) man._aimT = Math.max(0, man._aimT - dt);
+    if (man._aimT > 0) {
+      man._aimT = Math.max(0, man._aimT - dt);
+      if (man._aimDir) man._facing = man._aimDir;        // gun up, he faces what he fired at (update387, jj: „strzelający są ustawieni nie w stronę przeciwników")
+    } else man._aimDir = 0;
     if (!d || d.kind !== 'ranged') return;
     ammo(man);
     dt *= man.zeroGCombat ? man.zeroGCombat() : 1;     // the gun's clock runs slow in zero-G (update250)
@@ -233,7 +236,7 @@ const CrewArms = (() => {
     const d = def(of(man));
     if (!d || d.kind !== 'ranged' || !target || target.dead) return false;
     if (man._armCd > 0 || man._reloadT > 0 || ammo(man) <= 0) return false;
-    man._facing = target.x >= man.x ? 1 : -1;
+    man._facing = man._aimDir = target.x >= man.x ? 1 : -1;
     man._aimT = TUNE.AIM_HOLD;
     man._idleShotT = 0;
     man._ammo -= 1;
@@ -348,12 +351,24 @@ const CrewArms = (() => {
     if (key === 'laser_rifle')   { for (let i = 0; i < 9; i++) P(g, x - 8 + i, y - 4 - i, 2, 1, i < 2 ? '#2a2e38' : '#3c4252'); P(g, x + 1, y - 13, 1, 1, '#ff5566'); }
   }
 
+  /* IN HIS FIST, NOT BESIDE HIM (update387, jj 26.12: „broń bardziej dopasować do ciała, noże powinny być trzymane w
+     dłoniach"): where the fist is on each frame of the drawn man's swing, measured off the sheet (from his feet, facing
+     right), and how the blade stands in it; the two hands of the aiming pose. */
+  const FIST = [{ x: 3.7, y: -11.5, a: -0.75 }, { x: 1.8, y: -10.2, a: -1.05 }, { x: 7.7, y: -10.5, a: 0.05 }, { x: 3.7, y: -11, a: -0.55 }];
+  const AIM = { laser_rifle: { x: 4.6, y: -8.8 }, plasma_pistol: { x: 5.4, y: -8.8 }, laser_knife: { x: 5.4, y: -8.8 } };
   /** Where the hand is, for the frame on screen. */
   function hand(man) {
-    const st = man._animKey ?? man._animState, f = man.anim?.frame ?? 0;
-    if (st === 'shoot' || man._aimT > 0) return { x: man.x + 8, y: man.y - 11, down: false, pose: 'aim' };
-    if (st === 'fight') return f % 2 ? { x: man.x + 9, y: man.y - 11, down: false, pose: 'punch' }
-                                     : { x: man.x + 1, y: man.y - 5, down: true, pose: 'down' };
+    const st = man._animKey ?? man._animState, f = man.anim?.frame ?? 0, native = !!man.anim?.native;
+    if (st === 'shoot' || man._aimT > 0) {
+      const A = AIM[of(man)] ?? AIM.laser_knife;
+      return { x: man.x + A.x, y: man.y + A.y, down: false, pose: 'aim', fist: native };
+    }
+    if (st === 'fight') {
+      /* hand to hand a gunman uses his fists (update194): the gun is slung, both hands are free */
+      if (isRanged(of(man))) return { x: man.x, y: man.y, down: true, pose: 'slung' };
+      const F = FIST[f % FIST.length];
+      return { x: man.x + F.x, y: man.y + F.y, down: false, pose: 'punch', turn: F.a, fist: native };
+    }
     if (st === 'walk') return { x: man.x, y: man.y, down: true, pose: 'slung' };
     return null;                        // at a console, eating, facing us: not shown
   }
@@ -374,8 +389,21 @@ const CrewArms = (() => {
     }
     ctx.save();
     if (man._facing === -1) { ctx.scale(-1, 1); ctx.translate(-man.x * 2, 0); }
-    if (h.pose === 'slung') { paintSlung(ctx, key, h.x, h.y); paintRarity(ctx, rarityOf(man), h, key); }
-    else if (!drawHeldArt(ctx, key, rarityOf(man), h)) { paintHeld(ctx, key, h.x, h.y, h.down, 0.3); paintRarity(ctx, rarityOf(man), h, key); }
+    /* slung and holstered with the same drawn picture, small (update387): the rifle up his back, the pistol and the
+       knife at his belt; the code's pixels and the gem where there is no picture */
+    if (h.pose === 'slung') {
+      const S = SLUNG[key];
+      if (!S || !drawHeldArt(ctx, key, rarityOf(man), { x: h.x + S.x, y: h.y + S.y, down: false, turn: S.a, px: S.px })) { paintSlung(ctx, key, h.x, h.y); paintRarity(ctx, rarityOf(man), h, key); }
+    }
+    else {
+      if (!drawHeldArt(ctx, key, rarityOf(man), h)) { paintHeld(ctx, key, h.x, h.y, h.down, 0.3); paintRarity(ctx, rarityOf(man), h, key); }
+      /* …and his glove closed over the grip (update387): the same man drawn once more, only the hand of him */
+      const body = man._aimT > 0 && man._animState !== 'shoot' ? man._aimAnim : man.anim;
+      if (h.fist && body?.draw && ctx.clip) {
+        ctx.beginPath(); ctx.arc(h.x, h.y, FIST_R, 0, Math.PI * 2); ctx.clip();
+        body.draw(ctx, man.x, man.y, 32, 32);
+      }
+    }
     ctx.restore();
   }
 
@@ -384,20 +412,23 @@ const CrewArms = (() => {
      (art/item_<key>[_<rarity>].png), shrunk to the man: `px` its width on screen, `grip` where his hand closes on it
      (fractions of the picture), `flip` when GPT drew it facing left, `ang` turning it to point ahead (the knife is
      drawn on the diagonal), `downAng` how far it tips when his arm hangs. Facing right; drawHeld mirrors it. */
+  const SLUNG = { laser_rifle: { x: -4.6, y: -7.2, a: -1.32, px: 14 }, plasma_pistol: { x: 0.2, y: -7.6, a: 1.45, px: 5.5 }, laser_knife: { x: 0.2, y: -7.8, a: 1.5, px: 6.5 } };
+  const FIST_R = 1.7;                   // the glove over the grip, in deck units
+  const RIM = { dark: 0.85, col: 0.45 };   // the rarity's rim (update387, jj: „otoczka za gruba"; it was 2 and 1)
   const HELD_ART = {
-    plasma_pistol: { px: 11, grip: [0.81, 0.49], flip: true,  ang: 0,    downAng: 1.1 },
-    laser_rifle:   { px: 21, grip: [0.30, 0.73], flip: false, ang: 0,    downAng: 0.9 },
+    plasma_pistol: { px: 9, grip: [0.81, 0.49], flip: true,  ang: 0,    downAng: 1.1 },
+    laser_rifle:   { px: 19, grip: [0.30, 0.73], flip: false, ang: 0,    downAng: 0.9 },
     laser_knife:   { px: 10, grip: [0.22, 0.70], flip: false, ang: 0.71, downAng: 1.25 },
   };
   /** The picture at his hand `h`; false when there is none (the code's pixels draw it then). */
   function drawHeldArt(g, key, rar, h) {
     const A = HELD_ART[key], img = art(key, rar);
     if (!A || !img || !img.width) return false;
-    const k = A.px / img.width;
+    const k = (h.px ?? A.px) / img.width;
     g.save();
     g.imageSmoothingEnabled = true;
     g.translate(h.x, h.y);
-    g.rotate(A.ang + (h.down ? A.downAng : 0));
+    g.rotate(A.ang + (h.down ? A.downAng : 0) + (h.turn ?? 0));
     g.scale(A.flip ? -k : k, k);
     const ox = -img.width * A.grip[0], oy = -img.height * A.grip[1];
     /* ITS RARITY ON ITS OWN EDGE (update279, jj 30.11: „animacja broni, jak ma załogant, miesza się z kolorem
@@ -409,13 +440,13 @@ const CrewArms = (() => {
       const d = 1 / k, t = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
       const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
       g.globalAlpha = 0.85;
-      dirs.forEach(([x, y]) => g.drawImage(rim.dark, ox + x * d * 2, oy + y * d * 2, img.width, img.height));
+      dirs.forEach(([x, y]) => g.drawImage(rim.dark, ox + x * d * RIM.dark, oy + y * d * RIM.dark, img.width, img.height));
       g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3);
-      dirs.forEach(([x, y]) => g.drawImage(rim.col, ox + x * d, oy + y * d, img.width, img.height));
+      dirs.forEach(([x, y]) => g.drawImage(rim.col, ox + x * d * RIM.col, oy + y * d * RIM.col, img.width, img.height));
       g.globalAlpha = 1;
     }
     g.drawImage(img, ox, oy, img.width, img.height);   // his hand on the grip, mirrored or not
-    if (rim && rarityKey(rar) === 'helium') {                                     // and Helium still crackles, on the weapon
+    if (rim && rarityKey(rar) === 'helium' && !h.px) {                                     // and Helium still crackles, on the weapon
       const t = (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
       for (let i = 0; i < 2; i++) {
         const ph = t * 7 + i * 2.6; if (Math.sin(ph * 1.7) < 0.3) continue;
@@ -462,7 +493,7 @@ const CrewArms = (() => {
     g.save();
     if (h.pose === 'slung' || h.gem) {
       /* at his hip (update279): a small gem of its colour on a dark edge, not a cloud over his suit */
-      const gy = cy + 2, sz = 2.5;
+      const gy = cy + 2, sz = 1.6;           // smaller (update387)
       g.fillStyle = '#05070c'; g.beginPath(); g.moveTo(cx, gy - sz - 1.2); g.lineTo(cx + sz + 1.2, gy); g.lineTo(cx, gy + sz + 1.2); g.lineTo(cx - sz - 1.2, gy); g.closePath(); g.fill();
       g.fillStyle = col; g.beginPath(); g.moveTo(cx, gy - sz); g.lineTo(cx + sz, gy); g.lineTo(cx, gy + sz); g.lineTo(cx - sz, gy); g.closePath(); g.fill();
       g.restore();
@@ -484,8 +515,8 @@ const CrewArms = (() => {
   }
 
   function muzzle(man) {
-    const reach = man.sidearm === 'laser_rifle' ? 21 : 15;
-    return { x: man.x + (man._facing < 0 ? -reach : reach), y: man.y - 11 };
+    const reach = man.sidearm === 'laser_rifle' ? 18 : 13;                      // the barrel's end in the new grip (update387)
+    return { x: man.x + (man._facing < 0 ? -reach : reach), y: man.y - 10.5 };
   }
 
   /** A shot in flight. Plasma: a bolt with a tail; laser: a beam. */
@@ -665,7 +696,7 @@ const CrewArms = (() => {
     RARITY: CREW_RARITY, RARITY_KEYS, rarityKey, rarityOf, rarityOfCrate, labelOf, costOf, perkOf, rollRarity, rollEnemyRarity, afterStrike,
     meleeMult, swingRate, ammoMax, ammo, shotDamage,
     reachRooms, targets, canHit, tick, fireAt, shootInRoom, shootAcross, inClinch, CLOSE,
-    hand, drawHeld, drawHeldArt, HELD_ART, drawOver, icon, iconScale, paintHeld, paintRarity, RARITY_GLOW, muzzle, SHOT_COL, shotCol, hitCol, paintShot,
+    hand, FIST, RIM, drawHeld, drawHeldArt, HELD_ART, drawOver, icon, iconScale, paintHeld, paintRarity, RARITY_GLOW, muzzle, SHOT_COL, shotCol, hitCol, paintShot,
     armFromGrid, disarmToGrid, portStock, rollEnemy,
   };
 })();

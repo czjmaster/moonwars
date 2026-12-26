@@ -1233,6 +1233,29 @@ class CrewMember {
 
   // ── Movement ─────────────────────────────────────────────
 
+  /** She has something to eat in front of her: a ration, or what she has just caught (update387). */
+  _catEating() { return this.isPet && ((this._feastT ?? 0) > 0 || (!!this._meal && this._busyAct === 'eat' && this._busyT > 0)); }
+  /** HER HELMET (update387): it folds open for a hunt and for a meal and shuts after, a step at a time, with the
+   *  crew's own sounds (helmetOpen / helmetClose). */
+  _catVisor(dt) {
+    if (this._feastT > 0) this._feastT = Math.max(0, this._feastT - dt);
+    const N = Animation.CAT_VISOR ?? 3, want = this._ductPestId || this._animState === 'fight' || this._catEating() ? 1 : 0;
+    const was = this._visorK ?? 0;
+    if (want !== (this._visorWant ?? 0)) {
+      this._visorWant = want;
+      if (this.isPlayer && typeof Audio !== 'undefined') Audio.sfx?.[want ? 'helmetOpen' : 'helmetClose']?.();
+    }
+    this._visorK = Utils.clamp(was + (want ? 1 : -1) * dt / CrewMember.CAT_VISOR_T, 0, 1);
+    const step = Math.round(this._visorK * N);
+    const mode = this._animState === 'fight' ? 'fight' : this._animState === 'walk' ? 'walk' : this._catEating() ? 'eat' : 'idle';
+    if (step !== (this._visorStep ?? 0) || mode !== this._catMode) {
+      this._visorStep = step; this._catMode = mode;
+      if (this.anim && Animation.catFrames) this.anim.frames = Animation.catFrames(mode, this.color, step);
+    }
+  }
+  static get CAT_VISOR_T() { return 0.35; }      // s, shut to open
+  static get CAT_FEAST_T() { return 2.6; }       // s she sits over what she caught
+
   /**
    * Direct move (same floor only) — used internally.
    */
@@ -1264,8 +1287,10 @@ class CrewMember {
     // drawn by pests.js since update84.)
     if (this.isPet) {
       const mode = state === 'fight' ? 'fight'
-                 : state === 'walk'  ? 'walk' : 'idle';
-      this.anim = Animation.catAnim(mode, this.color);
+                 : state === 'walk'  ? 'walk'
+                 : this._catEating() ? 'eat' : 'idle';
+      this._catMode = mode;
+      this.anim = Animation.catAnim(mode, this.color, this._visorStep ?? 0);
       return;
     }
     /* ONE colour, every state (update38).
@@ -1469,6 +1494,7 @@ class CrewMember {
       const c0 = this.anim.cues?.[this.anim.frame];
       if (c0 && this.isPlayer && typeof Audio !== 'undefined') Audio.sfx?.[c0]?.();
     }
+    if (this.isPet) this._catVisor(dt);
     this.anim.update(dt);
     /* THE SHIELD'S SOUND (update246, jj): a layered man's eating animation folds his hologram shield away and back;
        the frames that start each move carry a cue. Only our own people are heard. */

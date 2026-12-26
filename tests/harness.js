@@ -415,6 +415,7 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Game?.__test?.RESULT_COL) sandbox.Game.__test.RESULT_COL.on = false;
   if (sandbox.Renderer?.REPORT) sandbox.Renderer.REPORT.on = false;
   if (sandbox.Story?.OURS) sandbox.Story.OURS.on = false;
+  if (sandbox.Story?.CAST) sandbox.Story.CAST.on = false;      // update385
   if (sandbox.TownView?.OURS) sandbox.TownView.OURS.on = false;
   if (sandbox.UIKit?.HOUSE_PAINT) sandbox.UIKit.HOUSE_PAINT.on = false;
   if (sandbox.FIRST_RUN) sandbox.FIRST_RUN.on = false;

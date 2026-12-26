@@ -121,12 +121,12 @@ const Drill = (() => {
               [['a hand at it cools it more, and it holds better when hit. Send the same man there now.', DIM]]],
       ok: (s) => !roomOf(s, 'reactor') || man(s, 2)?.homeRoomId === roomOf(s, 'reactor')?.id },
     { key: 'guns', head: 'THE GUNS — NO POWER', who: 2, room: 'weapons', pips: 'weapons',
-      lines: [[['Now him to ', TXT], ['WEAPONS', ACC.mod], [', and give it ', TXT], ['power', ACC.power], [': click the dark bar under WPN. A gun charges only with ', TXT], ['both', GOLD], ['.', TXT]],
+      lines: [[['Now him to ', TXT], ['WEAPONS', ACC.mod], [', and give it ', TXT], ['power', ACC.power], [': click the framed box under WPN. A gun charges only with ', TXT], ['both', GOLD], ['.', TXT]],
               [['Power AND a hand at the gun console. No power: the gun stays cold.', DIM]]],
       ok: (s) => { const w = s.weaponRooms?.[0]; const ws = s.systems.find(x => x.type === 'weapons');
                    return !!w && man(s, 2)?.homeRoomId === w.id && (ws?.power ?? 0) > 0; } },
     { key: 'engpower', head: 'ONE BAR FREE', pips: 'engines',
-      lines: [[['The ', TXT], ['ENGINES', ACC.mod], [' have two bars and only one lit. Click the dark one under ENG.', TXT]],
+      lines: [[['The ', TXT], ['ENGINES', ACC.mod], [' have two bars and only one lit. Click the framed box under ENG — the second bar.', TXT]],
               [['Leave ', DIM], ['ONE unit of the reactor free', GOLD], [' — the LIFT runs on it. Without it nobody rides between decks.', DIM]]],
       ok: (s) => { const e = sys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower); } },
     { key: 'done', head: 'THAT IS HER', next: true, last: true, badge: 'piloting',
@@ -180,11 +180,13 @@ const Drill = (() => {
   function _pipRect(ship, type) {
     const i = ship.systems.findIndex(s => s.type === type);
     if (i < 0 || typeof Renderer === 'undefined' || !Renderer.getPowerClickZones) return null;
-    const z = Renderer.getPowerClickZones().filter(q => q.sysIndex === i);
+    const all = Renderer.getPowerClickZones().filter(q => q.sysIndex === i);
+    const z = typeof ModuleTips !== 'undefined' && ModuleTips.pipZones ? ModuleTips.pipZones(all, ship.systems[i]) : all;
     if (!z.length) return null;
     const x0 = Math.min(...z.map(q => q.x)), y0 = Math.min(...z.map(q => q.y));
     const x1 = Math.max(...z.map(q => q.x + q.w)), y1 = Math.max(...z.map(q => q.y + q.h));
-    return { x: x0 - 3, y: y0 - 3, w: x1 - x0 + 6, h: y1 - y0 + 6 };
+    const m = z.length === 1 ? 1 : 3;                        // one box: its own frame, not its neighbour's
+    return { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
   }
   /** What the finger points at in this step: the man's row until he is picked, then the module, then its power. */
   function targets(ship) {

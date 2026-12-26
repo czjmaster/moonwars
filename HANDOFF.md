@@ -516,7 +516,29 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update384 (23.12) — BARWY I LUDZIE KORPORACJI, SOJUSZNIK NA MAPIE, OKNO REZULTATU I RAPORT
+## 5-0. update387 (26.12) — WINDA, BROŃ W DŁONI, KOT, CMENTARZ, MUZYKA TYTUŁU
+- Winda Aquarius/Pegasus: `PART_ART.cabin.aquarius.drop` 7 (krata platformy równo z podłogą modułów); pasażer cały czas na linii chodzenia (`passenger.y = _cabinY`), koniec skoku o 12 px przy zatrzymaniu.
+- Broń: `CrewArms.FIST` (pięść w każdej klatce ciosu), `AIM`, `SLUNG` (broń na plecach / przy pasie tym samym obrazkiem), `RIM` (cienka otoczka). Rękawica rysowana na uchwycie. W zwarciu broń palna na plecach, ręce wolne. `_aimDir`: z uniesioną bronią patrzy tam, gdzie strzelił.
+- Kot: `Animation.catFrames(mode, kolor, krok)`, `CAT_VISOR`, tryb `eat`; `CrewMember._catVisor` otwiera hełm na walkę i jedzenie, `_feastT` po złapaniu.
+- Cmentarz: `TownView._plotSlots` na malowanym wzgórzu — nieregularnie, w głąb tarasu, `s` (rozmiar), `tilt`; najpierw przy schodach. Pojemność 117.
+- Muzyka: `art/music_title.mp3`, `Audio.playTitle()`, `FILE_LOOP`. Skala karmy czeka na koniec napisu FATALITY/MERCY (`_maatWaits`).
+- Film i trailer: źródła poza repo (`/home/claude/film_src`).
+
+## 5-0a00000. update386 (23.12) — ZASZYFROWANA PACZKA DLA TESTERÓW (itch.io), OSOBNY KOD DLA KAŻDEGO
+- `tools/testers/build.js` + `loader.js` + `page.html`: cała gra (js scalony i zminifikowany terserem, css, art, fonty) w kilku plikach `.bin`, AES-GCM, klucz nowy przy każdym buildzie. Kod testera → PBKDF2 → odpakowuje kopię klucza. W paczce nie ma jawnie ani kodów, ani imion, ani kodu gry, ani obrazków.
+- `NODE_PATH=<terser, acorn, clean-css> node tools/testers/build.js --list LISTA.json --out KATALOG`; nowa lista: `--new 12 --list …`. Odebranie dostępu: `"active": false`, nowy build, nowy upload. Data końca: `expires` (ogólna albo przy testerze).
+- **Lista z kodami NIGDY do repo** (.gitignore: `testers*.json`, `testerzy*.json`).
+- `js/gate.js` (stare wspólne hasło) zostaje tylko w zwykłej wersji; w paczce testowej go nie ma.
+- Scalanie: nazwy z góry plików jako `var`, funkcje na początku swojego pliku — inaczej `typeof Późniejszy` rzuca błędem.
+- Test: `tests/tester_build_test.js` (11), wymaga playwright + powyższych. Pełny browser_test na zminifikowanej grze: 143/145, dwa niezaliczone to samonaprawa starego index.html (nie dotyczy).
+
+## 5-0a0000. update385 (23.12) — KAŻDA KORPORACJA MA SWOJĄ TRÓJKĘ, W SAMOUCZKU ZAZNACZONA JEDNA KRATKA ENERGII
+- `Story.CAST`: inżynier / kawiarnia / bramka. Terra: Marcus Hale, Runa, Harold. Aquarius: Corin Lund, Mei, Osric. Pegasus: Anders Holm, Livia, Edwin. Phoenix: Viktor Draga, Rosa, Boris.
+- Teksty w kodzie pisać dalej z imionami Marcus / Mei / Harold — `Story.say()` podmienia je na ekranie (`Renderer._castNames` na fillText/measureText, `EventView.open`, `Lore.byline`). Płeć na stanowisku ta sama w każdym domu, więc „he/she” pasuje. Twarze: `castOf` w `TownView.keeper`.
+- `ModuleTips.pipZones(z, sys, want)`: jedna kratka do kliknięcia (osłony i hangar: ta, która daje 2).
+- W harness wyłączone: `Story.CAST.on`.
+
+## 5-0a000. update384 (23.12) — BARWY I LUDZIE KORPORACJI, SOJUSZNIK NA MAPIE, OKNO REZULTATU I RAPORT
 - `UIKit.HOUSE_PAINT / housePaint(im, dom, klucz) / houseWash(ctx, dom, x,y,w,h)`: przebarwienie samym `globalCompositeOperation` (hue + soft-light), bez czytania pikseli. Budynki miasta (`TownView._houseImg`), dźwig, port (tło, kadłub stacji, pokoje, rękaw `DockArt.bridgeHouse`). Terra = obrazy jak są. Hangar bazy = hangar własnej korporacji (`_homeYard`).
 - `TownView.OURS` — cała obsługa bazy (Marcus, Mei, Harold…) z korporacji gracza; `Story.OURS` — rozmówcy rozdziałów (`_ourEvent`, `_ourWords`): rola, mundur i nazwa domu w tekście. Wyjątki: celnicy i kutry Phoenix, zdania z dwoma domami, miejsce z nazwą domu, rozdział z licencją. Wrogie głosy = Syndykat (`crime`).
 - `ALLY`, `_allyNode(n)`, `MapNode.ally`: swój statek na węźle wynika z ziarna mapy; logo, barwa, „YOUR HOUSE · TRADES”. Czerwony węzeł to zawsze walka.

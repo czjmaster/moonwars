@@ -28,7 +28,7 @@ const PART_ART = {
   },
   cabin: {
     terra:    { w: 30, h: 40, platform: true, drop: 4 },  // update236: the open cage, its floor on the modules' floor
-    aquarius: { w: 28, h: 11.87, platform: true, drop: 2 },
+    aquarius: { w: 28, h: 11.87, platform: true, drop: 7 },   // update387: its grating level with the modules' floor (it hung 5 over it)
     phoenix:  { w: 30, h: 40, platform: true, drop: 4 },  // update304: Terra's cage, repainted
   },
 };
@@ -264,12 +264,13 @@ class ElevatorShaft {
     }
 
     // Carry the passenger with the cabin. While the car is MOVING they
-    // ride at the car's drawn height so they look like they are inside
-    // it; the moment it stops they are put back on the walk line, which
+    // ride with it, their feet on its floor — the walk line, which
     // is the only Y the rest of the game reasons about.
     if (this.passenger) {
       this.passenger.x = this.x;
-      this.passenger.y = this._moving ? this.drawY(this._cabinY) : this._cabinY;
+      /* ON THE PLATFORM ALL THE WAY (update387, jj 26.12: „kot windą zjeżdża, ale winda źle staje"): he used to ride at
+         the closed cabin's middle, a dozen pixels over the walk line, and drop onto it when the cabin stopped */
+      this.passenger.y = this._cabinY;
       if (!this._moving) {
         // Arrived — release
         const c = this.passenger;

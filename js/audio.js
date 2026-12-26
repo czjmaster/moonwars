@@ -995,8 +995,12 @@ const Audio = (() => {
      Audio.setTrack) and that mode plays the file, looped, through the
      same crossfades — the synth stays as the fallback. */
   const MUSIC_FILES = {
-    // combat: 'music/combat.ogg',
+    /* THE TITLE'S OWN MUSIC (update387, jj 26.12: „ta muzyczka na początku [zwiastuna] fajna, trzeba ją do gry włożyć"):
+       the trailer's opening, written out as a loop of 62.4 s (24 bars) that joins its own start */
+    title: 'art/music_title.mp3',
   };
+  /** Where a file's loop runs, in seconds: the decoder's own padding stays outside it. */
+  const FILE_LOOP = { title: [0.15, 62.55] };
 
   function _songDef(mode) { return SONGS[mode] || SONGS.explore; }
 
@@ -1286,6 +1290,8 @@ const Audio = (() => {
     if (file?.buffer) {
       const src = ctx.createBufferSource();
       src.buffer = file.buffer; src.loop = true;
+      const L = FILE_LOOP[mode];
+      if (L && file.buffer.duration >= L[1]) { src.loopStart = L[0]; src.loopEnd = L[1]; }
       src.connect(bus); src.start(now + 0.02);
       s.file = src;
     } else {
@@ -1440,6 +1446,12 @@ const Audio = (() => {
     if (!url) { delete _files[mode]; return true; }
     _files[mode] = { url, buffer: null, loading: false, failed: false };
     _loadTrack(mode);
+    return true;
+  }
+  /** The title screen's music (update387): the file alone — no synth stands in for it while it loads or if it is not there. */
+  function playTitle() {
+    if (!_files.title?.buffer || (_musicMode === 'title' && _musicRunning)) return false;
+    playMusic('title');
     return true;
   }
   function trackFor(mode) { return _files[mode]?.url ?? null; }
@@ -1689,7 +1701,7 @@ const Audio = (() => {
     setTension, getTension, musicState, composeBar, chordOf,
     songs: () => Object.keys(SONGS), songDef: (m) => SONGS[m] || null,
     playlists: () => JSON.parse(JSON.stringify(PLAYLISTS)), nextSong: _nextSong, barsFor: (m) => _barsFor(_songDef(m)),   // update261
-    setTrack, trackFor,
+    setTrack, trackFor, playTitle,
     stinger, stingers, stingerLog,
     setAmbience, ambience,
     fireVoice, impactVoice,

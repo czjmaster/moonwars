@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>MMHe3: Moon Wars — closed test</title>
+<style>
+html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 35%,#16202c 0%,#05070a 70%);color:#cfe6ff;font-family:"Courier New",monospace}
+#form{position:fixed;inset:0;margin:auto;width:min(380px,88vw);height:max-content;display:flex;flex-direction:column;gap:14px;text-align:center}
+h1{margin:0;font-size:26px;letter-spacing:.18em;color:#ffd27a}p{margin:0;font-size:13px;color:#8fa6bf;min-height:18px}p.bad{color:#ff8a8a}
+input{padding:12px;font:inherit;font-size:18px;letter-spacing:.08em;text-align:center;text-transform:uppercase;color:#e8f3ff;background:#0d1724;border:1px solid #3a5a7a;border-radius:6px}
+input:focus{outline:2px solid #4db8ff}button{padding:12px;font:inherit;font-size:15px;letter-spacing:.2em;background:#ffd27a;color:#05070a;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}
+#track{height:6px;border-radius:3px;background:#0d1724;overflow:hidden;visibility:hidden}#bar{height:100%;width:0;background:#4db8ff}.load #track{visibility:visible}.load input,.load button,.load label{display:none}
+</style></head><body>
+<form id="form" autocomplete="off"><h1>MOON WARS</h1><label for="code" style="font-size:13px">Closed test — enter your own code</label>
+<input id="code" maxlength="40" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button id="go">ENTER</button>
+<div id="track"><div id="bar"></div></div><p id="msg" role="status"></p></form>
+<script>__LOADER__</script></body></html>

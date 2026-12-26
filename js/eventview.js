@@ -112,7 +112,7 @@ const EventView = (() => {
   }
 
   function open(ev, opts = {}) {
-    const text = String(ev?.text ?? '');
+    const raw = String(ev?.text ?? ''), text = (typeof Story !== 'undefined' && Story.say) ? Story.say(raw) : raw;      // typed letter by letter: the names first (update385)
     const us = opts.reporter || null;
     const them = ev?.speaker || null;
     _v = {

@@ -241,7 +241,7 @@ const Lore = (() => {
     return { id: m.id, text: m.text, by: m.by ? BY[m.by] : null, book: !!m.book };
   }
   /** The line under a motto: „— who". */
-  function byline(m) { return m?.by ? `— ${m.by}` : ''; }
+  function byline(m) { const by = m?.by && typeof Story !== 'undefined' && Story.say ? Story.say(m.by) : m?.by; return by ? `— ${by}` : ''; }
 
   /**
    * WHAT MEI SAYS when a ship comes home (or on the first day). `c` is what came home:

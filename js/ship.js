@@ -6569,6 +6569,7 @@ class Ship {
     this._catLetGo(cat);
     p._catId = null;
     cat.kills = (cat.kills ?? 0) + 1;
+    cat._feastT = typeof CrewMember !== 'undefined' ? CrewMember.CAT_FEAST_T : 0;   // and sits down to it, helmet open (update387)
     if (typeof HUNGER !== 'undefined') {
       const food = Ship.preyFood(p);
       cat.hunger = Utils.clamp((cat.hunger ?? 0) + food.hunger, 0, 100);
@@ -7249,6 +7250,7 @@ class Ship {
          owns her until it is dead or she is. Without this she would be
          called off it by the next pest on the list. */
       if (cat._ductPestId) return;
+      if (cat._feastT > 0 && !cat._waypoints?.length) return;          // eating what she caught (update387)
 
       /* PREY IS IN THE DUCTS NOW, and it is spiders as well as rats:
          the cat is one of the only two things that can kill a spider.

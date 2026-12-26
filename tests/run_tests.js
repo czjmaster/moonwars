@@ -55094,7 +55094,7 @@ section('524. update336 (jj 15.12: v44c) → update349 (jj 16.12: Moon_Wars_v55 
     ok(drawn.length === 1 && drawn[0].im === sizes.bg_hill, 'the hill: the painted hill alone');
     ok(TownView.paintedRow(0).y === 955 * K && TownView.paintedRow(7).y === 325 * K && TownView.paintedRow(0).y > TownView.paintedRow(3).y, 'row 0 the ground at its foot; row 7 the top terrace');
     const S = TownView.hillSlots(30);
-    ok(S.length === 30 && S.every(p => { const L = TownView.paintedRow(p.row); return p.x > L.x0 && p.x < L.x1 && Math.abs(p.y - (L.y - 5)) <= 1; }), 'the graves on the painted terraces, between their ends');
+    ok(S.length === 30 && S.every(p => { const L = TownView.paintedRow(p.row); return p.x > L.x0 && p.x < L.x1 && p.y >= L.y - 5 && p.y <= L.y + 10; }), 'the graves on the painted terraces, between their ends');
     ok(S.every(p => { const [s0, s1] = TownView.stairSpan(p.row); return p.x < s0 || p.x > s1; }), 'none on the stair — each row its own stretch of it');
     ok(new Set(TownView.HILL55.map(R => R.stair.join())).size > 3, 'the stair zig-zags');
     ok(JSON.stringify(S.slice(0, 6)) !== JSON.stringify(plainSlots), 'not where the generated hill had them');
@@ -57800,6 +57800,93 @@ section('558n. update384: the houses in their own colours and voices, the ally o
     ok(B.bar.y - (B.cards.y + B.cards.h) >= 20 && B.cards.x >= 24 && B.foot + 62 <= 720, 'room between the cards and the bar, all on the screen');
     ok(w.some(q => q.s === '500 CC') && w.some(q => q.s === 'CONTRACT COMPLETE'), 'the money said once, big');
   } finally { UIKit.V57.report = false; Renderer.REPORT.on = false; }
+})();
+
+section('558o. update385: every house its own three, and the one box of power to click');
+(function testUpdate385() {
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Save, Base, Story, TownView, EventView, ModuleTips, Drill, Renderer, Ship, CREW_NAMES } = sb, ctx = initRenderer(sb), T = sb.Game.__test;
+  quiet(() => { Save.reset(); Save.load(); T._newGame(); });
+  Story.CAST.on = Story.OURS.on = TownView.OURS.on = true;
+  try {
+    const seen = {}, all = [];
+    for (const k of ['terra', 'aquarius', 'pegasus', 'phoenix']) {
+      Base.setCorp(k); const q = ['HANGAR', 'MESS', 'GATE'].map(t => TownView.keeper(t));
+      seen[k] = q.map(x => x.name).join('/'); q.forEach(x => all.push(x.name + x.faceSeed));
+      ok(q.every(x => x.race === k) && q[0].name === Story.giverName('marcus') && q[1].name === Story.giverName('mei'), `${k}: ${seen[k]}`);
+    }
+    ok(new Set(all).size === 12 && new Set(all.map(a => a.replace(/\d+/, ''))).size === 12, 'twelve people, twelve names');
+    ok(new Set(all.map(a => a.replace(/^\D+/, ''))).size === 12, 'and twelve faces');
+    ok(['Runa', 'Corin', 'Osric', 'Anders', 'Livia', 'Edwin', 'Viktor', 'Rosa', 'Boris'].every(n => !CREW_NAMES.includes(n)), 'none of them a name a hand can roll');
+    ok(Story.say('Marcus fits it. MARCUS · THE DRILL. Mei, Harold’s crate — Marcus Hale') === 'Viktor fits it. VIKTOR · THE DRILL. Rosa, Boris’s crate — Viktor Draga', 'in every form it is written');
+    ok(Story.say('marcus') === 'marcus' && Story.say('Meiosis') === 'Meiosis' && Story.say(7) === 7, 'a key, a longer word, a number: untouched');
+    const c = { out: [], fillText(s) { this.out.push(s); }, strokeText() {}, measureText(s) { return { width: s.length }; } };
+    c.setTransform = c.scale = c.save = c.restore = c.fillRect = () => {};
+    sb.Renderer.init({ getContext: () => c, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }), addEventListener() {} , width: 1, height: 1 });
+    c.fillText('Mei warned you.', 0, 0);
+    ok(c.out[0] === 'Rosa warned you.' && c.measureText('Mei').width === 4, 'whatever draws words draws hers — and measures her name');
+    ok(EventView.open({ text: 'You are Mei’s courier?' }).text === 'You are Rosa’s courier?', 'the typed text too, before its first letter');
+  } finally { Story.CAST.on = Story.OURS.on = TownView.OURS.on = false; }
+  const z = [0, 1, 2].map(pip => ({ pip, x: 0, y: 40 - pip * 10, w: 20, h: 8 }));
+  const P = (power, want, max = 3) => ModuleTips.pipZones(z, { power, workingLevels: max }, want).map(q => q.pip).join();
+  ok(P(0) === '0' && P(1) === '1', 'the guns: the first box; the engines with one lit: the second');
+  ok(P(0, 2) === '1', 'the shields need two: the box that gives both');
+  ok(P(3) === '0,1,2' && P(1, 0, 1) === '0,1,2', 'nothing dark to light: the column');
+})();
+
+// ============================================================
+section('558p. update387 (jj 26.12 01:30): the lift level with the decks, the cat eats with her helmet open, weapons in the fist, a natural cemetery, the title music');
+// ============================================================
+(function testUpdate387() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const sb = loadEngine();
+  const { ElevatorShaft, CrewArms, CrewMember, TownView, UI, Finish, Audio, Animation, Ship } = sb;
+  const rd = (f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
+  /* the lift */
+  const sh = new ElevatorShaft('s', 100, [190, 260]); sh.setDoorYs([178, 248]);
+  const man = { x: 0, y: 0 }; sh._cabinY = 190; sh.board(man, 1);
+  let off = 0; for (let i = 0; i < 200 && sh.passenger; i++) { sh.update(1 / 60); off = Math.max(off, Math.abs(man.y - sh._cabinY)); }
+  ok(off === 0 && man.y === 260, `his feet on the platform the whole ride (${off})`);
+  ok(/aquarius: \{ w: 28, h: 11\.87, platform: true, drop: 7 \}/.test(rd('elevator.js')), 'its grating level with the modules\' floor');
+  /* the weapon in his hand */
+  const g = { sidearm: 'laser_knife', x: 0, y: 0, _animKey: 'fight', anim: { frame: 0, native: true } };
+  const spots = [0, 1, 2, 3].map(f => { g.anim.frame = f; return CrewArms.hand(g); });
+  ok(spots.every((h, i) => h.pose === 'punch' && h.x === CrewArms.FIST[i].x && h.y === CrewArms.FIST[i].y) && new Set(spots.map(h => h.x + ',' + h.y)).size === 4, 'the knife goes with the fist, frame by frame');
+  g.sidearm = 'laser_rifle'; ok(CrewArms.hand(g).pose === 'slung', 'a gunman hand to hand: the gun slung, his hands free');
+  ok(CrewArms.RIM.dark < 1 && CrewArms.RIM.col < CrewArms.RIM.dark, 'a thin rim');
+  const m2 = { sidearm: 'laser_rifle', _aimT: 0.5, _aimDir: 1, _facing: -1, _ammo: 8 }; CrewArms.tick(m2, 0.1);
+  ok(m2._facing === 1, 'gun up, he faces what he fired at');
+  /* the cat */
+  const cat = new CrewMember({ name: 'Nox', race: 'cat_black', isPlayer: true });
+  const heard = []; const o = Audio.sfx.helmetOpen, c = Audio.sfx.helmetClose; Audio.sfx.helmetOpen = () => heard.push('open'); Audio.sfx.helmetClose = () => heard.push('close');
+  try {
+    cat._setAnim('fight'); for (let i = 0; i < 30; i++) cat._catVisor(1 / 60);
+    ok(cat._visorStep === Animation.CAT_VISOR && heard.join() === 'open', 'she attacks: the helmet folds open, once');
+    cat._setAnim('idle'); cat._feastT = 1; for (let i = 0; i < 30; i++) cat._catVisor(1 / 60);
+    ok(cat._catMode === 'eat' && cat._visorStep === Animation.CAT_VISOR, 'over what she caught: eating, still open');
+    for (let i = 0; i < 90; i++) cat._catVisor(1 / 60);
+    ok(cat._catMode === 'idle' && cat._visorStep === 0 && heard.join() === 'open,close', 'done: shut again');
+  } finally { Audio.sfx.helmetOpen = o; Audio.sfx.helmetClose = c; }
+  ok(/if \(cat\._feastT > 0 && !cat\._waypoints\?\.length\) return;/.test(rd('ship.js')) && /cat\._feastT = typeof CrewMember/.test(rd('ship.js')), 'and nobody calls her off her dinner');
+  /* the hill, painted */
+  const has = sb.Assets.has, get = sb.Assets.get; sb.Assets.has = (n) => n === 'bg_hill' || n.startsWith('town55_') || n === 'bg_town' || has(n); sb.Assets.get = (n) => /^(bg_|town55_)/.test(n) ? { width: 1920, height: 1080 } : get(n);
+  try {
+    if (TownView.paintedHill()) {
+      const S = TownView.hillSlots(90), row = S.filter(p => p.row === 2).sort((a, b) => a.x - b.x), gaps = row.slice(1).map((p, i) => p.x - row[i].x), ys = new Set(row.map(p => p.y));
+      ok(S.length === 90 && S.every(p => p.s < 0.7), `room for ninety, smaller stones (${TownView.hillCapacity(2)})`);
+      ok(new Set(gaps).size > 4 && Math.max(...ys) - Math.min(...ys) >= 7, 'no ranks: the gaps differ, some stand farther back');
+      const near = row.filter((p, i) => i && Math.abs(p.y - row[i - 1].y) >= 3).length;
+      ok(near >= row.length * 0.6, 'by turns farther and nearer');
+      ok(JSON.stringify(TownView.hillSlots(90)) === JSON.stringify(S), 'and a stone never moves');
+    } else ok(false, 'the painted hill did not come up in the test');
+  } finally { sb.Assets.has = has; sb.Assets.get = get; }
+  /* karma after the word */
+  const b0 = Finish.banner; Finish.banner = () => ({ word: 'ECLIPSE' });
+  try { UI.showMaat?.(50, 48); UI.update(0.5); ok(UI.maatShown?.()?.t === 0, 'karma waits for the banner'); Finish.banner = () => null; UI.update(0.5); ok(UI.maatShown?.()?.t === 0.5, 'then comes up'); } finally { Finish.banner = b0; }
+  ok(/if \(!_maat \|\| _maatWaits\(\)/.test(rd('ui.js')), 'nothing drawn while it waits');
+  /* the title */
+  ok(/title: 'art\/music_title\.mp3'/.test(rd('audio.js')) && fs.existsSync(path.join(ROOT, 'art', 'music_title.mp3')), 'the title\'s music is in the package');
+  ok(/function _updateMenu\(dt = 0\) \{\n    Audio\.playTitle\?\.\(\);/.test(rd('game.js')) && Audio.playTitle() === false, 'the title asks for it; with no file loaded, silence as before');
 })();
 
 section('27. Engine boots and runs a frame');

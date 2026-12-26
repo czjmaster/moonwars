@@ -745,6 +745,7 @@ const Animation = (() => {
                                  state === 'fight' ? 9 : state === 'walk' ? 10 : 5, true);
   }
 
+  const CAT_VISOR = 3;                  // steps of her helmet folding open (update387)
   const _ratCache = new Map();
   /* THE MOON CAT (update45).
    *
@@ -754,10 +755,29 @@ const Animation = (() => {
    * ears, so that at sprite size the two silhouettes can never be
    * mistaken for one another — which matters, because one of them you
    * want aboard and the other you do not. */
-  function _genCat(baseColor, mode = 'idle') {
+  /* HER HELMET OPENS TOO (update387, jj 26.12: „kot jak atakuje otwiera mu się hełm i je tak jak załoganci"): `open`
+     0…CAT_VISOR folds the bubble back into its ring, as the crew's shield does; a fighting cat bites with her mouth
+     open, and 'eat' is her dinner: sitting, her head going down to it. */
+  function _catHelmet(ctx, hx, hy, r, open) {
+    const k = open / CAT_VISOR;
+    if (k <= 0) { _helmet(ctx, hx, hy, r); return; }
+    ctx.save();
+    if (k < 1) {                                      // the glass sweeps back over her ears
+      const a0 = Math.PI * (1.0 + 0.95 * k), a1 = Math.PI * (2.35 - 0.1 * k);
+      ctx.globalAlpha = 1 - 0.45 * k;
+      ctx.fillStyle = 'rgba(180,220,255,0.16)'; ctx.beginPath(); ctx.arc(hx, hy, r, a0, a1); ctx.fill();
+      ctx.strokeStyle = 'rgba(200,232,255,0.85)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(hx, hy, r, a0, a1); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = 'rgba(159,180,204,0.95)'; ctx.lineWidth = 2;                       // the ring it folded into
+    ctx.beginPath(); ctx.moveTo(hx - r * 0.55, hy + r * 0.86); ctx.lineTo(hx + r * 0.55, hy + r * 0.86); ctx.stroke();
+    ctx.restore();
+  }
+  function _genCat(baseColor, mode = 'idle', open = 0) {
     return _makeFrames(6, (ctx, t) => {
       const step = Math.sin(t * Math.PI * 2);
-      const up   = mode === 'idle';          // sitting, tail curled
+      const eat  = mode === 'eat';
+      const up   = mode === 'idle' || eat;   // sitting, tail curled
       ctx.save();
       ctx.translate(32, 40 + (up ? step * 0.4 : 0));
 
@@ -808,7 +828,11 @@ const Animation = (() => {
       }
 
       // Head, high and round — never the rat's pointed snout.
-      const hx = up ? -5 : -11, hy = up ? -12 : -4;
+      const hx = eat ? -9 : up ? -5 : -11, hy = eat ? -4 + step * 1.6 : up ? -12 : -4;
+      if (eat) {                             // what is left of it, between her paws
+        ctx.fillStyle = '#8a8f9c'; ctx.beginPath(); ctx.ellipse(-13, 6, 4, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b8485a'; ctx.beginPath(); ctx.ellipse(-12, 5, 2, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.fillStyle = baseColor;
       ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#07080f'; ctx.lineWidth = 1;
@@ -834,17 +858,25 @@ const Animation = (() => {
          update47 and it walks through vented compartments the crew
          will not — so it had better be wearing something. Wide
          enough to clear the ears. */
-      _helmet(ctx, hx, hy - 1.5, 8.5);
+      if (open > 0 && (mode === 'fight' || eat)) {        // the mouth, opening and shutting
+        const gape = Math.max(0, step) * (eat ? 1.4 : 2.6) + 0.4;
+        ctx.fillStyle = '#7a1522'; ctx.beginPath(); ctx.ellipse(hx - 3.6, hy + 2.6, 1.9, gape, 0, 0, Math.PI * 2); ctx.fill();
+        if (gape > 1.4) { ctx.fillStyle = '#ffffff'; ctx.fillRect(hx - 5, hy + 2.6 - gape, 1, 1.3); ctx.fillRect(hx - 3, hy + 2.6 - gape, 1, 1.3); }
+      }
+      _catHelmet(ctx, hx, hy - 1.5, 8.5, open);
 
       ctx.restore();
     });
   }
 
   const _catCache = new Map();
-  function catAnim(state = 'idle', color = '#3a3a42') {
-    const key = state + '_' + color;
-    if (!_catCache.has(key)) _catCache.set(key, _genCat(color, state));
-    return new AnimationInstance(_catCache.get(key),
+  function catFrames(state = 'idle', color = '#3a3a42', open = 0) {
+    const key = state + '_' + color + (open ? '_' + open : '');
+    if (!_catCache.has(key)) _catCache.set(key, _genCat(color, state, open));
+    return _catCache.get(key);
+  }
+  function catAnim(state = 'idle', color = '#3a3a42', open = 0) {
+    return new AnimationInstance(catFrames(state, color, open),
                                  state === 'fight' ? 10 : state === 'walk' ? 12 : 6, true);
   }
 
@@ -936,7 +968,7 @@ const Animation = (() => {
 
   return {
     init,
-    crewIdle, crewWalk, crewRepair, crewFight, crewDie, crewByColor, ratAnim, catAnim, drawHopper, HOPPER_POSES,
+    crewIdle, crewWalk, crewRepair, crewFight, crewDie, crewByColor, ratAnim, catAnim, catFrames, CAT_VISOR, drawHopper, HOPPER_POSES,
     spiderAnim, drawEggSac,
     weaponCharge, shieldPulse, explosion, fire,
     AnimationInstance,

@@ -1667,7 +1667,8 @@ const UI = (() => {
 
   function update(dt) {
     _updateNotifs(dt);
-    if (_maat) { _maat.t += Math.max(0, dt || 0); if (_maat.t >= MAAT_SHOW) _maat = null; }
+    /* …after the big word, not over it (update387): a FATALITY's or a MERCY's banner stands where the scale comes up */
+    if (_maat && !_maatWaits()) { _maat.t += Math.max(0, dt || 0); if (_maat.t >= MAAT_SHOW) _maat = null; }
   }
 
   /* ── MA'AT MOVES (update288, jj 2.12: „karma… pasek jak w Red Dead Redemption 2, jak jest progres lub w drugą
@@ -1679,9 +1680,10 @@ const UI = (() => {
     if (from == null || to == null || Math.round(from) === Math.round(to)) return;
     _maat = { from, to, t: 0 };
   }
+  function _maatWaits() { return _maat?.t === 0 && typeof Finish !== 'undefined' && !!Finish.banner?.(); }
   function maatShown() { return _maat ? { ..._maat } : null; }
   function _drawMaat(ctx, W) {
-    if (!_maat || typeof Renderer === 'undefined' || !Renderer.drawMaatBar) return;
+    if (!_maat || _maatWaits() || typeof Renderer === 'undefined' || !Renderer.drawMaatBar) return;
     const m = _maat, k = Math.min(1, m.t / MAAT_SLIDE), e = 1 - Math.pow(1 - k, 3);
     const now = m.from + (m.to - m.from) * e, d = Math.round(m.to - m.from);
     const a = Math.min(1, m.t / 0.25, (MAAT_SHOW - m.t) / 0.5);

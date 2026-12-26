@@ -4404,15 +4404,16 @@ const BaseScreen = (() => {
     const slots = (typeof TownView !== 'undefined')
       ? TownView.hillSlots(graves.length)
       : graves.map((g, i) => ({ x: 120 + (i % 24) * 42, y: 690 - Math.floor(i / 24) * 48 }));
-    const S = GRAVE_SCALE;
     const placed = slots.map((p, i) => ({ p, g: graves[i] }))
       .sort((a, b2) => a.p.y - b2.p.y);
     placed.forEach(({ p, g }) => {
+      const S = GRAVE_SCALE * (p.s ?? 1);                       // its place's own size (update387)
       const z = { x: Math.round(p.x - 10 * S), y: Math.round(p.y - 27 * S), w: Math.round(20 * S), h: Math.round(31 * S), g };
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h);
-      if (typeof TownView !== 'undefined') TownView.lantern(ctx, p.x, p.y, _blink, hot);
+      if (typeof TownView !== 'undefined') TownView.lantern(ctx, p.x, p.y, _blink, hot, p.s ?? 1);
       ctx.save();
       ctx.translate(p.x, p.y);
+      if (p.tilt) ctx.rotate(p.tilt);
       ctx.scale(S, S);
       _drawGrave(ctx, 0, 0, hot, g);
       ctx.restore();

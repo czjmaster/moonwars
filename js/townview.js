@@ -1153,18 +1153,28 @@ const TownView = (() => {
     const R = HILL55[Math.max(0, Math.min(HILL55.length - 1, row))], K = V55.K;
     return { y: R.y * K, x0: R.x0 * K + 14, x1: R.x1 * K - 14, stair: [R.stair[0] * K - 10, R.stair[1] * K + 10] };
   }
+  const GRAVE_DEPTH = 12;              // the depth of a terrace's floor the stones stand on, in screen pixels
   function _plotSlots(tier) {
     const P = PLOTS[tier], out = [];
-    if (paintedHill()) {                                  // the painted hill (update336; jj's terraces, update349): the same plot
-      const STEP = SLOT_STEP * 2;
+    if (paintedHill()) {
+      /* AS A CHURCHYARD GROWS (update387, jj 26.12: „nagrobki za duże i źle porozmieszczane obok siebie, powinny być
+         bardziej naturalnie"): not a rank along the edge — each stone somewhere on the depth of its terrace, a little
+         nearer to or farther from the next, a wider gap now and then between families; the ones farther back a touch
+         smaller. The dice are the terrace's own number, so a stone never moves. The first ones lie by the stair. */
       P.rows.forEach(row => {
-        const L = paintedRow(row), [s0, s1] = L.stair, a = L.x0 + (L.x1 - L.x0) * P.f[0] + 16, b = L.x0 + (L.x1 - L.x0) * P.f[1] - 16;
-        const n = Math.floor((b - a) / STEP) + 1, off = (b - a - (n - 1) * STEP) / 2;
-        for (let i = 0; i < n; i++) {
-          const x = a + off + i * STEP;
-          if (x > s0 - 12 && x < s1 + 12) continue;      // the stair comes up here (its own stretch on every row)
-          out.push({ x: Math.round(x), y: Math.round(L.y - 5), row });
+        const L = paintedRow(row), [s0, s1] = L.stair, F = tier === 2 ? [0.03, 0.95] : P.f, a = L.x0 + (L.x1 - L.x0) * F[0] + 10, b = L.x0 + (L.x1 - L.x0) * F[1] - 10;
+        let seed = 9301 + row * 7919;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const line = [];
+        let deep = rnd() < 0.5;
+        for (let x = a + rnd() * 10; x < b; ) {
+          const d = deep ? 0.55 + 0.45 * rnd() : 0.35 * rnd();                    // by turns farther back and nearer
+          if (x < s0 - 8 || x > s1 + 8) line.push({ x: Math.round(x), y: Math.round(L.y - 4 + (1 - d) * GRAVE_DEPTH), row, s: (0.62 - 0.09 * d) * (1 - row * 0.012), tilt: (rnd() - 0.5) * 0.09 });
+          x += 14 + rnd() * 8 + (rnd() < 0.16 ? 18 + rnd() * 16 : 0);
+          deep = !deep;
         }
+        const mid = (s0 + s1) / 2;
+        out.push(...line.sort((p, q) => Math.abs(p.x - mid) - Math.abs(q.x - mid)));
       });
       return out;
     }
@@ -1319,7 +1329,14 @@ const TownView = (() => {
   }
 
   /** The lantern beside a marker whose foot is at (x, y), screen pixels. */
-  function lantern(ctx, x, y, T = 0, hot = false) {
+  function lantern(ctx, x, y, T = 0, hot = false, k = 1) {
+    if (k < 1) {                                          // beside a small stone: a grave light at its foot (update387)
+      const lx = Math.round(x + 17 * k + 1), f = 0.85 + 0.15 * Math.sin(T * 7 + x * 0.37);
+      ctx.fillStyle = '#2a1c10'; ctx.fillRect(lx - 1, y - 7, 5, 7);
+      ctx.fillStyle = hot ? '#fff0b0' : '#ffc060'; ctx.fillRect(lx, y - 6, 3, 5);
+      _lglow(ctx, lx + 1.5, y - 4, (hot ? 20 : 13) * f, '#ffaa4a', (hot ? 0.9 : 0.55) * f);
+      return;
+    }
     const lx = x + 17, top = y - 18;
     ctx.fillStyle = '#3a2a18'; ctx.fillRect(lx, top, 2, 18);
     ctx.fillStyle = '#2a1c10'; ctx.fillRect(lx - 2, top - 1, 6, 2);
@@ -1378,8 +1395,8 @@ const TownView = (() => {
     const seed = h >>> 0;
     const pool = (typeof CREW_NAMES !== 'undefined' && CREW_NAMES.length) ? CREW_NAMES : ['Rook'];
     const corps = (typeof CORP_DEFS !== 'undefined') ? Object.keys(CORP_DEFS).filter(c => !CORP_DEFS[c].pet) : [];
-    const said = k.said ? _said(k) : null;
-    return { ...k, tab, name: k.name ?? pool[seed % pool.length], faceSeed: k.faceSeed ?? (seed & 0x7fffffff),
+    const said = k.said ? _said(k) : null, own = k.name && typeof Story !== 'undefined' ? Story.castOf?.(k.name) : null;      // your house's own (update385)
+    return { ...k, tab, name: own?.name ?? k.name ?? pool[seed % pool.length], faceSeed: own?.faceSeed ?? k.faceSeed ?? (seed & 0x7fffffff),
              /* EVERYBODY IN YOUR BASE IS OF YOUR HOUSE (update384, jj: „powinni nas informować nasi … a nie, że ktoś, z kim
                 walczymy, mówi nam, co mamy robić”) */
              race: (OURS.on && _house()) || (k.race ?? (corps.length ? corps[seed % corps.length] : null)), isPlayer: true,

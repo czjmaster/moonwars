@@ -40,11 +40,35 @@ const Story = (() => {
     /* the WANTED board's marshal (update301, chapter 6): his name is the keeper's own, rolled like any keeper's */
     marshal: { name: null,    tab: 'WANTED', role: 'marshal · the yard' },
   };
+  /* ══ EVERY HOUSE ITS OWN THREE (update385, jj 23.12: „tak trzeba zrobić, żeby się to nie wiązało”) ══ The engineer in the
+     dock, the café and the checkpoint are other people in every house: a name, a face, a surname under a motto. The texts are
+     written once, with Marcus, Mei and Harold in them (Terra keeps the men, Aquarius keeps Mei); `say` puts the player's own
+     names in, and it stands where words reach the screen (Renderer.init, the event's typed text, a motto's line) — so no
+     line anywhere can let a stranger's name through. The man at each post is a man and the café is hers in every house. */
+  const CAST = { on: true,
+    terra:    { Marcus: ['Marcus', 'Hale', 2579],  Mei: ['Runa', '', 1247],  Harold: ['Harold', '', 1066] },
+    aquarius: { Marcus: ['Corin', 'Lund', 981],    Mei: ['Mei', '', 3159],   Harold: ['Osric', '', 870] },
+    pegasus:  { Marcus: ['Anders', 'Holm', 1092],  Mei: ['Livia', '', 248],  Harold: ['Edwin', '', 1055] },
+    phoenix:  { Marcus: ['Viktor', 'Draga', 1129], Mei: ['Rosa', '', 1321],  Harold: ['Boris', '', 1499] } };
+  const _castNow = () => { try { return CAST.on && typeof Base !== 'undefined' ? CAST[Base.corp?.()] ?? null : null; } catch (e) { return null; } };
+  /** Who stands at this post in the player's house: { name, faceSeed }, or null (no house yet: as written). */
+  function castOf(name) { const c = _castNow()?.[name]; return c ? { name: c[0], faceSeed: c[2] } : null; }
+  function say(text) {
+    if (typeof text !== 'string' || text.length < 3) return text;
+    const c = _castNow();
+    if (!c) return text;
+    return text.replace(/\b(marcus hale|marcus|mei|harold)\b/gi, (m) => {
+      const up = m === m.toUpperCase(), k = m.toLowerCase(), full = k === 'marcus hale';
+      if (!up && m[0] !== m[0].toUpperCase()) return m;                    // a key, not a name
+      const q = c[full || k === 'marcus' ? 'Marcus' : k === 'mei' ? 'Mei' : 'Harold'], out = full ? `${q[0]} ${q[1]}` : q[0];
+      return up ? out.toUpperCase() : out;
+    });
+  }
   /** Who hands it over, by name: a fixed one, or the keeper's of that building. */
   function giverName(key) {
     const g = GIVERS[key];
     if (!g) return '';
-    if (g.name) return g.name;
+    if (g.name) return say(g.name);
     try { return (typeof TownView !== 'undefined' && TownView.keeper(g.tab)?.name) || 'the marshal'; } catch (e) { return 'the marshal'; }
   }
 
@@ -1683,7 +1707,7 @@ const Story = (() => {
     return s.done.includes(t.id);
   }
 
-  return { OURS, MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
+  return { CAST, castOf, say, OURS, MECH, GIVERS, CHAPTERS, chapterById, teacher, beginFresh, isDone, doneIds, next, current, complete, on,
            giverName, finaleEvent, announce, news, clearNews, actDone, lastChapter, HINT_ICON, hintIcon,
            ACT_REWARDS, actRewardsLine, actPaid, actPaidList, payAct,
            LATER, CAPTAIN_MECHS, captainHeld, actRewards,             // update310
