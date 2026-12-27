@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update391",
+  "version": "update393",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -823,7 +823,10 @@
     "mask_jb_gate",
     "mask_jb_piston",
     "mask_jb_tower",
-    "mask_jb_tube"
+    "mask_jb_tube",
+    "map_ground_1",
+    "map_ground_2",
+    "map_ground_3"
   ],
   "webp": [
     "bg_combat_far",
@@ -946,6 +949,9 @@
     "mask_jb_gate",
     "mask_jb_piston",
     "mask_jb_tower",
-    "mask_jb_tube"
+    "mask_jb_tube",
+    "map_ground_1",
+    "map_ground_2",
+    "map_ground_3"
   ]
 }

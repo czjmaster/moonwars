@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.392';
+const GAME_VERSION = '0.393';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -85,6 +85,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   let _menuHover   = null;
   let _mapHover    = null;
+  let _mapPeek     = null;                 // a place under the pointer that is no jump: its card only (update393)
 
   let _combatTimer = 0;
   let _combatFired = false;
@@ -112,7 +113,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const run = Save.getRun?.();
       if (!run || !_sectorMap) return;
       Save.updateRun({ fightAt: { sector: run.sector ?? 1, node: _sectorMap.currentId, d: difficulty, n: !!nebula,
-                                  o: { patrol: !!opts.patrol, asteroids: !!opts.asteroids } } });
+                                  o: { patrol: !!opts.patrol, asteroids: !!opts.asteroids, ...(opts.first ? { first: true } : {}) } } });
     } catch (e) { /* bookkeeping never stops a fight */ }
   }
   function _clearFight() {
@@ -251,6 +252,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'PrisonView',   src: 'js/prisonview.js' },
     /* update167 — the sector map as a chart of the moon. */
     { name: 'MapTerrain',   src: 'js/mapterrain.js' },
+    /* update393 — the sector map as a photograph of the Moon, and what is on it. */
+    { name: 'MapArt',       src: 'js/mapart.js' },
     /* update168 — the port as a hull. */
     { name: 'StationScene', src: 'js/stationhull.js' },
     /* update170 — the moon under every fight. */
@@ -1830,7 +1833,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // SHIP view: full crew management — rubber-band selection,
       // doors, power bar, medbay healing between jumps.
       _crewMouseUpdate();
-      _mapHover = null;
+      _mapHover = null; _mapPeek = null;
       return;
     }
 
@@ -1840,8 +1843,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // Hover detection (panel is centered — the ship isn't drawn here)
     // the same origin the screen draws at (update132: one place, SectorMap)
     const { x: ox, y: oy } = SectorMap.origin(Renderer.getWidth(), Renderer.getHeight());
-    _mapHover = null;
-    if (_sectorMap) {
+    _mapHover = null; _mapPeek = null;
+    if (_sectorMap && typeof MapArt !== 'undefined' && MapArt.ready()) {
+      /* the picture is the place (update393): the pointer anywhere on it, or on its name; a place out of reach only shows its card */
+      const id = MapArt.hit(_sectorMap, mx - ox, my - oy);
+      if (id && (_sectorMap.canJump(id) || id === _sectorMap.currentId)) _mapHover = id; else _mapPeek = id;
+    } else if (_sectorMap) {
       _sectorMap.nodes.forEach(node => {
         if (node.locked) return;
         if (_sectorMap.visibilityOf?.(node) === 'dark') return;   // the warden's secret, untold (update166)
@@ -2106,7 +2113,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       _drawBodyMenu(ctx);
     } else {
       // MAP view — centered sector map
-      Renderer.drawMapScreen(_sectorMap, _mapHover, _playerShip?.cargo ?? null);
+      Renderer.drawMapScreen(_sectorMap, _mapHover ?? _mapPeek, _playerShip?.cargo ?? null);
     }
     Renderer.drawHUD({ playerShip: _playerShip });
     _drawObjectives(ctx);
@@ -8579,6 +8586,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     if (result.searchDerelict) {
       _event = null;
+      _noteBeaten();                                 // nobody left aboard her (update393)
       /* LOCK HIM UP BEFORE THE HOLD SCREEN OPENS. Doing it after would
          hand the player a loot screen and only then tell him the cell
          was taken by somebody else in the meantime. */
@@ -10751,6 +10759,87 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      off their posts, shields not yet charged. Otherwise they are ready. */
   const ENEMY_SURPRISE_ODDS = 0.20;
 
+  /** Two weapons bays on this hull? */
+  const _twoBay = (k) => (SHIP_LAYOUTS?.[k]?.rooms ?? []).filter(r => r.type === 'weapons').length >= 2;
+  /** Which hull meets you, on the dice `rnd`: at the door of a cloud or a field of rocks, or once for a place on the map (`_foeOf`). */
+  function _rollHull({ difficulty = 'normal', wanted = false, patrol = false, first = false } = {}, rnd = Math.random) {
+    const sectorNow = Save.getRun()?.sector ?? 1;
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    /* BUNKERS AND MECHS (update94): from sector 2, rarer than ships —
+       never for a wanted man (he flies) and never for an elite. */
+    const groundKey = (() => {
+      if (difficulty === 'hard' || wanted || patrol) return null;
+      if (sectorNow < 2) return null;
+      const r = rnd();
+      return r < GROUND_ODDS.bunker ? 'bunker_small'
+           : r < GROUND_ODDS.bunker + GROUND_ODDS.mech ? 'enemy_mech' : null;
+    })();
+    /* THE NEW HULLS (update95). The one-gun ones from the start; the
+       two-gun Nephthys joins the elites everywhere and the ordinary
+       draw from sector 2, the same rule the bunkers keep. */
+    let layoutKey = groundKey ?? ((difficulty === 'hard' || wanted)
+      ? pick(['enemy_gunship', 'enemy_gunship', 'enemy_raider', 'enemy_nephthys'])
+      : pick(sectorNow >= 2 ? ENEMY_POOL.concat(['enemy_nephthys']) : ENEMY_POOL));
+    /* A TWO-GUN HULL ONLY VERY RARELY ON THE FIRST CONTRACT (update108,
+       jj). The contract says how rarely (`twoGunChance`); any two-bay
+       hull the draw made is swapped for a one-bay one otherwise. */
+    {
+      const m = (typeof MISSIONS !== 'undefined') ? MISSIONS[Save.getRun()?.mission] : null;
+      const twoBay = _twoBay;
+      if (m && m.twoGunChance != null && !wanted && !patrol && twoBay(layoutKey) && rnd() >= m.twoGunChance) {
+        layoutKey = pick(ENEMY_POOL.filter(k => !twoBay(k)));
+      }
+      /* NOT YOUR OWN SHIP COMING AT YOU (update233, przegląd dema 2: „wróg w sektorze 1 to ten sam Terra
+         co gracz (Montu) — oba statki wyglądają prawie identycznie"). In sector 1 the draw keeps away
+         from your hull's yard; the first fight also from a two-gun hull. */
+      if (sectorNow === 1 && !groundKey && !wanted && !patrol && difficulty !== 'hard') {
+        const mine = typeof hullBuilder === 'function' ? hullBuilder(_playerShip?.layoutKey) : null;
+        const ok = k => (!mine || hullBuilder(k) !== mine) && (!first || !twoBay(k));
+        if (!ok(layoutKey)) {
+          const pool = ENEMY_POOL.filter(ok);
+          if (pool.length) layoutKey = pick(pool);
+        }
+      }
+    }
+    /* A CARRIER NOW AND THEN (update249, jj 21.11): Geb, Tefnut or Sopdet from the second sector on — one gun, her
+       fighters in their hangar (no fighter mechanics yet: they stay on the lift). Never an elite, a wanted man, the
+       patrol or the ground. */
+    if (sectorNow >= 2 && !groundKey && !wanted && !patrol && difficulty !== 'hard' && rnd() < CARRIER_ODDS) {
+      layoutKey = pick(CARRIER_POOL);
+    }
+    return layoutKey;
+  }
+
+  /* ══ WHO HOLDS A PLACE IS SETTLED BY THE MAP (update393, jj 26.12: the card of an enemy shows „prawdziwy statek zamiast czerwonej
+     zabawki”) ══ The hull of a fight on the map used to be drawn as you arrived, so nothing could show her before. Now the map's
+     seed draws her once — the same dice, the same odds (`_rollHull`) — and the chart, her card and the fight show one ship; a
+     reload in the fight meets her again. A cloud, a field of rocks, an event keep their secret: drawn at the door, as before. */
+  const FOE_ON_MAP = { on: true };
+  let _foes = new Map(), _foesOf = null;
+  function _foeOf(n, first = null) {
+    if (!FOE_ON_MAP.on || !n || (n.type !== 'combat' && n.type !== 'elite') || !_sectorMap) return null;
+    if (_foesOf !== _sectorMap) { _foesOf = _sectorMap; _foes = new Map(); }
+    const run = Save.getRun(), sector = run?.sector ?? 1, w = n.wanted;
+    const hard = n.type === 'elite' || (w?.escapes ?? 0) > 0;
+    /* the first fight of a run is a lesson (update233): whichever place you pick for it now, she has one gun */
+    const lesson = first ?? ((run?.fights ?? 0) === 0 && sector === 1 && !hard && !n.wantedId);
+    const key = `foe|${_sectorMap.seed}|${sector}|${n.id}|${w ? w.id : ''}`, memo = `${key}|${hard}|${lesson}|${_playerShip?.layoutKey}|${run?.mission}`;
+    if (!_foes.has(memo)) {
+      let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+      const rnd = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      rnd();
+      _foes.set(memo, _rollHull({ difficulty: hard ? 'hard' : 'normal', wanted: !!w, first: lesson }, rnd));
+    }
+    return _foes.get(memo);
+  }
+  if (typeof MapNode !== 'undefined') MapNode.foeOf = (n) => _foeOf(n);
+  if (typeof MapArt !== 'undefined') { MapArt.ship = () => _playerShip?.layoutKey ?? null; MapArt.bossShip = () => BossManager?.variantDef?.layout ?? null; }
+  /** The ship that held this place is beaten — blown up, or a hull with nobody left aboard: the chart keeps her wreck there. */
+  function _noteBeaten() {
+    const n = _sectorMap?.current?.();
+    if (n && (n.type === 'combat' || n.type === 'elite') && !_sosFightPending) n.beaten = true;
+  }
+
   function _spawnEnemy(difficulty='normal', opts = {}) {
     /* THE LUNAR PATROL (update231): her own hull, her own fit (`_fitPatrol`). */
     const _patrol = !!opts.patrol;
@@ -10764,49 +10853,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        what the player met and reported. */
     const _wantedHere = (!_patrol && typeof _wantedOnThisNode === 'function' && !BossManager.isActive)
       ? _wantedOnThisNode() : null;
-    /* BUNKERS AND MECHS (update94): from sector 2, rarer than ships —
-       never for a wanted man (he flies) and never for an elite. */
-    const groundKey = (() => {
-      if (difficulty === 'hard' || _wantedHere || _patrol) return null;
-      if ((Save.getRun()?.sector ?? 1) < 2) return null;
-      const r = Math.random();
-      return r < GROUND_ODDS.bunker ? 'bunker_small'
-           : r < GROUND_ODDS.bunker + GROUND_ODDS.mech ? 'enemy_mech' : null;
-    })();
-    /* THE NEW HULLS (update95). The one-gun ones from the start; the
-       two-gun Nephthys joins the elites everywhere and the ordinary
-       draw from sector 2, the same rule the bunkers keep. */
+    /* THE SHIP THE CHART SHOWED (update393): the fight of this place takes the hull the map's seed drew for it (`_foeOf`). Only
+       a second one here — a robber who answered the beacon — is anybody. */
     const sectorNow = Save.getRun()?.sector ?? 1;
-    let layoutKey = groundKey ?? ((difficulty === 'hard' || _wantedHere)
-      ? Utils.pick(['enemy_gunship', 'enemy_gunship', 'enemy_raider', 'enemy_nephthys'])
-      : Utils.pick(sectorNow >= 2 ? ENEMY_POOL.concat(['enemy_nephthys']) : ENEMY_POOL));
-    /* A TWO-GUN HULL ONLY VERY RARELY ON THE FIRST CONTRACT (update108,
-       jj). The contract says how rarely (`twoGunChance`); any two-bay
-       hull the draw made is swapped for a one-bay one otherwise. */
-    {
-      const m = (typeof MISSIONS !== 'undefined') ? MISSIONS[Save.getRun()?.mission] : null;
-      const twoBay = (k) => (SHIP_LAYOUTS?.[k]?.rooms ?? []).filter(r => r.type === 'weapons').length >= 2;
-      if (m && m.twoGunChance != null && !_wantedHere && !_patrol && twoBay(layoutKey) && Math.random() >= m.twoGunChance) {
-        layoutKey = Utils.pick(ENEMY_POOL.filter(k => !twoBay(k)));
-      }
-      /* NOT YOUR OWN SHIP COMING AT YOU (update233, przegląd dema 2: „wróg w sektorze 1 to ten sam Terra
-         co gracz (Montu) — oba statki wyglądają prawie identycznie"). In sector 1 the draw keeps away
-         from your hull's yard; the first fight also from a two-gun hull. */
-      if (sectorNow === 1 && !groundKey && !_wantedHere && !_patrol && difficulty !== 'hard') {
-        const mine = typeof hullBuilder === 'function' ? hullBuilder(_playerShip?.layoutKey) : null;
-        const ok = k => (!mine || hullBuilder(k) !== mine) && (!_first || !twoBay(k));
-        if (!ok(layoutKey)) {
-          const pool = ENEMY_POOL.filter(ok);
-          if (pool.length) layoutKey = Utils.pick(pool);
-        }
-      }
-    }
-    /* A CARRIER NOW AND THEN (update249, jj 21.11): Geb, Tefnut or Sopdet from the second sector on — one gun, her
-       fighters in their hangar (no fighter mechanics yet: they stay on the lift). Never an elite, a wanted man, the
-       patrol or the ground. */
-    if (sectorNow >= 2 && !groundKey && !_wantedHere && !_patrol && difficulty !== 'hard' && Math.random() < CARRIER_ODDS) {
-      layoutKey = Utils.pick(CARRIER_POOL);
-    }
+    let layoutKey = (!_patrol && !_sosFightPending && !BossManager.isActive ? _foeOf(_sectorMap?.current?.(), _first) : null)
+      ?? _rollHull({ difficulty, wanted: !!_wantedHere, patrol: _patrol, first: _first });
     /* ON THE GROUND, LOW (update170, jj: "niżej … żeby statek atakował z
        góry"): a bunker or a mech stands on the plain under the fight, so
        it is placed lower than a hull that flies. */
@@ -11257,8 +11308,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        bez komendanta, broń ręcznie: kadłub 22 → 9, jeden załogant zginął"). The run counts its fights;
        the first one in sector 1 (not an elite, a wanted man, the patrol or a boss) gets `FIRST_FIGHT`. */
     const _runNow = Save.getRun();
-    const _first = !!_runNow && (_runNow.fights ?? 0) === 0 && (_runNow.sector ?? 1) === 1 && difficulty === 'normal'
+    const _first = opts.first ? true : !!_runNow && (_runNow.fights ?? 0) === 0 && (_runNow.sector ?? 1) === 1 && difficulty === 'normal'
       && !opts.patrol && !BossManager.isActive && !_sectorMap?.current?.()?.wantedId;
+    if (_first && !opts.first) _markFight(difficulty, nebula, { ...opts, first: true });      // F5 in it: the lesson again, and the same ship (update393)
     if (_runNow) Save.updateRun({ fights: (_runNow.fights ?? 0) + 1 });
     _spawnEnemy(difficulty, { patrol: !!opts.patrol, first: _first });
     _nebulaCombat   = nebula;
@@ -12174,6 +12226,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _schoolSalvage();                                // update366
     _storyMortal();                                  // Act II chapter 8, THE WALL (update313)
     _fightersHome();                                 // she comes home while the loot is counted (update318)
+    _noteBeaten();                                   // her wreck on the chart (update393)
     /* ── A NAME OFF THE BOARD LEAVES A BODY (update68) ─────────
      *
      * The player blew up a wanted pirate and got nothing: "zniszczyłem

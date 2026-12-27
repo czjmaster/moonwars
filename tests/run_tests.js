@@ -27595,6 +27595,10 @@ section('282. Eight hulls drawn by the player (95): the yard sells three, five f
       ok((d1.seen[k] ?? 0) > 20, `sector 1: ${k} turns up (${d1.seen[k] ?? 0})`));
     ok(Object.keys(d1.seen).every(k => sb.hullBuilder(k) !== mineYard), `sector 1: never a hull of your own yard (${mineYard}: ${Object.keys(d1.seen).join(',')})`);
     ok(!d1.seen.enemy_nephthys, 'sector 1: no two-gun Nephthys in the ordinary draw');
+    { /* …and not only because she comes of your own yard (update393: the revert slipped by behind the rule of 233) */
+      const was = T.playerShip.layoutKey, other = ['scout', 'frigate', 'freighter', 'hauler', 'enemy_khnum', 'enemy_gunship'].find(k => sb.SHIP_LAYOUTS?.[k] && sb.hullBuilder(k) !== sb.hullBuilder('enemy_nephthys'));
+      T.playerShip.layoutKey = other; const d = draw(1, 'normal', 300); T.playerShip.layoutKey = was;
+      ok(!!other && !d.seen.enemy_nephthys && Object.keys(d.seen).length >= 2, `nor against a ship of another yard (${other}: ${Object.keys(d.seen).join(',')})`); }
     ok(d1.torp === 0 && d1.torpFirst === 0, `sector 1: no torpedo tube on an enemy (${d1.torp})`);
     const d3 = draw(3);
     ok((d3.seen.enemy_nephthys ?? 0) > 15, `sector 3: Nephthys turns up (${d3.seen.enemy_nephthys ?? 0})`);
@@ -44100,7 +44104,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 40e6, `the art is light (update371: the limit 36 → 40 MB — the port's v62 rooms, stalls and windows; update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_|map_ground_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371), the map's grounds (update393) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -58874,6 +58878,191 @@ section('558u. update392 (jj 26.12 12:55 + 13:37): the specialist\'s star, the b
     { const GM = rd('js/game.js'); ok(/const letters = _fetchLetters\(\);/.test(GM) && /Promise\.race\(\[letters, /.test(GM), 'the letters are asked for with the pictures, and waited for a moment at most'); }
   } finally { look(false); point(mouse0.x, mouse0.y); }
   ok((+(rd('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.392), 'version 0.392');
+})();
+
+// ============================================================
+section('558v. update393 (jj 26.12 15:48 + 27.12 15:03): the sector map as a photograph of a grey Moon — the ship that waits there, your road, the real thing on a card');
+// ============================================================
+(function testUpdate393() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { SectorMap, MapNode, MapArt, NodeView, Assets, Save, Base, Renderer, Input, Ship, Story, SHIP_LAYOUTS, BossManager, hullBuilder } = sb;
+  const ctx = initRenderer(sb), T = sb.Game.__test, ART = rd('js/mapart.js'), GM = rd('js/game.js'), MP = rd('js/map.js');
+
+  /* ── 1. THE FILES ── */
+  ok(/js\/mapterrain\.js"><\/script>\s*<script src="js\/mapart\.js"/.test(rd('index.html')) && /\{ name: 'MapArt', +src: 'js\/mapart\.js' \}/.test(GM), 'mapart.js is a part of the game, after the chart it stands in for');
+  ok(/const LOOK = \{ on: true \};/.test(ART) && /const FOE_ON_MAP = \{ on: true \};/.test(GM) && !MapArt.LOOK.on && !T.FOE_ON_MAP.on, 'on in the game; the old suites read the painted sheet and roll her at the door');
+  const man = JSON.parse(rd('art/manifest.json')), names = MapArt.GROUNDS;
+  const dim = (n) => {                                         // a picture's size, off its own head
+    const p = path.join(ROOT, 'art', n + '.png'); if (fs.existsSync(p)) { const b = fs.readFileSync(p); return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }; }
+    const w = path.join(ROOT, 'art', n + '.webp'); if (!fs.existsSync(w)) return null;
+    const b = fs.readFileSync(w), kind = b.toString('latin1', 12, 16);
+    return kind === 'VP8 ' ? { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff } : kind === 'VP8X' ? { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 } : null;
+  };
+  ok(names.length === 3 && names.every(n => man.sprites.includes(n) && man.webp.includes(n)) && +String(man.version).replace('update', '') >= 393, 'the three countries are in the manifest, its version up');
+  ok(names.every(n => { const d = dim(n); return d && d.width === 2700 && d.height === 1240 && fs.statSync(path.join(ROOT, 'art', n + '.webp')).size < 620000; }), 'each 2700 × 1240, under 620 kB');
+  { const sh = rd('tools/map/grounds.sh'); ok(fs.existsSync(path.join(ROOT, 'tools/map/moongen.c')) && fs.existsSync(path.join(ROOT, 'tools/map/paint.c')) && names.every((n, i) => new RegExp(`^ground ${i + 1} `, 'm').test(sh)) && / 1 1 1 \.97 \.985 1\.045 /.test(sh), 'made by a recipe that is kept: white light, no colour in it (jj: „księżyc jest szary”)'); }
+
+  /* ── the pictures as the game has them: only their names and sizes ── */
+  const real = { source: Assets.source, get: Assets.get }, memo = new Map(); let asked = null, gone = null;
+  const pictures = (on) => {
+    if (!on) { Assets.source = real.source; Assets.get = real.get; return; }
+    Assets.source = (n) => (gone?.(n) ? 'drawn' : 'file');
+    Assets.get = (n) => { asked?.push(n); if (!memo.has(n)) memo.set(n, dim(n) ?? { width: 32, height: 32, missing: true }); return memo.get(n); };
+  };
+  const look = (on) => { MapArt.LOOK.on = on; T.FOE_ON_MAP.on = on; T.ALLY.on = on; pictures(on); };
+  const fresh = (corp = 'terra', hull = 'scout') => quiet(() => { Save.reset(); Save.load(); Save.startRun(); Base.setCorp?.(corp); T.playerShip = new Ship(hull, true, 0, 0); });
+  const mapOf = (sector, seed, o = {}) => { const m = new SectorMap(sector, seed, o.lane === undefined ? 2 : o.lane, o.last ?? 3, o.boss ?? true); quiet(() => Save.updateRun({ sector, fights: o.fights ?? 3 })); T.sectorMap = m; if (o.all) m.revealed = true; if (o.secret) m.secretKnown = true; return m; };
+  const go = (m, id) => { m.travelTo(id); m.unlockNext(); };
+  const walk = (m, steps) => { for (let i = 0; i < steps; i++) { const nx = m.reachable(); if (!nx.length) break; go(m, nx[i % nx.length].id); } return m; };
+  const twoBay = (k) => (SHIP_LAYOUTS[k]?.rooms ?? []).filter(r => r.type === 'weapons').length >= 2;
+  const FIGHT = (n) => n.type === 'combat' && !n.wantedId && !n.ally;
+  const mouse0 = { x: Input.mouse.x, y: Input.mouse.y, p: Input.mouse.leftPressed };
+
+  try {
+    look(true); fresh();
+
+    /* ── 2. THE GROUND ── */
+    ok(MapArt.ready() && new Set([1, 2, 3].map(MapArt.groundOf)).size === 3 && MapArt.groundOf(9) === MapArt.groundOf(3) && MapArt.groundOf(0) === MapArt.groundOf(1), 'a country of its own in every sector');
+    { const P = SectorMap.panelOf({ x: 0, y: 0 }), im = { width: 2700, height: 1240 }, W = Array.from({ length: 200 }, (_, i) => MapArt.windowOf({ seed: i * 7919, sector: 2 }, P, im));
+      ok(W.every(w => w.w === P.w * 2 && w.h === P.h * 2 && w.x >= 0 && w.y >= 0 && w.x + w.w <= 2700 && w.y + w.h <= 1240), 'the chart shows a window of it, never past its edge');
+      ok(new Set(W.map(w => w.x)).size > 90 && new Set(W.map(w => w.y)).size > 90, `another one on another map (${new Set(W.map(w => w.x + '|' + w.y)).size} of 200)`);
+      const a = MapArt.windowOf({ seed: 5, sector: 2 }, P, im), b = MapArt.windowOf({ seed: 5, sector: 2 }, P, im); ok(a.x === b.x && a.y === b.y, 'the same map, the same ground'); }
+    { const g = ART.slice(ART.indexOf('  function ground('), ART.indexOf('  /** The chart\'s ground into its panel')); ok(g.length > 800 && !/soft-light|'color'|multiply/.test(g), 'no colour goes over the rock'); }
+
+    /* ── 3. THE CHART IS DRAWN BY IT, AND WITHOUT THE PICTURES BY THE OLD ONE ── */
+    { const m = mapOf(2, 7919, { all: true }); let old = 0, photo = 0; const d0 = m.draw, p0 = MapArt.draw; m.draw = function (...a) { old++; return d0.apply(this, a); }; MapArt.draw = function (...a) { photo++; return p0.apply(this, a); };
+      try { quiet(() => Renderer.drawMapScreen(m)); ok(photo === 1 && old === 0, 'the map screen draws the photograph');
+        gone = (n) => n === 'map_ground_1'; ok(!MapArt.ready(), 'without its ground it does not try'); quiet(() => Renderer.drawMapScreen(m)); ok(photo === 1 && old === 1, 'and the chart of update167 is there as before');
+      } finally { gone = null; MapArt.draw = p0; delete m.draw; } }
+
+    /* ── 4. THE SHIP THAT WAITS THERE ── */
+    { let same = 0, all = 0; const seenKeys = new Set();
+      for (let s = 1; s <= 24; s++) for (const sec of [1, 2, 3]) { const m = mapOf(sec, s * 7919), L = m.nodes.filter(FIGHT).slice(0, 3);
+        L.forEach(n => { const k = MapNode.foeOf(n); m.currentId = n.id; quiet(() => T._spawnEnemy('normal')); all++; seenKeys.add(k); if (k && T.enemyShip.layoutKey === k) same++; }); }
+      ok(all > 150 && same === all, `the ship on the chart is the ship you fight (${same} of ${all})`);
+      ok(seenKeys.size >= 9, `and they are not all one (${[...seenKeys].map(k => k.replace('enemy_', '')).join(', ')})`); }
+    { const m = mapOf(2, 31 * 7919), a = m.nodes.filter(FIGHT).map(n => MapNode.foeOf(n)), m2 = mapOf(2, 31 * 7919), b = m2.nodes.filter(FIGHT).map(n => MapNode.foeOf(n)); ok(a.length > 3 && a.join() === b.join(), 'the same map after a reload: the same ships on it');
+      const c = m2.nodes.filter(FIGHT).map(n => MapNode.foeOf(n)); quiet(() => Save.updateRun({ fights: 9 })); ok(c.join() === m2.nodes.filter(FIGHT).map(n => MapNode.foeOf(n)).join(), 'and they do not change as you go'); }
+    { const m = mapOf(2, 7919 * 5); ok(m.nodes.filter(n => !['combat', 'elite'].includes(n.type)).every(n => MapNode.foeOf(n) === null), 'a cloud, rocks, an event, a port: no ship told — what waits there is found out there');
+      const e = m.nodes.find(FIGHT); m.currentId = e.id; const keep = Math.random; let rolled = 0; Math.random = () => { rolled++; return keep(); };
+      const k = MapNode.foeOf(e); Math.random = keep;
+      ok(rolled === 0 && k, 'her hull is off the map\'s seed: no die is thrown');
+      T.sosFightPending = true; const at = new Set(); for (let i = 0; i < 30; i++) { quiet(() => T._spawnEnemy('normal')); at.add(T.enemyShip.layoutKey); } T.sosFightPending = false;
+      ok(at.size > 2, `a second one here — a robber answering the beacon — is anybody (${at.size} hulls in 30)`); }
+    { /* the odds are the ones at the door */
+      const A = {}, B = {}; let a = 0, b = 0; for (let s = 1; s <= 420; s++) { const m = mapOf(2, s * 104729); m.nodes.filter(FIGHT).forEach(n => { const k = MapNode.foeOf(n); A[k] = (A[k] ?? 0) + 1; a++; }); }
+      for (let i = 0; i < 6000; i++) { const k = T._rollHull({}); B[k] = (B[k] ?? 0) + 1; b++; }
+      const keys = [...new Set([...Object.keys(A), ...Object.keys(B)])], worst = keys.map(k => [k, Math.abs((A[k] ?? 0) / a - (B[k] ?? 0) / b)]).sort((x, y) => y[1] - x[1])[0];
+      ok(a > 1500 && worst[1] < 0.035, `as often as before: ${keys.length} hulls, the widest gap ${(worst[1] * 100).toFixed(1)} points (${worst[0]})`);
+      const g = (o, n) => ((o.bunker_small ?? 0) + (o.enemy_mech ?? 0)) / n; ok(g(A, a) > 0.12 && g(A, a) < 0.26, `bunkers and mechs from sector 2: ${(g(A, a) * 100).toFixed(0)}%`); }
+    { /* sector 1: never your own yard, the first fight never two guns */
+      let own = 0, two = 0, first2 = 0, n1 = 0; for (let s = 1; s <= 160; s++) { const m = mapOf(1, s * 7919); m.nodes.filter(FIGHT).forEach(n => { const k = MapNode.foeOf(n); n1++; if (hullBuilder(k) === hullBuilder('scout')) own++; if (twoBay(k)) two++; });
+        quiet(() => Save.updateRun({ fights: 0 })); m.nodes.filter(FIGHT).forEach(n => { if (twoBay(MapNode.foeOf(n))) first2++; }); }
+      ok(n1 > 500 && own === 0, `sector 1: never a hull of your own yard (${n1} ships)`); ok(two > 10 && first2 === 0, 'the first fight of a run is shown as the lesson it is: one gun'); }
+    { /* a man off the board flies what carries two guns */
+      const m = mapOf(2, 7919 * 3), e = m.nodes.find(FIGHT), keep = Save.wantedById; Save.wantedById = (id) => (id === 'wx' ? { id: 'wx', name: 'Jory Venn', bounty: 120, escapes: 0, race: 'terra' } : keep(id));
+      try { e.wantedId = 'wx'; const k = MapNode.foeOf(e); ok(['enemy_gunship', 'enemy_raider', 'enemy_nephthys'].includes(k), `a wanted man's ship is one of his (${k})`); m.currentId = e.id; quiet(() => T._spawnEnemy('normal')); ok(T.enemyShip.layoutKey === k, 'and he comes in it'); } finally { Save.wantedById = keep; } }
+
+    /* ── 5. F5 IN THE FIRST FIGHT: THE SAME FIGHT ── */
+    { fresh(); const m = mapOf(1, 7919 * 11, { fights: 0 }), e = m.nodes.find(FIGHT); m.currentId = e.id; const k = MapNode.foeOf(e);
+      quiet(() => T._startCombat('normal', false, {})); const f1 = { k: T.enemyShip.layoutKey, h: T.enemyShip.hullMax }, fa = Save.getRun().fightAt;
+      ok(f1.k === k && f1.h === 9 && fa?.o?.first === true, 'the first fight is written down as the first');
+      quiet(() => T._startCombat(fa.d, !!fa.n, { ...fa.o })); ok(T.enemyShip.layoutKey === k && T.enemyShip.hullMax === 9, `a reload in it: the lesson again, the same ship (${k}, ${T.enemyShip.hullMax})`);
+      const n2 = m.nodes.filter(FIGHT)[1]; m.currentId = n2.id; quiet(() => T._startCombat('normal', false, {})); ok(!Save.getRun().fightAt?.o?.first && T.enemyShip.hullMax > 9, 'the next one is a fight like any other'); quiet(() => { sb.CombatManager.end(); }); }
+
+    /* ── 6. WHERE YOU MAY JUMP; WHOSE WRECKS LIE THERE ── */
+    { fresh(); const m = mapOf(2, 7919 * 9), start = m.current(), nx = m.reachable(); const fork = nx.length > 1 ? m : (() => { let q = null; for (let s = 10; s < 60 && !q; s++) { const c = mapOf(2, 7919 * s); if (c.reachable().length > 1) q = c; } return q; })();
+      const [a, b] = fork.reachable(); ok(fork.canJump(a.id) && fork.canJump(b.id) && !fork.canJump(fork.currentId), 'the next places are jumps, your own is not');
+      go(fork, a.id); ok(!b.locked && !fork.canJump(b.id) && !fork.canJump('nowhere'), 'the one you passed by is none, though nothing ever locked it');
+      const pick = new SectorMap(1, 7919, null, 3, true); pick.currentId = null; pick.startNodes.forEach(n => { n.locked = false; }); ok(pick.nodes.filter(n => pick.canJump(n.id)).every(n => n.col === 0) && pick.nodes.some(n => pick.canJump(n.id)), 'before the start: the lanes to pick'); void start; }
+    { fresh(); const m = mapOf(2, 7919 * 5), e = m.nodes.find(FIGHT); e.locked = false; m.currentId = e.id; e.visited = true;
+      ok(!('beaten' in m.serialiseProgress()), 'no wrecks: nothing written'); T._noteBeaten(); ok(e.beaten && m.serialiseProgress().beaten.join() === e.id, 'a ship beaten here is noted with the map');
+      const m2 = mapOf(2, 7919 * 5); m2.restoreProgress(JSON.parse(JSON.stringify(m.serialiseProgress()))); ok(m2.getNode(e.id).beaten && m2.nodes.filter(n => n.beaten).length === 1, 'and there after a reload');
+      const p = m2.nodes.find(n => n.type === 'store') ?? m2.nodes.find(n => n.type === 'event'); m2.currentId = p.id; T._noteBeaten(); ok(!p.beaten, 'a fight at a port or a call leaves no wreck of the place\'s own');
+      ok(/_fightersHome\(\);[^\n]*\n    _noteBeaten\(\);/.test(GM) && /if \(result\.searchDerelict\) \{\n      _event = null;\n      _noteBeaten\(\);/.test(GM), 'after every won fight, and over a hull with nobody left aboard'); }
+
+    /* ── 7. WHAT IS ON THE CHART ── */
+    const draw = (m, t = 1, hot = null) => { asked = []; MapArt._pics.clear(); quiet(() => MapArt.draw(ctx, m, t, hot)); const a = asked; asked = null; return a; };
+    { fresh('terra', 'scout'); const m = mapOf(2, 7919 * 14, { all: true }); walk(m, 3); const P = MapArt.plan(m), st = (q) => q.state, cur = m.current();
+      ok(P.list.length === m.nodes.length && P.by.get(m.currentId).state === 'here' && cur.next.every(id => P.by.get(id).state === 'next'), 'a surveyed sector: every place, yours, the next ones');
+      ok(m.nodes.filter(n => n.visited && n.id !== m.currentId).every(n => P.by.get(n.id).state === 'been') && P.list.some(q => st(q) === 'past') && P.list.some(q => st(q) === 'far'), 'the ones you saw, the ones no road leads to any more, the rest');
+      const ahead = new Set([m.currentId]), Q = [cur]; while (Q.length) Q.shift().next.forEach(id => { if (!ahead.has(id)) { ahead.add(id); Q.push(m.getNode(id)); } });
+      ok(P.list.every(q => (st(q) === 'past') === (!ahead.has(q.id) && !q.n.visited)), 'past: exactly those your roads miss');
+      const a = draw(m), foes = m.nodes.filter(n => FIGHT(n) && !n.visited); ok(foes.length > 2 && foes.every(n => a.includes(`hull_${MapNode.foeOf(n)}_enemy_roof`)), 'the ships that wait are on it, each her own hull');
+      ok(a.includes('hull_scout_roof') && m.nodes.filter(n => n.type === 'store').every(n => a.includes(`hull_station_${n.portType ?? 'general'}_roof`)) && a.includes('town55_lighthouse'), 'your own ship where you stand, the ports by their kind, a lighthouse at the way out');
+      ok(!a.some(n => memo.get(n)?.missing), 'every picture it asks for is there'); }
+    { const m = mapOf(3, 7919 * 14, { all: true }); const a0 = MapArt.bossShip; try { MapArt.bossShip = () => 'boss_station'; ok(draw(m).includes('hull_boss_station_enemy_roof'), 'the station at the end'); MapArt._t = 0; MapArt.bossShip = () => 'enemy_geb'; ok(draw(m).includes('hull_enemy_geb_enemy_roof'), 'or Rakh\'s carrier, on a contract that ends at her'); } finally { MapArt.bossShip = a0; }
+      ok(BossManager.variantDef.layout === a0(), `the boss of this contract (${a0()})`); }
+    { /* a beaten ship is a wreck, a place you only passed is a point of your road */
+      const m = mapOf(2, 7919 * 5, { all: true }), e = m.nodes.filter(FIGHT); e.forEach(n => { n.locked = false; n.visited = true; }); e[0].beaten = true; const P = MapArt.plan(m), a = draw(m);
+      ok(!P.by.get(e[0].id).small && P.by.get(e[1].id).small && P.by.get(e[1].id).state === 'been', 'a wreck where she was beaten, a point where you only passed');
+      ok(a.filter(n => /^wreck_/.test(n)).length === 1 && !a.includes('hull_station_none_roof') && e.every(n => P.by.get(n.id).rows.length === 0), 'one wreck, and no „Enemy” written there any more'); }
+    { /* the sensors' edge, and the dark */
+      const m = mapOf(2, 7919 * 6); const P = MapArt.plan(m), vis = m.visibilityMap(); ok(P.list.length === m.nodes.filter(n => vis.get(n.id) !== 'dark').length && P.list.some(q => q.state === 'faint') && P.list.every(q => (q.state === 'faint') === (vis.get(q.id) === 'horizon')), 'without a probe: what the sensors reach, a „?” on their edge, nothing beyond');
+      ok(P.list.filter(q => q.state === 'faint').every(q => q.rows.length === 0 && MapArt.hit(m, q.x, q.y) !== q.id), 'a mark on the edge has no name and no card');
+      let told = 0; for (let s = 1; s <= 12; s++) { const c = walk(mapOf(2, 7919 * s), 3), cur = c.current(), ahead = new Set([cur.id]), Q = [cur]; while (Q.length) Q.shift().next.forEach(id => { if (!ahead.has(id)) { ahead.add(id); Q.push(c.getNode(id)); } });
+        const off = c.nodes.find(n => n.col > cur.col && !ahead.has(n.id) && !n.secret); if (!off) continue; c.seen.add(off.id); told++; ok(MapArt.plan(c).by.get(off.id).state === 'far', `a place told of by a job, no road of yours to it: the chart does not say so (${off.id})`); if (told === 2) break; }
+      ok(told > 0, 'there was one to look at'); }
+    { /* the words */
+      const m = mapOf(2, 7919 * 16, { all: true }), rows = (id) => MapArt.plan(m).by.get(id).rows.map(r => r.t); const cur = m.current(), nx = m.reachable();
+      ok(rows(cur.id).at(-1) === 'YOU ARE HERE', 'YOU ARE HERE under your ship'); ok(nx.every(n => rows(n.id)[0] === n.label && n.label.length <= 16), 'the next ones by name');
+      const far = m.nodes.filter(n => MapArt.plan(m).by.get(n.id).state === 'far'); ok(far.every(n => (rows(n.id).length > 0) === (MapNode.NAMED_KINDS.includes(n.type) || !!n.wanted || !!n.ally)), 'further off only what is worth a name');
+      const keep = Save.wantedById, hk = Save.isHunted; Save.wantedById = (id) => (id === 'wx' ? { id: 'wx', name: 'Jory Venn', bounty: 120, escapes: 0, race: 'terra' } : keep(id));
+      try { nx[0].type = 'combat'; nx[0].wantedId = 'wx'; Save.isHunted = () => false; ok(rows(nx[0].id).join('|') === 'Jory Venn|WANTED · 120 CC', 'a poster: his name, his price');
+        MapArt.plan(mapOf(2, 7919 * 17)); T.sectorMap = m; Save.isHunted = (id) => id === 'wx'; ok(rows(nx[0].id)[1] === 'HUNTED · 120 CC', 'HUNTED, when you took the bounty');
+        const L = []; const mv = ctx.moveTo; ctx.moveTo = (x, y) => { L.push([x, y]); }; try { draw(m); } finally { ctx.moveTo = mv; } const q = MapArt.plan(m).by.get(nx[0].id); ok(L.some(([x, y]) => x === q.x && Math.abs(y - (q.y - q.h - 1)) < 0.01) && L.some(([x, y]) => y === q.y && Math.abs(x - (q.x + q.w + 1)) < 0.01), 'and he is in the crosshair, as his chapter says');
+      } finally { Save.wantedById = keep; Save.isHunted = hk; nx[0].wantedId = null; }
+      const al = MapNode.allyOf; MapNode.allyOf = (n) => (n === nx[0] ? 'pegasus' : null); try { nx[0].type = 'combat'; const r = rows(nx[0].id); ok(r[1] === 'TRADES' && /Pegasus/i.test(r[0]), 'your own house: her name, and that she trades'); const a = draw(m); ok(a.includes(`hull_${MapArt.allyHull(nx[0])}_enemy_roof`) && hullBuilder(MapArt.allyHull(nx[0])) === 'pegasus', 'in a hull of her yard'); } finally { MapNode.allyOf = al; }
+      const ex = m.nodes.find(n => n.type === 'exit'); ex.storyGoal = { place: 'HALO YARD' }; const r = rows(ex.id); ok(r.join('|') === 'HALO YARD|OBJECTIVE' && MapArt.plan(m).by.get(ex.id).badge, 'a chapter\'s place: its name, OBJECTIVE, a star');
+      ex.storyGoal = { place: 'PHOENIX FORWARD BASE KITE' }; T.sectorMap = mapOf(1, 3); MapArt.plan(T.sectorMap); T.sectorMap = m; ok(rows(ex.id).join('|') === 'PHOENIX FORWARD|BASE KITE|OBJECTIVE', 'a long one in two lines'); ex.storyGoal = null; }
+
+    /* ── 8. NOTHING LIES ON ANYTHING ── */
+    { let bad = [], out = [], shift = 0, goal = 0, n = 0; const box = (q) => [{ k: q.kind, x: q.x - q.w, y: q.y - (q.above ? q.h : q.up), w: q.w * 2, h: (q.above ? q.h : q.up) + q.h }, ...(q.plates ?? []).map(p => ({ k: p.t, ...p }))];
+      const places = [...rd('js/story.js').matchAll(/place: (?:"([^"]*)"|'((?:[^'\\]|\\.)*)')/g)].map(q => (q[1] ?? q[2]).replace(/\\/g, ''));
+      for (let s = 1; s <= 110; s++) for (const sec of [1, 2, 3]) { const m = mapOf(sec, s * 7919, { lane: 1 + s % 3, all: s % 4 !== 0, secret: true }); walk(m, s % 7); if (s % 2) { const ex = m.nodes.filter(q => q.type === 'exit'); if (ex.length) ex[s % ex.length].storyGoal = { place: places[s % places.length] }; }
+        draw(m); const L = MapArt.plan(m).list; n++;
+        L.forEach(q => { const d = Math.abs(q.y - q.n.y); if (q.n.storyGoal) goal = Math.max(goal, d); else if (!q.n.secret) shift = Math.max(shift, d); box(q).forEach(b => { if (b.x < -38 || b.x + b.w > 958 || b.y < -18 || b.y + b.h > 394) out.push(`${sec}/${s} ${b.k}`); }); });
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) box(L[i]).forEach(a => box(L[j]).forEach(b => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 2.6 && h > 2.6) bad.push(`${sec}/${s} ${a.k} × ${b.k} ${w.toFixed(0)}×${h.toFixed(0)}`); })); }
+      ok(bad.length === 0, `${n} maps: no picture or name on another (${bad.slice(0, 4).join(' · ') || 'none'})`); ok(out.length === 0, `none off the chart, in its title row or in its captions (${out.slice(0, 4).join(' · ') || 'none'})`);
+      /* the most crowded of 9000: a name makes room for its neighbours' names too, the warden's secret looks further and takes two lines */
+      { const over = [], stub = ctx.measureText; ctx.measureText = (t) => ({ width: String(t).length * (+/([\d.]+)px/.exec(ctx.font)?.[1] || 10) * 0.54 });      // the letters as wide as the font's own
+        [[3, 104729 * 17, 3, 5], [3, 104729 * 8, 3, 2], [3, 104729 * 250, 2, 4], [3, 104729 * 454, 2, 4], [3, 104729 * 1490, 3, 2], [3, 104729 * 847, 2, 1], [3, 7919 * 519, 1, 3], [3, 7919 * 824, 3, 2], [3, 7919 * 1151, 3, 5], [3, 7919 * 1094, 3, 2], [3, 7919 * 85, 2, 1], [3, 7919 * 858, 1, 0], [3, 104729 * 299, 3, 5]].forEach(([sec, seed, lane, steps]) => { const m = mapOf(sec, seed, { lane, all: true, secret: true }); walk(m, steps); draw(m); const L = MapArt.plan(m).list;
+          for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) box(L[i]).forEach(a => box(L[j]).forEach(b => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 1.6 && h > 1.6) over.push(`${seed} ${a.k} × ${b.k} ${w.toFixed(0)}×${h.toFixed(0)}`); })); });
+        ctx.measureText = stub;
+        ok(over.length === 0, `thirteen of the tightest charts: nothing on anything either (${over.slice(0, 4).join(' · ') || 'none'})`); }
+      { const m = mapOf(2, 7919 * 14, { all: true }), a = m.nodes.find(n => n.col === 3 && n.row === 2) ?? m.nodes.find(n => n.col === 3), b = m.nodes.find(n => n.col === 5); b.x = a.x; b.y = a.y + 26; const P = MapArt.plan(m), d = [a, b].map(n => Math.abs(P.by.get(n.id).y - n.y)); ok(d.every(v => v <= MapArt.STEP) && d.some(v => v > 5), `two put nearly on one spot step apart, and no further than that (${d.join(', ')} px)`); }
+      ok(shift <= MapArt.STEP && MapArt.STEP <= 12 && goal <= 24, `no place more than ${shift} px from where it is (a chapter's, with its long name at the foot of the chart, ${goal})`); }
+
+    /* ── 9. THE POINTER ── */
+    { fresh(); quiet(() => T.playerShip.addCrew(new sb.CrewMember({ isPlayer: true }))); const m = mapOf(2, 7919 * 14, { all: true }); walk(m, 2); draw(m); const L = MapArt.plan(m).list;
+      ok(L.every(q => MapArt.hit(m, q.x, q.y) === q.id), 'the pointer on a picture finds its place'); const named = L.filter(q => q.plates?.length); ok(named.length > 5 && named.every(q => q.plates.every(p => MapArt.hit(m, p.x + 3, p.y + p.h - 2) === q.id)), 'on its name as well'); ok(MapArt.hit(m, -30, -40) === null, 'and nothing where there is nothing');
+      T.STATE = 'map'; const o = SectorMap.origin(1280, 720), at = (q) => { Input.mouse.x = o.x + q.x; Input.mouse.y = o.y + q.y; Input.mouse.leftPressed = false; };
+      const far = L.find(q => q.state === 'far'), nx = L.find(q => q.state === 'next'); at(far); quiet(() => T._updateMap(0.016)); ok(T.mapHover === null && T.mapPeek === far.id, 'a place out of reach: only looked at');
+      const here = m.currentId; Input.mouse.leftPressed = true; quiet(() => T._updateMap(0.016)); ok(m.currentId === here, 'a click on it goes nowhere'); at(nx); quiet(() => T._updateMap(0.016)); ok(T.mapHover === nx.id && T.mapPeek === null, 'the next one is a jump'); Input.mouse.leftPressed = false;
+      let card = 0; const d0 = NodeView.draw; NodeView.draw = function (...a) { card++; return d0.apply(this, a); };
+      try { quiet(() => Renderer.drawMapScreen(m, far.id)); ok(card === 1, 'a place out of reach has its card'); MapArt.LOOK.on = false; quiet(() => Renderer.drawMapScreen(m, far.id)); ok(card === 1, 'on the old chart it had none'); } finally { NodeView.draw = d0; MapArt.LOOK.on = true; }
+      const hs = []; const lw = Object.getOwnPropertyDescriptor(ctx, 'lineDashOffset'); void lw; draw(m, 1, nx.id); void hs; }
+
+    /* ── 10. THE CARD ── */
+    { T.ALLY.on = false; const m = mapOf(2, 7919 * 14, { all: true }); walk(m, 2); const card = (n) => { asked = []; MapArt._pics.clear(); const r = quiet(() => NodeView.draw(ctx, n, { sectorMap: m, at: { x: 500, y: 300 }, t: 1, fuel: 12, gap: 43 })); r.asked = asked; asked = null; return r; };
+      const nx = m.reachable().find(n => n.type === 'combat') ?? (() => { const n = m.reachable()[0]; n.type = 'combat'; return n; })(), k = MapNode.foeOf(nx), c = card(nx);
+      ok(c.asked.includes(`hull_${k}_enemy_roof`) && c.asked.includes('bg_combat_mid'), `the card of an enemy: her own hull (${k}), over the fight's ground`); ok(/^CLICK TO JUMP/.test(c.foot) && c.rect.x === 543, 'a jump from here, clear of the picture it tells of');
+      const L = MapArt.plan(m).list, far = L.find(q => q.state === 'far').n, passed = m.nodes.find(n => !n.locked && !n.visited && !m.canJump(n.id)); ok(card(far).foot === 'Out of reach from here.' && (!passed || card(passed).foot === 'Out of reach from here.'), 'out of reach: said so — the one you passed by too');
+      const been = m.nodes.find(n => n.visited && n.id !== m.currentId); ok(card(been).foot === 'You have been here.' && card(m.current()).foot === 'You are here.', 'been there; you are here');
+      const w = (n) => card(n).lines; nx.visited = true; ok(w(nx).join() === NodeView.SPENT.left.join() && !card(nx).asked.some(a => /^wreck_|_enemy_roof$/.test(a)), 'a toll paid: nobody holds it now, no ship in the picture');
+      nx.beaten = true; const b = card(nx); ok(b.lines.join() === NodeView.SPENT.beaten.join() && b.asked.some(a => /^wreck_/.test(a)) && !b.asked.some(a => /_enemy_roof$/.test(a)), 'beaten: her wreck'); nx.visited = nx.beaten = false;
+      const f0 = MapNode.foeOf; try { MapNode.foeOf = () => 'bunker_small'; ok(/^A hostile bunker/.test(w(nx)[0]) && NodeView.markBlurb(w(nx)[0]).startsWith('[-]A hostile bunker[/]'), 'a bunker is called a bunker'); MapNode.foeOf = () => 'enemy_mech'; ok(/^A hostile war machine/.test(w(nx)[0]), 'a machine a machine'); MapNode.foeOf = () => 'enemy_ra'; ok(/^A hostile ship/.test(w(nx)[0]), 'and a ship a ship'); } finally { MapNode.foeOf = f0; }
+      /* an event keeps its secret: nothing of it is even read */
+      const ev = m.nodes.find(n => n.type === 'event' && !n.visited), read = []; const spy = new Proxy(ev, { get(t, p) { if (p === 'event') read.push(p); return Reflect.get(t, p, t); } }); const e1 = card(spy); ok(read.length === 0 && e1.lines.join() === NodeView.BLURB.event.join(), 'an event: a call, and not a word of what it is'); ev.visited = true; ok(card(ev).lines.join() === NodeView.SPENT.quiet.join(), 'after it: gone quiet'); ev.visited = false;
+      ['general', 'military', 'science', 'outpost'].forEach(p => { const n = new MapNode({ id: 'p' + p, type: 'store', x: 0, y: 0, locked: false, sector: 2 }); n.portType = p; ok(card(n).asked.includes(`hull_station_${p}_roof`), `the ${p} port as it stands`); });
+      ok(card(new MapNode({ id: 'pr', type: 'prison', x: 0, y: 0, locked: false, sector: 2 })).asked.includes('hull_prison_block_roof'), 'the penal block'); }
+
+    /* ── 11. A PAGE THAT MAY NOT READ ITS PICTURES ── */
+    { const c = sb.document.createElement('canvas'); c.width = 20; c.height = 10; const g = c.getContext('2d'), keep = g.getImageData; g.getImageData = () => { throw new Error('tainted'); }; let d = null; try { d = MapArt.drives(c, false); } catch (e) { d = e; } finally { g.getImageData = keep; } ok(Array.isArray(d) && d.length === 1 && d[0][0] === 1, 'opened from the disk, where a picture\'s pixels are shut: drawn all the same'); }
+  } finally { look(false); T.sectorMap = null; Input.mouse.x = mouse0.x; Input.mouse.y = mouse0.y; Input.mouse.leftPressed = mouse0.p; }
+  ok((+(GM.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.393), 'version 0.393'); void MP; void Story;
 })();
 
 // ============================================================

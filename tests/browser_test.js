@@ -1551,6 +1551,63 @@ async function launchBrowser() {
   }
 }
 
+async function session13(browser) {
+  section('SESSION 13 — the sector map as a photograph of a grey Moon: its grounds, its places in the real font, the ship on the card is the ship in the fight (update393)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    const at = (fn, a) => page.evaluate(fn, a);
+    await at(() => {
+      const T = window.__T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; Story.on = () => false; Base.setCorp('pegasus'); Base.earn(5000); Save.startRun();
+      const ship = T.playerShip = new Ship('scout', true, 340, 230); for (let i = 0; i < 4; i++) ship.addCrew(new CrewMember({ isPlayer: true, race: 'pegasus' })); ship.reactor.level = 6; Tanks.ensure?.(ship); Tanks.put?.(ship, 'he2', 200); Save.updateRun({ sector: 2, fights: 3, fuel: 9 });
+      T.sectorMap = new SectorMap(2, 7919 * 14, 2, 3, true); T.STATE = 'map';
+    });
+    ok(await at(() => MapArt.LOOK.on && MapArt.ready() && MapArt.GROUNDS.every(n => Assets.source(n) === 'file')), 'the three countries came down with the rest of the pictures');
+
+    /* the Moon is grey (jj, 27.12) */
+    const tone = await at(() => MapArt.GROUNDS.map(n => {
+      const im = Assets.get(n), c = document.createElement('canvas'); c.width = 270; c.height = 124; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 270, 124); const d = g.getImageData(0, 0, 270, 124).data;
+      let chroma = 0, light = 0, top = 0; for (let i = 0; i < d.length; i += 4) { const q = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); chroma += q; top = Math.max(top, q); light += (d[i] + d[i + 1] + d[i + 2]) / 3; }
+      return { size: `${im.width}x${im.height}`, chroma: chroma / (d.length / 4), top, light: light / (d.length / 4) };
+    }));
+    ok(tone.every(q => q.size === '2700x1240' && q.chroma < 6 && q.top < 22), `grey, all three (${tone.map(q => q.chroma.toFixed(1)).join(' · ')} between the strongest and the weakest colour, of 255)`);
+    ok(tone.every(q => q.light > 55 && q.light < 130), `neither black nor chalk (${tone.map(q => q.light.toFixed(0)).join(' · ')})`);
+    const panel = await at(() => { const P = SectorMap.panelOf(SectorMap.origin(1280, 720)), out = [];
+      for (const s of [1, 2, 3]) { const m = new SectorMap(s, 7919 * 3, 2, 3, true); m.revealed = true; const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); MapArt.chart(g, m, P, (n) => ({ x: n.x + 40, y: n.y + 52 }));
+        const d = g.getImageData(P.x + 20, P.y + 40, P.w - 40, P.h - 60).data; let q = 0; for (let i = 0; i < d.length; i += 4) q += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); out.push(q / (d.length / 4)); }
+      return out; });
+    ok(panel.every(v => v < 7), `and grey on the chart, in every sector (${panel.map(v => v.toFixed(1)).join(' · ')})`);
+
+    /* every picture and every name with room of its own, in the letters it is really drawn with */
+    await at(() => document.fonts.load("10px 'Share Tech Mono'"));
+    const lay = await at(() => { const g = Renderer.getCtx(), bad = []; let n = 0, plates = 0; const box = (q) => [{ k: q.kind, x: q.x - q.w, y: q.y - (q.above ? q.h : q.up), w: q.w * 2, h: (q.above ? q.h : q.up) + q.h }, ...(q.plates ?? []).map(p => ({ k: p.t, ...p }))];
+      for (let s = 1; s <= 40; s++) for (const sec of [1, 2, 3]) { const m = new SectorMap(sec, s * 104729, 1 + s % 3, 3, true); m.revealed = true; m.secretKnown = true; for (let j = 0; j < s % 6; j++) { const nx = m.reachable(); if (!nx.length) break; m.travelTo(nx[j % nx.length].id); m.unlockNext(); }
+        g.save(); g.translate(220, 128); MapArt.draw(g, m, 1); g.restore(); n++; const L = MapArt.plan(m).list; L.forEach(q => { plates += q.plates?.length ?? 0; });
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) box(L[i]).forEach(a => box(L[j]).forEach(b => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 2.6 && h > 2.6) bad.push(`${sec}/${s} ${a.k} × ${b.k}`); })); }
+      return { n, plates, bad }; });
+    ok(lay.n === 120 && lay.plates > 600 && lay.bad.length === 0, `${lay.n} maps, ${lay.plates} names: nothing on anything (${lay.bad.slice(0, 3).join(' · ') || 'none'})`);
+
+    /* the pointer on the next ship: her card, her hull — and the same hull in the fight */
+    const foe = await at(() => { const T = __T; let m = null, n = null; for (let s = 1; s < 60 && !n; s++) { m = new SectorMap(2, 7919 * s, 2, 3, true); T.sectorMap = m; n = m.reachable().find(q => q.type === 'combat' && !q.wantedId && !q.ally); }
+      m.revealed = true; const o = SectorMap.origin(1280, 720), s = MapArt.seat(m, n); return { id: n.id, x: s.x + o.x, y: s.y + o.y, key: MapNode.foeOf(n) }; });
+    const cv = await page.locator('#game-canvas').boundingBox(), px = (p) => [cv.x + p.x * cv.width / 1280, cv.y + p.y * cv.height / 720];
+    await page.mouse.move(...px(foe)); await page.waitForTimeout(250);
+    ok(await at((id) => __T.mapHover === id, foe.id), `the pointer on her (${foe.key})`);
+    const red = await at(() => { const c = document.getElementById('game-canvas'), k = c.width / 1280, s = MapArt.seat(__T.sectorMap, __T.sectorMap.getNode(__T.mapHover)), o = SectorMap.origin(1280, 720), d = c.getContext('2d').getImageData(Math.round((s.x + o.x - 34) * k), Math.round((s.y + o.y - 24) * k), Math.round(68 * k), Math.round(48 * k)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 40 && d[i] > d[i + 2] + 40) n++; return n / (d.length / 4); });
+    ok(red > 0.12, `in red corners, on a red light (${(red * 100).toFixed(0)}% of her square)`);
+    await at(() => { Math.random = () => 0.93; }); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    await page.waitForFunction(() => __T.STATE === 'combat' && !!__T.enemyShip, null, { timeout: 15000 }).catch(() => {});
+    const met = await at(() => ({ state: __T.STATE, key: __T.enemyShip?.layoutKey ?? null, at: __T.sectorMap.currentId }));
+    ok(met.at === foe.id && met.state === 'combat' && met.key === foe.key, `a click, a jump, a fight — with that very ship (${met.key})`);
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
 (async () => {
   const browser = await launchBrowser();
   if (!browser) process.exit(0);
@@ -1567,6 +1624,7 @@ async function launchBrowser() {
     await session10(browser);
     await session11(browser);
     await session12(browser);
+    await session13(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

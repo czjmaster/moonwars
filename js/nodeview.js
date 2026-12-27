@@ -51,6 +51,19 @@ const NodeView = (() => {
     wreck:     ['A silent wreck, off every lane.', 'Strip it before the clock runs out.'],
     haven:     ['A quiet berth: a port with no customs', 'that shuts its dock on nobody.'],
   };
+  /* A place you have been to has nothing left to promise (update393): what became of a fight, or of a call. */
+  const SPENT = {
+    beaten:    ['Her wreck lies where you left her.', 'Nothing here to fight any more.'],
+    left:      ['Nobody holds this point now.', 'You have been through here.'],
+    quiet:     ['The call from here has gone quiet.', 'You know what it was.'],
+  };
+  const _photo = () => typeof MapArt !== 'undefined' && MapArt.ready();
+  /** What is left of a place already visited — a key of SPENT, or null when it is what it was (a port, a field of rocks). */
+  function spent(node, kind) {
+    if (!node?.visited || !_photo()) return null;
+    if (['combat', 'elite', 'wanted', 'ally'].includes(kind)) return node.beaten && kind !== 'ally' ? 'beaten' : 'left';
+    return kind === 'event' ? 'quiet' : null;
+  }
 
   // ── seeded helpers ─────────────────────────────────────────
   function hash(str) {
@@ -78,7 +91,13 @@ const NodeView = (() => {
 
   /** The two lines under the picture. */
   function blurb(node, sectorMap) {
-    const k = kindOf(node, sectorMap);
+    const k = kindOf(node, sectorMap), was = spent(node, k);
+    if (was) return SPENT[was].slice();
+    /* the picture shows what holds the point (update393), so the line names it: not everything there is a ship */
+    if ((k === 'combat' || k === 'elite') && _photo()) {
+      const L = typeof SHIP_LAYOUTS !== 'undefined' ? SHIP_LAYOUTS[MapArt.foeOf(node)] : null;
+      if (L?.grounded) return [L.tracks ? 'A hostile war machine holds this point.' : 'A hostile bunker is dug in here.', BLURB[k][1]];
+    }
     if (k === 'wanted') {
       const w = node.wanted;
       return [`Bounty ${w.bounty} CC alive · ${Math.round(w.bounty / 2)} dead.`,
@@ -129,6 +148,11 @@ const NodeView = (() => {
   function drawPicture(ctx, node, t, P, sectorMap) {
     const kind = kindOf(node, sectorMap);
     const seed = hash(node?.id ?? 'x');
+    /* THE REAL THING (update393): the ship that waits there, the station, the block — before the fight's own country */
+    if (_photo() && MapArt.scene(ctx, node, t, P, sectorMap, kind)) {
+      ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w - 1, P.h - 1);
+      return kind;
+    }
     ctx.save();
     ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
     const g = ctx.createLinearGradient?.(0, P.y, 0, P.y + P.h);
@@ -308,7 +332,7 @@ const NodeView = (() => {
 
   /* WHAT A LINE OF THE CARD STRESSES (update277, C18) — phrase → markup; the rest goes through RichText.auto */
   const BLURB_MARK = [
-    ['A hostile ship', '[-]A hostile ship[/]'], ['ask a toll', '[!]ask a toll[/]'],
+    ['A hostile ship', '[-]A hostile ship[/]'], ['A hostile bunker', '[-]A hostile bunker[/]'], ['A hostile war machine', '[-]A hostile war machine[/]'], ['ask a toll', '[!]ask a toll[/]'],
     ['Sensors are blind', '[!]Sensors are blind[/]'], ['Ambush risk', '[!]Ambush risk[/]'],
     ['fought under falling rock', '[!]fought under falling rock[/]'],
     ['{knowledge:knowledge} full', '[+]{knowledge:knowledge} full[/]'], ['new hands', '[+]new hands[/]'],   // knowledge has its icon (update283)
@@ -340,8 +364,9 @@ const NodeView = (() => {
     if (!node) return null;
     const { sectorMap = null, at = { x: 0, y: 0 }, t = 0 } = opts;
     const B = opts.bounds ?? { x: 0, y: 0, w: 1280, h: 720 };
-    let x = at.x + 26, y = at.y - 30;
-    if (x + CARD.w > B.x + B.w - 4) x = at.x - 26 - CARD.w;      // flip to the left near the right edge
+    const gap = opts.gap ?? 26;
+    let x = at.x + gap, y = at.y - 30;
+    if (x + CARD.w > B.x + B.w - 4) x = at.x - gap - CARD.w;      // flip to the left near the right edge
     x = Math.max(B.x + 4, x);
     y = Math.max(B.y + 4, Math.min(y, B.y + B.h - CARD.h - 4));
     const R = { x: Math.round(x), y: Math.round(y), w: CARD.w, h: CARD.h };
@@ -367,7 +392,7 @@ const NodeView = (() => {
     // the picture
     const P = { x: R.x + CARD.pic.x, y: R.y + CARD.pic.y, w: CARD.pic.w, h: CARD.pic.h };
     const kind = drawPicture(ctx, node, t, P, sectorMap);
-    if (kind === 'wanted' && node.wanted) _poster(ctx, node.wanted, P.x + 8, P.y + 12);
+    if (kind === 'wanted' && node.wanted && !spent(node, kind)) _poster(ctx, node.wanted, P.x + 8, P.y + 12);
 
     // what the jump brings
     const lines = blurb(node, sectorMap);
@@ -384,7 +409,8 @@ const NodeView = (() => {
     let foot, footCol;
     const fuel = opts.fuel;
     if (here) { foot = 'You are here.'; footCol = COL.faint; }
-    else if (node.locked) { foot = 'Out of reach from here.'; footCol = COL.faint; }
+    else if (_photo() && node.visited) { foot = 'You have been here.'; footCol = COL.faint; }
+    else if (node.locked || (_photo() && sectorMap?.canJump && !sectorMap.canJump(node.id))) { foot = 'Out of reach from here.'; footCol = COL.faint; }
     /* in litres (update253): a jump is one unit, HE2_L of them */
     else if (fuel != null && fuel <= 0) { foot = `JUMP · ${_L(1)} L He2 — the tanks are dry`; footCol = COL.bad; }
     else { foot = fuel != null ? `CLICK TO JUMP · ${_L(1)} L He2 (${_L(fuel)} L in the tank)` : `CLICK TO JUMP · ${_L(1)} L He2`; footCol = fuel != null && fuel <= 2 ? COL.warn : COL.good; }
@@ -396,7 +422,7 @@ const NodeView = (() => {
     return { rect: R, kind, lines, foot, pic: P };
   }
 
-  return { CARD, BLURB, BLURB_MARK, markBlurb, kindOf, blurb, drawPicture, draw, hash };
+  return { CARD, BLURB, SPENT, spent, BLURB_MARK, markBlurb, kindOf, blurb, drawPicture, draw, hash };
 })();
 
 if (typeof window !== 'undefined') window.NodeView = NodeView;

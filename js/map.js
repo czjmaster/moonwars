@@ -318,6 +318,8 @@ class MapNode {
        a copy of the record — the board is where a pirate lives, and
        this node only points at him. `null` on every ordinary fight. */
     this.wantedId = cfg.wantedId ?? null;
+    /** The ship that held this place was beaten here (update393): the chart shows her wreck. */
+    this.beaten  = false;
 
     // For boss node
     this.isBoss  = cfg.type === 'boss';
@@ -1136,6 +1138,13 @@ class SectorMap {
     return 'dark';
   }
 
+  /** Is this place a jump from where you stand (or a lane to pick)? A place you passed by stays unlocked, and is none. */
+  canJump(id) {
+    const n = this.getNode(id), cur = this.current();
+    if (!n || n.locked || n.id === this.currentId) return false;
+    return cur ? cur.next.includes(id) : n.col === 0;
+  }
+
   /** Every node's tier, computed once. */
   visibilityMap() {
     const m = new Map();
@@ -1186,6 +1195,7 @@ class SectorMap {
       revealed:  !!this.revealed,
       seen:      [...(this.seen ?? [])],
       secret:    !!this.secretKnown,
+      ...(this.nodes.some(n => n.beaten) ? { beaten: this.nodes.filter(n => n.beaten).map(n => n.id) } : {}),      // whose wrecks lie on it (update393)
     };
   }
 
@@ -1197,6 +1207,7 @@ class SectorMap {
     if (p.secret) this.secretKnown = true;      // what the warden told stays told (update166)
     // What the seal showed stays shown (update102) — ids this map knows.
     (Array.isArray(p.seen) ? p.seen : []).forEach(id => { if (this.getNode(id)) this.seen.add(id); });
+    (Array.isArray(p.beaten) ? p.beaten : []).forEach(id => { const n = this.getNode(id); if (n) n.beaten = true; });
     if (!p.currentId) return false;
     const cur = this.getNode(p.currentId);
     if (!cur) return false;                     // seed changed — start over

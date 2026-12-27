@@ -516,7 +516,19 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update392 (26.12) — RAMKI I PRZYCISKI W WERSJI A, GWIAZDKA SPECJALISTY, CAŁA BAZA PRZEJRZANA OKNO PO OKNIE
+## 5-0. update393 (27.12) — MAPA SEKTORA JAK ZDJĘCIE SZAREGO KSIĘŻYCA, NA MAPIE PRAWDZIWE STATKI I PORTY
+- **`js/mapart.js` (`MapArt`)**: wygląd wybrany przez jj z trzech na obrazkach (A „zdjęcie z orbity”). **Księżyc jest szary (jj 27.12): żadnego koloru na gruncie, w żadnym sektorze.** Sektory różnią się terenem: 1 zatoka wśród gór, 2 ocean bazaltu z jasnymi kraterami, 3 okolice bieguna z niskim słońcem. `LOOK.on = false` albo brak obrazków = stara mapa (`MapTerrain`).
+- Grunt: `art/map_ground_1..3.webp` (2700×1240, dwa razy większe od mapy). Ziarno mapy wybiera okno (`windowOf`). Przepis: `tools/map/moongen.c` (teren), `paint.c` (światło), `grounds.sh` (całość, wychodzą te same pliki). Po zmianie obrazka podbić „version” w `art/manifest.json`.
+- **Kto czeka w miejscu, ustala mapa** (`_foeOf(n)` w game.js, ziarno mapy + miejsce): ten sam kadłub na mapie, w okienku i w walce, także po F5. Kości i szanse te same co wcześniej (`_rollHull`). Mgławica, asteroidy, wydarzenie, patrol i zbój przy SOS losowani przy wejściu, mapa nic o nich nie mówi. Nowy rodzaj walki z miejsca na mapie: ma brać kadłub z `_foeOf`.
+- Pierwsza walka (lekcja, jedno działo) zapisuje `first` w `fightAt`: F5 w jej trakcie daje znowu lekcję z tym samym statkiem (wcześniej robiła się z tego zwykła walka).
+- `MapNode.beaten` (zapisywane): po wygranej walce albo przeszukaniu pustego kadłuba na mapie zostaje wrak.
+- `SectorMap.canJump(id)`: miejsce, do którego droga już nie prowadzi, nie jest skokiem. `_mapPeek`: najazd na dalsze miejsce pokazuje samo okienko (`Out of reach from here.`).
+- `MapArt.plan(map)`: jedno źródło tego, co gdzie stoi (stan miejsca, tabliczki, odsunięcia do `STEP` 11 px, sekret naczelnika w wolnym kącie — `nook`). Rysowanie, klik (`hit`) i okienko (`seat`) biorą z niego. **Nic na nic nie zachodzi:** sprawdzone na 9000 map; nowa tabliczka przy miejscu ma iść przez `rows` w `plan`, nie być dorysowana obok.
+- Okienko miejsca (`nodeview.js`): obrazek z `MapArt.scene` (prawdziwy statek, port, więzienie), działko i machina kroczące mają własne zdanie, wydarzenie dalej tylko „?”.
+- Droga, którą leciałeś, to niebieska linia; to, co minięte, przygaszone; bez zwiadu grunt ciemny poza zasięgiem czujników.
+- Stare zestawy testów mają w harness: `MapArt.LOOK.on = false`, `FOE_ON_MAP.on = false`. Sekcja 558v, cofki „#393”, `browser_test` SESSION 13 (prawdziwe obrazki szare, prawdziwa czcionka, 120 map bez nachodzenia, statek z mapy = statek w walce).
+
+## 5-0a00000000000. update392 (26.12) — RAMKI I PRZYCISKI W WERSJI A, GWIAZDKA SPECJALISTY, CAŁA BAZA PRZEJRZANA OKNO PO OKNIE
 - **`js/uitrim.js` (`UITrim`)**: wykończenie wybrane przez jj z trzech na obrazkach (A „złotnik”): polerowane złote listwy, niebieskie kamienie na rogach, przyciski jak klejnoty w oprawie. `UIKit.SKIN.trim: 'A'` włącza, `null` = cienkie złote linie z 379. `UIKit` mówi, co gdzie stoi, ten plik tylko maluje. Kawałki: `panel, plate, card, key, row, bubble, field, holder, socket, rail, header, footer`. Niczego nie przesuwa: miejsca i kliknięcia bez zmian.
 - Każdy kawałek malowany raz na osobnym obrazku w pikselach ekranu i trzymany (`sprite`, do `KEEP` 480 sztuk i `BUDGET` 16 mln pikseli). Klucz: rodzaj, kolor, stan, rozmiar. **Nie podawać koloru, który zmienia się co klatkę** (nowy obrazek w każdej klatce). Karta obrócona rysuje się wprost. Koszt klatki zmierzony: taki sam jak bez wykończenia.
 - `tight: true` w `UIKit.panel`: wąska ramka bez kamieni, dla okien bliżej niż 14 px od siebie albo wielu obok siebie (port `_kpanel`, loadout `_loPanel`, karty zleceń). jj 23.12: ramki nie mogą stać za blisko siebie.

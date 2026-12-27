@@ -4940,11 +4940,15 @@ const Renderer = (() => {
      read off the cells rather than off a mirrored number (update58).
      Optional, so an old call site still draws. */
   let _mapHold = null;
+  const _mapT = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  /** The painted chart (update393, js/mapart.js): on, and its pictures there. */
+  const _photo = () => typeof MapArt !== 'undefined' && MapArt.ready();
   /** The chart's ground (update167): terrain, the cool wash, the fog, the frame and the title band. */
   function _drawChart(ctx, sectorMap, P, ox, oy) {
     const at = (n) => ({ x: n.x + ox - P.x, y: n.y + oy - P.y });
     ctx.save();
     ctx.beginPath(); ctx.roundRect(P.x, P.y, P.w, P.h, 6); ctx.clip();
+    if (!(_photo() && MapArt.chart(ctx, sectorMap, P, at))) {          // a photograph of the Moon (update393); the painted sheet of update167 without its pictures
     const ground = typeof MapTerrain !== 'undefined' ? MapTerrain.ground(sectorMap, P, at) : null;
     if (ground) ctx.drawImage(ground, P.x, P.y);
     else { ctx.fillStyle = '#2e3036'; ctx.fillRect(P.x, P.y, P.w, P.h); }
@@ -4952,6 +4956,7 @@ const Renderer = (() => {
     ctx.fillRect(P.x, P.y, P.w, P.h);
     const fog = typeof MapTerrain !== 'undefined' ? MapTerrain.fog(sectorMap, P, at, sectorMap.visibilityMap()) : null;
     if (fog) ctx.drawImage(fog, P.x, P.y);
+    }
     ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(P.x, P.y, P.w, 34);
     ctx.restore();
     ctx.strokeStyle = '#2a3a5a'; ctx.lineWidth = 1;
@@ -5002,14 +5007,15 @@ const Renderer = (() => {
     /* THE MONEY, THE FUEL AND THE ORE ARE ON THE PLATE OVER THE CHART (update391): they were here a second time, and their
        place in the row is the buttons' now (game.js `_mapToggleRect`). */
     // where on the moon (down in the corner since update391: the row is the buttons'), a compass, a scale
-    ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
+    ctx.fillStyle = _photo() ? '#aeb8c6' : '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'left';
     if (typeof MapTerrain !== 'undefined') ctx.fillText(MapTerrain.placeOf(sectorMap.sector), P.x + 14, P.y + P.h - 8);
     ctx.textAlign = 'center';
     ctx.fillText('N', P.x + P.w - 22, P.y + 16); ctx.fillRect(P.x + P.w - 22.5, P.y + 19, 1, 9);
-    ctx.fillStyle = '#5f7893'; ctx.fillRect(P.x + P.w - 160, P.y + P.h - 12, 100, 2);
+    ctx.fillStyle = _photo() ? '#98a4b4' : '#5f7893'; ctx.fillRect(P.x + P.w - 160, P.y + P.h - 12, 100, 2);
     ctx.textAlign = 'left'; ctx.fillText('100 km', P.x + P.w - 54, P.y + P.h - 8);
 
-    sectorMap.draw(ctx, ox, oy);
+    if (_photo()) { ctx.save(); ctx.translate(ox, oy); MapArt.draw(ctx, sectorMap, _mapT(), hoverNodeId); ctx.restore(); }
+    else sectorMap.draw(ctx, ox, oy);
 
     if (sectorMap && sectorMap.awaitingStartPick) {
       ctx.fillStyle = 'rgba(13,17,32,0.92)';
@@ -5030,7 +5036,7 @@ const Renderer = (() => {
 
     if (!sectorMap.revealed) {
       ctx.font      = '11px Share Tech Mono, monospace';
-      ctx.fillStyle = '#4a6080';
+      ctx.fillStyle = _photo() ? '#aeb8c6' : '#4a6080';
       ctx.textAlign = 'center';
       const probe = (hold?.items ?? []).some(it => it.def?.kind === 'scan' && !it.damaged);      // update220: a button for it
       ctx.fillText(probe ? 'Sensors reach one jump ahead — launch a probe to resolve the whole sector.'
@@ -5044,10 +5050,12 @@ const Renderer = (() => {
     _nodeCard = null;
     if (hoverNodeId) {
       const node = sectorMap.getNode(hoverNodeId);
-      if (node && !node.locked && sectorMap.visibilityOf?.(node) === 'known') {
+      /* the painted chart tells of any place the sensors know (update393): „Out of reach from here” is the foot of its card */
+      const seat = _photo() ? MapArt.seat(sectorMap, node ?? { x: 0, y: 0 }) : node;
+      if (node && (!node.locked || _photo()) && sectorMap.visibilityOf?.(node) === 'known') {
         if (typeof NodeView !== 'undefined') {
           _nodeCard = NodeView.draw(ctx, node, {
-            sectorMap, at: { x: node.x + ox, y: node.y + oy },
+            sectorMap, at: { x: seat.x + ox, y: seat.y + oy }, ...(_photo() ? { gap: MapArt.SIGHT.w + 12 } : {}),
             bounds: SectorMap.panelOf(org),
             t: (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000,
             /* THE TANK, NOT THE BOTTLES (update208, the demo review: "the tanks are dry" over

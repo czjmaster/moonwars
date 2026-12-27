@@ -252,7 +252,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 const LOAD_ORDER = [
   'utils', 'palette', 'richtext', 'uikit', 'uitrim', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera', 'lens',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'drill', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
-  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'combatground', 'station', 'base', 'radio', 'preflight', 'moon', 'moonview',
+  'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'mapart', 'combatground', 'station', 'base', 'radio', 'preflight', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
 ];
 
@@ -333,7 +333,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
      '_step', '_canPause', '_drawPause', '_relieveInRoom', '_openCpuBoard',
      '_drawMenu', '_updateMenu', '_menuRect', '_menuStatus', '_menuHullKey', '_menuFlyby', '_menuShipFor',
      '_newGame', '_menuHasGame', '_startNewGame', '_menuConfirmRects', '_filmsOn', '_optFilmsRect', '_optTutorialRect', 'OPT_KIT', '_optRowRect', 'OPT_SW', '_drawOptionsKit', '_optShakeRect', '_shakeOn', '_tutorialOn', '_hitsCrew', '_crewMid', '_menuFoeShip', '_menuFightTick', '_menuFight', '_menuFightCfg', '_menuHullRect', '_menuToConvoy', '_menuShipSource', '_menuChaseCfg', '_menuChaserKey', '_updateSalvage', '_openPort', '_openStall', '_openCounter', '_openBroker', '_openGunsmith', '_hireAtBar', '_portService', '_leavePort', '_redock', '_atPort', '_dockRect', '_portRecord', '_finishMercy', '_awardRecord', '_payBossChip', '_spawnSalvage', '_salvageCrateAt', '_drawSalvage', '_crateArtState', '_crateLights', '_drawPaintedCrate', '_orderSalvage', '_searchBody', '_orderSearch', '_searchErrandTick', '_probeBtnRect', '_launchProbe', '_probesAboard', '_castOff', '_airlockRoute', '_sideLocks', '_salvageHatch', '_wreckDockRoomIds', '_survivorTick', '_updateLanding', '_drawLanding', '_homeLanding', '_landing', '_sortDockLeft', '_dockLeft', '_updateOutcome', '_leavePrison', '_prisonLeaving', '_showShipAfterTakeOff', '_mapNudge', '_foeBodyUnderCursor', '_foeHands', '_bodyGrid', '_addAir', '_fuelGainMessage', '_patrolEvent', '_fitPatrol', '_veteranPatrol', '_drawTractor', '_jumpMotto', '_homeAgain', '_haroldCount', '_drawHaroldRadio', '_chroniclePage', '_storyCard', '_drawStoryCard', '_runStory', '_storyBoarders', '_storyRecord', '_storyPurse', '_storyMortal', '_storyFinale', '_storyFinishPending', '_storyScene', '_updateStoryScene', '_tree', '_openTree', '_updateTree', '_drawTree',
-     '_seatWantedPirate', '_lockUpCommander', '_bagCommander', '_seatWarlord', '_wantedOnThisNode', '_maybeNegotiate', 'STOW', 'ALLY', '_allyNode', '_meetAlly', 'RESULT_COL', '_resultWords', '_stowTick', '_runTaken', '_takeMercyPrisoners', '_treePurse', '_promo', '_fightersHome', '_fighterJumpOk', '_leaveFight', '_offerCards', '_offerWords', '_storyBeat', '_storyGoal', '_storyPay', '_drawObjectives', '_corpPickDue', '_openCorpPick', '_updateCorpPick', '_drawCorpPick', '_corpCardRect', '_houseMeets', '_houseEvent', '_underPlate', '_worldMouse', '_onScreen', '_salvageSpot', '_drawTractor'].map(T_REF).join(',\n  ')},
+     '_seatWantedPirate', '_lockUpCommander', '_bagCommander', '_seatWarlord', '_wantedOnThisNode', '_maybeNegotiate', 'STOW', 'ALLY', '_allyNode', '_meetAlly', 'FOE_ON_MAP', '_foeOf', '_rollHull', '_noteBeaten', 'RESULT_COL', '_resultWords', '_stowTick', '_runTaken', '_takeMercyPrisoners', '_treePurse', '_promo', '_fightersHome', '_fighterJumpOk', '_leaveFight', '_offerCards', '_offerWords', '_storyBeat', '_storyGoal', '_storyPay', '_drawObjectives', '_corpPickDue', '_openCorpPick', '_updateCorpPick', '_drawCorpPick', '_corpCardRect', '_houseMeets', '_houseEvent', '_underPlate', '_worldMouse', '_onScreen', '_salvageSpot', '_drawTractor'].map(T_REF).join(',\n  ')},
   get menuConfirm() { return typeof _menuConfirm !== 'undefined' ? _menuConfirm : undefined; },
   set menuConfirm(v) { try { _menuConfirm = v; } catch (e) {} },
   get paused() { return _paused; },          set paused(v) { _paused = v; },
@@ -341,6 +341,8 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
   set _storyCard(v) { try { _storyCard = v; } catch (e) {} },   set _storyScene(v) { try { _storyScene = v; } catch (e) {} },   // update302
   set _tree(v) { try { _tree = v; } catch (e) {} },   // update306
   get sectorMap() { return _sectorMap; },    set sectorMap(v) { _sectorMap = v; },
+  get mapHover() { return typeof _mapHover !== 'undefined' ? _mapHover : undefined; },   get mapPeek() { return typeof _mapPeek !== 'undefined' ? _mapPeek : undefined; },   // update393
+  set sosFightPending(v) { try { _sosFightPending = v; } catch (e) {} },
   get derelictOfferedSupported() { return typeof _derelictOffered !== 'undefined'; },
   get wreckMode() { return _wreckMode; },      set wreckMode(v) { _wreckMode = v; },
   get wreckLooted() { return _wreckLooted; },
@@ -415,6 +417,8 @@ function loadEngine({ stopBefore, realStart = false, lockedYard = false } = {}) 
   if (sandbox.Game?.__test?.STOW) sandbox.Game.__test.STOW.on = false;      // update383: stowaways at once, as the old suites have it
   /* update384: the houses' paint and people, the ally on the chart, the two new windows; its own tests switch them on */
   if (sandbox.Game?.__test?.ALLY) sandbox.Game.__test.ALLY.on = false;
+  if (sandbox.Game?.__test?.FOE_ON_MAP) sandbox.Game.__test.FOE_ON_MAP.on = false;   // update393: the map's seed draws a fight's hull; the old suites roll her at the door, its own tests switch it on
+  if (sandbox.MapArt?.LOOK) sandbox.MapArt.LOOK.on = false;                          // update393: the chart as a photograph; the old suites read the painted sheet of update167
   if (sandbox.Game?.__test?.RESULT_COL) sandbox.Game.__test.RESULT_COL.on = false;
   if (sandbox.Renderer?.REPORT) sandbox.Renderer.REPORT.on = false;
   if (sandbox.Story?.OURS) sandbox.Story.OURS.on = false;
