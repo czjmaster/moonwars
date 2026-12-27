@@ -195,13 +195,19 @@ const StationScene = (() => {
     ctx.rect(-4000, hd.bot, w + 8000, h + 4000 - hd.bot);
     ctx.clip();
   }
+  const _steelOn = () => typeof UIKit !== 'undefined' && !!UIKit.deckPaint && UIKit.HOUSE_PAINT?.on !== false && UIKit.DECK_STEEL?.on !== false;
   function portArt(yard) {
     if (typeof Assets === 'undefined' || !Assets.has || !Assets.source) return null;
     const pick = (n) => [yard, 'terra'].map(y => `port_${n}_${y}`).find(k => Assets.has(k) && Assets.source(k) === 'file');
     const yc = [yard, 'terra'].find(y => ['port_hangar_' + y + '_closed', 'port_hangar_' + y + '_open'].every(k => Assets.has(k) && Assets.source(k) === 'file'));
     const ap = pick('apron');
     if (!yc || !ap) return null;
-    return { yard: yc, closed: Assets.get(`port_hangar_${yc}_closed`), open: Assets.get(`port_hangar_${yc}_open`), apron: Assets.get(ap) };
+    /* STEEL, AND ITS HOUSE'S COLOUR WHERE IT IS LIT (update394, jj 27.12: „kolory w stacjach są zbyt mocne … tylko te elementy, co są
+       pomarańczowe”): Aquarius's teal lamps and plates go to its blue and Pegasus's pale blue steel to grey, in the pictures
+       themselves — no wash over the hall, its deck and its rooms any more. Phoenix's halls are red as painted, their amber lamps
+       turn red; Terra's are right as they are. */
+    const pic = (n) => { const im = Assets.get(n), y = n.split('_')[2]; return ['aquarius', 'pegasus', 'phoenix'].includes(y) && typeof UIKit !== 'undefined' && UIKit.deckPaint ? UIKit.deckPaint(im, y, n) : im; };
+    return { yard: yc, closed: pic(`port_hangar_${yc}_closed`), open: pic(`port_hangar_${yc}_open`), apron: pic(ap), steel: _steelOn() };
   }
 
   function _ensure(station, ship) {
@@ -483,8 +489,8 @@ const StationScene = (() => {
     if (A) {
       _backdrop(ctx, A, ph);
       /* …Phoenix's hangar is red as painted, its amber lamps its own: washed, the night behind its windows went red */
-      if (A.yard === 'pegasus' || A.yard === 'aquarius') { _wash(ctx, A.yard, 0, _drawn.hangar.y, _dock.w + 16, wh); _wash(ctx, A.yard, _dock.w + 16, _L.feet - 22, ww, wh); }      // the hangar and the deck; the sky stays the sky
-      if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A.yard, true);
+      if (!A.steel && (A.yard === 'pegasus' || A.yard === 'aquarius')) { _wash(ctx, A.yard, 0, _drawn.hangar.y, _dock.w + 16, wh); _wash(ctx, A.yard, _dock.w + 16, _L.feet - 22, ww, wh); }      // the hangar and the deck; the sky stays the sky
+      if (typeof DockArt !== 'undefined') DockArt.bridgeHouse?.(A.yard, !A.steel);      // its brackets alone, as at home (update394)
     }
     // the sky: stars
     if (!A) for (let i = 0; i < 120; i++) {
@@ -528,10 +534,15 @@ const StationScene = (() => {
     }
     if (A && !opts.people && _st._painted !== A.yard && typeof UIKit !== 'undefined' && UIKit.housePaint) {      // her walls in her yard's hue, one copy kept (update384)
       const y = _st._painted = A.yard;
-      _st.hullArt = function () { const a = Ship.prototype.hullArt.call(this); return a ? { ...a, img: UIKit.housePaint(a.img, y, 'hull_' + this.layoutKey) } : a; };
+      _st.hullArt = function () { const a = Ship.prototype.hullArt.call(this); return !a ? a : !A.steel ? { ...a, img: UIKit.housePaint(a.img, y, 'hull_' + this.layoutKey) } : ['aquarius', 'pegasus', 'phoenix'].includes(y) ? { ...a, img: UIKit.deckPaint(a.img, y, 'hull_' + this.layoutKey) } : a; };
     }
-    _st.roofAlpha = 0; try { _st.draw(ctx); } catch (e) { /* a picture */ }
-    if (A && !opts.people) {
+    /* her decks: the same rooms in every port — Terra's painting, in steel, lit in her house's colour (elevator.js `deckPic`) */
+    const steel = !!A?.steel && !opts.people;
+    if (steel && _st._deckYard !== 'terra') { _st._deckYard = 'terra'; _st.systems.forEach(q => { q.yard = 'terra'; }); }
+    _st.roofAlpha = 0; if (steel && typeof deckHouse === 'function') deckHouse(A.yard);
+    try { _st.draw(ctx); } catch (e) { /* a picture */ }
+    if (typeof deckHouse === 'function') deckHouse(null);
+    if (A && !opts.people && !steel) {
       ctx.save(); ctx.beginPath(); _st.rooms.forEach(r => ctx.rect(r.x - 3, r.y - 3, r.w + 6, r.h + 6)); (_st.elevators?.shafts ?? []).forEach(q => ctx.rect(q.x - 17, _st.roomBounds().y, 34, _st.roomBounds().h)); ctx.clip();
       _wash(ctx, A.yard, 0, 0, ww, wh, 0.8); ctx.restore();
     }      // her rooms with her walls (update384)
@@ -569,7 +580,7 @@ const StationScene = (() => {
     ctx.save(); ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
     const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     hangarPic(ctx, A, p, hx, top, hw, H.h * s);
-    if (A.yard === 'pegasus' || A.yard === 'aquarius') _wash(ctx, A.yard, rect.x, rect.y, rect.w, rect.h);
+    if (!A.steel && (A.yard === 'pegasus' || A.yard === 'aquarius')) _wash(ctx, A.yard, rect.x, rect.y, rect.w, rect.h);
     ctx.imageSmoothingEnabled = was;
     ctx.restore();
     _back = { x: hx, y: top, w: hw, h: H.h * s, s, floor };
@@ -612,7 +623,7 @@ const StationScene = (() => {
       const hx = Math.max(ww - hw, Math.min(0, cx - HT.mid * s));        // the airlock over her, the picture over the hall
       _sky(ctx, 0, 0, ww, head, 3, A, s);
       hd = hangarPic(ctx, A, hatchP(ph), hx, head, hw, H.h * s, t);
-      if (A.yard === 'pegasus' || A.yard === 'aquarius') _wash(ctx, A.yard, 0, head, ww, wh);
+      if (!A.steel && (A.yard === 'pegasus' || A.yard === 'aquarius')) _wash(ctx, A.yard, 0, head, ww, wh);
       ctx.imageSmoothingEnabled = was;
     }
     const out = ry + keelOff + 70;

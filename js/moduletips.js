@@ -52,14 +52,16 @@ const ModuleTips = (() => {
                 lines: ['A skill full to its third square is a SPECIALISATION.',
                         'Keep them where it counts: that module works best with them in it.'] },
     wounded:  { from: 'mei',    head: 'HURT',         icon: 'medbay',  title: (o) => `${o.name} is hurt`,
-                lines: ['Nobody heals by themselves out there — only in a MEDBAY.',
-                        'Or right-click them: HEAL — a dose from a medkit in the hold, 25 health.'] },
+                /* what she has aboard says how (update394, jj: „albo med, jak nie mamy, to apteczka”) */
+                lines: (o) => (o.how === 'medbay' ? ['Nobody heals by themselves. Pick them, then click the MEDBAY:', 'whoever stands in it heals while it has power.']
+                             : o.how === 'kit' ? ['There is no MEDBAY aboard. Right-click them: HEAL —', 'a dose from the medkit in your hold, 25 health.']
+                             : ['No MEDBAY aboard and no medkit in the hold. A port\'s CLINIC heals,', 'and sells Medical Supplies: keep some aboard.']) },
     hungry:   { from: 'mei',    head: 'HUNGRY',       icon: 'food',    title: (o) => `${o.name} is hungry`,
                 lines: ['Hungry, a hand repairs, patches and fights fires slower; starving, they lose health.',
                         'Right-click them: FEED — a meal from the hold.'] },
     killed:   { from: 'mei',    head: 'FALLEN',       icon: 'crew',    title: (o) => `${o.name} is dead`,
-                lines: ['Right-click the body: BAG. Brought home, they rest on THE HILL.',
-                        'Left out there, they are NOT RECOVERED.'] },
+                lines: ['Right-click the body: SEARCH, EJECT or BAG. Bagged and brought home,',
+                        'they rest on THE HILL. Left out there, they are NOT RECOVERED.'] },
   };
   const GIVER_NAME = { harold: 'HAROLD', marcus: 'MARCUS', mei: 'MEI' };
   let _queue = [];            // moments waiting for the card
@@ -125,12 +127,16 @@ const ModuleTips = (() => {
     return !!(on && _cur === null);
   }
   /** Off a fight (update313): only the crew's firsts come up — on the map, in the hold, at a port. */
-  function tick(dt, click = null, ship = null) {
+  function tick(dt, click = null, ship = null, chart = null) {
+    _call = null; _ours = ship ?? chart ?? _ours;
     if (!active()) { _cur = null; _queue = []; _fl = null; return false; }
     _held = !(dt > 0);
     /* her tanks from the hold can be learnt on the map as well (update374) — the only fight lesson that comes up here */
     if (huntOn()) { _hunt.away = !ship; if (!ship) return false; }      // on the chart: the hunt waits (update383)
-    if (_fl && ((_fl.key !== 'tanks' && _fl.key !== 'hopper') || !ship)) _fl = null;
+    if (_fl && _fl.key !== 'hopper' && !FL_MAP.includes(_fl.key)) _fl = null;
+    if (_fl && !ship) {                                            // on the chart: a lesson begun on her decks waits there (update394)
+      if (_fl.key === 'tanks' || _fl.done || !chart) _fl = null; else { _call = _fl.key; return false; }
+    }
     if (_fl) {
       const on = click && _rect && click.x >= _rect.x && click.x <= _rect.x + _rect.w && click.y >= _rect.y && click.y <= _rect.y + _rect.h;
       if (on && (_fl.shown ?? 0) > 0.4) { _fl = null; _gap = 0; return true; }
@@ -140,7 +146,10 @@ const ModuleTips = (() => {
     if (_cur) return _advance(dt, click);
     _gap += dt;
     if (_queue.length && _gap >= 1) _cur = _queue.shift();
-    else if (ship && FL.on && _gap >= 2 && seen('weapons') && !seen('L_tanks') && FIGHT_LESSONS.tanks.when(ship)) flBegin('tanks');
+    else if ((ship || chart) && FL.on && _gap >= 2 && seen('weapons')) {
+      const k = FL_MAP.find(q => !seen('L_' + q) && (ship || FIGHT_LESSONS[q].call) && FIGHT_LESSONS[q].when(ship ?? chart));
+      if (k && ship) flBegin(k); else if (k) _call = k;
+    }
     return false;
   }
 
@@ -196,7 +205,7 @@ const ModuleTips = (() => {
   let _held = false;
   function update(dt, ship, click = null, ctx2 = {}) {
     if (!active()) { _cur = null; _queue = []; _lesson = null; _fl = null; return; }
-    _held = !!ctx2.paused;
+    _held = !!ctx2.paused; _call = null; _ours = ship ?? _ours;
     _fightT += _held && _fightT < AT.weapons ? STILL : dt;
     /* THE PAUSE BEFORE THE FIRST SHOT (update383, jj: „taki trik, żeby przed walką nacisnąć spację na pauzę”) */
     if (FL.on && FL.pause && ship && !_fl && !_lesson && !seen('L_pause') && !seen('weapons')) { _cur = null; flBegin('pause'); return false; }
@@ -432,6 +441,81 @@ const ModuleTips = (() => {
       done: [[['A won fight brings her home by itself.', COL.text]], []],
     },
   };
+  /* ══ FOUR MORE FIRSTS (update394, jj 27.12) ══ „jak zaczyna brakować powietrza 1. raz, powinno być info, że trzeba włączyć na 2 lev
+     energię lub posłać gościa do pompowania”; „jak 1. raz mamy przegrzany reaktor … zmniejsz energię z innych modułów i wyślij załoganta,
+     aby przy konsoli schłodził dodatkowo”; „jak mamy rannego i apteczkę … info, jak wyleczyć go”; „jak ktoś zginie na statku, to info na
+     temat przeszukania, wyrzucenia za burtę ciała, jak schowania w torbę do ładowni”. The numbers are the game's: a hand is one level
+     of the pump more (OXYGEN.MANNED_LEVELS), the core cools with 30 % of the power free (REACTOR_HEAT_CONFIG.coolBands). */
+  const THIN = 0.8;                                                                     // of a full ship: the air is running out
+  const flAirNow = (s) => { try { return s?.oxygen?.averageO2?.() ?? 1; } catch (e) { return 1; } };
+  const flHeat = () => (typeof REACTOR_HEAT_CONFIG !== 'undefined' ? REACTOR_HEAT_CONFIG : { warnHeat: 70, coolBands: [{ free: 0.3 }], maxCelsius: 1300 });
+  const flFree = () => Math.min(...flHeat().coolBands.map(b => b.free));
+  const flBody = (s) => (s?.crew ?? []).find(c => c && c.dead && !c.isPet && !c.isRobot && !c.ejected && !c.bagged) ?? null;
+  const flWheel = () => typeof Renderer !== 'undefined' && !!Renderer.RADIAL?.open;
+  /** The lit bar to take: of the module that can best wait — never the reactor, the air, the helm. */
+  function flSpare(s) {
+    const rank = ['artillery', 'cloaking', 'tractor', 'autorepair', 'hangar', 'medbay', 'shields', 'weapons', 'engines'];
+    const sys = (s?.systems ?? []).map((q, i) => ({ q, i })).filter(({ q }) => rank.includes(q.type) && (q.power ?? 0) > 0)
+      .sort((a, b) => (b.q.power - a.q.power) || rank.indexOf(a.q.type) - rank.indexOf(b.q.type))[0];
+    if (!sys || typeof Renderer === 'undefined' || !Renderer.getPowerClickZones) return null;
+    const z = Renderer.getPowerClickZones().find(q => q.sysIndex === sys.i && q.pip === sys.q.power - 1);
+    return z ? { x: z.x - 2, y: z.y - 2, w: z.w + 4, h: z.h + 4 } : null;
+  }
+  Object.assign(LATER, {
+    air: {
+      head: 'THE AIR IS RUNNING OUT', call: 'Her air is running low.', module: 'oxygen', max: 90, at: { x: 420, y: 68, w: 440, h: 112 },
+      when: (s) => !!flRoom(s, 'oxygen') && flAirNow(s) < THIN && !flHole(s) && !(flSys(s, 'oxygen').power >= 2 && flHand(s, flRoom(s, 'oxygen'))),
+      steps: [
+        { key: 'pump', lines: [[['LIFE SUPPORT', '#8fd4ff'], [' pumps too little. Light its ', COL.text], ['second bar', COL.power], [' — or send a ', COL.text], ['hand', COL.hand], [' to it: he pumps one level more.', COL.text]],
+                               [['Pick a man, click the framed room. Both together fill her fastest.', COL.dim]]],
+          ok: (s) => { const o = flSys(s, 'oxygen'), q = flRoom(s, 'oxygen'); return !o || (o.power ?? 0) >= Math.min(2, o.workingLevels ?? 2) && (o.power ?? 0) >= 2 || flHand(s, q) || flSent(s, q); },
+          marks: (s) => [{ r: flPips(s, 'oxygen', 2), col: MARK, word: 'CLICK' }, { r: flRoom(s, 'oxygen'), col: MARK, word: flPicked() ? 'CLICK' : 'OR A HAND HERE' }] },
+      ],
+      done: [[['It pumps out of her ', COL.text], ['AIR', '#8fd4ff'], [' tank: no litres there, no air in the rooms.', COL.text]],
+             [['LOW O₂ on the panel says it is thin. Below that the crew lose HP.', COL.dim]]],
+    },
+    heat: {
+      head: 'THE REACTOR IS TOO HOT', call: 'The reactor is running hot.', module: 'reactor', max: 120, at: { x: 420, y: 68, w: 440, h: 124 },
+      when: (s) => !!flSys(s, 'reactor') && (s.reactorHeat ?? 0) >= flHeat().warnHeat,
+      steps: [
+        { key: 'less', lines: [[['It gives almost all it has, and that heats it. ', COL.text], ['Take power', COL.power], [' from what can wait: click a ', COL.text], ['lit bar', COL.power], ['.', COL.text]],
+                               [[`It cools when ${Math.round(flFree() * 100)}% of the power is free. Too hot, it burns out a level of its own.`, COL.dim]]],
+          ok: (s) => (s.reactorLoad ?? 0) <= 1 - flFree() + 1e-6,
+          marks: (s) => [{ r: flSpare(s), col: MARK, word: 'CLICK' }] },
+        { key: 'hand', lines: [[['Now a ', COL.text], ['hand', COL.hand], [' at the ', COL.text], ['REACTOR', COL.power], [' console: he cools the core on top of it.', COL.text]],
+                               [['Pick a man, click the reactor room.', COL.dim]]],
+          ok: (s) => flHand(s, flRoom(s, 'reactor')) || flSent(s, flRoom(s, 'reactor')),
+          marks: (s) => flThen(s, flRoom(s, 'reactor'), 'COOL IT') },
+      ],
+      done: [[['The gauge ', COL.text], ['CORE', COL.power], [' falls now. Give the power back when it is cool.', COL.text]],
+             [['Every shot of your guns warms it too — a long fight runs hot.', COL.dim]]],
+    },
+    medkit: {
+      head: 'A HURT MAN', call: 'One of yours is hurt.', module: null, max: 60, at: { x: 420, y: 68, w: 440, h: 124 },
+      when: (s) => !flRoom(s, 'medbay') && !!flHurt(s) && !flBoarders(s).length && (() => { try { return !s.healRefusal(flHurt(s)); } catch (e) { return false; } })(),
+      steps: [
+        { key: 'dose', lines: [[['No MEDBAY aboard, but a ', COL.text], ['MEDKIT', COL.hand], [' in the hold. ', COL.text], ['RIGHT-CLICK', COL.hand], [' the hurt one and take ', COL.text], ['HEAL', '#ff8fa0'], ['.', COL.text]],
+                               [[`One dose gives ${typeof Ship !== 'undefined' ? Ship.HEAL_HP ?? 25 : 25} HP and takes a few seconds. Not while somebody shoots at him.`, COL.dim]]],
+          ok: (s) => { const c = flHurt(s); return !c || (c._busyT ?? 0) > 0; },
+          marks: (s) => (flWheel() ? [] : [{ r: flMan(flHurt(s)), col: MARK, word: 'RIGHT-CLICK' }]) },
+      ],
+      done: [[['A ', COL.text], ['MEDBAY', '#f2f6fa'], [' heals for nothing, whoever stands in it — a drydock can fit one.', COL.text]],
+             [['Ports sell Medical Supplies. Keep a few doses aboard.', COL.dim]]],
+    },
+    body: {
+      head: 'A BODY ON HER DECK', call: 'There is a body on her deck.', module: null, from: 'mei', max: 90, at: { x: 420, y: 68, w: 440, h: 146 }, doneS: 5,
+      when: (s) => !!flBody(s) && !flBoarders(s).length,
+      steps: [
+        { key: 'menu', lines: [[['RIGHT-CLICK', COL.hand], [' it. Three things can be done:', COL.text]],
+                               [['SEARCH', COL.power], [' — his weapon, his pockets.  ', COL.text], ['EJECT', COL.aim], [' — out of the airlock.', COL.text]],
+                               [['BAG', '#ffd700'], [' — into the hold: one of ours gets his grave on THE HILL.', COL.text]],
+                               [['Left lying it rots, and the crew fall ill.', COL.dim]]],
+          ok: (s) => !flBody(s) || (flWheel() && (_fl?.t ?? 0) > 2.5), wait: 40,
+          marks: (s) => (flWheel() ? [] : [{ r: ((c) => (c ? { x: c.x - 18, y: c.y - 24, w: 36, h: 28, deck: true } : null))(flBody(s)), col: MARK, word: 'RIGHT-CLICK' }]) },
+      ],
+      done: [[['A hand walks over and does it. ', COL.text], ['A bag takes room in the hold.', COL.dim]], []],
+    },
+  });
   const FIGHT_LESSONS = {
     pause: {
       head: 'BEFORE THE FIRST SHOT', module: null, max: 20, doneS: 3.5,
@@ -578,7 +662,11 @@ const ModuleTips = (() => {
   /** The cat waits while the first card is read, and while the player looks at the chart. */
   const huntHeld = () => huntOn() && !_fl.done && (_fl.i === 0 || _hunt.away);
   Object.assign(FIGHT_LESSONS, LATER);
-  const FL_ORDER = ['salvage', 'shields', 'evade', 'boarders', 'fire', 'hole', 'beaten', 'repair', 'medbay', 'fighter', 'cloak', 'prisoners', 'board', 'tanks'];
+  const FL_ORDER = ['salvage', 'shields', 'evade', 'boarders', 'fire', 'hole', 'air', 'heat', 'beaten', 'repair', 'medbay', 'medkit', 'body', 'fighter', 'cloak', 'prisoners', 'board', 'tanks'];
+  /* OFF A FIGHT TOO (update394): air, heat, wounds and the dead do not wait for the next one. On her decks the lesson itself; on
+     the chart, where her rooms are out of sight, a line that calls the player to them (`_call`). */
+  const FL_MAP = ['fire', 'hole', 'air', 'heat', 'repair', 'medbay', 'medkit', 'body', 'tanks'];
+  let _call = null, _ours = null;                               // `_ours`: the ship last told of
   let _fl = null;    // { key, i, t, total, done }
   function flDue(ship) {
     if (!FL.on || !ship || !seen('weapons')) return null;
@@ -609,16 +697,17 @@ const ModuleTips = (() => {
    *  the hulls, seen through the fight's lens; a row, a pip, a button are the screen's own. */
   const _seen = (r) => (typeof Lens !== 'undefined' && r && (r.deck || r.cx !== undefined) ? Lens.rect({ x: r.x, y: r.y, w: r.w, h: r.h, id: r.id }) : r);
   function flMarks(ctx, ship, now) {
-    if (!_fl || _fl.done || !ship) return [];
+    if (!_fl || _fl.done || !ship || _call) return [];                    // on the chart her rooms are not there to frame (update394)
     const st = FIGHT_LESSONS[_fl.key].steps[_fl.i], out = [];
     (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { const r = _seen(m.r); _outline(ctx, r, m.col, m.word, now); out.push({ what: m.word, ...r }); } });
     return out;
   }
-  function _drawFight(ctx, face) {
+  function _drawFight(ctx, face, at = null) {
     const L = _fl, D = FIGHT_LESSONS[L.key];
     if (typeof face === 'function') face = face(D.from ?? 'marcus');
     const a = Math.min(1, (L.shown ?? 0) / CARD.FADE, L.done ? (FL.DONE_S - L.t) / CARD.FADE : 1);
-    const w = D.at?.w ?? FL.W, x = D.at?.x ?? Math.round(CARD.X + CARD.W / 2 - w / 2), y = D.at?.y ?? CARD.Y, h = D.at?.h ?? FL.H;     // clear of JUMP after a win (update374)
+    const w = D.at?.w ?? FL.W, x = D.at?.x ?? Math.round(CARD.X + CARD.W / 2 - w / 2), h = D.at?.h ?? FL.H;     // clear of JUMP after a win (update374)
+    const y = at && !['tanks', 'hopper'].includes(L.key) ? Math.max(at.y ?? 0, D.at?.y ?? CARD.Y) + 4 : D.at?.y ?? CARD.Y;      // on the map, under its buttons (update394)
     _rect = { x, y, w, h };
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
@@ -636,7 +725,7 @@ const ModuleTips = (() => {
       ctx.font = i === 0 ? '12px Share Tech Mono, monospace' : '11px Share Tech Mono, monospace';
       yy = (R ? UIKit.rich(ctx, runs, x + 70, yy, { maxW: w - 82, lh: 15, size: 11 }).y : (_runs(ctx, runs, x + 70, yy), yy)) + (i === 0 ? 20 : 16);
     });
-    if (!L.done) { ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(D.steps[L.i].cap ? 'press the key' : L.key === 'hopper' ? (L.i ? 'watch her' : 'look at the ducts') : 'do it — the card goes on by itself · SPACE pauses the fight', x + 70, y + h - 10);
+    if (!L.done) { ctx.fillStyle = '#7a90a8'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(D.steps[L.i].cap ? 'press the key' : L.key === 'hopper' ? (L.i ? 'watch her' : 'look at the ducts') : (flFighting() ? 'do it — the card goes on by itself · SPACE pauses the fight' : 'do it — the card goes on by itself'), x + 70, y + h - 10);
       if (D.steps[L.i].cap && typeof Drill !== 'undefined') Drill.spaceKey(ctx, x + w - 142, y + h - 32, 130, 24, _held ? 0 : L.total); }
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = i < k ? COL.hand : i === k ? '#ffd27a' : '#2a3448';
@@ -818,8 +907,20 @@ const ModuleTips = (() => {
   }
 
   /** The card, top middle under the HUD. */
+  /** The chart's call to her decks (update394): one line, and the key that shows them framed. */
+  function _drawCall(ctx, face, at, now) {
+    const D = FIGHT_LESSONS[_call], w = 400, h = 72, x = Math.round((at?.key ? at.key.x + at.key.w / 2 + 70 : 640) - w / 2), y = (at?.key ? at.key.y + at.key.h : 108) + 46;      // a little right: the first ships wait on the left
+    if (typeof face === 'function') face = face(D.from ?? 'marcus');
+    ctx.save(); _frame(ctx, x, y, w, h, face, 0.95); ctx.textAlign = 'left';
+    ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(`${GIVER_NAME[D.from ?? 'marcus']} · ${D.head}`, x + 70, y + 18);
+    _runs(ctx, [[D.call, COL.text]], x + 70, y + 38); _runs(ctx, [['Look at her decks: ', COL.text], ['SHOW SHIP [M]', COL.hand]], x + 70, y + 56);
+    ctx.restore();
+    if (at?.key) _outline(ctx, at.key, MARK, 'CLICK', now, true);
+    return { call: _call, rect: { x, y, w, h } };
+  }
   function draw(ctx, face = null, at = null, ship = null) {
-    if (_fl && ship) return _drawFight(ctx, face);              // update370
+    if (_call) { _rect = null; return _drawCall(ctx, face, at, (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000); }
+    if (_fl && ship) return _drawFight(ctx, face, at);              // update370
     if (_lesson && ship) return _drawLesson(ctx, face, ship);
     if (!_cur) { _rect = null; return null; }
     if (_cur.lesson) { _rect = null; return null; }
@@ -871,7 +972,8 @@ const ModuleTips = (() => {
     ctx.fillText(_wrap(ctx, M.title(_cur.info ?? {}), w - 104)[0] ?? '', x + 92, y + 32);
     ctx.font = '10px Share Tech Mono, monospace';
     let ly = y + 48;
-    M.lines.forEach((txt, i) => {
+    const info = { ...(_cur.info ?? {}), how: flRoom(_ours, 'medbay') ? 'medbay' : _ours?.hasDoses?.(1) ? 'kit' : 'none' };      // what heals aboard this ship (update394)
+    (typeof M.lines === 'function' ? M.lines(info) : M.lines).forEach((txt, i) => {
       ctx.fillStyle = i ? '#e8d8b0' : '#d8e2f0';
       ly = _iconLines(ctx, txt, x + 70, ly, w - 80, i ? '#e8d8b0' : '#d8e2f0', y + h - 6);
     });
@@ -907,7 +1009,8 @@ const ModuleTips = (() => {
            MARK, outline: _outline,                                                                               // update374
            pipZones, beginHunt, huntOn, huntHeld,                                                                           // update383
            FL, FIGHT_LESSONS, FL_ORDER, flDue, fight: () => (_fl ? { ..._fl } : null),                       // update370
-           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; _fl = null; } };
+           call: () => _call,                                                                                   // update394: the chart's call to her decks
+           current: () => _cur, _reset: () => { _cur = null; _gap = 0; _fightT = 0; _rect = null; _queue = []; _lesson = null; _fl = null; _call = null; } };
 })();
 
 if (typeof window !== 'undefined') window.ModuleTips = ModuleTips;

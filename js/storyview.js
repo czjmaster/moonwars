@@ -30,7 +30,7 @@ const StoryView = (() => {
   /** The last beacon: how long it plays before the window opens by itself, and when a click may cut it. */
   const SCENE = { LEN: 8.0, SKIP: 0.6, HUD: 1.0, BEAM: 2.4, STONE: 3.0, CAPTION: 4.4, HINT: 5.2 };
   /** A chapter closed: the panel, the stamp's fall, the giver's words. */
-  const DONE = { W: 640, H: 300, STAMP: 0.35, FALL: 0.22, TYPE: 0.7, CPS: 40 };
+  const DONE = { W: 640, H: 300, STAMP: 0.35, FALL: 0.22, TYPE: 0.7, CPS: 40, kit: true };      // `kit` (update394): in the finish of the game's windows
 
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const ease = (x) => 1 - Math.pow(1 - clamp01(x), 3);
@@ -632,10 +632,82 @@ const StoryView = (() => {
   }
 
   /* ── 3. A CHAPTER CLOSED ────────────────────────────────────────────────────────────────────────────── */
+  /* ══ …IN THE FINISH OF THE GAME'S WINDOWS (update394, jj 27.12, the whole window on red: „okna, jakie są do poprawki UI”) ══ The
+     painting stands clear above, dark only under the window; the window is the goldsmith's panel with the act and chapter on its
+     plate. Left: the one who gave it, framed, his name and trade. Right: the title, a rail, what he says. The stamp falls into the
+     corner as before — struck in gold. Under a rail the next chapter has a row of its own: its mark, its number, who calls. */
+  const _kitDone = () => DONE.kit && typeof UIKit !== 'undefined' && typeof UITrim !== 'undefined' && UITrim.on();
+  function _doneKit(ctx, info, t, W, H) {
+    const K = UIKit, T = K.text, ch = info.ch, D = DONE, pw = 740, P = 30, FS = 104, a = ease(t / 0.25);
+    const tx0 = P + FS + 34, tw = pw - tx0 - P, quote = `“${info.doneText || ch.done || ''}”`;
+    ctx.save();
+    ctx.font = `14px ${MONO}`;
+    const lines = wrap(ctx, quote, tw), row = info.next || info.later ? 46 : 0;
+    const body = Math.max(FS + 66, 62 + lines.length * 20 + 8), ph = 26 + body + (row ? row + 24 : 8) + 62;
+    const shake = (t > D.STAMP + D.FALL && t < D.STAMP + D.FALL + 0.2) ? Math.sin(t * 90) * 3 * (1 - (t - D.STAMP - D.FALL) / 0.2) : 0;
+    const art = chapterArt(ch), px = Math.round(W / 2 - pw / 2 + shake), py = art ? Math.round(H - ph - 26) : Math.round(H / 2 - ph / 2);
+    if (art) {
+      cover(ctx, art, W, H, 1.02 + 0.03 * ease(t / 6), a);
+      const g = ctx.createLinearGradient?.(0, 0, 0, H);
+      if (g) { g.addColorStop(0, `rgba(3,5,10,${(0.12 * a).toFixed(3)})`); g.addColorStop(0.45, `rgba(3,5,10,${(0.28 * a).toFixed(3)})`); g.addColorStop(1, `rgba(3,5,10,${(0.82 * a).toFixed(3)})`); }
+      ctx.fillStyle = g ?? `rgba(3,5,10,${(0.38 * a).toFixed(3)})`;
+    } else ctx.fillStyle = `rgba(3,5,10,${(0.72 * a).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    K.modal(ctx, px, py, pw, ph, { title: _kick(ch), titleCol: GOLD, titleSize: 14, icon: 'chronicle', accent: '#e9bd62', glass: 0.95 });
+    /* the one who gave it */
+    const fx = px + P + 2, fy = py + 32;
+    K.portraitFrame(ctx, fx, fy, FS, FS, { accent: '#e9bd62', lit: false });
+    ctx.fillStyle = '#121a2e'; ctx.fillRect(fx, fy, FS, FS);
+    if (info.face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, fx, fy, FS, FS); ctx.imageSmoothingEnabled = true; }
+    radioIn(ctx, fx, fy, FS, FS, t - 0.25, 0.7);
+    ctx.globalAlpha = a;
+    if (info.who) K.namePlate(ctx, fx + FS / 2, fy + FS + 13, FS + 20, info.who, { size: 13, h: 22, col: '#f6d88f' });
+    if (info.role) {
+      /* his trade, on as many lines as it needs under the plate */
+      ctx.font = `11px ${MONO}`;
+      wrap(ctx, String(info.role), FS + 26).slice(0, 2).forEach((l, i) => T(ctx, l, fx + FS / 2, fy + FS + 50 + i * 13, { size: 11, col: '#9fb2c8', align: 'center' }));
+    }
+    /* the title, and what he says, typed */
+    const tx = px + tx0;
+    T(ctx, ch.title, tx, py + 58, { size: 25, col: '#f6d88f', title: true });
+    UITrim.rail(ctx, tx, py + 70, tw - 190);                     // short of the stamp
+    let n = Math.max(0, Math.floor((t - D.TYPE) * D.CPS));
+    lines.forEach((l, i) => { if (n <= 0) return; T(ctx, l.slice(0, n), tx, py + 100 + i * 20, { size: 14, col: '#e8f0fb' }); n -= l.length + 1; });
+    const end = D.TYPE + quote.length / D.CPS, typed = t >= end;
+    /* the next one */
+    if (row) {
+      const ry = py + 26 + body + 8, rw = pw - 2 * P;
+      ctx.globalAlpha = a * ease((t - end) / 0.5);
+      K.card(ctx, px + P, ry, rw, row, { accent: '#4db8ff' });
+      K.icon(ctx, info.next ? 'contract' : 'chronicle', px + P + 25, ry + row / 2, 26, '#8fd4ff');
+      if (info.next) {
+        T(ctx, 'NEXT ON THE DISPATCH BOARD', px + P + 48, ry + 18, { size: 11, col: '#9fb2c8' });
+        const who = info.next.who ? `from ${info.next.who}` : '', name = `${info.next.kick ?? `CHAPTER ${info.next.n}`} · ${info.next.title}`;
+        T(ctx, name, px + P + 48, ry + 36, { size: 15, col: '#f6d88f', title: true });
+        if (who) T(ctx, who, px + P + rw - 18, ry + row / 2 + 5, { size: 14, col: '#e8f0fb', align: 'right' });
+      } else {
+        /* the last chapter written so far, of an act not written to its end (update311) */
+        ctx.font = `12px ${MONO}`; const L = wrap(ctx, String(info.later), rw - 70).slice(0, 2);
+        L.forEach((l, i) => T(ctx, l, px + P + 48, ry + row / 2 + 4 + (i - (L.length - 1) / 2) * 15, { size: 12, col: '#f6d88f' }));
+      }
+      ctx.globalAlpha = a;
+    }
+    const ok = { x: Math.round(px + pw / 2 - 120), y: py + ph - 56, w: 240, h: 40 }, m = info.mouse;
+    const hot = m && m.x >= ok.x && m.x <= ok.x + ok.w && m.y >= ok.y && m.y <= ok.y + ok.h;
+    K.button(ctx, ok.x, ok.y, ok.w, ok.h, 'CONTINUE [ENTER]', { accent: '#ffb020', main: true, size: 15, state: hot ? 'hover' : 'normal' });
+    /* the stamp falls */
+    const sk = (t - D.STAMP) / D.FALL;
+    if (sk > 0) _stamp(ctx, px + pw - 112, py + 48, ease(sk), t - D.STAMP - D.FALL, 'COMPLETE', true);
+    ctx.restore();
+    return { panel: { x: px, y: py, w: pw, h: ph }, ok, quote: lines, typed, kit: true };
+  }
+
   /** `info`: { ch, who, role, face, next: { n, title, who } | null, mouse }. Returns { panel, ok, quote }. */
   function drawDone(ctx, info, t, W, H) {
     const ch = info?.ch;
     if (!ch) return null;
+    if (_kitDone()) return _doneKit(ctx, info, t, W, H);
     const D = DONE, P = 24, pw = D.W, ph = D.H;
     const shake = (t > D.STAMP + D.FALL && t < D.STAMP + D.FALL + 0.2) ? Math.sin(t * 90) * 3 * (1 - (t - D.STAMP - D.FALL) / 0.2) : 0;
     /* the chapter's painting behind the panel (update320): what was done, as the Chronicle will remember it — the panel
@@ -767,12 +839,13 @@ const StoryView = (() => {
   }
 
   /** COMPLETE, in gold, falling from twice its size onto the panel; dust when it lands. */
-  function _stamp(ctx, cx, cy, k, after, word = 'COMPLETE') {
+  function _stamp(ctx, cx, cy, k, after, word = 'COMPLETE', struck = false) {
     ctx.save();
-    ctx.translate(cx, cy); ctx.rotate(-0.14);
+    ctx.translate(cx, cy); ctx.rotate(struck ? -0.1 : -0.14);
     const s = 2.6 - 1.6 * k;
     ctx.scale(s, s);
     ctx.globalAlpha = 0.92 * k;
+    if (struck) { ctx.fillStyle = 'rgba(18,12,4,0.88)'; ctx.fillRect(-82, -22, 164, 44); }      // struck on its own dark plate: nothing of the rail shows through (update394)
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5;
     ctx.strokeRect(-82, -22, 164, 44);
     ctx.lineWidth = 1; ctx.strokeRect(-77, -17, 154, 34);
@@ -829,7 +902,8 @@ const StoryView = (() => {
         ctx.translate(x + cw / 2, y + cw / 2); ctx.scale(s, s); ctx.translate(-(x + cw / 2), -(y + cw / 2));
         ctx.fillStyle = 'rgba(8,10,18,0.9)'; ctx.fillRect(x - 3, y - 3, cw + 6, cw + 6);
         if (typeof RewardView !== 'undefined' && RewardView.draw) RewardView.draw(ctx, r.pic, { x, y, w: cw, h: cw }, t - at);
-        ctx.strokeStyle = r.got === false ? '#5a4a30' : GOLD; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, cw + 4, cw + 4);
+        if (_kitDone()) UIKit.panel(ctx, x - 2, y - 2, cw + 4, cw + 4, { accent: r.got === false ? '#6a7488' : '#e9bd62', glass: 0, tight: true });      // the frame alone, round the picture (update394)
+        else { ctx.strokeStyle = r.got === false ? '#5a4a30' : GOLD; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, cw + 4, cw + 4); }
         /* its flash as it lands */
         const fl = 1 - clamp01((t - at) / 0.45);
         if (fl > 0) { ctx.fillStyle = `rgba(255,240,200,${(0.7 * fl).toFixed(3)})`; ctx.fillRect(x - 2, y - 2, cw + 4, cw + 4); }
@@ -882,7 +956,7 @@ const StoryView = (() => {
     const qt = 1.9 + (info?.rows?.length ?? 0) * 0.25 + 0.5;
     if (info?.quote && t > qt) {
       ctx.globalAlpha = ease((t - qt) / 0.4);
-      if (info.face) { ctx.fillStyle = '#1a2436'; ctx.fillRect(lx, y - 12, 48, 48); ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, lx, y - 12, 48, 48); }
+      if (info.face) { if (_kitDone()) UIKit.card(ctx, lx - 3, y - 15, 54, 54, { accent: '#e9bd62' }); ctx.fillStyle = '#1a2436'; ctx.fillRect(lx, y - 12, 48, 48); ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, lx, y - 12, 48, 48); }
       ctx.fillStyle = '#e8f0ff'; ctx.font = `11px ${MONO}`;
       ctx.fillText(info.who ?? '', lx + 60, y);
       ctx.font = `12px ${MONO}`; ctx.fillStyle = TEXT;
@@ -901,6 +975,7 @@ const StoryView = (() => {
     ctx.globalAlpha = ease((t - 0.8) / 0.4);
     const ok = { x: lx, y: H - 48 - 54, w: 200, h: 34 };
     const m = info?.mouse, hot = m && m.x >= ok.x && m.x <= ok.x + ok.w && m.y >= ok.y && m.y <= ok.y + ok.h;
+    if (_kitDone()) { UIKit.button(ctx, ok.x, ok.y, ok.w, ok.h, 'CONTINUE [ENTER]', { accent: '#ffb020', main: true, size: 14, state: hot ? 'hover' : 'normal' }); ctx.restore(); return { ok }; }      // update394
     ctx.fillStyle = hot ? 'rgba(255,210,122,0.22)' : 'rgba(255,210,122,0.08)'; ctx.fillRect(ok.x, ok.y, ok.w, ok.h);
     ctx.strokeStyle = hot ? GOLD : '#6a5630'; ctx.lineWidth = 1.5; ctx.strokeRect(ok.x + 0.5, ok.y + 0.5, ok.w - 1, ok.h - 1);
     ctx.fillStyle = PALE; ctx.font = `13px ${MONO}`; ctx.textAlign = 'center';

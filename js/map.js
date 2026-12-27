@@ -671,6 +671,8 @@ class SectorMap {
 
     // ── Post-generation fixes ─────────────────────────────
     this._fixConnectivity(grid, COLS, ROWS);
+    const short = this._shortLane();      // update394: a chapter's contract may be a short one
+    if (short) this._cutAfter(short);
     this._balanceNodes();
 
     // ── Guarantee: EVERY sector has at least one orbital STATION ──
@@ -692,6 +694,8 @@ class SectorMap {
     this._seatSecret(colW, rowH, MARGIN);
     this._seatJobPorts();
     this._drillLane();                    // update366: chapter 1's school run — two fights, a port, an event, home
+    if (short) this._layShort(short);
+    if (short || this.drillLane) this._spread(short || 4, MARGIN);
 
     // ── Start lanes: one per row (five since update132) ──
     // With a lane carried over from the previous sector's exit, we
@@ -976,7 +980,13 @@ class SectorMap {
       n.event = t === 'event' ? (deck[(n.row + n.col) % Math.max(1, deck.length)] ?? null) : null;
       n.portType = t === 'store' ? 'general' : null;
     });
-    const last = Math.max(...Object.keys(WANT).map(Number));
+    this._cutAfter(Math.max(...Object.keys(WANT).map(Number)));
+    this.drillLane = true;
+    return true;
+  }
+  /** The columns after `last` are gone, and the `last` one leads straight to the way out (update366; its own since update394). */
+  _cutAfter(last) {
+    const COLS = SectorMap.GRID.cols;
     const gone = new Set(this.nodes.filter(n => n.col > last && n.col < COLS - 1).map(n => n.id));
     this.nodes = this.nodes.filter(n => !gone.has(n.id));
     this.nodes.forEach(n => { n.next = n.next.filter(id => !gone.has(id)); n.prev = n.prev.filter(id => !gone.has(id)); });
@@ -986,8 +996,30 @@ class SectorMap {
       if (e && !n.next.includes(e.id)) { n.next.push(e.id); e.prev.push(n.id); }
     });
     exits.filter(e => !e.prev.length).forEach(e => { this.nodes = this.nodes.filter(n => n !== e); });
-    this.drillLane = true;
-    return true;
+  }
+  /* ── A SHORT CONTRACT (update394, jj 27.12: „2 akt zrób krótszy, tak jak 1.”) ─────────────────────────────────────────
+   * Chapter 1 is five jumps (`_drillLane`), and the next one was eight. A chapter that says `short: n` (js/story.js) keeps the
+   * first n columns of its sector and goes from there to its beacon: as many jumps as chapter 1, its own fights, a port and the
+   * call on the way (the 3rd jump). A run begun before update394 keeps the map it was flying. */
+  _shortLane() {
+    if (this.sector !== 1 || typeof Story === 'undefined') return 0;
+    const n = Story.current?.()?.short ?? 0, run = typeof Save !== 'undefined' ? Save.getRun?.() : null;
+    return n >= 3 && n < SectorMap.GRID.cols - 2 && (run?.maps ?? 0) >= 394 ? n : 0;
+  }
+  /** Nothing the story needs is in the way: the 3rd column has no port or prison (the call on the way comes there), the last has one port. */
+  _layShort(last) {
+    const at = (c) => this.nodes.filter(n => n.col === c && !n.secret && !n.isExit && !n.isBoss);
+    const swap = (a, b) => ['type', 'event', 'portType', 'wantedId'].forEach(k => { const v = a[k]; a[k] = b[k]; b[k] = v; });
+    at(3).filter(n => ['store', 'prison'].includes(n.type)).forEach(n => {
+      const o = at(last).filter(q => q !== n && !['store', 'prison'].includes(q.type)).sort((a, b) => Math.abs(a.row - n.row) - Math.abs(b.row - n.row))[0];
+      if (last > 3 && o) swap(n, o);
+    });
+    this.shortLane = last;
+  }
+  /** Fewer columns stand further apart: the whole chart is used. */
+  _spread(last, margin) {
+    const G = SectorMap.GRID, inner = G.w - margin * 2, was = inner / (G.cols - 1), now = inner / (last + 1);
+    this.nodes.forEach(n => { const c = n.col <= last ? n.col : last + 1; n.x = Math.round(margin + c * now + (n.x - margin - n.col * was)); });
   }
   /** The chapter's place, when this is its sector (update322): { place, chapter } — read off the run, no RNG drawn. */
   _storyGoalHere() {

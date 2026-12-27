@@ -138,9 +138,31 @@ const Renderer = (() => {
     return true;
   }
 
+  /* THE STILL SKY, PAINTED ONCE (update394, jj 27.12: „muzyka się przycina, gra zwalnia, lagi”): behind every window that stands
+     still — a room of the base, the moon's screen, a report — the two layers of stars and the Moon were stretched over the whole
+     screen again every frame. Now they are drawn once at the screen's own size and laid down as one picture; a new size, another
+     moon or her surface just painted: once more. The drifting sky (a flight, the title) is drawn as before. */
+  const STILL_SKY = { on: true };
+  const _still = new Map();
+  function _stillSky(stars, opts) {
+    if (!STILL_SKY.on || !stars || typeof document === 'undefined' || !document.createElement || !_canvas?.width) return null;
+    const seen = !opts.noMoon && SKY_MOON.on && typeof MoonView !== 'undefined' && MoonView.charted ? MoonView.charted('luna') >= 1 : false;
+    const w = _canvas.width, h = _canvas.height, m = opts.moon, key = `${w}x${h}|${opts.noMoon ? 'none' : seen}|${m ? `${m.x},${m.y},${m.k},${m.a}` : ''}`;
+    let c = _still.get(key);
+    if (c && c._of === stars) return c;
+    c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { alpha: false }) ?? c.getContext('2d'); if (!g || !g.setTransform) return null;
+    const was = _ctx, on = STILL_SKY.on;
+    try { STILL_SKY.on = false; _ctx = g; _applyBase(); g.fillStyle = '#07080f'; g.fillRect(0, 0, _W, _H); drawBackground(0, opts); }
+    finally { _ctx = was; STILL_SKY.on = on; }
+    if (_still.size > 5) _still.clear();
+    c._of = stars; _still.set(key, c);
+    return c;
+  }
   function drawBackground(scrollX = 0, opts = {}) {
     const stars = Assets.get('bg_stars');
     const moon  = Assets.get('bg_moon');
+    if (!scrollX) { const c = _stillSky(stars, opts); if (c) { _ctx.globalAlpha = 1; _ctx.drawImage(c, 0, 0, _W, _H); return; } }
 
     if (stars) {
       // Layer 1: slow parallax
@@ -317,6 +339,8 @@ const Renderer = (() => {
   const _powerClickZones = [];
   let _reactorBarRect = null;     // where the lying-down reactor bar went (update130)
   function getPowerClickZones() { return _powerClickZones; }
+  /** A new frame: nothing of the HUD is on the screen until it is drawn (update394). */
+  function clearHudZones() { _powerClickZones.length = 0; _rosterRects = new Map(); _crewListRect = null; _crewMarkZones.length = 0; _rankZones.length = 0; }
   /* The mark strip's hover boxes. A separate list from the click
      zones on purpose: a mark is not a button, and putting it in
      `_powerClickZones` would make every tooltip a thing game.js has to
@@ -5215,7 +5239,9 @@ const Renderer = (() => {
    * had) and the glyph when it is not, centred on (cx, cy).
    */
   const _tinted = new Map();
-  function drawSystemIcon(ctx, type, cx, cy, size, col = '#c8e8ff', alpha = 1) {
+  /* `bare` (update394): the picture without the dashed ring round it — `size` is then the width of what is inside the ring */
+  const ICON_RING = 0.405;
+  function drawSystemIcon(ctx, type, cx, cy, size, col = '#c8e8ff', alpha = 1, bare = false) {
     /* the icon is tinted on a canvas of its own, which the screen's
        colour filter never sees — so the colour goes through it here */
     if (typeof Palette !== 'undefined') col = Palette.remap(col);
@@ -5224,7 +5250,7 @@ const Renderer = (() => {
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * alpha;
     if (art && typeof document !== 'undefined' && document.createElement) {
-      const tk = key + '|' + col;
+      const tk = key + '|' + col + (bare ? '|bare' : '');
       let img = _tinted.get(tk);
       if (!img) {
         img = document.createElement('canvas');
@@ -5235,10 +5261,16 @@ const Renderer = (() => {
           g.globalCompositeOperation = 'source-in';
           g.fillStyle = col;
           g.fillRect(0, 0, img.width, img.height);
+          if (bare) { g.globalCompositeOperation = 'destination-in'; g.beginPath(); g.arc(img.width / 2, img.height / 2, img.width * ICON_RING, 0, Math.PI * 2); g.fill(); }
         }
         _tinted.set(tk, img);
       }
-      ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+      if (bare) {
+        const d = img.width * ICON_RING * 2, o = (img.width - d) / 2, sm = ctx.imageSmoothingEnabled, q = ctx.imageSmoothingQuality;
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, o, o, d, d, cx - size / 2, cy - size / 2, size, size);
+        ctx.imageSmoothingEnabled = sm; if (q) ctx.imageSmoothingQuality = q;
+      } else ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
     } else {
       ctx.fillStyle = col;
       ctx.font = `${Math.round(size * 0.72)}px Share Tech Mono, monospace`;
@@ -5656,7 +5688,7 @@ const Renderer = (() => {
      siebie, kontrakt +500 i grade D strasznie blisko się stykają … żeby ładniej i czytelniej”) ══ The dark blue stays, the
      gold frames go: a card is a quiet plate with its colour along the top; the title has no box; the score, what made it
      and the grade share one wide bar, each in its own third. */
-  const REPORT = { on: true, CW: 278, CH: 300, GAP: 22, Y: 34 };
+  const REPORT = { on: true, CW: 278, CH: 300, GAP: 22, Y: 54 };      // under the strip the notices take (update394, jj's picture: one lay over CONTRACT COMPLETE)
   function _drawReport(ctx, won, T, t) {
     const W = _W, H = _H, cx = W / 2, K = UIKit, G = REPORT, F = (s, b) => `${b ? 'bold ' : ''}${s}px Share Tech Mono, monospace`;
     const up = (v) => Math.round((v ?? 0) * Math.min(1, Math.max(0, (t - 0.3) / 1.2)));
@@ -7192,7 +7224,11 @@ const Renderer = (() => {
     }
     // a picture lying the other way to its cells is turned (update202: a tall
     // cooler crate packed on its side was a sliver in a wide slot)
-    const turn = (h > w * 1.2 && img.width > img.height * 1.2) || (w > h * 1.2 && img.height > img.width * 1.2);
+    /* …AND ONE THAT IS NO BOX TURNS WITH ITS CELLS (update394, jj 27.12: „alien relic ma coś nie tak, bo inne przedmioty nachodzą
+       na niego, chyba grafika i puste pole są odwrotnie”): `opts.rot`, quarter turns clockwise, as `rotateMask` turns them. The
+       relic's picture stood as painted whichever way it was packed, and its empty corner was drawn over a neighbour. */
+    const rot = opts.rot == null ? null : ((opts.rot % 4) + 4) % 4;
+    const turn = rot != null ? rot % 2 === 1 : (h > w * 1.2 && img.width > img.height * 1.2) || (w > h * 1.2 && img.height > img.width * 1.2);
     const iw = turn ? img.height : img.width, ih = turn ? img.width : img.height;
     /* A LITTLE GIVE (update204, jj: "powinny być dobre te rysunki" — a wide
        tablet in a 3×2 slot was a strip across the middle): the picture fits
@@ -7203,7 +7239,8 @@ const Renderer = (() => {
     ctx.imageSmoothingEnabled = true;
     if (opts.dim) ctx.globalAlpha *= 0.5;
     ctx.translate(Math.round(x + w / 2), Math.round(y + h / 2));
-    if (turn) ctx.rotate(-Math.PI / 2);
+    if (rot != null) ctx.rotate(rot * Math.PI / 2);
+    else if (turn) ctx.rotate(-Math.PI / 2);
     const pw = turn ? dh : dw, ph = turn ? dw : dh;
     ctx.drawImage(img, -pw / 2, -ph / 2, pw, ph);
     if (opts.fill) _fillBox(ctx, opts.fill, opts.qty ?? 0, pw, ph);
@@ -7262,7 +7299,7 @@ const Renderer = (() => {
   return (_pub = {
     init, getCtx, getWidth, getHeight, screenInfo, LOGICAL, DESIGN,
     clear,
-    drawBackground, drawSkyIn,
+    drawBackground, STILL_SKY, drawSkyIn,
     drawNebula, drawAsteroidField,
     drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
@@ -7273,7 +7310,7 @@ const Renderer = (() => {
     weaponCol, drawCargoPict, drawItemArt, _fillBox, skillStripHits, clearSkillStripHits,
     drawWantedPoster, POSTER, huntChipRects, huntStatus, drawHuntTip, jobChipRects, drawJobTip,
     crewRoster,
-    getPowerClickZones,
+    getPowerClickZones, clearHudZones,
     crewRowRect, slabPlateRect, crewMarks, getCrewMarkZones, getRankZones, crewPanelX, leftColumnFloor, enemyHeatBar, CREW_LOOK, crewListRect, CONSOLE_LOOK, GUN_BAR, PIP_HP, weaponPlateRect, HUD_LOOK, topPlateRect, reportFaces: () => _reportFaces.slice(),
     rosterBox, scrollRoster,
     drawMainMenu, SKY_MOON, drawSkyMoon, drawMenuSky, drawSun, SUN, drawMenuPainted, MENU_LAYERS,

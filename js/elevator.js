@@ -34,12 +34,18 @@ const PART_ART = {
 };
 
 /** A drawn part, when its file is there (update226): `name_yard`, or null. */
+/* WHOSE DECKS ARE BEING DRAWN (update394): a port's inside is Terra's painting in steel, lit in the colour of the house that built it.
+   StationScene sets the house for the time it draws the station; every picture of a deck passes through `deckPic`. */
+let _deckHouse = null;
+function deckHouse(k = null) { _deckHouse = k && k !== 'terra' ? k : null; }
+function deckGlow() { return _deckHouse && typeof UIKit !== 'undefined' && UIKit.HOUSE_PAINT?.on !== false ? UIKit.DECK_STEEL?.[_deckHouse]?.glow ?? null : null; }
+function deckPic(img, name) { return _deckHouse && img && typeof UIKit !== 'undefined' && UIKit.deckPaint ? UIKit.deckPaint(img, _deckHouse, name) : img; }
 function partArt(name, yard) {
   if (!yard || typeof Assets === 'undefined' || !Assets.source) return null;
   const n = name + '_' + yard;
   if (Assets.source(n) !== 'file') return null;
   const img = Assets.get(n);
-  return img && img.width ? img : null;
+  return img && img.width ? deckPic(img, n) : null;
 }
 
 /** Draw a part smoothly (it is x4 and goes in small). */

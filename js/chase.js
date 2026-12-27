@@ -40,6 +40,7 @@ const CHASE = {
   PX_PER_SPEED:  0.6,    // gap, px a second, per point of speed between them (update194: was 1.6 — "za szybko")
   BURN:          1.8,    // a FULL BURN (update194): their drive flat out after the spool
   MIN_GAP:       -60,    // px: never closer than this to where she started
+  STAY_GAP:      70,     // …and never further, for a ship that may not run (update394: `st.max`, the first contract's first two)
   REF_SPEED:     40,     // the ground slides at its old pace at this speed
   STAR_FACTOR:   0.35,   // the stars, slower than the ground
   ACCEL_TAU:     1.5,    // update250: s — the gap's pace goes after the speeds with this time constant: she speeds up, she does not jump
@@ -108,7 +109,7 @@ const Chase = (() => {
     const g = enemy._burnGlow ?? 0, gk = CHASE.BURN_GLOW * dt;
     enemy._burnGlow = enemy.fullBurn ? Math.min(1, g + gk) : Math.max(0, g - gk);
     const want = st.vRel * CHASE.PX_PER_SPEED * dt;
-    const gap = Math.max(CHASE.MIN_GAP, (st.gap ?? 0) + want);
+    const gap = Math.max(CHASE.MIN_GAP, Math.min(st.max ?? Infinity, (st.gap ?? 0) + want));
     const dx = gap - (st.gap ?? 0);
     st.gap = gap;
     /* WHOLE PIXELS (update242, jj 17.11: „jak statek przeciwnika ucieka, niektóre elementy nie przesuwają się w tym

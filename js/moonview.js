@@ -86,7 +86,7 @@ const MoonView = (() => {
   const _texJobs = {};
   function _texGen(key) {
     const look = typeof Moon !== 'undefined' ? Moon.get(key)?.look : null;
-    return look ? _otherTex(look, key) : _lunaTex();
+    return (function* () { const tex = yield* (look ? _otherTex(look, key) : _lunaTex()); yield* _light(tex); return tex; })();      // and the Sun on it (update394)
   }
   let _texPart = {};
   function texture(key = _key) {
@@ -321,7 +321,7 @@ const MoonView = (() => {
   }
 
   // ── the disc, rendered for an angle ──────────────────────
-  let _disc = null;                // { r, size, canvas, ctx, img, vx, vy, vz, key }
+  let _disc = null;                // { r, size, canvas, ctx, img, vx, vz, alpha, half, key }
   function _discFor(r) {
     if (_disc && _disc.r === r) return _disc;
     let canvas = null, c2 = null, img = null;
@@ -332,13 +332,15 @@ const MoonView = (() => {
       img = c2 && c2.createImageData ? c2.createImageData(r * 2 + 2, r * 2 + 2) : null;
     } catch (e) { canvas = null; }
     if (!img || !img.data || img.data.length !== (r * 2 + 2) * (r * 2 + 2) * 4) { _disc = { r, none: true }; return _disc; }
-    const size = r * 2 + 2, vx = new Float32Array(size * size), vy = new Float32Array(size * size), vz = new Float32Array(size * size);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    /* `half`: the pixels of a row right of the middle; `alpha`: the rim's soft edge, ready to be laid over a pixel (update394) */
+    const size = r * 2 + 2, vx = new Float32Array(size * size), vz = new Float32Array(size * size), alpha = new Uint32Array(size * size), half = new Int32Array(size);
+    for (let y = 0; y < size; y++) for (let x = r + 1; x < size; x++) {
       const k = y * size + x, px = (x - r - 0.5) / r, py = -(y - r - 0.5) / r, q = px * px + py * py;
-      if (q >= 1) { vz[k] = -1; continue; }
-      vx[k] = px; vy[k] = py; vz[k] = Math.sqrt(1 - q);
+      if (q >= 1) break;
+      vx[k] = px; vz[k] = Math.sqrt(1 - q); half[y] = x - r;
+      alpha[k] = (Math.round(255 * Math.min(1, (1 - Math.sqrt(q)) * r / 1.3)) << 24) >>> 0;      // the rim a pixel soft: it was a staircase
     }
-    _disc = { r, size, canvas, ctx: c2, img, vx, vy, vz, key: '' };
+    _disc = { r, size, canvas, ctx: c2, img, vx, vz, alpha, half, key: '' };
     return _disc;
   }
   /** View → moon: undo the pitch (about x), then the yaw (about y). */
@@ -355,37 +357,67 @@ const MoonView = (() => {
   }
   /** The light on a point of the moon: 0 night … 1 full sun. */
   function lightAt(p) { const d = p.x * SUN.x + p.y * SUN.y + p.z * SUN.z; const t = Math.max(0, Math.min(1, (d + 0.06) / 0.3)); return t * t * (3 - 2 * t); }
+  /* ══ THE GLOBE TURNS LIGHTLY (update394, jj 27.12: „okno księżyca — jak obracam księżyc, to muzyka się przycina, gra zwalnia,
+     lagi”) ══ Every turned frame worked out the Sun, the relief and six angles for each of its 163 000 pixels: 40 ms, and the whole
+     game waited for it. The Sun stands still over the ground, so the lit ground is worked out ONCE, with the surface (`_light`: a
+     packed pixel a texel), and a turned frame only looks its pixels up: the row from a table, the length by a short arc tangent —
+     turning it is a plain shift — and both halves of a row together. Two milliseconds. */
+  function* _light(tex) {
+    const W = TEX.w, H = TEX.h, lit = tex.lit = new Uint32Array(W * H), so = new Float64Array(W), co = new Float64Array(W);
+    for (let i = 0; i < W; i++) { const lon = (-180 + (i + 0.5) * 360 / W) * D2R; so[i] = Math.sin(lon); co[i] = Math.cos(lon); }
+    for (let j = 0; j < H; j++) {
+      const lat = (90 - (j + 0.5) * 180 / H) * D2R, sl = Math.sin(lat), cl = Math.cos(lat);
+      for (let i = 0; i < W; i++) {
+        const k = j * W + i, cr = tex.r[k], cg = tex.g[k], cb = tex.b[k];
+        /* the Sun's east and north parts here: the slope tips the ground towards it or away */
+        const sE = SUN.x * co[i] - SUN.z * so[i], sN = -SUN.x * sl * so[i] + SUN.y * cl - SUN.z * sl * co[i];
+        const d0 = cl * so[i] * SUN.x + sl * SUN.y + cl * co[i] * SUN.z, d = d0 - (tex.ge[k] * sE + tex.gn[k] * sN);
+        const t = Math.max(0, Math.min(1, (d0 + 0.05) / 0.22)), sun = t * t * (3 - 2 * t);
+        const day = sun * Math.max(0, Math.min(1.3, 0.35 + d * 0.9)) * 255;
+        const earth = (cr + cg + cb) / 3 * (1 - sun) * 24;      // earthshine (a planet's shine out there): a cold glow on the night
+        lit[k] = (Math.min(255, Math.round(cb * day + earth * 1.15 + 4)) << 16 | Math.min(255, Math.round(cg * day + earth * 0.75)) << 8 | Math.min(255, Math.round(cr * day + earth * 0.55))) >>> 0;
+      }
+      if (j % 32 === 31) yield 0.99;
+    }
+  }
+  const _ROWS = 4096;
+  let _rowOf = null;               // the texture's row (minus half a texel) for the sine of a latitude, -1 … 1
+  function _rows() {
+    if (_rowOf) return _rowOf;
+    _rowOf = new Float32Array(_ROWS + 2);
+    for (let i = 0; i <= _ROWS + 1; i++) _rowOf[i] = Math.max(0, Math.min(TEX.h - 1.0001, (0.5 - Math.asin(Math.max(-1, Math.min(1, i / _ROWS * 2 - 1))) / Math.PI) * TEX.h - 0.5));
+    return _rowOf;
+  }
   function _render(D) {
     const key = `${_key}:${_yaw.toFixed(4)}:${_pitch.toFixed(4)}`;
     if (D.key === key) return;
     D.key = key;
-    const tex = texture(), data = D.img.data, n = D.size * D.size, TW = TEX.w, TH = TEX.h;   // tex: alb, ge, gn
-    const cb = Math.cos(_pitch), sb = Math.sin(_pitch), ca = Math.cos(_yaw), sa = Math.sin(_yaw);
-    for (let k = 0; k < n; k++) {
-      const o = k * 4, z = D.vz[k];
-      if (z < 0) { data[o + 3] = 0; continue; }
-      const x = D.vx[k], y = D.vy[k];
-      const y1 = y * cb + z * sb, z1 = -y * sb + z * cb;
-      const mx = x * ca - z1 * sa, mz = x * sa + z1 * ca, my = y1;
-      const lat = Math.asin(Math.max(-1, Math.min(1, my))), lon = Math.atan2(mx, mz);
-      const fu = (lon / (2 * Math.PI) + 0.5) * TW - 0.5, fv = (0.5 - lat / Math.PI) * TH - 0.5;
-      const i0 = Math.floor(fu), j0 = Math.max(0, Math.min(TH - 2, Math.floor(fv))), du = fu - i0, dv = Math.max(0, Math.min(1, fv - j0));
-      const a0 = j0 * TW + ((i0 + TW) % TW), a1 = j0 * TW + ((i0 + 1) % TW), b0 = a0 + TW, b1 = a1 + TW;
-      const bil = (A) => (A[a0] * (1 - du) + A[a1] * du) * (1 - dv) + (A[b0] * (1 - du) + A[b1] * du) * dv;
-      const cr = bil(tex.r), cg = bil(tex.g), cb2 = bil(tex.b), alb = (cr + cg + cb2) / 3;
-      const ge = tex.ge[a0], gn = tex.gn[a0];
-      /* the Sun's east and north parts here: the slope tips the ground towards it or away */
-      const sl = Math.sin(lat), cl = Math.cos(lat), so = Math.sin(lon), co = Math.cos(lon);
-      const sE = SUN.x * co - SUN.z * so, sN = -SUN.x * sl * so + SUN.y * cl - SUN.z * sl * co;
-      const d0 = mx * SUN.x + my * SUN.y + mz * SUN.z, d = d0 - (ge * sE + gn * sN);
-      const t = Math.max(0, Math.min(1, (d0 + 0.05) / 0.22)), lit = t * t * (3 - 2 * t);
-      const limb = 0.7 + 0.3 * z, shade = Math.max(0, Math.min(1.3, 0.35 + d * 0.9));
-      const day = lit * shade * limb * 255;
-      const earth = alb * (1 - lit) * 24 * limb;        // earthshine (a planet's shine out there): a cold glow on the night
-      data[o]     = Math.min(255, cr * day + earth * 0.55);
-      data[o + 1] = Math.min(255, cg * day + earth * 0.75);
-      data[o + 2] = Math.min(255, cb2 * day + earth * 1.15 + 4);
-      data[o + 3] = z < 0.02 ? 255 * (z / 0.02) : 255;
+    const tex = texture().lit, rows = _rows(), TW = TEX.w, M = TW - 1, S = D.size, r = D.r;      // TW is a power of two: `& M` wraps
+    const px = D.px ?? (D.px = new Uint32Array(D.img.data.buffer, D.img.data.byteOffset, S * S)), VX = D.vx, VZ = D.vz, A = D.alpha;
+    const cb = Math.cos(_pitch), sb = Math.sin(_pitch), HP = Math.PI / 2, PI = Math.PI, per = TW / (2 * PI), RB = 0xff00ff, imul = Math.imul;
+    /* the length of the disc's middle: a turn is this and nothing else */
+    const U0 = ((0.5 - _yaw / (2 * PI)) * TW - 0.5) % TW + 2 * TW;
+    for (let y = 0; y < S; y++) {
+      const py = -(y - r - 0.5) / r, row = y * S, end = r + 1 + D.half[y];
+      for (let x = r + 1; x < end; x++) {
+        const k = row + x, X = VX[k], z = VZ[k], my = py * cb + z * sb, z1 = z * cb - py * sb;
+        /* the row: the sine of the latitude, from the table */
+        const q = (my + 1) * (_ROWS / 2), qi = q | 0, fv = rows[qi] + (rows[qi + 1] - rows[qi]) * (q - qi), j0 = fv | 0, dv = fv - j0;
+        /* the length from the middle: atan2(X, z1), X > 0 */
+        const az = z1 < 0 ? -z1 : z1, sw = X > az, t = sw ? az / X : X / az, t2 = t * t;
+        let a = t * (0.99997726 + t2 * (-0.33262347 + t2 * (0.19354346 + t2 * (-0.11643287 + t2 * (0.05265332 - t2 * 0.01172120)))));
+        if (sw) a = HP - a; if (z1 < 0) a = PI - a;
+        const L = (0.7 + 0.3 * z) * 256, dl = a * per, al = A[k], j = j0 * TW;
+        /* …and to either side of it. Four texels, their shares whole numbers of 256 that carry the limb's shade too. */
+        let u = U0 + dl, i = u | 0, f = u - i, c = L * dv, w3 = (c * f + 0.5) | 0, w2 = (c - w3 + 0.5) | 0, w1 = ((L - c) * f + 0.5) | 0, w0 = (L | 0) - w1 - w2 - w3;
+        let i0 = i & M, i1 = (i + 1) & M, p0 = tex[j + i0], p1 = tex[j + i1], p2 = tex[j + TW + i0], p3 = tex[j + TW + i1];
+        px[k] = ((((imul(p0 & RB, w0) + imul(p1 & RB, w1) | 0) + (imul(p2 & RB, w2) + imul(p3 & RB, w3) | 0) | 0) >>> 8) & RB)
+          | ((((p0 & 0xff00) * w0 + (p1 & 0xff00) * w1 + (p2 & 0xff00) * w2 + (p3 & 0xff00) * w3) >>> 8) & 0xff00) | al;
+        u = U0 - dl; i = u | 0; f = u - i; w3 = (c * f + 0.5) | 0; w2 = (c - w3 + 0.5) | 0; w1 = ((L - c) * f + 0.5) | 0; w0 = (L | 0) - w1 - w2 - w3;
+        i0 = i & M; i1 = (i + 1) & M; p0 = tex[j + i0]; p1 = tex[j + i1]; p2 = tex[j + TW + i0]; p3 = tex[j + TW + i1];
+        px[row + 2 * r + 1 - x] = ((((imul(p0 & RB, w0) + imul(p1 & RB, w1) | 0) + (imul(p2 & RB, w2) + imul(p3 & RB, w3) | 0) | 0) >>> 8) & RB)
+          | ((((p0 & 0xff00) * w0 + (p1 & 0xff00) * w1 + (p2 & 0xff00) * w2 + (p3 & 0xff00) * w3) >>> 8) & 0xff00) | al;
+      }
     }
     D.ctx.putImageData(D.img, 0, 0);
   }
@@ -577,6 +609,7 @@ const MoonView = (() => {
       _text(ctx, `CHARTING THE SURFACE… ${Math.round(charted(_key) * 100)}%`, VIEW.cx, VIEW.cy + 4, '#7a90a8', FONT_T(11), 'center');
       ctx.fillStyle = '#2a3242'; ctx.fillRect(VIEW.cx - 80, VIEW.cy + 16, 160, 3);
       ctx.fillStyle = '#7fb8ff'; ctx.fillRect(VIEW.cx - 80, VIEW.cy + 16, 160 * charted(_key), 3);
+      ctx.restore(); return false;                       // no ground yet, no marks on it (update394)
     } else if (D.none) {
       /* no pixels to write (a test's canvas): a shaded disc in their place */
       ctx.fillStyle = '#5a6070'; ctx.beginPath(); ctx.arc(VIEW.cx, VIEW.cy, _r, 0, Math.PI * 2); ctx.fill();
@@ -584,9 +617,22 @@ const MoonView = (() => {
       _render(D);
       ctx.drawImage(D.canvas, VIEW.cx - _r - 1, VIEW.cy - _r - 1);
     }
-    ctx.restore();
+    ctx.restore(); return true;
   }
 
+  /** A small round glow of a colour, painted once (update394: six gradients a town were made anew every frame). */
+  const _glows = new Map();
+  function _glow(col) {
+    if (_glows.has(col)) return _glows.get(col);
+    let c = null;
+    try {
+      c = document.createElement('canvas'); c.width = c.height = 32;
+      const g = c.getContext('2d'), gg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.fillRect(0, 0, 32, 32);
+    } catch (e) { c = null; }
+    _glows.set(col, c);
+    return c;
+  }
   /* LIGHTS IN THE DARK: the towns on the night side glow in their house's colour */
   function _drawLights(ctx, list) {
     ctx.save();
@@ -599,11 +645,10 @@ const MoonView = (() => {
       const col = Moon.houseColor(Moon.owner(t)), rnd = _rng(t.id.length * 977 + t.lat * 31 + t.lon * 7);
       for (let i = 0; i < 6; i++) {
         const dx = (rnd() - 0.5) * 22 * p.z, dy = (rnd() - 0.5) * 14 * p.z, s = 2 + rnd() * 4;
-        const gg = ctx.createRadialGradient ? ctx.createRadialGradient(p.x + dx, p.y + dy, 0, p.x + dx, p.y + dy, s * 2.2) : null;
-        if (!gg) continue;
-        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
+        const im = _glow(col), R = s * 2.2;
+        if (!im) continue;
         ctx.globalAlpha = 0.55 * night * Math.min(1, p.z * 3);
-        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(p.x + dx, p.y + dy, s * 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.drawImage(im, p.x + dx - R, p.y + dy - R, R * 2, R * 2);
       }
     });
     ctx.restore();
@@ -700,7 +745,7 @@ const MoonView = (() => {
       if (isA) { ctx.beginPath(); ctx.moveTo(p.x, p.y - 3.5); ctx.lineTo(p.x + 3.5, p.y); ctx.lineTo(p.x, p.y + 3.5); ctx.lineTo(p.x - 3.5, p.y); ctx.closePath(); ctx.fill(); }
       else if (later && num != null) _text(ctx, String(num), p.x, p.y + 3, col, FONT_M(8), 'center');   // its chapter's number (update351)
       else { ctx.beginPath(); ctx.arc(p.x, p.y, mine ? 2.6 : 1.8, 0, Math.PI * 2); ctx.fill(); }
-      if (isA && num != null) _text(ctx, String(num), p.x + 9, p.y - 7, '#ffd27a', FONT_M(9), 'left');
+      if (isA && num != null) _text(ctx, String(num), p.x + 13, p.y - 12, '#ffd27a', FONT_M(9), 'left');      // clear of its ring (update394)
       /* the label on a hair-line — the first spot clear of every label already down (the orrery's rule) */
       const sel = _sel === t.id, name = t.name, sub = subline(t);
       /* ONE LINE UNLESS IT MATTERS (update361): the mission's and the picked place's labels keep their second line;
@@ -899,13 +944,15 @@ const MoonView = (() => {
     try { Renderer.drawBackground(0); } catch (e) { /* a starfield only */ }
     ctx.fillStyle = 'rgba(2,4,10,0.55)'; ctx.fillRect(0, 0, W, H);
     _drawOrbits(ctx);
-    _drawGlobe(ctx);
+    const ground = _drawGlobe(ctx);
     const list = Moon.territories(_key).filter(t => Moon.visible(t, _key));
-    _drawLights(ctx, list);
-    _drawRoute(ctx);                                     // update351: the act's chapters in their order
-    _drawMarks(ctx, zones, list);
-    _drawContracts(ctx, zones);                          // update351: the contracts, where each flies from
-    _drawSectorNames(ctx);
+    if (ground || capturing()) {                         // the marks come with the ground, never over „CHARTING THE SURFACE” (update394)
+      _drawLights(ctx, list);
+      _drawRoute(ctx);                                   // update351: the act's chapters in their order
+      _drawMarks(ctx, zones, list);
+      _drawContracts(ctx, zones);                        // update351: the contracts, where each flies from
+      _drawSectorNames(ctx);
+    }
     _drawInfo(ctx);
     _drawCard(ctx); _cardFlash(ctx);
     const cap = capturing();

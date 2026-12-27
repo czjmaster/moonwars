@@ -47,7 +47,7 @@ const PortView = (() => {
     { key: 'clinic',  name: 'CLINIC',        sub: 'heal · cure · fumigate',  col: '#1aff8c', awn: '#145a3a', icon: 'cross',  suit: '#c8e0d8' },
     { key: 'broker',  name: 'BROKER',        sub: 'sell cargo · ore',        col: '#ffd700', awn: '#5a5010', icon: 'coin',   suit: '#4a4420' },
   ];
-  const SW = 104, SX0 = 8, SY = 176;     // a stall's width, the first one's x, their top (painting units)
+  const SW = 104, SX0 = 11, SY = 176;    // a stall's width, the first one's x (the row in the middle since update394), their top (painting units)
   /* THE STALLS ARE A ROW UNDER THE WINDOW NOW (update192, jj: "grafiki
      sprzedawców mniejsze"): the painted stalls are shown from their sign
      down to the keeper's face, moved down by STALL_DY — the counter's foot
@@ -590,12 +590,14 @@ const PortView = (() => {
     else { ctx.imageSmoothingEnabled = false; if (_barScene.base) ctx.drawImage(_barScene.base, 0, 0, W, H); }
     ctx.restore();
     // the bar at the top
+    if (!_counterBand(ctx, 'bar', 'THE CRATER', `${String(_st.name ?? '').toUpperCase()} — the bar`, '#c06bff')) {
     ctx.fillStyle = 'rgba(8,5,12,0.85)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = '#c06bff'; ctx.fillRect(0, 49, W, 1);
     _text(ctx, 'THE CRATER', 24, 24, '#c06bff', 20, 'left', 'bold');
     _text(ctx, `${String(_st.name ?? '').toUpperCase()} — the bar`, 24, 42, '#9a80b0', 11);
     const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null;
     _text(ctx, `${run?.scrap ?? 0} CC`, 1250, 31, '#ffd700', 18, 'right', 'bold');
+    }
     // the barkeep, and the receipt
     drawKeeper(ctx, 'bar', { x: 16, y: 66, w: 298, h: 530 });
     drawLedger(ctx, { x: 966, y: 66, w: 298, h: 330 });
@@ -783,12 +785,14 @@ const PortView = (() => {
     if (bg) { ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, H); }
     else { ctx.imageSmoothingEnabled = false; if (_roomScene.base) ctx.drawImage(_roomScene.base, 0, 0, W, H); }
     ctx.restore();
+    if (!_counterBand(ctx, key, S.title, `${String(_st.name ?? '').toUpperCase()} — ${key === 'clinic' ? 'the clinic' : 'the yard'}`, S.col)) {
     ctx.fillStyle = 'rgba(5,8,14,0.85)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = S.col; ctx.fillRect(0, 49, W, 1);
     _text(ctx, S.title, 24, 24, S.col, 20, 'left', 'bold');
     _text(ctx, `${String(_st.name ?? '').toUpperCase()} — ${key === 'clinic' ? 'the clinic' : 'the yard'}`, 24, 42, '#7a90a8', 11);
     const run = (typeof Save !== 'undefined') ? Save.getRun?.() : null;
     _text(ctx, `${run?.scrap ?? 0} CC`, 1250, 31, '#ffd700', 18, 'right', 'bold');
+    }
     drawKeeper(ctx, key, { x: 16, y: 66, w: 298, h: 530 });
     drawLedger(ctx, { x: 966, y: 66, w: 298, h: 330 });
     if (key === 'clinic') _drawClinic(ctx); else _drawDrydock(ctx);
@@ -804,7 +808,7 @@ const PortView = (() => {
 
   /* THE PORT'S WINDOWS IN THE KIT (update368, jj 18.12: „ich okna — to wszystko trzeba poprawić”): the panels on the
      kit's glass, the buttons the kit's plates; the old flat boxes when the kit is off (the old suites) or its art missing */
-  const KIT = { on: true };
+  const KIT = { on: true, head: true };      // `head`: the band, the signs and the talk in the finish of the windows (update394)
   const _kitOn = () => KIT.on && typeof UIKit !== 'undefined' && !!UIKit.panel && !!UIKit.button;
   /** The gold finish of update392 (js/uitrim.js): here its windows stand 8–12 px apart, so they wear its narrow frame. */
   const _trimOn = () => _kitOn() && typeof UITrim !== 'undefined' && UITrim.on();
@@ -1149,11 +1153,13 @@ const PortView = (() => {
     const dbg = _portBg('drydock');                            // update371: the v62 drydock behind the plans
     if (dbg) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(dbg, 0, 0, W, H); ctx.fillStyle = 'rgba(4,7,12,0.35)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     else for (let x = 0; x < W; x += 80) { ctx.fillStyle = '#0e1828'; ctx.fillRect(x, 50, 8, 560); for (let y = 50; y < 610; y += 40) { ctx.fillStyle = '#0c1522'; ctx.fillRect(x, y, 80, 2); } }
+    if (!_counterBand(ctx, 'drydock', 'DRYDOCK', `${String(s.name ?? '').toUpperCase()} — modules and the hull`, '#4db8ff')) {
     ctx.fillStyle = 'rgba(5,8,14,0.9)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = '#4db8ff'; ctx.fillRect(0, 49, W, 1);
     _text(ctx, 'DRYDOCK', 24, 26, '#4db8ff', 20, 'left', 'bold');
     _text(ctx, `${String(s.name ?? '').toUpperCase()} — modules and the hull`, 24, 42, '#7a90a8', 11);
     _text(ctx, `${cc} CC`, 1250, 31, '#ffd700', 18, 'right', 'bold');
+    }
     _drawTankStrip(ctx, sh, s, cc);
 
     // ── YOUR SHIP, roof off ──
@@ -1488,6 +1494,88 @@ const PortView = (() => {
     ctx.restore();
   }
 
+  /* ══ THE PORT'S BAND, ITS SIGNS AND ITS TALK IN THE GAME'S FINISH (update394, jj 27.12, on red: „SCIENCE”, the ship's numbers at the
+     right, the stalls' names; „wyrównaj napisy sprzedawców, teraz są nierówno nad stoiskami”) ══ The band is the town's: the port's
+     mark, its name in gold with its trade under it, its kind on a plate, a rail below; then what you came with — hull, He2, air, the
+     hold — each its icon, its number and how full it is, and the purse as everywhere. Every sign is one plate, one size, hung on the
+     middle of its stall; the trade under it has its key in a setting of its own. */
+  const KIND = { military: { label: 'FLEET YARD', icon: 'shield' }, science: { label: 'SCIENCE POST', icon: 'reactor' }, general: { label: 'TRADE PORT', icon: 'cart' }, outpost: { label: 'OUTPOST', icon: 'pin' } };
+  const SIGN = { w: 176, h: 25, dy: -4, icon: { drydock: 'repair', guns: 'weapon', qm: 'cargo', bar: 'coffee', clinic: 'medkit', broker: 'money' } };
+  function shipGauges() {
+    const sh = _ship, run = (typeof Save !== 'undefined') ? Save.getRun?.() : null, out = []; if (!sh) return out;
+    const hf = sh.hull / Math.max(1, sh.hullMax);
+    out.push({ icon: 'hull', label: 'HULL', v: `${sh.hull}/${sh.hullMax}`, f: hf, col: hf < 0.34 ? '#ff2d44' : hf < 0.67 ? '#ffd700' : '#1aff8c' });
+    const tank = (k) => { try { const t = Tanks.of ? Tanks.of(sh, k) : null; return { l: Math.round(Tanks.litres(sh, k)), cap: Math.round(Tanks.capLitres?.(sh, k) ?? t?.cap ?? 0) }; } catch (e) { return null; } };
+    const h = typeof Tanks !== 'undefined' ? tank('he2') : null, a = typeof Tanks !== 'undefined' ? tank('air') : null;
+    if (h) out.push({ icon: 'he2', label: 'He2', v: `${h.l} L`, f: h.cap ? h.l / h.cap : null, col: '#ff6a78' });
+    else out.push({ icon: 'he2', label: 'He2', v: `${sh.cargo ? sh.cargo.countOf('fuel') : run?.fuel ?? 0}`, f: null, col: '#ff6a78' });
+    if (a) out.push({ icon: 'air', label: 'AIR', v: `${a.l} L`, f: a.cap ? a.l / a.cap : null, col: '#8fd4ff' });
+    if (sh.cargo) out.push({ icon: 'cargo', label: 'HOLD', v: `${sh.cargo.usedCells()}/${sh.cargo.capacity}`, f: sh.cargo.usedCells() / Math.max(1, sh.cargo.capacity), col: '#ffb75c' });
+    return out;
+  }
+  function _drawBand(ctx, col, line) { const k = KIND[_st.type] ?? KIND.general; drawHead(ctx, { col, line, icon: k.icon, label: k.label, name: _st.name ?? 'PORT', gauges: shipGauges() }); }
+  /** The band over a port — and over a prison block (prisonview.js): the place's mark, its name in gold, a line, its kind on a plate; what you came with; the purse. */
+  function drawHead(ctx, o) {
+    const K = UIKit, T = K.text, { col, line } = o, k = o;
+    ctx.fillStyle = 'rgba(5,7,14,0.86)'; ctx.fillRect(0, 0, W, 50); UITrim.rail(ctx, 0, 45, W);
+    K.card(ctx, 18, 7, 34, 34, { accent: col }); K.icon(ctx, k.icon, 35, 24, 22, col);
+    const name = String(o.name).toUpperCase();
+    T(ctx, name, 64, 25, { size: 19, col: '#f6d88f', title: true }); T(ctx, line, 64, 40, { size: 11, col: '#a9b8cc' });
+    ctx.font = `19px ${K.FONT.title}`; const nw = ctx.measureText(name)?.width ?? name.length * 13; ctx.font = `11px ${K.FONT.data}`; const lw = ctx.measureText(line)?.width ?? line.length * 6;
+    K.titlePlate(ctx, Math.round(64 + Math.max(nw, lw) + 20), 10, k.label, { accent: col, size: 12, h: 26 });
+    const G = o.gauges, GW = 122, x0 = 1130 - G.length * GW;
+    G.forEach((g, i) => {
+      const x = x0 + i * GW; K.icon(ctx, g.icon, x + 11, 22, 20, g.col);
+      T(ctx, g.label, x + 27, 16, { size: 10, col: '#93a4bc' }); T(ctx, g.v, x + 27, 30, { size: 14, col: '#f2f6fc' });
+      if (g.f != null) { ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x + 27, 35, GW - 48, 4); ctx.fillStyle = g.col; ctx.fillRect(x + 27, 35, Math.round((GW - 48) * Math.max(0, Math.min(1, g.f))), 4); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 27, 35, Math.round((GW - 48) * Math.max(0, Math.min(1, g.f))), 1); }
+      if (i) { ctx.fillStyle = 'rgba(214,170,84,0.32)'; ctx.fillRect(x - 9, 11, 1, 27); }
+    });
+    _coins(ctx);
+  }
+  /** The purse as everywhere: its coins before it, green. */
+  function _coins(ctx) {
+    const K = UIKit, cc = `${_purse()} CC`; K.text(ctx, cc, W - 24, 31, { size: 19, col: '#1aff8c', align: 'right' });
+    ctx.font = `19px ${K.FONT.data}`; K.icon(ctx, 'money', W - 24 - (ctx.measureText(cc)?.width ?? 60) - 15, 24, 19, '#1aff8c');
+  }
+  /** A counter's own band: the mark of its stall, its name, whose port it stands in, a rail, the purse. False: the old bar. */
+  function _counterBand(ctx, key, name, line, col) {
+    if (!KIT.head || !_trimOn()) return false;
+    const K = UIKit;
+    ctx.fillStyle = 'rgba(5,7,14,0.88)'; ctx.fillRect(0, 0, W, 50); UITrim.rail(ctx, 0, 45, W);
+    K.card(ctx, 18, 7, 34, 34, { accent: col }); K.icon(ctx, SIGN.icon[key] ?? 'cart', 35, 24, 22, col);
+    K.text(ctx, name, 64, 25, { size: 19, col: UITrim.ink(col), title: true }); K.text(ctx, line, 64, 40, { size: 11, col: '#a9b8cc' });
+    _coins(ctx);
+    return true;
+  }
+  /** Where the sign of the stall in the rectangle A hangs: every one the same, on the stall's own middle. */
+  const signRect = (A) => ({ x: Math.round(A.x + A.w / 2 - SIGN.w / 2), y: A.y + SIGN.dy, w: SIGN.w, h: SIGN.h });
+  function _drawSign(ctx, s, i, A, shut, hot) {
+    const K = UIKit, S = signRect(A), foot = STALL_SRC.y + STALL_DY + STALL_H - 5, cx = A.x + A.w / 2, ink = shut ? '#8a94a8' : UITrim.ink(s.col);
+    if (shut) { ctx.fillStyle = 'rgba(6,9,16,0.66)'; ctx.fillRect(A.x, A.y, A.w, A.h); K.namePlate(ctx, cx, Math.round(A.y + A.h * 0.52), 96, 'CLOSED', { size: 13, col: '#b9c4d4', h: 24 }); }
+    else if (hot) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = K.rgba(s.col, 0.10); ctx.fillRect(A.x, A.y, A.w, A.h); ctx.restore();
+      ctx.save(); ctx.shadowColor = s.col; ctx.shadowBlur = 12; ctx.strokeStyle = '#f0c869'; ctx.lineWidth = 2; ctx.strokeRect(A.x - 3, A.y + 5, A.w + 6, foot + 8 - A.y - 5); ctx.restore();      // its trade under it inside the frame
+    }
+    UITrim.plate(ctx, S.x, S.y, S.w, S.h, { accent: shut ? '#6a7488' : s.col });
+    ctx.font = `12px ${K.FONT.title}`; const tw = ctx.measureText(s.name)?.width ?? s.name.length * 9, x0 = Math.round(cx - (tw + 21) / 2);
+    K.icon(ctx, SIGN.icon[s.key], x0 + 8, S.y + S.h / 2, 16, ink); K.text(ctx, s.name, x0 + 21, S.y + S.h / 2 + 4.5, { size: 12, col: hot ? '#ffffff' : ink, title: true });
+    ctx.font = `12px ${K.FONT.data}`; const sw = ctx.measureText(s.sub)?.width ?? s.sub.length * 6.5, fx = Math.round(cx - (sw + 22) / 2);
+    K.keyBox(ctx, fx, foot - 13, 16, i + 1, shut ? '#6a7488' : '#e9c46a'); K.text(ctx, s.sub, fx + 23, foot, { size: 12, col: shut ? '#6a7488' : hot ? '#ffffff' : '#c3d0e2' });
+  }
+  /** The foot: what the stall under the pointer has, why the port is shut, or what the bar is saying. */
+  function _drawTalk(ctx, hotLine, refused, label) {
+    const K = UIKit, B = { x: 20, y: 662, w: 1060, h: 46 };
+    const who = refused ? 'DOCK CLOSED' : hotLine ? hotLine.s.name : label ? 'THEY KNOW YOUR NAME' : 'THE CRATER', col = refused ? '#ff5566' : hotLine ? hotLine.s.col : label ? '#ffb020' : '#c06bff';
+    const say = refused || (hotLine ? hotLine.line : label ? `${label} — every price at this port carries a +${Math.round((Commander.priceSurcharge?.() ?? 0) * 100)}% surcharge.` : `“${rumour()}”`);
+    K.card(ctx, B.x, B.y, B.w, B.h, { accent: col });
+    const ic = refused ? 'warning' : hotLine ? SIGN.icon[hotLine.s.key] : label ? 'warning' : 'coffee';
+    K.icon(ctx, ic, B.x + 26, B.y + B.h / 2, 24, col);
+    K.text(ctx, who, B.x + 48, B.y + 19, { size: 12, col: UITrim.ink(col), title: true });
+    ctx.font = `13px ${K.FONT.data}`;
+    if (typeof RichText !== 'undefined' && RichText.drawPlain) RichText.drawPlain(ctx, say, B.x + 48, B.y + 36, refused ? '#ffc0c6' : '#e8f0fb'); else K.text(ctx, say, B.x + 48, B.y + 36, { size: 13, col: '#e8f0fb' });
+    if (hotLine && !refused) K.text(ctx, hotLine.s.key === 'qm' ? 'click — his counter: take a crate, put it in your hold' : 'click to go over', B.x + B.w - 16, B.y + 19, { size: 11, col: '#a9b8cc', align: 'right' });
+  }
+
   function draw(ctx) {
     if (!_st) return;
     if (_view === 'bar') { _drawBar(ctx); return; }
@@ -1555,6 +1643,9 @@ const PortView = (() => {
       outpost:  'Frontier outpost — thin stock, cheap fuel.',
     };
     // ── the bar at the top ──
+    const gilt = KIT.head && _trimOn();
+    if (gilt) _drawBand(ctx, port, LINES[_st.type] || LINES.general);
+    else {
     ctx.fillStyle = 'rgba(5,8,14,0.82)'; ctx.fillRect(0, 0, W, 50);
     ctx.fillStyle = port; ctx.fillRect(0, 49, W, 1);
     ctx.strokeStyle = port; ctx.lineWidth = 2;
@@ -1575,11 +1666,13 @@ const PortView = (() => {
       if (sh.cargo) _text(ctx, `HOLD ${sh.cargo.usedCells()}/${sh.cargo.capacity}`, 1020, 30, '#4db8ff', 13);
     }
     _text(ctx, `${run?.scrap ?? 0} CC`, 1250, 31, '#ffd700', 18, 'right', 'bold');
+    }
 
     // ── the stalls: names on the signs, trades on the counters ──
     const open = openStalls();
     STALLS.forEach((s, i) => {
       const r = stallRect(i), shut = !open.includes(s.key), hot = i === _hot;
+      if (gilt && stallArtRect(i)) { _drawSign(ctx, s, i, stallArtRect(i), shut, hot); if (!shut) _zones.push({ act: 'stall', arg: s.key, ...r }); return; }      // update394
       if (stallArtRect(i)) {                                   // update371: a dark plate under the name, over the painted awning
         ctx.font = `bold ${s.name.length > 11 ? 12 : 14}px monospace`;
         const tw = ctx.measureText(s.name).width + 18, cx = r.x + r.w / 2 + 10, ny = SY * 2 + 6 + STALL_DY;
@@ -1614,8 +1707,10 @@ const PortView = (() => {
     // ── the bottom line: what the bar is saying, or why the port is shut ──
     const refused = _st.refusal?.();
     const label = (typeof Commander !== 'undefined' && Commander.reputationLabel) ? Commander.reputationLabel() : null;
-    ctx.fillStyle = 'rgba(5,8,14,0.88)'; ctx.fillRect(20, 664, 1060, 42);
-    if (hotLine && !refused) {
+    if (gilt) _drawTalk(ctx, hotLine, refused, label);
+    else ctx.fillStyle = 'rgba(5,8,14,0.88)', ctx.fillRect(20, 664, 1060, 42);
+    if (gilt) { /* said in the finish (update394) */ }
+    else if (hotLine && !refused) {
       ctx.strokeStyle = hotLine.s.col; ctx.lineWidth = 1; ctx.strokeRect(20.5, 664.5, 1060, 42);
       _text(ctx, `${hotLine.s.name}:`, 34, 682, hotLine.s.col, 11, 'left', 'bold');
       if (typeof RichText !== 'undefined') { ctx.font = '11px Share Tech Mono, monospace'; RichText.drawPlain(ctx, hotLine.line, 34, 698, '#e8f4ff'); }   // update277
@@ -1647,7 +1742,7 @@ const PortView = (() => {
   }
 
   return {
-    KIT, STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
+    KIT, SIGN, signRect, shipGauges, drawHead, trimmed: () => KIT.head && _trimOn(), STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
     INTERIOR, interior: () => _interior, POUR, canPour,
     todayPrices, drawKeeper, drawLedger, mountRows,
     openBar, closeBar, view, rumours, boothRect, hireRect, hireBlock,

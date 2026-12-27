@@ -488,7 +488,7 @@ class Door {
     for (const [pre, yd] of yards.flatMap(yd => (airlock ? ['door_air_', 'door_'] : ['door_']).map(p => [p, yd]))) {
       const n = ['head', 'sill', 'leaf_top', 'leaf_bot'].map(p => `${pre}${p}_${yd}`);
       if (!n.every(k => Assets.source(k) === 'file')) continue;
-      const [head, sill, top, bot] = n.map(k => Assets.get(k));
+      const [head, sill, top, bot] = n.map(k => (typeof deckPic === 'function' ? deckPic(Assets.get(k), k) : Assets.get(k)));      // update394
       return { head, sill, top, bot, G: pre === 'door_air_' ? Door.ART_AIR : Door.ART };
     }
     return null;
@@ -2610,7 +2610,7 @@ class Ship {
     sys.roomH  = room.floorH;
     sys.cx     = room.cx;
     sys.cy     = room.floorTop + room.floorH / 2;
-    sys.yard   = artYard(this.layoutKey);         // whose colours its picture is in (update120; 227: the set it has)
+    sys.yard   = this.deckYard();                 // whose colours its picture is in (update120; 227: the set it has)
   }
 
   /** Walking Y line for a floor (crew feet level).
@@ -6100,7 +6100,8 @@ class Ship {
       this.shieldStruck(proj.x, proj.y);
       if (strip > 1) Particles.floatText(proj.x, proj.y - 6, `-${strip} SHIELD`, '#4db8ff', 11);
       this._shieldAlpha = 1;
-      Camera.shake(4, 0.15);
+      /* the bubble took it: she does not move (update394, jj 27.12: „jak pocisk trafia w osłonę, to nie trzęsie statkiem, tylko
+         dobre trafienie to robi w statek”) — the wave over her cells and its sound say it */
       /* ours stopped one: counted in the run (update315, Act I's SHIELDS — Story.unmet `needsShieldBlock`) */
       if (this.isPlayer) { try { const r = Save.getRun?.(); if (r) Save.updateRun({ shieldBlocks: (r.shieldBlocks ?? 0) + 1 }); } catch (e) { /* no run */ } }
       return { absorbed: true, hullDamage: 0, shieldStripped: strip };
@@ -7579,7 +7580,7 @@ class Ship {
   /** Slab `i` of a bay room, in world pixels: { x, y, w, h } (top-left). */
   slabRect(room, i) {
     /* the windows of this yard's drawn bay, where it has one (update219) */
-    const own = typeof moduleSpots === 'function' && typeof artYard === 'function' ? moduleSpots('carbonite', artYard(this.layoutKey))?.slabs : null;
+    const own = typeof moduleSpots === 'function' && typeof artYard === 'function' ? moduleSpots('carbonite', this.deckYard())?.slabs : null;
     const A = own ? { ...Ship.SLAB_ART, ...own } : Ship.SLAB_ART;
     const sx = room.w / A.W, sy = room.floorH / A.H;
     const cx = room.x + A.xs[Math.max(0, Math.min(2, i))] * sx;
@@ -8766,10 +8767,10 @@ class Ship {
   _drawBulkheads(ctx) {
     /* none on a drawn wall (update238, jj: „pomarańczowe linie między modułami raczej niepotrzebne"): its picture has
        its own plain doorway at each end, the yard's orange trim posts were drawn over them */
-    if (typeof artYard === 'function' && Door.onDrawnWall(artYard(this.layoutKey))) return false;
+    if (typeof artYard === 'function' && Door.onDrawnWall(this.deckYard())) return false;
     /* …nor between whole module pictures (update333): each has its own post at the seam; the trim strip over them was the
        dark pillar in every open doorway of Aquarius and Pegasus */
-    if (typeof artYard === 'function' && Door.onPaintedModules(artYard(this.layoutKey))) return false;
+    if (typeof artYard === 'function' && Door.onPaintedModules(this.deckYard())) return false;
     const T = this.trim(), B = Ship.BULKHEAD, half = B / 2;
     const face = trimRgba(T.base, 1), lit = trimRgba(T.light, 0.75), dark = trimRgba(T.dark, 1);
     const seen = new Set();
@@ -8901,7 +8902,7 @@ class Ship {
 
     const live = this.activeDrones();
     const jobs = this.droneJobs();
-    const cradles = (typeof moduleSpots === 'function' && bayRoom.w <= HULL_GRID.MODULE_W) ? moduleSpots('autorepair', artYard(this.layoutKey))?.drones ?? null : null;   // update237
+    const cradles = (typeof moduleSpots === 'function' && bayRoom.w <= HULL_GRID.MODULE_W) ? moduleSpots('autorepair', this.deckYard())?.drones ?? null : null;   // update237
     this.drones.forEach((d, i) => {
       const dock = d.dockPoint(bayRoom, built, cradles);
       if (!d._placed) { d.x = dock.x; d.y = dock.y; d._placed = true; }
@@ -8934,7 +8935,7 @@ class Ship {
      has a rack of eight cradles and four torpedo cells — a missile stands in a cradle and a torpedo lies in a
      cell for each one aboard (a rack's worth: 8 and 4). Only where that picture is the one drawn. */
   magazineView(room) {
-    const M = typeof moduleSpots === 'function' ? moduleSpots('artillery', artYard(this.layoutKey))?.magazine : null;
+    const M = typeof moduleSpots === 'function' ? moduleSpots('artillery', this.deckYard())?.magazine : null;
     if (!M || room?.type !== 'artillery') return null;
     const sx = room.w / 100, sy = room.floorH / 50;
     const P = r => ({ x: room.x + r.x * sx, y: room.floorTop + r.y * sy, w: r.w * sx, h: r.h * sy });
@@ -8962,8 +8963,10 @@ class Ship {
   }
 
   /** Whose drawn doors, ducts and lift this hull has (update226): her builder, when GPT v15 drew that yard. */
+  /** The yard whose decks she is drawn with: her builder's — a port's inside is Terra's, in steel (update394, stationhull.js). */
+  deckYard() { return this._deckYard ?? (typeof artYard === 'function' ? artYard(this.layoutKey) : null); }
   partYard() {
-    const y = typeof artYard === 'function' ? artYard(this.layoutKey) : null;
+    const y = this.deckYard();
     return (y && typeof PART_ART !== 'undefined' && PART_ART.shaft[y]) ? y : null;
   }
 
@@ -8971,7 +8974,7 @@ class Ship {
      fans) under what crawls in it and the front (the grille) over it. A room wider than a module repeats it. */
   _drawVentArt(ctx, layer) {
     /* update303: a yard with its drawn duct but no drawn lift yet (Phoenix, GPT v33b) has its duct all the same */
-    const yard = this.partYard() ?? (typeof artYard === 'function' ? artYard(this.layoutKey) : null);
+    const yard = this.partYard() ?? this.deckYard();
     if (!yard) return false;
     const back = partArt('duct_back', yard), front = partArt('duct_front', yard);
     if (!back || !front) return false;
@@ -9215,7 +9218,7 @@ class Ship {
       // O2 overlay
       const ro = this.oxygen.getRoom(room.id);
       if (ro) ro.draw(ctx, room.x, room.y, room.w, room.h,
-        typeof moduleLamps === 'function' ? moduleLamps(room.system?.type ?? room.art ?? 'empty', artYard(this.layoutKey)) : null);
+        typeof moduleLamps === 'function' ? moduleLamps(room.system?.type ?? room.art ?? 'empty', this.deckYard()) : null);
       /* the hangar's lift and the fighter on it, inside the room (update250, js/fighters.js) — over the room's air lamps
          (update318, jj 8.12: „kropki powietrza są przed statkiem… powinny być za, licząc warstwowo") */
       if (room.system && room.type === 'hangar' && typeof Fighters !== 'undefined') Fighters.drawInRoom(ctx, this, room);
@@ -9434,13 +9437,13 @@ class Ship {
     const x = room.x, y = room.floorTop, w = room.w, h = room.floorH;
     /* The empty bay's picture (update119): bare walls and a few crates. */
     const art = typeof moduleArt === 'function'
-      ? (room.art && moduleArt(room.art, artYard(this.layoutKey))) || moduleArt('empty', artYard(this.layoutKey)) : null;
+      ? (room.art && moduleArt(room.art, this.deckYard())) || moduleArt('empty', this.deckYard()) : null;
     const tile = !art && Assets.has('room_default') ? Assets.get('room_default') : null;
     if (art) {
       drawModuleArt(ctx, art, x, y, w, h);
       room._fighterArt = room.art === 'hangar';           // her fighter is drawn over the air lamps (update318)
       /* its ceiling lamps lit while the ship has power (update318) */
-      if (typeof drawModuleLights === 'function') drawModuleLights(ctx, moduleLights(room.art ?? 'empty', artYard(this.layoutKey)), x, y, w, h, this._lampsOf ? this._lampsOf(room) : this.lightsOn(), room);
+      if (typeof drawModuleLights === 'function') drawModuleLights(ctx, moduleLights(typeof STATION_ROOM_ART !== 'undefined' && STATION_ROOM_ART.includes(room.art) ? 'empty' : room.art ?? 'empty', this.deckYard()), x, y, w, h, this._lampsOf ? this._lampsOf(room) : this.lightsOn(), room);
     } else if (tile) {
       ctx.save();
       ctx.globalAlpha = 0.8;

@@ -43519,7 +43519,7 @@ section('403. The demo review\'s leftovers (216): the full title; texts inside t
   ok(/'Nobody aboard — drag hands in from STAYING HOME,'/.test(bs) && /_clip\(ctx, 'or green recruits sign on at LAUNCH\.', R\.crewArea\.w - 8\)/.test(bs), 'loadout: two short lines in the panel');
   /* notices */
   ok(/const B = _notifAt \?\? NOTIF_BOX/.test(ui) && /_notifAt = state\?\.notifBox \?\? null;/.test(ui), 'a screen can move the notice');
-  ok(/notifBox: STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen\.notifBox \? BaseScreen\.notifBox\(\) : null/.test(g), 'the base passes its box');
+  ok(/: STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen\.notifBox \? BaseScreen\.notifBox\(\) : null/.test(g), 'the base passes its box');
   ok(sb.BaseScreen.notifBox()?.y >= 52, 'in the street: on the sky under the title band — LOADOUT is in the band (update351)');
   ok(/_drawRoomBar\(ctx, W, H, b, onHill\);\s*\n\s*_roomBarShown = true;/.test(bs) && /return \{ x: B\.x \+ 4, y: B\.y \+ B\.h - 46, w: B\.w - 8, h: 42 \};/.test(bs),
      'in a building: over the bottom of the NEXT CONTRACT card, not the buttons');
@@ -43999,7 +43999,7 @@ section('408. jj 10.11 (222): the tanks run on the map, not in a port; SUPPLY �
     const src = fs.readFileSync(path.join(__dirname, '..', 'js/game.js'), 'utf8');
     const st = src.slice(src.indexOf('  function _updateStation(dt) {'), src.indexOf('  function _updateStation(dt) {') + 400);
     ok(/_playerShip\._tankLive = false/.test(st) && !/Tanks\.update/.test(st), 'a port: the tank is off the clock, no burn');
-    const mp = src.slice(src.indexOf('  function _updateMap(dt) {'), src.indexOf('  function _updateMap(dt) {') + 1700);
+    const mp = src.slice(src.indexOf('  function _updateMap(dt) {'), src.indexOf('  function _updateMap(dt) {') + 2100);      // update394: the lessons on the chart stand before it
     ok(/_playerShip\._tankLive = true/.test(mp) && /Tanks\.update\(_playerShip, dt\)/.test(mp), 'the map: live tank and the burn');
   }
   /* ── 3. SUPPLY: SHOP LEFT, SHELF MIDDLE, HOLD RIGHT ── */
@@ -44104,7 +44104,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 40e6, `the art is light (update371: the limit 36 → 40 MB — the port's v62 rooms, stalls and windows; update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_|map_ground_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371), the map's grounds (update393) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_|map_ground_|reward_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371), the map's grounds (update393), the rewards (update394) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -51752,7 +51752,10 @@ section('492. update303 (jj 5.12 23:29, after a round of play: „reszta po 1 ru
     ok([null, 'phoenix'].includes(osiris.partYard()), 'Phoenix: no drawn lift yet (update304: Terra\'s, repainted)');
     let drew = 0;
     const ctx = { save() {}, restore() {}, drawImage() { drew++; }, imageSmoothingEnabled: false, fillRect() {}, beginPath() {}, rect() {}, clip() {} };
-    withFiles(['duct_back_phoenix', 'duct_front_phoenix'], () => { ok(osiris._drawVentArt(ctx, 'both') !== false && drew > 0, `but her duct is drawn (${drew} pieces)`); });
+    withFiles(['duct_back_phoenix', 'duct_front_phoenix'], () => { ok(osiris._drawVentArt(ctx, 'both') !== false && drew > 0, `but her duct is drawn (${drew} pieces)`);
+      /* update394: she has her own lift since update304 — so the wait for it is asked for by hand */
+      const kept = sb.PART_ART.shaft.phoenix; delete sb.PART_ART.shaft.phoenix; drew = 0;
+      try { ok(osiris.partYard() === null && osiris._drawVentArt(ctx, 'both') !== false && drew > 0, 'and a yard with no lift drawn yet has its duct all the same'); } finally { sb.PART_ART.shaft.phoenix = kept; } });
   }
 
   ok((+((read('js/game.js')).match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.303), 'version 0.303');
@@ -53727,7 +53730,7 @@ section('507. update318 (jj 8.12 16:47 — „dobra, na razie na tyle — popraw
     ok(s.lightsOn() === false, '…dark when the reactor is scrammed');
     s.reactor.offline = false; s.isDerelict = true;
     ok(s.lightsOn() === false, '…and in a dead hull');
-    ok(/drawModuleLights\(ctx, moduleLights\(room\.art \?\? 'empty', artYard\(this\.layoutKey\)\), x, y, w, h, this\._lampsOf \? this\._lampsOf\(room\) : this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
+    ok(/drawModuleLights\(ctx, moduleLights\([^\n]*room\.art \?\? 'empty', this\.deckYard\(\)\), x, y, w, h, this\._lampsOf \? this\._lampsOf\(room\) : this\.lightsOn\(\), room\)/.test(SH), 'an empty bay and a hangar light with the ship');
   }
 
   /* ── 9. THE YOKE AND THE THRUSTER ── */
@@ -58490,7 +58493,7 @@ section('558t. update391 (jj 26.12 07:47): the fight seen from further away, the
     try { quiet(() => { UI.showMaat(50, 40); UI.update(0.4); UI.draw(ctx, { maatY: 300 }); UI.draw(ctx, {}); }); } finally { Renderer.drawMaatBar = db; }
     ok(at.length === 2 && at[0] > 300 && at[0] < 350 && at[1] < 200, `his karma's scale goes where the screen has room for it (${at.join('/')})`);
     const g = rd('js/game.js');
-    ok(/maatY: STATE === 'combat' \? _underPlate\(\)\.end : STATE === 'map' \? 140 : STATE === 'outcome' \? 652 : null,/.test(g), 'under the bars of a fight, under the chart\'s row, under the report');
+    ok(/maatY: STATE === 'combat' \? _underPlate\(\)\.end : STATE === 'map' \? 140 : STATE === 'outcome' \? 666 : null,/.test(g), 'under the bars of a fight, under the chart\'s row, under the report');
     ok(/\(STATE === 'map' && !_tree && !_dossier\),/.test(g), 'the log is not laid over the captain\'s road or his file');
   }
 
@@ -58504,7 +58507,7 @@ section('558t. update391 (jj 26.12 07:47): the fight seen from further away, the
       const berth = (own) => { keys.length = 0; DA.bridgeHouse('phoenix', !own); DA.bridgeArt(); return keys.slice(); };
       try { const home = berth(true), port = berth(false); ok(home.includes('phoenix:jb_tube') && port.includes('phoenix:port_jb_tube') && !port.includes('phoenix:jb_tube'), 'at home its brackets alone take the colour, in a port all of it, like the hall round it'); }
       finally { UIKit.housePaint = hp; Assets.get = ga; Assets.has = ha; DA.bridgeHouse(null); } }
-    ok(/DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, R\.dock, sh, seq\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, bay, sh, ph\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(A\.yard, true\);/.test(rd('js/stationhull.js')), 'the hangar and the loadout give it the house, the ports their yard');
+    ok(/DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, R\.dock, sh, seq\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(Base\.corp\?\.\(\) \?\? null\); DockArt\.draw\(ctx, bay, sh, ph\);/.test(rd('js/basescreen.js')) && /DockArt\.bridgeHouse\?\.\(A\.yard, !A\.steel\);/.test(rd('js/stationhull.js')), 'the hangar and the loadout give it the house, the ports their yard');
     ok(+(String(man.version).match(/\d+/) ?? [0])[0] >= 391, `the pictures are fetched afresh (${man.version})`);
     const ops = [], cd = sb.document.createElement; let im = null;
     const canv = () => { const c = { width: 0, height: 0 }; let op = 'source-over'; c.getContext = () => ({ set globalCompositeOperation(v) { op = v; }, get globalCompositeOperation() { return op; }, set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; }, set globalAlpha(v) {}, set imageSmoothingEnabled(v) {},
@@ -59063,6 +59066,224 @@ section('558v. update393 (jj 26.12 15:48 + 27.12 15:03): the sector map as a pho
     { const c = sb.document.createElement('canvas'); c.width = 20; c.height = 10; const g = c.getContext('2d'), keep = g.getImageData; g.getImageData = () => { throw new Error('tainted'); }; let d = null; try { d = MapArt.drives(c, false); } catch (e) { d = e; } finally { g.getImageData = keep; } ok(Array.isArray(d) && d.length === 1 && d[0][0] === 1, 'opened from the disk, where a picture\'s pixels are shut: drawn all the same'); }
   } finally { look(false); T.sectorMap = null; Input.mouse.x = mouse0.x; Input.mouse.y = mouse0.y; Input.mouse.leftPressed = mouse0.p; }
   ok((+(GM.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.393), 'version 0.393'); void MP; void Story;
+})();
+
+// ============================================================
+section('558w. update394 (jj 27.12 16:15 — his list): the relic\'s shape, a still ship behind her bubble, even fans, results with a picture, a short second chapter, lessons on air, heat, wounds and the dead, ports in steel, signs on the modules, a light moon');
+// ============================================================
+(function testUpdate394() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, CrewMember, Save, Base, Story, Renderer, UIKit, UITrim, StoryView, UI, Input, Camera, Assets, CargoItem, SectorMap, CombatManager, ModuleTips, MoonView, PortView, Station, TownView, RewardView, Tanks, CHASE, ShipSystem } = sb;
+  quiet(() => { Save.reset(); Save.load(); });
+  const ctx = initRenderer(sb), T = sb.Game.__test, W = 1280, H = 720, GM = rd('js/game.js'), man = JSON.parse(rd('art/manifest.json'));
+  const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+  /** A context that writes down what is asked of it; a word is as wide as its letters. */
+  const pen = () => { const log = [], st = { globalAlpha: 1, font: '12px x', canvas: { width: 1920, height: 1080 } }; const px = () => +(/(\d+(?:\.\d+)?)px/.exec(st.font) ?? [0, 12])[1];
+    return { log, of: (n) => log.filter(c => c.n === n), ctx: new Proxy(st, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? (s) => ({ width: String(s).length * px() * 0.56 }) : /^create(Linear|Radial)Gradient$/.test(String(k)) ? () => ({ addColorStop: (...a) => { log.push({ n: 'stop', a }); } }) : (...a) => { log.push({ n: String(k), a, fill: t.fillStyle, font: t.font, al: t.textAlign }); }, set: (t, k, v) => { t[k] = v; return true; } }) }; };
+  const words = (p) => p.of('fillText').map(c => String(c.a[0])).join(' ');
+  const inside = (a, b, e = 0) => a.x >= b.x - e && a.y >= b.y - e && a.x + a.w <= b.x + b.w + e && a.y + a.h <= b.y + b.h + e;
+  const meet = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+  const real = { source: Assets.source, get: Assets.get, has: Assets.has }, files = new Set(fs.readdirSync(path.join(ROOT, 'art'))), memo = new Map(), isFile = (n) => files.has(n + '.png') || files.has(n + '.webp');
+  const size = (n) => { const p = path.join(ROOT, 'art', n + '.png'); if (fs.existsSync(p)) { const b = fs.readFileSync(p); return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }; }
+    const b = fs.readFileSync(path.join(ROOT, 'art', n + '.webp')), k = b.toString('latin1', 12, 16); return k === 'VP8 ' ? { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff } : k === 'VP8X' ? { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 } : { width: ((b[22] & 0x3f) << 8 | b[21]) + 1, height: ((b[24] & 0xf) << 10 | b[23] << 2 | (b[22] & 0xc0) >> 6) + 1 }; };
+  /** The pictures as the game has them — their names and sizes. */
+  const pictures = (on) => { Assets.source = on ? (n) => (isFile(n) ? 'file' : 'drawn') : real.source; Assets.has = on ? (n) => isFile(n) || real.has.call(Assets, n) : real.has;
+    Assets.get = on ? (n) => { if (!isFile(n)) return real.get.call(Assets, n); if (!memo.has(n)) memo.set(n, Object.assign(new sb.HTMLCanvasElement(), size(n), { src: n, complete: true, id: n })); return memo.get(n); } : real.get; };
+  const start = (hull = 'scout', corp = 'terra', done = null) => quiet(() => { Save.reset(); Save.load(); Base.setCorp?.(corp); if (done) { const s = Base.get().story ?? (Base.get().story = {}); s.fresh = true; s.done = done.slice(); s.modules = []; s.moments = []; } Save.startRun();
+    const s = T.playerShip = new Ship(hull, true, 120, 230); s._allocateDefaultPower?.(); ['Nyx', 'Eli', 'Una'].forEach((n, i) => s.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius'][i] }))); Tanks.ensure?.(s); T.event = null; T.eventResult = null; return s; });
+  const kept = { skin: UIKit.SKIN.on, trim: UIKit.SKIN.trim, paint: UIKit.HOUSE_PAINT.on, port: PortView.KIT.on, stage: RewardView.LOOK.stage, pick: T.PICK_KIT.on, sign: sb.MODULE_SIGN.on, event: UIKit.V57.event, res: UIKit.V57.result, x: Input.mouse.x, y: Input.mouse.y, fl: ModuleTips.FL.on };
+
+  try {
+    ok(+(GM.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.394 && +String(man.version).replace('update', '') >= 394, 'version 0.394, the pictures fetched afresh');
+    pictures(true);
+
+    /* ── 1. THE RELIC LIES THE WAY ITS CELLS DO ── */
+    { const it = new CargoItem('alien_relic'), name = sb.itemArtName('alien_relic'); ok(Array.isArray(it.def.cells) && isFile(name), 'the relic is no box, and it has a picture');
+      const turn = (rot) => { const p = pen(); Renderer.drawItemArt(p.ctx, name, 10, 20, 70, 70, { rot }); return p.of('rotate').reduce((a, c) => a + c.a[0], 0); }, turns = [0, 1, 2, 3].map(turn);
+      ok(turns.every((a, i) => near(a, i * Math.PI / 2)), `its picture turns with its cells, a quarter clockwise each time (${turns.map(a => (a * 180 / Math.PI).toFixed(0)).join(', ')}°)`);
+      const p = pen(); Renderer.drawItemArt(p.ctx, name, 10, 20, 70, 70, {}); ok(p.of('rotate').length === 0 && /rot: it\.def\.cells \? it\.rot : null/.test(rd('js/lootscreen.js')), 'the hold says which way it lies; a plain box is laid as before'); }
+
+    /* ── 2. WHAT THE BUBBLE TAKES DOES NOT SHAKE HER ── */
+    { const s = start('frigate'), cs = Camera.shake, rnd = Math.random; let shook = 0; Camera.shake = () => { shook++; }; Math.random = () => 0.999;
+      const shot = () => ({ x: s.rooms[0].x + 20, y: s.rooms[0].y + 20, targetX: s.rooms[0].x + 20, targetY: s.rooms[0].y + 20, roomId: s.rooms[0].id, targetRoomId: s.rooms[0].id, def: { type: 'laser', damage: 1, shieldDamage: 1 } });
+      try { const sh = s.getSystem('shields') ?? s.systems.find(q => q.type === 'shields'); quiet(() => { sh.power = 2; sh._shieldBars = 1; }); const up = s.shieldBars, r1 = quiet(() => s.receiveHit(shot())); ok(up === 1 && r1.absorbed && s.shieldBars === 0 && shook === 0, `a bolt into the bubble: the bubble down, the ship still (${up} → ${s.shieldBars}, ${shook} shakes)`);
+        const h0 = s.hull; quiet(() => s.receiveHit(shot())); ok(s.hull < h0 && shook > 0, 'a bolt into the hull still shakes her'); } finally { Camera.shake = cs; Math.random = rnd; } }
+
+    /* ── 3. FANS: THE BLADES TURN, THE HUB AND THE GUARD STAND ── */
+    { const F = sb.MODULE_WALL_EQ.oxygen_terra.fan, WH = sb.FAN_WHEEL.oxygen_terra, img = Assets.get('room_eq_oxygen_terra'), a = pen();
+      ok(near(F.x, 18.25, 0.06) && near(F.y, 31.05, 0.06) && Math.hypot(WH.hub.x - F.x, WH.hub.y - F.y) < 0.5, 'the O2 fan turns round its painted middle');
+      ok(sb.drawFan(a.ctx, img, 'oxygen_terra', F, 100, 100, 3, 1.1) === true, 'it is drawn in its layers');
+      const L = sb.fanWheel(img, 'oxygen_terra', F), seq = a.log.filter(c => ['rotate', 'drawImage', 'restore', 'save'].includes(c.n)), ri = seq.findIndex(c => c.n === 'rotate'), d = seq.map((c, i) => ({ c, i })).filter(q => q.c.n === 'drawImage');
+      const depth = (i) => seq.slice(ri, i).reduce((n, c) => n + (c.n === 'save' ? 1 : c.n === 'restore' ? -1 : 0), 0);
+      ok(d.length === 2 && d[0].c.a[0] === L.turns && d[1].c.a[0] === L.stands && depth(d[0].i) === 0 && depth(d[1].i) < 0 && near(seq[ri].a[0], 1.1), 'the blades under the turn, what stands still after it is undone');
+      ok(sb.fanWheel(img, 'oxygen_terra', F) === L && sb.fanWheel(Object.assign(new sb.HTMLCanvasElement(), size('room_eq_oxygen_terra')), 'oxygen_terra', F) !== L && sb.fanWheel(img, 'oxygen_terra', F) === L, 'made once a picture: a port\'s fan beside hers does not paint them over and over');
+      ok(['oxygen_terra', 'oxygen_phoenix', 'oxygen_aquarius', 'oxygen_pegasus'].every(k => sb.FAN_WHEEL[k]), 'every yard\'s fan'); }
+
+    /* ── 4. A RESULT IS NEVER EMPTY ── */
+    { const s = start(); RewardView.LOOK.stage = true; UIKit.V57.event = UIKit.V57.result = true;
+      const food = Object.keys(sb.CARGO_ITEMS).find(k => (sb.CARGO_ITEMS[k].tags ?? []).includes?.('food') || sb.CARGO_ITEMS[k].tag === 'food' || /ration/i.test(sb.CARGO_ITEMS[k].label ?? '')), label = sb.CARGO_ITEMS[food].label;
+      const run = (doIt, ev = {}) => { T.STATE = 'map'; const b = T._outcomeSnapshot(); quiet(doIt); const d = T._outcomeDiff(b, T._outcomeSnapshot()); return { d, tiles: T._resultTiles(d), pic: RewardView.pick(d), all: RewardView.pickAll(d) }; };
+      let r = run(() => s.cargo.addStack(food, 2)); ok(r.d.items.length === 1 && r.d.items[0].n === 2 && r.d.items[0].label === label, `two rations into the hold are told (${label})`);
+      ok(r.pic.kind === 'item' && r.pic.key === food && r.pic.n === 2 && r.pic.badge === `+2 ${label.toUpperCase()}`, `and shown: ${r.pic.badge}`);
+      ok(r.tiles.length === 1 && r.tiles[0].item === food && isFile(sb.itemArtName(food)), 'their tile carries their own picture');
+      { const p = pen(); quiet(() => RewardView.draw(p.ctx, r.pic, { x: 0, y: 0, w: 260, h: 180 }, 1)); ok(p.of('drawImage').some(c => c.a[0]?.id === sb.itemArtName(food)) && /×2/.test(words(p)), 'the picture on the ring, and how many'); }
+      r = run(() => { const it = s.cargo.items.find(q => q.defKey === food); if (it.isStack) it.qty -= 1; else s.cargo.remove(it); }); ok(r.d.gone.length === 1 && r.tiles[0].text.startsWith('\u22121') && r.tiles[0].col === '#ff5566', 'what left the hold, in red');
+      r = run(() => { s.hull -= 3; }); ok(r.d.hull === -3 && r.pic.kind === 'hurt' && /HULL/.test(r.tiles.map(t => t.text).join()), 'plates lost are told too');
+      r = run(() => { s.hull += 2; }); ok(r.pic.kind === 'mend' && r.pic.badge === 'HULL +2', 'and plates welded');
+      /* through the event itself */
+      T.STATE = 'map'; T.event = { title: 'A CAN ADRIFT', text: 'x', speaker: { name: 'Ada', role: 'courier', seed: 5 }, choices: [{ label: 'Swap charts', result: { houseCharts: true } }] }; T.sectorMap = quiet(() => new SectorMap(1, 7919, 2, 3, true)); quiet(() => T._resolveEvent(0));
+      ok(T.eventResult?.pic?.kind === 'face' && T.eventResult.pic.sp.name === 'Ada', 'nothing came of it but words: whoever said them is in the frame');
+      if (T.eventResult) { const p = pen(); quiet(() => RewardView.draw(p.ctx, T.eventResult.pic, { x: 0, y: 0, w: 260, h: 180 }, 1)); ok(/ADA/.test(words(p)), 'by name'); } T.eventResult = null;
+      ok(['reward_cc', 'reward_coin'].every(n => man.sprites.includes(n) && man.webp.includes(n) && isFile(n)), 'the coins are in the manifest'); }
+
+    /* ── 5. THE REWARD PICK, IN THE WINDOW'S FINISH ── */
+    { start(); T.PICK_KIT.on = true; UIKit.SKIN.on = true; UIKit.SKIN.trim = 'A'; UIKit.V57.event = true;
+      const rec = new CrewMember({ name: 'Rhea', race: 'terra' }), ev = (keys) => ({ title: 'DISTRESS SIGNAL', pickOne: true, pickKeys: keys, text: '', choices: keys.map(k => ({ label: { scrap: 'Take 60 CC', fuel: 'Take 4 L of He2', missiles: 'Take 3 missiles', crew: 'Take Rhea — a new crew member', tankAir: 'Take 130 L of air' }[k], result: { [k]: k === 'crew' ? 1 : 60, ...(k === 'crew' ? { crewRec: rec } : {}) } })) });
+      for (const keys of [['scrap', 'fuel'], ['scrap', 'missiles', 'crew'], ['scrap', 'missiles', 'crew', 'tankAir']]) {
+        T.event = ev(keys); const R = T._rewardPickRects(); ok(R.cards.length === keys.length && inside(R.panel, { x: 0, y: 0, w: W, h: H }) && R.cards.every(c => inside(c, R.panel)) && !R.cards.some((c, i) => R.cards.some((q, j) => j > i && meet(c, q))), `${keys.length} rewards side by side in one window`);
+        const p = pen(); Input.mouse.x = R.cards[1].x + 20; Input.mouse.y = R.cards[1].y + 20; const hov = quiet(() => T._drawRewardPick(p.ctx)); ok(hov === 1, 'the card under the pointer is the one taken');
+        const t = words(p); ok(keys.every((k, i) => t.includes(`TAKE [${i + 1}]`)) && /TAKE ONE/.test(t), 'a key on each, and what is asked');
+        if (keys.includes('crew')) ok(/RHEA/.test(t) && /new crew member/i.test(t), 'the man on offer by his name');
+        const cards = p.of('fillText').filter(c => c.a[2] > R.cards[0].y + 6); ok(cards.every(c => { const w = String(c.a[0]).length * (+/(\d+(?:\.\d+)?)px/.exec(c.font)[1]) * 0.56, x = c.al === 'center' ? c.a[1] - w / 2 : c.al === 'right' ? c.a[1] - w : c.a[1]; return R.cards.some(q => x >= q.x - 1 && x + w <= q.x + q.w + 1); }), 'no word past its card'); }
+      T.event = null; UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; T.PICK_KIT.on = false; { T.event = ev(['scrap', 'fuel']); ok(!T._rewardPickRects().panel, 'off: the bare cards as before'); T.event = null; } }
+
+    /* ── 6. THE FIRST CONTRACT'S FIRST TWO SHIPS STAY ── */
+    { const fly = (done, fights, over = {}) => { const s = start('scout', 'terra', done); const id = ['ch1', 'ch2', 'ch3'][done.length]; quiet(() => { Save.updateRun({ story: id, sector: 1, fights, scrap: 50, ...over }); T.sectorMap = new SectorMap(1, 7919, 2, 3, true); T.STATE = 'map'; T._startCombat('normal'); }); return s; };
+      const runs = (secs) => { const e = T.enemyShip, rnd = Math.random; Math.random = () => 0.44; e.hull = Math.max(1, Math.floor(e.hullMax * 0.3)); let ran = false; try { quiet(() => { for (let i = 0; i < secs * 5 && !ran; i++) { CombatManager._harmSeen = Ship.harmToPlayer?.() ?? 0; CombatManager._noHarmT = 999; CombatManager.update(0.2); ran = ran || !!CombatManager.enemyEscapeActive || !!e.fullBurn; e.hull = Math.max(1, Math.min(e.hull, Math.floor(e.hullMax * 0.3))); } }); } finally { Math.random = rnd; } return ran; };
+      ok(T.FIRST_STAY === 2, 'two of them');
+      fly([], 0); ok(CombatManager.noEscape === true && runs(4) === false, 'the first: shot to a third, bored for a minute — and still here');
+      const st = CombatManager.chase; ok(!st || st.max === CHASE.STAY_GAP || !st.on, 'in a chase she keeps no further than STAY_GAP');
+      ok(Save.getRun().fightAt?.o?.stay === true, 'the save knows it: F5 in the fight, and she stays still');
+      fly([], 1); ok(CombatManager.noEscape === true, 'the second too'); fly([], 2); ok(CombatManager.noEscape === false && runs(4) === true, 'the third may run, as anybody');
+      fly(['ch1'], 0); ok(CombatManager.noEscape === false, 'and in chapter 2 they run from the first');
+      const g = sb.Chase?.step ?? null; void g; ok(CHASE.STAY_GAP > 0 && CHASE.STAY_GAP < 200, 'STAY_GAP is on the screen'); }
+
+    /* ── 7. CHAPTER 2 IS AS SHORT AS CHAPTER 1 ── */
+    { const map = (id, seed, maps = 394) => { quiet(() => { Save.startRun(); Save.updateRun({ story: id, sector: 1, maps }); }); return quiet(() => new SectorMap(1, seed, 2, 1, true)); }, jumps = (m) => new Set(m.nodes.filter(n => !n.secret).map(n => n.col)).size - 1;
+      start('scout', 'terra', ['ch1']); let bad = 0, far = 0, late = 0;
+      const J2 = new Set(), all = SectorMap.GRID.cols;
+      for (let s = 1; s <= 60; s++) { const m = map('ch2', s * 7919); J2.add(jumps(m)); const ex = m.nodes.filter(n => n.isExit || n.isBoss); if (ex.length !== 1) bad++;
+        /* every place can be reached, and every one leads on */
+        const seen = new Set([m.nodes.find(n => n.col === 0).id]); for (let k = 0; k < 12; k++) m.nodes.forEach(n => { if (seen.has(n.id)) (n.links ?? n.next ?? n.connections ?? []).forEach(q => seen.add(q?.id ?? q)); });
+        if (!ex.every(e => seen.has(e.id))) bad++; if (m.nodes.some(n => n.col === 3 && !n.secret && ['store', 'prison'].includes(n.type))) late++;
+        const by = new Map(); m.nodes.filter(n => !n.secret).forEach(n => { by.set(n.col, [...(by.get(n.col) ?? []), n.x]); }); const xs = [...by.keys()].sort((p, q) => p - q).map(c => by.get(c).reduce((p, q) => p + q, 0) / by.get(c).length), gaps = xs.slice(1).map((x, i) => x - xs[i]); if (Math.max(...gaps) > Math.min(...gaps) * 1.7 || xs[xs.length - 1] - xs[0] < SectorMap.GRID.w * 0.6) far++; }
+      const dr = sb.Drill.DRILL.on; sb.Drill.DRILL.on = true; const m1 = map('ch1', 7919); sb.Drill.DRILL.on = dr; ok([...J2].every(j => j === 5) && jumps(m1) === 5, `five jumps, as chapter 1 (${[...J2]} and ${jumps(m1)}; it was ${all - 1})`);
+      ok(bad === 0, `one way out, and it can be reached (${bad} faults on 60 maps)`); ok(late === 0, 'the call on the way has its column free'); ok(far === 0, 'the five stand across the whole chart');
+      ok(jumps(map('ch3', 7919)) > 5 && jumps(map('ch2', 7919, 0)) > 5, 'chapter 3 is as long as it was; a run begun before this update keeps its map');
+      ok(Save.getRun && quiet(() => { Save.startRun(); return Save.getRun().maps; }) >= 394, 'a new run knows the short maps'); }
+
+    /* ── 8. FOUR LESSONS MORE ── */
+    { ModuleTips.FL.on = true; Save.setSetting?.('tutorial', true); const L = ModuleTips.FIGHT_LESSONS, LIN = (k) => L[k].steps.flatMap(s => s.lines).concat(L[k].done).flat().map(r => r[0]).join(' ');
+      const know = (...not) => { const s = Base.get().story; s.fresh = true; s.modules = ['weapons', 'reactor', 'oxygen', 'engines', 'piloting', 'shields', 'medbay', ...ModuleTips.FL_ORDER.map(k => 'L_' + k), 'L_pause', 'L_hopper'].filter(k => !not.includes(k)); s.moments = ['rank', 'mastered', 'wounded', 'hungry', 'killed']; ModuleTips._reset(); };
+      const s = start('scout', 'terra', []); s.reactor.level = 8; ok(['air', 'heat', 'medkit', 'body'].every(k => L[k] && ModuleTips.FL_ORDER.includes(k)), 'they are among the lessons');
+      const o = s.getSystem('oxygen'), room = s.getRoomById(o.roomId), all = (v) => s.oxygen._rooms.forEach(r => { r.level = v; });
+      know('L_air'); all(1); ok(!L.air.when(s), 'full of air: nothing to teach'); all(0.6); o.power = 1; s.crew.forEach(c => { c.roomId = s.rooms.find(r => r.id !== o.roomId).id; });
+      ok(L.air.when(s), 'the air going'); ok(/second bar/.test(LIN('air')) && /hand/.test(LIN('air')), 'the second bar, or a hand at the pump (jj)');
+      quiet(() => { for (let i = 0; i < 30; i++) ModuleTips.tick(0.1, null, s, null); }); ok(ModuleTips.fight()?.key === 'air', 'on her decks, off a fight: the lesson comes up');
+      { const marks = ModuleTips.FIGHT_LESSONS.air.steps[0]; o.power = 1; ok(!marks.ok(s), 'one bar is not enough'); o.power = 2; ok(!!marks.ok(s), 'the second bar does it'); o.power = 1; }
+      know('L_air'); quiet(() => { for (let i = 0; i < 30; i++) ModuleTips.tick(0.1, null, null, s); }); ok(ModuleTips.call() === 'air' && !ModuleTips.fight(), 'on the chart: a call to look at her decks');
+      { const p = pen(); quiet(() => ModuleTips.draw(p.ctx, null, { y: 108, key: { x: 510, y: 80, w: 150, h: 20 } }, null)); const t = words(p); ok(/SHOW SHIP/.test(t) && /air is running low/.test(t), 'one line, and the key that shows them'); }
+      ok(ModuleTips.call() === 'air'); { quiet(() => { for (let i = 0; i < 12; i++) ModuleTips.tick(0.1, null, s, null); }); ok(ModuleTips.fight()?.key === 'air' && !ModuleTips.call(), 'her decks shown: the lesson itself'); }
+      /* heat */
+      know('L_heat'); all(1); s.reactorHeat = 10; ok(!L.heat.when(s)); s.reactorHeat = (sb.REACTOR_HEAT_CONFIG?.warnHeat ?? 70) + 5; ok(L.heat.when(s) && /power/i.test(LIN('heat')) && /console/.test(LIN('heat')), 'a hot core: power off what can wait, then a hand at its console (jj)');
+      { const st = L.heat.steps, set = (n) => s.systems.forEach(q => { if (q.type !== 'reactor') q.power = n; }); s.reactorHeat = 80; const ld = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(s), 'reactorLoad'); void ld; set(2); const full = s.reactorLoad; set(0); ok(full > s.reactorLoad && st[0].ok(s) === true, 'with the bars down the first step is done');
+        const re = s.getSystem('reactor'); s.crew.forEach(c => { c.roomId = s.rooms.find(r => r.id !== re.roomId).id; c.homeRoomId = null; }); ok(!st[1].ok(s), 'nobody at the core yet'); }
+      /* a wound without a medbay */
+      know('L_medkit'); s.reactorHeat = 0; const hurt = s.crew[1]; hurt.hp = hurt.maxHp * 0.3; ok(!s.rooms.some(r => r.type === 'medbay') && !L.medkit.when(s), 'hurt, and nothing aboard to heal with: no lesson on it'); quiet(() => s.cargo.addStack('medkit', 2)); ok(L.medkit.when(s) && /RIGHT-CLICK/.test(LIN('medkit')) && /HEAL/.test(LIN('medkit')), 'a medkit in the hold: right-click, HEAL');
+      { const mo = ModuleTips.MOMENTS.wounded.lines, f = (how) => mo({ how }).join(' '); ok(/MEDBAY/.test(f('medbay')) && /medkit/.test(f('kit')) && !/dose from/.test(f('medbay')) && /CLINIC/.test(f('none')), 'the first wound says what heals aboard this ship: the medbay, else the kit, else a port'); }
+      /* …and the card asks the ship it happened on */
+      for (const [hull, word] of [['frigate', /click the MEDBAY/], ['scout', /CLINIC/]]) { const q = start(hull, 'terra', []); know(); Base.get().story.moments = []; const med = q.rooms.some(r => r.type === 'medbay'); if ((hull === 'frigate') !== med) { ok(false, `${hull}: ${med ? 'a' : 'no'} medbay`); continue; }
+        quiet(() => { ModuleTips.moment('wounded', { name: 'Nyx' }); for (let i = 0; i < 16; i++) ModuleTips.tick(0.1, null, q, null); }); const p = pen(); quiet(() => ModuleTips.draw(p.ctx, null, { y: 108 }, q)); ok(word.test(words(p)), `${med ? 'with' : 'without'} a medbay (${hull}): ${words(p).slice(0, 60)}…`); }
+      start('scout', 'terra', []); know('L_body'); const s2 = T.playerShip;
+      /* the dead */
+      ok(!L.body.when(s2)); const dead = s2.crew[2]; quiet(() => { dead.hp = 0; dead.dead = true; }); ok(L.body.when(s2) && ['SEARCH', 'EJECT', 'BAG'].every(w => LIN('body').includes(w)), 'a body on her deck: SEARCH, EJECT, BAG');
+      ok(/SEARCH, EJECT or BAG/.test([].concat(ModuleTips.MOMENTS.killed.lines).join(' ')), 'the first death names all three');
+      ModuleTips._reset(); ModuleTips.FL.on = kept.fl; }
+
+    /* ── 9. WHAT IS NOT DRAWN CANNOT BE POINTED AT ── */
+    { const s = start(); quiet(() => Renderer.drawHUD({ playerShip: s })); const n0 = Renderer.getPowerClickZones().length + Renderer.getCrewMarkZones().length + Renderer.getRankZones().length; ok(n0 > 0 && !!Renderer.crewRowRect(s.crew[0]), 'in flight her crew list answers the pointer');
+      Renderer.clearHudZones(); ok(Renderer.getPowerClickZones().length + Renderer.getCrewMarkZones().length + Renderer.getRankZones().length === 0 && !Renderer.crewRowRect(s.crew[0]) && !Renderer.crewListRect(), 'a new frame begins without it');
+      const d = GM.slice(GM.indexOf('  function _draw() {')); ok(d.indexOf('Renderer.clearHudZones?.();') > 0 && d.indexOf('Renderer.clearHudZones?.();') < 1600, 'every frame does'); }
+
+    /* ── 10. A PORT IN STEEL, LIT IN ITS HOUSE'S COLOUR ── */
+    { UIKit.HOUSE_PAINT.on = true; const K = UIKit.DECK_STEEL; ok(['aquarius', 'pegasus', 'phoenix'].every(h => K[h].lit && K[h].hue && K[h].glow) && !K.terra, 'three houses have their steel and their light; Terra\'s decks are as painted');
+      const im = Assets.get('room_wall_terra'); ok(UIKit.deckPaint(im, 'terra', 'room_wall_terra') === im, 'Terra: the picture itself');
+      /* what is laid through the mask, and what over the whole picture */
+      const made = [], ce = sb.document.createElement; sb.document.createElement = (t) => { if (t !== 'canvas') return ce.call(sb.document, t); const p = pen(), c = Object.assign(new sb.HTMLCanvasElement(), { getContext: () => p.ctx }); p.ctx.canvas = c; made.push({ p, c }); return c; };
+      let out; try { out = UIKit.deckPaint(im, 'aquarius', 'room_wall_terra'); } finally { sb.document.createElement = ce; }
+      ok(out !== im && made.length === 2, 'two layers: the steel, and what is lit'); const ops = (q) => { let op = null; return q.p.log.filter(c => c.n === 'fillRect').map(c => c.fill); };
+      ok(ops(made[0]).includes(K.aquarius.hue) && !ops(made[0]).includes(K.aquarius.lit) && ops(made[1]).includes(K.aquarius.lit) && made[1].p.of('drawImage').some(c => c.a[0]?.id === 'mask_room_wall_terra'), 'the house\'s colour goes only through the mask of what was orange');
+      /* Phoenix's halls are red as painted: only their amber lamps turn */
+      { const m2 = [], ce2 = sb.document.createElement; sb.document.createElement = (t) => { if (t !== 'canvas') return ce2.call(sb.document, t); const p = pen(), c = Object.assign(new sb.HTMLCanvasElement(), { getContext: () => p.ctx }); p.ctx.canvas = c; m2.push({ p, c }); return c; };
+        try { UIKit.deckPaint(Assets.get('port_hangar_phoenix_open'), 'phoenix', 'port_hangar_phoenix_open'); } finally { sb.document.createElement = ce2; }
+        ok(m2.length === 2 && !ops(m2[0]).includes(K.phoenix.hue) && ops(m2[1]).includes(K.phoenix.lit) && ['port_hangar_phoenix_open', 'port_hangar_phoenix_closed', 'port_apron_phoenix', 'hull_station_military'].every(n => isFile('mask_' + n)), 'Phoenix: its hall keeps its red, its amber lamps take it'); }
+      ok(UIKit.deckPaint(im, 'aquarius', 'room_wall_terra') === out, 'painted once');
+      ok(sb.deckPic(im, 'room_wall_terra') === im, 'her own decks: never painted'); sb.deckHouse('aquarius'); { const p = pen(), LG = sb.moduleLights('empty', 'terra'); sb.drawModuleLights(p.ctx, LG, 0, 0, 100, 50, true, null); ok(p.of('stop').length > 0 && p.of('stop').some(c => String(c.a[1]).includes(K.aquarius.glow.slice(0, 2).join(','))), 'its lamps throw the house\'s light'); } ok(sb.deckPic(im, 'room_wall_terra') === out && sb.deckGlow().join() === K.aquarius.glow.join(), 'while a port is drawn: its pictures, its light'); sb.deckHouse(null); ok(sb.deckPic(im, 'room_wall_terra') === im && sb.deckGlow() === null, 'and after it hers again');
+      const st = rd('js/stationhull.js'); ok(/deckHouse\(A\.yard\);\n {4}try \{ _st\.draw\(ctx\); \} catch \(e\) \{[^}]*\}\n {4}if \(typeof deckHouse === 'function'\) deckHouse\(null\);/.test(st), 'the switch goes back even when the drawing fails');
+      ok((st.match(/!A\.steel && \(A\.yard === 'pegasus'/g) ?? []).length === 3, 'no wash over the hall, its deck or the bay at home');
+      const RM = sb.STATION_ROOM_ART, masks = man.sprites.filter(n => /^mask_(room_|duct_|shaft_|door_|lift_|port_|hull_station)/.test(n));
+      ok(RM.every(t => masks.includes('mask_room_st_' + t) && isFile('mask_room_st_' + t)) && masks.length >= 45 && masks.every(isFile), `every picture of a port\'s decks has its mask (${masks.length})`);
+      ok(RM.every(t => sb.moduleLamps(t, null) === sb.MODULE_WALL.terra.lamps), 'the port\'s own rooms: the four round air lamps of the modules (jj)');
+      const ship = start('scout'); ok(ship.deckYard() === sb.artYard('scout'), 'a ship is drawn with her builder\'s decks'); ship._deckYard = 'terra'; ok(ship.deckYard() === 'terra', 'a port with Terra\'s'); UIKit.HOUSE_PAINT.on = kept.paint; }
+
+    /* ── 11. THE PORT'S BAND, ITS SIGNS, ITS TALK ── */
+    { const s = start('scout'); PortView.KIT.on = true; UIKit.SKIN.on = true; UIKit.SKIN.trim = 'A'; UIKit.HOUSE_PAINT.on = true; quiet(() => { Save.updateRun({ scrap: 250 }); PortView.open(new Station(1, 5, { type: 'science' }), s); });
+      const A = PortView.STALLS.map((q, i) => PortView.stallArtRect(i)), S = A.map(PortView.signRect); ok(A.every(Boolean) && S.every(q => q.w === S[0].w && q.h === S[0].h && q.y === S[0].y), 'six signs of one size on one line');
+      ok(S.every((q, i) => near(q.x + q.w / 2, A[i].x + A[i].w / 2, 0.6)), 'each over the middle of its stall (jj)'); ok(near(A[0].x, W - (A[5].x + A[5].w), 1) && !S.some((q, i) => S.some((r, j) => j > i && meet(q, r))), 'the row in the middle of the screen, no sign on another');
+      const p = pen(), gc = Renderer.getCtx; const seen = captureText(ctx, () => quiet(() => PortView.draw(ctx))).map(q => q.t); void p; void gc; const t = seen.join(' ');
+      ok(['DRYDOCK', 'GUNSMITH', 'QUARTERMASTER', 'THE CRATER', 'CLINIC', 'BROKER'].every(n => t.includes(n)) && /SCIENCE POST/.test(t), 'their names and what port it is');
+      ok(['HULL', 'He2', 'AIR', 'HOLD'].every(n => seen.includes(n)) && seen.includes('250 CC'), 'the band: hull, He2, air, hold, the purse');
+      const G = PortView.shipGauges(); ok(G.length === 4 && G.every(g => g.icon && (g.f == null || (g.f >= 0 && g.f <= 1.0001))) && G[0].v === `${s.hull}/${s.hullMax}`, 'each with its icon and how full it is');
+      s.hull = 3; ok(PortView.shipGauges()[0].col === '#ff2d44', 'a hull shot to pieces is red'); s.hull = s.hullMax;
+      { const PV = sb.PrisonView, pk = UIKit.V57.prison; UIKit.V57.prison = true; const seenP = captureText(ctx, () => quiet(() => { PV.open(sb.Prison?.make?.(7) ?? { name: 'KEPLER HARD CELLS', block: 'C', seed: 7 }, s); PV.draw(ctx); })).map(q => q.t); UIKit.V57.prison = pk; ok(seenP.includes('PRISON') && seenP.includes('CARBONITE') && seenP.includes('250 CC') && !seenP.some(t => /^HULL \d/.test(t)), 'a prison block under the same band'); } UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; PortView.KIT.on = kept.port; UIKit.HOUSE_PAINT.on = kept.paint; }
+
+    /* ── 12. THE SIGNS ON HER MODULES ── */
+    { sb.MODULE_SIGN.on = true; const icons = [], di = Renderer.drawSystemIcon; Renderer.drawSystemIcon = (c, type, cx, cy, sz, col, al, bare) => { icons.push({ type, cx, cy, sz, col, al, bare }); };
+      try { for (const y of ['terra', 'aquarius', 'phoenix']) for (const t of ['piloting', 'engines', 'weapons', 'shields', 'oxygen', 'medbay', 'reactor']) { icons.length = 0; const G = sb.moduleSign(t, y); if (!G) { ok(false, `${t} of ${y} has no sign`); continue; }
+            sb.drawModulePlate(pen().ctx, t, y, 200, 100, 100, 50, true); const I = icons[0], plate = Math.min(sb.moduleSpots(t, y).plate.w, sb.moduleSpots(t, y).plate.h) * 0.78 * 0.62;      // what was inside the ring before
+            ok(I && I.bare === true && I.sz > plate * 1.9 && I.cx - I.sz / 2 > 200 && I.cy - I.sz / 2 > 100 && G.x >= 2.5 && G.x + G.w < 26 && G.y + G.h < 24, `${t} of ${y}: its picture twice as big (${plate.toFixed(1)} → ${I?.sz.toFixed(1)}), in the room's corner`); }
+        icons.length = 0; sb.drawModulePlate(pen().ctx, 'shields', 'terra', 0, 0, 100, 50, false); ok(icons[0].al < 1 && icons[0].col === '#8b95a5', 'no power: a grey sign'); ok(!sb.moduleSign('empty', 'terra'), 'an empty bay has none');
+        const q = new ShipSystem('weapons', 2); q.yard = 'terra'; q.roomX = 40; q.roomY = 60; q.roomW = 100; q.roomH = 50; const b = q.badgeRect(), G = sb.moduleSign('weapons', 'terra'); ok(near(b.x, 40 + G.x - 1) && near(b.w, G.w + 2) && near(b.y, 60 + G.y - 1), 'and the sign itself answers the pointer'); sb.MODULE_SIGN.on = false; ok(q.badgeRect().w === 20, 'off: the old corner');
+      } finally { Renderer.drawSystemIcon = di; sb.MODULE_SIGN.on = kept.sign; }
+      ok(['icon_tractor', 'icon_hangar'].every(n => man.sprites.includes(n) && isFile(n) && size(n).width === 128), 'the tractor and the hangar have pictures of their own'); }
+
+    /* ── 13. THE MOON TURNS LIGHTLY, AND IS THE SAME MOON ── */
+    { const tex = quiet(() => MoonView.texture('luna')), TW = MoonView.TEX.w, TH = MoonView.TEX.h, SUN = MoonView.SUN; ok(tex.lit?.length === TW * TH && (TW & (TW - 1)) === 0, 'the Sun is worked out once, a pixel a texel');
+      const ce = sb.document.createElement; let shot = null; sb.document.createElement = (t) => { const c = ce.call(sb.document, t); if (t !== 'canvas') return c; const g = new Proxy({}, { get: (o, k) => k === 'createImageData' ? (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : k === 'putImageData' ? (im) => { shot = im; } : k in o ? o[k] : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 10 }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } }); return Object.assign(c, { getContext: () => g }); };
+      let worst = 0, sum = 0, n = 0, holes = 0; try { const R = 60; for (const [lat, lon] of [[6, 0], [-40, 75], [62, -140]]) { shot = null; const c = MoonView.portrait('luna', R, lat, lon), a = MoonView.anglesFor(lat, lon), S = R * 2 + 2; if (!shot) { holes = 1e9; break; } void c;
+          for (let y = 2; y < S; y += 5) for (let x = 2; x < S; x += 5) { const px = (x - R - 0.5) / R, py = -(y - R - 0.5) / R, q = px * px + py * py, o = (y * S + x) * 4; if (q > 0.94) continue; if (shot.data[o + 3] !== 255) { holes++; continue; }
+            /* the ground there by the long way: the point, its latitude and length, the four texels round it */
+            const z = Math.sqrt(1 - q), v = MoonView.toMoon({ x: px, y: py, z }, a.yaw, a.pitch), la = Math.asin(Math.max(-1, Math.min(1, v.y))), lo = Math.atan2(v.x, v.z), fu = (lo / (2 * Math.PI) + 0.5) * TW - 0.5, fv = Math.max(0, Math.min(TH - 1.001, (0.5 - la / Math.PI) * TH - 0.5)), i = Math.floor(fu), j = Math.floor(fv), du = fu - i, dv = fv - j;
+            const at = (I, J, s) => (tex.lit[J * TW + ((I % TW) + TW) % TW] >> s) & 255; for (const s of [0, 8, 16]) { const want = ((at(i, j, s) * (1 - du) + at(i + 1, j, s) * du) * (1 - dv) + (at(i, j + 1, s) * (1 - du) + at(i + 1, j + 1, s) * du) * dv) * (0.7 + 0.3 * z), d = Math.abs(want - shot.data[o + s / 8]); worst = Math.max(worst, d); sum += d; n++; } } } }
+      finally { sb.document.createElement = ce; }
+      ok(holes === 0 && n > 3000 && sum / n < 1.6 && worst < 14, `every pixel is the one the long way gives (${n} looked at: ${(sum / Math.max(1, n)).toFixed(2)} off on the whole, ${worst.toFixed(1)} at worst)`);
+      const day = (la, lo) => { const v = { x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo) }; return v.x * SUN.x + v.y * SUN.y + v.z * SUN.z; }; let dark = 0, light = 0; for (let j = 40; j < TH - 40; j += 16) for (let i = 0; i < TW; i += 16) { const d = day((90 - (j + 0.5) * 180 / TH) * Math.PI / 180, (-180 + (i + 0.5) * 360 / TW) * Math.PI / 180), v = tex.lit[j * TW + i] & 255; if (d < -0.1) dark = Math.max(dark, v); if (d > 0.5) light = Math.max(light, v); }
+      ok(dark < 24 && light > 120, `night on the far side of the Sun, day under it (${dark} / ${light})`);
+      const mv = rd('js/moonview.js'), loop = mv.slice(mv.indexOf('  function _render(D) {'), mv.indexOf('    D.ctx.putImageData(D.img, 0, 0);')); ok(!/Math\.(asin|atan2|sin|cos)\([^_p]/.test(loop.slice(loop.indexOf('for (let y'))), 'no sine and no arc a pixel');
+      ok(/if \(_screen !== 'moon'\) Renderer\.drawBackground\(0\);/.test(rd('js/basescreen.js')), 'the sky under the moon\'s window is drawn once a frame, not twice');
+      ok(/160 \* charted\(_key\), 3\);\n\s+ctx\.restore\(\); return false;/.test(mv) && /if \(ground \|\| capturing\(\)\) \{[^\n]*\n\s+_drawLights\(ctx, list\);/.test(mv), 'the marks come with the ground, never over the count (seen in the browser, session 14)');
+      /* the still sky */
+      Renderer.STILL_SKY.on = true; const di = ctx.drawImage, got = [], ga = Assets.get; Assets.get = (n) => (n === 'bg_stars' ? Object.assign(memo.get(n) ?? memo.set(n, new sb.HTMLCanvasElement()).get(n), { width: 1280, height: 720 }) : ga.call(Assets, n)); ctx.drawImage = (im) => { got.push(im); }; try { quiet(() => { Renderer.drawBackground(0); Renderer.drawBackground(0); }); const still = got.length === 2 && got[0] === got[1]; got.length = 0; quiet(() => Renderer.drawBackground(40)); ok(still && got.length >= 4, `a sky that stands still is one picture (a drifting one ${got.length})`); } finally { ctx.drawImage = di; Assets.get = ga; Renderer.STILL_SKY.on = false; }
+      ok(+rd('js/audio.js').match(/const LOOKAHEAD = ([\d.]+);/)[1] >= 0.6, 'the song is written further ahead than a few slow frames'); }
+
+    /* ── 14. THE WINDOWS ── */
+    { UIKit.SKIN.on = true; UIKit.SKIN.trim = 'A'; const chs = Story.ACTS.flatMap(a => a.chapters), D = StoryView.DONE; ok(D.kit === true && UITrim.on(), 'the chapter\'s end is in the finish'); let bad = [];
+      const face = Object.assign(new sb.HTMLCanvasElement(), { width: 96, height: 96 });
+      for (const c of chs) for (const later of [false, true]) { const p = pen(), nx = chs[1], r = StoryView.drawDone(p.ctx, { ch: c, who: Story.giverName(c.giver), role: Story.GIVERS?.[c.giver]?.role ?? '', face, mouse: { x: 0, y: 0 }, doneText: (Story.doneText?.(c) ?? c.done ?? '') + (later ? ' And one more thing they all remember, said twice over: the gate opened, and nobody closed it behind them.' : ''), next: later ? null : { n: nx.n, title: nx.title, who: 'Runa', kick: Story.kick?.(nx) }, later: later ? 'The next chapter is being written — the board stays open.' : null }, 60, W, H);
+          if (!r.kit || !inside(r.panel, { x: 0, y: 0, w: W, h: H }) || !inside(r.ok, r.panel)) bad.push(c.id + ' frame');
+          const last = r.panel.y + 100 + (r.quote.length - 1) * 20, row = r.ok.y - 62; if (last > row) bad.push(c.id + ` words ${last}>${row}`);
+          const ti = p.of('fillText').find(q => q.a[0] === c.title); if (!ti || ti.a[1] + c.title.length * 25 * 0.56 > r.panel.x + r.panel.w - 112 - 86) bad.push(`${c.id} title under the stamp`); }
+      ok(!bad.length, `every chapter's end fits its window, clear of the stamp and the key (${bad.slice(0, 4).join(' | ') || chs.length + ' chapters'})`);
+      const e = StoryView.drawDone(pen().ctx, { ch: chs[0], who: 'Marcus' }, 0.05, W, H); ok(e && !e.typed, 'his words are typed out, as before'); UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim;
+      ok(!StoryView.drawDone(pen().ctx, { ch: chs[0], who: 'Marcus' }, 2, W, H).kit, 'without the finish the plain one');
+      const Y = Renderer.REPORT.Y; ok(Y + 38 - 30 > 47, `CONTRACT COMPLETE stands clear of the notice's strip (${Y + 8} > 46)`); const f = GM.match(/notifBox: STATE === 'outcome' \? \{ x: (\d+), y: (\d+), w: (\d+), h: (\d+) \}/); ok(f && +f[1] + f[3] / 2 === W / 2 && +f[2] + +f[4] < Y + 8, 'which is over its middle'); }
+
+    /* ── 15. THE CRATES EARNED, IN FRONT OF THE HANGAR'S DOORS ── */
+    { const Q = (n) => TownView.crateRects(Array.from({ length: n }, (_, i) => ({ id: 'c' + i, house: 'pegasus', tier: i === 3 ? 'act' : 'chapter' }))), one = Q(1)[0], cx = one.x + one.w / 2;
+      ok(cx > 740 && cx < 860, `the first where his arrow points (${cx.toFixed(0)} of 1920; it was 590)`); ok([1, 2, 3, 4, 5, 6].every(n => { const r = Q(n); return r.length === n && r.every(q => q.x >= 462 && q.x + q.w <= 1540) && !r.some((q, i) => i && meet(q, r[i - 1])); }), 'and up to six of them, off the crane\'s cargo and off the hill'); }
+  } finally { pictures(false); UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; UIKit.HOUSE_PAINT.on = kept.paint; PortView.KIT.on = kept.port; RewardView.LOOK.stage = kept.stage; T.PICK_KIT.on = kept.pick; sb.MODULE_SIGN.on = kept.sign; UIKit.V57.event = kept.event; UIKit.V57.result = kept.res; Input.mouse.x = kept.x; Input.mouse.y = kept.y; ModuleTips.FL.on = kept.fl; sb.deckHouse(null); T.event = null; T.eventResult = null; }
 })();
 
 // ============================================================

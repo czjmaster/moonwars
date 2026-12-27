@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.393';
+const GAME_VERSION = '0.394';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -113,7 +113,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const run = Save.getRun?.();
       if (!run || !_sectorMap) return;
       Save.updateRun({ fightAt: { sector: run.sector ?? 1, node: _sectorMap.currentId, d: difficulty, n: !!nebula,
-                                  o: { patrol: !!opts.patrol, asteroids: !!opts.asteroids, ...(opts.first ? { first: true } : {}) } } });
+                                  o: { patrol: !!opts.patrol, asteroids: !!opts.asteroids, ...(opts.first ? { first: true } : {}), ...(opts.stay ? { stay: true } : {}) } } });
     } catch (e) { /* bookkeeping never stops a fight */ }
   }
   function _clearFight() {
@@ -477,6 +477,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const ctx = Renderer.getCtx();
     if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');
     Renderer.clear();
+    /* WHAT IS NOT DRAWN CANNOT BE POINTED AT (update394, jj 27.12: „w stacji listy załogi nie widać, jednak jak się najedzie tam myszką,
+       wyskakuje info załogi z listy, nie powinno”): the rows and the keys of the last HUD stood on under a port, an event, a report. */
+    Renderer.clearHudZones?.();
     // The jump fills the screen until its flash (update118).
     if (typeof JumpScene !== 'undefined' && JumpScene.covers()) {
       JumpScene.draw(ctx, Renderer.getWidth(), Renderer.getHeight());
@@ -511,9 +514,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                      // hover a module of ours for what it does (update88)
                      moduleTips: STATE === 'combat' || (STATE === 'map' && _mapView === 'ship'),
                      // his karma's scale when it moves: under the bars of a fight, under the chart's title, under the report (update391)
-                     maatY: STATE === 'combat' ? _underPlate().end : STATE === 'map' ? 140 : STATE === 'outcome' ? 652 : null,
+                     maatY: STATE === 'combat' ? _underPlate().end : STATE === 'map' ? 140 : STATE === 'outcome' ? 666 : null,
                      // in a base building, over the contract card — not the building buttons (update216)
-                     notifBox: STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen.notifBox ? BaseScreen.notifBox() : null });
+                     notifBox: STATE === 'outcome' ? { x: 380, y: 5, w: 520, h: 42 }      // over the middle of the report's title, clear of it (update394)
+                       : STATE === 'base' && typeof BaseScreen !== 'undefined' && BaseScreen.notifBox ? BaseScreen.notifBox() : null });
     }
     /* A HUNT'S POSTER over the chip under the pointer (update160) — over the
        log and the panels, under the Book. */
@@ -533,7 +537,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if ((STATE === 'combat' || STATE === 'map') && typeof ModuleTips !== 'undefined') {
       /* the gunnery lesson's marks — her gun, our bay, their room (update333) — under its card */
       if ((STATE === 'combat' && _playerShip && _enemyShip) || (STATE === 'map' && ModuleTips.fight?.())) ModuleTips.drawLessonMarks?.(ctx, _playerShip, _enemyShip);
-      ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP } : null,
+      ModuleTips.draw(ctx, typeof StoryView !== 'undefined' ? (who) => StoryView.giverFace(who) : null, STATE === 'map' ? { y: ModuleTips.CARD.Y_MAP, key: _mapView !== 'ship' ? _mapToggleRect() : null } : null,
                       STATE === 'combat' || ModuleTips.fight?.() ? _playerShip : null);
     }
     _drawFade(ctx);
@@ -1679,7 +1683,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* the crew's firsts off a fight (update313): a click on the card puts it away and is not a click on the map */
     if (typeof ModuleTips !== 'undefined' && ModuleTips.tick) {
       const m = Input.mouse;
-      if (ModuleTips.tick(dt, m.leftPressed ? { x: m.x, y: m.y } : null, _mapView === 'ship' && !(typeof Drill !== 'undefined' && Drill.active()) && !_event && !_storyCard ? _playerShip : null)) { m.leftPressed = false; _pressConsumed = true; }
+      if (ModuleTips.tick(dt, m.leftPressed ? { x: m.x, y: m.y } : null, _mapView === 'ship' && !(typeof Drill !== 'undefined' && Drill.active()) && !_event && !_storyCard ? _playerShip : null, _mapView !== 'ship' && !(typeof Drill !== 'undefined' && (Drill.active() || Drill.probeWanted?.())) && !_event && !_storyCard && !_eventResult ? _playerShip : null)) { m.leftPressed = false; _pressConsumed = true; }
     }
     if (_sosQuiet > 0) _sosQuiet = Math.max(0, _sosQuiet - dt);      // the channel comes back (update259)
     _watchPassengers();
@@ -7080,8 +7084,21 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      more rewards (`_pickOneEvent`) is not a second talk with buttons: it is a row of tall cards, one a reward — its
      picture (RewardView.offer), what it is — and a click (or its number) takes it. Nothing else follows it. */
   const REWARD_CARD = { w: 190, h: 290, gap: 26, art: 180 };
+  /* THE SAME CARDS IN THE WINDOW'S OWN FINISH (update394, jj 27.12: among the windows „do poprawki UI”): one framed window, the
+     rewards side by side in it — the thing itself under a lamp (rewardview.js), its name with its icon, a line of what it is
+     for, and a key to take it. Under the pointer the whole card is lit. */
+  const PICK_KIT = { on: true, w: 236, h: 356, gap: 22, art: 196, pad: 26, top: 62, foot: 26 };
+  const _pickKit = () => PICK_KIT.on && typeof UIKit !== 'undefined' && !!UIKit.V57?.event;
+  const PICK_WHY = { scrap: 'Money: ports take it, and so does the base.', missiles: 'For the missile racks.', fuel: 'The drive burns 10 L a jump.', tankFuel: 'The drive burns 10 L a jump.',
+                     air: 'What the O₂ module breathes out.', tankAir: 'What the O₂ module breathes out.', he3: 'Ore. Ports and the base buy it.', weaponReward: 'Into the hold, or into a free bay.',
+                     system_upgrade: 'One level more for that module.', crew: 'Comes aboard now.', pet: 'Hunts what lives in the ducts.' };
   function _rewardPickRects() {
-    const W = Renderer.getWidth(), H = Renderer.getHeight(), n = _event?.choices?.length ?? 0, C = REWARD_CARD;
+    const W = Renderer.getWidth(), H = Renderer.getHeight(), n = _event?.choices?.length ?? 0, C = _pickKit() ? PICK_KIT : REWARD_CARD;
+    if (C === PICK_KIT) {
+      const tw = n * C.w + (n - 1) * C.gap, pw = Math.max(tw + C.pad * 2, 420), ph = C.top + C.h + C.foot, px = Math.round(W / 2 - pw / 2), py = Math.round(H / 2 - ph / 2 + 8);
+      return { panel: { x: px, y: py, w: pw, h: ph }, title: { x: W / 2, y: py },
+               cards: Array.from({ length: n }, (_, i) => ({ x: Math.round(W / 2 - tw / 2 + i * (C.w + C.gap)), y: py + C.top, w: C.w, h: C.h })) };
+    }
     const total = n * C.w + (n - 1) * C.gap, x0 = W / 2 - total / 2, y0 = H / 2 - C.h / 2 + 24;
     return { title: { x: W / 2, y: y0 - 46 },
              cards: Array.from({ length: n }, (_, i) => ({ x: x0 + i * (C.w + C.gap), y: y0, w: C.w, h: C.h })) };
@@ -7106,7 +7123,46 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.restore();
   }
 
+  /** The man on offer in the window's finish (update394): his face in its frame, his house's sign, his bars, his best trades. */
+  function _drawOfferManKit(ctx, rec, A) {
+    const K = UIKit, s = 96, cx = A.x + A.w / 2, px = Math.round(cx - s / 2), py = A.y + 14, col = (typeof crewColor === 'function') ? crewColor(rec) : '#4db8ff';
+    if (typeof RewardView !== 'undefined') RewardView.draw(ctx, { kind: 'stage' }, A, (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000);
+    K.portraitFrame(ctx, px, py, s, s, { accent: col });
+    ctx.fillStyle = '#0a1220'; ctx.fillRect(px, py, s, s);
+    try { Renderer.drawCrewPortrait(ctx, rec, px, py, s); } catch (e) { /* a picture only */ }
+    ctx.font = '15px Orbitron, monospace';
+    const name = String(rec.name ?? '').toUpperCase().slice(0, 14), nw = ctx.measureText(name)?.width ?? name.length * 10, y = py + s + 28;
+    K.logo(ctx, rec.race, cx - nw / 2 - 13, y - 5, 18);
+    K.text(ctx, name, cx + 5, y, { size: 15, col, align: 'center', title: true });
+    const N = Renderer.crewPips ? Renderer.crewPips(rec) : 5; K.pips(ctx, Math.round(cx - (N * 13 - 3) / 2), y + 8, N, N, '#1aff8c', 10, 3);
+    const sk = Object.keys(rec.skills ?? {}).filter(k => SKILL_DEFS[k]).map(k => [k, rec.getSkillLevel?.(k) ?? 0]).filter(([, l]) => l > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    K.text(ctx, sk.length ? sk.map(([k, l]) => `${SKILL_DEFS[k].label ?? k} ${l}`).join('   ') : 'no trade yet — learns by doing', cx, y + 36, { size: 12, col: sk.length ? '#ffd27a' : '#a9b8cc', align: 'center' });
+  }
+  function _drawRewardPickKit(ctx) {
+    const R = _rewardPickRects(), K = UIKit, C = PICK_KIT, t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, P = R.panel;
+    ctx.save(); ctx.fillStyle = 'rgba(4,6,12,0.6)'; ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
+    K.modal(ctx, P.x, P.y, P.w, P.h, { title: String(_event.title || 'Reward').toUpperCase().slice(0, 34), titleCol: '#ffd27a', accent: '#ffb020' });
+    K.text(ctx, `TAKE ONE — THE ${R.cards.length === 2 ? 'OTHER STAYS' : 'REST STAY'} BEHIND`, P.x + P.w / 2, P.y + 42, { size: 13, col: '#c8d8f0', align: 'center' });
+    let hover = -1;
+    R.cards.forEach((c, i) => {
+      const ch = _event.choices[i], k = _event.pickKeys?.[i], hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, c.x, c.y, c.w, c.h);
+      if (hot) hover = i;
+      K.card(ctx, c.x, c.y, c.w, c.h, { accent: '#ffb020', sel: hot });
+      const A = { x: c.x + 10, y: c.y + 10, w: c.w - 20, h: C.art }, man = k === 'crew' ? ch?.result?.crewRec : null;
+      if (man) _drawOfferManKit(ctx, man, A);
+      else if (typeof RewardView !== 'undefined' && RewardView.offer) RewardView.draw(ctx, { ...RewardView.offer(k, ch?.result?.[k]), badge: null }, A, t + i * 0.37);
+      const say = man ? 'A new crew member' : String(ch?.label ?? '').replace(/^Take (the )?/, ''), cx = c.x + c.w / 2;
+      const RL = RichText.layout(ctx, RichText.auto(say.charAt(0).toUpperCase() + say.slice(1)), c.w - 24, { size: 15, col: hot ? '#fff0bf' : '#eef4ff' });
+      RL.lines.slice(0, 2).forEach((ln, li) => RichText.drawLayout(ctx, { ...RL, lines: [ln] }, cx - ln.w / 2, A.y + A.h + 14 + li * RL.lh));
+      const why = PICK_WHY[k]; if (why) { const WL = RichText.layout(ctx, why, c.w - 28, { size: 12, col: '#9fb0c6' }); WL.lines.slice(0, 2).forEach((ln, li) => RichText.drawLayout(ctx, { ...WL, lines: [ln] }, cx - ln.w / 2, A.y + A.h + 20 + Math.min(2, RL.lines.length) * RL.lh + li * WL.lh)); }
+      K.button(ctx, c.x + 14, c.y + c.h - 50, c.w - 28, 36, `TAKE [${i + 1}]`, { accent: '#ffb020', state: hot ? 'hover' : 'normal', main: hot, size: 14 });
+    });
+    ctx.restore();
+    return hover;
+  }
+
   function _drawRewardPick(ctx) {
+    if (_pickKit()) return _drawRewardPickKit(ctx);      // update394
     const R = _rewardPickRects(), t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     ctx.save();
     ctx.fillStyle = 'rgba(4,6,12,0.72)'; ctx.fillRect(0, 0, Renderer.getWidth(), Renderer.getHeight());
@@ -7871,7 +7927,25 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       karma: _commander?.karma ?? 0,
       /* the stone of the finale (update301) — so the window shows it, not an empty frame */
       stone: (sh?.cargo?.items ?? []).filter(it => it.defKey === 'lunar_crystal').length,
+      goods: _holdGoods(sh), hull: Math.round(sh?.hull ?? 0),                       // update394
     };
+  }
+  /* EVERYTHING ELSE IN HER HOLD (update394, jj 27.12: „result z eventu mam pusty, bez obrazka — dostałem 2× green ration, ale brak
+     ikonki racji i obrazka”): only money, gas and warheads were counted, so a ration, a medkit or a crate came aboard and the
+     window stood empty. By the thing's own name (a gun crate by its gun): how many pieces. */
+  function _holdGoods(sh) {
+    const m = new Map();
+    (sh?.cargo?.items ?? []).forEach(it => {
+      if (!it?.def || ['fuel', 'air', 'missiles', 'torpedoes'].includes(it.def.kind) || it.defKey === 'lunar_crystal' || it.def.kind === 'job') return;
+      const k = it.def.kind === 'weapon' && it.meta ? `${it.defKey}|${it.meta}` : it.defKey;
+      m.set(k, (m.get(k) ?? 0) + (it.isStack ? it.qty ?? 1 : 1));
+    });
+    return m;
+  }
+  /** What one of those is called, and its key and meta apart. */
+  function _goodsName(k) {
+    const [key, meta] = String(k).split('|'), gun = meta && typeof WEAPON_DEFS !== 'undefined' ? WEAPON_DEFS[meta] : null;
+    return { key, meta: meta ?? null, label: gun?.label ?? CARGO_ITEMS[key]?.label ?? key };
   }
   function _outcomeDiff(a, b) {
     const sh = _playerShip;
@@ -7885,6 +7959,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       burned: (sh?.systems ?? []).filter(s => a.damaged.has(s) && (s.damagedLevels ?? 0) > a.damaged.get(s)),
       hpLost, karma: b.karma - a.karma,
       item: (b.stone ?? 0) > (a.stone ?? 0) ? 'lunar_crystal' : null,
+      ...(() => {                                                                   // update394: what came into the hold, what left it, her plates
+        const items = [], gone = []; let he3 = 0;
+        new Set([...(a.goods ?? new Map()).keys(), ...(b.goods ?? new Map()).keys()]).forEach(k => {
+          const n = (b.goods?.get(k) ?? 0) - (a.goods?.get(k) ?? 0); if (!n) return;
+          if (k === 'he3_ore' && n > 0) { he3 = n; return; }                         // it has a picture of its own
+          (n > 0 ? items : gone).push({ ..._goodsName(k), n: Math.abs(n) });
+        });
+        return { items, gone, he3, hull: (b.hull ?? 0) - (a.hull ?? 0) };
+      })(),
     };
   }
 
@@ -7975,7 +8058,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
     const ev = _event, choice = ev.choices[idx];
     const said = [];
-    const notify = UI.notify;
+    const notify = UI.notify, teller = _eventReporter();
     const before = _outcomeSnapshot();
     UI.notify = function (m, t) { said.push({ m: String(m), t: t || 'info' }); return notify.apply(UI, arguments); };
     try { _resolveEventCore(idx); } finally { UI.notify = notify; }
@@ -7993,6 +8076,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
                        pic: typeof RewardView !== 'undefined' ? RewardView.pick(diff) : null,
                        pics: typeof RewardView !== 'undefined' && RewardView.pickAll ? RewardView.pickAll(diff) : null,
                        tiles: _resultTiles(diff) };
+      /* nothing in the hold to show: whoever said it, in the frame (update394) — never an empty one */
+      if (_eventResult.pic?.kind === 'nothing' && RewardView.LOOK?.stage) {
+        const sp = ev.speaker ?? teller, face = sp ? { kind: 'face', sp, them: !!ev.speaker } : null;
+        if (face) { _eventResult.pic = face; _eventResult.pics = [face]; }
+      }
     }
   }
 
@@ -8012,6 +8100,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     (d.levelsUp ?? []).forEach(s => out.push({ icon: 'plus', text: `${String(s.label ?? s.type ?? 'MODULE').toUpperCase()} +1`, col: G }));
     (d.burned ?? []).forEach(s => out.push({ icon: 'damage', text: `${String(s.label ?? s.type ?? 'MODULE').toUpperCase()} HIT`, col: B }));
     if (d.hpLost) out.push({ icon: 'medkit', text: `\u2212${d.hpLost} HP`, col: B });
+    (d.items ?? []).forEach(q => out.push({ icon: 'cargo', item: q.key, meta: q.meta, text: `+${q.n} ${String(q.label).toUpperCase()}`, col: G }));      // update394
+    if (d.he3) out.push({ icon: 'cargo', item: 'he3_ore', text: `+${d.he3} He-3 ORE`, col: G });
+    (d.gone ?? []).forEach(q => out.push({ icon: 'cargo', item: q.key, meta: q.meta, text: `\u2212${q.n} ${String(q.label).toUpperCase()}`, col: B }));
+    if (d.hull) out.push({ icon: d.hull > 0 ? 'repair' : 'damage', text: `HULL ${sg(d.hull)}`, col: d.hull > 0 ? G : B });
     if (d.item) out.push({ icon: 'cargo', text: String((typeof CARGO_ITEMS !== 'undefined' && CARGO_ITEMS[d.item]?.label) || d.item).toUpperCase(), col: '#ffd27a' });
     return out.slice(0, RESULT_TILE.max);
   }
@@ -8027,6 +8119,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     (_eventResult?.lines ?? []).forEach(({ m, t }) => {
       const nums = String(m).match(/\d+/g) ?? [];
       if (nums.length && nums.every(n => said.has(n)) && String(m).split(/\s+/).length <= 6) return;      // the tile says it
+      if (/ — into the hold$/.test(m) && (_eventResult?.diff?.items ?? []).some(q => String(m).startsWith(q.label))) return;      // …and a thing's tile, that it is aboard (update394)
       let line = '';
       const rows = [];
       String(m).split(' ').forEach(q => { const z = line ? line + ' ' + q : q; if (line && (ctx.measureText(z)?.width ?? z.length * 7) > w) { rows.push(line); line = q; } else line = z; });
@@ -8096,7 +8189,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = 'rgba(8,12,22,0.96)'; ctx.fillRect(x, y, tw, C.h);
       ctx.strokeStyle = K.STEEL.mid; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, tw - 1.5, C.h - 1.5);
       ctx.fillStyle = t.col; ctx.fillRect(x + 2, y + 2, 3, C.h - 4);
-      K.icon(ctx, t.icon, x + 22, y + C.h / 2, 20, t.col);
+      /* the thing itself, as it lies in the hold (update394) — a word's icon only for what has no picture */
+      const pict = t.item && typeof itemArtName === 'function' ? itemArtName(t.item) : null;
+      if (!(pict && Renderer.drawItemArt?.(ctx, pict, x + 9, y + 4, 26, C.h - 8))) K.icon(ctx, t.icon, x + 22, y + C.h / 2, 20, t.col);
       ctx.font = 'bold 13px Share Tech Mono, monospace';
       let s = t.text;
       while (s.length > 2 && ctx.measureText(s).width > tw - 44) s = s.slice(0, -1);
@@ -10745,6 +10840,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* THE FIRST FIGHT OF A RUN (update233): less hull, one gun, nothing in the spare bay, no commander,
      no sidearms, and never your own yard's hull. */
   const FIRST_FIGHT = { hull: 9 };
+  /** How many of the first contract's ships never run (update394). */
+  const FIRST_STAY = 2;
   /** The carriers (update249) and how often one comes instead of the ordinary draw, from sector 2. */
   const CARRIER_POOL = ['enemy_geb', 'enemy_tefnut', 'enemy_sopdet'];
   const CARRIER_ODDS = 0.12;
@@ -11310,7 +11407,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const _runNow = Save.getRun();
     const _first = opts.first ? true : !!_runNow && (_runNow.fights ?? 0) === 0 && (_runNow.sector ?? 1) === 1 && difficulty === 'normal'
       && !opts.patrol && !BossManager.isActive && !_sectorMap?.current?.()?.wantedId;
-    if (_first && !opts.first) _markFight(difficulty, nebula, { ...opts, first: true });      // F5 in it: the lesson again, and the same ship (update393)
+    /* THE FIRST TWO SHIPS OF THE FIRST CONTRACT DO NOT RUN (update394, jj 27.12: „w 1. wyprawie zrób tak, że te 2 statki, 2 pierwsze
+       walki, nie uciekają — bo jak uciekną, ktoś nie będzie miał itemów”): their salvage is what the school port is bought with.
+       However it goes for them — beaten, bored, one man left — they stay (combat.js reads `noEscape`). */
+    const _stay = !!opts.stay || (!!_runNow && (_runNow.fights ?? 0) < FIRST_STAY && !opts.patrol && !BossManager.isActive
+      && typeof Story !== 'undefined' && Story.current?.()?.id === 'ch1');
+    if ((_first && !opts.first) || (_stay && !opts.stay)) _markFight(difficulty, nebula, { ...opts, first: _first, stay: _stay });      // F5 in it: the lesson again, and the same ship (update393)
     if (_runNow) Save.updateRun({ fights: (_runNow.fights ?? 0) + 1 });
     _spawnEnemy(difficulty, { patrol: !!opts.patrol, first: _first });
     _nebulaCombat   = nebula;
@@ -11431,6 +11533,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     STATE = 'combat'; _beginFade(); _combatTimer = 0; _combatFired = false;
     _playerShip.seatAgainst?.(_enemyShip);                 // update389
     CombatManager.begin(_playerShip, _enemyShip, difficulty === 'hard' ? 'hard' : _difficulty());
+    CombatManager.noEscape = _stay;                                   // update394
+    if (typeof Drill !== 'undefined' && !opts.patrol) CombatManager.school = Drill.schoolFight(_sectorMap);      // …and a school fight begun again after F5 is one still
     /* SHE TALKS FIRST (update231): js/patrol.js runs the calls. */
     if (opts.patrol && typeof Patrol !== 'undefined') {
       Patrol.begin(CombatManager);

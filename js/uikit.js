@@ -621,6 +621,35 @@ const UIKit = (() => {
     _paints.set(id, c);
     return c;
   }
+  /* ══ A PORT WEARS ITS HOUSE'S COLOUR ONLY WHERE IT IS LIT (update394, jj 27.12: „kolory w stacjach są zbyt mocne, to, co mieliśmy w
+     głównym porcie wcześniej … tylko te elementy, co są pomarańczowe, zmienić trzeba na kolor korporacyjny, nie wszystkie elementy”) ══
+     The hall, the deck, the station and every room in it used to be washed whole (`houseWash`). Now the walls are steel — the brown
+     of Terra's decks turned a cool grey (`DECK_STEEL`), Pegasus's pale blue taken down to it — and the hue is turned through the picture's
+     mask (`mask_<name>`, tools/v394/masks.py): lamps, rails, plates. `lit: false`: the steel alone. One copy kept a picture. */
+  const DECK_STEEL = { on: true,      // the steel's hue and how much colour is left in it; what is lit: its hue, deepened by `mul`; the light those lamps throw
+    aquarius: { hue: '#5f82b8', sat: '#7f8a9b', a: 0.84, lift: 0.05, lit: '#2f8cff', mul: '#86b6ff', glow: [72, 146, 255] },
+    pegasus:  { hue: '#7da0d0', sat: '#939fb0', a: 0.82, lift: 0.07, lit: '#5fb2ff', mul: '#bfe0ff', glow: [150, 205, 255] },
+    phoenix:  { hue: '#b08a80', sat: '#8f8583', a: 0.82, lit: '#ff3320', mul: '#ff8a76', glow: [255, 84, 56] } };
+  function deckPaint(im, house, key) {
+    const S = DECK_STEEL[house];
+    if (!HOUSE_PAINT.on || !DECK_STEEL.on || !im || !S || typeof document === 'undefined' || !document.createElement) return im;
+    const id = `deck|${house}|${key ?? im.src}`;
+    if (_paints.has(id)) return _paints.get(id);
+    let c = im;
+    try {
+      const w = im.width, h = im.height, sheet = () => { const q = document.createElement('canvas'); q.width = w; q.height = h; return q.getContext('2d'); };
+      const over = (g, op, col, a = 1) => { g.globalAlpha = a; g.globalCompositeOperation = op; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalAlpha = 1; };
+      const own = house === 'phoenix' && /^(port_|hull_)/.test(key ?? '');      // Phoenix's halls are its red already: only their amber lamps turn
+      const b = sheet(); b.drawImage(im, 0, 0, w, h); if (!own) { over(b, 'hue', S.hue, S.a); over(b, 'saturation', S.sat, S.a); } if (S.lift && !/^port_/.test(key ?? '')) over(b, 'screen', '#c8dcff', S.lift);      // not the night over a hall
+      b.globalCompositeOperation = 'destination-in'; b.drawImage(im, 0, 0, w, h); b.globalCompositeOperation = 'source-over';
+      const mask = key ? _img('mask_' + key) : null;
+      if (mask) { const q = sheet(); q.drawImage(im, 0, 0, w, h); over(q, 'hue', S.lit); over(q, 'saturation', S.lit, 0.55); over(q, 'multiply', S.mul);
+        q.globalCompositeOperation = 'destination-in'; q.drawImage(mask, 0, 0, w, h); b.drawImage(q.canvas, 0, 0); }
+      c = b.canvas;
+    } catch (e) { c = im; }
+    _paints.set(id, c);
+    return c;
+  }
   function houseWash(ctx, house, x, y, w, h, a = 1) {
     const H = HOUSE_PAINT[house];
     if (!HOUSE_PAINT.on || !H || typeof document === 'undefined') return false;
@@ -888,5 +917,5 @@ const UIKit = (() => {
   }
 
   return { SKIN, BTN, twoLines, get STEEL() { return _S(); }, FONT, ART, ICONS, ICONS_B, ICONS_H, RICH, rich, richEnd, richPieces, panel, titlePlate, card, button, bar, icon, text, nine, rgba,
-           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE, logo, LOGO, HOUSES, HOUSE_PAINT, housePaint, houseWash };
+           V57, TONE, iconFor, modal, _even, keyBox, choiceRow, portraitFrame, namePlate, pips, bubble, field, keyLook, lineIcon, LINE, logo, LOGO, HOUSES, HOUSE_PAINT, housePaint, houseWash, DECK_STEEL, deckPaint };
 })();

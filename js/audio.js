@@ -1305,7 +1305,7 @@ const Audio = (() => {
   // ── The band: songs, layers, crossfades ──────────────────
 
   const XFADE     = 1.6;    // seconds a mode change takes
-  const LOOKAHEAD = 0.35;   // seconds queued ahead on the audio clock
+  const LOOKAHEAD = 0.8;    // seconds queued ahead on the audio clock (0.35 until update394: a few slow frames and the song had a hole)
   const MAX_LIVE  = 2;      // the song playing and the one fading out
 
   let _songs        = [];     // live songs, the last one is the current

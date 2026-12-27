@@ -90,7 +90,7 @@ const Story = (() => {
       ],
       done: 'Not a scratch on the paint? Then you were lucky, or good. Mei has something for you next.' },
     { id: 'ch2', n: 2, title: 'A CAT FOR THE DUCTS', giver: 'mei', mission: 'courier',
-      teaches: ['pests'], off: ['hazards'], kitten: true, stowaways: 2,
+      teaches: ['pests'], off: ['hazards'], kitten: true, stowaways: 2, short: 4,      // update394: five jumps, as chapter 1
       line: 'Seed crates came in with passengers. Take a kitten.',
       brief: 'The last seed crates from Aquarius came with passengers — dust hoppers. They were bred to carry '
            + 'air in their cheeks; now they carry themselves into every hold on the moon. Nox had kittens. '

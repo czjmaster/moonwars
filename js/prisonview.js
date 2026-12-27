@@ -460,12 +460,17 @@ const PrisonView = (() => {
     ctx.save();
     F(0, 0, W, H, '#05070d');
     _drawWindow(t, dt);
-    // the header
+    // the header — in the ports' band when the kit is on (update394)
+    const heldN = Object.keys(heldCells()).length;
+    if (_kit() && typeof PortView !== 'undefined' && PortView.drawHead && PortView.trimmed()) {
+      const hf = _ship ? _ship.hull / Math.max(1, _ship.hullMax) : 1, cap = _ship?.getSystem?.('carbonite')?.level ?? 0, used = (_ship?.prisoners?.length ?? 0) + (_ship?.frozenCrew?.().length ?? 0);
+      PortView.drawHead(ctx, { col: '#c9a6ff', icon: 'handcuffs', label: 'PRISON', name: _p.name, line: `Block ${_p.block} — 6 cells, ${heldN} held, 2 on ice. Fields on.`,
+        gauges: _ship ? [{ icon: 'hull', label: 'HULL', v: `${_ship.hull}/${_ship.hullMax}`, f: hf, col: hf < 0.34 ? '#ff2d44' : hf < 0.67 ? '#ffd700' : '#1aff8c' }, { icon: 'carbonite', label: 'CARBONITE', v: `${used}/${cap}`, f: cap ? used / cap : 0, col: '#9fe8ff' }] : [] });
+    } else {
     F(0, 0, W, 50, 'rgba(5,6,10,0.85)'); F(0, 49, W, 1, '#c9a6ff');
     T(`⛓ ${String(_p.name).toUpperCase()}`, 24, 30, '#c9a6ff', 22, 'left', false, 'Orbitron');
     T('PRISON — intake, questions, and a warden who sells what he knows', 24, 44, '#7a90a8', 11);
-    const held = Object.keys(heldCells()).length;
-    T(`BLOCK ${_p.block} · 6 CELLS · ${held} HELD · 2 ON ICE · FIELDS ON`, 560, 30, '#8a8e9a', 11, 'left', true);
+    T(`BLOCK ${_p.block} · 6 CELLS · ${heldN} HELD · 2 ON ICE · FIELDS ON`, 560, 30, '#8a8e9a', 11, 'left', true);
     if (_ship) {
       const hc = _ship.hull < _ship.hullMax * 0.34 ? '#ff2d44' : _ship.hull < _ship.hullMax * 0.67 ? '#ffd700' : '#1aff8c';
       T(`HULL ${_ship.hull}/${_ship.hullMax}`, 900, 30, hc, 13);
@@ -473,6 +478,7 @@ const PrisonView = (() => {
       T(`CARB ${used}/${cap}`, 1010, 30, '#9fe8ff', 13);
     }
     T(`${purse()} CC`, 1250, 32, '#ffd700', 19, 'right');
+    }
     // the counters
     F(0, 352, W, 368, '#0b0c12');
     for (let x = 0; x < W; x += 64) F(x, 352, 2, 284, 'rgba(201,166,255,0.04)');

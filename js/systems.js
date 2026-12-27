@@ -195,7 +195,7 @@ const MODULE_WALL_EQ = {
                      port: { x: 84.6, y: 27.9, r: 5.6 } },
   shields_terra:   { screens: [{ x: 39.05, y: 10.6, w: 22.25, h: 8.55 }] },
   oxygen_terra:    { screens: [{ x: 38.95, y: 9.9, w: 23.8, h: 9.2 }], glass: { x: 90.2, y: 15.5, w: 2.3, h: 21 },
-                     fan: { x: 17.9, y: 30.25, r: 8.6 } },
+                     fan: { x: 18.25, y: 31.05, r: 8.5 } },                        // update394: the measured axis (it was a unit too high)
   medbay_terra:    { screens: [] },
   reactor_terra:   { screens: [{ x: 22.2, y: 12.3, w: 13.8, h: 8.25 }, { x: 63.4, y: 12.3, w: 14.1, h: 8.7 }],
                      pips: { x: 45.3, y: 13.2, w: 8.9, h: 20.5 } },
@@ -220,8 +220,9 @@ function moduleEquip(type, yard = null) {
   const t = type === 'empty' ? 'default' : (SYSTEM_ALIASES[type] ?? type), n = `room_eq_${t}_${yard}`;
   if (!MODULE_WALL_EQ[`${t}_${yard}`] || Assets.source(n) !== 'file') return null;
   const img = Assets.get(n);
-  return moduleArtFits(img) ? img : null;
+  return moduleArtFits(img) ? _deckPic(img, n) : null;
 }
+const _deckPic = (img, n) => (typeof deckPic === 'function' ? deckPic(img, n) : img);      // a port's decks in its house's colour (update394)
 /** The yard's shared wall for a module of this type when its file is there (update236), else null. */
 function moduleWall(yard, type = 'default') {
   const W = yard && MODULE_WALL[yard];
@@ -238,10 +239,10 @@ function moduleArt(type, yard = null) {
   if (typeof Assets === 'undefined' || !Assets.source || typeof HULL_GRID === 'undefined') return null;
   if (STATION_ROOM_ART.includes(type) && Assets.source('room_st_' + type) === 'file') {
     const st = Assets.get('room_st_' + type);
-    if (moduleArtFits(st)) return st;
+    if (moduleArtFits(st)) return _deckPic(st, 'room_st_' + type);
   }
   const wall = moduleWall(yard, type);
-  if (wall) return Assets.get(wall.name);
+  if (wall) return _deckPic(Assets.get(wall.name), wall.name);
   const name = type === 'empty' ? 'room_default' : 'room_' + (SYSTEM_ALIASES[type] ?? type);
   /* IN THE SHIP'S OWN COLOURS (update120): the yard's version first —
      the same palette the hull is painted in — and the plain one if that
@@ -251,7 +252,7 @@ function moduleArt(type, yard = null) {
     if (Assets.source(n) !== 'file') continue;
     const img = Assets.get(n);
     if (!moduleArtFits(img)) continue;
-    return img;
+    return _deckPic(img, n);
   }
   return null;
 }
@@ -309,6 +310,54 @@ function drawModuleArt(ctx, img, x, y, w, h) {
      and back, 0.8 s — skewed from the console's top, so they stay on it.
    `sys` keeps its own clock (`_motionT`) so a frame drawn twice does not spin twice. */
 const MODULE_MOTION = { FAN_SPEED: 9, TURBINE_SPEED: 4.2, DODGE_S: 0.8, YOKE_TILT: 0.6 };
+/* THE WHEEL OF A FAN (update394, jj 27.12: „wentylacja, animacja w modułach nie kręci się równo, środek rotuje trochę
+   nierówno”). The disc used to be cut out of the painted picture round a point up to a unit beside its true axis, and all of it
+   turned: the hub with its highlight, the guard's bars, a piece of the rim. The axis is the measured one now (the point round which
+   the picture's rings are roundest), and only the blades turn, every one alike: the clearest painted blade (`blade`, from–to in
+   degrees) copied `n` times round the axis over the plain mesh (`bed`); over them stands what does not move — the guard's bars
+   (`bar`, copied `bars` times) and the hub. A picture of one px a unit has its blades drawn (`paint`). */
+const FAN_WHEEL = {
+  oxygen_terra:    { hub: { x: 18.35, y: 31.35, r: 2.5 }, n: 6, blade: [3, 34.5], bed: [33.5, 42.5], bar: [43.4, 46.8], bars: 8 },
+  oxygen_aquarius: { hub: { x: 76.1, y: 20.1, r: 2.0 }, n: 7, blade: [216.2, 268] },
+  oxygen_pegasus:  { hub: { x: 85.95, y: 34.9, r: 1.25 }, n: 4, paint: { bed: '#1d232e', blade: '#4a7a96', light: '#8dc0d8', shade: '#2f566c' } },
+};
+FAN_WHEEL.oxygen_phoenix = FAN_WHEEL.oxygen_terra;
+const _fanWheels = new Map();
+/** The two layers of a fan, painted once a picture: { turns, stands } — or null (no canvas to paint on). */
+function fanWheel(img, key, F) {
+  const W = FAN_WHEEL[key]; if (!W || !img?.width || typeof document === 'undefined' || !document.createElement) return null;
+  const kept = _fanWheels.get(key) ?? _fanWheels.set(key, new Map()).get(key), had = kept.get(img); if (had) return had;      // by the picture too: a port's steel one beside the ship's own
+  const px = img.width / (100 * Math.max(1, Math.round(img.width / (img.height * 2)))), k = Math.max(2, 8 / px) * px, side = Math.ceil(F.r * 2 * k), D = Math.PI / 180;
+  const layer = () => { const c = document.createElement('canvas'); c.width = c.height = side; const g = c.getContext?.('2d'); if (!g || !g.drawImage) return null; g.imageSmoothingEnabled = true; g.translate(side / 2, side / 2); return g; };
+  const a = layer(), b = layer(); if (!a || !b) return null;
+  const whole = (g, x = F.x, y = F.y) => g.drawImage(img, 0, 0, img.width, img.height, -x * k, -y * k, img.width / px * k, img.height / px * k);
+  /* one wedge of the picture, turned by `to` degrees */
+  const wedge = (g, from, till, to) => { g.save(); g.rotate(to * D); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, F.r * k, (from - 0.4) * D, (till + 0.4) * D); g.closePath(); g.clip(); whole(g); g.restore(); };
+  if (W.paint) {
+    const P = W.paint, R = F.r * k; a.fillStyle = P.bed; a.beginPath(); a.arc(0, 0, R, 0, Math.PI * 2); a.fill();
+    for (let i = 0; i < W.n; i++) {                                 // a twisted blade: its lit edge leads
+      a.save(); a.rotate(i * Math.PI * 2 / W.n);
+      a.fillStyle = P.blade; a.beginPath(); a.moveTo(0, -R * 0.1); a.quadraticCurveTo(R * 0.5, -R * 0.3, R * 0.95, -R * 0.26); a.quadraticCurveTo(R * 1.0, 0, R * 0.93, R * 0.16); a.quadraticCurveTo(R * 0.5, R * 0.12, 0, R * 0.1); a.closePath(); a.fill();
+      a.strokeStyle = P.light; a.lineWidth = R * 0.055; a.beginPath(); a.moveTo(R * 0.12, -R * 0.13); a.quadraticCurveTo(R * 0.5, -R * 0.29, R * 0.94, -R * 0.25); a.stroke();
+      a.strokeStyle = P.shade; a.beginPath(); a.moveTo(R * 0.12, R * 0.1); a.quadraticCurveTo(R * 0.5, R * 0.11, R * 0.91, R * 0.14); a.stroke(); a.restore();
+    }
+  } else {
+    if (W.bed) { const step = W.bed[1] - W.bed[0]; for (let q = 0; q < 360; q += step) wedge(a, W.bed[0], W.bed[1], q); }
+    for (let i = 0; i < W.n; i++) wedge(a, W.blade[0], W.blade[1], i * 360 / W.n);
+  }
+  if (W.bar) for (let i = 0; i < W.bars; i++) wedge(b, W.bar[0], W.bar[1], i * 360 / W.bars);
+  const H = W.hub; b.save(); b.beginPath(); b.arc((H.x - F.x) * k, (H.y - F.y) * k, H.r * k, 0, Math.PI * 2); b.clip(); whole(b); b.restore();
+  const made = { img, turns: a.canvas, stands: b.canvas }; if (kept.size > 5) kept.clear(); kept.set(img, made);
+  return made;
+}
+/** A fan `F` (its axis and radius, units) of the module `key` turned by `angle`: the blades under what stands still. */
+function drawFan(ctx, img, key, F, cx, cy, kx, angle) {
+  const L = fanWheel(img, key, F), r = F.r * kx; if (!L) return false;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(cx, cy);
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.rotate(angle); ctx.drawImage(L.turns, -r, -r, r * 2, r * 2); ctx.restore();
+  ctx.drawImage(L.stands, -r, -r, r * 2, r * 2); ctx.restore();
+  return true;
+}
 function _motionNow() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000; }
 function drawModuleMotion(ctx, sys, eq, x, y, w, h, powered) {
   const t = SYSTEM_ALIASES[sys.type] ?? sys.type, S = MODULE_WALL_EQ[`${t}_${sys.yard}`];
@@ -324,7 +373,8 @@ function drawModuleMotion(ctx, sys, eq, x, y, w, h, powered) {
   if (S.fan) {                                    // the blades turn
     const F = S.fan;
     sys._fanA = ((sys._fanA ?? 0) + dt * MODULE_MOTION.FAN_SPEED * share) % (Math.PI * 2);
-    if (sys._fanA) {
+    if (drawFan(ctx, eq, `${t}_${sys.yard}`, F, x + F.x * kx, y + F.y * ky, kx, sys._fanA)) drew = true;
+    else if (sys._fanA) {
       const cx = x + F.x * kx, cy = y + F.y * ky, r = F.r * kx;
       ctx.save();
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
@@ -421,18 +471,19 @@ const MODULE_LIGHTS = {
 const FX_C = { shield: [96, 196, 255], cloak: [204, 124, 255], heal: [96, 255, 156], core: [255, 176, 64], cyan: [96, 232, 255],
                amber: [255, 166, 64], tractor: [124, 255, 196], red: [255, 84, 84], weld: [176, 226, 255] };
 const MODULE_FX = {
-  reactor_terra:    [{ k: 'spin', x: 11.9, y: 36, r: 4.6, sp: 2.4, src: 'eq' }, { k: 'spin', x: 87.5, y: 36, r: 4.6, sp: -2.4, src: 'eq' },
+  /* `hub`: the middle of a wheel that stands still (update394) — its highlight is the room's light, and it does not go round */
+  reactor_terra:    [{ k: 'spin', x: 12.35, y: 36, r: 4.15, hub: 2.55, sp: 2.4, src: 'eq' }, { k: 'spin', x: 87.6, y: 36, r: 4.15, hub: 2.55, sp: -2.4, src: 'eq' },
                      { k: 'pulse', x: 44.5, y: 13.5, w: 11.6, h: 21, c: FX_C.core, a: 0.22, f: 0.8 }],
   shields_terra:    [{ k: 'coil', x: 13.5, y: 24, w: 11.5, h: 11.5, c: FX_C.shield, dir: 'up', sp: 6 },
                      { k: 'coil', x: 78.5, y: 14.5, w: 11, h: 21.5, c: FX_C.shield, dir: 'up', sp: 6 }],
   cloaking_terra:   [{ k: 'pulse', x: 7.9, y: 24.5, w: 8, h: 8, c: FX_C.cloak, a: 0.55, f: 0.6 },
                      { k: 'pulse', x: 82.4, y: 16.75, w: 9, h: 9, c: FX_C.cloak, a: 0.55, f: 0.6, ph: 1.5 },
                      { k: 'pulse', x: 56.25, y: 28.1, w: 5, h: 5, c: FX_C.cloak, a: 0.4, f: 1.1 },
-                     { k: 'spin', x: 50.6, y: 33.1, r: 3.1, sp: 0.7, src: 'eq' }],
+                     { k: 'spin', x: 49.9, y: 32.85, r: 2.45, sp: 0.7, src: 'eq' }],
   medbay_terra:     [{ k: 'scan', x: 44, y: 12, w: 15, h: 26, c: FX_C.heal, sp: 0.5 },
                      { k: 'beat', x: 68.6, y: 20.6, w: 7.2, h: 4.6, c: FX_C.heal }],
   autorepair_terra: [{ k: 'spark', x: 81.25, y: 23.75, c: FX_C.weld }, { k: 'blink', pts: [[77.5, 17.25]], c: FX_C.amber, r: 0.9 }],
-  tractor_terra:    [{ k: 'spin', x: 74.5, y: 18.6, r: 6.4, sp: 1.3, src: 'eq' },
+  tractor_terra:    [{ k: 'spin', x: 74.7, y: 18.8, r: 5.55, hub: 1.75, sp: 1.3, src: 'eq' },
                      { k: 'coil', x: 15, y: 24, w: 19, h: 10.5, c: FX_C.tractor, dir: 'right', sp: 7 },
                      { k: 'coil', x: 69, y: 29, w: 10.4, h: 6.7, c: FX_C.tractor, dir: 'right', sp: 7 }],
   artillery_terra:  [{ k: 'chase', x0: 34, x1: 80, y: 29.6, c: FX_C.amber },
@@ -446,7 +497,7 @@ const MODULE_FX = {
   shields_aquarius: [{ k: 'run', x: 21.5, y: 28.25, r: 5, c: FX_C.cyan, sp: 2.5 }, { k: 'run', x: 78.1, y: 28.25, r: 5, c: FX_C.cyan, sp: -2.5 },
                      { k: 'pulse', x: 19, y: 25.75, w: 5, h: 5, c: FX_C.cyan, a: 0.5, f: 1.4 },
                      { k: 'pulse', x: 75.6, y: 25.75, w: 5, h: 5, c: FX_C.cyan, a: 0.5, f: 1.4, ph: 0.8 }],
-  oxygen_aquarius:  [{ k: 'spin', x: 76, y: 19.1, r: 5.4, sp: 9, src: 'art', fan: true },
+  oxygen_aquarius:  [{ k: 'spin', x: 76.1, y: 20.1, r: 5.3, sp: 9, src: 'art', fan: true },
                      { k: 'rise', x: 8.6, y: 29.5, w: 7, h: 7.6, c: FX_C.cyan }, { k: 'rise', x: 21, y: 29.5, w: 7.6, h: 7.6, c: FX_C.cyan },
                      { k: 'pulse', x: 87.5, y: 27.25, w: 5.5, h: 6.25, c: FX_C.cyan, a: 0.35, f: 0.7 }],
   reactor_aquarius: [{ k: 'coil', x: 43.5, y: 15, w: 13, h: 18, c: FX_C.core, dir: 'up', sp: 5 },
@@ -467,7 +518,7 @@ const MODULE_FX = {
   shields_pegasus:  [{ k: 'pulse', x: 11.25, y: 29.25, w: 5, h: 5, c: FX_C.shield, a: 0.6, f: 1.3 },
                      { k: 'pulse', x: 83.75, y: 29.25, w: 5, h: 5, c: FX_C.shield, a: 0.6, f: 1.3, ph: 0.9 },
                      { k: 'run', x: 13.75, y: 31.75, r: 6, c: FX_C.shield, sp: 2.6 }, { k: 'run', x: 86.25, y: 31.75, r: 6, c: FX_C.shield, sp: -2.6 }],
-  oxygen_pegasus:   [{ k: 'spin', x: 86.25, y: 35, r: 8.6, sp: 9, src: 'art', fan: true }],
+  oxygen_pegasus:   [{ k: 'spin', x: 85.95, y: 34.9, r: 7.9, sp: 9, src: 'art', fan: true }],
   medbay_pegasus:   [{ k: 'rise', x: 40.75, y: 12, w: 11.25, h: 27, c: FX_C.heal, n: 7 },
                      { k: 'pulse', x: 37, y: 9, w: 19, h: 33, c: FX_C.heal, a: 0.18, f: 0.9 }],
   reactor_pegasus:  [{ k: 'coil', x: 43.5, y: 8, w: 12.5, h: 34, c: FX_C.core, dir: 'up', sp: 6 },
@@ -514,7 +565,7 @@ function drawModuleLights(ctx, L, x, y, w, h, on, holder = null, now = _motionNo
     ctx.restore();
     return true;
   }
-  const [r, g, b] = L.col;
+  const [r, g, b] = (typeof deckGlow === 'function' && deckGlow()) || L.col;      // a port's lamps throw its house's light (update394)
   ctx.globalCompositeOperation = 'lighter';
   L.lamps.forEach(([lx, ly, lw, lh, tube], i) => {
     const breath = 1 - MODULE_LIGHTS.BREATH * (0.5 + 0.5 * Math.sin(now * 1.3 + i * 1.7));
@@ -571,7 +622,8 @@ function drawModuleFx(ctx, sys, art, eq, x, y, w, h, powered, now = _motionNow()
       const px = img.width / (100 * wide);
       sys._fxA[i] = ((sys._fxA[i] ?? 0) + dt * F.sp * (F.fan ? share : 1)) % (Math.PI * 2);
       const cx = X(F.x), cy = Y(F.y), r = F.r * kx;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+      if (F.fan && drawFan(ctx, img, `${SYSTEM_ALIASES[sys.type] ?? sys.type}_${sys.yard}`, F, cx, cy, kx, sys._fxA[i])) { ctx.restore(); n++; return; }
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); if (F.hub) ctx.arc(cx, cy, F.hub * kx, 0, Math.PI * 2, true); ctx.clip();
       ctx.imageSmoothingEnabled = true;
       ctx.translate(cx, cy); ctx.rotate(sys._fxA[i]);
       ctx.drawImage(img, (F.x - F.r) * px, (F.y - F.r) * px, F.r * 2 * px, F.r * 2 * px, -r, -r, r * 2, r * 2);
@@ -732,6 +784,8 @@ MODULE_V16.types.forEach(t => {
 });
 /** The four air lamps of a drawn room (update227), or null: the old square ones in the corner. */
 function moduleLamps(type, yard = null) {
+  /* the port's own rooms stand on the modules' wall now (update394, jj: „lampki powietrza są kwadratowe, a powinny być małe kropki”) */
+  if (STATION_ROOM_ART.includes(type) && typeof Assets !== 'undefined' && Assets.source?.('room_st_' + type) === 'file') return MODULE_WALL.terra.lamps;
   if (type === 'hangar') return moduleArt('hangar', yard) ? (HANGAR_ROOM[yard] ?? HANGAR_ROOM.terra).lamps : null;
   if (!moduleSpots(type, yard)) return null;
   const wall = moduleWall(yard, type);
@@ -755,14 +809,51 @@ function moduleSpots(type, yard = null) {
   const k = `${type === 'empty' ? 'default' : (SYSTEM_ALIASES[type] ?? type)}_${yard}`;
   return { ...(MODULE_ART_SPOTS[k] ?? {}), plate: MODULE_PLATE_OWN[k] ?? MODULE_PLATE[yard] ?? null };
 }
+/* THE MODULE'S SIGN (update394, jj 27.12: „ikonki modułów na statkach są za małe, chyba mało czytelne”): on the painted plate the
+   icon was nine pixels wide and a third of it the dashed ring round the picture. Now a lit sign hangs from the beam over that plate —
+   dark glass, a rim in the module's colour, and the picture without its ring, twice as big. Units of the room's 100 x 50 (the hangar's
+   room is 200 wide: its `x` and `w` are halves). The same rectangle answers the pointer (`badgeRect`). */
+const MODULE_SIGN = {
+  on: true,
+  terra:    { x: 4.4, y: 7.6, w: 16, h: 15.4 },
+  phoenix:  { x: 7.6, y: 7.6, w: 16, h: 15.4 },
+  aquarius: { x: 2.8, y: 3.8, w: 15, h: 14 },
+  pegasus:  { x: 4, y: 4.4, w: 15, h: 14.4 },
+  hangar:   { x: 14.6, y: 7.4, w: 7, h: 14 },
+};
+/** Where that sign hangs in a drawn room, or null: no picture, an empty bay, the port's own rooms. */
+function moduleSign(type, yard = null) {
+  if (!MODULE_SIGN.on || type === 'empty' || !moduleSpots(type, yard)?.plate) return null;
+  return type === 'hangar' ? MODULE_SIGN.hangar : MODULE_SIGN[yard] ?? null;
+}
 /** The icon on the plate of a drawn room (update220) — dim while the module has no power. */
 function drawModulePlate(ctx, type, yard, x, y, w, h, powered = true) {
   const P = moduleSpots(type, yard)?.plate;
   if (!P || type === 'empty' || typeof Renderer === 'undefined' || !Renderer.drawSystemIcon) return false;
+  const G = moduleSign(type, yard);
+  if (G) return drawModuleSign(ctx, type, x + G.x * w / 100, y + G.y * h / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H), G.w * w / 100, G.h * h / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H), powered);
   const kx = w / 100, ky = h / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H);
   const cx = x + (P.x + P.w / 2) * kx, cy = y + (P.y + P.h / 2) * ky, size = Math.min(P.w * kx, P.h * ky) * 0.78;
   const col = typeof ShipConsole !== 'undefined' ? ShipConsole.modColor(type) : '#c8e8ff';
   try { Renderer.drawSystemIcon(ctx, type, cx, cy, size, col, powered ? 0.95 : 0.4); } catch (e) { return false; }
+  return true;
+}
+/** A hex colour a share `k` of the way to white. */
+function _paler(col, k) {
+  const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col;
+  const n = parseInt(m[1], 16); return '#' + [16, 8, 0].map(s => { const v = (n >> s) & 255; return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('');
+}
+/** The sign itself, in the room's pixels (update394). */
+function drawModuleSign(ctx, type, x, y, w, h, powered = true) {
+  const col = typeof ShipConsole !== 'undefined' ? ShipConsole.modColor(type) : '#c8e8ff', u = h / 14, r = 2.2 * u, rim = powered ? col : '#66707f';
+  const lit = powered ? _paler(col, 0.32) : '#8b95a5';
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.roundRect(x - 0.6 * u, y + 0.5 * u, w + 1.2 * u, h + 0.9 * u, r + 0.5 * u); ctx.fill();   // its shadow on the wall
+  ctx.fillStyle = '#070a11'; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
+  if (powered) { ctx.globalAlpha = 0.2; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = rim; ctx.lineWidth = 1.05 * u; ctx.beginPath(); ctx.roundRect(x + 0.52 * u, y + 0.52 * u, w - 1.04 * u, h - 1.04 * u, r - 0.4 * u); ctx.stroke();
+  ctx.restore();
+  try { Renderer.drawSystemIcon(ctx, type, x + w / 2, y + h / 2, Math.min(w, h) - 2.1 * u, lit, powered ? 1 : 0.85, true); } catch (e) { return false; }
   return true;
 }
 /* Where the big display is in a module's picture (tools/room_painter.js
@@ -1156,6 +1247,8 @@ class ShipSystem {
   /** The module's badge in the corner of its room — where it is drawn,
    *  and the only place its hover answers (update90a). */
   badgeRect() {
+    const G = moduleSign(this.type, this.yard ?? null), kx = this.roomW / 100, ky = this.roomH / (HULL_GRID.MODULE_H - HULL_GRID.VENT_H);
+    if (G) return { x: this.roomX + G.x * kx - 1, y: this.roomY + G.y * ky - 1, w: G.w * kx + 2, h: G.h * ky + 2 };      // the sign's own (update394)
     return { x: this.roomX + 2, y: this.roomY + 2, w: 20, h: 20 };
   }
 

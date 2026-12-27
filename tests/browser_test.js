@@ -1608,6 +1608,99 @@ async function session13(browser) {
   } finally { await page.close(); host.close?.(); }
 }
 
+async function session14(browser) {
+  section('SESSION 14 — jj\'s list of 27.12 in a real browser: the relic, even fans, ports in steel, signs, a light moon, the windows in their real letters (update394)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    const at = (fn, a) => page.evaluate(fn, a);
+    await at(() => {
+      const T = window.__T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; if (typeof Radio !== 'undefined') Radio.LOOK.on = false; if (DockArt.PORT_SEQ) DockArt.PORT_SEQ.on = false; UI.notify = () => {}; Base.setCorp('terra'); Save.startRun();
+      const ship = T.playerShip = new Ship('scout', true, 120, 230); ['Nyx', 'Eli', 'Una'].forEach((n, i) => ship.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius'][i] }))); ship.reactor.level = 6; Tanks.ensure?.(ship); Save.updateRun({ sector: 1, fights: 3, scrap: 250 });
+      T.sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); T.STATE = 'map'; window.__log = null;
+      /* every word that is drawn, with its box in the letters it is really drawn with */
+      const g = Renderer.getCtx(), ft = g.fillText.bind(g); window.__words = (fn) => { const out = []; g.fillText = (s, x, y, m) => { const w = g.measureText(String(s)).width, px = +(/(\d+(?:\.\d+)?)px/.exec(g.font) ?? [0, 12])[1], q = g.getTransform(), k = q.a || 1, X = g.textAlign === 'center' ? x - w / 2 : g.textAlign === 'right' || g.textAlign === 'end' ? x - w : x, K = g.canvas.width / 1280; out.push({ t: String(s), x: (X * k + q.e) / K, y: ((y - px * 0.72) * k + q.f) / K, w: w * k / K, h: px * 0.74 * k / K, px }); ft(s, x, y, m); }; try { fn(g); } finally { delete g.fillText; } return out; };
+    });
+    await at(() => Promise.all(['12px "Share Tech Mono"', '20px Orbitron'].map(f => document.fonts.load(f).catch(() => 0))));
+    ok(await at(() => ['icon_tractor', 'icon_hangar', 'reward_cc', 'reward_coin', 'mask_room_wall_terra', 'mask_port_hangar_aquarius_open', 'room_st_bar'].every(n => Assets.source(n) === 'file' && Assets.get(n).width > 0)), 'the new pictures came down with the rest');
+
+    /* the relic: what is empty in the hold is empty in the picture, whichever way it lies */
+    const rel = await at(() => { const it = new CargoItem('alien_relic'), C = 40, out = []; for (let r = 0; r < 4; r++) { it.rot = r; const M = it.mask, c = document.createElement('canvas'); c.width = M[0].length * C; c.height = M.length * C; const g = c.getContext('2d'); Renderer.drawItemArt(g, itemArtName('alien_relic'), 0, 0, c.width, c.height, { rot: r }); let full = 1, empty = 0;
+        M.forEach((row, j) => row.forEach((v, i) => { const d = g.getImageData(i * C + 6, j * C + 6, C - 12, C - 12).data; let a = 0; for (let k = 3; k < d.length; k += 4) a += d[k] > 60 ? 1 : 0; a /= d.length / 4; if (v) full = Math.min(full, a); else empty = Math.max(empty, a); })); out.push({ full, empty }); } return out; });
+    ok(rel.every(q => q.full > 0.45 && q.empty < 0.12), `the relic fills its own cells and leaves the empty one empty, all four ways (${rel.map(q => `${(q.full * 100).toFixed(0)}/${(q.empty * 100).toFixed(0)}%`).join(' · ')})`);
+
+    /* a fan turned by one blade is the same fan — it is, only if it turns round its true middle */
+    const fans = await at(() => ['terra', 'phoenix', 'aquarius', 'pegasus'].map(y => { const k = `oxygen_${y}`, art = moduleArt('oxygen', y), eq = moduleEquip('oxygen', y), F = MODULE_WALL_EQ[k]?.fan ?? MODULE_FX[k].find(q => q.k === 'spin'), n = FAN_WHEEL[k].n, S = 10, R = Math.ceil(F.r * S);
+      const shot = (a) => { const c = document.createElement('canvas'); c.width = c.height = R * 2; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, R * 2, R * 2); drawFan(g, eq || art, k, F, R, R, S, a); return g.getImageData(0, 0, R * 2, R * 2).data; };
+      const A = shot(0.2), diff = (B) => { let s = 0, m = 0; for (let j = 0; j < R * 2; j++) for (let i = 0; i < R * 2; i++) if (Math.hypot(i - R, j - R) < R * 0.94) { const o = (j * R * 2 + i) * 4; s += Math.abs(A[o] - B[o]) + Math.abs(A[o + 1] - B[o + 1]) + Math.abs(A[o + 2] - B[o + 2]); m++; } return s / m; };
+      return { y, blade: diff(shot(0.2 + Math.PI * 2 / n)), half: diff(shot(0.2 + Math.PI / n)) }; }));
+    ok(fans.every(q => q.half > 3 && q.blade < q.half * 0.3), `every fan turns evenly: a blade further it is the same picture (${fans.map(q => `${q.y} ${q.blade.toFixed(1)} against ${q.half.toFixed(1)}`).join(' · ')})`);
+
+    /* the signs on her modules: twice the picture in the room's corner */
+    const big = await at(() => ['terra', 'aquarius', 'phoenix'].map(y => { const one = (on) => { MODULE_SIGN.on = on; const s = new ShipSystem('oxygen', 2); s.yard = y; s.power = 2; s.roomX = s.roomY = 0; s.roomW = 100; s.roomH = 50; s.cx = 50; s.cy = 25; const mk = (f) => { const c = document.createElement('canvas'); c.width = 400; c.height = 200; const g = c.getContext('2d'); g.scale(4, 4); f(g); return g.getImageData(0, 0, 110, 110).data; };
+        const P = drawModulePlate, bare = mk(g => { const a = moduleArt('oxygen', y), e = moduleEquip('oxygen', y); drawModuleArt(g, a, 0, 0, 100, 50); if (e) drawModuleArt(g, e, 0, 0, 100, 50); }), w = mk(g => { const a = moduleArt('oxygen', y), e = moduleEquip('oxygen', y); drawModuleArt(g, a, 0, 0, 100, 50); if (e) drawModuleArt(g, e, 0, 0, 100, 50); P(g, 'oxygen', y, 0, 0, 100, 50, true); }); void s;
+        let lit = 0; for (let i = 0; i < w.length; i += 4) if (w[i] + w[i + 1] + w[i + 2] > 460 && Math.abs(w[i] - bare[i]) + Math.abs(w[i + 1] - bare[i + 1]) + Math.abs(w[i + 2] - bare[i + 2]) > 60) lit++; return lit; }; const was = one(false), now = one(true); MODULE_SIGN.on = true; return { y, was, now }; }));
+    ok(big.every(q => q.now > q.was * 2.4 && q.now > 400), `the picture on a module's sign is lit over far more of the wall (${big.map(q => `${q.y} ${q.was} → ${q.now} px`).join(' · ')})`);
+
+    /* in flight her list answers; in a port it is not there to answer */
+    await at(() => { __T._mapView; }); const cv = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [cv.x + x * cv.width / 1280, cv.y + y * cv.height / 720];
+    const tone = {};
+    for (const kind of ['science', 'general', 'military', 'outpost']) {
+      await at((k) => { __T.station = new Station(1, 5, { type: k }); __T.station.name = 'NORTHERN-STATION'; __T.STATE = 'station'; __T._openPort(false); }, kind); await page.mouse.move(...px(70, 30)); await page.waitForTimeout(450);
+      const z = await at(() => ({ n: Renderer.getCrewMarkZones().length + Renderer.getRankZones().length + Renderer.getPowerClickZones().length, row: !!Renderer.crewRowRect(__T.playerShip.crew[0]) }));
+      ok(z.n === 0 && !z.row, `${kind}: nobody's card where the list stood in flight`);
+      const w = await at(() => { const L = __words(() => PortView.draw(Renderer.getCtx())), hit = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.t === b.t && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2) continue; if (Math.max(a.y, b.y) < 50 || Math.min(a.y, b.y) > 440) if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1) hit.push(`${a.t} × ${b.t}`); }
+        const S = PortView.STALLS.map((s, i) => { const R = PortView.signRect(PortView.stallArtRect(i)), q = L.find(l => l.t === s.name && l.y > 440); return { ok: !!q && q.x > R.x + 14 && q.x + q.w < R.x + R.w - 12, off: q ? (q.x + q.w / 2 + 0) - (R.x + R.w / 2) : 99 }; }); return { hit, S, n: L.length }; });
+      ok(w.hit.length === 0 && w.n > 20, `${kind}: no word on another in its band, on its signs, in its talk (${w.hit.slice(0, 3).join(' · ') || w.n + ' words'})`);
+      ok(w.S.every(q => q.ok), `${kind}: every seller's name inside its sign`);
+      tone[kind] = await at(() => { const g = Renderer.getCtx(), K = g.canvas.width / 1280, d = (PortView.draw(g), g.getImageData(800 * K, 300 * K, 400 * K, 80 * K).data); let steel = 0, lamp = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]), q = (m - Math.min(d[i], d[i + 1], d[i + 2])) / Math.max(1, m); if (m <= 40) continue; n++; if (q < 0.42) steel++; if (q > 0.6 && m > 90) lamp++; } return { steel: steel / n, lamp: lamp / n }; });
+    }
+    ok(['science', 'general'].every(k => tone[k].steel > 0.62 && tone[k].lamp > 0.008), `a port's rooms are steel with lights in its colour, no longer all of one colour (steel ${['science', 'general', 'military', 'outpost'].map(k => `${k} ${(tone[k].steel * 100).toFixed(0)}%`).join(' · ')}; it was 21 and 40% in the first two)`);
+    ok(await at(() => { __T.STATE = 'map'; return deckGlow() === null; }), 'and her own decks are hers again');
+    const jail = await at(() => { const bad = []; Prison.NAMES.forEach(n => { const L = __words((g) => PortView.drawHead(g, { col: '#c9a6ff', icon: 'handcuffs', label: 'PRISON', name: n, line: 'Block D — 6 cells, 5 held, 2 on ice. Fields on.', gauges: [{ icon: 'hull', label: 'HULL', v: '128/128', f: 1, col: '#1aff8c' }, { icon: 'carbonite', label: 'CARBONITE', v: '4/4', f: 1, col: '#9fe8ff' }] })); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j]; if (p.x < q.x + q.w - 1 && q.x < p.x + p.w - 1 && p.y < q.y + q.h - 1 && q.y < p.y + p.h - 1) bad.push(`${p.t} × ${q.t}`); } }); return { bad, n: Prison.NAMES.length }; });
+    ok(jail.n > 4 && jail.bad.length === 0, `${jail.n} prisons under the same band, no word on another (${jail.bad.slice(0, 2).join(' · ') || 'clean'})`);
+
+    /* the marks come with the ground: while the surface is charted there is the count alone */
+    const charting = await at(() => { MoonView.open('luna'); const at0 = MoonView.charted('luna'), W = () => __words((g) => MoonView.draw(g, 1280, 720, [])).map(q => q.t), a = W(); let n = 0; while (MoonView.charted('luna') < 1 && n++ < 2000) W(); return { at0, a, b: W() }; });
+    ok(charting.at0 < 0.9 && charting.a.some(t => /^CHARTING/.test(t)) && !charting.a.includes('PLATO RIM') && !charting.b.some(t => /^CHARTING/.test(t)) && charting.b.includes('PLATO RIM'), 'no mark over „CHARTING THE SURFACE”: they come with the ground');
+
+    /* the moon: a turned frame's own work, best of five tries (it was forty milliseconds) */
+    const moon = await at(() => { while (!MoonView.warm('luna', 60)); MoonView.open('luna'); const nop = new Proxy({}, { get: (t, k) => k === 'measureText' ? (s) => ({ width: String(s).length * 7 }) : /^create/.test(String(k)) ? () => ({ addColorStop() {} }) : k === 'canvas' ? { width: 1280, height: 720 } : () => {}, set: () => true });
+      let best = 1e9, y = 0; for (let b = 0; b < 5; b++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) { MoonView.setAngles(y += 0.03, 0.1 + i * 0.004); MoonView.draw(nop, 1280, 720, []); } best = Math.min(best, (performance.now() - t0) / 20); }
+      const D = MoonView._disc(), d = D.ctx.getImageData(0, 0, D.size, D.size).data; let q = 0, n = 0, top = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) { const m = Math.max(d[i], d[i + 1], d[i + 2]); top = Math.max(top, m); if (m > 60) { q += m - Math.min(d[i], d[i + 1], d[i + 2]); n++; } }
+      const rim = new Set(); for (let j = 0; j < D.size; j++) for (let i = 0; i < D.size; i++) { const a = d[(j * D.size + i) * 4 + 3]; if (a > 10 && a < 245) rim.add(a >> 4); } return { best, grey: q / n, top, rim: rim.size }; });
+    ok(moon.best < 16, `the globe turns in ${moon.best.toFixed(1)} ms a frame`); ok(moon.grey < 26 && moon.top > 120 && moon.rim > 6, `grey, lit, its rim soft (${moon.grey.toFixed(0)}, ${moon.top}, ${moon.rim} steps)`);
+
+    /* the pick of a reward and a chapter's end, in their real letters */
+    const pick = await at(() => { const T = __T, rec = new CrewMember({ name: 'Rhea', race: 'terra' }), K = [['scrap', 60, 'Take 60 CC'], ['fuel', 4, 'Take 4 L of He2'], ['missiles', 3, 'Take 3 missiles'], ['crew', 1, 'Take Rhea — a new crew member'], ['tankAir', 130, 'Take 130 L of air'], ['system_upgrade', 'engines', 'Take the engines upgrade']], bad = []; T.STATE = 'event';
+      for (const set of [[0, 1], [0, 2, 3], [3, 4, 5], [0, 1, 4, 3]]) { const q = set.map(i => K[i]); T.event = { title: 'DISTRESS SIGNAL', text: '', pickOne: true, pickKeys: q.map(k => k[0]), choices: q.map(k => ({ label: k[2], result: { [k[0]]: k[1], ...(k[0] === 'crew' ? { crewRec: rec } : {}) } })) };
+        const R = T._rewardPickRects(), L = __words((g) => T._drawRewardPick(g)); L.filter(l => l.y > R.cards[0].y + 8 && l.y < R.cards[0].y + R.cards[0].h).forEach(l => { if (!R.cards.some(c => l.x >= c.x + 4 && l.x + l.w <= c.x + c.w - 4)) bad.push(l.t); }); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1.5 && b.y < a.y + a.h - 1.5 && a.t !== b.t) bad.push(`${a.t} × ${b.t}`); } }
+      T.event = null; T.STATE = 'map'; return bad; });
+    ok(pick.length === 0, `the picks: every word inside its card, none on another (${pick.slice(0, 3).join(' · ') || 'clean'})`);
+    const done = await at(() => { const bad = [], C = Story.ACTS.flatMap(a => a.chapters); C.forEach((ch, i) => { const nx = C[i + 1]; let r; const L = __words((g) => { r = StoryView.drawDone(g, { ch, who: Story.giverName(ch.giver), role: Story.GIVERS?.[ch.giver]?.role ?? '', face: StoryView.giverFace(ch.giver), mouse: { x: 0, y: 0 }, doneText: Story.doneText?.(ch) ?? null, next: nx ? { n: nx.n, title: nx.title, who: Story.giverName(nx.giver), kick: Story.kick?.(nx) } : null, later: nx ? null : 'More of it is being written.' }, 60, 1280, 720); });
+        const P = r.panel, st = { x: P.x + P.w - 112 - 86, y: P.y + 24, w: 172, h: 50 }; L.forEach(l => { if (l.t === 'COMPLETE') return; if (l.x < P.x + 4 || l.x + l.w > P.x + P.w - 4 || l.y + l.h > P.y + P.h) bad.push(`${ch.id} out: ${l.t.slice(0, 24)}`); if (l.x < st.x + st.w && l.x + l.w > st.x && l.y < st.y + st.h && l.y + l.h > st.y) bad.push(`${ch.id} under the stamp: ${l.t.slice(0, 24)}`); });
+        for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const p = L[a], q = L[b]; if (p.t === 'COMPLETE' || q.t === 'COMPLETE') continue; if (p.x < q.x + q.w - 1 && q.x < p.x + p.w - 1 && p.y < q.y + q.h - 1.5 && q.y < p.y + p.h - 1.5) bad.push(`${ch.id} ${p.t.slice(0, 16)} × ${q.t.slice(0, 16)}`); } }); return { bad, n: C.length }; });
+    ok(done.n > 15 && done.bad.length === 0, `${done.n} chapters' ends: nothing out of the window, nothing under the stamp (${done.bad.slice(0, 3).join(' · ') || 'clean'})`);
+
+    /* chapter 2's short chart: every place and every name with room of its own */
+    const lay = await at(() => { const g = Renderer.getCtx(), bad = []; let n = 0, five = 0; const box = (q) => [{ k: q.kind, x: q.x - q.w, y: q.y - (q.above ? q.h : q.up), w: q.w * 2, h: (q.above ? q.h : q.up) + q.h }, ...(q.plates ?? []).map(p => ({ k: p.t, ...p }))]; Save.updateRun({ story: 'ch2', sector: 1, maps: 394 }); const cur = Story.current; Story.current = () => Story.chapterById('ch2');
+      try { for (let s = 1; s <= 60; s++) { const m = new SectorMap(1, s * 104729, 2, 1, true); m.revealed = true; if (new Set(m.nodes.filter(q => !q.secret).map(q => q.col)).size === 6) five++; for (let j = 0; j < s % 4; j++) { const nx = m.reachable(); if (!nx.length) break; m.travelTo(nx[j % nx.length].id); m.unlockNext(); }
+        g.save(); g.translate(220, 128); MapArt.draw(g, m, 1); g.restore(); n++; const L = MapArt.plan(m).list; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) box(L[i]).forEach(a => box(L[j]).forEach(b => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 2.6 && h > 2.6) bad.push(`${s} ${a.k} × ${b.k}`); })); } } finally { Story.current = cur; }
+      return { n, five, bad }; });
+    ok(lay.five === lay.n && lay.bad.length === 0, `chapter 2's chart: five jumps on every one of ${lay.n}, nothing on anything (${lay.bad.slice(0, 3).join(' · ') || 'none'})`);
+
+    /* the fight's highest mountain has a summit, not a cut */
+    const top = await at(() => { const im = Assets.get('bg_combat_far'), c = document.createElement('canvas'); c.width = im.width; c.height = 30; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, im.width, 30).data, row = (y) => { let n = 0; for (let x = 0; x < im.width; x++) if (d[(y * im.width + x) * 4 + 3] > 128) n++; return n; }; return [row(0), row(12)]; });
+    ok(top[0] < 24 && top[1] > top[0] + 20, `the mountain comes to a point (${top[0]} px across at the top, ${top[1]} a little lower)`);
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
 (async () => {
   const browser = await launchBrowser();
   if (!browser) process.exit(0);
@@ -1625,6 +1718,7 @@ async function session13(browser) {
     await session11(browser);
     await session12(browser);
     await session13(browser);
+    await session14(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

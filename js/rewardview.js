@@ -37,10 +37,11 @@ const RewardView = (() => {
   /** Each badge's icon (update291): the stat silhouette the same word carries in every text. */
   const BADGE_ICON = { fuel: 'fuel', fuelBurn: 'fuel', air: 'air', airLost: 'air', he3: 'he3', missiles: 'ammo', torpedoes: 'ammo',
                        cc: 'credits', paid: 'credits', hurt: 'medical', karmaUp: 'maat', karmaDown: 'maat', upgrade: 'repair',
-                       burnout: 'fire', weapon: 'dmg', gun: 'dmg', crew: 'xp' };
+                       burnout: 'fire', weapon: 'dmg', gun: 'dmg', crew: 'xp', mend: 'repair', item: 'cargo' };
   function pick(d) {
     if (!d) return { kind: 'nothing' };
     if (d.item) return { kind: 'item', key: d.item, badge: 'STOWED' };
+    if (d.items?.length) return _good(d.items[0]);                              // update394: a ration, a medkit, a crate
     if (d.newCrew?.length) return { kind: 'crew', rec: d.newCrew[0], badge: d.newCrew.length > 1 ? `+${d.newCrew.length} CREW` : 'NEW CREW' };
     if (d.newPets?.length) return { kind: 'pet', rec: d.newPets[0], badge: 'ABOARD' };
     if (d.levelsUp?.length) return { kind: 'upgrade', sys: d.levelsUp[0], badge: `LEVEL ${d.levelsUp[0].level}` };
@@ -54,10 +55,14 @@ const RewardView = (() => {
     if ((d.fuel ?? 0) < 0) return { kind: 'fuelBurn', badge: `−${_L(-d.fuel)} L He2` };
     if ((d.air ?? 0) < 0) return { kind: 'airLost', badge: `${d.air} L AIR` };
     if ((d.cc ?? 0) < 0) return { kind: 'paid', badge: `${d.cc} CC` };
+    if ((d.hull ?? 0) > 0) return { kind: 'mend', badge: `HULL +${d.hull}` };
+    if ((d.hull ?? 0) < 0) return { kind: 'hurt', badge: `HULL −${-d.hull}` };
     if ((d.karma ?? 0) > 0) return { kind: 'karmaUp', badge: `+${d.karma} KARMA` };
     if ((d.karma ?? 0) < 0) return { kind: 'karmaDown', badge: `${d.karma} KARMA` };
     return { kind: 'nothing' };
   }
+  /** A thing that came into the hold, by its own picture and name (update394). */
+  const _good = (q) => ({ kind: 'item', key: q.key, meta: q.meta ?? null, n: q.n, badge: `+${q.n} ${String(q.label ?? q.key).toUpperCase()}` });
 
   /* EVERY REWARD, NOT THE FIRST (update185, jj 31.10: "nieraz mamy 2
      nagrody, one powinny być uwzględnione, a zawsze obrazek tylko jednej").
@@ -68,6 +73,7 @@ const RewardView = (() => {
     const out = [];
     const add = (p) => { if (p && !out.some(o => o.kind === p.kind)) out.push(p); };
     if (d.item) add({ kind: 'item', key: d.item, badge: 'STOWED' });
+    (d.items ?? []).forEach(q => { if (!out.some(o => o.kind === 'item' && o.key === q.key && o.meta === q.meta)) out.push(_good(q)); });      // update394
     if (d.newCrew?.length) add({ kind: 'crew', rec: d.newCrew[0], badge: d.newCrew.length > 1 ? `+${d.newCrew.length} CREW` : 'NEW CREW' });
     if (d.newPets?.length) add({ kind: 'pet', rec: d.newPets[0], badge: 'ABOARD' });
     if (d.levelsUp?.length) add({ kind: 'upgrade', sys: d.levelsUp[0], badge: `LEVEL ${d.levelsUp[0].level}` });
@@ -81,6 +87,8 @@ const RewardView = (() => {
     if ((d.fuel ?? 0) < 0) add({ kind: 'fuelBurn', badge: `−${_L(-d.fuel)} L He2` });
     if ((d.air ?? 0) < 0) add({ kind: 'airLost', badge: `${d.air} L AIR` });
     if ((d.cc ?? 0) < 0) add({ kind: 'paid', badge: `${d.cc} CC` });
+    if ((d.hull ?? 0) > 0) add({ kind: 'mend', badge: `HULL +${d.hull}` });
+    if ((d.hull ?? 0) < 0) add({ kind: 'hurt', badge: `HULL −${-d.hull}` });
     if ((d.karma ?? 0) > 0) add({ kind: 'karmaUp', badge: `+${d.karma} KARMA` });
     if ((d.karma ?? 0) < 0) add({ kind: 'karmaDown', badge: `${d.karma} KARMA` });
     return out.length ? out : [{ kind: 'nothing' }];
@@ -99,6 +107,7 @@ const RewardView = (() => {
     fuel: '#4dd8c0', fuelBurn: '#ffb020', air: '#8fe4ff', he3: '#cfe4ff', airLost: '#ffb020', missiles: '#ffb347', cc: '#ffd700', paid: '#ff9a50',
     gun: '#ff7c20', crewOffer: '#4db8ff', item: '#bfe6ff',
     karmaUp: '#1aff8c', karmaDown: '#ff5566', nothing: '#4a6080',
+    mend: '#ffb020', face: '#4db8ff', stage: '#4db8ff',                  // update394
   };
 
   function _rng(seed) {
@@ -106,7 +115,79 @@ const RewardView = (() => {
     return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   }
 
+  /* THE THINGS AS THEY ARE PAINTED, UNDER A LAMP (update394, jj 27.12: a result „pusty, bez obrazka”, and the pick of a reward among
+     the windows „do poprawki UI”): a dark hall, a lamp in the outcome's colour over a ring on the floor, and on the ring the thing
+     itself — its picture from the hold, the credits as a pile of coins (tools/v394/coins.py) — with how many of it. Off: the
+     little drawings of update140. */
+  const LOOK = { stage: true };
+  const _pic = (n) => { if (!LOOK.stage || typeof Assets === 'undefined' || !Assets.source || Assets.source(n) !== 'file') return null; const i = Assets.get(n); return i && i.width ? i : null; };
+  const _floor = (A) => ({ x: A.x + A.w / 2, y: A.y + A.h * (A.h > A.w * 0.62 ? 0.76 : 0.82), rx: Math.min(A.w * 0.4, A.h * 0.62) });
+  function _stage(ctx, A, kind, t) {
+    const c = TINT[kind] || '#4a6080', F = _floor(A);
+    const g = ctx.createLinearGradient(0, A.y, 0, A.y + A.h); g.addColorStop(0, '#0d1628'); g.addColorStop(0.62, '#0a111f'); g.addColorStop(1, '#05080f');
+    ctx.fillStyle = g; ctx.fillRect(A.x, A.y, A.w, A.h);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const l = ctx.createLinearGradient(0, A.y, 0, F.y); l.addColorStop(0, c + '16'); l.addColorStop(1, c + '03'); ctx.fillStyle = l;      // the lamp, its edges soft
+    for (const w of [1.16, 1.0, 0.82, 0.62]) { ctx.beginPath(); ctx.moveTo(F.x - F.rx * 0.36 * w, A.y); ctx.lineTo(F.x + F.rx * 0.36 * w, A.y); ctx.lineTo(F.x + F.rx * 1.08 * w, F.y); ctx.lineTo(F.x - F.rx * 1.08 * w, F.y); ctx.closePath(); ctx.fill(); }
+    if (kind === 'stage' || kind === 'face') { ctx.restore(); return; }                   // the hall alone, somebody else stands in it
+    ctx.save(); ctx.translate(F.x, F.y); ctx.scale(1, 0.26);
+    const r = ctx.createRadialGradient(0, 0, 2, 0, 0, F.rx * 1.2); r.addColorStop(0, c + '66'); r.addColorStop(0.6, c + '24'); r.addColorStop(1, c + '00'); ctx.fillStyle = r; ctx.beginPath(); ctx.arc(0, 0, F.rx * 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = c + '9c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, F.rx, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c + '4a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, F.rx * 0.8, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    const q = _rng(kind.length * 977 + 13);
+    for (let i = 0; i < 9; i++) { const ph = (t * (0.05 + q() * 0.08) + q()) % 1, x = F.x + (q() - 0.5) * F.rx * 2; ctx.fillStyle = `rgba(214,232,255,${(0.5 * Math.sin(ph * Math.PI)).toFixed(3)})`; ctx.fillRect(x, F.y - ph * (F.y - A.y), 1.5, 1.5); }
+    ctx.restore();
+  }
+  /** A picture standing on the ring; `n`: how many, on a plate at its foot; `dim`: going away. */
+  function _thing(ctx, img, A, t, o = {}) {
+    const F = _floor(A), bw = Math.min(A.w * (o.w ?? 0.74), F.rx * 2.1), bh = (F.y - A.y) * (o.h ?? 0.86), k = Math.min(bw / img.width, bh / img.height), w = img.width * k, h = img.height * k;
+    const bob = o.still ? 0 : Math.sin(t * 1.7) * Math.min(3, A.h * 0.02), y = F.y + F.rx * 0.1 - h + bob + (o.dy ?? 0);
+    ctx.save(); ctx.globalAlpha = o.dim ?? 1;
+    ctx.save(); ctx.translate(F.x, F.y + F.rx * 0.08); ctx.scale(1, 0.24); const g = ctx.createRadialGradient(0, 0, 1, 0, 0, w * 0.62); g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, w * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(img, F.x - w / 2, y, w, h); ctx.restore();
+    if ((o.n ?? 1) > 1) {
+      const s = `×${o.n}`; ctx.font = 'bold 15px Share Tech Mono, monospace'; ctx.textAlign = 'center'; const tw = Math.max(28, (ctx.measureText(s)?.width ?? 18) + 14), x = Math.min(A.x + A.w - tw - 6, F.x + w / 2 - tw * 0.4), yy = y + h - 20;
+      ctx.fillStyle = 'rgba(6,9,16,0.92)'; ctx.fillRect(x, yy, tw, 20); ctx.strokeStyle = o.col ?? '#ffd27a'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, yy + 0.75, tw - 1.5, 18.5); ctx.fillStyle = '#ffffff'; ctx.fillText(s, x + tw / 2, yy + 15);
+    }
+    return { x: F.x - w / 2, y, w, h };
+  }
+  /** What the drawn stage has a painted picture for; false: the old drawing. */
+  function _painted(ctx, pic, A, t) {
+    const kind = pic?.kind, name = { cc: 'reward_cc', paid: 'reward_cc', missiles: 'item_missile_rack', fuel: 'item_he2_large', fuelBurn: 'item_he2_large', air: 'item_air_large', airLost: 'item_air_large', he3: 'item_he3_ore', mend: 'item_plating' }[kind]
+      ?? (kind === 'item' && pic.key && !pic.meta && typeof itemArtName === 'function' ? itemArtName(pic.key) : null), img = name ? _pic(name) : null;
+    if (kind === 'face' && pic.sp) return _face(ctx, pic, A, t);
+    if (!img) return false;
+    const away = kind === 'paid' || kind === 'fuelBurn' || kind === 'airLost', B = _thing(ctx, img, A, t, { n: kind === 'item' ? pic.n : 1, col: TINT[kind], still: kind === 'cc' || away, dim: away ? 0.72 : 1 });
+    if (kind === 'cc' || kind === 'paid') {                    // one after another onto the stack, or off it
+      const coin = _pic('reward_coin'), q = _rng(31); if (coin) for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.55 + i / 4) % 1, side = (i % 3 - 1) * B.w * 0.24, w = B.w * 0.27, h = w * coin.height / coin.width, wob = Math.abs(Math.cos(t * 5 + i * 1.7)) * 0.75 + 0.25, dx = (q() - 0.5) * B.w * 0.2, top = B.y + B.h * [0.3, 0.12, 0.42][i % 3];
+        const x = A.x + A.w / 2 + side + dx * (kind === 'cc' ? 1 - ph : ph), y = kind === 'cc' ? A.y - h + (top - A.y + h) * ph * ph : top - (top - A.y + h) * ph;
+        ctx.save(); ctx.globalAlpha = kind === 'cc' ? Math.min(1, (1 - ph) * 6) : 1 - ph; ctx.translate(x, y); ctx.scale(1, wob); ctx.drawImage(coin, -w / 2, -h / 2, w, h); ctx.restore();
+      }
+    }
+    if (kind === 'mend') for (let i = 0; i < 3; i++) { const q = _rng(7 + i + Math.floor(t * 2.2 + i / 3) * 13), ph = (t * 2.2 + i / 3) % 1, x = B.x + B.w * (0.2 + 0.6 * q()), y = B.y + B.h * 0.5; for (let j = 0; j < 5; j++) { ctx.fillStyle = `rgba(255,${200 + Math.round(q() * 50)},120,${(1 - ph).toFixed(2)})`; ctx.fillRect(x + (q() - 0.5) * 40 * ph, y - q() * 26 * ph + 22 * ph * ph, 2, 2); } }
+    if (!away && Math.floor(t * 2.4) % 3 === 0) { const gx = B.x + B.w * 0.68, gy = B.y + B.h * 0.2; ctx.fillStyle = '#ffffff'; ctx.fillRect(gx, gy - 5, 2, 12); ctx.fillRect(gx - 5, gy, 12, 2); }
+    return true;
+  }
+  /** Whoever told what came of it (update394): his face, his name; a voice on the channel behind its scan lines. */
+  function _face(ctx, pic, A, t) {
+    if (typeof CrewArt === 'undefined' || !CrewArt.portrait) return false;
+    const sp = pic.sp, s = Math.floor(Math.min(96, A.h * 0.58) / 48) * 48 || 48, x = Math.round(A.x + (A.w - s) / 2), y = Math.round(A.y + (A.h - s) / 2 - (A.h > 120 ? 14 : 0));
+    const seed = sp.rec ? CrewArt.seedOf(sp.rec) : Number.isFinite(sp.seed) ? sp.seed | 0 : CrewArt.strHash(`${sp.name ?? ''}|${sp.role ?? ''}`);
+    const face = { ...CrewArt.faceOf(seed, sp.rec?.race ?? sp.race ?? null) }; face.blink = ((t + 0.4) % 3.4) < 0.12;
+    if (typeof UIKit !== 'undefined' && UIKit.portraitFrame) UIKit.portraitFrame(ctx, x, y, s, s, { accent: pic.them ? '#ffd780' : '#4db8ff' });
+    ctx.fillStyle = '#0a1220'; ctx.fillRect(x, y, s, s); ctx.save(); ctx.imageSmoothingEnabled = false;
+    const colour = sp.colour ?? (sp.rec && typeof crewColor === 'function' ? crewColor(sp.rec) : '#8a8d93'), paint = () => CrewArt.portrait(ctx, x, y, colour, face, s);
+    if (typeof Palette !== 'undefined' && Palette.raw) Palette.raw(paint); else paint();
+    ctx.restore();
+    if (pic.them) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; for (let yy = y; yy < y + s; yy += 3) ctx.fillRect(x, yy, s, 1); }
+    if (A.h > 120) { ctx.textAlign = 'center'; ctx.fillStyle = '#eef4ff'; ctx.font = 'bold 13px Share Tech Mono, monospace'; ctx.fillText(String(sp.name ?? sp.role ?? '').toUpperCase().slice(0, 20), A.x + A.w / 2, y + s + 26);
+      if (sp.name && sp.role) { ctx.fillStyle = '#93a4bc'; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText(String(sp.role).slice(0, 28), A.x + A.w / 2, y + s + 42); } }
+    return true;
+  }
+
   function _bg(ctx, A, kind, t) {
+    if (LOOK.stage && ctx.createLinearGradient && ctx.createRadialGradient) return _stage(ctx, A, kind, t);
     const g = ctx.createLinearGradient?.(0, A.y, 0, A.y + A.h);
     if (g) { g.addColorStop(0, '#0a1020'); g.addColorStop(1, '#04060c'); ctx.fillStyle = g; }
     else ctx.fillStyle = '#070b14';
@@ -169,7 +250,8 @@ const RewardView = (() => {
     ctx.beginPath(); ctx.rect(A.x, A.y, A.w, A.h); ctx.clip();
     _bg(ctx, A, kind, t);
 
-    if (kind === 'cc' || kind === 'paid') {
+    if (LOOK.stage && (kind === 'stage' || _painted(ctx, pic, A, t))) { /* the thing itself (update394) */ }
+    else if (kind === 'cc' || kind === 'paid') {
       const n = 6;
       for (let i = 0; i < n; i++) _coin(ctx, cx, cy + 40 - i * 7, 26);
       const r = _rng(31);
@@ -209,7 +291,7 @@ const RewardView = (() => {
       if (Math.floor(t * 3) % 2 === 0) { ctx.fillStyle = '#e8f6ff'; ctx.fillRect(cx + 10, cy - 24, 2, 6); ctx.fillRect(cx + 8, cy - 22, 6, 2); }
     } else if (kind === 'item' && pic.key && typeof LootScreen !== 'undefined' && LootScreen.drawCargoItem && typeof CargoItem !== 'undefined') {
       /* A THING CARRIED HOME (update301): the finale's stone, standing in the frame as it lies in the hold */
-      const it = new CargoItem(pic.key), C = LootScreen.CELL ?? 36;
+      const it = new CargoItem(pic.key, pic.meta ?? null), C = LootScreen.CELL ?? 36;
       const sc = Math.min(2.4, (A.h - 40) / (C * (it.def.h ?? 1)), (A.w - 40) / (C * (it.def.w ?? 1)));
       ctx.save(); ctx.translate(cx, cy + Math.sin(t * 1.6) * 2); ctx.scale(sc, sc);
       try { LootScreen.drawCargoItem(ctx, it, -C * (it.def.w ?? 1) / 2, -C * (it.def.h ?? 1) / 2, 1, false, false); } catch (e) { /* a picture only */ }
@@ -366,7 +448,7 @@ const RewardView = (() => {
     }
   }
 
-  return { pick, pickAll, draw, drawAll, offer, TINT, MAX_PICS, drawCatPortrait };
+  return { LOOK, pick, pickAll, draw, drawAll, offer, TINT, MAX_PICS, drawCatPortrait };
 
   /** A sitting cat, three-quarter, ~110 px tall at k = 1 — her tail sways, she blinks. `col` her coat. */
   function drawCatPortrait(ctx, cx, cy, k, col, t) {

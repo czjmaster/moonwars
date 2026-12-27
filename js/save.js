@@ -415,6 +415,8 @@ const Save = (() => {
     return {
       // Which moon we are flying over. See REGIONS above.
       region:    DEFAULT_REGION,
+      // The rules its charts are laid out by (update394): a chapter's short map only for a run begun with it.
+      maps:      394,
       // Map progress
       sector:    1,
       nodeIndex: 0,

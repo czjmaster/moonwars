@@ -95,6 +95,7 @@ class Combat {
     this.enemyShip   = enemyShip;
     this._ai         = AI_DEFS[difficulty] || AI_DEFS.normal;
     this.school = 0; this._schoolPaid = false;   // chapter 1's school fight, set by game.js after (update366)
+    this.noEscape = false;                       // the first contract's first ships do not run, set by game.js after (update394)
     this._projectiles = [];
     if (typeof WeaponArt !== 'undefined') WeaponArt.clear();   // no scorch from the last fight
     if (typeof PixFX !== 'undefined') PixFX.clear();           // …and no blast of the last one still playing (update286)
@@ -448,6 +449,7 @@ class Combat {
       if (this._ai === AI_DEFS.boss) this.enemyShip.isBoss = true;
       let W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
       if (typeof Lens !== 'undefined') W = Lens.at(W).x;                     // the screen's edge, in the hulls' own pixels (update391)
+      this.chase.max = this.noEscape ? CHASE.STAY_GAP : null;                // she keeps ahead, never away (update394)
       if (Chase.step(this.chase, this.playerShip, this.enemyShip, dt, W) === 'escaped') {
         this.state = COMBAT_STATE.ENEMY_FLED;
         this.escapeWhy = 'outrun';
@@ -501,7 +503,8 @@ class Combat {
        warning was a lie. Since 90a it has a working engine level too. */
     /* Nothing on the ground jumps away (update94): bunkers and mechs. */
     const grounded = !!this.enemyShip.layout?.grounded;
-    if (!this._escapeRolled && !this.enemyShip.isDerelict && !grounded &&
+    const stays = grounded || this.noEscape;                  // …nor the first contract's first two (update394)
+    if (!this._escapeRolled && !this.enemyShip.isDerelict && !stays &&
         this.enemyShip.hull <= this.enemyShip.hullMax * 0.45) {
       this._escapeRolled = true;
       if (this._ai !== AI_DEFS.boss && !this.surrenderOffer && Math.random() < 0.45) {
@@ -518,7 +521,7 @@ class Combat {
      * same 11 s, the same bar, the same counter (kill the cockpit or
      * the engines). Never the boss, never a wreck, never while a
      * surrender is on the table. The clock waits while it is. */
-    if (this._ai !== AI_DEFS.boss && !this.enemyShip.isDerelict && !grounded && !this.enemyEscapeActive
+    if (this._ai !== AI_DEFS.boss && !this.enemyShip.isDerelict && !stays && !this.enemyEscapeActive
         && !this.enemyShip.layout?.customs) {           // customs wait on purpose (update171)
       const seen = (typeof Ship !== 'undefined' && Ship.harmToPlayer) ? Ship.harmToPlayer() : 0;
       if (seen !== this._harmSeen) { this._harmSeen = seen; this._noHarmT = 0; }
@@ -551,7 +554,7 @@ class Combat {
      * and he spools the drive, whatever the hull says. Same bar, same
      * counter: kill the cockpit or the engines. Not the boss, not a
      * wreck, not on the ground, not while a surrender is on the table. */
-    if (this._ai !== AI_DEFS.boss && !this.enemyShip.isDerelict && !grounded &&
+    if (this._ai !== AI_DEFS.boss && !this.enemyShip.isDerelict && !stays &&
         !this.enemyEscapeActive && !this.surrenderOffer && !this._aloneRolled) {
       const left = this.enemyShip.crew.filter(c => c.alive && !c.isPet && !c.isPrisoner && !c.isPlayer && !c.isPest);
       const away = (typeof Ship !== 'undefined') && this.playerShip?.crew?.some(c => c.alive && !c.isPlayer && !c.isPrisoner);

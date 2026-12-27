@@ -1222,8 +1222,8 @@ const BaseScreen = (() => {
     } else if (_screen) {
       /* Under the briefing (update138) nothing of the base is drawn: it
          covers the whole screen, and the hangar under it was building a
-         second picture of the same ship every frame. */
-      Renderer.drawBackground(0);
+         second picture of the same ship every frame. The moon's screen lays its own sky (update394: it was drawn twice) */
+      if (_screen !== 'moon') Renderer.drawBackground(0);
     } else {
       /* INSIDE A BUILDING (update152, jj: "klikamy w hangar, to idziemy do
          hangaru, i exit — do wszystkich"). No tab bar: the town is the way

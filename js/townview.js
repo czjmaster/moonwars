@@ -930,11 +930,14 @@ const TownView = (() => {
      opened. Click one: BaseScreen opens it. Painting units; `_crateRects` gives where each stands. */
   /* update365 (jj: „skrzynie, które zdobywamy, większe i odróżnione od tych z animacji”): 120 × 68 and 150 × 84, a bobbing
      arrow over each and a beacon on its lid — the crane's are plain cargo */
-  const YARD = { x: 500, step: 180, ground: 1052, box: { w: 144, h: 84 }, big: { w: 176, h: 103 }, max: 6 };   // update366: the HD art has a margin — bigger still
+  /* update394 (jj 27.12, an arrow on his picture): the first one stood at the hangar's corner, by the crane's cargo — it stands in
+     front of the hangar's doors now, a little nearer the rails; five or six of them start further left, so the row ends before the hill */
+  const YARD = { x: 700, right: 1530, step: 180, ground: 1036, box: { w: 144, h: 84 }, big: { w: 176, h: 103 }, max: 6 };   // update366: the HD art has a margin — bigger still
   function _crateRects(list) {
-    return (list ?? []).slice(0, YARD.max).map((c, i) => {
+    const row = (list ?? []).slice(0, YARD.max), x0 = Math.min(YARD.x, YARD.right - row.length * YARD.step);
+    return row.map((c, i) => {
       const B = c.tier === 'act' ? YARD.big : YARD.box;
-      return { c, x: YARD.x + i * YARD.step + (YARD.step - B.w) / 2, y: YARD.ground - B.h, w: B.w, h: B.h };
+      return { c, x: x0 + i * YARD.step + (YARD.step - B.w) / 2, y: YARD.ground - B.h, w: B.w, h: B.h };
     });
   }
   function _drawYardCrates(ctx, list, T, mx, my) {

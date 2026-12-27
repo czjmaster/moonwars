@@ -1223,7 +1223,7 @@ const LootScreen = (() => {
                                          { dim: !!it.damaged, fill: itemBox(it.defKey), qty: it.qty })) {
       /* the open case with as many pieces in it as there are (update212) */
     } else if (typeof itemArtName === 'function' && itemArtName(it.defKey)
-               && Renderer.drawItemArt?.(ctx, itemArtName(it.defKey), px + (it.isVessel ? 7 : 2), py + 2, w - (it.isVessel ? 9 : 4), h - 4, { dim: !!it.damaged })) {
+               && Renderer.drawItemArt?.(ctx, itemArtName(it.defKey), px + (it.isVessel ? 7 : 2), py + 2, w - (it.isVessel ? 9 : 4), h - 4, { dim: !!it.damaged, rot: it.def.cells ? it.rot : null })) {
       /* its own picture — a He2 or air container by its size, or any item the
          painters drew (update199; update177: jj's canister for every He2) */
     } else if (Renderer.drawCargoPict && ['fuel', 'missiles', 'heal', 'food'].includes(it.def.kind)) {
