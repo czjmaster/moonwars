@@ -777,6 +777,7 @@ const StoryView = (() => {
   function drawObjectives(ctx, ch, list, x, y, o = {}) {
     if (!ch || !list?.length) return null;
     const w = o.w ?? OBJ.W, P = OBJ.PAD;
+    if (o.yard && !o.compact && typeof FlightKit !== 'undefined' && FlightKit.on()) return FlightKit.objectives(ctx, ch, list, _kick(ch));      // in the windows' finish (update395)
     ctx.save();
     if (o.compact) {
       const left = list.filter(t => !t.done), first = left[0] ?? list[list.length - 1];

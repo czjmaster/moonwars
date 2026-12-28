@@ -307,7 +307,7 @@ const EventView = (() => {
 
   function _accentOf(who, sp) {
     if (who === 'us') return COL.ours;
-    return sp?.hostile ? COL.hostile : COL.stranger;
+    return sp?.patrol ? '#5fe8ff' : sp?.hostile ? COL.hostile : COL.stranger;
   }
 
   function _portrait(ctx, who, sp, at) {
@@ -445,7 +445,8 @@ const EventView = (() => {
     if (them) {
       ctx.fillStyle = accent; ctx.fillRect(P.x + 22, P.y + 14, 3, 36);
       ctx.fillStyle = accent; ctx.font = '11px Share Tech Mono, monospace';
-      ctx.fillText(hostile ? 'HOSTILE CHANNEL' : 'OPEN CHANNEL', P.x + 34, P.y + 25);
+      ctx.fillText(them.patrol ? 'PATROL CHANNEL' : hostile ? 'HOSTILE CHANNEL' : 'OPEN CHANNEL', P.x + 34, P.y + 25);
+      if (them.patrol && typeof Patrol !== 'undefined') Patrol.badge(ctx, P.x + P.w - 112, P.y + 31, 36);      // her sign by the lamp (update395)
       ctx.fillStyle = COL.speech; ctx.font = '18px Orbitron, monospace';
       ctx.fillText(_fit(ctx, ev.title, P.w - 190), P.x + 34, P.y + 48);
       const on = Math.floor(v.t * 2) % 2 === 0;

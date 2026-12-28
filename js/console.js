@@ -442,6 +442,17 @@ const ShipConsole = (() => {
     const mods = (ship?.systems ?? []).filter(s => s.maxPower > 0 && s.type !== 'reactor');
     return idx != null ? mods[+idx] ?? null : mods.find(s => s.type === type) ?? null;
   }
+  /** A page that is not the orders, drawn into `body`; what its title bar has to say comes back (update395: the flight
+   *  panels in the windows' finish lay the same pages into a screen of their own — flightkit.js). */
+  function drawPage(ctx, ship, page, body, t, R, Y) {
+    if (page === 'yard') {
+      drawMotif(ctx, Y.motif, body.x, body.y, body.w, body.h, t, R, Y, true);
+      const H = _motifHead; return { title: H?.a ?? Y.label, right: H?.b ?? null, col: H?.ca ?? Y.dial.ink };
+    }
+    const sys = _mfdSys(ship, page);
+    if (sys) _drawSysPage(ctx, ship, sys, body, Y);
+    return { title: sys ? String(sys.label ?? sys.type).toUpperCase() : '—', right: null, col: sys ? modColor(sys.type) : Y.dial.ink };
+  }
   /** The screen: its title bar with the arrows, and the page. Returns where things are. */
   function drawMFD(ctx, ship, x, y, w, h, t, R, Y) {
     const page = mfdPage(ship), P = mfdPages(ship), n = P.indexOf(page);
@@ -455,15 +466,7 @@ const ShipConsole = (() => {
       const has = (typeof Game !== 'undefined' && Game.hasCommander) ? Game.hasCommander() : true;
       const crew = !has && !!Game.ordersOpen?.();             // nobody in the chair yet: the crew's own word (update310)
       title = has ? 'ORDERS · 1 KN' : crew ? 'ORDERS · NO CAPTAIN' : 'NO COMMANDER'; tcol = has ? Y.dial.ink : crew ? '#ffb020' : '#ff7c20';   // update345: nothing goes till the captain (a wreck is walked)
-    } else if (page === 'yard') {
-      drawMotif(ctx, Y.motif, body.x, body.y, body.w, body.h, t, R, Y, true);
-      const H = _motifHead; title = H?.a ?? Y.label; right = H?.b ?? null; tcol = H?.ca ?? tcol;
-    } else if (page !== 'orders') {
-      const sys = _mfdSys(ship, page);
-      title = sys ? String(sys.label ?? sys.type).toUpperCase() : '—';
-      tcol = sys ? modColor(sys.type) : tcol;
-      if (sys) _drawSysPage(ctx, ship, sys, body, Y);
-    }
+    } else ({ title, right, col: tcol } = drawPage(ctx, ship, page, body, t, R, Y));
     // the title bar: ◀ TITLE ▶, and the page dots under it
     ctx.fillStyle = Y.box; ctx.fillRect(x + 1, y + 1, w - 2, MFD_HEAD - 1);
     ctx.fillStyle = Y.edge; ctx.fillRect(x + 1, y + MFD_HEAD, w - 2, 1);
@@ -618,6 +621,8 @@ const ShipConsole = (() => {
   let _mfd = null;
   /** Where the MFD was drawn last, and its page (renderer.js lays the orders into `body`). */
   function mfd() { return _mfd; }
+  /** The same said by another drawing of the console (flightkit.js, update395). */
+  function setMfd(M, feeds = null) { _mfd = M; if (feeds) _feeds = feeds; }
   function drawInstruments(ctx, ship, foe, bx, by, Y, t = now()) {
     const R = readings(ship, foe), D = Y.dial;
     ctx.fillStyle = Y.well; ctx.fillRect(bx, by, BLOCK.w, BLOCK.h);
@@ -737,7 +742,7 @@ const ShipConsole = (() => {
   }
 
   return { YARDS, CRIME_YARD, MOD_COL, modColor, yardOf, yard, readings, drawFrame, drawDial, drawArcGauge, drawPipe, GAUGE, drawReadout, drawLamp, drawLampIcon, LAMP_ICON, drawBottle, drawGlass, feeds, drawFeedLever, LEVER,
-           drawMotif, drawHeart, drawInstruments, drawMFD, mfd, mfdPages, mfdPage, mfdStep, mfdSet, MFD_HEAD, drawFoeStrip, drawCrewHeart, bpm, hullRate, lamps, beginFrame, BLOCK, STRIP_H, FOE_BLOCK, drawFoeBlock };
+           drawMotif, drawHeart, drawInstruments, drawMFD, drawPage, mfdSys: _mfdSys, setMfd, mfd, mfdPages, mfdPage, mfdStep, mfdSet, MFD_HEAD, drawFoeStrip, drawCrewHeart, bpm, hullRate, lamps, beginFrame, BLOCK, STRIP_H, FOE_BLOCK, drawFoeBlock };
 })();
 
 if (typeof window !== 'undefined') window.ShipConsole = ShipConsole;

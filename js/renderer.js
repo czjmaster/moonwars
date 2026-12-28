@@ -457,9 +457,14 @@ const Renderer = (() => {
      dossier from the strip opens it from here, and the escape pod's
      badge sits right beside it, where it sat beside the strip. */
   function commanderStripRect() {
+    const who = commanderBarRects().who;               // the panels in the windows' finish say it themselves (update395)
+    if (who) return { ...who };
     const b = commanderBarRects().bar;
     return { x: b.x + 4, y: b.y + 4, w: 84, h: 28 };
   }
+  /* THE FLIGHT PANELS IN THE WINDOWS' FINISH (update395, jj 27.12: „wybór A najlepiej wygląda"): js/flightkit.js draws them;
+     where they stand, what a click finds and every number stay here. Null: the consoles of update196–394. */
+  const _FK = () => (_reactorLayout === 'S' && typeof FlightKit !== 'undefined' && FlightKit.on() ? FlightKit : null);
 
   /* ══ THE COMMANDER'S DOSSIER (update52a) ═══════════════════
    *
@@ -921,6 +926,7 @@ const Renderer = (() => {
   /** The plate the list stands on this frame (null when nobody is listed or the old look is on). */
   function crewListRect() { return _crewListRect; }
   function crewPanelX() {
+    if (_FK()) return FlightKit.cardX();
     if (!CREW_LOOK.on) return CREW_PANEL_X;
     if (CREW_LOOK.plate) return CREW_LOOK.cardX;
     const B = CREW_LOOK.bare;
@@ -967,6 +973,7 @@ const Renderer = (() => {
    * this moves with it, because both read `_H`.
    */
   function leftColumnFloor(ship) {
+    if (_FK()) return FlightKit.conTop() - FlightKit.TAB - 6;      // above the tab of the console (update395)
     if (_reactorLayout === 'S') return _H - 8 - SYS_PANEL.h - 8;   // above the systems panel (update134)
     const cap = ship?.reactor?.capacity ?? ship?.reactor?.ratedPower ?? 8;
     const topPip = (_H - 52) - 20 - 12 - Math.max(0, cap - 1) * 12;
@@ -1239,6 +1246,7 @@ const Renderer = (() => {
   let _hudInCombat = false;
   const NOWHERE = { x: -9999, y: -9999, w: 0, h: 0 };
   function orderRects() {
+    if (_ordersInMFD() && _FK()) return FlightKit.orderRects();
     if (_ordersInMFD()) {
       const M = ShipConsole.mfd();
       if (!M || M.page !== 'orders') {
@@ -1315,6 +1323,7 @@ const Renderer = (() => {
   const CMD_FW = 30, CMD_FH = 14;
   function _compactCmd() { return _reactorLayout === 'S'; }
   function commanderBarRects() {
+    if (_FK()) return FlightKit.capRects();
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;
     const list = cap ? Commander.ordersFor(cap) : [];
     const quick = (cap && typeof Chips !== 'undefined' && Chips.quick) ? Chips.quick(cap) : [];
@@ -1382,6 +1391,7 @@ const Renderer = (() => {
   }
 
   function _drawCommanderBar(ctx, state) {
+    if (_FK()) { FlightKit.captain(ctx, state); return; }
     const cap = Commander.active();
     const R = commanderBarRects();
     const b = R.bar;
@@ -1542,7 +1552,7 @@ const Renderer = (() => {
     const short = Commander.knowledge(cap) < cost;
     const TW = 250;
     const tx = R.compact ? R.bar.x + R.bar.w + 6 : Utils.clamp(hov.x - 10, 8, _W - TW - 8);
-    const ty = R.compact ? R.bar.y : R.bar.y + R.bar.h + 4;
+    const ty = R.kit ? R.bar.y + 44 : R.compact ? R.bar.y : R.bar.y + R.bar.h + 4;
     ctx.font = '8px Share Tech Mono, monospace';
     const lines = [];
     let line = '';
@@ -1594,7 +1604,7 @@ const Renderer = (() => {
     const no = Chips.useRefusal(cap, t.key, where);
     const TW = 260;
     const tx = R.compact ? R.bar.x + R.bar.w + 6 : Utils.clamp(sl.x - 40, 8, _W - TW - 8);
-    const ty = R.compact ? R.bar.y : R.bar.y + R.bar.h + 4;
+    const ty = R.kit ? R.bar.y + 44 : R.compact ? R.bar.y : R.bar.y + R.bar.h + 4;
     ctx.font = '8px Share Tech Mono, monospace';
     const what = t.eff > 0 ? def.levels[t.eff - 1] : t.why;
     const lines = _wrap(ctx, what, TW - 16);
@@ -2359,6 +2369,7 @@ const Renderer = (() => {
     const run  = Save.getRun();
     if (!run) return;
     const ctx  = _ctx;
+    if (typeof FlightKit !== 'undefined') FlightKit.chart = !!state.chart;      // beside the chart the left column is narrower (update395)
 
     /* ════ TOP-LEFT: OUR PANEL (update130, jj: "HP, evade, O2, ładowanie
        osłon lepiej") — one plate behind the hull, the two pills and the
@@ -2428,16 +2439,18 @@ const Renderer = (() => {
     const FLOOR    = leftColumnFloor(ship);
     const listEnd  = FLOOR - orderPanelHeight();
     const plate    = _crewPlate();
-    const K        = !CREW_LOOK.on ? null : plate ? CREW_LOOK : Object.assign(Object.create(CREW_LOOK), CREW_LOOK.bare);   // in her yard's frame (update354), or bare (update390)
-    const rowGap   = K && !plate ? CREW_LOOK.bare.gap : 4, rowH = K?.h ?? CREW_ROW_H, rowPitch = rowH + rowGap;
-    const fits     = Math.max(1, Math.floor((listEnd - crewY - (plate ? K.pad : 0)) / rowPitch));
+    const FK = _FK(), LY = FK ? FK.crewLayout(roster, ship, _commanderBarShown(state), listEnd) : null, FR = LY?.K ?? null;      // in the finish of the windows (update395)
+    if (LY) crewY = LY.top;
+    const K        = FR ? { x: 10, w: FR.w, h: FR.h } : !CREW_LOOK.on ? null : plate ? CREW_LOOK : Object.assign(Object.create(CREW_LOOK), CREW_LOOK.bare);   // in her yard's frame (update354), or bare (update390)
+    const rowGap   = FR ? FR.gap : K && !plate ? CREW_LOOK.bare.gap : 4, rowH = K?.h ?? CREW_ROW_H, rowPitch = rowH + rowGap;
+    const fits     = LY ? LY.fits : Math.max(1, Math.floor((listEnd - crewY - (plate ? K.pad : 0)) / rowPitch));
     /* THE LIST SCROLLS (update97). It used to end at whoever fitted and
        say "+2 MORE" — two men you could see were there and could not
        click. Now the wheel over the list moves a window down it; the
        line under it says how many are above and below. The selected man
        is always kept in the window, so TAB and a click on the deck never
        select somebody you cannot see. */
-    const win      = roster.length > fits ? Math.max(1, fits - 1) : fits;
+    const win      = roster.length > fits && !LY ? Math.max(1, fits - 1) : fits;      // (in columns the line under it has its own place)
     const maxScroll = Math.max(0, roster.length - win);
     const selNow   = UI.getSelectedCrew?.();
     const selIdx   = selNow ? roster.indexOf(selNow) : -1;
@@ -2447,7 +2460,8 @@ const Renderer = (() => {
     }
     _rosterSelSeen = selNow;
     _rosterScroll  = Utils.clamp(_rosterScroll, 0, maxScroll);
-    _rosterBox     = K ? { x: K.x, y: crewY, w: K.w, h: win * rowPitch, max: maxScroll }
+    _rosterBox     = LY ? { x: 10, y: crewY, w: LY.w, h: LY.rows * rowPitch, max: maxScroll }
+                   : K ? { x: K.x, y: crewY, w: K.w, h: win * rowPitch, max: maxScroll }
                        : { x: 14, y: crewY, w: 100, h: win * rowPitch, max: maxScroll };
     const shown    = roster.slice(_rosterScroll, _rosterScroll + win);
     const above    = _rosterScroll;
@@ -2456,7 +2470,8 @@ const Renderer = (() => {
     /* THE PLATE FIRST (update354): her yard's frame round the rows and the line under them, its tab saying how many
        are aboard of how many listed — the console's frame, so the two read as one instrument. */
     _crewListRect = null; _rosterRects = new Map();
-    if (K && !plate && shown.length) _crewListRect = { x: K.x, y: crewY, w: K.w, h: shown.length * rowPitch - rowGap + (hidden > 0 ? 14 : 0) };
+    if (LY && shown.length) _crewListRect = { x: 10, y: crewY, w: LY.w, h: Math.min(LY.rows, shown.length) * rowPitch - rowGap + (hidden > 0 ? 14 : 0) };
+    else if (K && !plate && shown.length) _crewListRect = { x: K.x, y: crewY, w: K.w, h: shown.length * rowPitch - rowGap + (hidden > 0 ? 14 : 0) };
     if (plate && shown.length) {
       const top = crewY - K.pad, h = K.pad + shown.length * rowPitch - 4 + (hidden > 0 ? 14 : 0) + K.pad;
       _crewListRect = { x: K.x - 4, y: top, w: K.w + 8, h };
@@ -2467,6 +2482,7 @@ const Renderer = (() => {
     }
     _sideMarks = 0;
     shown.forEach((c, i) => {
+      const at = LY?.at(i); if (at) { crewY = at.y; K.x = at.x; }      // its column and its place in it (update395)
       const cx = K ? K.x : 14, cw = K ? K.w : 100, ch = rowH;   // update54: was 120; update354: the plate's row
       _rosterRects.set(c, { x: cx, y: crewY, w: cw, h: ch });   // where his row is, for the drill's finger (update366)
       const away = c._awayTeam;
@@ -2489,7 +2505,8 @@ const Renderer = (() => {
       c._rosterTag = tag;
       const sel = UI.getSelectedCrew && UI.getSelectedCrew() === c;
 
-      if (K) _crewRowKit(ctx, c, ship, cx, crewY, cw, ch, sel, away, K);   // the yard's well, a bigger face (update354)
+      if (FR) FK.crewRow(ctx, c, ship, cx, crewY, FR, sel, away);          // with what he does beside it (update395)
+      else if (K) _crewRowKit(ctx, c, ship, cx, crewY, cw, ch, sel, away, K);   // the yard's well, a bigger face (update354)
       else {
         ctx.fillStyle = sel ? 'rgba(26,140,255,0.25)' : 'rgba(13,17,32,0.85)';
         ctx.beginPath(); ctx.roundRect(cx, crewY, cw, ch, 3); ctx.fill();
@@ -2566,7 +2583,7 @@ const Renderer = (() => {
        * The pulse still means WARNING and nothing else — it is on the
        * two things that get worse if ignored (a disease, and a man who
        * has stopped eating), and off everything that is merely true. */
-      const marks = crewMarks(c, ship);
+      const marks = FR ? [] : crewMarks(c, ship);
       /* in the plate (update354): beside the face, a little smaller, so six fit where the face leaves room */
       const side = !!K?.side;                                    // to the right of the row (update391)
       const MS = K ? K.mark : MARK_SIZE, MP = K ? K.markStep : MARK_STEP, mx0 = side ? cx + cw + K.sideX : cx + (K ? K.textX : 4);
@@ -2600,7 +2617,7 @@ const Renderer = (() => {
       });
       /* HIS WEAPON, AFTER THE MARKS (update210, jj: "na liście w walce ikonka, jaką broń ma — tam,
          gdzie są ikonki, co dany załogant robi"): the sidearm in its rarity's colour; pointing says which */
-      if (!side && typeof CrewArms !== 'undefined' && CrewArms.of(c) && !c.isPet) {      // …or over his face (update391)
+      if (!side && !FR && typeof CrewArms !== 'undefined' && CrewArms.of(c) && !c.isPet) {      // …or over his face (update391)
         const key = CrewArms.of(c), rar = CrewArms.rarityOf(c), wx = mx0 + marks.length * MP, ww = K ? 20 : 22;
         if (wx + ww <= cx + cw - 4) {
           ctx.save();
@@ -2638,10 +2655,12 @@ const Renderer = (() => {
     /* AND WHOEVER DID NOT FIT IS COUNTED, not silently dropped. A
        roster that quietly ends at six is a roster the player cannot
        trust; a line that says "+2 MORE" is one he can. */
+    if (LY) crewY = LY.top + Math.min(LY.rows, shown.length) * rowPitch;
     if (hidden > 0) {
       ctx.fillStyle = '#7a8298';
       ctx.font = '9px Share Tech Mono, monospace';
       ctx.textAlign = 'left';
+      if (FR) { ctx.fillStyle = '#b4c2d6'; ctx.font = 'bold 10px Share Tech Mono, monospace'; }
       ctx.fillText(`▲${above} ▼${below} · WHEEL`, K ? K.x + 4 : 14, crewY + 9);
       crewY += 14;
     }
@@ -2757,7 +2776,9 @@ const Renderer = (() => {
        moves — but a lit top edge, a pictogram for every number and a
        thin rule between the groups: money | fuel | ordnance | ore |
        what keeps the crew alive | where you are. */
-    _topPlate = null;
+    _topPlate = null; _slabPlate = null;
+    if (FK) { _topPlate = FK.top(ctx, ship, run, FK.houseOf(ship)); _drawHuntChips(ctx); }      // the slabs and the hunted are wells of it (update395)
+    else {
     if (HUD_LOOK.on && typeof ShipConsole !== 'undefined') {
       /* her yard's frame round the plate, and every group in a well of its own (update356) */
       const Y = ShipConsole.yard(ship), cuts = HUD_LOOK.cuts;
@@ -2920,6 +2941,7 @@ const Renderer = (() => {
       ctx.fillText(slipping ? `CARB ${left}s!` : `CARB ${held}/${cells}`, cbx + 26, 27);
       _slabPlate = { x: cbx, y: 4, w: cbw, h: 38 };
     }
+    }   // end of the yard's plate (update395)
 
     /* THE COMMANDER BAR (update98) — always, with a commander aboard
        (update104). The objective line lives where the bar now is, so
@@ -2954,7 +2976,7 @@ const Renderer = (() => {
    *  anything to put on it. Anything laid out AROUND the line wants
    *  this one, so that the layout does not move when a contract
    *  happens to carry no objectives. */
-  function runGoalsBox() { return { ...RUN_GOALS_BOX }; }
+  function runGoalsBox() { return _FK() ? { y: 54, h: 17, w: 610 } : { ...RUN_GOALS_BOX }; }      // the plate is taller now, and the day is in it (update395)
   /** The line as drawn RIGHT NOW, or null when there is nothing on it. */
   /* ── THE WANTED POSTER AND THE HUNT (update160) ──────────────────────
    *
@@ -3016,6 +3038,7 @@ const Renderer = (() => {
   /** Where each hunt's chip is (beside the resource plate). */
   function huntChipRects() {
     const hs = (typeof Save !== 'undefined' && Save.hunts) ? Save.hunts() : [];
+    if (_FK()) { const at = FlightKit.huntRects(hs.length); return hs.map((w, i) => ({ w, ...at[i] })); }
     return hs.map((w, i) => ({ w, x: HUNT_CHIP.x - i * (HUNT_CHIP.s + HUNT_CHIP.gap), y: HUNT_CHIP.y, size: HUNT_CHIP.s }));
   }
   function _drawHuntChips(ctx) {
@@ -3112,6 +3135,8 @@ const Renderer = (() => {
   /* THE JOBS UNDER THE PLATE (update391): no strip behind them — a chip each, its picture and its words; clear of the plate
      over them, of the chart under them and of the day beside them (three long ones say less, the tip says the rest). */
   function _drawRunGoals(ctx, resX, y = RUN_GOALS_BOX.y) {
+    const across = runGoalsBox().w;
+    if (_FK()) { resX = FlightKit.plateX() + 4; y = runGoalsBox().y; }      // under the plate, as long as it is (update395)
     _jobChips = [];
     const jobs = _runJobs();
     if (!jobs.length) return;
@@ -3121,7 +3146,7 @@ const Renderer = (() => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#7ad0ff';
     ctx.fillText('JOBS', resX, y + 12);
-    const x0 = resX + 28, room = resX + RUN_GOALS_BOX.w - x0;
+    const x0 = resX + 28, room = resX + across - x0;
     const row = (lean) => jobs.map(j => { const txt = _jobChipWords(j, lean); return { j, txt, w: Math.ceil(ctx.measureText(txt).width) + ICON + 14 }; });
     const wide = (r) => r.reduce((s, c) => s + c.w + 6, -6);
     let chips = row(0);
@@ -4022,6 +4047,11 @@ const Renderer = (() => {
   }
 
   function _drawSystemsPanel(ctx, ship, systems) {
+    if (_FK()) {                                                              // the same instrument in the windows' finish (update395)
+      const foe = (typeof CombatManager !== 'undefined' && CombatManager.playerShip === ship) ? CombatManager.enemyShip : null, R = FlightKit.console(ctx, ship, systems, foe);
+      _sysPanelRect = { x: R.x, y: R.y, w: R.w, h: R.h }; _reactorBarRect = R.core; _consoleBlock = { x: R.right, y: R.y + 14, w: R.x + R.w - R.right - 14, h: R.h - 28, R: R.readings };
+      return R.x + R.w;
+    }
     const P = SYS_PANEL;
     const n = systems.length;
     const colsW = n * P.colW + Math.max(0, n - 1) * P.gap;
@@ -4083,6 +4113,12 @@ const Renderer = (() => {
      when they have them, a framed column per module, their core under
      them all. The log still keeps clear of a low hull. */
   function _drawFoeSystemsPanel(ctx, state, e) {
+    if (_FK()) {
+      const R = FlightKit.foe(ctx, state, e);
+      _enemyPanelRect = { x: R.x, y: R.y, w: R.w, h: R.h }; _foeStrip = null; _enemyReactorBar = null; _enemyHeatBar = null;
+      _enemyStripBottom = Math.max(_hullFoot(e), _enemyStripBottom);
+      return;
+    }
     const g = SYS_PANEL_FOE;
     const systems = e.systems.filter(s => s.maxPower > 0 && s.type !== 'reactor');
     const n = systems.length;
@@ -7294,6 +7330,13 @@ const Renderer = (() => {
     ctx.restore();
   }
 
+  /* …and what the flight panels borrow (update395): the lists a click is looked up in, and a few hands of this file */
+  const _flightHands = {
+    zones: _powerClickZones, marks: _crewMarkZones, ranks: _rankZones, crewMarks, crewPips, rankTip, roomStatus: _roomStatus, sysLabel: _sysLabel,
+    hunts: () => (typeof Save !== 'undefined' && Save.hunts ? Save.hunts().length : 0),
+  };
+  if (typeof FlightKit !== 'undefined') FlightKit.bind(_flightHands);
+
   // ── Public API ───────────────────────────────────────────
 
   return (_pub = {
@@ -7301,7 +7344,7 @@ const Renderer = (() => {
     clear,
     drawBackground, STILL_SKY, drawSkyIn,
     drawNebula, drawAsteroidField,
-    drawHUD, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
+    drawHUD, flightKit: _FK, flightHands: _flightHands, setReactorLayout, reactorLayout, reactorBarRect: () => _reactorBarRect, sysPanelRect, consoleBlock, weaponCards, foeStripRect: () => _foeStrip, FOE_CONSOLE, modulePip, chargeStrips: () => _chargeStrips.slice(), hudIcons: () => _hudIcons.slice(), ourPanelRect: () => _ourPanelRect, enemyPanelRect: () => _enemyPanelRect, enemyReactorBar: () => _enemyReactorBar, commanderStripRect, nodeCard: () => _nodeCard, skillShort, drawCommanderDossier, orderRects, commanderBarRects, drawTabletBook, drawChronicle, CHRON, chronPic, CHRON_PIC, moduleIconState, reactorPips, enemyStripBottom,
     DISEASE_COL,
     bodyMenuRects, drawBodyMenu, RADIAL, RADIAL_LOOK, setEvaCrew, BODY_MENU_W, BODY_MENU_DROP,
     drawPips, drawPipRow, crewPips, pipsLit, hpCol, PIP_HP,
@@ -7396,11 +7439,33 @@ const JumpScene = (() => {
     const n = `${m?.text ?? ''} ${m?.by ?? ''}`.trim().split(/\s+/).filter(Boolean).length;
     return Math.max(MOTTO_HOLD, Math.min(MOTTO_MAX, 1.5 + n * MOTTO_PER_WORD));
   };
-  /** The map's jump. Returns true when a film was started. `o.motto`: { text, by } to show before it. */
+  /* ══ FIRST THE JUMP, THEN WHAT WAITS THERE (update395, jj 27.12: „nieraz jest event, na mapie jest clear, ale my nie
+     zrobiliśmy skoku, dopiero jak kliknę 2 raz — powinien być od razu skok, później event, nie event i skok”) ══ A second
+     press skipped the whole film: a double click on a place, or a click while the ship stood still under her motto, and the
+     event was up with no jump at all. Now she goes the moment the place is clicked; the motto is read IN the jump, in the
+     stream of stars; the second press of a double click is no order; and a press later only hurries her — the stretch and
+     the flash are always seen. */
+  const FLOW = { on: true, GUARD: 0.6, EXIT: 0.2 };
+  /** The map's jump. Returns true when a film was started. `o.motto`: { text, by } to show in it. */
   function jump(ship, o = {}) {
     if (!enabled || !ship) return false;
-    const motto = o?.motto?.text ? o.motto : null, hold = motto ? mottoHold(motto) : 0;
-    _push({ kind: 'jump', ship, t: 0, dur: OUT_T + FADE_T + hold, hold, motto, sound: false });
+    const motto = o?.motto?.text ? o.motto : null, hold = motto ? mottoHold(motto) : 0, flow = FLOW.on;
+    const exit = flow && hold ? FLOW.EXIT : 0;
+    _push({ kind: 'jump', ship, t: 0, dur: OUT_T + FADE_T + hold + exit, hold, exit, motto, sound: false, flow });
+    return true;
+  }
+  /** Where the film stops covering the screen. */
+  const _coverEnd = (s) => OUT_T + (s.hold ?? 0) + (s.exit ?? 0);
+  /** A press while a film runs: a jump is hurried, never cut (`key`: a key, not the mouse); an arrival opens at once. */
+  function hurry(key = false) {
+    const s = cur;
+    if (!s) return false;
+    if (s.kind !== 'jump' || !s.flow) { skip(); return true; }
+    if (!key && s.t < FLOW.GUARD) return false;
+    if (s.hold && s.t < OUT_T) { s.dur -= s.hold + s.exit; s.hold = 0; s.exit = 0; s.motto = null; }      // not in the stream yet: through it without the line
+    else if (s.hold && s.t < OUT_T + s.hold) s.t = OUT_T + s.hold;                                         // out of the stream
+    const go = OUT.charge + OUT.run;
+    if (s.t < go) s.t = go;
     return true;
   }
 
@@ -7442,7 +7507,7 @@ const JumpScene = (() => {
 
   function update(dt) {
     if (!cur) return;
-    if (!cur.sound && cur.t >= (cur.hold ?? 0)) {              // the drive's sound when the drive starts (update294)
+    if (!cur.sound && cur.t >= (cur.flow ? 0 : cur.hold ?? 0)) {              // the drive's sound when the drive starts (update294)
       cur.sound = true;
       try {
         if (cur.kind === 'jump') { Audio.sfx.ftlJump?.(); setTimeout(() => Audio.stinger('jump'), 1000); }   // the chord rides the tear (update172)
@@ -7471,7 +7536,7 @@ const JumpScene = (() => {
   }
 
   /** The film fills the screen (the jump before its flash fades). */
-  function covers() { return !!cur && cur.kind === 'jump' && cur.t < OUT_T + (cur.hold ?? 0); }
+  function covers() { return !!cur && cur.kind === 'jump' && cur.t < _coverEnd(cur); }
   function active() { return !!cur; }
 
   /**
@@ -7523,7 +7588,8 @@ const JumpScene = (() => {
   /** The full-screen film — only while `covers()`. */
   function draw(ctx, W, H) {
     if (!covers()) return;
-    const s = cur, t = s.t - (s.hold ?? 0), ship = s.ship;   // t < 0: the motto's hold (update294)
+    if (cur.flow && cur.hold && cur.t >= OUT_T) { _drawStream(ctx, W, H, cur); return; }
+    const s = cur, t = s.t - (s.flow ? 0 : s.hold ?? 0), ship = s.ship;   // t < 0: the motto's hold (update294)
     const tRun = OUT.charge, tStr = tRun + OUT.run, tFl = tStr + OUT.stretch;
     // speed of the world going past, and how far she has gone
     const run = clamp01((t - tRun) / OUT.run), str = clamp01((t - tStr) / OUT.stretch);
@@ -7561,9 +7627,9 @@ const JumpScene = (() => {
       if (run > 0) nozzles.forEach(n => {
         const L = 40 + run * 260 + str * 600;
         const g = ctx.createLinearGradient(n.x, 0, n.x - L, 0);
-        g.addColorStop(0, `rgba(160,255,210,${0.85})`);
-        g.addColorStop(0.3, 'rgba(26,255,140,0.45)');
-        g.addColorStop(1, 'rgba(26,255,140,0)');
+        g.addColorStop(0, s.flow ? 'rgba(210,240,255,0.9)' : `rgba(160,255,210,${0.85})`);      // the He2's blue, as her flames are (update395)
+        g.addColorStop(0.3, s.flow ? 'rgba(90,170,255,0.5)' : 'rgba(26,255,140,0.45)');
+        g.addColorStop(1, s.flow ? 'rgba(60,110,255,0)' : 'rgba(26,255,140,0)');
         ctx.fillStyle = g;
         const hh = Math.max(4, n.h * 0.45);
         ctx.fillRect(n.x - L, n.y - hh / 2, L, hh);
@@ -7608,7 +7674,7 @@ const JumpScene = (() => {
       ctx.fillStyle = `rgba(235,248,255,${clamp01((t - tFl) / OUT.flash)})`;
       ctx.fillRect(0, 0, W, H);
     }
-    if (s.motto) _drawMotto(ctx, W, H, s);
+    if (s.motto && !s.flow) _drawMotto(ctx, W, H, s);
     ctx.fillStyle = 'rgba(120,150,190,0.7)';
     ctx.font = '11px Share Tech Mono, monospace';
     ctx.textAlign = 'center';
@@ -7616,15 +7682,64 @@ const JumpScene = (() => {
     ctx.restore();
   }
 
+  /** IN THE JUMP (update395): the stars long lines, a blue throat of light ahead, the ship riding in it — and the motto
+   *  under her for as long as it takes to read. In from the flash, out into the next one. */
+  function _drawStream(ctx, W, H, s) {
+    const u = s.t - OUT_T, hold = s.hold, ship = s.ship, cy = H * 0.46;
+    ctx.save();
+    ctx.fillStyle = '#03050d'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W * 0.78, cy, 10, W * 0.78, cy, W * 0.75);
+    g.addColorStop(0, 'rgba(120,190,255,0.34)'); g.addColorStop(0.25, 'rgba(60,120,230,0.20)'); g.addColorStop(1, 'rgba(10,20,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.lineCap = 'round';
+    STARS.forEach((st, i) => {
+      const v = 900 + st.z * 2600, len = 60 + st.z * 340, span = W + len + 80;
+      const x = W + 40 - ((u * v + st.x * span * 3) % span), y = cy + (st.y - 0.5) * H * (0.35 + st.z * 0.95);
+      const lg = ctx.createLinearGradient(x, 0, x + len, 0);
+      const col = i % 5 === 0 ? '255,226,180' : i % 3 === 0 ? '150,200,255' : '214,232,255';
+      lg.addColorStop(0, `rgba(${col},${0.10 + st.z * 0.65})`); lg.addColorStop(1, `rgba(${col},0)`);
+      ctx.strokeStyle = lg; ctx.lineWidth = st.z > 0.8 ? 2.2 : 1.1;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+    });
+    if (ship && typeof ship.roomBounds === 'function') {
+      const b = ship.roomBounds(), dy = Math.sin(u * 2.1) * 4, dx = Math.sin(u * 1.3) * 7;
+      ctx.save();
+      ctx.translate(W * 0.46 - (b.x + b.w / 2) + dx, cy - (b.y + b.h / 2) + dy);
+      const geom = ship.hullArtGeometry?.();
+      const nozzles = geom?.engines?.length ? geom.engines.map(e => ({ x: e.exhaustX, y: e.y + e.h / 2, h: e.h })) : [{ x: b.x - 14, y: b.y + b.h / 2, h: 30 }];
+      nozzles.forEach((n, i) => {
+        const L = 330 + Math.sin(u * 17 + i * 2) * 26, lg = ctx.createLinearGradient(n.x, 0, n.x - L, 0);
+        lg.addColorStop(0, 'rgba(210,240,255,0.95)'); lg.addColorStop(0.22, 'rgba(90,170,255,0.55)'); lg.addColorStop(1, 'rgba(60,110,255,0)');
+        ctx.fillStyle = lg; const hh = Math.max(5, n.h * 0.5); ctx.fillRect(n.x - L, n.y - hh / 2, L, hh);
+      });
+      const was = ship.roofAlpha; ship.roofAlpha = 1;
+      try { ship.draw(ctx); } catch (e) { /* a film never kills the game */ }
+      ship.roofAlpha = was;
+      ctx.restore();
+    }
+    const inn = 1 - clamp01(u / 0.35), out = clamp01((u - hold) / Math.max(0.01, s.exit));
+    if (inn > 0 || out > 0) { ctx.fillStyle = `rgba(235,248,255,${Math.max(inn, out)})`; ctx.fillRect(0, 0, W, H); }
+    if (s.motto) _drawMotto(ctx, W, H, s);
+    ctx.fillStyle = 'rgba(150,180,220,0.75)'; ctx.font = '11px Share Tech Mono, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('CLICK or ENTER — go on', W / 2, H - 28);
+    ctx.restore();
+  }
+
   /** The motto under the ship (update294): in as the film opens, out as the drive spools. Two lines at most. */
   function _drawMotto(ctx, W, H, s) {
     const hold = s.hold ?? 0;
-    const a = clamp01(s.t / 0.4) * clamp01((hold + OUT.charge * 0.6 - s.t) / 0.5);
+    const a = s.flow ? clamp01((s.t - OUT_T - 0.2) / 0.4) * clamp01((OUT_T + hold - s.t) / 0.35)
+                     : clamp01(s.t / 0.4) * clamp01((hold + OUT.charge * 0.6 - s.t) / 0.5);
     if (a <= 0) return;
     const m = s.motto, maxW = Math.min(820, W - 160), y0 = Math.round(H * 0.79);
     ctx.save();
+    if (s.flow) {                                              // the stars run behind it: a soft dark band under the words (update395)
+      const bw = maxW + 120, bg = ctx.createLinearGradient(W / 2 - bw / 2, 0, W / 2 + bw / 2, 0);
+      bg.addColorStop(0, 'rgba(3,5,13,0)'); bg.addColorStop(0.25, `rgba(3,5,13,${0.72 * a})`); bg.addColorStop(0.75, `rgba(3,5,13,${0.72 * a})`); bg.addColorStop(1, 'rgba(3,5,13,0)');
+      ctx.fillStyle = bg; ctx.fillRect(W / 2 - bw / 2, y0 - 26, bw, 86);
+    }
     ctx.textAlign = 'center';
-    ctx.font = '16px Share Tech Mono, monospace';
+    ctx.font = `${s.flow ? 18 : 16}px Share Tech Mono, monospace`;
     const words = `\u201C${m.text}\u201D`.split(' '), lines = [];
     let cur = '';
     words.forEach(w => { const t2 = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t2).width > maxW) { lines.push(cur); cur = w; } else cur = t2; });
@@ -7645,7 +7760,7 @@ const JumpScene = (() => {
    *  far side, and the flash of a hull dropping out in front of you. */
   function drawOverlay(ctx, W, H, hint = true) {              // `hint` false: another screen is up by now (update391)
     if (!cur) return;
-    const out = OUT_T + (cur.hold ?? 0);                       // after the motto's hold (update294)
+    const out = _coverEnd(cur);                                // after the motto's hold (update294)
     if (cur.kind === 'jump' && cur.t >= out) {
       ctx.save();
       ctx.fillStyle = `rgba(235,248,255,${1 - clamp01((cur.t - out) / FADE_T)})`;
@@ -7676,7 +7791,7 @@ const JumpScene = (() => {
 
   return {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; },
-    jump, arrive, update, skip, active, covers, placement, drawShip, draw, drawOverlay, flies,
+    jump, arrive, update, skip, hurry, FLOW, active, covers, placement, drawShip, draw, drawOverlay, flies,
     OUT, OUT_T, FADE_T, ARR, ARR_T, STILL_ROOF_AT, SKIP_HINT, MOTTO_HOLD, mottoHold,
     /** The film playing now, for tests (kind, t, dur) — or null. */
     current: () => cur ? { kind: cur.kind, t: cur.t, dur: cur.dur, enemySlides: !!cur.enemySlides, hold: cur.hold ?? 0, motto: cur.motto ?? null } : null,

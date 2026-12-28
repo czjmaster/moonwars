@@ -1611,7 +1611,9 @@ async function session13(browser) {
 async function session14(browser) {
   section('SESSION 14 — jj\'s list of 27.12 in a real browser: the relic, even fans, ports in steel, signs, a light moon, the windows in their real letters (update394)');
   const { exposeGameInternals } = require('./harness.js');
-  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  /* the title's sky already paints the Moon in the background: `_forget` puts its surface back to not painted (it was done or not by luck) */
+  const moonSrc = fs.readFileSync(path.join(ROOT, 'js/moonview.js'), 'utf8').replace('           texture, warm,', '           _forget: (k) => { delete _texCache[k]; delete _texJobs[k]; delete _texPart[k]; },\n           texture, warm,');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')), '/js/moonview.js': moonSrc });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = watchErrors(page, host.url);
   try {
@@ -1666,7 +1668,7 @@ async function session14(browser) {
     ok(jail.n > 4 && jail.bad.length === 0, `${jail.n} prisons under the same band, no word on another (${jail.bad.slice(0, 2).join(' · ') || 'clean'})`);
 
     /* the marks come with the ground: while the surface is charted there is the count alone */
-    const charting = await at(() => { MoonView.open('luna'); const at0 = MoonView.charted('luna'), W = () => __words((g) => MoonView.draw(g, 1280, 720, [])).map(q => q.t), a = W(); let n = 0; while (MoonView.charted('luna') < 1 && n++ < 2000) W(); return { at0, a, b: W() }; });
+    const charting = await at(() => { MoonView._forget('luna'); MoonView.open('luna'); const at0 = MoonView.charted('luna'), W = () => __words((g) => MoonView.draw(g, 1280, 720, [])).map(q => q.t), a = W(); let n = 0; while (MoonView.charted('luna') < 1 && n++ < 2000) W(); return { at0, a, b: W() }; });
     ok(charting.at0 < 0.9 && charting.a.some(t => /^CHARTING/.test(t)) && !charting.a.includes('PLATO RIM') && !charting.b.some(t => /^CHARTING/.test(t)) && charting.b.includes('PLATO RIM'), 'no mark over „CHARTING THE SURFACE”: they come with the ground');
 
     /* the moon: a turned frame's own work, best of five tries (it was forty milliseconds) */
@@ -1701,6 +1703,90 @@ async function session14(browser) {
   } finally { await page.close(); host.close?.(); }
 }
 
+async function session15(browser) {
+  section('SESSION 15 — jj\'s list of 27.12, 18:13, with a real mouse: the jump before the event, the man who goes, the body in the wreckage, the scan, the flight panels in their real letters (update395)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')).replace("  let _mapView = 'map';", "  window.__mv = v => { _mapView = v; };\n  let _mapView = 'map';") });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    await page.goto(host.url, { waitUntil: 'load' });
+    await waitForBoot(page);
+    const at = (fn, a) => page.evaluate(fn, a);
+    await at(() => {
+      const T = window.__T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting?.('tutorial', false); if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+      Drill.DRILL.on = false; ModuleTips.FL.on = false; if (typeof Radio !== 'undefined') Radio.LOOK.on = false; window.__said = []; UI.notify = (m) => { __said.push(String(m)); };
+      const g = Renderer.getCtx(), ft = g.fillText.bind(g); window.__words = (fn) => { const out = []; g.fillText = (s, x, y, m) => { const w = g.measureText(String(s)).width, px = +(/(\d+(?:\.\d+)?)px/.exec(g.font) ?? [0, 12])[1], q = g.getTransform(), k = q.a || 1, X = g.textAlign === 'center' ? x - w / 2 : g.textAlign === 'right' || g.textAlign === 'end' ? x - w : x, K = g.canvas.width / 1280; out.push({ t: String(s), x: (X * k + q.e) / K, y: ((y - px * 0.72) * k + q.f) / K, w: w * k / K, h: px * 0.74 * k / K, px }); ft(s, x, y, m); }; try { fn(g); } finally { delete g.fillText; } return out; };
+      /** Two words on one another, or one out of its plate. */
+      window.__clash = (L, out = 1.5) => { const bad = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.t === b.t && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2) continue; if (a.x < b.x + b.w - out && b.x < a.x + a.w - out && a.y < b.y + b.h - out && b.y < a.y + a.h - out) bad.push(`${a.t} × ${b.t}`); } return bad; };
+      window.__go = (corp, hull, o = {}) => { T.enemyShip = null; try { CombatManager.end(); } catch (e) { /* none */ } CombatManager.salvage = null; Base.setCorp(corp); Save.startRun(); const p = Ship.stationFor(hull, true), s = T.playerShip = new Ship(hull, true, p.x, p.y);
+        ['Nyx', 'Eli', 'Una', 'Vex', 'Marlowe', 'Io', 'Bram'].slice(0, o.crew ?? 3).forEach((n, i) => s.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i % 4] }))); s.reactor.level = 12; Tanks.ensure?.(s); s._allocateDefaultPower?.(); s.assignStations?.();
+        const cap = o.cap === false ? null : Commander.fromCrew({ id: 'k1', name: 'Rhea', race: corp, skills: {} }); if (cap) { cap.level = 15; cap.karma = 62; for (let i = 0; i < 9; i++) Commander.spendPoint(cap, 'intelligence'); for (let i = 0; i < 6; i++) Commander.spendPoint(cap, 'knowledge'); cap.specialties = Object.keys(COMMANDER_ORDERS).slice(0, 3); } Commander.setActive(cap); T.commander = cap;
+        T.sectorMap = new SectorMap(1, o.seed ?? 7919 * 5, 2, 3, true); T.event = null; T.eventResult = null; T.STATE = 'map'; Save.updateRun({ sector: 1, fights: 3, scrap: 486, story: 'ch3' }); __mv(o.view ?? 'ship'); UI.deselectCrew(); return s; };
+      JumpScene.reset?.();
+    });
+    await at(() => Promise.all(['12px "Share Tech Mono"', '20px Orbitron'].map(f => document.fonts.load(f).catch(() => 0))));
+    const cv = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [cv.x + x * cv.width / 1280, cv.y + y * cv.height / 720];
+    ok(await at(() => Renderer.flightKit() === FlightKit && JumpScene.FLOW.on && Patrol.LOOK.on), 'the game has all three switched on');
+
+    /* ── one place, one click or two: the jump, and then what is there ── */
+    for (const [how, seed] of [['a click', 1], ['a double click', 3], ['a click, and an impatient one', 5]]) {
+      const spot = await at((seed) => { __go('terra', 'scout', { seed: seed * 7919, view: 'map' }); JumpScene.enabled = true; __T.sectorMap.nodes.forEach(n => { if (n.col === 1) { n.type = 'event'; n.event = pickEventFor(__T.playerShip); } }); return null; }, seed); void spot;
+      await page.waitForFunction(() => __T._jumpRefusal() === null, null, { timeout: 20000 }).catch(() => {});
+      const n = await at(() => { const o = SectorMap.origin(1280, 720), n = __T.sectorMap.nodes.find(q => __T.sectorMap.canJump(q.id)); window.__rec = { t0: null, film: 0, seen: null, last: 0 }; const tick = () => { const r = window.__rec, now = performance.now(); if (!r) return; if (JumpScene.active()) { if (r.t0 == null) r.t0 = now; if (r.last) r.film += now - r.last; r.last = now; } else r.last = 0; if (__T.STATE === 'event' && !JumpScene.covers() && r.seen == null) r.seen = now; requestAnimationFrame(tick); }; tick(); return { x: n.x + o.x, y: n.y + o.y, id: n.id }; });
+      await page.mouse.move(...px(n.x, n.y)); await page.waitForTimeout(150);
+      if (how === 'a double click') await page.mouse.dblclick(...px(n.x, n.y)); else await page.mouse.click(...px(n.x, n.y)); if (/impatient/.test(how)) { await page.waitForTimeout(800); await page.mouse.click(...px(n.x, n.y)); }
+      await page.waitForFunction(() => window.__rec.seen != null, null, { timeout: 25000 }).catch(() => {});
+      const r = await at(() => { const q = window.__rec; window.__rec = null; return { film: q.film, wait: q.seen == null ? null : q.seen - q.t0, at: __T.sectorMap.currentId, st: __T.STATE, ev: !!__T.event }; });
+      ok(r.at === n.id && r.ev && r.wait != null && r.wait > 700, `${how}: the jump is seen for ${(r.wait / 1000).toFixed(1)} s, and then the event`);
+      await at(() => { JumpScene.reset(); __T.event = null; __T.eventResult = null; });
+    }
+
+    /* ── the wreckage: the lift dark, a man picked on the list, a crate clicked ── */
+    const scene = await at(() => { const s = __go('terra', 'scout', { cap: false }), p = Ship.stationFor('enemy_frigate', false), e = __T.enemyShip = new Ship('enemy_frigate', false, p.x, p.y); JumpScene.enabled = false; makeEnemyCrew(2).forEach(c => e.addCrew(c)); e.assignStations(); __T.STATE = 'combat'; CombatManager.begin(s, e, 'normal'); s.weapons = []; e.weapons = [];
+      for (let i = 0; i < 30; i++) __T._updateCombat(1 / 60); e.hull = 0; e.destroyed = true; let g = 0; while (!CombatManager.salvage && g++ < 4000) __T._updateCombat(1 / 60); s.elevators.shafts.forEach(q => { q.isUsable = () => false; }); s.fires.clear?.();
+      const c = s.crew.find(m => m.name === 'Nyx'), low = s.rooms.filter(r => r.floor === 0)[0]; [c.x, c.y] = s.stationSlot(low, 0); c.roomId = c.homeRoomId = low.id; c._waypoints = []; c.task = 'idle'; return { n: CombatManager.salvage?.crates.length ?? 0 }; });
+    ok(scene.n > 0, `her wreckage is adrift (${scene.n} crates)`); await page.waitForTimeout(250);
+    const row = await at(() => Renderer.crewRowRect(__T.playerShip.crew.find(m => m.name === 'Nyx'))); await page.mouse.click(...px(row.x + 80, row.y + 14)); await page.waitForTimeout(120);
+    const k0 = await at(() => { const k = CombatManager.salvage.crates.find(q => q.kind !== 'body' && q.state === 'sealed'), q = Lens.screen(k.x, k.y); window.__k = k; return q; }); await page.mouse.move(...px(k0.x, k0.y)); await page.waitForTimeout(60); await page.mouse.click(...px(k0.x, k0.y)); await page.waitForTimeout(80);
+    const sent = await at(() => { const c = __T.playerShip.crew.find(m => m.name === 'Nyx') ?? CombatManager.salvage.men[0]?.c; let t = 0; while (t < 40 && window.__k.state === 'sealed' && __T.STATE === 'combat') { __T._updateCombat(1 / 60); t += 1 / 60; } return { by: window.__k.by?.name ?? c?.name, st: window.__k.state, t }; });
+    ok(sent.st !== 'sealed', `picked on the list, sent with a click, the lifts dark: ${sent.by} opens it in ${sent.t.toFixed(0)} s`);
+    /* …and dies at the next one */
+    const body = await at(() => { LootScreen.forceClose?.(); __T.STATE = 'combat'; const S = CombatManager.salvage, m = S.men[0]; if (!m) return null; m.c.air = 0; m.c.hp = 0.5; for (let i = 0; i < 90 && !S.crates.some(q => q.who === m.c); i++) __T._updateCombat(1 / 60); const b = S.crates.find(q => q.who === m.c); if (!b) return null; b.dvx = b.dvy = 0; b.x = 900; b.y = 330; window.__b = b; UI.deselectCrew(); UI.selectCrew(__T.playerShip.crew[0]); return { name: m.c.name }; });
+    ok(!!body, `${body?.name} dies out there, and his body drifts`);
+    if (body) { await page.waitForTimeout(150); Object.assign(body, await at(() => { window.__b.x = 900; window.__b.y = 330; return Lens.screen(900, 330); })); await page.mouse.move(...px(body.x, body.y)); await page.waitForTimeout(80); await page.mouse.click(...px(body.x, body.y), { button: 'right' }); await page.waitForTimeout(350);
+      const wheel = await at(() => { const L = __words((g) => { __T._drawCombat(g); }).map(q => q.t); return { open: !!__T.bodyMenu, acts: ['SEARCH', 'BAG'].map(w => L.some(t => t.toUpperCase().includes(w))) }; }); ok(wheel.open && wheel.acts.every(Boolean), 'the right button: SEARCH and BAG over him'); await page.keyboard.press('Escape'); await at(() => { __T.bodyMenu = null; });
+      const home = await at(() => { const b = window.__b, s = __T.playerShip; __T._orderSalvage(b, 'bag'); let t = 0; while (t < 60 && !s.cargo.items.some(i => i.meta?.crewId === b.who.id)) { __T._updateCombat(1 / 60); t += 1 / 60; } return { bag: s.cargo.items.some(i => i.meta?.crewId === b.who.id), t }; }); ok(home.bag, `he is brought home in a bag (${home.t.toFixed(0)} s)`); }
+    await at(() => { try { CombatManager.end(); } catch (e) { /* over */ } CombatManager.salvage = null; __T.enemyShip = null; });
+
+    /* ── the panels: four houses, in flight, on the chart, in a fight — in the letters they are really written with ── */
+    for (const [corp, hull] of [['terra', 'scout'], ['aquarius', 'frigate'], ['pegasus', 'isis'], ['phoenix', 'enemy_gunship'], ['terra', 'customs_cruiser']]) for (const view of ['ship', 'map', 'fight']) {
+      await at(([corp, hull, view]) => { __go(corp, hull, { crew: hull === 'customs_cruiser' ? 7 : 4, view: view === 'map' ? 'map' : 'ship' }); if (view === 'fight') { __T._startCombat('normal'); JumpScene.reset?.(); } }, [corp, hull, view]).catch(() => {}); await page.waitForTimeout(view === 'fight' ? 500 : 250);
+      const r = await at((view) => { const T = __T, st = { playerShip: T.playerShip, enemyShip: view === 'fight' ? T.enemyShip : null, chart: view === 'map' }, L = __words(() => Renderer.drawHUD(st)), P = Renderer.sysPanelRect(), B = Renderer.topPlateRect(), A = FlightKit.capRects().bar, E = view === 'fight' ? Renderer.enemyPanelRect() : null, off = [];
+        L.forEach(q => { const p = [P, B, A, E].filter(Boolean).find(r => q.x + q.w / 2 > r.x && q.x + q.w / 2 < r.x + r.w && q.y + q.h / 2 > r.y && q.y + q.h / 2 < r.y + r.h); if (p && (q.x < p.x + 3 || q.x + q.w > p.x + p.w - 3 || q.y + q.h > p.y + p.h - 1.5) && !/^(TERRA|AQUARIUS|PEGASUS|PHOENIX|CRIME SYNDICATE)$/.test(q.t)) off.push(q.t); });
+        /* the frame wears the house's colour */
+        const g = Renderer.getCtx(), K = g.canvas.width / 1280, d = g.getImageData((P.x + 40) * K, (P.y - 1) * K, 90 * K, 5 * K).data; let R = 0, G = 0, U = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 220) { R += d[i]; G += d[i + 1]; U += d[i + 2]; n++; } return { n: L.length, bad: __clash(L), off, rgb: n ? [R / n, G / n, U / n].map(Math.round) : [0, 0, 0] }; }, view);
+      ok(r.n > 45 && r.bad.length === 0 && r.off.length === 0, `${corp} ${hull}, ${view}: ${r.n} words, none on another, none out of its plate (${r.bad.concat(r.off).slice(0, 3).join(' · ') || 'clean'})`);
+      if (view === 'ship') { const [R, G, U] = r.rgb, is = { terra: R > U + 40 && G > U, aquarius: U > R + 30, pegasus: U >= R - 8 && Math.min(R, G, U) > 110, phoenix: R > G + 45 && R > U + 45 }[corp]; ok(is, `her frame is ${corp}'s metal (${r.rgb.join(', ')})`); }
+    }
+
+    /* ── a real mouse on them ── */
+    await at(() => { __go('terra', 'scout', { crew: 4 }); ShipConsole.mfdSet('orders'); }); await page.waitForTimeout(250);
+    const zone = (f) => at((f) => { const z = Renderer.getPowerClickZones().find(new Function('z', 'return ' + f)); return z ? { x: z.x + z.w / 2, y: z.y + z.h / 2 } : null; }, f), tap = async (f) => { const z = await zone(f); if (z) { await page.mouse.click(...px(z.x, z.y)); await page.waitForTimeout(120); } return !!z; };
+    const eng = await at(() => __T.playerShip.systems.findIndex(q => q.type === 'engines')), pow = () => at((i) => __T.playerShip.systems[i].power, eng), had = await pow(); await tap(`z.sysIndex === ${eng} && z.pip === 1`); const less = await pow(); await tap(`z.sysIndex === ${eng} && z.pip === 1`); ok(had === 2 && less === 1 && await pow() === 2, `a lit box clicked, and clicked again: the engines ${had}, ${less}, ${await pow()}`);
+    await tap(`z.sysToggleIndex === ${eng}`); ok(await at((i) => __T.playerShip.systems[i].power === 0, eng), 'its sign clicked: off');
+    await tap('z.mfdStep === 1'); ok(await at(() => ShipConsole.mfdPage(__T.playerShip) === 'yard'), 'the arrow: the next page'); await tap('z.mfdStep === -1');
+    const face = await at(() => Renderer.commanderStripRect()); await page.mouse.click(...px(face.x + 20, face.y + 20)); await page.waitForTimeout(200); ok(await at(() => !!__T.dossier), 'his face: his file'); await page.keyboard.press('Escape'); await at(() => { __T.dossier = false; });
+
+    /* ── the scan, in every state of it ── */
+    const plates = await at(() => { const s = __go('terra', 'scout', { cap: false }), p = Ship.stationFor('customs_cruiser', false), e = __T.enemyShip = new Ship('customs_cruiser', false, p.x, p.y); __T.STATE = 'combat'; CombatManager.begin(s, e, 'normal'); Patrol.begin(CombatManager); const S = Patrol.state(), out = [];
+      for (const o of [{ phase: 'approach' }, { phase: 'powered' }, { phase: 'scan', scan: PATROL.SCAN_TIME * 0.3 }, { phase: 'scan', scan: PATROL.SCAN_TIME * 0.7 }, { phase: 'scan', scan: PATROL.SCAN_TIME * 0.93 }, { phase: 'search', searched: 2, inspectors: [{ rooms: [1, 2, 3] }] }, { phase: 'scan', scan: 1, graceT: 5, eng: 2 }]) { Object.assign(S, { graceT: null }, o); s.getSystem('engines').power = o.eng ?? 1; let R; const L = __words((g) => { R = Patrol.drawPlate(g, s, 640, 76, 1.2); }); const bad = __clash(L).concat(L.filter(q => q.x < R.x + 6 || q.x + q.w > R.x + R.w - 6 || q.y + q.h > R.y + R.h - 3).map(q => 'out: ' + q.t)); if (bad.length || L.length < 3) out.push(`${o.phase} ${bad.slice(0, 2).join(' · ') || L.length}`); }
+      Patrol.end(); try { CombatManager.end(); } catch (e2) { /* over */ } __T.enemyShip = null; __T.STATE = 'map'; return out; });
+    ok(plates.length === 0, `her plate through the whole inspection: no word on another, none out of it (${plates.join(' | ') || 'seven states'})`);
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
 (async () => {
   const browser = await launchBrowser();
   if (!browser) process.exit(0);
@@ -1719,6 +1805,7 @@ async function session14(browser) {
     await session12(browser);
     await session13(browser);
     await session14(browser);
+    await session15(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

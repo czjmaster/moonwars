@@ -2588,6 +2588,7 @@ class CrewMember {
       ctx.ellipse(this.x, this.y - 4 + CrewMember.BODY_DROP, 16, 7, 0, 0, Math.PI * 2);   // round the body on the deck (update251)
       ctx.fill();
       ctx.restore();
+      if (this._noTag) return;                                   // out in the wreckage: the wreckage writes under him (update395)
       ctx.font = '11px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = this.decaying ? '#3aff6a' : this.dead ? '#98a0b8' : '#ffd700';

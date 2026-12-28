@@ -426,7 +426,7 @@ const ModuleTips = (() => {
           ok: (s) => { const f = flHangar(s)?.f; return !f || f.state !== 'docked' || !!(f.pilot && !f.pilot.isRobot); },
           marks: (s) => (flPicked() ? [{ r: flCraft(s), col: MARK, word: 'RIGHT-CLICK' }] : [{ r: flFreeRow(s), col: MARK, word: 'PICK' }]) },
         { key: 'ready', lines: [[['Now a ', COL.text], ['hand', COL.hand], [' at the launch console in the hangar, and ', COL.text], ['2 power', COL.power], ['.', COL.text]],
-                                [['The word under HGR says what is missing: NO OP, 2 PWR.', COL.dim]]],
+                                [['The word under its sign on the console says what is missing: NO OP, 2 PWR.', COL.dim]]],
           ok: (s) => { const h = flHangar(s); return !h?.f || h.f.state !== 'docked' || !!h.act?.on; },
           marks: (s) => (flHangar(s)?.act?.text === '2 PWR' ? [{ r: flPips(s, 'hangar', 2), col: MARK, word: 'CLICK' }] : flThen(s, flRoom(s, 'hangar'), 'CLICK')) },
         { key: 'go', lines: [[['LAUNCH', COL.hand], [' — the button of the hangar on the console. The lift takes her down and she flies at them.', COL.text]],
@@ -585,7 +585,7 @@ const ModuleTips = (() => {
           ok: (s) => { const e = flSys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower ?? 2); },
           marks: (s) => [{ r: flPips(s, 'engines'), col: COL.power, word: 'CLICK' }] },
       ],
-      done: [[['EVD', '#1aff8c'], [' on the panel below: the chance a shot of theirs misses.', COL.text]],
+      done: [[['EVADE', '#1aff8c'], [' on the panel below: the chance a shot of theirs misses.', COL.text]],
              [['A pilot, power in the engines, a hand at them — each adds to it.', COL.dim]]],
     },
     repair: {

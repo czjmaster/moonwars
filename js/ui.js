@@ -131,6 +131,8 @@ const UI = (() => {
      like the console's, LOG on its tab; the button over it a small plate of the same metal. Set by draw() from the
      ship; null (the old look, a screen with no ship) keeps the window as it was. */
   let _logYard = null;
+  /** The same plate in the windows' finish (update395): the log, its key, a man's file. False: the yard's frame as before. */
+  const _kitFrame = (ctx, r, Y, o) => !!Renderer.flightKit?.()?.frame(ctx, r.x, r.y, r.w, r.h, Y, o);
   function drawLogPanel(ctx) {
     if (_logOpen) _logNeed = _measureLog(ctx, logRect(), 8, 13);
     const b = logButtonRect();
@@ -139,9 +141,10 @@ const UI = (() => {
     const Yl = _logYard;
     const tab = () => {
       if (Yl) {
+        if (_kitFrame(ctx, b, Yl, { label: false })) { /* a key in the windows' finish (update395) */ } else
         ShipConsole.drawFrame(ctx, b.x, b.y, b.w, b.h, { ...Yl, screws: false, rivets: null, stripe: null, hazard: false }, { label: false, alpha: hover ? 1 : 0.94 });
         if (hover) { ctx.fillStyle = 'rgba(120,180,255,0.12)'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); }
-        ctx.fillStyle = Yl.dial?.ink ?? '#8fb4dc';
+        ctx.fillStyle = Renderer.flightKit?.()?.ink() ?? Yl.dial?.ink ?? '#8fb4dc';
         ctx.font = '10px Share Tech Mono, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(_logOpen ? 'LOG ▾  [L]' : (_unread ? `LOG ▴ ${Math.min(_unread, 99)} new` : 'LOG ▴  [L]'),
@@ -162,8 +165,10 @@ const UI = (() => {
     _logShown = true;
     const R = _logFitRect(), PAD = 8, LINE = 13;
     if (Yl) {
+      if (!_kitFrame(ctx, R, { ...Yl, label: 'LOG' })) {
       ShipConsole.drawFrame(ctx, R.x, R.y, R.w, R.h, { ...Yl, screws: false, label: 'LOG' }, { alpha: 0.9 });
       ctx.fillStyle = 'rgba(4,7,14,0.45)'; ctx.fillRect(R.x + 4, R.y + 6, R.w - 8, R.h - 12);   // the glass a shade darker, for the words
+      }
     } else {
     ctx.fillStyle = 'rgba(7,9,18,0.86)';
     ctx.beginPath(); ctx.roundRect(R.x, R.y, R.w, R.h, 4); ctx.fill();
@@ -1849,8 +1854,9 @@ const UI = (() => {
    *  each with its icon; SKILLS, every one with its icon, its name and its three squares, the next one filling as a
    *  thin line under them; his weapon at the foot. Returns where the file goes under it, as the old card does. */
   function _drawCrewCardKit(ctx, crew, ship) {
-    const L = Renderer.CREW_LOOK, PX = Renderer.crewPanelX(), PW = L.cardW;
-    const PY = Renderer.crewListRect?.()?.y ?? 108;
+    const kit = !!Renderer.flightKit?.(), IN = kit ? { x: 8, y: 12, foot: 6 } : { x: 0, y: 0, foot: 0 };      // the windows' frame is thicker: the file lies in it, not on it (update395)
+    const L = Renderer.CREW_LOOK, PX = Renderer.crewPanelX() + IN.x, PW = L.cardW;
+    const PY = (Renderer.crewListRect?.()?.y ?? 108) + IN.y;
     const Y = (typeof ShipConsole !== 'undefined' && ship) ? ShipConsole.yard(ship) : null;
     const skills = Object.entries(crew.skills ?? {}).filter(([k]) => SKILL_DEFS[k]);
     const ranked = !crew.isPet && !crew.isRobot;
@@ -1865,6 +1871,8 @@ const UI = (() => {
     const F = (sz, b = false) => `${b ? 'bold ' : ''}${sz}px Share Tech Mono, monospace`;
     const txt = (t, x, y, col, sz = 10, al = 'left', b = false) => { ctx.font = F(sz, b); ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(t, x, y); ctx.textAlign = 'left'; };
     ctx.save();
+    const FR = { x: PX - IN.x, y: PY - IN.y, w: PW + 2 * IN.x, h: PH + IN.y + IN.foot };
+    if (Y && _kitFrame(ctx, FR, { ...Y, label: 'CREW FILE' })) { /* in the windows' finish */ } else
     if (Y) ShipConsole.drawFrame(ctx, PX, PY, PW, PH, { ...Y, label: 'CREW FILE' }, { alpha: 0.97 });
     else { ctx.fillStyle = 'rgba(13,17,32,0.96)'; ctx.fillRect(PX, PY, PW, PH); ctx.strokeStyle = '#1a8cff'; ctx.strokeRect(PX + 0.5, PY + 0.5, PW - 1, PH - 1); }
     const edge = Y?.edge ?? '#2a3d5c';
@@ -1968,8 +1976,8 @@ const UI = (() => {
       txt(nAm, PX + 44, sy + 16, '#8ba0b8', 10);
     }
     ctx.restore();
-    _crewCardKitRect = { x: PX, y: PY, w: PW, h: PH };
-    return { x: PX, y: PY + PH };
+    _crewCardKitRect = FR;
+    return { x: FR.x, y: FR.y + FR.h };
   }
   let _crewCardKitRect = null;
 

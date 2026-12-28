@@ -7183,8 +7183,9 @@ class Ship {
                                    layoutKey, fr);
     if (!g?.shaped) return base;
     const S = Ship.SHAPED_STATION;
+    const kit = isPlayer && typeof FlightKit !== 'undefined' && FlightKit.on();      // under the captain and four rows of the crew (update395: the panels there end lower)
     return isPlayer
-      ? { x: Math.round(S.playerLeft - g.box.x), y: Math.round(S.playerTop - g.box.y) }
+      ? { x: Math.round(S.playerLeft - g.box.x), y: Math.round((kit ? FlightKit.hullTop(g.box.h) : S.playerTop) - g.box.y) }
       : { x: Math.round(right - (g.box.x + g.box.w)), y: Math.round(S.enemyBottom - (g.box.y + g.box.h)) };
   }
   /* Out the airlock is free in CC and costs you your name. The other

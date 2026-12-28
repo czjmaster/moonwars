@@ -121,7 +121,7 @@ const Drill = (() => {
               [['a hand at it cools it more, and it holds better when hit. Send the same man there now.', DIM]]],
       ok: (s) => !roomOf(s, 'reactor') || man(s, 2)?.homeRoomId === roomOf(s, 'reactor')?.id },
     { key: 'guns', head: 'THE GUNS — NO POWER', who: 2, room: 'weapons', pips: 'weapons',
-      lines: [[['Now him to ', TXT], ['WEAPONS', ACC.mod], [', and give it ', TXT], ['power', ACC.power], [': click the framed box under WPN. A gun charges only with ', TXT], ['both', GOLD], ['.', TXT]],
+      lines: [[['Now him to ', TXT], ['WEAPONS', ACC.mod], [', and give it ', TXT], ['power', ACC.power], [': click the framed box under its sign. A gun charges only with ', TXT], ['both', GOLD], ['.', TXT]],
               [['Power AND a hand at the gun console. No power: the gun stays cold.', DIM]]],
       ok: (s) => { const w = s.weaponRooms?.[0]; const ws = s.systems.find(x => x.type === 'weapons');
                    return !!w && man(s, 2)?.homeRoomId === w.id && (ws?.power ?? 0) > 0; } },

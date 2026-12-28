@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.394';
+const GAME_VERSION = '0.395';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -268,6 +268,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Chase',        src: 'js/chase.js' },
     { name: 'Tanks',        src: 'js/tanks.js' },       // update191 — air and He2 tanks
     { name: 'ShipConsole',  src: 'js/console.js' },     // update196 — the console by yard
+    { name: 'FlightKit',    src: 'js/flightkit.js' },   // update395 — the flight panels in the windows' finish
     /* update174 — a weapon in every hand. */
     { name: 'CrewArms',     src: 'js/crewarms.js' },
   ];
@@ -395,8 +396,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        first click or key — SPACE included, which therefore does not
        also pause — skips the rest. */
     if (typeof JumpScene !== 'undefined' && JumpScene.active()) {
-      if (Input.mouse.leftPressed || Input.isPressed('Space') || Input.isPressed('Escape')
-          || Input.isPressed('Enter') || Input.isPressed('NumpadEnter')) JumpScene.skip();
+      const key = ['Space', 'Escape', 'Enter', 'NumpadEnter'].some(k => Input.isPressed(k)), press = Input.mouse.leftPressed;
+      if (JumpScene.FLOW?.on) { if (key || press) JumpScene.hurry(key); JumpScene.update(dt); }      // a press hurries the jump, it never cuts it out (update395)
+      else if (key || press) JumpScene.skip();
       else JumpScene.update(dt);
       // the screen fade is part of the picture, not of the world: it runs on
       if (_fadeT > 0) _fadeT = Math.max(0, _fadeT - dt);
@@ -2055,6 +2057,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // under the chart's panel, clear of its title row and of the HUD below
     const W = Renderer.getWidth(), H = Renderer.getHeight();
     const P = SectorMap.panelOf(SectorMap.origin(W, H));
+    const con = _flightKit()?.consoleRect(), past = con ? con.x + con.w + 14 : 0;
+    if (past > P.x + P.w / 2 - 170) return { x: past, y: P.y + P.h + 6, w: 340, h: 28 };      // clear of a wide console, which is taller now (update395)
     return { x: Math.round(P.x + P.w / 2) - 170, y: P.y + P.h + 6, w: 340, h: 28 };   // under the chart (update167), its middle (update391)
   }
   function _drawJumpPrompt(ctx) {
@@ -2119,7 +2123,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       // MAP view — centered sector map
       Renderer.drawMapScreen(_sectorMap, _mapHover ?? _mapPeek, _playerShip?.cargo ?? null);
     }
-    Renderer.drawHUD({ playerShip: _playerShip });
+    Renderer.drawHUD({ playerShip: _playerShip, chart: _mapView === 'map' });
+    if (_flightKit()) _drawEvac(ctx, true);                        // its key has a place in his plate, fight or no fight (update395)
     _drawObjectives(ctx);
     _drawMapToggle(ctx);
     _drawProbeBtn(ctx);
@@ -2349,7 +2354,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      at the right end of the commander strip now, always there while a
      commander is aboard: live when a working pod chip is mounted, grey
      when there is none or it has gone dark, and the hover says which. */
+  const _flightKit = () => (Renderer.flightKit?.() ?? null);      // the panels in the windows' finish (update395), or null
   function _podRect() {
+    if (_flightKit()) { const { x, y, w, h } = FlightKit.capRects().pod; return { x, y, w, h }; }
     const c = Renderer.commanderStripRect();
     return { x: c.x + c.w + 4, y: c.y, w: c.h, h: c.h };
   }
@@ -2852,8 +2859,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * always-four-row menu with three permanently dead rows would be
    * three quarters noise.
    */
+  /** The thing adrift this body is, or null (update395). */
+  const _adriftOf = (body) => (body && CombatManager.salvage?.crates.find(k => k.kind === 'body' && k.who === body)) || null;
   function _menuActsFor(person) {
     if (!person) return [];
+    { const k = _adriftOf(person); if (k) return k.state === 'taken' ? ['bag'] : ['search', 'bag']; }      // out in the wreckage (update395)
     /* ── A MAN YOU HAVE CORNERED (update72) ───────────────────
      *
      * One row, and only for somebody who is out of your cell and
@@ -2903,6 +2913,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  reference that can outlive what it points at. */
   function _bodyMenuBody() {
     if (!_bodyMenu || !_playerShip) return null;
+    if (_bodyMenu.crate) { const k = _crateById(_bodyMenu.crate); return k && k.state !== 'towed' ? k.who : null; }      // out in the wreckage (update395)
     return _playerShip.crew.find(c => c && c.id === _bodyMenu.id && !c.ejected)
         || (_enemyShip?.crew ?? []).find(c => c && c.id === _bodyMenu.id && (c.dead || _downedFoe(c)) && !c.ejected) || null;   // over there (update204; the beaten, update289)
   }
@@ -3071,6 +3082,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       /* …AND IN THE AIR (update291): a right click on ours out there — RECALL her, or EJECT her pilot and her robot */
       const fair = typeof Fighters !== 'undefined' && Fighters.airAt ? Fighters.airAt(_playerShip, wx, wy) : null;
       if (fair) { _bodyMenu = null; _fighterMenu = { roomId: fair.roomId, x: mx, y: my, air: true }; return; }
+      const drift = sel.length && CombatManager.salvage ? _salvageCrateAt(wx, wy) : null;
+      if (drift?.kind === 'body') {                          // a body in the wreckage: SEARCH or BAG (update395)
+        _fighterMenu = null;
+        const at = typeof Lens !== 'undefined' ? Lens.screen(drift.x, drift.y + 12) : { x: drift.x, y: drift.y + 12 };
+        _bodyMenu = { id: drift.who?.id, crate: drift.id, x: at.x, y: at.y, t0: _prevTime };
+        return;
+      }
       _fighterMenu = null;
       const body = sel.length ? _bodyUnderCursor(wx, wy) : null;
       /* ANCHORED ON THE MAN, NOT ON THE CURSOR (update69). The menu
@@ -3186,9 +3204,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (hit && body && _playerShip) {
         /* A GREYED ROW SAYS WHY. It cannot be carried out, but the
            player clicked it and is owed a sentence. */
+        const adrift = _adriftOf(body);
         const why = _menuRefusal(body, hit.act);
         if (why) {
           UI.notify(`${hit.act.toUpperCase()} — ${why}.`, 'warn');
+        } else if (adrift) { _orderSalvage(adrift, hit.act);
         } else {
           /* THE SELECTED MAN IS THE ONE WHO GOES. */
           const doer = UI.getSelectedCrewAll().find(c => c && c.alive && c !== body)
@@ -3371,6 +3391,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         return;
       }
       const [tx, ty] = _playerShip.stationSlot(room, picks[i]);
+      _salvageOff(m);                                        // …and off the wreckage, while he is still aboard (update395)
       m.homeRoomId = room.id;
       m.moveToOnShip(_playerShip, tx, ty);
       /* an order to another room breaks him out of a fight (update194, jj: "może uciekać od walki") */
@@ -4119,6 +4140,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* FINISH is asked of the deck he lies on — ours or hers (update289): „nobody of ours in his compartment" counts the
      men standing over him there. Every other row is the ship's own rule, asked of ours as before. */
   function _menuRefusal(body, act) {
+    const adrift = _adriftOf(body);
+    if (adrift) {
+      const sel = UI.getSelectedCrewAll().filter(c => c && c.isPlayer && !c.isPet);
+      return act === 'bag' && !_bagRoom(body) ? BAG_NO_ROOM : _salvageRefusal(_salvagePick(sel, adrift), adrift);
+    }
     const ship = act === 'finish' ? (_shipOfBody(body) ?? _playerShip) : _playerShip;
     return ship ? ship.menuRefusal(body, act) : 'no ship';
   }
@@ -4198,51 +4224,138 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _salvageCrateAt(mx, my) {
     if (!CombatManager.salvage) return null;
     // bigger crates (update187): the hit box is the drawn box
-    return CombatManager.salvage.crates.find(k => k.state !== 'taken' && Math.abs(mx - k.x) <= EVA.CRATE_W / 2 + 2 && Math.abs(my - k.y) <= EVA.CRATE_H / 2 + 2) ?? null;
+    const L = CombatManager.salvage.crates;
+    /* a body first: it is smaller than a crate, and may lie over one; gone through, it can still be bagged (update395) */
+    return L.find(k => k.kind === 'body' && k.state !== 'towed' && Math.abs(mx - k.x) <= 20 && Math.abs(my - k.y) <= 22)
+        ?? L.find(k => k.kind !== 'body' && k.state !== 'taken' && Math.abs(mx - k.x) <= EVA.CRATE_W / 2 + 2 && Math.abs(my - k.y) <= EVA.CRATE_H / 2 + 2) ?? null;
   }
 
-  /** Our hatch facing the wreck — for a man and a crate, the one that makes his trip shortest (update215). */
+  /* ══ HE GOES (update395, jj 27.12: „pojawił się kłopot z lutowaniem — daję, a nie idzie otwierać skrzynki, muszę dać innego
+     załoganta”) ══ After a fight the reactor is often short and the lifts are dark: a man under a dead lift had no way to the
+     hatch on the other deck, stood fifteen seconds and was struck off without a word that meant anything. Now: any hatch he
+     can WALK to is good (the one facing the wreck first), his road is asked for again until he has one, he says he is
+     waiting for the lift, and only an order to somewhere else takes him off the job. */
+  const MUSTER = { RETRY: 0.4, STUCK: 14 };
+  /** +1: the ship lies to the right of this hatch (it opens on her left side), −1: to the left. */
+  function _lockInside(d) {
+    const r = _playerShip?.getRoomById?.(d.roomA) ?? _playerShip?.getRoomById?.(d.roomB);
+    return r && r.cx > d.x ? 1 : -1;
+  }
+  /** Is there a road for him to that hatch now: the same deck, or a lift that runs? */
+  function _canWalkTo(c, d) {
+    const s = _playerShip;
+    if (!s?.floorAtY || c._ridingShaft) return true;
+    const from = s.floorAtY(c.y), to = s.floorAtY(d.y);
+    return from === to || from === -1 || to === -1 || !!s.elevators?.findPath?.(c.x, c.y, d.y);
+  }
+  /** Our hatch facing the wreck — for a man and a crate, the one that makes his trip shortest (update215); if no road leads
+   *  there, any hatch he can walk to (update395). */
   function _salvageHatch(c = null, crate = null) {
     if (!_playerShip) return null;
     const locks = _sideLocks(_playerShip, true);
     if (!c && !crate) return _playerShip.doors.filter(d => d.isAirlock).sort((a, b) => b.x - a.x)[0] ?? null;
     const cost = (d) => (c ? _walkTo(c, d) : 0) + (crate ? _flyTo(d, crate) : 0);
-    return locks.sort((a, b) => cost(a) - cost(b))[0] ?? null;
+    const best = (L) => L.sort((a, b) => cost(a) - cost(b))[0] ?? null;
+    if (!c) return best(locks);
+    return best(locks.filter(d => _canWalkTo(c, d)))
+        ?? best(_playerShip.doors.filter(d => d?.isAirlock && _canWalkTo(c, d)))
+        ?? best(locks);
   }
 
   /** Why this man cannot be sent to this crate — or null. */
   function _salvageRefusal(c, crate) {
-    if (!crate || crate.state === 'taken') return 'nothing left there';
-    if (!c || !c.alive || c.isPet || !c.isPlayer) return 'select a crewman to send';
+    if (!crate || (crate.state === 'taken' && crate.kind !== 'body') || crate.state === 'towed') return 'nothing left there';
+    if (!c || c.isPet || !c.isPlayer) return 'select a crewman to send';
+    if (c.down) return `${c.name} is down — he goes nowhere`;
+    if (!c.alive) return 'select a crewman to send';
+    if (c.isPassenger) return `${c.name} is a passenger — he paid to sit`;
+    if (c.frozen) return `${c.name} is in carbonite`;
     const out = CombatManager.salvage?.men.find(m => m.c === c);
     if (!out && !_playerShip.crew.includes(c)) return `${c.name} is not aboard`;
-    if (crate.by && crate.by !== c) return `${crate.by.name} is already on it`;
+    if (out?.tow) return `${c.name} is bringing ${out.tow.who?.name ?? 'a body'} home first`;
+    /* a man who has not left the ship yet gives his place up to the one you send after him (update395) */
+    if (crate.by && crate.by !== c && CombatManager.salvage.men.find(m => m.c === crate.by)?.phase !== 'muster') return `${crate.by.name} is already on it`;
     if (!out && !_salvageHatch()) return 'no airlock on this hull';
     return null;
   }
 
+  /** Of the men selected, the one for this crate: able to go, nothing on his hands yet, a road to the hatch, then the nearest
+   *  (update395 — it was always the first of them, so two crates and three men gave one man both). */
+  function _salvagePick(sel, crate) {
+    if (sel.length < 2) return sel[0] ?? null;
+    const men = CombatManager.salvage?.men ?? [], of = (c) => men.find(m => m.c === c);
+    const rank = (c) => {
+      const m = of(c), hatch = m ? null : _salvageHatch(c, crate);
+      return [_salvageRefusal(c, crate) ? 1 : 0, m && m.phase !== 'home' ? 1 : 0, !m && hatch && !_canWalkTo(c, hatch) ? 1 : 0,
+              m ? _flyTo(m, crate) : hatch ? _walkTo(c, hatch) + _flyTo(hatch, crate) : 1e6];
+    };
+    return sel.map(c => ({ c, r: rank(c) })).sort((a, b) => { for (let i = 0; i < 4; i++) if (a.r[i] !== b.r[i]) return a.r[i] - b.r[i]; return 0; })[0].c;
+  }
+  /** An order to somewhere else takes a man who is still aboard off the job (update395). */
+  function _salvageOff(c) {
+    const m = CombatManager.salvage?.men.find(q => q.c === c && q.phase === 'muster');
+    if (!m) return false;
+    _salvageRelease(m); m.phase = 'gone';
+    CombatManager.salvage.men = CombatManager.salvage.men.filter(q => q !== m);
+    return true;
+  }
+
   /** Send the first selected man to a crate — or, if he is already out
    *  there, add it to his round (a Pegasus can do two on one tank). */
-  function _orderSalvage(crate) {
-    const sel = UI.getSelectedCrewAll().filter(c => c && c.alive && c.isPlayer && !c.isPet);
-    const c = sel[0] ?? null;
+  function _orderSalvage(crate, act = null) {
+    const all = UI.getSelectedCrewAll().filter(c => c && c.isPlayer && !c.isPet && !c.dead && !c.dying);
+    const able = all.filter(c => c.alive), c = _salvagePick(able.length ? able : all, crate);
     const why = _salvageRefusal(c, crate);
     if (why) { UI.notify(`Salvage — ${why}.`, 'warn'); return false; }
+    /* A BODY ALREADY GONE THROUGH, or the wheel's BAG: he is brought home (update395) */
+    const bag = crate.kind === 'body' && (act === 'bag' || crate.state === 'taken');
+    if (bag && !_bagRoom(crate.who)) { UI.notify(`BAG — ${BAG_NO_ROOM}.`, 'warn'); return false; }
+    crate.job = bag ? 'bag' : null;
+    if (crate.by && crate.by !== c) _salvageYield(crate);
     crate.by = c;
     const m = CombatManager.salvage.men.find(x => x.c === c);
     if (m) {
       if (!m.queue.includes(crate.id)) m.queue.push(crate.id);
       if (m.phase === 'home' || m.phase === 'jet') { m.phase = 'fly'; m.vx = m.vy = 0; }   // back on the autopilot (update187)
-      UI.notify(`${c.name} will take that one too.`, 'info');
+      UI.notify(bag ? `${c.name} will bring ${crate.who?.name ?? 'him'} home.` : `${c.name} will take that one too.`, 'info');
       return true;
     }
     const hatch = _salvageHatch(c, crate);
-    _playerShip.elevators?.release?.(c);
-    c._waypoints = []; c.task = TASK.IDLE; c.carrying = null;
-    c.moveToOnShip(_playerShip, hatch.x - 10, hatch.y);
-    CombatManager.salvage.men.push({ c, phase: 'muster', queue: [crate.id], x: c.x, y: c.y, t: 0, hatch });
-    UI.notify(`${c.name} is suiting up for the wreckage.`, 'good');
+    if (!c._ridingShaft) { _playerShip.elevators?.release?.(c); c._waypoints = []; }      // a man in a lift rides it out first (update395)
+    c.task = TASK.IDLE; c.carrying = null; c._disengage = null;
+    c._errandRoomId = null; c._bagTargetId = null;
+    const walks = c.moveToOnShip(_playerShip, hatch.x + 10 * _lockInside(hatch), hatch.y) !== false;
+    CombatManager.salvage.men.push({ c, phase: 'muster', queue: [crate.id], x: c.x, y: c.y, t: 0, hatch, retry: 0, still: 0, lx: c.x, ly: c.y, said: !walks });
+    UI.notify(!walks ? `${c.name} has no way to the airlock — the lift is dark. He goes the moment it runs.`
+            : bag ? `${c.name} goes out to bring ${crate.who?.name ?? 'him'} home.` : `${c.name} is suiting up for the wreckage.`, walks ? 'good' : 'warn');
     return true;
+  }
+  /** The man who had this crate and never left the ship gives it up. */
+  function _salvageYield(crate) {
+    const m = CombatManager.salvage?.men.find(q => q.c === crate.by);
+    if (m) { m.queue = m.queue.filter(id => id !== crate.id); if (!m.queue.length && m.phase === 'muster') _salvageOff(m.c); }
+    crate.by = null;
+  }
+  /** Still aboard, on his way to the hatch: his road is his until he stands in it. */
+  function _musterStep(m, dt) {
+    const c = m.c, want = m.hatch.x + 10 * _lockInside(m.hatch), last = c._waypoints?.[c._waypoints.length - 1];
+    const moved = Math.hypot(c.x - m.lx, c.y - m.ly) > 0.15; m.lx = c.x; m.ly = c.y;
+    if (moved || c._ridingShaft || c.busy || c._stunT > 0) m.still = 0; else m.still += dt;
+    if (c._ridingShaft || (last && Math.abs(last.x - want) < 2)) return;                 // on the way (or in the cabin)
+    m.retry -= dt;
+    if (m.retry > 0) return;
+    m.retry = MUSTER.RETRY;
+    if (!_canWalkTo(c, m.hatch)) {
+      const other = _salvageHatch(c, _crateById(m.queue[0]));
+      if (other && other !== m.hatch && _canWalkTo(c, other)) m.hatch = other;
+      else {
+        m.still = 0;                                                                  // it is the lift he waits for: no clock on that
+        if (!m.said) { m.said = true; UI.notify(`${c.name} waits for the lift — it has no power.`, 'warn'); }
+        return;
+      }
+    }
+    m.said = false;
+    c.moveToOnShip(_playerShip, m.hatch.x + 10 * _lockInside(m.hatch), m.hatch.y);
   }
 
   /** A man standing in the hatch goes back onto the deck. */
@@ -4306,11 +4419,51 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (c.air <= 0) c.takeDamage(SALVAGE.VOID_DPS * dt, 'the void');
     if (c.dead || c.dying || c.down) {
       if (!c.dead) c.killOutright('the void');
-      _salvageRelease(m); m.phase = 'lost';
-      UI.notify(`${c.name} was lost in the wreckage…`, 'alert');
+      _dropTow(m); _salvageRelease(m); m.phase = 'lost';
+      const k = _bodyAdrift(m);
+      UI.notify(k ? `${c.name} is dead out there. His body drifts with the wreckage — send a hand: search him, bag him, bring him home.`
+                  : `${c.name} was lost in the wreckage…`, 'alert');
       return true;
     }
     return false;
+  }
+
+  /* ══ HE DOES NOT VANISH (update395, jj 27.12: „jak nasz załogant umrze, jak lutuje, to ciało zostaje, można przeszukać i
+     schować w worek”) ══ Killed out there, he is one of the things that drift: searched like the others, his weapon in his
+     pockets — and bagged: tied on, towed to the hatch, into the hold, home to the hill. Any body out there can be bagged,
+     theirs too. A click searches him, a click on one gone through bags him; the right button opens the wheel. */
+  const BAG_NO_ROOM = 'no room in the hold for the bag';
+  function _bodyAdrift(m) {
+    const S = CombatManager.salvage, c = m.c;
+    if (!S || !c || c.isRobot || S.crates.some(k => k.who === c)) return null;
+    const k = { id: `sl${S.crates.length}_${Math.floor(Math.random() * 1e6)}`, kind: 'body', who: c, ours: true, x: m.x, y: m.y + 4,
+                grid: _bodyGrid(c), state: 'sealed', cutT: 0, by: null, phase: Utils.randFloat(0, 6) };
+    S.crates.push(k);
+    return k;
+  }
+  function _bagRoom(who) {
+    const g = _playerShip?.cargo;
+    return !!g && !!CargoGrid.deserialise(g.serialise()).add(Ship.bagKeyFor(who));
+  }
+  /** Whoever was in tow drifts on where he is let go. */
+  function _dropTow(m) {
+    const k = m.tow; if (!k) return;
+    m.tow = null; k.state = k.was ?? 'sealed'; k.by = null; k.job = null; k.cutT = 0; k.dvx = k.dvy = null;
+  }
+  /** Tied on: the two of them go home. */
+  function _towBody(k, m) {
+    k.was = k.state; k.state = 'towed'; k.by = m.c; k.cutT = 0;
+    m.tow = k; _salvageRelease(m); k.by = m.c; m.phase = 'home';
+    UI.notify(`${m.c.name} has ${k.who?.name ?? 'him'} in a bag — back to the ship.`, 'info');
+  }
+  /** Through the hatch with him: the hold, or back out if it has filled up since. */
+  function _stowTow(m) {
+    const k = m.tow; if (!k) return;
+    const r = _playerShip._bagBody(k.who);
+    if (!r.ok) { _dropTow(m); k.x = m.hatch.x + 60 * (m.side ?? 1); UI.notify(`BAG — ${BAG_NO_ROOM}. ${k.who?.name ?? 'He'} drifts on.`, 'warn'); return; }
+    m.tow = null; k.state = 'gone';
+    if (CombatManager.salvage) CombatManager.salvage.crates = CombatManager.salvage.crates.filter(q => q !== k);
+    _saveShip();
   }
 
   /* THE SUIT DOES NOT STOP FOR THE CRATE (update107, jj). Sorting a crate
@@ -4342,7 +4495,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     S.driftT = (S.driftT ?? 0) + dt;
     const W = Renderer.getWidth?.() ?? 1280, B = SALVAGE_SPREAD, held = new Set();
     S.men.forEach(m => { if (['cut', 'open'].includes(m.phase) && m.queue?.[0]) held.add(m.queue[0]); });
-    const all = [...S.crates.map(o => ({ o, r: o.kind === 'body' ? 13 : EVA.CRATE_W * 0.46, crate: true })), ...(S.debris ?? []).map(o => ({ o, r: o.r, crate: false }))];
+    const all = [...S.crates.filter(o => o.state !== 'towed').map(o => ({ o, r: o.kind === 'body' ? 13 : EVA.CRATE_W * 0.46, crate: true })), ...(S.debris ?? []).map(o => ({ o, r: o.r, crate: false }))];
     all.forEach(q => {
       const o = q.o;
       if (o.dvx == null) { const a = Math.random() * Math.PI * 2, v = Utils.randFloat(DRIFTING.V[0], DRIFTING.V[1]); o.dvx = Math.cos(a) * v; o.dvy = Math.sin(a) * v; }
@@ -4426,11 +4579,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
              while it cycles; out only when it is FULLY open. */
           _playerShip.crew = _playerShip.crew.filter(k => k !== c);
           c._waypoints = []; c.task = TASK.IDLE; c.roomId = null; c.inRoom = false;
-          m.x = c.x = m.hatch.x - 6; m.y = c.y = m.hatch.y;
+          m.side = -_lockInside(m.hatch);                             // which way is out (update395: a hatch on her left side too)
+          m.x = c.x = m.hatch.x - 6 * m.side; m.y = c.y = m.hatch.y;
           m.phase = 'hatch'; m.waitT = 0;
-        } else if (m.t > 15) {
-          _salvageRelease(m); m.phase = 'gone';
-          UI.notify(`${c.name} could not reach the airlock.`, 'warn');
+        } else {
+          _musterStep(m, dt);
+          if (m.still > MUSTER.STUCK) {
+            _salvageRelease(m); m.phase = 'gone';
+            UI.notify(`${c.name} could not reach the airlock.`, 'warn');
+          }
         }
         continue;
       }
@@ -4454,7 +4611,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
       const mine = sel.includes(c);
       m._push = mine && (push.x || push.y) ? push : null;
-      if (m._push && ['fly', 'home', 'cut', 'jet'].includes(m.phase) && !(m.phase === 'home' && Utils.dist(m.x, m.y, m.hatch.x + 14, m.hatch.y) < 4)) {
+      if (m._push && ['fly', 'home', 'cut', 'jet'].includes(m.phase) && !(m.phase === 'home' && Utils.dist(m.x, m.y, m.hatch.x + 14 * (m.side ?? 1), m.hatch.y) < 4)) {
         if (m.phase !== 'jet') { _salvageRelease(m); m.phase = 'jet'; m.vx = m.vx ?? 0; m.vy = m.vy ?? 0; m._jetT = 0; }
       }
       if (m.phase === 'jet') {
@@ -4472,19 +4629,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         if (r.thrusting) _packPuff(m, c, dt, m._push);
         const slow = Eva.speed(m) <= EVA.GRAB_SPEED;
         // a crate or a body in reach, and slow enough: he takes hold and starts on it
-        const k = slow && CombatManager.salvage.crates.find(q => q.state !== 'taken' && (!q.by || q.by === c)
+        const k = slow && !m.tow && CombatManager.salvage.crates.find(q => q.state !== 'taken' && q.state !== 'towed' && (!q.by || q.by === c)
                                                                && Utils.dist(m.x, m.y, q.x, q.y - 4) <= EVA.GRAB_DIST);
         if (k) { k.by = c; m.queue = [k.id]; m.phase = k.state === 'sealed' ? 'cut' : 'open'; m.vx = m.vy = 0; m.x = k.x; m.y = k.y - 4; }
         // back to our hatch, slowly — not in the first second he is out of it
-        else if (slow && m._jetT > 1 && Utils.dist(m.x, m.y, m.hatch.x + 14, m.hatch.y) <= EVA.DOCK_DIST) { m.phase = 'home'; m.vx = m.vy = 0; }
+        else if (slow && m._jetT > 1 && Utils.dist(m.x, m.y, m.hatch.x + 14 * (m.side ?? 1), m.hatch.y) <= EVA.DOCK_DIST) { m.phase = 'home'; m.vx = m.vy = 0; }
         c.x = m.x; c.y = m.y;
         continue;
       }
 
       if (m.phase === 'fly') {
         const k = _crateById(m.queue[0]);
-        if (!k || k.state === 'taken') { m.queue.shift(); if (!m.queue.length) m.phase = 'home'; }
-        else if (step(m, k.x, k.y - 4)) m.phase = k.state === 'sealed' ? 'cut' : 'open';
+        const gone = !k || k.state === 'towed' || (k.state === 'taken' && k.job !== 'bag');
+        if (gone) { m.queue.shift(); if (!m.queue.length) m.phase = 'home'; }
+        else if (step(m, k.x, k.y - 4)) { if (k.job === 'bag') k.cutT = 0; m.phase = k.state === 'sealed' || k.job === 'bag' ? 'cut' : 'open'; }
       } else if (m.phase === 'cut') {
         const k = _crateById(m.queue[0]);
         if (!k) { m.phase = 'fly'; }
@@ -4498,10 +4656,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (m.phase === 'open') {
         const k = _crateById(m.queue.shift());
         m.phase = m.queue.length ? 'fly' : 'home';
-        if (k) _openCrate(k, m);
+        if (k?.job === 'bag') _towBody(k, m);
+        else if (k) _openCrate(k, m);
       } else if (m.phase === 'home') {
         // …and on the way back he waits outside until it is open (update138)
-        const there = step(m, m.hatch.x + 14, m.hatch.y);
+        const there = step(m, m.hatch.x + 14 * (m.side ?? 1), m.hatch.y);
         if (there) m.hatch._tempT = Math.max(m.hatch._tempT ?? 0, SALVAGE.HATCH_HOLD);
         if (there && m.hatch.open) {
           const room = _playerShip.getRoomById(m.hatch.roomA) ?? _playerShip.rooms[0];
@@ -4511,12 +4670,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           _playerShip.addCrew(c, true);
           m.phase = 'aboard';
           UI.notify(`${c.name} is back aboard.`, 'good');
+          _stowTow(m);
           continue;
         }
       }
       _packPuff(m, c, dt);
       c.x = m.x; c.y = m.y + Math.sin(m.t * 3) * 2;
     }
+    CombatManager.salvage.men.forEach(m => { if (m.tow) { m.tow.x = m.x - 20 * (m.c._facing ?? 1); m.tow.y = m.y + 6; } });      // on the line behind him (update395)
     CombatManager.salvage.men = CombatManager.salvage.men.filter(m => !['gone', 'lost', 'aboard'].includes(m.phase));
   }
 
@@ -4650,24 +4811,25 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const sel = UI.getSelectedCrewAll?.() ?? [];
     // the torn plates first: they are what you fly round (update187)
     (CombatManager.salvage.debris ?? []).forEach(d => Eva.drawDebris(ctx, d, t));
-    const CW = EVA.CRATE_W, CH = EVA.CRATE_H;
+    const CW = EVA.CRATE_W, CH = EVA.CRATE_H, under = _salvageCrateAt(at.x, at.y);      // one thing lights up: what a click would take
     CombatManager.salvage.crates.forEach(k => {
       /* IT DOES NOT VANISH (update374, jj 22.12: „skrzynia i trup nie powinny znikać, jak je przeszukamy”): emptied, it drifts
          on — the crate open, the body as he was — dimmer, marked, and no longer a thing to click */
       const done = k.state === 'taken';
       const body = k.kind === 'body';
       const y = k.y + Math.sin(t * 1.3 + k.phase) * 2;
-      const hot = !done && Math.abs(at.x - k.x) <= CW / 2 + 2 && Math.abs(at.y - k.y) <= CH / 2 + 2;
+      if (k.state === 'towed') { _drawTow(ctx, k, t); return; }
+      const hot = under === k;
       ctx.save();
-      if (done) ctx.globalAlpha = 0.7;
+      if (done) ctx.globalAlpha = body && hot && sel.length ? 1 : 0.7;
       ctx.translate(k.x, y);
       ctx.rotate(body ? t * 0.25 + k.phase : Math.sin(t * 0.7 + k.phase) * 0.12);
       if (body && k.who?.draw) {
         // a dead man of theirs, turning slowly in the dark (update187)
         const w = k.who, ox = w.x, oy = w.y, od = w.dead, nb = w._noHpBar;
-        w.x = 0; w.y = 10; w._noHpBar = true;          // a body: no health boxes over him (update208)
+        w.x = 0; w.y = 10; w._noHpBar = true; w._noTag = true;          // a body: no health boxes over him (update208)
         try { w.draw(ctx); } catch (e) { /* a picture only */ }
-        w.x = ox; w.y = oy; w._noHpBar = nb; void od;
+        w.x = ox; w.y = oy; w._noHpBar = nb; w._noTag = false; void od;
         _drawFrost(ctx, k, t);
         if (hot) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke(); }
       } else if (_drawPaintedCrate(ctx, k, t, hot)) {
@@ -4698,10 +4860,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       }
       ctx.font = '8px Share Tech Mono, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = done ? '#6a7890' : k.state === 'open' ? '#1aff8c' : body ? '#ffb0a0' : '#c8d8f0';
-      ctx.fillText(done ? (body ? 'SEARCHED' : 'EMPTY') : k.state === 'open' ? 'OPEN' : k.by ? k.by.name.toUpperCase()
-                   : body ? (hot && sel.length ? 'SEARCH [CLICK]' : 'BODY')
-                   : (hot && sel.length ? 'CUT [CLICK]' : 'SEALED'), k.x, y + CH / 2 + 12);
+      const ours = body && k.who?.isPlayer, act = hot && sel.length > 0 && !k.by && !_bodyMenu;
+      const ty = y + (body ? 32 : CH / 2 + 12);
+      if (act) {                                             // what the buttons do, on a tag of its own (update395)
+        const L = body ? (done ? ['CLICK · BAG HIM'] : ['CLICK · SEARCH', 'RIGHT CLICK · SEARCH / BAG']) : [k.state === 'open' ? 'CLICK · OPEN' : 'CLICK · CUT IT OPEN'];
+        ctx.font = 'bold 9px Share Tech Mono, monospace';
+        const w = Math.max(...L.map(q => ctx.measureText?.(q)?.width ?? q.length * 5)) + 14, h = 7 + L.length * 11;
+        ctx.fillStyle = 'rgba(8,10,20,0.90)'; ctx.beginPath(); ctx.roundRect(k.x - w / 2, ty - 9, w, h, 3); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,215,128,0.75)'; ctx.lineWidth = 1; ctx.stroke();
+        L.forEach((q, i) => { ctx.fillStyle = i ? '#b9c6da' : '#ffd780'; ctx.fillText(q, k.x, ty + 2 + i * 11); });
+      } else if (_bodyMenu?.crate !== k.id) {                    // the wheel over him has his name already
+        ctx.fillStyle = ours ? '#ffd27a' : done ? '#6a7890' : k.state === 'open' ? '#1aff8c' : body ? '#ffb0a0' : '#c8d8f0';
+        ctx.fillText(k.by ? k.by.name.toUpperCase() : done ? (body ? (ours ? `${k.who.name.toUpperCase()} · SEARCHED` : 'SEARCHED') : 'EMPTY')
+                     : k.state === 'open' ? 'OPEN' : body ? (ours ? k.who.name.toUpperCase() : 'BODY') : 'SEALED', k.x, ty);
+      }
     });
     CombatManager.salvage.men.forEach(m => {
       if (m.phase === 'muster') return;
@@ -4720,14 +4892,27 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE CUT'S BAR LAST, OVER HIS HEAD (update381, jj 23.12: „ten bar lutowania jest zasłonięty przez załoganta”): it was
        drawn with the crate, and the man at the crate stood on it. Above his air, a little bigger, a torch before it. */
     if (CUT_BAR.TOP) CombatManager.salvage.crates.forEach(k => {
-      if (!(k.cutT > 0) || k.state !== 'sealed') return;
+      if (!(k.cutT > 0) || k.away || k.state === 'towed' || (k.state !== 'sealed' && k.job !== 'bag')) return;
       const p = Utils.clamp(k.cutT / (k.kind === 'body' ? EVA.BODY_CUT : SALVAGE.CUT_SECONDS), 0, 1);
       const w = 52, h = 6, x = Math.round(k.x - w / 2) + 7, y = Math.round(k.y - 48);
       ctx.fillStyle = 'rgba(7,8,15,0.92)'; ctx.fillRect(x - 18, y - 5, w + 21, h + 10);
       ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
       ctx.fillStyle = '#ffd700'; ctx.fillRect(x, y, Math.round(w * p), h);
-      if (typeof UIKit !== 'undefined') UIKit.icon(ctx, k.kind === 'body' ? 'info' : 'fire', x - 10, y + h / 2, 12, '#ffd27a');
+      if (typeof UIKit !== 'undefined') UIKit.icon(ctx, k.job === 'bag' ? 'bodybag' : k.kind === 'body' ? 'info' : 'fire', x - 10, y + h / 2, 12, '#ffd27a');
     });
+  }
+  /** A man in his bag on the line behind the one who brings him home (update395). */
+  function _drawTow(ctx, k, t) {
+    const m = CombatManager.salvage?.men.find(q => q.tow === k), im = typeof Assets !== 'undefined' ? Assets.get?.('item_body_bag') : null;
+    const f = m?.c?._facing ?? 1, y = k.y + Math.sin(t * 1.7 + k.phase) * 1.5;
+    ctx.save();
+    if (m) { ctx.strokeStyle = 'rgba(210,222,240,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m.c.x - 4 * f, m.c.y - 8); ctx.quadraticCurveTo((m.c.x + k.x) / 2, Math.max(m.c.y, y) + 3, k.x + 14 * f, y - 1); ctx.stroke(); }
+    ctx.translate(k.x, y); ctx.rotate(Math.sin(t * 1.1 + k.phase) * 0.08);
+    if (im && im.width > 0) {                                // a pale rim: a black bag on a black sky
+      const w = 44, h = w * im.height / im.width; ctx.shadowColor = 'rgba(214,230,255,0.95)'; ctx.shadowBlur = 5; ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.shadowBlur = 0; ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    }
+    else { ctx.fillStyle = '#39414f'; ctx.beginPath(); ctx.roundRect(-15, -5, 30, 10, 5); ctx.fill(); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.restore();
   }
 
   /* THE HOUSE'S CONTAINER (update330, jj 13.12 22:28: „kontener do lootu mamy otwarty i zamknięty, aby było widać, jak
@@ -5303,6 +5488,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     byRoom.forEach(({ room, movers }) => {
       const picks = _playerShip.allocStationSlots(room, movers);
       movers.forEach((c, i) => {
+        _salvageOff(c);
         c.homeRoomId = room.id;          // idle logic keeps them there
         c.moveToOnShip(_playerShip, ..._playerShip.stationSlot(room, picks[i]));
         sent++;
@@ -6391,14 +6577,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   /** The pod badge beside the commander, its countdown, and its hover. */
-  function _drawEvac(ctx) {
+  function _drawEvac(ctx, map = false) {
     if (!_commander && !_evacRunning()) return;
     const r = _podRect();
-    const state = _evacRunning() ? 'run' : _podState();
+    const state = map ? 'dark' : _evacRunning() ? 'run' : _podState();
     const col = state === 'run' ? '#ff2d44' : state === 'live' ? '#ff8adf' : '#3a4560';
     const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
 
     ctx.save();
+    if (_flightKit()) FlightKit.podKey(ctx, state, _evacT, _evacT / (_evacSecs || 1));      // a key in the captain's plate (update395)
+    else {
     ctx.fillStyle = state === 'run' ? 'rgba(40,10,14,0.9)'
                   : hot && state === 'live' ? 'rgba(255,138,223,0.18)' : 'rgba(13,17,32,0.85)';
     ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
@@ -6432,10 +6620,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.fillStyle = '#ffd7d7';
       ctx.fillText(`POD ${Math.ceil(_evacT)}s`, r.x + r.w + 4, r.y + 11);
     }
+    }
 
     if (hot) {
       const k = (typeof Commander !== 'undefined' && Commander.KARMA) ? Commander.KARMA.EVACUATE : -10;
-      const lines = state === 'run'
+      const lines = map
+        ? [_podState() === 'live' ? 'ESCAPE POD — ready' : 'ESCAPE POD — none that works', 'It launches in a fight only: the Re-Atum', 'tablet on the commander\'s board carries it.']
+        : state === 'run'
         ? ['ESCAPE POD — LAUNCHING', `${Math.ceil(_evacT)}s left. The fight goes on:`,
            'if the hull or the last hand dies first,', 'the commander dies with them.']
         : state === 'live'
@@ -6495,13 +6686,31 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (CombatManager.retreatProgress > 0) take('jump', 22);
     if (_boardingParty) take('pod', 22);
     const talk = typeof Patrol !== 'undefined' && _playerShip ? Patrol.bannerLines(_playerShip) : null;
-    if (talk || CombatManager.tractorLocked?.()) take('patrol', talk?.bar != null ? 52 : 44);
+    if (talk && _patrolLook()) take('patrol', Patrol.plateH(_playerShip));
+    else if (talk || CombatManager.tractorLocked?.()) take('patrol', talk?.bar != null ? 52 : 44);
     if (CombatManager.asteroids) take('rocks', 12);
     out.end = y;
     return out;
   }
+  /** The patrol in her new dress (update395). */
+  const _patrolLook = () => typeof Patrol !== 'undefined' && !!Patrol.LOOK?.on && typeof UITrim !== 'undefined' && UITrim.on() && Patrol.active();
   function _drawTractor(ctx) {
     if (!_playerShip || !_enemyShip) return;
+    if (_patrolLook()) {
+      const t = (_prevTime ?? 0) / 1000, talks = Patrol.talking(), locked = !!CombatManager.tractorLocked?.();
+      if (talks || locked) Patrol.drawBeam(ctx, _playerShip, _enemyShip, t, locked);
+      Patrol.drawMarks(ctx, _enemyShip, t);
+      if (talks) {
+        const plate = () => Patrol.drawPlate(ctx, _playerShip, Renderer.getWidth() / 2, _underPlate().patrol ?? 68, t);
+        if (typeof Lens !== 'undefined') Lens.flat(ctx, plate); else plate();
+        return;
+      }
+      if (!locked) return;
+      const hold = CombatManager.tractorHold?.() ?? 0, drive = CombatManager.playerDrive?.() ?? 0;
+      const banner = () => _drawPatrolBanner(ctx, null, 'TRACTOR LOCK — LUNAR PATROL', `holds ENGINES ≤ ${hold} · yours ${drive} · break the TRACTOR or power ENGINES to ${hold + 1}`);
+      if (typeof Lens !== 'undefined') Lens.flat(ctx, banner); else banner();
+      return;
+    }
     const E = _enemyShip, P = _playerShip;
     const talk = (typeof Patrol !== 'undefined') ? Patrol.bannerLines(P) : null;     // update231
     const held = !!CombatManager.tractorLocked?.();
@@ -7005,7 +7214,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * One dialog per call of js/patrol.js. The fine is taken when the verdict
    * is READ, so the dialog can say what it was. */
   function _patrolEvent(hail) {
-    const sp = _foeSpeaker('LUNAR PATROL');
+    const sp = { ..._foeSpeaker('LUNAR PATROL'), ...(Patrol.LOOK?.on ? { patrol: true, hostile: false } : {}) };      // the law, not a raider: her own channel (update395)
     const name = sp?.name ? `${sp.name} of the Lunar Patrol` : 'The Lunar Patrol';
     const hold = CombatManager.tractorHold?.() ?? 0, drive = CombatManager.playerDrive?.() ?? 0;
     const st = Patrol.state?.() ?? {};

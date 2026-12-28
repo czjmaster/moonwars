@@ -132,6 +132,11 @@ const CrewTalk = (() => {
     TIERS:  [null, null, 'DOUBLE!', 'OVERKILL!', 'MASSACRE!'],
   };
 
+  /* "Their Weapons is down!" was said in nearly every fight (update395): three modules are many — weapons, engines,
+     shields — and a module's name in the middle of a sentence is not written like a sign. */
+  const _be = (sys) => (/^(weapons|engines|shields)\b/i.test(sys) ? 'are' : 'is');
+  const _mid = (sys) => (/^[A-Z][a-z]/.test(sys) ? sys.toLowerCase() : sys);        // "cockpit", but "O₂"
+
   /* What can be said. `pri`: a higher line interrupts a lower one and
      wins the queue. `sev` is the colour of the frame and of the log
      line. Several phrasings, taken in turn, so the tenth fire does not
@@ -140,13 +145,13 @@ const CrewTalk = (() => {
     boarders:     { pri: 90, sev: 'alert', say: a => a.deck ? [`Boarders on deck ${a.deck}!`, `Intruders — deck ${a.deck}!`] : ['Boarders incoming!', 'They are coming across!'] },
     hullLow:      { pri: 85, sev: 'alert', say: () => ["Hull critical — we can't take much more!", 'Hull is failing!'] },
     breach:       { pri: 75, sev: 'alert', say: a => [`Breach in ${a.sys} — O₂ falling!`, `Hull breach, ${a.sys}!`] },
-    fire:         { pri: 70, sev: 'alert', say: a => [`Fire in ${a.sys}!`, `${a.sys[0].toUpperCase() + a.sys.slice(1)} is burning!`] },
+    fire:         { pri: 70, sev: 'alert', say: a => [`Fire in ${a.sys}!`, `${a.sys[0].toUpperCase() + a.sys.slice(1)} ${_be(a.sys)} burning!`] },
     medic:        { pri: 65, sev: 'warn',  say: () => ['I need a medic!', "I'm hit — medbay!"] },
     shieldsDown:  { pri: 60, sev: 'warn',  say: () => ['Shields down!', "We're open — shields are gone!"] },
     wrecked:      { pri: 55, sev: 'warn',  say: a => [`${a.sys} wrecked — on it.`, `Lost ${a.sys}!`] },
     hullHalf:     { pri: 50, sev: 'warn',  say: () => ['Hull at half!', 'Half the hull is gone!'] },
     gotHim:       { pri: 48, sev: 'good',  say: () => ['Got him!', 'One down!', "He's done!"] },
-    theirWrecked: { pri: 45, sev: 'good',  say: a => [`Their ${a.sys} is down!`, `Hit — their ${a.sys} is out!`] },
+    theirWrecked: { pri: 45, sev: 'good',  say: a => [`Their ${_mid(a.sys)} ${_be(a.sys)} down!`, `Hit — their ${_mid(a.sys)} ${_be(a.sys)} out!`] },
     theirShields: { pri: 40, sev: 'good',  say: () => ['Their shields are down!', "They're open — fire!"] },
   };
   const SEV_COL = { alert: '#ff5a4a', warn: '#ffb020', good: '#5dff9e', info: '#8fd4ff' };

@@ -54051,7 +54051,7 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
     const ct = captureText(ctx, () => { card = StoryView.drawObjectives(ctx, Story.chapterById('ch1'), Story.tasks(Story.chapterById('ch1'), Save.getRun()), 1280 - StoryView.OBJ.W - 16, 96); }).map(o => o.t);
     ok(card && ct.some(t => /^OBJECTIVES · ACT I · CHAPTER 1/.test(t)) && ct.some(t => /Reach KESTREL RELAY/.test(t)) && ct.includes('○'), 'over the ship: the card, the place, not yet ticked');
     ok(/return StoryView\.drawObjectives\(ctx, ch, list, W - StoryView\.OBJ\.W - 16, 96(, yard \? \{ yard \} : \{\})?\);/.test(read('js/game.js')), 'up on the right, under the top bar');   // update356: and her yard
-    ok(/Renderer\.drawHUD\(\{ playerShip: _playerShip \}\);\n    _drawObjectives\(ctx\);/.test(read('js/game.js')), 'drawn on the map screen, over the HUD');
+    ok(/Renderer\.drawHUD\(\{ playerShip: _playerShip, chart: _mapView === 'map' \}\);\n[^\n]*\n    _drawObjectives\(ctx\);/.test(read('js/game.js')), 'drawn on the map screen, over the HUD');
     const done = captureText(ctx, () => StoryView.drawObjectives(ctx, Story.chapterById('ch1'), [{ text: 'x', done: true }], 0, 0)).map(o => o.t);
     ok(done.includes('✓'), 'a done one ticked');
     T._storyCard = { ch: Story.chapterById('ch1'), t: 99 };
@@ -56998,7 +56998,7 @@ section('557. update370 (jj 18.12: „lekcje walki klik po kliku, w stylu musztr
   tick(2);
   ok(ModuleTips.fight()?.done, 'power in: done, its last word');
   const txt = captureText(ctx, () => ModuleTips.draw(ctx, null, null, ship));
-  ok(txt.some(o => /THE DODGE/.test(o.t)) && txt.some(o => o.t === 'EVD'), 'its card: THE DODGE, EVD in its colour');
+  ok(txt.some(o => /THE DODGE/.test(o.t)) && txt.some(o => o.t === 'EVADE'), 'its card: THE DODGE, EVADE in its colour');
   tick(20);
   ok(!ModuleTips.fight(), 'and it goes');
   /* a module hit */
@@ -58049,7 +58049,7 @@ section('558r. update389 (jj 26.12 04:58): the boss is a building on the plain �
 
   /* the captain's house on a dark plate, not a square of its own colour */
   ok(/UIKit\.SKIN\?\.on\) \{ ctx\.fillStyle = '#0b1120'; ctx\.fillRect\(x2 \+ 3, y2 \+ 3, 14, 14\); \}\s*\n\s*drawCorpGlyph\(ctx, foe, x2 \+ 3, y2 \+ 3, 14\)/.test(rd('renderer.js')), 'their captain\'s logo stands on a dark plate');
-  ok(/room\?\.type === 'empty' && !room\.system \? 'the spare bay'/.test(rd('crewtalk.js')) && /toUpperCase\(\) \+ a\.sys\.slice\(1\)\} is burning/.test(rd('crewtalk.js')), '"Fire in the spare bay!", not "Fire in Empty!"');
+  ok(/room\?\.type === 'empty' && !room\.system \? 'the spare bay'/.test(rd('crewtalk.js')) && /toUpperCase\(\) \+ a\.sys\.slice\(1\)\} \$\{_be\(a\.sys\)\} burning/.test(rd('crewtalk.js')), '"Fire in the spare bay!", not "Fire in Empty!"');
 })();
 
 // ============================================================
@@ -59284,6 +59284,174 @@ section('558w. update394 (jj 27.12 16:15 — his list): the relic\'s shape, a st
     { const Q = (n) => TownView.crateRects(Array.from({ length: n }, (_, i) => ({ id: 'c' + i, house: 'pegasus', tier: i === 3 ? 'act' : 'chapter' }))), one = Q(1)[0], cx = one.x + one.w / 2;
       ok(cx > 740 && cx < 860, `the first where his arrow points (${cx.toFixed(0)} of 1920; it was 590)`); ok([1, 2, 3, 4, 5, 6].every(n => { const r = Q(n); return r.length === n && r.every(q => q.x >= 462 && q.x + q.w <= 1540) && !r.some((q, i) => i && meet(q, r[i - 1])); }), 'and up to six of them, off the crane\'s cargo and off the hill'); }
   } finally { pictures(false); UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; UIKit.HOUSE_PAINT.on = kept.paint; PortView.KIT.on = kept.port; RewardView.LOOK.stage = kept.stage; T.PICK_KIT.on = kept.pick; sb.MODULE_SIGN.on = kept.sign; UIKit.V57.event = kept.event; UIKit.V57.result = kept.res; Input.mouse.x = kept.x; Input.mouse.y = kept.y; ModuleTips.FL.on = kept.fl; sb.deckHouse(null); T.event = null; T.eventResult = null; }
+})();
+
+// ============================================================
+section('558x. update395 (jj 27.12 18:13): the jump first and then the event, a man who is sent goes, a body that stays, the Lunar Patrol\'s scan, the flight panels in the windows\' finish');
+// ============================================================
+(function testUpdate395() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine();
+  const { Ship, CrewMember, Save, Base, Renderer, UIKit, UITrim, UI, Input, SectorMap, CombatManager, JumpScene, Patrol, PATROL, FlightKit, ShipConsole, Commander, Tanks, Lens, EVA, Story, StoryView, Chips, CrewArms } = sb;
+  quiet(() => { Save.reset(); Save.load(); });
+  const ctx = initRenderer(sb), T = sb.Game.__test, W = 1280, H = 720, GM = rd('js/game.js');
+  const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+  const inside = (a, b, e = 0) => a.x >= b.x - e && a.y >= b.y - e && a.x + a.w <= b.x + b.w + e && a.y + a.h <= b.y + b.h + e;
+  const meet = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+  /** A context that writes down what is asked of it; a word is as wide as its letters. */
+  const pen = () => { const log = [], st = { globalAlpha: 1, font: '12px x', textAlign: 'left', canvas: { width: 1920, height: 1080 } }; const px = () => +(/(\d+(?:\.\d+)?)px/.exec(st.font) ?? [0, 12])[1];
+    return { log, words: () => log.filter(c => c.n === 'fillText').map(c => { const w = String(c.a[0]).length * +(/(\d+(?:\.\d+)?)px/.exec(c.font)[1]) * 0.5; return { t: String(c.a[0]), x: c.al === 'center' ? c.a[1] - w / 2 : c.al === 'right' ? c.a[1] - w : c.a[1], y: c.a[2] - +(/(\d+(?:\.\d+)?)px/.exec(c.font)[1]) * 0.75, w, h: +(/(\d+(?:\.\d+)?)px/.exec(c.font)[1]) * 0.75 }; }),
+      ctx: new Proxy(st, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? (s) => ({ width: String(s).length * px() * 0.5 }) : /^create(Linear|Radial)Gradient$/.test(String(k)) ? () => ({ addColorStop: () => {} }) : (...a) => { log.push({ n: String(k), a, font: st.font, al: st.textAlign, fill: st.fillStyle, alpha: st.globalAlpha }); }, set: (t, k, v) => { t[k] = v; return true; } }) }; };
+  const said = [], realNotify = UI.notify; UI.notify = (m) => { said.push(String(m)); };
+  const kept = { skin: UIKit.SKIN.on, trim: UIKit.SKIN.trim, kit: FlightKit.LOOK.on, flow: JumpScene.FLOW.on, films: JumpScene.enabled, look: Patrol.LOOK.on, pat: PATROL.on, synd: Commander.SYNDICATE.on, hud: Renderer.HUD_LOOK.on, cl: Renderer.CREW_LOOK.on, con: Renderer.CONSOLE_LOOK.on, x: Input.mouse.x, y: Input.mouse.y };
+  const RACES = ['phoenix', 'pegasus', 'aquarius', 'terra'];
+  const fly = (hull = 'scout', n = 3, corp = 'terra') => quiet(() => { Save.reset(); Save.load(); Base.setCorp?.(corp); Save.startRun(); const at = Ship.stationFor(hull, true), s = T.playerShip = new Ship(hull, true, at.x, at.y);
+    for (let i = 0; i < n; i++) s.addCrew(new CrewMember({ name: ['Nyx', 'Eli', 'Una', 'Vex', 'Marlowe', 'Io', 'Bram', 'Tess', 'Olu', 'Kit', 'Jo', 'Ann'][i], isPlayer: true, race: RACES[i % 4] })); s._allocateDefaultPower?.(); s.assignStations?.(); Tanks.ensure?.(s); Tanks.add?.(s, 'he2', 160); Tanks.add?.(s, 'air', 700);
+    T.enemyShip = null; T.commander = null; Commander.setActive(null); T.event = null; T.STATE = 'map'; UI.deselectCrew(); return s; });
+  const fight = (hull = 'scout', n = 3) => { const s = fly(hull, n); quiet(() => { const at = Ship.stationFor('enemy_frigate', false), e = T.enemyShip = new Ship('enemy_frigate', false, at.x, at.y); sb.makeEnemyCrew(2).forEach(c => e.addCrew(c)); e.assignStations?.(); T.STATE = 'combat'; CombatManager.begin(s, e, 'normal'); s.weapons = []; e.weapons = []; }); return s; };
+  /** The fight won: her wreckage adrift, one crate and nothing else in it. */
+  const wreck = (hull, n) => { const s = fight(hull, n); CombatManager.salvage = { crates: [], men: [], debris: [] }; T.enemyShip.destroyed = true; T.enemyShip.hull = 0; said.length = 0; return s; };
+  const crate = (id, x, y, o = {}) => { const k = { id, kind: 'crate', state: 'sealed', x, y, grid: new sb.CargoGrid(3, 2), cutT: 0, by: null, phase: 0, ...o }; CombatManager.salvage.crates.push(k); return k; };
+  const stand = (s, c, room) => { [c.x, c.y] = s.stationSlot(room, 0); c.roomId = room.id; c.homeRoomId = room.id; c._waypoints = []; c.task = 'idle'; c._ridingShaft = null; };
+  const pick = (...cs) => { UI.deselectCrew(); cs.forEach((c, i) => UI.selectCrew(c, i > 0)); };
+  const runFor = (secs, until = () => false, dt = 0.05) => { let t = 0; quiet(() => { while (t < secs && !until()) { T.playerShip.update(dt); T._updateSalvage(dt); t += dt; } }); return t; };
+  const manOut = (c) => CombatManager.salvage?.men.find(m => m.c === c);
+
+  try {
+    ok(+(GM.match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.395, 'version 0.395');
+    { const ix = rd('index.html'), at = (n) => ix.indexOf(`js/${n}.js`); ok(at('uitrim') > 0 && at('uitrim') < at('flightkit') && at('flightkit') < at('renderer'), 'the panels are loaded after the finish and before who draws with them'); }
+
+    /* ── 1. THE JUMP FIRST, THEN WHAT WAITS THERE ── */
+    { const J = JumpScene, s = fly(); J.enabled = true; J.FLOW.on = true; J.reset();
+      const motto = { text: 'We go in peace for all mankind, and the small hours between the days belong to nobody', by: 'a plate on the Moon' };
+      J.jump(s, {}); ok(J.hurry(false) === false && J.active() && J.current().t === 0, 'the second press of a double click is no order: the film goes on from where it was');
+      J.update(J.FLOW.GUARD + 0.05); ok(J.hurry(false) === true && J.active() && J.covers() && J.current().t <= J.OUT_T, 'a press later hurries her — the stretch and the flash are still to come');
+      ok(J.current().t >= J.OUT.charge + J.OUT.run - 0.001 && J.current().t < J.OUT_T, `and they are: ${(J.OUT_T - J.current().t).toFixed(2)} s of it`);
+      J.reset(); J.jump(s, { motto }); { const c = J.current(); ok(c.hold > 3 && near(c.dur, J.OUT_T + J.FADE_T + c.hold + J.FLOW.EXIT, 0.001), 'with a motto the film is longer by the time to read it'); }
+      let t = 0; while (J.current() && J.current().t < J.OUT_T - 0.01) { J.update(0.05); t += 0.05; } ok(t < 2 && J.covers(), 'and she jumps at once — the line is read in the stream, not before she moves');
+      { const p = pen(); J.reset(); J.jump(s, { motto }); J.update(0.2); J.draw?.(p.ctx, W, H); const early = p.words().some(q => /peace/.test(q.t)); J.update(J.OUT_T + 1); const p2 = pen(); J.draw?.(p2.ctx, W, H); ok(!early && p2.words().some(q => /peace/.test(q.t)), 'no words over the ship at rest; the words among the stars'); }
+      ok(J.hurry(false) && near(J.current().t, J.OUT_T + J.current().hold, 0.001) && J.covers(), 'a press in the stream takes her out of it, the flash still to come');
+      J.reset(); J.jump(s, { motto }); J.update(0.3); J.hurry(true); ok(J.current().hold === 0 && !J.current().motto && J.current().t < J.OUT_T && J.active(), 'a key before the stream: the jump without the line — but the jump');
+      J.reset(); J.arrive(s, new Ship('enemy_frigate', false, 700, 200)); J.hurry(false); ok(!J.active(), 'the arrival of a fight opens at a press, as before');
+      /* through the game: a click, and another */
+      const film = (presses) => { J.reset(); J.jump(s, {}); let n = 0; for (let i = 0; i < 200 && J.active(); i++) { Input.mouse.leftPressed = presses.includes(i); quiet(() => T._step(0.05)); Input.mouse.leftPressed = false; n++; } return n * 0.05; };
+      const once = film([]), twice = film([2]), late = film([15]); ok(near(once, twice, 0.06) && once > 1.2, `one click or two: the same ${once.toFixed(2)} s of jump (${twice.toFixed(2)})`); ok(late < once && late > 0.9, `an impatient one: ${late.toFixed(2)} s, and still a jump`);
+      J.FLOW.on = false; ok(film([2]) < 0.3, 'as it was: the second click cut the whole film'); J.reset(); J.enabled = kept.films; }
+
+    /* ── 2. A MAN WHO IS SENT GOES ── */
+    { const locks = (s) => s.doors.filter(d => d.isAirlock), dark = (s, on = false) => s.elevators.shafts.forEach(q => { q.isUsable = () => on; });
+      const decks = (s) => [...new Set(s.rooms.map(r => r.floor))];
+      for (const hull of ['scout', 'frigate', 'isis', 'enemy_gunship']) { let bad = []; const s0 = wreck(hull, 2); const rooms = s0.rooms.filter(r => !r.isShaft && !r.shaft).map(r => r.id);
+        for (const id of rooms) { const s = wreck(hull, 2), c = s.crew[0], k = crate('k', 980, 300); stand(s, c, s.getRoomById(id)); dark(s); pick(c); if (!T._orderSalvage(k)) { bad.push(id + ' refused'); continue; } runFor(24, () => { const m = manOut(c); return !m || m.phase !== 'muster'; }); const m = manOut(c); if (!m || m.phase === 'muster') bad.push(`${id} ${m ? 'still aboard' : 'struck off'}`); }
+        ok(!bad.length && rooms.length > 4, `${hull}: every lift dark, from any of her ${rooms.length} rooms he gets out (${bad.slice(0, 3).join(', ') || 'all'})`); }
+      /* the hatch: facing the wreck when he can, another when he cannot */
+      const s = wreck('scout', 3), c = s.crew[0], k = crate('k', 980, 300), up = s.rooms.filter(r => r.floor === 1), low = s.rooms.filter(r => r.floor === 0); stand(s, c, up[0]);
+      ok(T._salvageHatch(c, k).x > 500, 'the lifts running: the hatch that faces the wreck'); const far = T._salvageHatch(c, k); dark(s); stand(s, c, low[0]); const H0 = T._salvageHatch(c, k); ok(s.floorAtY(H0.y) === 0 && T._canWalkTo(c, H0) && !T._canWalkTo(c, far), 'dark: one on his own deck');
+      ok(T._lockInside(locks(s).find(d => d.x < 200)) === 1 && T._lockInside(locks(s).find(d => d.x > 500)) === -1, 'which way is in, at either end of her');
+      /* no hatch on his deck at all: he waits for the lift, and goes when it runs */
+      { const s2 = wreck('scout', 2), c2 = s2.crew[0], k2 = crate('k', 980, 300); s2.doors.filter(d => d.isAirlock && s2.floorAtY(d.y) === 0).forEach(d => { d.isAirlock = false; }); stand(s2, c2, s2.rooms.filter(r => r.floor === 0)[0]); dark(s2); pick(c2);
+        ok(T._orderSalvage(k2) === true && /no way to the airlock — the lift is dark/.test(said.join('|')), 'no road at all: he says so at once'); runFor(40); ok(manOut(c2)?.phase === 'muster' && k2.by === c2, 'forty seconds later he is still on the job (it was fifteen, and struck off)');
+        dark(s2, true); runFor(30, () => manOut(c2)?.phase !== 'muster'); ok(manOut(c2) && manOut(c2).phase !== 'muster', 'the lift runs, and he goes by himself'); }
+      /* somebody else's order takes his road from under him: he asks for it again */
+      { const s2 = wreck('frigate', 2), c2 = s2.crew[0], k2 = crate('k', 980, 300); stand(s2, c2, s2.rooms.find(r => r.floor === 2)); pick(c2); T._orderSalvage(k2); runFor(0.3); c2._waypoints = []; c2.task = 'idle'; runFor(30, () => manOut(c2)?.phase !== 'muster'); ok(manOut(c2) && manOut(c2).phase !== 'muster', 'his road taken away on the way: he asks for it again'); }
+      /* who goes, of those picked */
+      { const s2 = wreck('frigate', 3), [a, b, d] = s2.crew, k1 = crate('k1', 980, 300), k2 = crate('k2', 1020, 360); stand(s2, a, s2.rooms.filter(r => r.floor === 1)[0]); stand(s2, b, s2.rooms.filter(r => r.floor === 1).at(-1)); stand(s2, d, s2.rooms.filter(r => r.floor === 1)[0]);
+        pick(a, b, d); T._orderSalvage(k1); const first = k1.by; ok(first === b, `the nearest of the three goes (${first?.name})`); T._orderSalvage(k2); ok(k2.by && k2.by !== first && CombatManager.salvage.men.length === 2, 'the second crate: another of them, not the same man for both');
+        b.state = 'injured'; pick(b); said.length = 0; ok(T._orderSalvage(crate('k3', 900, 300)) === false && /is down/.test(said.join()), 'a man on the floor is not sent, and it says why'); b.state = 'idle'; }
+      /* sent after him: the one still aboard gives his place up; one already outside does not */
+      { const s2 = wreck('scout', 3), [a, b] = s2.crew, k1 = crate('k1', 980, 300); stand(s2, a, s2.rooms[0]); stand(s2, b, s2.rooms.at(-1)); pick(a); T._orderSalvage(k1); pick(b); ok(T._orderSalvage(k1) === true && k1.by === b && !manOut(a), 'another man sent to the same crate takes it over');
+        runFor(30, () => manOut(b)?.phase === 'cut'); pick(a); said.length = 0; ok(T._orderSalvage(k1) === false && /already on it/.test(said.join()), 'but not out of the hands of one who is at it'); }
+      /* an order to a room takes him off */
+      { const s2 = wreck('scout', 2), c2 = s2.crew[0], k1 = crate('k1', 980, 300); pick(c2); T._orderSalvage(k1); ok(T._salvageOff(c2) === true && !manOut(c2) && !k1.by && T._salvageOff(c2) === false, 'called to a room, he is off the job and the crate is free'); ok(/_salvageOff\(m\);[^\n]*\n\s+m\.homeRoomId = room\.id;/.test(GM) && /_salvageOff\(c\);\n\s+c\.homeRoomId = room\.id;/.test(GM), 'both orders on her deck say so: to a room, and RETURN'); }
+      CombatManager.salvage = null; quiet(() => CombatManager.end()); }
+
+    /* ── 3. HE STAYS OUT THERE, AND CAN BE BROUGHT HOME ── */
+    { const dead = () => { const s = wreck('scout', 3), c = s.crew[0], k = crate('k', 900, 300); c.sidearm = 'laser_pistol' in (CrewArms.DEFS ?? {}) ? 'laser_pistol' : Object.keys(CrewArms.DEFS ?? { laser_knife: 1 })[0]; s.crew = s.crew.filter(q => q !== c); c.roomId = null;
+        CombatManager.salvage.men.push({ c, phase: 'cut', queue: ['k'], x: 900, y: 296, t: 5, hatch: s.doors.find(d => d.isAirlock && d.x > 500), side: 1 }); k.by = c; c.air = 0; c.hp = 0.5; runFor(1, () => c.dead); return { s, c, k, b: CombatManager.salvage.crates.find(q => q.who === c) }; };
+      let { s, c, k, b } = dead(); ok(c.dead && !!b && b.kind === 'body' && b.state === 'sealed' && near(b.x, 900, 12), 'dead at his torch: his body is one of the things that drift'); ok(!k.by && !manOut(c), 'the crate he was at is free again');
+      ok(/dead out there/.test(said.join('|')) && /bag him/.test(said.join('|')), 'it says so, and what can be done'); ok(b.grid.items.some(i => /^arm_/.test(i.defKey)), 'his weapon is on him');
+      ok(T._salvageCrateAt(b.x, b.y) === b, 'the pointer finds him'); ok(T._menuActsFor(c).join() === 'search,bag', 'the wheel: SEARCH, BAG'); b.state = 'taken'; k.state = 'taken'; ok(T._salvageCrateAt(b.x, b.y) === b && T._salvageCrateAt(k.x + 40, k.y) === null && T._menuActsFor(c).join() === 'bag', 'gone through, he can still be bagged — an empty crate is nothing to click');
+      /* the bag: out, tied on, home, the hold */
+      const e = s.crew[0]; stand(s, e, s.rooms.at(-1)); pick(e); ok(T._orderSalvage(b) === true && b.job === 'bag', 'a click on one gone through: bring him home'); let towed = false; runFor(60, () => { if (b.state === 'towed') towed = true; return s.crew.includes(e) && towed; });
+      const bag = s.cargo.items.find(i => i.meta?.crewId === c.id); ok(towed && s.crew.includes(e) && !!bag && bag.defKey === Ship.bagKeyFor(c), 'he is tied on, towed in, and lies in the hold in his bag'); ok(!CombatManager.salvage.crates.includes(b), 'nobody drifts out there any more');
+      /* by the wheel, straight away; and with no room */
+      ({ s, c, b } = dead()); const e2 = s.crew[0]; pick(e2); ok(T._orderSalvage(b, 'bag') && b.job === 'bag' && b.state === 'sealed', 'BAG off the wheel: without going through his pockets');
+      ({ s, c, b } = dead()); { const one = Object.keys(sb.CARGO_ITEMS).find(k => { const d = sb.CARGO_ITEMS[k]; return d.w === 1 && d.h === 1 && !d.cells; }); while (s.cargo.add(one)) { /* till it is full */ } } pick(s.crew[0]); said.length = 0; ok(T._bagRoom(c) === false && T._menuRefusal(c, 'bag') === 'no room in the hold for the bag' && T._orderSalvage(b, 'bag') === false && /no room in the hold/.test(said.join()), 'a full hold: it says so, and nobody goes for nothing'); ok(T._menuRefusal(c, 'search') === null, 'he can still be searched');
+      /* the bearer dies too: both drift */
+      ({ s, c, b } = dead()); const e3 = s.crew[0]; pick(e3); T._orderSalvage(b, 'bag'); runFor(60, () => b.state === 'towed'); e3.air = 0; e3.hp = 0.5; runFor(1, () => e3.dead); ok(e3.dead && b.state === 'sealed' && !b.by && CombatManager.salvage.crates.some(q => q.who === e3), 'the bearer dies on the way: both of them drift, and both can be fetched');
+      { const p = pen(), m = s.crew[0], q = pen(), said_ = (z) => z.words().some(w => w.t.includes(m.name)); m.dead = true; quiet(() => m.draw(q.ctx)); m._noTag = true; quiet(() => m.draw(p.ctx)); m._noTag = false; ok(said_(q) && !said_(p), 'on her deck his name is over him; out there it does not turn round with him'); }
+      CombatManager.salvage = null; quiet(() => CombatManager.end()); }
+
+    /* ── 4. THE LUNAR PATROL'S SCAN ── */
+    { UIKit.SKIN.on = true; UIKit.SKIN.trim = 'A'; Patrol.LOOK.on = true; const s = fight('scout', 3), E = T.enemyShip; quiet(() => { Patrol.begin?.(s, E); }); const S0 = Patrol.state?.() ?? null;
+      ok(typeof Patrol.sweep === 'function' && !!Patrol.active(), 'she is alongside'); const st = Patrol._s ?? Patrol.S ?? S0;
+      const put = (o) => Object.assign(Patrol._state?.() ?? st, o);
+      if (st) {
+        const xs = (from, to) => { const L = []; for (let i = 0; i <= 10; i++) { put({ phase: 'scan', scan: PATROL.SCAN_TIME * (from + (to - from) * i / 10) }); L.push(Patrol.sweep(s, E)); } return L; };
+        const a = xs(0, 0.499), b = xs(0.5, 0.849), box = s.roomBounds(), mono = (L) => { const d = L.slice(1).map((q, i) => Math.sign(q.x - L[i].x)); return d.every(v => v === d[0]) && d[0] !== 0 ? d[0] : 0; };
+        ok(a.every(q => q.pass === 0) && b.every(q => q.pass === 1) && mono(a) !== 0 && mono(b) === -mono(a), 'the line walks across the cabins, then back over the hold'); ok(Math.abs(a.at(-1).x - a[0].x) > box.w && Math.abs(b.at(-1).x - b[0].x) > box.w * 0.9, 'from one end of her to the other');
+        for (const [ph, f, re] of [['approach', 0, /COMING ALONGSIDE/], ['powered', 0, /HOLD POSITION/], ['scan', 0.2, /SCANNING THE CABINS/], ['scan', 0.6, /SCANNING THE HOLD/], ['scan', 0.9, /READING THE SCAN/]]) { put({ phase: ph, scan: PATROL.SCAN_TIME * f, graceT: null }); const p = pen(), R = quiet(() => Patrol.drawPlate(p.ctx, s, W / 2, 76, 1)), w = p.words().filter(q => /\w/.test(q.t));      // (a module's sign is a picture: without it a letter of its own)
+          ok(w.some(q => re.test(q.t)) && w.every(q => inside(q, R, 1)), `${ph} ${f}: ${re.source.toLowerCase()}, every word in the plate`); ok(near(R.h, Patrol.plateH(s) , 1.5) && !w.some((q, i) => w.some((r, j) => j > i && meet(q, r))), 'as tall as it says, no word on another'); }
+        put({ phase: 'scan', scan: 1, graceT: 4 }); s.getSystem('engines').power = 2; { const p = pen(); quiet(() => Patrol.drawPlate(p.ctx, s, W / 2, 76, 1)); const w = p.words().map(q => q.t).join('|'); ok(/THEY WILL OPEN FIRE/.test(w) && /4 s/.test(w) && /✗/.test(w), 'the power up again: what they will do, and the seconds'); }
+        FlightKit.LOOK.on = true; quiet(() => Renderer.drawHUD({ playerShip: s, enemyShip: E })); ok(T._patrolLook() && T._underPlate().patrol >= FlightKit.TOP.y + FlightKit.TOP.h, 'her plate hangs under the supplies'); ok(FlightKit.houseOf(E).name === (E.layout?.customs ? 'LUNAR PATROL' : FlightKit.houseOf(E).name), 'her name on her panel'); FlightKit.LOOK.on = false;
+        { const p = pen(); quiet(() => { Patrol.drawMarks(p.ctx, E, 1); Patrol.drawBeam(p.ctx, s, E, 1, true); }); ok(p.log.length > 60, 'her beacons, her sign, her beam'); }
+      } else ok(false, 'the patrol\'s state cannot be reached');
+      ok(/patrol: true/.test(GM) && /PATROL CHANNEL/.test(rd('js/eventview.js')), 'she speaks on a channel of her own'); quiet(() => { Patrol.end?.(); Patrol.reset?.(); CombatManager.end(); }); Patrol.LOOK.on = kept.look; UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; }
+
+    /* ── 5. THE FLIGHT PANELS ── */
+    { const on = (v = true) => { UIKit.SKIN.on = v ? true : kept.skin; UIKit.SKIN.trim = v ? 'A' : kept.trim; FlightKit.LOOK.on = v ? true : kept.kit; Renderer.HUD_LOOK.on = v ? true : kept.hud; Renderer.CREW_LOOK.on = v ? true : kept.cl; Renderer.CONSOLE_LOOK.on = v ? true : kept.con; };
+      on(false); fly(); ok(Renderer.flightKit() === null, 'off: the consoles as they were'); on(); ok(Renderer.flightKit() === FlightKit, 'on with the finish'); UIKit.SKIN.trim = null; ok(Renderer.flightKit() === null, 'and never without it'); UIKit.SKIN.trim = 'A';
+      const captain = (specs = 0, tabs = 0) => { const c = Commander.fromCrew({ id: 'k1', name: 'Rhea', race: 'terra', skills: {} }); c.level = 15; c.karma = 62; for (let i = 0; i < 9; i++) Commander.spendPoint(c, 'intelligence'); for (let i = 0; i < 6; i++) Commander.spendPoint(c, 'knowledge'); c.specialties = Object.keys(sb.COMMANDER_ORDERS).slice(0, specs);
+        const g = Chips.board(c); ['golden_ratio', 'me', 'was', 'absolute_zero'].slice(0, tabs).forEach(k => { for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) if (g.place(new sb.CargoItem(Chips.itemKey(k, 1)), x, y)) return; }); Chips.commit(c, g); Commander.setActive(c); T.commander = c; return c; };
+      const hud = (o = {}) => { const p = pen(); const real = Renderer.getCtx(); void real; let w; const seen = captureText(ctx, () => quiet(() => Renderer.drawHUD({ playerShip: T.playerShip, enemyShip: o.enemy ? T.enemyShip : null, chart: !!o.chart }))); w = seen.map(q => q.t); return w; };
+      /* every number, every click of the console */
+      const s = fly('frigate', 3); captain(3, 2); s.installWeapon?.('laser_basic', 0); ShipConsole.mfdSet('orders'); s.getSystem('engines').damagedLevels = 1; const t = hud(), Z = Renderer.getPowerClickZones(), P = Renderer.sysPanelRect(), mods = s.systems.filter(q => q.type !== 'reactor' && q.maxPower > 0);
+      ok(['RHEA', 'TERRA', 'AQUARIUS'].some(n => t.includes(n)) && t.includes('RHEA') && t.includes(FlightKit.houseOf(s).name), 'his name, and the house that built her on the tab'); ok(['EVADE', 'O₂', 'SHIELD', 'SPEED', 'AIR', 'He2', 'CORE'].every(n => t.includes(n)) && t.includes(`${s.hull}/${s.hullMax}`), 'the hull, the four numbers, the three gauges');
+      ok(t.includes('COCKPIT') && !t.includes('HELM'), 'the cockpit is called COCKPIT (jj, 15.12)'); ok(inside(P, { x: 0, y: 0, w: W, h: H }) && P.y - FlightKit.TAB > 530, 'the console at the foot of the screen');
+      mods.forEach(q => { const i = s.systems.indexOf(q), pips = Z.filter(z => z.sysIndex === i); if (!Z.some(z => z.sysToggleIndex === i || z.sysActivateIndex === i) || pips.length !== q.maxPower - q.damagedLevels || !pips.every(z => inside(z, P))) ok(false, `${q.type}: its sign and its ${q.maxPower} boxes (${pips.length})`); }); ok(true, 'a sign and a box a level for every module');
+      ok(Z.some(z => z.reactorToggle) && ['air', 'he2'].every(k => Z.filter(z => z.tankFeed === k).length === 1) && [-1, 1].every(d => Z.some(z => z.mfdStep === d)) && Z.some(z => z.bookOpen) && Z.filter(z => z.specialOrder).length === 3 && Z.filter(z => z.tablet).length === 2, 'the core, both tanks\' levers, the screen\'s arrows, the Book, his orders and tablets');
+      { const big = Z.filter(z => !z.crewRef), hit = []; big.forEach((a, i) => big.forEach((b, j) => { if (j > i && meet(a, b) && !(a.sysIndex !== undefined && a.sysIndex === b.sysIndex)) hit.push(`${Object.keys(a).slice(4)}×${Object.keys(b).slice(4)}`); })); ok(!hit.length, `no key lies on another (${hit.slice(0, 4).join(', ') || big.length + ' of them'})`); }
+      /* a click does what it did */
+      const click = (z) => { Input.mouse.x = z.x + z.w / 2; Input.mouse.y = z.y + z.h / 2; return quiet(() => T._handlePowerBarClick()); }; const o2 = s.getSystem('oxygen'), oi = s.systems.indexOf(o2); o2.power = 1; click(Z.find(z => z.sysIndex === oi && z.pip === 0)); ok(o2.power === 0, 'a lit box out'); hud(); click(Renderer.getPowerClickZones().find(z => z.sysIndex === oi && z.pip === 0)); ok(o2.power === 1, 'a dark one in');
+      hud(); const pg = ShipConsole.mfdPage(s); click(Renderer.getPowerClickZones().find(z => z.mfdStep === 1)); ok(ShipConsole.mfdPage(s) !== pg, 'the arrow turns the page'); ShipConsole.mfdSet('orders');
+      /* its lessons still find what they point at */
+      hud(); ok(['air', 'he2'].every(k => { const f = ShipConsole.feeds()[k]; return f && inside(f, P); }) && Renderer.orderRects().board.x > P.x && Renderer.crewRowRect(s.crew[1]).w > 100, 'the lever, the order and the row a lesson points at');
+      for (const page of ShipConsole.mfdPages(s)) { ShipConsole.mfdSet(page); const p = pen(); hud(); const M = ShipConsole.mfd(); if (M.page !== page || !inside(M.body, P)) ok(false, `page ${page}`); if (page !== 'orders' && Renderer.orderRects().board.x > 0) ok(false, `${page}: the orders are not on it`); void p; } ok(true, 'every page of the screen, the orders on theirs alone'); ShipConsole.mfdSet('orders');
+      /* what rings */
+      { const q = fly('scout', 3); let w = hud(); ok(w.includes('ALL QUIET · GRAVITY ON'), 'nothing wrong: it says so'); q.fires.start(q.rooms[0].id, q.rooms[0].cx, q.rooms[0].cy); q.hull = 3; w = hud(); ok(w.includes('FIRE') && !w.some(x => /ALL QUIET/.test(x)), 'a fire: only that rings');
+        const G = Object.getOwnPropertyDescriptor(q, 'gravityActive'); Object.defineProperty(q, 'gravityActive', { value: false, configurable: true }); q.reactorHeat = 99; q.oxygen._rooms.forEach(r => { r.level = 0.1; }); w = hud(); ok(w.some(x => /^\+\d$/.test(x)), `more than there is room for: ${w.find(x => /^\+\d$/.test(x))} more`); if (G) Object.defineProperty(q, 'gravityActive', G); else delete q.gravityActive; }
+      /* the list never lies on her, on another panel, on the chart */
+      { const faults = [], hulls = ['scout', 'frigate', 'customs_cruiser']; for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]) for (const keys of [0, 4]) for (const chart of [false, true]) { const q = fly(hulls[n % 3], n); captain(keys, keys ? 4 : 0); hud({ chart }); const rows = q.crew.map(m => Renderer.crewRowRect(m)).filter(Boolean), cap = FlightKit.capRects(), C = Renderer.sysPanelRect(), tag = `${n}${keys ? '+keys' : ''}${chart ? ' chart' : ''}`;
+          if (rows.length < Math.min(n, chart ? n : 9)) faults.push(`${tag}: ${rows.length} shown`); if (rows.some((a, i) => rows.some((b, j) => j > i && meet(a, b)))) faults.push(tag + ' rows meet'); if (rows.some(r => meet(r, cap.bar) || r.y < cap.bottom)) faults.push(tag + ' under his plate');
+          if (chart ? rows.some(r => r.x + r.w > 150 || r.y + r.h > C.y - FlightKit.TAB) : rows.some(r => r.y + r.h > FlightKit.HULL.top)) faults.push(tag + (chart ? ' off the column' : ` on the ship (${Math.max(...rows.map(r => r.y + r.h))})`)); const zs = Renderer.getCrewMarkZones(); if (chart && zs.some(z => z.x + z.w > 177)) faults.push(tag + ' a sign on the chart'); if (!chart && zs.some(z => rows.some(r => !z.arm && meet(z, r)))) faults.push(tag + ' a sign on a row'); if (cap.specials.concat(cap.tablets).some(k => meet(k, cap.bar) || (chart && k.x + k.w > 177))) faults.push(tag + ' keys'); }
+        { const q = fly('scout', 3); captain(0, 0); const m = q.crew[0], mine = () => { const r = Renderer.crewRowRect(m); return Renderer.getCrewMarkZones().filter(z => !z.arm && z.x > r.x + r.w && z.y < r.y + r.h && z.y + z.h > r.y); }; m.hp = m.maxHp * 0.2; m.hunger = 0; m.virus = m.infected = true; const L = FlightKit.signsOf(m, q).length; hud(); if (L < 4 || mine().length !== L) faults.push(`in flight ${mine().length} of his ${L} signs`); hud({ chart: true }); if (mine().length !== 2 || mine().some(z => z.x + z.w > 177)) faults.push(`beside the chart ${mine().length}`); }
+        ok(!faults.length, `one to twelve hands, with his keys and without, in flight and on the chart: nothing on anything (${faults.slice(0, 4).join(' | ') || '44 screens'})`); }
+      /* her place under it */
+      { const HT = FlightKit.HULL; ok(FlightKit.hullTop(209) === HT.top && FlightKit.hullTop(302) + 302 <= FlightKit.conTop() - FlightKit.TAB - HT.clear + 0.01 && FlightKit.hullTop(302) > 214, 'a low hull under four rows, a tall one with its foot clear of the console'); ok(/kit \? FlightKit\.hullTop\(g\.box\.h\) : S\.playerTop/.test(rd('js/ship.js')), 'a hull is placed so'); }
+      /* the top of the screen: the captain, the supplies, theirs */
+      { const q = fight('scout', 3); captain(0, 0); hud({ enemy: true }); const A = FlightKit.capRects().bar, B = Renderer.topPlateRect(), F = Renderer.enemyPanelRect(); ok(!meet(A, B) && !meet(B, F) && B.x - (A.x + A.w) >= 14 && F.x - (B.x + B.w) >= 11 && F.x + F.w <= W, 'three plates, none on another'); ok(FlightKit.FOE.most <= W - 12 - B.x - B.w - 11, 'the widest of theirs still clear of it');
+        ok(inside(T._podRect(), A) && inside(FlightKit.capRects().book, A) && !meet(T._podRect(), FlightKit.capRects().book) && inside(Renderer.commanderStripRect(), A), 'the pod and the Book are keys in his plate; his face is his file');
+        for (const st of ['none', 'dark', 'live', 'run']) { const p = pen(); quiet(() => FlightKit.podKey(p.ctx, st, 7.2, 0.5)); ok(p.words().some(w => w.t === (st === 'run' ? '8s' : 'POD')), `the pod's key: ${st}`); } }
+      { const q = fly('scout', 3); q.carboniteCapacity = () => 3; q.cargo.add?.('torpedoes'); while (Save.wanted().length < 3) Save.addWanted(2); Save.wanted().slice(0, 2).forEach(w => Save.huntWanted(w.id)); const w = hud(), B = Renderer.topPlateRect(), R = Renderer.huntChipRects(); ok(w.includes('CARB') && w.includes('0/3') && w.includes('SECTOR 1') && w.some(x => /^DAY \d+/.test(x)), 'the slabs, the sector and the day in one plate'); ok(R.length === 2 && R.every(r => inside({ ...r, w: r.size, h: r.size }, B)) && !meet({ ...R[0], w: 28, h: 28 }, { ...R[1], w: 28, h: 28 }) && !B.wells.some(c => R.some(r => meet(c, { ...r, w: 28, h: 28 }))), 'the two he hunts are faces in it, on no number'); ok(B.wells.length >= 8 && !B.wells.some((c, i) => B.wells.some((d, j) => j > i && meet(c, d))) && !Renderer.slabPlateRect(), 'a well for each, none on another; no second plate'); }
+      /* theirs */
+      { const q = fight('scout', 3), E = T.enemyShip; let w = hud({ enemy: true }); const n0 = Renderer.enemyPanelRect().h; ok(w.includes(FlightKit.houseOf(E).name) && w.includes(`${E.hull}/${E.hullMax}`), 'whose she is, her hull'); const f = Commander.rollEnemy(4); Commander.setEnemy(f); E.armor = 2; w = hud({ enemy: true }); ok(w.some(x => new RegExp(`L${f.level}$`).test(x)) && w.includes('ARMOUR −2') && Renderer.enemyPanelRect().h > n0, 'who commands her and her armour, a line lower');
+        Commander.SYNDICATE.on = true; E.syndicate = true; w = hud({ enemy: true }); ok(w.includes('CRIME SYNDICATE'), 'the Syndicate by its name'); Commander.SYNDICATE.on = kept.synd; E.syndicate = false; Commander.setEnemy(null); void q; }
+      /* the objectives, the log's plate, a man's file */
+      { fly('scout', 3); hud(); const p = pen(), ch = { title: 'FIRE AND AIR', n: 3, act: 1 }, R = FlightKit.objectives(p.ctx, ch, [{ text: 'Reach AIR STATION ZEPHYR — the beacon at the end of the lane', done: false }, { text: 'Bring four people home', done: true }], 'ACT I · CHAPTER 3'); ok(p.words().filter(w => w.t !== 'OBJECTIVES').every(w => inside(w, R)) && inside(R, { x: 0, y: 0, w: W, h: H }) && !meet(R, FlightKit.topRect()), 'what the chapter asks, in a plate under the supplies');
+        const p2 = pen(); ok(FlightKit.frame(p2.ctx, 100, 100, 200, 300, { label: 'CREW FILE' }) === true && p2.words().some(w => w.t === 'CREW FILE') && FlightKit.frame(p2.ctx, 800, 500, 400, 80, { label: 'LOG' }) && !p2.words().some(w => w.t === 'LOG'), 'the file has its name on it, the log has its key'); FlightKit.LOOK.on = false; ok(FlightKit.frame(p2.ctx, 0, 0, 90, 90, {}) === false, 'off: her yard\'s frame'); FlightKit.LOOK.on = true; }
+      /* under the chart */
+      { const bad = []; for (const hull of ['scout', 'frigate', 'customs_cruiser']) { fly(hull, 3); hud({ chart: true }); const C = Renderer.sysPanelRect(), J = T._jumpPromptRect(); if (meet(J, { ...C, y: C.y - FlightKit.TAB, h: C.h + FlightKit.TAB }) || J.x + J.w > W) bad.push(hull); } ok(!bad.length, `PICK YOUR DESTINATION clear of the widest console (${bad.join() || 'three hulls'})`); }
+      ok(FlightKit.chart === true, 'it knows the chart is up'); hud(); ok(FlightKit.chart === false, 'and when it is not'); on(false); }
+    { const mt = rd('js/moduletips.js'); ok(/\['EVADE', '#1aff8c'\]/.test(mt) && !/under HGR/.test(mt) && !/under WPN/.test(rd('js/drill.js')), 'the lessons call things what the panel calls them'); }
+  } finally { UI.notify = realNotify; UIKit.SKIN.on = kept.skin; UIKit.SKIN.trim = kept.trim; FlightKit.LOOK.on = kept.kit; FlightKit.chart = false; JumpScene.FLOW.on = kept.flow; JumpScene.enabled = kept.films; JumpScene.reset(); Patrol.LOOK.on = kept.look; PATROL.on = kept.pat; Commander.SYNDICATE.on = kept.synd; Renderer.HUD_LOOK.on = kept.hud; Renderer.CREW_LOOK.on = kept.cl; Renderer.CONSOLE_LOOK.on = kept.con; Input.mouse.x = kept.x; Input.mouse.y = kept.y; Input.mouse.leftPressed = false; }
+  /* ── what the crew says of a module ── */
+  { const { CrewTalk, SYSTEM_DEFS } = sb, L = CrewTalk.LINES, all = (k, sys) => L[k].say({ sys }).join(' | ');
+    ok(all('theirWrecked', 'Weapons') === 'Their weapons are down! | Hit — their weapons are out!', `three modules are many: ${all('theirWrecked', 'Weapons')}`);
+    ok(/Their engines are down!/.test(all('theirWrecked', 'Engines')) && /Their shields are down!/.test(all('theirWrecked', 'Shields')) && /Weapons are burning!/.test(all('fire', 'Weapons')), 'the engines and the shields too, down or on fire');
+    ok(/Their cockpit is down!/.test(all('theirWrecked', 'Cockpit')) && /Their O₂ is down!/.test(all('theirWrecked', 'O₂')) && /The spare bay is burning!/.test(all('fire', 'the spare bay')), 'and one is one: the cockpit is, O₂ keeps its letters, the spare bay is');
+    const every = Object.values(SYSTEM_DEFS).map(d => d.label), talk = every.map(m => all('theirWrecked', m) + ' ' + all('fire', m)).join(' ');
+    ok(every.length >= 13 && !/\b(weapons|engines|shields) is\b/i.test(talk) && !/ their [A-Z][a-z]/.test(talk), `all ${every.length} modules by their own names: nobody says "weapons is" any more`); }
 })();
 
 // ============================================================
