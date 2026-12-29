@@ -516,7 +516,26 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update398 (29.12, rano) — PRÓBA 3D PO LIŚCIE JJ: KRATKI, NOWE POSTACIE, RUCHOMY GRUNT, LUTOWANIE
+## 5-0. update399 (jj 29.12 06:32 — próbna walka 3D, `index.html?walka3d`): abordaż od dziobu, zegar walki, kratka, kot, bez grawitacji
+- **Wszystko tylko w próbnej walce** (`Iso.on()`); zwykła gra bez zmian (sekcja 562 pilnuje, że stare włazy z tyłu są jak były).
+- **`Iso.tick(pauza)`** — jeden zegar na klatkę dla OBU statków, stoi w pauzie. Wcześniej `draw()` liczył `dt` osobno dla każdego statku ze
+  wspólnym `_last`: przeciwnik dostawał ułamek klatki i jego ludzie (i winda) wlekli się za swoim prawdziwym miejscem. Nic na pokładzie nie
+  czyta `performance.now()`; czas = `Iso.now()`.
+- **Abordaż (`_makeParty`/`_updateParty` + `Iso.ledge/depart/glide/arrive`)**: w 3D z rufy nie ma wyjścia (silniki) — `_sideLocks` daje włazy na
+  dziobie, po jednym na pokład; droga = krzywa po bliższej stronie obu kadłubów; faza `glide`, potem `wait` (cięcie, `Iso.bar`), wejście przy włazie.
+  Tlen z własnego skafandra (`SUIT_AIR.TANK`), dopiero potem HP. Trasa omija pokój z obcym (`_foesBy`). Raz w próbie abordażują oni (`_isoBoarders`).
+  Próba ma `Story.on = () => true`, bo w grze fabularnej abordaż był zablokowany rozdziałem.
+- **Kolejność rysowania** (`draw`): dolny pokład cały → `ceiling` (czoło górnego pokładu) → górny → `tags` (kreski HP, ikonki, imię) na końcu.
+  Winda jest za ścianką obok (`shaft`/`shaftdark`). Ikonki zaczynają się pod własnym sufitem (`under`).
+- **Pod podłogą** (`ducts`): środkowy rząd to kratka; szczur, mysz (szczur poziomu 1), pająk i kot biegną dwoma torami: przy prętach i pod kratką;
+  warstwa `bars`/`barsdark` to pokłady z prawdziwymi dziurami.
+- **Kot**: `tools/blender/iso_cat.py` → `art/iso_cat*.webp`; futro maluje gra (czarny/rudy), twarz na liście ta sama.
+- Kolejność generowania: `iso_layers.py <dir> …` (przy małej pamięci `MASKS=bars,shaft … front`), `iso_vermin.py`, `iso_cat.py`, `iso_crate.py`, `iso_people.py`, na końcu `iso_to_game.py <layers> <people>`.
+- Próba dosyła szczura albo mysz 20 s po złapaniu ostatniego (`_isoVermin`), żeby było co oglądać; pokazuje wszystkie szkodniki, nie tylko te, które widzi załoga.
+- Kolor modułu (czerwień bez powietrza, błysk trafienia) kończy się na krawędzi podłogi — nie wchodzi na pręty kanału.
+- Karta kapitana po najechaniu: `FlightKit.capCard` (tylko mała tabliczka 3D).
+
+## 5-0a00000000000000000. update398 (29.12, rano) — PRÓBA 3D PO LIŚCIE JJ: KRATKI, NOWE POSTACIE, RUCHOMY GRUNT, LUTOWANIE
 Lista jj z 29.12 04:30 (z obrazkiem ze strzałkami). Wszystko tylko w próbie 3D (`?walka3d`); **zwykła gra bez zmian**.
 - **Pokój = 5 × 3 kratki** (`Iso.SQ`, rzędy `WALL`, `MID`, `FRONT`). Rząd przy ścianie należy do modułu, środkiem się chodzi (tam są drzwi), przedni jest do stania, walki i leżenia. `Iso.stand()` daje każdemu osobną kratkę; zasady dalej znają tylko x. Kolejność rysowania: `decks()` od dziobu do rufy, po każdym pokoju ścianka po jego lewej.
 - **Model** (`tools/blender/iso_scout.py`): ścianka od drzwi do otwartej strony, winda w dwóch kratkach przy ścianie za szybą, moduły podobne do siebie (`station` + maszyna), gruby właz na dziobie (`hatch`), kanał z kratami pod podłogą. Warstwy: `open dark shut front walls wallsdark slab bars car leaf hatch gun gunback shadow crate crate_open` + `iso_vermin.webp`.

@@ -59561,11 +59561,60 @@ section('561. update398 (jj 29.12 04:30 — his list): five squares by three, on
 
   /* ── one face ── */
   const who = ['Nyx', 'Eli', 'Una', 'Vex'].map((n, i) => new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] })), L = who.map(c => Iso.look(c)); ok(L.every((q, i) => { const F = CrewArt.faceOf(CrewArt.seedOf(who[i]), who[i].race); return q.hairdo === F.hairdo && ['skin', 'hair'].every(k => q[k].length === 3) && (q.her ? q.beard === 'none' : q.beard === F.beard); }), 'skin, hair, beard: what the game always said of him, on the deck and in the list');
-  ok(/made\('s', c, helmeted\(c\)\)/.test(src) && /made\('f', who, helmeted\(who\), blink\)/.test(src) && /Iso\.face\(ctx, rec, x, y, s, frameCol\)/.test(rd('js/renderer.js')), 'both pictures are put together by one function from one look');
+  ok(/made\('s', c, [^)]*\) < HELM \? 2 : helmeted\(c\)\)/.test(src) && /made\('f', who, helmeted\(who\), blink\)/.test(src) && /Iso\.face\(ctx, rec, x, y, s, frameCol\)/.test(rd('js/renderer.js')), 'both pictures are put together by one function from one look');
   const need = new Set(); for (const h of ['short', 'buzz', 'long', 'bun', 'mohawk', 'tail', 'fringe']) need.add('hair_' + h); for (const b of ['stubble', 'full', 'tache', 'goatee']) need.add('beard_' + b); for (const g of ['round', 'square', 'shades', 'goggles']) need.add('glasses_' + g); ok([...need, 'cyborg', 'helmet', 'helmet_mask', 'visor', 'lash', 'brows'].every(n => D.sheet['s_' + n] && D.sheet['f_' + n]), 'every haircut, beard and pair of glasses the game can roll is there, small and large');
 
   /* ── the Moon runs ── */
   const xs = (t) => { const out = []; Iso.ground({ drawImage: (i, x) => out.push(x), save() {}, restore() {} }, t); return out[0]; }, d = xs(1) - xs(2); ok(d > 60 && d < 220, `a second of flight moves the ground by ${Math.round(d)} px: it is seen to go by`);
+  Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false;
+})();
+
+// ============================================================
+section('562. update399 (jj 29.12 06:32 — his list): one clock for both hulls and none in pause; out and in by the bow; what runs under the grating; weightless men; nothing green under the dead; the captain\'s card');
+// ============================================================
+(function testIsoBow() {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Iso, Lens, Ship, CrewMember, Save, Commander, FlightKit, SUIT_AIR, HULL_SHAPED } = sb, T = sb.Game.__test; quiet(() => { Save.reset?.(); Save.load?.(); });
+  const box = { window: {} }; vm.runInNewContext(rd('js/isodata.js'), box); const D = box.window.IsoData, src = rd('js/iso.js'), G = rd('js/game.js');
+  const hull = (own) => { const p = Ship.stationFor('scout', own), s = new Ship('scout', own, p.x, p.y); s.worldX = s.worldX ?? p.x; return s; }, man = (ship, name, id, k, o = {}) => { const r = ship.getRoomById(id), c = new CrewMember({ name, isPlayer: o.isPlayer ?? ship.isPlayer, race: 'terra' }); c.roomId = c.homeRoomId = r.id; c.x = r.x + r.w * k; c.y = ship.floorWalkY(ship.floorAtY(r.cy), r.cy); c._waypoints = []; ship.crew.push(c); return Object.assign(c, o); };
+
+  /* ── the ordinary game first: nothing of it changed ── */
+  { Iso.on3d = false; const a = hull(true), b = hull(false), m = man(a, 'Old', 'r_hold', 0.5), p = quiet(() => T._makeParty(a, b, [m])); ok(p && p.entryDoor.outward === -1 && a.doors.some(d => d.isAirlock && d.outward === -1), 'the ordinary fight: still the hatch that faces them, the stern ones as they were'); }
+
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', 'cat', 'cat_mask', ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
+
+  /* ── the clock ── */
+  Iso.tick(false, 100); const t0 = Iso.now(); Iso.tick(false, 100.02); const t1 = Iso.now(); Iso.tick(true, 100.04); Iso.tick(true, 101); const t2 = Iso.now(); Iso.tick(false, 101.02); const t3 = Iso.now();
+  ok(Math.abs(t1 - t0 - 0.02) < 1e-6 && t2 === t1 && Math.abs(t3 - t2 - 0.02) < 1e-6, 'the 3D fight has a clock of its own: it steps once a frame, stands in pause and does not jump after it');
+  ok(/if \(_iso\) Iso\.tick\(_paused \|\| _B\(\)\.open\);/.test(G) && (src.match(/performance\.now\(\)/g) ?? []).length === 2, 'the fight steps it once for both ships; nobody aboard reads the wall clock (only the blinking of a face in the list does)');
+  { const me = hull(true), foe = hull(false), a = man(me, 'A', 'r_oxygen', 0.2), b = man(foe, 'B', 'r_oxygen', 0.2); for (let i = 0; i < 60; i++) { [a, b].forEach((c, k) => { c._waypoints = [{ x: 1, y: 1 }]; c._animState = 'walk'; }); [me, foe].forEach(s => Iso.stand(s, i / 30, 1 / 30)); } const px = (s, c) => HULL_SHAPED.scout.ox + (c.x - s.roomBounds().x) * 1.5; ok([[me, a], [foe, b]].every(([s, c]) => Math.abs(c._isoP.px - px(s, c)) < 1), 'theirs is seen where he is, as ours'); }
+
+  /* ── out and in by the bow ── */
+  const me = hull(true), foe = hull(false), low = (s) => s.doors.find(d => d.isAirlock && d.outward === 1 && d.y - s.roomBounds().y > 70), top = (s) => s.doors.find(d => d.isAirlock && d.outward === 1 && d.y - s.roomBounds().y < 70);
+  ok(T._sideLocks(me, true).length === 2 && [me, foe].every(s => [true, false].every(k => T._sideLocks(s, k).every(d => d.outward === 1))), 'in 3D every way out and in is at her bow, one on each deck, whoever goes which way: at her stern there are engines');
+  const x = man(me, 'Eli', 'r_hold', 0.4), y = man(me, 'Una', 'r_weapons', 0.4), party = quiet(() => T._makeParty(me, foe, [x, y])); ok(party.members[0].exit === top(me) && party.members[1].exit === low(me), 'each by the hatch of his own deck');
+  const g = man(foe, 'Guard', 'r_weapons', 0.5, { isPlayer: false }), h = man(foe, 'Home', 'r_engines', 0.5, { isPlayer: true }), way = () => quiet(() => T._airlockRoute(foe, me, [h])).exits[0], held = way(); g.state = 'injured'; const free = way(); ok(held === top(foe) && free === low(foe), 'and nobody runs home through a room with one of theirs in it, when the other hatch is free'); foe.crew = foe.crew.filter(c => c !== g && c !== h);
+  [x, y].forEach((c, i) => { const d = party.members[i].exit; c.x = d.x - 12; c.y = d.y; }); const hp = [x.hp, y.hp], seen = [], u = { drop: 0, n: 0 }; let done = false;
+  for (let i = 0; i < 1500 && !done; i++) { Iso.tick(false, 200 + i / 30); done = quiet(() => T._updateParty(party, 1 / 30)); party.members.forEach(m => { seen.push(m.phase); if (m.phase === 'glide' && m.road) { const s = Iso.toS(m.x, m.y); u.drop = Math.max(u.drop, s.y - Math.max(m.road[0].y, m.road[3].y)); u.n++; } }); }
+  ok(done && foe.crew.includes(x) && foe.crew.includes(y) && ['glide', 'wait'].every(p => seen.includes(p)), 'two men go across, cut the lock and are aboard her'); ok(u.drop > 40 && u.n > 60, `they are seen on their way, along the near side of both hulls (${Math.round(u.drop)} px below the hatches)`);
+  ok(x.hp === hp[0] && y.hp === hp[1] && (SUIT_AIR.TANK._default ?? 8) > 0, 'on the air in their own suits: the crossing itself does not hurt'); ok([x, y].every(c => c.roomId === party.entryDoor.roomA && Math.abs(c.x - party.entryDoor.x) < 60 && c._isoP && c._isoP.d === Iso.MID), 'they come in at the hatch they opened, not in the middle of the room');
+  { const L = Iso.ledge(foe, top(foe)), l = Iso.ledge(foe, low(foe)), S = Iso.toS(L.x, L.y), s = Iso.toS(l.x, l.y), e = Iso.toS(top(foe).x, top(foe).y), f = Iso.toS(low(foe).x, low(foe).y); ok(S.x > e.x && s.x > f.x, 'where they stand while they cut: outside her, past the wall the hatch is in'); }
+  const tr = G.slice(G.indexOf('function _isoTrial()'), G.indexOf('\n  }\n', G.indexOf('function _isoTrial()'))); ok(['Story.on = () => true', "eli.sidearm = 'laser_knife'", "una.sidearm = 'laser_rifle'", "makeCat('ginger', 'Rusty')", "[_playerShip, 'rat', 2, 0], [_playerShip, 'rat', 1, 1]", '(d.outward ?? 1) < 0'].every(q => tr.includes(q) && G.split(q).length === 2), 'the knife, the rifle, the cat, the rat and the mouse, the boarding nobody holds back, the stern without doors: all of it in the trial\'s own door only');
+
+  /* ── on the floor, in the air ── */
+  { const s = hull(true), r = s.getRoomById('r_oxygen'), L = ['a', 'b'].map((n, i) => man(s, n, 'r_oxygen', i ? 0.97 : 0.03, { dead: true, state: 'dead', hp: 0 })); for (let i = 0; i < 90; i++) Iso.stand(s, i / 30, 1 / 30); const at = L.map(c => c._isoP.px - (HULL_SHAPED.scout.ox + (r.x - s.roomBounds().x) * 1.5)); ok(at.every(v => v > 30 && v < 120), `a man on the floor is two squares long: he lies in the room, not half behind its wall (${at.map(Math.round).join(', ')} px of 150)`); }
+  const iP = src.slice(src.indexOf('  function man('), src.indexOf('  const fireAt')); ok(iP.length > 2000 && !/DECAYING/.test(src) && !/m\.draw\(c\);(?! c\.restore\(\); return)/.test(iP) && /if \(m\.decaying\)/.test(iP), 'a body that rots: a thin green breath and its sign — no ball under it, no word over it (the side view\'s own drawing is not asked for him)');
+  { const s = hull(true), c = man(s, 'z', 'r_oxygen', 0.5); Iso.stand(s, 1, 1 / 30); c._zeroG = true; let w = null; for (let i = 0; i < 90; i++) { Iso.tick(false, 900 + i / 30); w = Iso.weightless(s, c, i / 30); } ok(w && w.y >= 6 && Iso.weightless(s, Object.assign(man(s, 'q', 'r_oxygen', 0.2), { _zeroG: false }), 3) === null, `without gravity he is off the deck (${Math.round(w.y)} px) and turns; with it he stands`); c._zeroG = false; for (let i = 0; i < 60; i++) { Iso.tick(false, 910 + i / 30); w = Iso.weightless(s, c, i / 30); } ok(w === null, 'and comes down when it is back'); }
+
+  /* ── under the deck, and what is drawn in what order ── */
+  ok(['bars', 'barsdark', 'shaft', 'shaftdark', 'walls', 'wallsdark', 'slab'].every(n => D.at[n]?.w > 50) && D.crew.greys.cat > 60 && ['iso_cat', 'iso_cat_mask', 'iso_bars', 'iso_shaft'].every(n => fs.existsSync(path.join(ROOT, 'art', n + '.webp'))), 'the decks with their holes and the whole wall by the lift are layers of their own, lit and dark; the cat is there');
+  const dr = src.slice(src.indexOf('  function draw(ctx, ship) {')), order = ['ducts(ctx, ship, 1, t)', 'lift(ctx, ship)', 'wall(165)', 'deck(ctx, ship, 1, t)', 'ceiling(ctx, ship)', 'ducts(ctx, ship, 0, t)', 'wall(60)', 'deck(ctx, ship, 0, t)', "layer(ctx, ship, 'front')", 'tags(ctx, ship, m, t)'].map(q => dr.indexOf(q)); ok(order.every((v, i) => v > 0 && (!i || v > order[i - 1])), 'the lift goes behind the wall beside it; the lower deck is done before the ceiling over it, so nothing of it lies on the deck above; what one reads about people comes last');
+  { const s = hull(true); ok([-32, -4.5].every(d => [0, 1].every(k => { const y0 = Iso.under(s, 200, k, d), roof = Iso.P(s, 200, 60 + k * 105, Iso.WALL).y, floor = Iso.P(s, 200, 60 + k * 105 + 84, d).y; return y0 > roof - 14 && y0 < floor - 38; })), 'his boxes and signs start under his own ceiling'); }
+
+  /* ── the bar, the captain ── */
+  { const L = []; const c = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => { L.push([k, o.fillStyle, a]); }), set: (o, k, v) => { o[k] = v; return true; } }); Iso.bar(c, 300, 300, 0.5); const F = L.filter(q => /fill/i.test(q[0])); ok(F.length === 1 && F[0][1] === '#ffd24a' && !L.some(q => q[0] === 'fillRect'), 'the bar over the thing being cut: gold and its thin edge, no black plate under it'); }
+  { const cap = Commander.rollEnemy(4); cap.race = 'terra'; Commander.setActive?.(cap); const c = sb.document.createElement('canvas').getContext('2d'); ok(FlightKit.capRects().mini === true && FlightKit.capCard(c) === null && /if \(_iso && !_event\) FlightKit\.capCard\?\.\(ctx\);/.test(G), 'the captain\'s card belongs to the small plate of the 3D fight, and only while the pointer is on it'); }
   Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false;
 })();
 

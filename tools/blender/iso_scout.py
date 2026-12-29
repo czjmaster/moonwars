@@ -61,22 +61,23 @@ def room(x0, yt, w=150, kind=None):
     global R
     x1 = x0 + w; yf = yt + 84; yb = yt + 105                        # the deck she stands on, the duct under it
     n = 5 if w > 60 else 2; tw = w / n; hole = kind == 'lift' and yt == UPY      # the lift's shaft goes through the upper deck, by the wall only
-    R = 'KLAPA' if kind == 'lift' and yt == UPY else 'WNETRZE'
+    R = 'KLAPA' if kind == 'lift' and yt == UPY else 'POKLAD'
     back = ROW1 if hole else B1
-    bx(x0, x1, yf, yf + 3.4, B0 + 3, back, CIEMNA, 0.5); bx(x0, x1, yb - 3, yb, B0 + 3, back, CIEMNA, 0.5)            # the duct: a deck above, a floor below,
-    bx(x0, x1, yf + 3, yb - 3, B0 + 30, back, DUCT, 0.3)                                                                  # its far side,
-    for x in (x0, x1 - 2): bx(x, x + 2, yf, yb, B0 + 1.4, B0 + 30, STAL, 0.4)
+    bx(x0, x1, yf, yf + 3.4, B0 + 3, B0 + 2 + ROW, CIEMNA, 0.5); bx(x0, x1, yf, yf + 3.4, B0 + 2 + 2 * ROW - 1, back, CIEMNA, .5) if not hole else None; bx(x0, x1, yb - 3, yb, B0 + 3, back, CIEMNA, 0.5)            # the duct: a deck above, a floor below,
+    bx(x0, x1, yf + 3, yb - 3, back - 3, back, DUCT, 0.3); bx(x0, x1, yb - 4.2, yb - 3, B0 + 3, back, DUCT, 0.2)          # its far side, right under the wall: what crawls in it is seen through the grating too (jj 29.12 06:32),
+    for x in (x0, x1 - 2): bx(x, x + 2, yf, yb, B0 + 1.4, back, STAL, 0.4)
     bx(x0, x1, yf - .4, yf + 3.6, B0 + 1, B0 + 4, STAL, .8); bx(x0, x1, yb - 3.2, yb + .4, B0 + 1, B0 + 4, STAL, .8)
     m = max(2, int(w / 7.5))                                        # …and bars at the open side: what runs in it is seen (the rats')
     for i in range(1, m): bx(x0 + i * w / m - .75, x0 + i * w / m + .75, yf + 3, yb - 3, B0 + 1.6, B0 + 3.4, STAL, .3, where='KRATY')
     for i in range(n):                                              # her deck: squares, three deep
         for r_ in range(2 if hole else 3):
             d0, d1 = B0 + 2 + r_ * ROW, B0 + 2 + (r_ + 1) * ROW - 1.4
-            if r_ == 0 and kind != 'lift' and i in (1, 3):          # a grating in the front row, over the duct
-                bx(x0 + i * tw + .7, x0 + (i + 1) * tw - .7, yf + .6, yf + 1.4, d0 + .7, d1, CZERN, 0.2)
-                for a in ((x0 + i * tw + .7, x0 + i * tw + 3), (x0 + (i + 1) * tw - 3, x0 + (i + 1) * tw - .7)): bx(*a, yf - 1.8, yf + 1, d0 + .7, d1, STAL, .5)
-                for d in (d0 + .7, d1 - 2.3): bx(x0 + i * tw + 2, x0 + (i + 1) * tw - 2, yf - 1.8, yf + 1, d, d + 2.3, STAL, .5)
-                for q in range(1, 7): bx(x0 + i * tw + 2 + q * (tw - 4) / 7 - .7, x0 + i * tw + 2 + q * (tw - 4) / 7 + .7, yf - 1.4, yf + .8, d0 + 1.5, d1 - 1, STAL, .3)
+            if r_ == 1:                                             # the middle row is all grating, on two bearers: the way through her
+                for a in ((x0 + i * tw + .5, x0 + i * tw + 2.2), (x0 + (i + 1) * tw - 2.2, x0 + (i + 1) * tw - .5)): bx(*a, yf - 1.8, yf + 1.4, d0 + .4, d1 + .6, STAL, .4)
+                for d in (d0 + .4, d1 - 1.2): bx(x0 + i * tw + 1.6, x0 + (i + 1) * tw - 1.6, yf - 1.8, yf + 1.4, d, d + 1.8, STAL, .4)
+                m_ = max(3, round((tw - 4) / 4.4))
+                for q in range(1, m_): bx(x0 + i * tw + 2 + q * (tw - 4) / m_ - .62, x0 + i * tw + 2 + q * (tw - 4) / m_ + .62, yf - 1.5, yf + .7, d0 + 1.4, d1 - .6, JASNA, .25)
+                for q in (1, 2): bx(x0 + i * tw + 2, x0 + (i + 1) * tw - 2, yf - .4, yf + .8, d0 + q * (d1 - d0) / 3 - .5, d0 + q * (d1 - d0) / 3 + .5, STAL, .2)
             else: bx(x0 + i * tw + .7, x0 + (i + 1) * tw - .7, yf - 1.8, yf + 1, d0 + .7, d1, (PALE if kind == 'lift' else FLOOR), 0.7)
     if kind != 'lift': bx(x0 + 2, x1 - 2, yf - 2.2, yf, ROW1 - .6, ROW1 + 1.4, ZOLTY, 0.2)      # the line nobody crosses: the module's row
     R = 'WNETRZE'
@@ -113,7 +114,7 @@ for x in (128, 323, 473, 623): room(x, UPY)
 for x in (128, 323): room(x, LOY)
 room(278, UPY, 45, 'lift'); room(278, LOY, 45, 'lift')
 for x, y, d in ((128, UPY, False), (323, UPY, True), (473, UPY, True), (623, UPY, True), (128, LOY, False), (323, LOY, True)): bulk(x, y, d)
-bulk(278, UPY, True, 'glass'); bulk(278, LOY, True, 'glass')
+bulk(278, UPY); bulk(278, LOY)
 # the lift: two squares by the wall, so the middle row is always free. Rails, a car with a floor, a back and a roof
 for x in (284, 317): bx(x - 1.4, x + 1.4, UPY, LOY + 84, B1 - 6, B1 - 3, PALE, 0.6)
 bx(279, 322, UPY + 83, UPY + 87, ROW1 - 2.4, ROW1, ZOLTY, .6)       # the edge of the shaft in the upper deck
@@ -132,7 +133,10 @@ for x, yt in ((473, LOY), (773, UPY)):
     bx(x - 11, x + 2, yt + 16, yt + 25, a - 6, b + 6, STAL, 2.2, **S); bx(x - 12.4, x - 9, yt + 18, yt + 22, a + 3, b - 3, LAMPA, .8, **S); bx(x - 10, x + 2, yf - 4, yf, a, b, ZOLTY, .8, **S)
     bx(x + 14, x + 17, yt + 20, yf + 2, a - 2, b + 2, STAL, 1); bx(x + 3, x + 16, yt + 22, yt + 26, a, b, CIEMNA, .6); bx(x + 3, x + 16, yf - 2, yf + 1, a, b, FLOOR, .6); bx(x + 3, x + 16, yt + 24, yf, b, b + 3, CIEMNA, .6)
     bx(x + 12.4, x + 14.4, yt + 32, yf - 6, a + 6, b - 6, JASNA, 1.4); bx(x + 11.6, x + 13, yt + 36, yt + 44, a + 10, b - 10, CYAN, .5); bx(x + 4, x + 13, yt + 26, yt + 28, a + 9, b - 9, AMBER, .4)
-    plate(x, yt, B0 + 7, a - 9)
+    bx(x - 4, x + 4, yt + 26, yf - 8, B0 + 5, a - 9, STAL, 1.2, **S); bx(x - 4.6, x + 4.6, yf - 5, yf, B0 + 2, a - 6, CIEMNA, .8, **S)
+    for d in (B0 + 6.6, a - 10.4):
+        for y in (yt + 29, yf - 11): bx(x - 4.7, x - 3.4, y - 1, y + 1, d - 1, d + 1, JASNA, .4, **S)
+    plate(x, yt, B0 + 8, a - 11)
 def hatch(x, yt, where='WLAZ'):
     yf = yt + 84; a, b = DA + .6, DB - .6; mid = yt + 54
     part(where, x - 7, x - 1, yt + 24.6, yf - 3, a, b, JASNA, 1.6); part(where, x - 9, x - 5, yt + 28, yt + 36, a + 3, b - 3, STAL, 1.2); part(where, x - 9, x - 5, yf - 18, yf - 7, a + 3, b - 3, STAL, 1.2)
@@ -225,7 +229,7 @@ for s_ in (-1, 1):
     tube((520, 247, s_ * 22), (562, 247, s_ * 22), 1.3, POMAR, n=10, bev=0, name='porecz')
 # ── her closed double ──
 def flat(name): return bpy.data.collections.get(name)
-SHIP = [coll(c) for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'WNETRZE', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY', 'ZALOGA')]; NEAR = ('DACH', 'NITY_DACH')
+SHIP = [coll(c) for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY', 'ZALOGA')]; NEAR = ('DACH', 'NITY_DACH')
 def armour(on):
     for c in NEAR: bpy.context.view_layer.layer_collection.children[c].exclude = not on
 def foe(at):

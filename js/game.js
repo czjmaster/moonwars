@@ -3713,11 +3713,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _sideLocks(ship, towardRight) {
     const L = (ship?.doors ?? []).filter(d => d && d.isAirlock);
     if (!L.length) return [];
+    /* IN 3D THERE ARE ENGINES AT HER STERN (update399, jj 29.12 06:32): out and in by the bow, whoever goes which way. The
+       two decks end at different places there, so every hatch counts, not only the outermost. */
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.has(ship)) return L.filter(d => (d.outward ?? 1) > 0);
     const edge = towardRight ? Math.max(...L.map(d => d.x)) : Math.min(...L.map(d => d.x));
     return L.filter(d => Math.abs(d.x - edge) <= AIRLOCK_SIDE);
   }
   const _walkTo = (c, d) => Math.abs((c?.x ?? d.x) - d.x) + Math.abs((c?.y ?? d.y) - d.y) * DECK_WALK;
   const _flyTo = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const _foesBy = (ship, d, c) => ship.crew.filter(k => k.alive && !k.down && !k.isPrisoner && k.isPlayer !== c.isPlayer && k.roomId === d.roomA && k.roomId !== c.roomId).length;
   /** { exits: one per man, entry, cost } — or null when either hull has no hatch on that side. */
   function _airlockRoute(fromShip, toShip, crewList) {
     const right = fromShip.worldX < toShip.worldX;
@@ -3727,6 +3731,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     for (const E of entries) {
       const pick = crewList.map(c => exits.reduce((m, X) => {
         const k = _walkTo(c, X) + _flyTo(X, E);
+        /* in 3D he flies fast outside: the walk decides, and no hatch behind a man who would stop him (update399) */
+        if (typeof Iso !== 'undefined' && Iso.on()) { const q = _walkTo(c, X) + 0.2 * _flyTo(X, E) + 700 * _foesBy(fromShip, X, c); return !m || q < m.k ? { X, k: q } : m; }
         return !m || k < m.k ? { X, k } : m;
       }, null));
       const cost = pick.reduce((sum, q) => sum + q.k, 0);
@@ -3754,6 +3760,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       toShip.elevators?.release?.(c);
       c._waypoints = []; c.task = TASK.IDLE; c.carrying = null;
       c.moveToOnShip(fromShip, exit.x + (facingRight ? -10 : 10), exit.y);
+      if (typeof Iso !== 'undefined' && Iso.on()) c.moveToOnShip(fromShip, exit.x - 10, exit.y);      // every hatch is on her right end
     });
     return {
       fromShip, toShip, exitDoor, entryDoor, entryRoom, facingRight, recall, sleeve: !!sl,
@@ -3770,6 +3777,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const doorSlot = { x: party.entryDoor.x + (party.facingRight ? -16 : 16),
                       y: (party.sleeve && party.sleeveY != null) ? party.sleeveY : party.entryDoor.y };   // a sleeve is walked, feet on its floor (update333)
 
+    const _i3 = typeof Iso !== 'undefined' && Iso.on() && !party.sleeve;
     party.members.forEach(m => {
       const c = m.c;
       if (m.phase === 'muster') {
@@ -3777,12 +3785,19 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         m.x = c.x; m.y = c.y;
         const X = m.exit ?? party.exitDoor;                         // his own way out (update215)
         const near = Utils.dist(c.x, c.y, X.x, X.y) < 24;
+        if (_i3) {                                                     // the whole length of her, and a lift (update399)
+          const last = c._waypoints?.[c._waypoints.length - 1]; m.retry = (m.retry ?? 0) - dt;
+          if (!near && !c._ridingShaft && !(c._stunT > 0) && !(last && Math.abs(last.x - (X.x - 10)) < 2) && m.retry <= 0) { m.retry = 0.35; c.task = TASK.IDLE; c.moveToOnShip(party.fromShip, X.x - 10, X.y); }      // nobody calls him back to his post on the way
+          if (Utils.dist(c.x, c.y, X.x, X.y) < 78) X._isoPass = Iso.now() + 1.5;      // the hatch is as thick as her side: it opens before him
+          if (!near && party.t < 34) return;
+        }
         if (near || party.t > 9) {
           if (!near && party.t > 9) { m.phase = 'cancelled'; return; }
           party.fromShip.crew = party.fromShip.crew.filter(k => k !== c);
           c._waypoints = []; c.task = TASK.IDLE; c.roomId = null;
           m.phase = 'fly';
           m.x = c.x = X.x; m.y = c.y = (party.sleeve && party.sleeveY != null) ? party.sleeveY : X.y;   // on the sleeve's floor (update333)
+          if (_i3) { m.phase = 'glide'; Iso.depart(m, party.fromShip, X, party.toShip, party.entryDoor, party.members.indexOf(m)); }
           Audio.sfx.uiClick();
         }
         return;
@@ -3790,6 +3805,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (m.phase === 'cancelled' || m.phase === 'inside') return;
 
       // The void: no air out here for anyone but Pegasus — a sleeve holds its air (update324)
+      if (_i3 && (m.airT = (m.airT ?? 0) + dt) < (SUIT_AIR.TANK[c.race] ?? SUIT_AIR.TANK._default ?? 8)) { /* on his own tank, as a man out in the wreckage (update399) */ }
+      else
       if (!party.sleeve && c.race !== 'pegasus' && !c.isRobot && !c.down) c.takeDamage(2.2 * dt, 'suffocation');   // no lungs (update291)
       if (c.dead || c.down) {
         /* LOST IN THE VOID MEANS DEAD (update40).
@@ -3805,6 +3822,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         return;
       }
 
+      /* ACROSS IN 3D (update399): out of her bow, in an arc along the near side of the two hulls, to the other's bow; the lock is cut
+         there; then through it and into the room. */
+      if (m.phase === 'glide' && Iso.glide(m, dt)) m.phase = 'wait';
+      if (_i3 && m.phase === 'wait' && party.doorBroken && !m.through) {
+        party.entryDoor._isoPass = Iso.now() + 1.6; m.inT = (m.inT ?? 0.7 + 0.35 * party.members.indexOf(m)) - dt; m.hidden = m.inT < 0.45; if (m.inT > 0) return; m.through = true;
+      }
       if (m.phase === 'fly') {
         const dx = doorSlot.x - m.x, dy = doorSlot.y - m.y;
         const d  = Math.hypot(dx, dy);
@@ -3836,6 +3859,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
              stood in the first room walking on the spot until he was sent somewhere. */
           if (!(c._waypoints?.length)) c._setAnim?.('idle');
           party.toShip.addCrew(c, true);   // keep them in the breached room
+          if (_i3) Iso.arrive(party.toShip, c, party.entryDoor);
         }
       }
     });
@@ -4896,7 +4920,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (!(typeof Iso !== 'undefined' && Iso.on() && Iso.outside(ctx, m.c, m.x, m.y, _isoOut(m), t))) m.c.draw(ctx);
       // His bottle, over his head, always — it is the clock of the trip.
       const max = m.c.airMax ? m.c.airMax() : 0;
-      if (max > 0) {
+      if (max > 0 && typeof Iso !== 'undefined' && Iso.on()) Iso.bar(ctx, m.c.x, m.c.y, (m.c.air ?? max) / max, 34, (m.c.air ?? max) / max < 0.34 ? '#ff2d44' : '#4db8ff', 26);
+      else if (max > 0) {
         const f = Utils.clamp((m.c.air ?? max) / max, 0, 1);
         ctx.fillStyle = 'rgba(13,17,32,0.85)';
         ctx.fillRect(m.c.x - 12, m.c.y - 30, 24, 4);
@@ -4909,6 +4934,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (CUT_BAR.TOP) CombatManager.salvage.crates.forEach(k => {
       if (!(k.cutT > 0) || k.away || k.state === 'towed' || (k.state !== 'sealed' && k.job !== 'bag')) return;
       const p = Utils.clamp(k.cutT / (k.kind === 'body' ? EVA.BODY_CUT : SALVAGE.CUT_SECONDS), 0, 1);
+      if (typeof Iso !== 'undefined' && Iso.on()) { Iso.bar(ctx, k.x, k.y, p, 46, '#ffd24a', 46); return; }      // no black under it, and upright (update399, jj 29.12 06:32)
       const w = 52, h = 6, x = Math.round(k.x - w / 2) + 7, y = Math.round(k.y - 48);
       ctx.fillStyle = 'rgba(7,8,15,0.92)'; ctx.fillRect(x - 18, y - 5, w + 21, h + 10);
       ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
@@ -4983,6 +5009,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   /** Draw crew in transit + the breach progress arc */
   function _drawParty(ctx, party) {
+    if (typeof Iso !== 'undefined' && Iso.on() && !party.sleeve) {          // upright, in their helmets, the lock's bar over the first of them (update399)
+      const out = party.members.filter(m => ['glide', 'wait'].includes(m.phase) && !m.hidden && !((m.hideT ?? 0) > 0)); out.forEach(m => { Iso.outside(ctx, m.c, m.x, m.y, m.phase === 'wait' && !party.doorBroken ? 'weld' : 'fly', 0); Iso.vitals(ctx, m.c, m.x, m.y); });
+      const w = out.find(m => m.phase === 'wait'); if (w && !party.doorBroken) Iso.bar(ctx, w.x, w.y, party.breachT / party.breachNeed, 42); return;
+    }
     party.members.forEach(m => {
       if (m.phase === 'muster' || m.phase === 'cancelled' || m.phase === 'inside') return;
       if (party.sleeve && _wreckMode && _enemyShip?._sleeve) return;   // drawn inside the sleeve, under the hulls (update333)
@@ -6812,6 +6842,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* …and a painted sky, when the yards' painters sent one (update199) */
     /* A DOCKED HULK IS SEEN AS IT WAS DOCKED (update324): the docking's own sky, no plain under it, the sleeve out */
     const _iso = typeof Iso !== 'undefined' && Iso.on();                  // the 3D fight (update397)
+    if (_iso) Iso.tick(_paused || _B().open);                             // its own clock: one step a frame, none in pause (update399)
     const _docked = _wreckMode && !!_enemyShip?._sleeve;
     if (_docked) Renderer.drawBackground(0);
     else if (_iso) Iso.ground(ctx, _chaseScroll.ground);
@@ -6953,6 +6984,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_room < 0.98) {
       if (_room > 0) { const CW = Renderer.getWidth(), CH = Renderer.getHeight(), h = CH / 2 * (1 - _room); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, CW, h); ctx.rect(0, CH - h, CW, h); ctx.clip(); }
       Renderer.drawHUD({ playerShip: _playerShip, enemyShip: _enemyShip , nebula: _nebulaCombat });
+      if (_iso && !_event) FlightKit.capCard?.(ctx);                       // what he is, while the pointer is on his plate (update399)
       if (_room > 0) ctx.restore();
     }
     if (typeof CrewTalk !== 'undefined') CrewTalk.draw(ctx, [_playerShip, _enemyShip]);   // bubbles and the streak (update173)
@@ -11170,7 +11202,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Bastet, four hands, a
      captain, one laser; js/iso.js draws it and has already put the saves out of reach. When it is over: once more, or home. */
-  let _isoEnd = null, _isoWon = 0;
+  let _isoEnd = null, _isoWon = 0, _isoStorm = false, _isoQuiet = 0, _isoRats = 0;
   function _isoTrial() {
     if (typeof JumpScene !== 'undefined') JumpScene.enabled = false;
     if (typeof Finish !== 'undefined') Finish.begin = () => {};                 // the endings are painted for the side view
@@ -11185,7 +11217,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     _playerShip.reactor.level = 8; Tanks.ensure?.(_playerShip); _playerShip._allocateDefaultPower?.(); _playerShip.assignStations?.();
     for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
     const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
-    _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0;
+    _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0; _isoStorm = false; _isoQuiet = _isoRats = 0;
     /* THE TRIAL'S OWN RULES (update398, jj 29.12 04:30) — nothing of them outside it. Fire square by square: fifteen to a module, each a
        quarter of what a part did, sooner beside the last, put out one by one. A fight hand to hand as in The Settlers: one to a square, a
        blow at a time, slower, and a blow may be caught. */
@@ -11193,10 +11225,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const snake = (c, row) => c * 3 + (c % 2 ? 2 - row : row), colOf = (room, x) => Math.max(0, Math.min(4, Math.floor((x - room.x) / room.w * 5)));
     FireManager.cellOf = (room, x) => (room && room.w > 0 ? snake(colOf(room, x), 1) : 0);
     FireManager.cellSpot = (room, cell) => ({ x: room.x + room.w * (Math.floor(cell / 3) + 0.5) / 5, y: room.cy });
-    const P = CrewMember.prototype, strike = P.strike, rate = P.swingRate, clock = () => performance.now() / 1000;
+    const P = CrewMember.prototype, strike = P.strike, rate = P.swingRate, clock = () => Iso.now();
     P.swingRate = function () { return rate.call(this) * 0.62; };
     P.strike = function (foe, dmg) {
-      if (this.shooter || this.isPet || !foe) return strike.call(this, foe, dmg); this._isoBlow = clock();
+      if (this.shooter) this._isoShot = clock(); if (this.shooter || this.isPet || !foe) return strike.call(this, foe, dmg); this._isoBlow = clock();
       if (foe.alive && !foe.down && !foe.isPet && Math.random() < 0.34) { foe._isoBlock = clock(); Particles.laserHit?.((this.x + foe.x) / 2, foe.y - 8, '#ffe9a8'); Audio.sfx?.uiHover?.(); return; }
       foe._isoHurt = clock(); return strike.call(this, foe, dmg);
     };
@@ -11204,12 +11236,35 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
     if (_enemyShip?.getSystem('carbonite')) _enemyShip.stripModule('carbonite');      // the trial has no picture of that module: her hold is a hold
+    /* WHAT HE ASKED TO SEE IN IT (update399, jj 29.12 06:32): a knife and a laser rifle among his hands, a cat, a rat and a mouse, spiders
+       on theirs; both hulls with doors at the bow only; nothing held back by a chapter not played yet — the boarding was. */
+    if (typeof Story !== 'undefined') Story.on = () => true;
+    [_playerShip, _enemyShip].forEach(s => { if (s) s.doors = s.doors.filter(d => !(d.isAirlock && (d.outward ?? 1) < 0)); });
+    const eli = _playerShip.crew.find(c => c.name === 'Eli'), una = _playerShip.crew.find(c => c.name === 'Una'); if (eli) eli.sidearm = 'laser_knife'; if (una) una.sidearm = 'laser_rifle';
+    if (typeof makeCat === 'function') { const cat = makeCat('ginger', 'Rusty'), at = _playerShip.rooms[0]; cat.x = at.cx; cat.y = at.cy; cat.hunger = 60; _playerShip.addCrew(cat); }
+    if (typeof Pest !== 'undefined') {
+      const far = (s, i) => s.rooms[(i * 3 + 2) % s.rooms.length];
+      [[_playerShip, 'rat', 2, 0], [_playerShip, 'rat', 1, 1], [_enemyShip, 'spider', 1, 0], [_enemyShip, 'rat', 2, 2]].forEach(([s, kind, level, i]) => { if (s) s.addPest(new Pest({ kind, level, roomId: far(s, i).id, x: far(s, i).cx })); });
+    }
+  }
+  /** The cat is quick, and he wants to see her at it: twenty seconds after the last one another comes up the ducts, a mouse and a rat by turns. */
+  function _isoVermin(dt) {
+    const s = _playerShip; if (!s || typeof Pest === 'undefined' || !CombatManager.isActive?.()) return; if (s.pests.some(p => p && !p.dead)) { _isoQuiet = 0; return; }
+    _isoQuiet += dt; if (_isoQuiet < 20 || _isoRats >= 6) return; _isoQuiet = 0; const cat = s.crew.find(c => c.isPet), L = s.rooms.filter(r => r.system).sort((a, b) => Math.abs(b.cx - (cat?.x ?? a.cx)) - Math.abs(a.cx - (cat?.x ?? a.cx))), r = L[0]; if (r) s.addPest(new Pest({ kind: 'rat', level: 1 + (_isoRats++ % 2), roomId: r.id, x: r.cx }));
+  }
+  /** Once in the trial they come across too: her hull at 60 %, three of them on their feet — two go for our bow (update399: „abordaż trzeba sprawdzić"). */
+  function _isoBoarders() {
+    if (_isoStorm || _enemyParty || !_enemyShip || _enemyShip.destroyed || !CombatManager.isActive?.() || _enemyShip.hull > _enemyShip.hullMax * 0.6) return null;
+    const up = _enemyShip.crew.filter(c => c.alive && !c.down && !c.isPlayer && !c.isPet && !c.isPrisoner); if (up.length < 3) return null; _isoStorm = true;
+    const troops = up.slice(-2); troops.forEach(c => { c._waypoints = []; c.task = TASK.IDLE; }); _enemyParty = _makeParty(_enemyShip, _playerShip, troops);
+    if (_enemyParty) UI.notify('⚠ Their assault team is coming across — meet them at our bow!', 'alert'); return _enemyParty;
   }
   const ISO_KEYS = () => [{ id: 'again', x: 430, y: 392, w: 200, h: 44, label: 'FIGHT AGAIN' }, { id: 'home', x: 650, y: 392, w: 200, h: 44, label: 'MAIN MENU' }];
   /** Is the trial over? Its own end instead of the crates, the map and the report. Returns true while the end is on the screen. */
   function _stepIsoTrial(dt) {
     if (typeof Iso === 'undefined' || !Iso.trial || !Iso.on()) return false;
     if (!_isoEnd) {
+      if (STATE === 'combat') { _isoBoarders(); _isoVermin(dt); }
       if (STATE === 'combat' && CombatManager.isVictory()) { _isoWon += dt; }                          // the crates she spills are his to cut open; JUMP ends it (jj: zrób lutowanie po walce też)
       else if (_isoWon > 0 && !['map', 'outcome', 'base', 'menu'].includes(STATE)) return false;      // a crate's goods, a body searched: windows of the salvage
       else if (STATE !== 'combat') _isoEnd = _isoWon > 0 ? 'SHE IS DOWN' : STATE === 'event' && _enemyShip && !_enemyShip.crew.some(c => c.alive && !c.isPlayer) ? 'SHE IS YOURS' : STATE === 'outcome' || !_playerShip || _playerShip.hull <= 0 || !_playerShip.crew.some(c => c.isPlayer && !c.dead) ? 'BASTET IS LOST' : 'THE FIGHT IS OVER';

@@ -16,7 +16,7 @@ def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2):
     for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
     eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink)
     bpy.context.scene.render.use_freestyle = bool(ink); bpy.ops.render.render(write_still=True); print('ok', name, flush=True)
-SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
+SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
 os.makedirs(OUT, exist_ok=True)
 if 'open' in WHAT: only(*HULL); shoot('open')
 if 'shut' in WHAT: only(*HULL, 'DACH', 'NITY_DACH'); shoot('shut')
@@ -64,14 +64,19 @@ if 'crew' in WHAT:
         shoot(name, COLS * CW, rows * CH, T0, 48 if name == 'crew' else 8, 1.0 if name == 'crew' else 0)
 if 'front' in WHAT:                                                 # masks: what stands nearer than her people, each kind by itself, cut at their backs
     only(*HULL); dg = bpy.context.evaluated_depsgraph_get(); m = bpy.data.materials.new('maska'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); e = n.new('ShaderNodeEmission'); o_ = n.new('ShaderNodeOutputMaterial'); l.new(e.outputs[0], o_.inputs[0])
-    for name, cols, cut in (('front', ('STATEK', 'NITY', 'LUK'), -18.2), ('walls', ('SCIANA',), -4.5), ('slab', ('KLAPA', 'KRATY'), 40), ('bars', ('KRATY',), 40)):
+    MASKS = os.environ.get('MASKS', 'front,walls,slab,bars,shaft').split(',')      # a few at a time where memory is short
+    for name, cols, cut in [q for q in (('front', ('STATEK', 'NITY', 'LUK'), -18.2), ('walls', ('SCIANA',), -4.5), ('slab', ('KLAPA', 'KRATY'), 40), ('bars', ('POKLAD', 'KRATY', 'KLAPA'), 60), ('shaft', ('SCIANA',), 60)) if q[0] in MASKS]:
         for c in cols:
             for o in list(bpy.data.collections[c].objects) if c in bpy.data.collections else []:
                 if o.type not in ('MESH', 'CURVE'): continue
                 if name == 'slab' and c == 'KRATY' and not 278 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 323: continue
+                if name == 'shaft' and not 270 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 286: continue
+                if name == 'bars':                                  # the deck with its holes: nothing of what is behind them, or they are no holes
+                    B = [o.matrix_world @ Vector(v) for v in o.bound_box]; py = [314 - v.z / U * math.cos(math.radians(12)) for v in B]; d = [v.y / U for v in B]
+                    if any(q.material is DUCT for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in (UPY, LOY) if max(py) < yt + 110)): continue
                 ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, cut * U, 0)), plane_no=Vector((0, 1, 0)), clear_outer=True)
                 if not bm.faces: bm.free(); continue
                 q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll('MASKA ' + name).objects.link(bpy.data.objects.new('przod', q))
-    for name in ('front', 'walls', 'slab', 'bars'):
+    for name in MASKS:
         for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name != 'MASKA ' + name
         shoot(name, n=8, ink=0)

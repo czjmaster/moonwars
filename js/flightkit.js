@@ -147,6 +147,23 @@ const FlightKit = (() => {
     pips(c, k.x, k.y, k.w - 26, 5, max ? have / max : 0, Math.max(5, Math.min(14, Math.round(max / 2))), have <= 0 ? '#ff7c20' : '#a878ff'); t(c, `${Math.floor(have)}/${max}`, k.x + k.w - 22, k.y + 6.5, { s: 9.5, b: true, c: have <= 0 ? '#ff9a4d' : '#dccbff', w: 26 }); Renderer.drawMaatMini?.(c, k.x, k.y + 9, k.w - 26, cap.karma ?? 50);
     UIKit.button(c, R.book.x, R.book.y, R.book.w, R.book.h, '', { accent: '#b9a6e8', state: _pt(R.book) ? 'hover' : 'normal' }); UIKit.icon(c, 'chronicle', R.book.x + R.book.w / 2, R.book.y + R.book.h / 2, 13, '#d8c4ff');
   }
+  /** THE CAPTAIN'S CARD (update399, jj 29.12 06:32: „nie działa info kapitana okno, jak najadę na niego"): the small plate has room for his
+   *  face and two lines — the pointer on it opens the rest: his level, his skills, KNOWLEDGE and Ma'at in words, what his orders do. */
+  let _capCol = '#ff8a1e';
+  function capCard(c) {
+    const cap = typeof Commander !== 'undefined' && Commander.active ? Commander.active() : null; if (!cap) return null; const R = capRects(); if (!R.mini || !_pt(R.who)) return null;
+    const L = Commander.ordersFor(cap), have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap), k = Math.round(cap.karma ?? 50), A = (Commander.ATTRS ?? []).filter(a => Commander.attr(cap, a) > 0), w = 318, x = R.bar.x + R.bar.w + 8, y = R.bar.y, h = 122 + (A.length + L.length) * 30;
+    c.fillStyle = '#0a0d18'; c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, h + 4, 6); c.fill(); panel(c, x, y, w, h, _capCol, { tight: false }); portrait(c, cap, x + 12, y + 12, 54, '#e9c46a', true, false);
+    const n = t(c, String(cap.name || '—').toUpperCase(), x + 78, y + 28, { s: 16, ttl: true, c: '#f6d88f', w: 110 }); Renderer.drawRankInsignia(c, cap.level ?? 1, x + 78 + n + 8, y + 17, 12); t(c, `LVL ${cap.level ?? 1}`, x + w - 14, y + 28, { s: 11, a: 'right', c: '#a9b8cc' });
+    const corp = typeof CORP_DEFS !== 'undefined' ? CORP_DEFS[cap.race] : null; t(c, `CAPTAIN${corp?.label ?? corp?.name ? ' · ' + String(corp.label ?? corp.name).toUpperCase() : ''}`, x + 78, y + 44, { s: 10.5, c: corp?.color ?? '#a9b8cc', w: w - 92 });
+    if (Renderer.drawSkillStrip) Renderer.drawSkillStrip(c, cap, x + w - 14, y + 52, w - 92, { right: true });
+    Renderer.drawStatIcon(c, 'knowledge', x + 12, y + 76, 13, '#b98cff'); t(c, 'KNOWLEDGE', x + 30, y + 86, { s: 10.5, c: '#cdbbf2' }); pips(c, x + 104, y + 78, 150, 9, max ? have / max : 0, Math.max(5, Math.min(14, Math.round(max / 2))), have <= 0 ? '#ff7c20' : '#a878ff'); t(c, `${Math.floor(have)}/${max}`, x + w - 14, y + 86.5, { s: 11.5, b: true, a: 'right', c: have <= 0 ? '#ff9a4d' : '#dccbff' });
+    t(c, "MA'AT", x + 30, y + 104, { s: 10.5, c: '#cfc8a8' }); Renderer.drawMaatMini?.(c, x + 104, y + 97, 150, k); t(c, String(k), x + w - 14, y + 104.5, { s: 11.5, b: true, a: 'right', c: '#e9dcae' });
+    let Y = y + 116; const row = (col, glyph, name, line, end, endCol) => { c.fillStyle = 'rgba(8,12,24,0.75)'; c.beginPath(); c.roundRect(x + 10, Y, w - 20, 27, 4); c.fill(); t(c, glyph, x + 24, Y + 18, { s: 13, a: 'center', c: col }); t(c, name, x + 40, Y + 11.5, { s: 10.5, c: '#e6eef8', w: 190 }); t(c, line, x + 40, Y + 22.5, { s: 9, c: '#93a4bc', w: w - 92 }); if (end != null) t(c, end, x + w - 18, Y + 17, { s: 11, b: true, a: 'right', c: endCol }); Y += 30; };
+    A.forEach(a => row('#f6d88f', '\u25C6', String(Commander.ATTR_LABEL?.[a] ?? a).toUpperCase(), Commander.attrLine?.(cap, a) ?? '', `+${Commander.attr(cap, a)}`, '#f6d88f'));
+    L.forEach(def => { const cost = Commander.orderCost(def.key), used = Commander.orderUsed(def.key), no = used || have < cost; row(no ? '#5a7a78' : '#4dd8c0', def.glyph, String(def.label ?? def.key).toUpperCase(), String(def.desc ?? '').split(/\.\s/)[0], used ? 'USED' : cost, no ? '#ff9a4d' : '#b9a0ff'); });
+    return { x, y, w, h };
+  }
   function _flat(c, r, col, o) {
     c.fillStyle = o.run ? rgba(col, 0.28) : 'rgba(7,10,20,0.92)'; c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, 3); c.fill();
     c.strokeStyle = _pt(r) ? '#ffffff' : col; c.lineWidth = o.run ? 2 : 1.2; c.stroke();
@@ -157,7 +174,7 @@ const FlightKit = (() => {
   }
   function captain(c, state) {
     const cap = Commander.active(), R = capRects(), b = R.bar, H = houseOf(state.playerShip), col = H.col, x = b.x, y = b.y;
-    const has = (typeof Game !== 'undefined' && Game.hasCommander) ? Game.hasCommander() : true, inFight = !!state.enemyShip;
+    const has = (typeof Game !== 'undefined' && Game.hasCommander) ? Game.hasCommander() : true, inFight = !!state.enemyShip; _capCol = col;
     if (R.mini) _capFace(c, cap, R, col, Commander.knowledge(cap), Commander.knowledgeMax(cap));
     if (!R.mini) panel(c, x, y, b.w, b.h, col, { tight: false });
     if (!R.mini) portrait(c, cap, R.portrait.x, R.portrait.y, R.portrait.w, col, true, _pt(R.who));
@@ -611,7 +628,7 @@ const FlightKit = (() => {
     return true;
   }
 
-  return { LOOK, HC, on, bind, houseOf, capRects, captain, podKey, ROW, HULL, hullTop, crewTop, crewLayout, crewRow, signsOf, cardX, top, TOP, plateX, huntRects, topRect: () => _top, ink: () => mix(_ours, '#ffffff', 0.5), console: console_, consoleRect: () => _con, conTop, CON, orderRects, foe, FOE, foeRect: () => _foe,
+  return { LOOK, HC, on, bind, houseOf, capRects, captain, capCard, podKey, ROW, HULL, hullTop, crewTop, crewLayout, crewRow, signsOf, cardX, top, TOP, plateX, huntRects, topRect: () => _top, ink: () => mix(_ours, '#ffffff', 0.5), console: console_, consoleRect: () => _con, conTop, CON, orderRects, foe, FOE, foeRect: () => _foe,
            objectives, frame, panel, ALARMS, TAB, get chart() { return _chart; }, set chart(v) { _chart = !!v; } };
 })();
 
