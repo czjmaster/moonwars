@@ -137,7 +137,9 @@ class People:
         """`act` with `t` 0..1 through it; `at`: where his feet stand (world); he looks R, L, F (out of her open side) or B."""
         TALL = 1.33; A = dict(R=0, L=math.pi, F=-math.pi / 2 - .42, B=math.pi / 2 + .12)[face]
         top = Matrix.Translation(at) @ Matrix.Rotation(A, 4, 'Z') @ Matrix.Scale(TALL, 4); ph = 2 * math.pi * t; sn = math.sin
-        lean, bob, hip, nod, roll = 0, 0, 13.4, 0, 0; low = act in ('kneel', 'weld')
+        lean, bob, hip, nod, roll = 0, 0, 13.4, 0, 0; low = act in ('kneel', 'weld', 'snipe', 'snap'); gun = act in ('aim', 'fire', 'snipe', 'snap')      # snipe, snap: on one knee behind his gun, and the shot (update400)
+        if act == 'slung':                                            # a body over the shoulder of the man who walks `face` (act 'haul'): it hangs the other way round, on his near side
+            q = 1 if face == 'R' else -1; top = Matrix.Translation(Vector(at) + Vector((q * 2.6, -5.6, 0)) * U * TALL) @ Matrix.Rotation(A + math.pi, 4, 'Z') @ Matrix.Scale(TALL, 4)
         if act == 'walk': lean, bob = .09, abs(sn(ph)) * .9 - .5
         elif act == 'idle': bob = sn(ph) * .22
         elif act == 'work': lean, bob = .10, sn(ph) * .15
@@ -147,7 +149,9 @@ class People:
         elif act == 'block': lean = -.08; bob = -.6
         elif act == 'hurt': lean = -.30; bob = -.8
         elif act in ('aim', 'fire'): lean = .04 if act == 'aim' else -.05
-        elif low: hip, lean = 8.6, .26
+        elif act == 'haul': lean, bob = .20, abs(sn(ph)) * .8 - .9
+        elif act == 'slung': hip, lean, bob = 27.4, 2.32, .35 * sn(ph)
+        elif low: hip, lean = 8.6, (.12 if act == 'snipe' else .02 if act == 'snap' else .26)
         if act == 'lie': top = Matrix.Translation(Vector(at) + Vector((0, 0, 4.4 * U * TALL))) @ Matrix.Rotation(A, 4, 'Z') @ Matrix.Scale(TALL, 4) @ Matrix.Translation(Vector((17, 0, 0)) * U) @ Matrix.Rotation(-math.pi / 2, 4, 'Y')
         hip += bob; rot = lambda p, a, o: Vector((o[0] + (p[0] - o[0]) * math.cos(a) + (p[2] - o[2]) * math.sin(a), p[1], o[2] - (p[0] - o[0]) * math.sin(a) + (p[2] - o[2]) * math.cos(a)))
         O = (0, 0, hip); Q = lambda *p: rot((p[0], p[1], p[2] + hip), lean, O); B = Matrix.Translation(Vector(O) * U) @ Matrix.Rotation(lean, 4, 'Y')
@@ -156,13 +160,15 @@ class People:
         for q in (-1, 1):
             z = ph + (0 if q > 0 else math.pi)
             if act == 'walk': a, k = sn(z) * .60, max(0, sn(z - 1.15)) * 1.05
+            elif act == 'haul': a, k = sn(z) * .50 + .08, max(0, sn(z - 1.15)) * .85 + .10
+            elif act == 'slung': a, k = -.42 + .10 * sn(ph) + q * .06, .30 + q * .08
             elif act == 'fly': a, k = -.75 + .12 * sn(z), .5 + .2 * sn(z)
             elif low: a, k = (1.45, 1.55) if q > 0 else (-.1, 1.5)
             elif act in ('wind', 'hit', 'block', 'hurt', 'aim', 'fire'): a, k = (.36, .18) if q > 0 else (-.34, .16)
             else: a, k = .03, .05
             h = Vector((0, q * 2.7, hip)); kn = h + Vector((sn(a) * 5.6, q * .25, -math.cos(a) * 5.6)); f = kn + Vector((sn(a - k) * 5.6, 0, -math.cos(a - k) * 5.6)); s.limb('body', top, h, kn, 2.75, 2.35, 'suit'); s.limb('body', top, kn, f, 2.25, 2.0, 'suit')
             P('body', 'knee', lambda: surface(rbox((1.9, 0, 0), (.9, 1.7, 1.7), .8), (.6, -2.2, -2.2), (3.2, 2.2, 2.2), .2), 'grey', Matrix.Translation(kn * U) @ Matrix.Rotation(-(a - k / 2), 4, 'Y'))
-            ft = 0 if act != 'fly' else .9; fz = max(1.95, f.z) if act != 'fly' else f.z; tilt = (a - k) * (-.7 if act == 'walk' and fz > 2.4 else 0) + (ft if act == 'fly' else 0) + (1.2 if low and q < 0 else 0)
+            ft = 0 if act != 'fly' else .9; fz = max(1.95, f.z) if act != 'fly' else f.z; tilt = (a - k) * (-.7 if act in ('walk', 'haul') and fz > 2.4 else -1 if act == 'slung' else 0) + (.8 if act == 'slung' else 0) + (ft if act == 'fly' else 0) + (1.2 if low and q < 0 else 0)
             P('body', 'boot', lambda: surface(join(.9, rbox((.4, 0, .5), (2.1, 1.9, 2.3), 1.0), ell((2.4, 0, -.7), (3.0, 2.15, 1.75)), rbox((-.1, 0, 2.1), (2.35, 2.3, .8), .7)), (-3.4, -3, -2.8), (6, 3, 4), .24), 'dark', Matrix.Translation(Vector((f.x, f.y, fz)) * U) @ Matrix.Rotation(tilt, 4, 'Y'))
         # trunk
         P('body', 'trunk', lambda: surface(join(2.2, rbox((.1, 0, 7.4), (3.6, 5.0, 3.3), 2.4), rbox((0, 0, 1.6), (3.1, 4.1, 2.2), 1.9)), (-5, -6.4, -1.6), (5, 6.4, 12), .26), 'suit', B)
@@ -176,7 +182,9 @@ class People:
             z = ph + (0 if q > 0 else math.pi); sh = Q(0, q * 5.7, 9.4); out = q * .5; inn = 0
             if act == 'walk': a, e = -sn(z) * .62, .5
             elif act == 'work': a, e, inn = .85 + .16 * sn(ph + q), .85 + .30 * sn(ph * 2 + q * 1.6), 1.2
-            elif act in ('aim', 'fire'): a, e, inn = (1.42, .10, .6) if q < 0 else (1.05, .70, 3.0)
+            elif gun: a, e, inn = (1.42, .10, .6) if q < 0 else (1.05, .70, 3.0)
+            elif act == 'haul': a, e, inn = (1.15, 1.75, .4) if (q < 0) == (face == 'R') else (.55 - .25 * sn(z), 1.05, 2.4)      # the arm on that side holds the legs
+            elif act == 'slung': a, e = lean * .6 + .05 + .12 * sn(ph) + q * .10, .12
             elif act == 'wind': a, e, inn = (-.9, 1.9, 0) if q < 0 else (.9, 1.5, 1.6)
             elif act == 'hit': a, e, inn = (1.62, -.05, 2.2) if q < 0 else (.4, 1.9, .8)
             elif act == 'block': a, e, inn = (1.2, 1.7, 2.6) if q < 0 else (1.0, 1.75, 2.4)
@@ -191,10 +199,10 @@ class People:
             P('body', 'glove', lambda: surface(join(.5, ell((0, 0, .2), (1.75, 1.6, 1.9)), cap((.9, 0, .4), (1.9, 0, 1.2), .7)), (-2.2, -2.2, -2.2), (3, 2.2, 2.6), .16), 'dark', Matrix.Translation(hd * U) @ (hd - el).to_track_quat('Z', 'Y').to_matrix().to_4x4())
         s.arms(top, act, hands, P)
         # head
-        nod = dict(walk=0, fly=-.75, kneel=.20, weld=.24, work=.12, hurt=-.28, hit=.05, block=.12).get(act, 0); hc = Q(.4, 0, 17.4)
+        nod = dict(walk=0, haul=.10, slung=2.55, snipe=.10, snap=0, fly=-.75, kneel=.20, weld=.24, work=.12, hurt=-.28, hit=.05, block=.12).get(act, 0); hc = Q(.4, 0, 17.4)
         s.head(top, Matrix.Translation(hc * U) @ Matrix.Rotation(nod if act != 'fly' else lean - .75, 4, 'Y'), wear)
     def arms(s, top, act, hands, P):
-        hd, a = hands[-1]; aim = act in ('aim', 'fire'); M = Matrix.Translation(hd * U)
+        hd, a = hands[-1]; act = dict(snipe='aim', snap='fire').get(act, act); aim = act in ('aim', 'fire'); M = Matrix.Translation(hd * U)
         if act in ('wind', 'hit', 'block', 'hurt', 'idle', 'walk'):
             d = dict(hit=0.05, wind=1.9, block=1.2, hurt=.6).get(act, 1.2); K = M @ Matrix.Rotation(-d, 4, 'Y')                  # the blade along x, turned up by d
             P('knife', 'blade', lambda: surface(both(rbox((5.4, 0, .1), (3.9, .28, .95), .2), half((.5, 0, .86), 3.4)), (1, -.8, -1.4), (10, .8, 1.8), .1), 'steel', K); P('knife', 'grip', lambda: surface(join(.2, cap((-1.4, 0, 0), (1.3, 0, 0), .62), rbox((1.6, 0, 0), (.3, .5, 1.3), .2)), (-2.4, -1, -1.6), (2.4, 1, 1.6), .1), 'dark', K)
@@ -202,7 +210,7 @@ class People:
             K = M @ Matrix.Rotation(0 if act == 'aim' else -.14 if act == 'fire' else 1.35, 4, 'Y')
             P('pistol', 'pistol', lambda: surface(join(.25, rbox((2.7, 0, 1.3), (3.0, .75, .85), .3), rbox((.2, 0, -.4), (.9, .65, 1.6), .3), cap((5.4, 0, 1.4), (6.9, 0, 1.4), .55)), (-1.6, -1.4, -2.6), (8, 1.4, 2.8), .14), 'steel', K); P('pistol', 'pistol cell', lambda: surface(rbox((2.6, 0, 1.35), (1.2, .95, .4), .2), (1, -1.3, .6), (4.4, 1.3, 2.2), .12), 'lamp', K)
             K = M @ Matrix.Rotation(0 if act == 'aim' else -.07 if act == 'fire' else .95, 4, 'Y')
-            P('rifle', 'rifle', lambda: surface(join(.3, rbox((2.6, 0, 1.2), (4.2, .85, 1.1), .35), rbox((-4.0, 0, .5), (2.8, .7, 1.2), .4), cap((6.4, 0, 1.5), (12.6, 0, 1.5), .62), rbox((3.4, 0, -.9), (.7, .55, 1.6), .25)), (-7.4, -1.6, -3), (13.8, 1.6, 3), .18), 'dark', K); P('rifle', 'rifle sight', lambda: surface(cap((1.0, 0, 3.0), (4.0, 0, 3.0), .6), (0, -1, 2), (5, 1, 4), .14), 'steel', K); P('rifle', 'rifle cell', lambda: surface(rbox((3.2, 0, 1.2), (1.6, 1.0, .45), .2), (1.2, -1.3, .4), (5.2, 1.3, 2), .12), 'eye', K)
+            P('rifle', 'rifle', lambda: surface(join(.3, rbox((2.8, 0, 1.2), (4.8, 1.25, 1.65), .45), rbox((-4.6, 0, .6), (3.2, 1.0, 1.7), .5), cap((7.0, 0, 1.5), (15.2, 0, 1.5), 1.0), cap((13.6, 0, 1.5), (15.6, 0, 1.5), 1.45), rbox((3.6, 0, -1.6), (.9, .8, 2.1), .3)), (-8.6, -2, -4.4), (17.6, 2, 3.8), .2), 'dark', K); P('rifle', 'rifle sight', lambda: surface(cap((.8, 0, 3.7), (4.6, 0, 3.7), .9), (-.6, -1.4, 2.4), (6, 1.4, 5), .16), 'steel', K); P('rifle', 'rifle cell', lambda: surface(rbox((3.0, 0, 1.3), (2.6, 1.5, .7), .25), (0, -1.9, .2), (6, 1.9, 2.4), .14), 'eye', K)
         if act in ('fire', 'aim'):
             K = M @ Matrix.Rotation(.12, 4, 'Y'); P('ext', 'ext', lambda: surface(join(.3, cap((-3.2, .2, -2.6), (2.6, .2, -2.6), 1.9), cap((2.4, .2, -2.4), (4.4, .2, -.6), .6), cap((4.4, .2, -.6), (7.6, .2, -.6), .7, 1.1)), (-5.6, -2.2, -5), (9.2, 2.6, 1), .2), 'red', K)
         if act == 'weld' or act == 'kneel':
@@ -211,7 +219,8 @@ HAIR = ('short', 'buzz', 'long', 'bun', 'mohawk', 'tail', 'fringe'); BEARD = ('f
 # every picture of a man: which way, what, how far through
 SHEET = [('R', 'walk', i / 8) for i in range(8)] + [('L', 'walk', i / 8) for i in range(8)] + [('B', 'work', i / 4) for i in range(4)] + [('F', 'idle', 0), ('F', 'idle', .5), ('R', 'idle', 0), ('L', 'idle', 0)] \
       + [('R', 'wind', 0), ('R', 'hit', 0), ('R', 'block', 0), ('R', 'hurt', 0), ('L', 'wind', 0), ('L', 'hit', 0), ('L', 'block', 0), ('L', 'hurt', 0)] + [('R', 'aim', 0), ('R', 'fire', 0), ('L', 'aim', 0), ('L', 'fire', 0), ('R', 'lie', 0), ('L', 'lie', 0), ('F', 'lie', 0), ('F', 'block', 0)] \
-      + [('R', 'weld', 0), ('R', 'weld', .5), ('L', 'weld', 0), ('L', 'weld', .5), ('R', 'fly', 0), ('R', 'fly', .5), ('L', 'fly', 0), ('L', 'fly', .5)]
+      + [('R', 'weld', 0), ('R', 'weld', .5), ('L', 'weld', 0), ('L', 'weld', .5), ('R', 'fly', 0), ('R', 'fly', .5), ('L', 'fly', 0), ('L', 'fly', .5)] \
+      + [('R', 'haul', i / 8) for i in range(8)] + [('L', 'haul', i / 8) for i in range(8)] + [('R', 'snipe', 0), ('R', 'snap', 0), ('L', 'snipe', 0), ('L', 'snap', 0), ('R', 'slung', 0), ('R', 'slung', .5), ('L', 'slung', 0), ('L', 'slung', .5)]      # update400: a body carried, a gun on one knee
 CELL, COLS, FOOT = 80, 8, 70
 LAYERS = ['body', 'depth', 'mask', 'brows', 'lash', *['hair_' + h for h in HAIR], *['beard_' + b for b in BEARD], *['glasses_' + g for g in GLASS], 'cyborg', 'helmet', 'helmet_mask', 'visor', 'knife', 'pistol', 'rifle', 'ext', 'torch']
 FACES = ['body', 'depth', 'mask', 'iris', 'brows', 'lash', 'blink', 'mouth_flat', 'mouth_smile', 'mouth_frown', *['hair_' + h for h in HAIR], *['beard_' + b for b in BEARD], *['glasses_' + g for g in GLASS], 'cyborg', 'helmet', 'helmet_mask', 'visor']
@@ -258,9 +267,10 @@ def main(out, what, only):
     for c in {*(q.replace('_mask', '') for q in LAYERS if q != 'mask'), *(q.replace('_mask', '') for q in FACES if q != 'mask')}: kit.coll(c)
     C = People()
     if what == 'sheet':
-        RES[0] = 2.0; rows = math.ceil(len(SHEET) / COLS)
-        for i, (f, a, t) in enumerate(SHEET): C.man(RIGHT * (((i % COLS + .5) * CELL - COLS * CELL / 2) / PX) + UP * ((rows * CELL / 2 - (i // COLS) * CELL - FOOT) / PX), f, a, t)
-        eye(AZ, EL, COLS * CELL / PX, (0, 0, 0)); size = (COLS * CELL, rows * CELL, 1.15); todo = LAYERS; smp = 28
+        # FROM=6 python3 iso_people.py <out> sheet: only the rows from the seventh on; iso_to_game.py puts them under the ones the game has (a new pose costs a third of the time)
+        RES[0] = 2.0; first = int(os.environ.get('FROM', 0)); todo_ = SHEET[first * COLS:]; rows = math.ceil(len(todo_) / COLS); open(os.path.join(out, 'from.txt'), 'w').write(str(first))
+        for i, (f, a, t) in enumerate(todo_): C.man(RIGHT * (((i % COLS + .5) * CELL - COLS * CELL / 2) / PX) + UP * ((rows * CELL / 2 - (i // COLS) * CELL - FOOT) / PX), f, a, t)
+        eye(AZ, EL, max(COLS, rows) * CELL / PX, (0, 0, 0)); size = (COLS * CELL, rows * CELL, 1.15); todo = LAYERS; smp = 28
     else:                                                            # the picture in the list: his head and shoulders, half turned
         C.man(Vector((0, 0, 0)), 'F', 'idle', 0); tz = (13.4 + 17.0) * U * 1.33; a = math.radians(24); TARGET[0] = (-.02, 0, tz); eye(a, math.radians(7), 25.5 * U * 1.33, TARGET[0]); size = (200, 200, 1.5); todo = FACES; smp = 48
     for name in (only or todo): shoot(out, name, size[0], size[1], smp, size[2])

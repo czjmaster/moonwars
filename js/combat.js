@@ -449,7 +449,7 @@ class Combat {
       if (this._ai === AI_DEFS.boss) this.enemyShip.isBoss = true;
       let W = (typeof Renderer !== 'undefined' && Renderer.getWidth) ? Renderer.getWidth() : 1280;
       if (typeof Lens !== 'undefined') W = Lens.at(W).x;                     // the screen's edge, in the hulls' own pixels (update391)
-      this.chase.max = this.noEscape ? CHASE.STAY_GAP : null;                // she keeps ahead, never away (update394)
+      this.chase.max = this.noEscape ? (typeof Iso !== 'undefined' && Iso.on() && Iso.has(this.enemyShip) ? Iso.STAY : CHASE.STAY_GAP) : null;                // she keeps ahead, never away (update394)
       if (Chase.step(this.chase, this.playerShip, this.enemyShip, dt, W) === 'escaped') {
         this.state = COMBAT_STATE.ENEMY_FLED;
         this.escapeWhy = 'outrun';

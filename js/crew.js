@@ -1613,6 +1613,7 @@ class CrewMember {
        shaft. `inRoom` is set every frame by Ship.update from the actual
        room rectangles — no rectangle, no fight. */
     this._duel = null;   // set again below, every frame he is in a fight
+    this._aimAcross = false;
     if (ship && this.inRoom !== false && !this.isPrisoner && !this.isPassenger) {   // a passenger swings at nobody (update162) — he can still be hit
       /* NOBODY FIGHTS A MAN IN HANDCUFFS (update72), in either
          direction: he does not swing (the guard above) and he is not
@@ -1679,7 +1680,7 @@ class CrewMember {
          but one in the next along the deck and the doors open: a man
          standing still shoots — at his console, at a breach, wherever
          he is. A man on the move does not. Nothing else stops for it. */
-      if (this.shooter && !this._waypoints.length) CrewArms.shootAcross(this, ship);
+      if (this.shooter && !this._waypoints.length && CrewArms.shootAcross(this, ship, dt) && this._aimAcross) return;      // on his knee behind the open door: nothing else (update400, `TUNE.AIM_ACROSS`)
       // ── BOARDER AI: aboard the OTHER side's ship, no defenders in
       //    sight → sabotage this module, then push to the next target
       if (this.isPlayer !== ship.isPlayer) {

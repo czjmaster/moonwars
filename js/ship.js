@@ -3114,7 +3114,7 @@ class Ship {
        is the one place that has to know. The cost falls out of it
        everywhere at once — the gun goes quiet, the cyborg's +1 drops,
        the console mark leaves his row — because all three ask this. */
-    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger);   // a passenger on the bridge is not its pilot (update162)
+    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger && !c._aimAcross);   // a passenger on the bridge is not its pilot (update162); nor a man on his knee, his rifle through the door (update400)
   }
 
   /**

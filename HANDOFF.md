@@ -516,7 +516,28 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update399 (jj 29.12 06:32 — próbna walka 3D, `index.html?walka3d`): abordaż od dziobu, zegar walki, kratka, kot, bez grawitacji
+## 5-0. update400 (jj 29.12 08:33 i 08:39, próbna walka 3D): moduły jako klocki, strzelec na kolanie, karta modułu, czerwień po całości, szczury na nogach, noszenie ciał, drzwi z połówek
+- **Zwykła gra bez zmian.** Wszystko niżej działa tylko w próbie (`Iso.on()`); reguła strzelca jest w zwykłym kodzie, ale wyłączona (`CrewArms.TUNE.AIM_ACROSS = 0`).
+- **MODUŁY = KLOCKI.** Kadłub (`iso_open`, `iso_dark`) ma puste pokoje. Moduł to osobny obrazek na arkuszu `art/iso_mods.webp` (górny rząd: działa, dolny: bez prądu), wycięty
+  z pokoju razem ze światłem, które rzuca. `Iso.dress(ship)` składa statek raz (klucz = co stoi w pokojach), od dziobu do rufy: moduł → ścianka po prawej (`near`) → ścianka po lewej (`wall`),
+  i z tak złożonego statku wycina maskami (`walls wall bars slab`) to, co leży NAD ludźmi. Maski są bez koloru. Pokój bez modułu albo z modułem bez obrazka (hangar, artyleria) = ładownia (`kindOf`).
+- **Model z części**: `tools/blender/iso_parts.py` = pokój, ścianka, drzwi, winda, wyjście na dziobie, właz i 12 modułów (`MODULES`), metale wg korporacji (`HOUSE`: terra, phoenix). Kadłub to osobny skrypt,
+  który z tego korzysta: `iso_scout.py` (Bastet, w grze), `iso_raider.py` (Anubis, **tylko obrazek do oceny**, nie ma go w grze). Kolejny moduł = funkcja w `iso_parts.py` + `iso_layers.py <dir> mods` + `iso_to_game.py <dir>`.
+- `iso_layers.py`: `mods` renderuje po 4 moduły na raz; kadłub rzuca wtedy cień, ale nie zasłania (inaczej na dolnym pokładzie brakowałoby góry modułu). `iso_to_game.py` robi od nowa tylko to, co leży w `<dir>`, resztę bierze z `js/isodata.js`.
+- **Próba**: `ISO_FITS` w game.js: 6 walk na zmianę (licznik w `sessionStorage`), w naszym wolnym pokoju po kolei medbay, shields, autorepair, cloaking, carbonite, tractor; u wroga inny moduł i zamienione pokoje (`_swapBays`, działo idzie ze swoim pokojem).
+- **Strzelec** (jj: „kuca i namierza, ładuje się mały pasek, nie zajmuje się modułem”): `CrewArms.shootAcross(man, ship, dt)` ustawia `man._aimAcross` i `_aimK` 0..1; `Ship.crewOperating` go pomija; pozy `snipe`. Strzał rysuje `Iso.shot` między miejscami, gdzie obaj są narysowani.
+- **Kolor pokoju** (obrazek jj: czerwień kończyła się przed prawą ścianką): `cells()` = pokoje i winda, `hole()` = to, co widać między słupkami, minus drzwi po prawej (tam widać już następny pokój). `wallAt()` i `veil()` kładą tę samą czerwień i ciemność na ścianki i drzwi rysowane drugi raz. Winda = średnia sąsiadów. Obrazek `dark` jest teraz bez słońca.
+- **Drzwi**: dwie połówki (`leaf_up`, `leaf_down`), przycięte do otworu na bliższej stronie framugi (`doorway`). **Właz** na dziobie: bliższa framuga cieńsza, widać go w całości.
+- **Szkodniki**: `scurry()` prowadzi obrazek za miejscem z zasad: po kanale, pod windą, po szynie windy na drugi pokład; nogi idą tyle, ile przebiegł (`q.run`). Skok na człowieka: `leaps()`. Arkusz `iso_vermin.webp` 8 × 4.
+- **Ciała**: `carry()` (klęka 0,55 s, bierze na bark, pozy `haul` + `slung`), za włazem `burial()` (odpływa). Leżący w medbayu leży na łóżku (`_isoBed`).
+- **Karta modułu**: `Iso.moduleAt()` z `UI.moduleUnderMouse`: ekranik na ścianie od razu, sama maszyna po 0,35 s postoju kursora (0,8 s, gdy ktoś jest zaznaczony; wcale, gdy celujemy działem).
+- **Dziób wroga**: `Iso.STAY` zamiast `CHASE.STAY_GAP`.
+- Postacie: arkusz 72 klatki (9 rzędów): 48–63 `haul`, 64–67 `snipe`/`snap`, 68–71 `slung`.
+- **Nieużywane od 400** (można skasować): `art/iso_leaf iso_wallsdark iso_barsdark iso_shaft iso_shaftdark iso_hole iso_fronthatch` (.webp).
+- Nowa poza postaci tanio: `FROM=6 python3 tools/blender/iso_people.py <dir> sheet` robi tylko dolne rzędy, `iso_to_game.py <warstwy> <dir>` dokleja je pod stare.
+- Testy: sekcja 563, sesja 16, cofnięcia „#400”.
+
+## 5-0a000000000000000000. update399 (jj 29.12 06:32 — próbna walka 3D, `index.html?walka3d`): abordaż od dziobu, zegar walki, kratka, kot, bez grawitacji
 - **Wszystko tylko w próbnej walce** (`Iso.on()`); zwykła gra bez zmian (sekcja 562 pilnuje, że stare włazy z tyłu są jak były).
 - **`Iso.tick(pauza)`** — jeden zegar na klatkę dla OBU statków, stoi w pauzie. Wcześniej `draw()` liczył `dt` osobno dla każdego statku ze
   wspólnym `_last`: przeciwnik dostawał ułamek klatki i jego ludzie (i winda) wlekli się za swoim prawdziwym miejscem. Nic na pokładzie nie
@@ -530,7 +551,7 @@
 - **Pod podłogą** (`ducts`): środkowy rząd to kratka; szczur, mysz (szczur poziomu 1), pająk i kot biegną dwoma torami: przy prętach i pod kratką;
   warstwa `bars`/`barsdark` to pokłady z prawdziwymi dziurami.
 - **Kot**: `tools/blender/iso_cat.py` → `art/iso_cat*.webp`; futro maluje gra (czarny/rudy), twarz na liście ta sama.
-- Kolejność generowania: `iso_layers.py <dir> …` (przy małej pamięci `MASKS=bars,shaft … front`), `iso_vermin.py`, `iso_cat.py`, `iso_crate.py`, `iso_people.py`, na końcu `iso_to_game.py <layers> <people>`.
+- Kolejność generowania: `iso_layers.py <dir> …` (przy małej pamięci `MASKS=bars,wall … front`), `iso_vermin.py`, `iso_cat.py`, `iso_crate.py`, `iso_people.py`, na końcu `iso_to_game.py <layers> <people>`.
 - Próba dosyła szczura albo mysz 20 s po złapaniu ostatniego (`_isoVermin`), żeby było co oglądać; pokazuje wszystkie szkodniki, nie tylko te, które widzi załoga.
 - Kolor modułu (czerwień bez powietrza, błysk trafienia) kończy się na krawędzi podłogi — nie wchodzi na pręty kanału.
 - Karta kapitana po najechaniu: `FlightKit.capCard` (tylko mała tabliczka 3D).

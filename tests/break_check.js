@@ -3048,8 +3048,8 @@ const BREAKS = [
     name: '#78 a man eating still mans his console',
     /* update162: the line leaves a passenger out too */
     file: F('ship.js'),
-    from: "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger);",
-    to:   "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.isPassenger);",
+    from: "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger && !c._aimAcross);",
+    to:   "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.isPassenger && !c._aimAcross);",
   },
   {
     name: '#78 nothing on the row says his hands are full',
@@ -12453,8 +12453,8 @@ const BREAKS = [
   {
     name: "#162 the passenger on the bridge is its pilot",
     file: F("ship.js"),
-    from: "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger);",
-    to:   "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy);",
+    from: "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c.isPassenger && !c._aimAcross);",
+    to:   "    return this.crewInRoom(roomId).filter(c => !c.isPet && !c.busy && !c._aimAcross);",
   },
   {
     name: "#162 the passenger fights fires",
@@ -13685,14 +13685,14 @@ const BREAKS = [
   {
     name: "#174 no shot across the doors",
     file: F("crew.js"),
-    from: "      if (this.shooter && !this._waypoints.length) CrewArms.shootAcross(this, ship);\n",
+    from: "      if (this.shooter && !this._waypoints.length && CrewArms.shootAcross(this, ship, dt) && this._aimAcross) return;",
     to:   "",
   },
   {
     name: "#174 a man on the move shoots across",
     file: F("crew.js"),
-    from: "      if (this.shooter && !this._waypoints.length) CrewArms.shootAcross(this, ship);",
-    to:   "      if (this.shooter) CrewArms.shootAcross(this, ship);",
+    from: "      if (this.shooter && !this._waypoints.length && CrewArms.shootAcross(this, ship, dt) && this._aimAcross) return;",
+    to:   "      if (this.shooter) CrewArms.shootAcross(this, ship, dt);",
   },
   {
     name: "#174 his weapon is not saved",
@@ -16750,8 +16750,8 @@ const BREAKS = [
   {
     name: "#210 the shot forgets its rarity",
     file: F("crewarms.js"),
-    from: "    man._shot = { key: man.sidearm, rar: rarityOf(man),",
-    to:   "    man._shot = { key: man.sidearm, rar: 'metal',",
+    from: "    man._shot = { key: man.sidearm, who: target.id, rar: rarityOf(man),",
+    to:   "    man._shot = { key: man.sidearm, who: target.id, rar: 'metal',",
   },
   {
     name: "#210 the sparks all blue",
@@ -21147,6 +21147,22 @@ const BREAKS = [
   { name: "#392 the letters not asked for", file: F('game.js'),
     from: "    const letters = _fetchLetters();\n", to: "    const letters = Promise.resolve(0);\n" },
   /* ── update396 (jj 29.12): Bastet out of Blender ── */
+  { name: "#400 he shoots and works at once", file: F('ship.js'),
+    from: " && !c.isPassenger && !c._aimAcross);", to: " && !c.isPassenger);" },
+  { name: "#400 the rifle that needs no aiming", file: F('crewarms.js'),
+    from: "    if (man._aimK >= 1 && fireAt(man, ship, t)) man._aimK = 0;", to: "    if (fireAt(man, ship, t)) man._aimK = 0;" },
+  { name: "#400 the card that opens over an order", file: F('iso.js'),
+    from: "    if (now - _rest.t < slow) return null; ship._isoHot", to: "    ship._isoHot" },
+  { name: "#400 a rat through the wall", file: F('iso.js'),
+    from: "const s = Math.min(Math.abs(dx), q.v * dt);", to: "const s = Math.abs(dx);" },
+  { name: "#400 the lift white between two red rooms", file: F('iso.js'),
+    from: "q.red = ((q.prev?.red ?? 0) + (q.next?.red ?? 0)) / 2;", to: "q.red = 0;" },
+  { name: "#400 the gun left in the old bay", file: F('game.js'),
+    from: "if (w?.roomId === a) w.roomId = b; else if (w?.roomId === b) w.roomId = a;", to: "" },
+  { name: "#400 her nose off the screen", file: F('combat.js'),
+    from: "Iso.has(this.enemyShip) ? Iso.STAY : CHASE.STAY_GAP", to: "false ? Iso.STAY : CHASE.STAY_GAP" },
+  { name: "#400 the body that vanishes at the hatch", file: F('iso.js'),
+    from: "if (q.b.ejected) (ship._isoGone ??= []).push(", to: "if (false) (ship._isoGone ??= []).push(" },
   { name: "#399 the enemy who walks in pause", file: F('iso.js'),
     from: "_dt = hold ? 0 : d; _T += _dt;", to: "_dt = d; _T += _dt;" },
   { name: "#399 out by the stern, through her engines", file: F('game.js'),

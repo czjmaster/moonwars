@@ -81,6 +81,7 @@ const CrewArms = (() => {
     HELIUM_SNIPE: 0.05,  // the helium rifle's chance of a 100 HP shot
     HELIUM_SNIPE_HP: 100,
     ENEMY_FROM: 2,       // sector the boarders start carrying them
+    AIM_ACROSS: 0,       // s — with a rifle through an open door (update400, jj 29.12): down on one knee, that long to bring it to bear, and no console meanwhile. 0: the old way, a shot between two readings of his dial (the side view's; the 3D fight sets it)
   };
 
   function def(key) { return key && CREW_ARMS[key] ? CREW_ARMS[key] : null; }
@@ -243,7 +244,7 @@ const CrewArms = (() => {
     man._armCd = d.every;
     if (man._ammo <= 0) man._reloadT = d.reload;
     const m = muzzle(man), hy = target.y - 12;
-    man._shot = { key: man.sidearm, rar: rarityOf(man), x0: m.x, y0: m.y, x1: target.x, y1: hy, t: 0, life: d.life };
+    man._shot = { key: man.sidearm, who: target.id, rar: rarityOf(man), x0: m.x, y0: m.y, x1: target.x, y1: hy, t: 0, life: d.life };
     if (typeof Audio !== 'undefined') Audio.sfx?.sidearm?.(man.sidearm);
     /* THE HELIUM RIFLE (update178): now and then one shot takes 100 HP */
     let dmg = shotDamage(man, target);
@@ -303,11 +304,23 @@ const CrewArms = (() => {
   }
 
   /** From a standing start, nobody in his own room: across the doors. */
-  function shootAcross(man, ship) {
+  function shootAcross(man, ship, dt = 0) {
+    man._aimAcross = false;
+    const fresh = !(man._aimK > 0);
     if (!isRanged(of(man)) || man.isPassenger || man.isPrisoner) return false;
     const t = targets(man, ship)[0];
-    if (!t) return false;
-    return fireAt(man, ship, t);
+    if (!t) { man._aimK = 0; return false; }
+    if (!(TUNE.AIM_ACROSS > 0)) return fireAt(man, ship, t);
+    if (man.carrying || man.busy || man._ridingShaft) { man._aimK = 0; return false; }
+    /* HE FIGHTS, HE DOES NOT WORK (update400, jj 29.12 08:33: „załogant z bronią długą to kuca i namierza, ładuje się mały pasek, nie ma tak, że
+       zajmuje się modułem wtedy, a walczy"): kneeling behind the open door, the bar fills, the shot goes. `Ship.crewOperating` leaves him out. */
+    man._aimAcross = true;
+    man._facing = t.x >= man.x ? 1 : -1;
+    man._setAnim?.('shoot');
+    const ready = !(man._reloadT > 0) && ammo(man) > 0;
+    man._aimK = ready ? Math.min(1, (fresh && !(man._armCd > 0) ? 0.3 : man._aimK ?? 0) + dt * (man.zeroGCombat ? man.zeroGCombat() : 1) / TUNE.AIM_ACROSS) : 0;
+    if (man._aimK >= 1 && fireAt(man, ship, t)) man._aimK = 0;
+    return true;
   }
 
   // ── the pictures ─────────────────────────────────────────

@@ -1,23 +1,42 @@
-"""THE PICTURES THE GAME DRAWS THE 3D FIGHT FROM (update397): python3 tools/blender/iso_layers.py <dir> [open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow] [samples 32]
+"""THE PICTURES THE GAME DRAWS THE 3D FIGHT FROM (update397): python3 tools/blender/iso_layers.py <dir> [open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow,mods] [samples 32]
 Raw renders at twice the game's Full HD size; iso_to_game.py trims them into art/iso_*. One camera for all of them: VIEW B, 103.2 px
-to a metre, the ship's picture 960 x 600 about TARGET (js/iso.js holds the same numbers)."""
+to a metre, the ship's picture 960 x 600 about TARGET (js/iso.js holds the same numbers).
+Since update400 her bays are EMPTY on `open` and `dark`; `mods` are the modules, four to a picture, each cut out of its bay with the light
+it throws (iso_to_game.py puts them all on one sheet, the game lays them into whatever bay they stand in)."""
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); os.environ['CREW'] = '0'
-ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
+ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow,mods').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
 src = open(os.path.join(HERE, 'iso_scout.py'), encoding='utf-8').read(); __file__ = os.path.join(HERE, 'iso_scout.py'); exec(compile(src[:src.rindex("if __name__ == '__main__':")], 'iso_scout', 'exec'))
 OUT, WHAT, N = ME                                                   # (the ship's own script has names of its own)
 from iso_crew import Crew, SUITS
 AZ, EL = (math.radians(v) for v in VIEW['B']); PX = 103.2; TARGET = Vector((4.4, 0, 1.55)); PW, PH = 960, 600
 RIGHT = Vector((math.cos(AZ), -math.sin(AZ), 0)); UP = Vector((math.sin(AZ) * math.sin(EL), math.cos(AZ) * math.sin(EL), math.cos(EL)))
 light(); LC = bpy.context.view_layer.layer_collection.children; ALL = [c.name for c in LC]
-def only(*names):
-    for c in ALL: LC[c].exclude = c not in names
-def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2):
+def only(*names, hold=()):
+    for c in ALL: LC[c].exclude = c not in names; LC[c].holdout = c in hold
+INK = [None]                                                        # what sets up the ink otherwise than kit.picture() does
+def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2, crop=None):
+    """`crop`: only this part of the frame (x0, y0, x1, y1 in its pixels), the rest stays empty."""
     for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
-    eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink)
-    bpy.context.scene.render.use_freestyle = bool(ink); bpy.ops.render.render(write_still=True); print('ok', name, flush=True)
+    eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink); r = bpy.context.scene.render
+    r.use_border = bool(crop); r.use_crop_to_border = False
+    if crop: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = crop[0] / w, crop[2] / w, 1 - crop[3] / h, 1 - crop[1] / h
+    r.use_freestyle = bool(ink); (INK[0] or (lambda: None))(); bpy.ops.render.render(write_still=True); r.use_border = False; print('ok', name, flush=True)
 SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
 os.makedirs(OUT, exist_ok=True)
+class Dim:
+    """The lamps of the rooms out, the module's own lights nearly so: a room without power."""
+    GLOW = ('AMBER', 'CYAN', 'CORE', 'GREEN', 'RED', 'ZIEL', 'NIEBO', 'ZNAK', 'BIALA', 'TARCZA', 'FIOLET', 'LOD', 'WIAZKA')
+    def __enter__(s):
+        s.keep = [(l, l.energy, tuple(l.color)) for l in bpy.data.lights if l.name.startswith('Lampa pokoju')]; s.dim = []
+        for l, _, _ in s.keep: l.energy = .8; l.color = (.45, .6, 1)
+        s.sun = [(o.data, o.data.energy) for o in bpy.data.objects if o.type == 'LIGHT' and o.data.type == 'SUN']
+        for l, e in s.sun: l.energy = e * (.16 if e > 1 else .7)      # nor does the sun come in: the wall by the open side stayed bright (jj 29.12 08:39). Her outside is never taken from this picture
+        for m in (Q.M[k] for k in s.GLOW): r = next(q for q in m.node_tree.nodes if q.type == 'MAP_RANGE'); s.dim.append((r, r.inputs['To Min'].default_value, r.inputs['To Max'].default_value)); r.inputs['To Min'].default_value = 0; r.inputs['To Max'].default_value = .035
+    def __exit__(s, *a):
+        for l, e, c in s.keep: l.energy = e; l.color = c
+        for l, e in s.sun: l.energy = e
+        for r, a_, b in s.dim: r.inputs['To Min'].default_value = a_; r.inputs['To Max'].default_value = b
 if 'open' in WHAT: only(*HULL); shoot('open')
 if 'shut' in WHAT: only(*HULL, 'DACH', 'NITY_DACH'); shoot('shut')
 if 'gun' in WHAT: only('DZIALO'); shoot('gun')
@@ -27,17 +46,30 @@ if 'gunback' in WHAT:
     shoot('gunback')
     for o in ob: o.matrix_world = T @ o.matrix_world
 if 'car' in WHAT: only('WINDA', 'LAMPY'); shoot('car')
-if 'leaf' in WHAT: only('DRZWI', 'LAMPY'); shoot('leaf')
-if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch')
+if 'leaf' in WHAT: only('DRZWI_GORA', 'LAMPY'); shoot('leaf_up', ink=.45, crop=(340, 220, 420, 330)); only('DRZWI_DOL', 'LAMPY'); shoot('leaf_down', ink=.45, crop=(340, 220, 420, 330))
+if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch', ink=1.0, crop=(730, 120, 810, 240))
 if 'dark' in WHAT:
-    keep = [(l, l.energy) for l in bpy.data.lights if l.name.startswith('Lampa pokoju')]
-    for l, _ in keep: l.energy = .8; l.color = (.45, .6, 1)
-    dim = []
-    for m in (AMBER, CYAN, CORE, GREEN, RED, ZIEL, NIEBO):
-        r = next(q for q in m.node_tree.nodes if q.type == 'MAP_RANGE'); dim.append((r, r.inputs['To Min'].default_value, r.inputs['To Max'].default_value)); r.inputs['To Min'].default_value = 0; r.inputs['To Max'].default_value = .035
-    only(*HULL); shoot('dark')
-    for l, e in keep: l.energy = e; l.color = (1.0, .82, .62)
-    for r, a, b in dim: r.inputs['To Min'].default_value = a; r.inputs['To Max'].default_value = b
+    with Dim(): only(*HULL); shoot('dark')
+if 'mods' in WHAT:                                                  # four to a picture, in the bays with a door on their left; what is seen of the bay itself comes with them
+    AT = [(323, UPY), (473, UPY), (623, UPY), (323, LOY)]; KINDS = os.environ.get('MODS', ','.join(Q.MODULES)).split(','); KINDS = [k for k in KINDS if k]; only(); sheet_ = {}
+    flat_ = bpy.data.materials.new('maska modulu'); flat_.use_nodes = True; n = flat_.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); o_ = n.new('ShaderNodeOutputMaterial'); flat_.node_tree.links.new(e.outputs[0], o_.inputs[0])
+    # her hull throws its shadow into the bays but does not stand before them: under the roof the top of a module would be missing on a lower deck
+    OUTER = [o for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA') for o in bpy.data.collections[c].objects]; ink_ = bpy.data.collections.new('TUSZ')
+    def within():
+        for o in list(ink_.objects): ink_.objects.unlink(o)
+        for c in ('WNETRZE', 'POKLAD', 'SCIANA', 'MODUL'): [ink_.objects.link(o) for o in coll(c).objects]
+        for ls in bpy.context.view_layer.freestyle_settings.linesets: ls.select_by_collection = True; ls.collection = ink_; ls.collection_negation = 'INCLUSIVE'
+    for o in OUTER: o.visible_camera = False
+    for i in range(0, len(KINDS), 4):
+        put = dict(zip(AT, KINDS[i:i + 4])); fit(put); name = f'mods{i // 4}'; sheet_.update({k: [name, *at] for at, k in put.items()})
+        LC = bpy.context.view_layer.layer_collection.children; ALL = [c.name for c in LC]
+        if 'lit' not in os.environ.get('SKIP', ''): only(*HULL, 'MODUL'); INK[0] = within; shoot(name)
+        if 'dark' not in os.environ.get('SKIP', ''):
+            with Dim(): shoot(name + '_dark')
+        only(*HULL, 'MODUL', hold=[c for c in HULL if c not in ('WNETRZE', 'POKLAD')]); bpy.context.view_layer.material_override = flat_; shoot(name + '_mask', n=8, ink=0); bpy.context.view_layer.material_override = None
+    INK[0] = None
+    for o in OUTER: o.visible_camera = True
+    import json; json.dump(sheet_, open(os.path.join(OUT, 'mods.json'), 'w')); fit(FIT)
 if 'shadow' in WHAT:
     only(*HULL, 'DACH', 'NITY_DACH'); bpy.ops.mesh.primitive_plane_add(size=60, location=(4, 0, -1.5)); g = bpy.context.object
     for c in list(g.users_collection): c.objects.unlink(g)
@@ -64,13 +96,13 @@ if 'crew' in WHAT:
         shoot(name, COLS * CW, rows * CH, T0, 48 if name == 'crew' else 8, 1.0 if name == 'crew' else 0)
 if 'front' in WHAT:                                                 # masks: what stands nearer than her people, each kind by itself, cut at their backs
     only(*HULL); dg = bpy.context.evaluated_depsgraph_get(); m = bpy.data.materials.new('maska'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); e = n.new('ShaderNodeEmission'); o_ = n.new('ShaderNodeOutputMaterial'); l.new(e.outputs[0], o_.inputs[0])
-    MASKS = os.environ.get('MASKS', 'front,walls,slab,bars,shaft').split(',')      # a few at a time where memory is short
-    for name, cols, cut in [q for q in (('front', ('STATEK', 'NITY', 'LUK'), -18.2), ('walls', ('SCIANA',), -4.5), ('slab', ('KLAPA', 'KRATY'), 40), ('bars', ('POKLAD', 'KRATY', 'KLAPA'), 60), ('shaft', ('SCIANA',), 60)) if q[0] in MASKS]:
+    MASKS = os.environ.get('MASKS', 'front,walls,slab,bars,wall,near').split(',')      # a few at a time where memory is short
+    # front: her own side; walls: as far as her people's backs; wall: all of it; near: as far as the modules (they stand behind it); bars, slab: the decks
+    for name, cols, cut in [q for q in (('front', ('STATEK', 'NITY', 'LUK'), -18.2), ('walls', ('SCIANA',), -4.5), ('slab', ('KLAPA', 'KRATY'), 40), ('bars', ('POKLAD', 'KRATY', 'KLAPA'), 60), ('wall', ('SCIANA',), 60), ('near', ('SCIANA',), 9.2)) if q[0] in MASKS]:
         for c in cols:
             for o in list(bpy.data.collections[c].objects) if c in bpy.data.collections else []:
                 if o.type not in ('MESH', 'CURVE'): continue
                 if name == 'slab' and c == 'KRATY' and not 278 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 323: continue
-                if name == 'shaft' and not 270 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 286: continue
                 if name == 'bars':                                  # the deck with its holes: nothing of what is behind them, or they are no holes
                     B = [o.matrix_world @ Vector(v) for v in o.bound_box]; py = [314 - v.z / U * math.cos(math.radians(12)) for v in B]; d = [v.y / U for v in B]
                     if any(q.material is DUCT for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in (UPY, LOY) if max(py) < yt + 110)): continue
@@ -78,5 +110,5 @@ if 'front' in WHAT:                                                 # masks: wha
                 if not bm.faces: bm.free(); continue
                 q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll('MASKA ' + name).objects.link(bpy.data.objects.new('przod', q))
     for name in MASKS:
-        for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name != 'MASKA ' + name
+        for c in bpy.context.view_layer.layer_collection.children: inside = name == 'front' and c.name in ('SCIANA', 'POKLAD', 'KRATY', 'KLAPA', 'WNETRZE'); c.exclude = c.name != 'MASKA ' + name and not inside; c.holdout = inside      # her side as it is SEEN: what of it stands behind a wall is not in front of anybody (update400: it lay lit over a dark room)
         shoot(name, n=8, ink=0)

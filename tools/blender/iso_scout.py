@@ -33,161 +33,25 @@ for c, f in FAR.items():                                            # the other 
     for o in list(coll(c).objects):
         if o.name.startswith(('gniazdo', 'dno', 'gn_')): continue
         q = o.copy(); q.name = 'L ' + o.name; coll(f).objects.link(q); q.matrix_world = Matrix.Diagonal((1, -1, 1, 1)) @ o.matrix_world
-import numpy as np
-C12 = math.cos(math.radians(12))
-class Plain(kit.Sheet):                                             # straight world: y is height at the windows' plane, depth moves nothing
-    def P(s, x, y, d=0.0, ref=None): return Vector((x * U, (d + s.off) * U, (s.h - y) * U / C12))
-    off = 0
-kit.SH = Plain(W, H); kit.SH.w = W
+import numpy as np, iso_parts as Q
+C12 = Q.C12; kit.SH = Q.Plain(W, H)                                 # straight world: y is height at the windows' plane, depth moves nothing
 for o in [o for o in bpy.data.objects if o.name.startswith(('wspornik', 'L wspornik'))]: bpy.data.objects.remove(o)      # the brackets under the decks: her ducts are open to the eye here
-WALL = metal('Sciana', (0.120, 0.098, 0.078), worn=(0.45, 0.38, 0.30), rough=0.55, metallic=0.25, wear=0.6, dirt=0.6, grain=0.22)
-FLOOR = metal('Podloga', (0.205, 0.180, 0.150), worn=(0.42, 0.37, 0.31), rough=0.55, metallic=0.20, wear=0.5, dirt=0.55, grain=0.22)
-PALE = metal('Winda', (0.34, 0.32, 0.29), worn=(0.6, 0.56, 0.5), rough=0.45, metallic=0.25, wear=0.6, dirt=0.55, grain=0.15)
-ZOLTY = metal('Pas', (0.62, 0.30, 0.02), worn=(0.3, 0.22, 0.15), rough=0.6, metallic=0.0, wear=0.8, dirt=0.4)
-CYAN = glow('Ekran', (0.10, 0.75, 1.0), 1.0, 5.0); AMBER = glow('Swiatlo', (1.0, 0.62, 0.22), 1.25, 26.0); CORE = glow('Rdzen', (1.0, 0.42, 0.05), 1.3, 22.0); GREEN = glow('Zielona', (0.1, 1.0, 0.45), 1.1, 5.0); RED = glow('Czerwona', (1.0, 0.12, 0.08), 1.1, 6.0)
-DUCT = metal('Kanal', (0.06, 0.055, 0.05), worn=(0.2, 0.17, 0.14), rough=0.7, metallic=0.2, wear=0.3, dirt=0.5, grain=0.2); NIEB = metal('Niebieska', (0.05, 0.30, 0.55), worn=(0.4, 0.6, 0.8), rough=0.45, metallic=0.1, wear=0.5, dirt=0.4)
-MOSIADZ = metal('Mosiadz', (0.55, 0.33, 0.08), worn=(0.9, 0.7, 0.35), rough=0.32, metallic=0.75, wear=0.5, dirt=0.35, grain=0.12); CZERW = metal('Czerwony lakier', (0.45, 0.03, 0.02), worn=(0.6, 0.3, 0.2), rough=0.4, metallic=0.1, wear=0.4, dirt=0.3)
-NIEBO = glow('Widok', (0.03, 0.10, 0.30), 1.0, 3.0, (0.10, 0.35, 0.75)); ZIEL = glow('Turbina', (0.10, 1.0, 0.55), 1.15, 12.0)
-R = 'WNETRZE'; B0, B1 = -46, 37                                     # her rooms: from the open side to the back wall
-# A ROOM IS FIVE SQUARES BY THREE (jj 29.12 04:30). The row by the wall (ROW1) belongs to the module and nobody walks there; the
-# middle row is the way through her, with the doors in it; the row at the open side is for standing, fighting, lying.
-ROW = (B1 - B0) / 3; ROW1 = B1 - ROW                                # 27.7 px deep each; the module's row starts at depth 9.3
-KEYS = dict(where=R)
-def bx(x0, x1, y0, y1, d0, d1, m, bev=1.0, where=None, **k): return box(x0, y0, x1, y1, d0, d1, m, bev, where=where or R, **k)
-def cyl(a, b, r, m, where=None, **k): return tube(a, b, r, m, where=where or R, **k)
-GLASS = glow('Szyba', (.35, .62, .80), .10, .05)
-UPY, LOY = 60, 165
-def room(x0, yt, w=150, kind=None):
-    global R
-    x1 = x0 + w; yf = yt + 84; yb = yt + 105                        # the deck she stands on, the duct under it
-    n = 5 if w > 60 else 2; tw = w / n; hole = kind == 'lift' and yt == UPY      # the lift's shaft goes through the upper deck, by the wall only
-    R = 'KLAPA' if kind == 'lift' and yt == UPY else 'POKLAD'
-    back = ROW1 if hole else B1
-    bx(x0, x1, yf, yf + 3.4, B0 + 3, B0 + 2 + ROW, CIEMNA, 0.5); bx(x0, x1, yf, yf + 3.4, B0 + 2 + 2 * ROW - 1, back, CIEMNA, .5) if not hole else None; bx(x0, x1, yb - 3, yb, B0 + 3, back, CIEMNA, 0.5)            # the duct: a deck above, a floor below,
-    bx(x0, x1, yf + 3, yb - 3, back - 3, back, DUCT, 0.3); bx(x0, x1, yb - 4.2, yb - 3, B0 + 3, back, DUCT, 0.2)          # its far side, right under the wall: what crawls in it is seen through the grating too (jj 29.12 06:32),
-    for x in (x0, x1 - 2): bx(x, x + 2, yf, yb, B0 + 1.4, back, STAL, 0.4)
-    bx(x0, x1, yf - .4, yf + 3.6, B0 + 1, B0 + 4, STAL, .8); bx(x0, x1, yb - 3.2, yb + .4, B0 + 1, B0 + 4, STAL, .8)
-    m = max(2, int(w / 7.5))                                        # …and bars at the open side: what runs in it is seen (the rats')
-    for i in range(1, m): bx(x0 + i * w / m - .75, x0 + i * w / m + .75, yf + 3, yb - 3, B0 + 1.6, B0 + 3.4, STAL, .3, where='KRATY')
-    for i in range(n):                                              # her deck: squares, three deep
-        for r_ in range(2 if hole else 3):
-            d0, d1 = B0 + 2 + r_ * ROW, B0 + 2 + (r_ + 1) * ROW - 1.4
-            if r_ == 1:                                             # the middle row is all grating, on two bearers: the way through her
-                for a in ((x0 + i * tw + .5, x0 + i * tw + 2.2), (x0 + (i + 1) * tw - 2.2, x0 + (i + 1) * tw - .5)): bx(*a, yf - 1.8, yf + 1.4, d0 + .4, d1 + .6, STAL, .4)
-                for d in (d0 + .4, d1 - 1.2): bx(x0 + i * tw + 1.6, x0 + (i + 1) * tw - 1.6, yf - 1.8, yf + 1.4, d, d + 1.8, STAL, .4)
-                m_ = max(3, round((tw - 4) / 4.4))
-                for q in range(1, m_): bx(x0 + i * tw + 2 + q * (tw - 4) / m_ - .62, x0 + i * tw + 2 + q * (tw - 4) / m_ + .62, yf - 1.5, yf + .7, d0 + 1.4, d1 - .6, JASNA, .25)
-                for q in (1, 2): bx(x0 + i * tw + 2, x0 + (i + 1) * tw - 2, yf - .4, yf + .8, d0 + q * (d1 - d0) / 3 - .5, d0 + q * (d1 - d0) / 3 + .5, STAL, .2)
-            else: bx(x0 + i * tw + .7, x0 + (i + 1) * tw - .7, yf - 1.8, yf + 1, d0 + .7, d1, (PALE if kind == 'lift' else FLOOR), 0.7)
-    if kind != 'lift': bx(x0 + 2, x1 - 2, yf - 2.2, yf, ROW1 - .6, ROW1 + 1.4, ZOLTY, 0.2)      # the line nobody crosses: the module's row
-    R = 'WNETRZE'
-    bx(x0, x1, yt, yb, B1, B1 + 5, WALL, 0.6)                       # the back wall
-    for i in range(n):
-        a = x0 + i * tw; bx(a + 2, a + tw - 2, yt + 26, yf - 10, B1 - 3, B1 + 1, WALL if i % 2 else STAL, 1.4)
-        for y in (yt + 30, yf - 14): bolt_r(a + 5, y, B1 - 3.4); bolt_r(a + tw - 5, y, B1 - 3.4)
-    bx(x0 + 8, x1 - 8, yf - 9, yf - 5, B1 - 5, B1, CIEMNA, 0.8)
-    if kind != 'lift':
-        for a, b in ((x0 + 14, x0 + w / 2 - 8), (x0 + w / 2 + 8, x1 - 14)): bx(a - 2, b + 2, yt + 16, yt + 23, B1 - 6, B1, CIEMNA, 1.0); bx(a, b, yt + 17.8, yt + 21.2, B1 - 7, B1 - 2, AMBER, 0.6)
-def bolt_r(x, y, d, r=1.1):
-    o = bolt(x, y, d, STAL, r); coll('NITY').objects.unlink(o); coll('NITY').objects.link(o)
-DA, DB = -19.4, 11.4                                                # the doorway: the middle row
-def bulk(x, yt, door=True, near='wall'):
-    """A wall across her with a doorway in the middle row; solid from the door to the open side (or glass, before the lift)."""
-    yf = yt + 84; a, b = DA, DB; S = dict(where='SCIANA')
-    if door:
-        bx(x - 3, x + 3, yt, yf, b, B1, WALL, 1.0, **S); bx(x - 3, x + 3, yt, yt + 24, a, b, WALL, 1.0, **S)
-        for d in (a, b): bx(x - 4.4, x + 4.4, yt + 22, yf, d - 1.6, d + 1.6, POMAR, 0.8, **S)
-        bx(x - 4.4, x + 4.4, yt + 21, yt + 25.5, a - 2, b + 2, POMAR, 0.8, **S); bx(x - 4.8, x + 4.8, yt + 13, yt + 16, -8, 2, GREEN, 0.4, **S)
-        if near == 'wall':
-            bx(x - 3, x + 3, yt, yf + 1, B0 + 1, a, WALL, 1.0, **S); bx(x - 4, x + 4, yt + 26, yf - 8, B0 + 5, a - 5, STAL, 1.2, **S); bx(x - 4.6, x + 4.6, yf - 5, yf, B0 + 2, a - 1.6, CIEMNA, .8, **S)
-            for d in (B0 + 6.6, a - 6.6):
-                for y in (yt + 29, yf - 11): bx(x - 4.7, x - 3.4, y - 1, y + 1, d - 1, d + 1, JASNA, .4, **S)
-            plate(x, yt, B0 + 9, a - 9)
-        else:
-            bx(x - 1, x + 1, yt + 24, yf - 14, B0 + 3, a - 1, GLASS, .3, where='SZYBA'); bx(x - 2.4, x + 2.4, yf - 14, yf, B0 + 1, a, STAL, 1.0, where='SZYBA'); bx(x - 2, x + 2, yt, yt + 25, B0 + 1, a, STAL, 1.0, where='SZYBA')
-    else: bx(x - 3, x + 3, yt, yf, B0 + 2, B1, STAL, 1.0, **S)
-    if near == 'wall' or not door: bx(x - 3.4, x + 3.4, yt, yf + 21, B0 - 2, B0 + 2, STAL, 1.0, **S)        # the post at the open side
-def plate(x, yt, d0, d1):
-    """Where the air of the room is told: a dark strip on the wall, the game lights its five lamps."""
-    bx(x - 5.0, x - 3.6, yt + 33, yt + 71, d0, d1, CZERN, .8, where='SCIANA')
-for x in (128, 323, 473, 623): room(x, UPY)
-for x in (128, 323): room(x, LOY)
-room(278, UPY, 45, 'lift'); room(278, LOY, 45, 'lift')
-for x, y, d in ((128, UPY, False), (323, UPY, True), (473, UPY, True), (623, UPY, True), (128, LOY, False), (323, LOY, True)): bulk(x, y, d)
-bulk(278, UPY); bulk(278, LOY)
-# the lift: two squares by the wall, so the middle row is always free. Rails, a car with a floor, a back and a roof
-for x in (284, 317): bx(x - 1.4, x + 1.4, UPY, LOY + 84, B1 - 6, B1 - 3, PALE, 0.6)
-bx(279, 322, UPY + 83, UPY + 87, ROW1 - 2.4, ROW1, ZOLTY, .6)       # the edge of the shaft in the upper deck
-def part(where, x0, x1, y0, y1, d0, d1, m, bev=1.0): return box(x0, y0, x1, y1, d0, d1, m, bev, where=where)
-part('WINDA', 282, 319, LOY + 78, LOY + 83, ROW1 + 1.4, B1 - 6, PALE, 1.2); part('WINDA', 283, 318, LOY + 77.4, LOY + 80, ROW1 + 1, ROW1 + 3.4, ZOLTY, 0.6); part('WINDA', 282, 319, LOY + 20, LOY + 24, ROW1 + 1.4, B1 - 6, STAL, 1.2)
-part('WINDA', 283, 318, LOY + 24, LOY + 78, B1 - 8.4, B1 - 6.4, STAL, .8); part('WINDA', 288, 313, LOY + 30, LOY + 60, B1 - 9.4, B1 - 8, CIEMNA, 1.0); part('WINDA', 292, 309, LOY + 24.4, LOY + 26, ROW1 + 6, B1 - 12, AMBER, .5)
-for x in (283.4, 317.6): part('WINDA', x - 1.2, x + 1.2, LOY + 22, LOY + 79, B1 - 10, B1 - 7, POMAR, .6)
-def leaf(x, yt, where='DRZWI'):
-    yf = yt + 84; a, b = DA + 1, DB - 1; part(where, x - 1.8, x + 1.8, yt + 25, yf - 1, a, b, STAL, 1.0); part(where, x - 2.8, x + 2, yt + 31, yt + 47, a + 5, b - 5, CIEMNA, .8); part(where, x - 3.2, x + 2, yt + 34, yt + 44, a + 8, b - 8, CYAN, .4); part(where, x - 2.8, x + 2, yf - 26, yf - 20, a + 2, b - 2, POMAR, .5); part(where, x - 2.8, x + 2, yf - 14, yf - 5, a + 4, b - 4, CIEMNA, .8)
-leaf(323, UPY)
-# THE WAY OUT AT THE BOW: a collar as thick as her side, a chamber behind it, and a hatch that slides (jj: „masywniejsze")
-for x, yt in ((473, LOY), (773, UPY)):
-    yf = yt + 84; a, b = DA, DB; S = dict(where='SCIANA')
-    bx(x - 3, x + 3, yt, yf, b, B1, WALL, 1, **S); bx(x - 3, x + 3, yt, yf + 1, B0 + 1, a, WALL, 1, **S); bx(x - 3, x + 3, yt, yt + 24, a, b, WALL, 1, **S); bx(x - 3.4, x + 3.4, yt, yf + 21, B0 - 2, B0 + 2, STAL, 1.0, **S)
-    for d0, d1 in ((a - 6, a + 1), (b - 1, b + 6)): bx(x - 11, x + 2, yt + 19, yf, d0, d1, STAL, 2.2, **S); bx(x - 12, x - 9, yt + 27, yf - 8, d0 + 1.6, d1 - 1.6, POMAR, .8, **S)
-    bx(x - 11, x + 2, yt + 16, yt + 25, a - 6, b + 6, STAL, 2.2, **S); bx(x - 12.4, x - 9, yt + 18, yt + 22, a + 3, b - 3, LAMPA, .8, **S); bx(x - 10, x + 2, yf - 4, yf, a, b, ZOLTY, .8, **S)
-    bx(x + 14, x + 17, yt + 20, yf + 2, a - 2, b + 2, STAL, 1); bx(x + 3, x + 16, yt + 22, yt + 26, a, b, CIEMNA, .6); bx(x + 3, x + 16, yf - 2, yf + 1, a, b, FLOOR, .6); bx(x + 3, x + 16, yt + 24, yf, b, b + 3, CIEMNA, .6)
-    bx(x + 12.4, x + 14.4, yt + 32, yf - 6, a + 6, b - 6, JASNA, 1.4); bx(x + 11.6, x + 13, yt + 36, yt + 44, a + 10, b - 10, CYAN, .5); bx(x + 4, x + 13, yt + 26, yt + 28, a + 9, b - 9, AMBER, .4)
-    bx(x - 4, x + 4, yt + 26, yf - 8, B0 + 5, a - 9, STAL, 1.2, **S); bx(x - 4.6, x + 4.6, yf - 5, yf, B0 + 2, a - 6, CIEMNA, .8, **S)
-    for d in (B0 + 6.6, a - 10.4):
-        for y in (yt + 29, yf - 11): bx(x - 4.7, x - 3.4, y - 1, y + 1, d - 1, d + 1, JASNA, .4, **S)
-    plate(x, yt, B0 + 8, a - 11)
-def hatch(x, yt, where='WLAZ'):
-    yf = yt + 84; a, b = DA + .6, DB - .6; mid = yt + 54
-    part(where, x - 7, x - 1, yt + 24.6, yf - 3, a, b, JASNA, 1.6); part(where, x - 9, x - 5, yt + 28, yt + 36, a + 3, b - 3, STAL, 1.2); part(where, x - 9, x - 5, yf - 18, yf - 7, a + 3, b - 3, STAL, 1.2)
-    for d in (a + 4, b - 4): part(where, x - 9.4, x - 5, yt + 30, yf - 9, d - 2, d + 2, STAL, 1)
-    part(where, x - 8, x - 6, mid - 1.6, mid + 1.6, a + 1, b - 1, ZOLTY, .4)
-    tube((x - 11.6, mid, (a + b) / 2), (x - 7, mid, (a + b) / 2), 8.4, POMAR, n=32, bev=1, where=where); tube((x - 12.4, mid, (a + b) / 2), (x - 7, mid, (a + b) / 2), 5.4, STAL, n=32, bev=1, where=where)
-hatch(773, UPY)
-for x, y in [(203, UPY), (398, UPY), (548, UPY), (698, UPY), (203, LOY), (398, LOY), (300, UPY), (300, LOY)]:
-    L = bpy.data.lights.new('Lampa pokoju', 'AREA'); L.energy = 17; L.color = (1.0, .82, .62); L.size = 1.0; L.size_y = .5; L.shape = 'RECTANGLE'; q = bpy.data.objects.new('Lampa pokoju', L); q.location = kit.SH.P(x, y + 6, -14); coll('LAMPY').objects.link(q)
-# ── THE MODULES: each like itself (jj), all of it in the row by the wall, right of what the wall before it hides ──
-yU, yL = UPY + 84, LOY + 84
-def station(x0, yf, m, wide=26):
-    """Its control: a desk with a lit top, and over it on the wall the screen the game writes the module's sign on."""
-    a, b = x0 + 56, x0 + 56 + wide; yt = yf - 84
-    bx(a, b, yf - 17, yf - 2, ROW1 + 7, B1 - 6, STAL, 1.6); kit.beam(a - 1, b + 1, [(ROW1 + 3, yf - 16), (ROW1 + 15, yf - 27), (B1 - 6, yf - 27), (B1 - 6, yf - 14)], JASNA, 1.0, where=R); kit.beam(a + 1.4, b - 1.4, [(ROW1 + 3.4, yf - 17.6), (ROW1 + 14, yf - 27.4), (ROW1 + 14.6, yf - 26.6), (ROW1 + 4, yf - 16.6)], m, 0.2, where=R)
-    bx(a - 2, a + 28, yt + 33, yt + 56, B1 - 7, B1 - 2, STAL, 1.8); bx(a + 1, a + 25, yt + 35.4, yt + 53.6, B1 - 8, B1 - 5, CZERN, .8)
-# the cockpit: a wide view ahead over a curved desk, a yoke, a seat's back
-station(128, yU, CYAN); bx(212, 273, yU - 55, yU - 31, B1 - 7, B1 - 2, STAL, 2); bx(215, 270, yU - 52, yU - 34, B1 - 8.4, B1 - 5, NIEBO, .8)
-bx(214, 272, yU - 18, yU - 2, ROW1 + 9, B1 - 5, STAL, 1.8); kit.beam(212, 274, [(ROW1 + 6, yU - 16), (ROW1 + 16, yU - 26), (B1 - 5, yU - 26), (B1 - 5, yU - 14)], JASNA, 1.2, where=R)
-for x in (216, 236, 256): kit.beam(x, x + 15, [(ROW1 + 6.6, yU - 17.4), (ROW1 + 15, yU - 26.2), (ROW1 + 15.6, yU - 25.4), (ROW1 + 7.2, yU - 16.6)], CYAN if x != 236 else AMBER, .2, where=R)
-cyl((243, yU - 20, ROW1 + 8), (243, yU - 31, ROW1 + 2), 1.6, GUMA, n=14); bx(234, 252, yU - 34, yU - 30, ROW1 - .5, ROW1 + 3, GUMA, 1.4); [bx(x - 1.8, x + 1.8, yU - 39, yU - 30, ROW1 - .5, ROW1 + 3, POMAR, 1.2) for x in (234.5, 251.5)]
-# the air: a fan as tall as a man behind a grille, and bottles with a blue band
-station(323, yU, CYAN); FX, FY = 432, yU - 29; cyl((FX, FY, B1 - 10), (FX, FY, B1 - 1), 24, STAL, n=56, bev=2); cyl((FX, FY, B1 - 11), (FX, FY, B1 - 6), 20.5, CZERN, n=56, bev=.5); kit.ring((FX, FY, B1 - 11), 21.4, 2.0, NIEB, axis='Y', where=R)
-for k in range(6):
-    t = k * math.pi / 3 + .2; q = [(FX + math.cos(t + u) * r, FY + math.sin(t + u) * r) for r, u in ((4, -.4), (18.6, -.30), (18.6, .26), (4, .4))]; kit.prism(q, B1 - 13, B1 - 11.6, JASNA, .5, where=R)
-cyl((FX, FY, B1 - 16), (FX, FY, B1 - 10), 5, NIEB, n=30, bev=1.2)
-for x in (462, 446 + 2): 
-    if x == 462: cyl((x, yU - 2, ROW1 + 9), (x, yU - 40, ROW1 + 9), 7, PALE, n=30, bev=3); cyl((x, yU - 27, ROW1 + 9), (x, yU - 20, ROW1 + 9), 7.5, NIEB, n=30, bev=.4); cyl((x, yU - 40, ROW1 + 9), (x, yU - 45, ROW1 + 9), 2.6, POMAR, n=16)
-kit.pipe([(462, yU - 45, ROW1 + 9), (462, yU - 50, ROW1 + 12), (455, yU - 54, B1 - 8)], 1.5, NIEB, where=R)
-# the reactor: a burning core in a cage
-station(473, yU, AMBER); X, D = 582, ROW1 + 13.6
-cyl((X, yU - 2, D), (X, yU - 11, D), 15, STAL, n=48, bev=2); cyl((X, yU - 11, D), (X, yU - 47, D), 8.6, CORE, n=40); cyl((X, yU - 47, D), (X, yU - 58, D), 15, STAL, n=48, bev=2)
-for y in (20, 29, 38): kit.ring((X, yU - y, D), 10.6, 1.3, STAL, where=R)
-for k in range(5): a = k * math.pi * 2 / 5 + .55; x, d = X + math.cos(a) * 12.6, D + math.sin(a) * 12.6; cyl((x, yU - 9, d), (x, yU - 50, d), 1.6, POMAR, n=14)
-for x in (554, 608): bx(x - 8, x + 8, yU - 34, yU - 2, ROW1 + 8, B1 - 4, STAL, 2); bx(x - 5.5, x + 5.5, yU - 30, yU - 22, ROW1 + 7, ROW1 + 10, AMBER, .6); [bx(x - 5.5, x + 5.5, yU - 18 + i * 5, yU - 15.4 + i * 5, ROW1 + 7.2, ROW1 + 10, CZERN, .3) for i in range(3)]
-kit.pipe([(562, yU - 28, ROW1 + 12), (568, yU - 28, ROW1 + 12), (570, yU - 28, ROW1 + 13)], 2, POMAR, where=R); kit.pipe([(602, yU - 28, ROW1 + 12), (596, yU - 28, ROW1 + 12), (594, yU - 28, ROW1 + 13)], 2, POMAR, where=R)
-# the hold: cases in a stack, strapped
-for x, d, w, h, up, m in ((672, 1, 34, 22, 0, JASNA), (709, 3, 26, 20, 0, POMAR), (738, 1, 29, 24, 0, STAL), (676, 4, 26, 19, 22, POMAR), (742, 4, 22, 18, 24, JASNA), (707, 6, 24, 17, 20, STAL)):
-    y1 = yU - 2 - up; y0 = y1 - h; d0 = ROW1 + d; bx(x, x + w, y0, y1, d0, B1 - 4, m, 2.2); [bx(x + w * q - 1.6, x + w * q + 1.6, y0 - .8, y1, d0 - .8, B1 - 3.4, CIEMNA, 0.6) for q in (.25, .75)]; bx(x + w * .42, x + w * .58, y0 + 5, y0 + 9, d0 - 1.6, d0 + 1, ZOLTY, .4)
-# the engines: two turbines through her stern wall, one over the other, burning behind their rings
-station(128, yL, GREEN)
-for y in (yL - 17, yL - 43):
-    r = 12.4; cyl((214, y, ROW1 + 14), (276, y, ROW1 + 14), r - 2.4, LUFA, n=40, bev=2)
-    for x in (217, 230, 260, 273): cyl((x - 2.6, y, ROW1 + 14), (x + 2.6, y, ROW1 + 14), r, STAL, n=40, bev=1)
-    cyl((237, y, ROW1 + 14), (253, y, ROW1 + 14), r - 1.4, ZIEL, n=40, bev=.6); [cyl((x - .8, y, ROW1 + 14), (x + .8, y, ROW1 + 14), r - .6, STAL, n=40) for x in (241, 245, 249)]
-[bx(x - 4, x + 4, yL - 8, yL - 2, ROW1 + 5, B1 - 6, CIEMNA, 1) for x in (223, 266)]; kit.pipe([(210, yL - 17, ROW1 + 14), (205, yL - 20, ROW1 + 14), (205, yL - 40, ROW1 + 14), (210, yL - 43, ROW1 + 14)], 2.6, POMAR, where=R)
-# the guns: a rack of shells as long as an arm, a hoist up to the turret, a sight
-station(323, yL, RED); bx(412, 446, yL - 6, yL - 2, ROW1 + 3, B1 - 4, STAL, 1); bx(412, 446, yL - 50, yL - 46, ROW1 + 8, B1 - 4, STAL, 1); [bx(x - 1.6, x + 1.6, yL - 50, yL - 2, B1 - 9, B1 - 4, STAL, .8) for x in (413, 445)]
-for i in range(3):
-    x = 419 + i * 10; cyl((x, yL - 6, ROW1 + 9), (x, yL - 29, ROW1 + 9), 4.3, MOSIADZ, n=22, bev=.8); tube((x, yL - 29, ROW1 + 9), (x, yL - 42, ROW1 + 9), 4.3, CZERW, r2=.9, n=22, bev=.3, where=R); cyl((x, yL - 27, ROW1 + 9), (x, yL - 29.6, ROW1 + 9), 4.6, STAL, n=22, bev=.3)
-bx(452, 469, yL - 84, yL - 2, ROW1 + 12, B1 - 3, STAL, 1.8); bx(454.5, 466.5, yL - 60, yL - 8, ROW1 + 10.6, ROW1 + 14, CZERN, 1); cyl((460.5, yL - 14, ROW1 + 11), (460.5, yL - 32, ROW1 + 11), 3.8, MOSIADZ, n=20, bev=.8); tube((460.5, yL - 32, ROW1 + 11), (460.5, yL - 43, ROW1 + 11), 3.8, CZERW, r2=.8, n=20, bev=.3, where=R)
+globals().update(Q.setup('terra', STAL=STAL, JASNA=JASNA, CIEMNA=CIEMNA, LUFA=LUFA, POMAR=POMAR, GUMA=GUMA, LAMPA=LAMPA, CZERN=CZERN))
+B0, B1, ROW, ROW1, DA, DB = Q.B0, Q.B1, Q.ROW, Q.ROW1, Q.DA, Q.DB; R = 'WNETRZE'
+UPY, LOY = 60, 165; yU, yL = UPY + 84, LOY + 84
+# ── her insides out of the common parts (iso_parts.py, update400) ──
+BAYS = [(128, UPY), (323, UPY), (473, UPY), (623, UPY), (128, LOY), (323, LOY)]
+FIT = dict(zip(BAYS, ('piloting', 'oxygen', 'reactor', 'hold', 'engines', 'weapons')))      # what the yard puts in them
+for x, y in BAYS: Q.room(x, y)
+Q.room(278, UPY, 45, 'lift', True); Q.room(278, LOY, 45, 'lift')
+for x, y, d in ((128, UPY, False), (323, UPY, True), (473, UPY, True), (623, UPY, True), (128, LOY, False), (323, LOY, True), (278, UPY, True), (278, LOY, True)): Q.bulk(x, y, d)
+Q.lift(278, UPY, LOY); Q.leaves(323, UPY); Q.bow(473, LOY); Q.bow(773, UPY); Q.hatch(773, UPY)
+Q.lamps([(x + 75, y) for x, y in BAYS] + [(300, UPY), (300, LOY)])
+def fit(kinds):
+    """These modules in her bays, and no others (the pictures of the blocks: iso_layers.py)."""
+    for o in list(coll('MODUL').objects): bpy.data.objects.remove(o)
+    for (x, y), k in kinds.items(): Q.module(k, x, y)
+fit(FIT)
 # ── her people ── (crew.py)
 if os.environ.get('CREW', '1') == '1':
     from iso_crew import Crew; CR = Crew(kit, METALS := dict(CIEMNA=CIEMNA, STAL=STAL, PALE=PALE))
@@ -229,7 +93,7 @@ for s_ in (-1, 1):
     tube((520, 247, s_ * 22), (562, 247, s_ * 22), 1.3, POMAR, n=10, bev=0, name='porecz')
 # ── her closed double ──
 def flat(name): return bpy.data.collections.get(name)
-SHIP = [coll(c) for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY', 'ZALOGA')]; NEAR = ('DACH', 'NITY_DACH')
+SHIP = [coll(c) for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'WNETRZE', 'MODUL', 'DRZWI_GORA', 'DRZWI_DOL', 'WLAZ', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY', 'ZALOGA')]; NEAR = ('DACH', 'NITY_DACH')
 def armour(on):
     for c in NEAR: bpy.context.view_layer.layer_collection.children[c].exclude = not on
 def foe(at):

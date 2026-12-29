@@ -1761,6 +1761,7 @@ const UI = (() => {
    *  its way to giving an order — "przeszkadza". */
   function moduleUnderMouse(ship) {
     if (!ship || typeof Input === 'undefined') return null;
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.has(ship)) return Iso.moduleAt(ship, Input.mouse.x, Input.mouse.y, Iso.aiming ? 9e9 : _selected?.length ? 0.8 : 0.35);      // in 3D: her screen on the wall, or the machine under a pointer at rest (update400)
     const { x: mx, y: my } = typeof Lens !== 'undefined' ? Lens.mouse() : Input.mouse;      // the badge is on the hull (update391)
     const room = ship.rooms.find(r => {
       const b = r.system?.badgeRect?.();

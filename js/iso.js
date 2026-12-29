@@ -49,6 +49,8 @@ const Iso = (() => {
   const toW = (X, Y) => { const x = (X - MX.e) / MX.a; return { x, y: (Y - MX.f - MX.b * x) / MX.d }; };
   const FOE = (() => { const s = toS(HOME.x, HOME.y); return toW(s.x + FAR.x, s.y + FAR.y); })();
 
+  /** How far ahead of us theirs may draw, in the world's px: her nose stays on the screen (update400: at the side view's 70 it was cut off). */
+  const STAY = Math.max(0, (1268 - (at3(M3(900, 94, -8)).x + FAR.x)) / MX.a);
   /* THE FIGHT'S OWN CLOCK (update399): one step a frame, both ships alike, and none at all while the game is paused. It was read off the wall
      clock ship by ship: the second one drawn got the moment since the first, a hundredth of a frame, and her people crept after themselves. */
   let _T = 0, _dt = 0, _real = null;
@@ -67,7 +69,7 @@ const Iso = (() => {
     if (_ready) return true;
     if (!window.IsoData) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isodata.js'; e.onload = e.onerror = ok; document.head.appendChild(e); });
     META = window.IsoData ?? null; if (!META) { _on = false; return false; }
-    const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
+    const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', 'mods', ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
     _ready = r.every(Boolean); if (!_ready) _on = false; return _ready;
   }
 
@@ -75,18 +77,43 @@ const Iso = (() => {
   const P = (ship, px, py, d = D0) => { const b = ship.roomBounds(), s = toS(b.x, b.y), q = at3(M3(px, py, d)); return { x: q.x - S0.x + s.x, y: q.y - S0.y + s.y }; };
   const pxOf = (ship, x) => OX + (x - ship.roomBounds().x) * 1.5, pyOf = (ship, y) => OY + (y - ship.roomBounds().y) * 1.5;
   /** A layer of hers, `dx`, `dy` further on the screen. */
-  function layer(c, ship, n, dx = 0, dy = 0) {
-    const i = IMG[n], m = META.at[n]; if (!i) return;
+  function layer(c, ship, n, dx = 0, dy = 0, i = ship._isoDress?.[n] ?? IMG[n]) {
+    const m = META.at[n.replace(/dark$/, '')] ?? META.at[n]; if (!i) return;
     const b = ship.roomBounds(), s = toS(b.x, b.y), o = at3(LAYER), x = o.x - S0.x + s.x - m.cx / FHD + m.x / FHD, y = o.y - S0.y + s.y - m.cy / FHD + m.y / FHD;
     c.drawImage(i, x + dx, y + dy, m.w / FHD, m.h / FHD);
   }
   /** The part of a layer inside a box of her side picture (px, py, depth): the walls are drawn again one by one. */
-  function piece(c, ship, n, x0, x1, y0, y1, d0, d1) {
-    const i = IMG[n], m = META.at[n]; if (!i) return; const o = at3(LAYER); let a = 1e9, b = 1e9, A = -1e9, B = -1e9;
+  function piece(c, ship, n, x0, x1, y0, y1, d0, d1, i = ship._isoDress?.[n] ?? IMG[n]) {
+    const m = META.at[n.replace(/dark$/, '')]; if (!i) return; const o = at3(LAYER); let a = 1e9, b = 1e9, A = -1e9, B = -1e9;
     for (const x of [x0, x1]) for (const y of [y0, y1]) for (const d of [d0, d1]) { const q = at3(M3(x, y, d)), X = (q.x - o.x) * FHD + m.cx - m.x, Y = (q.y - o.y) * FHD + m.cy - m.y; a = Math.min(a, X); A = Math.max(A, X); b = Math.min(b, Y); B = Math.max(B, Y); }
     a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(m.w, Math.ceil(A)); B = Math.min(m.h, Math.ceil(B)); if (A <= a || B <= b) return;
     const r = ship.roomBounds(), s = toS(r.x, r.y); c.drawImage(i, a, b, A - a, B - b, o.x - S0.x + s.x + (m.x - m.cx + a) / FHD, o.y - S0.y + s.y + (m.y - m.cy + b) / FHD, (A - a) / FHD, (B - b) / FHD);
   }
+  /* ── HER INSIDES, BUILT OF BLOCKS (update400) ── her bays are empty on the hull's picture; a module is a picture of its own (art/iso_mods.webp,
+     tools/blender/iso_parts.py), cut out of its bay with the light it throws, and lies in whatever bay of whatever ship it stands in. She is put
+     together once — again only when a module comes or goes — lit and without power, and every layer drawn over her people is cut from that. */
+  const DECKS = [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]];
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const _fp = (() => { const o = [right(LAYER), up(LAYER)]; return (px, py, d) => { const p = M3(px, py, d); return { x: 480 + (right(p) - o[0]) * PX, y: 300 - (up(p) - o[1]) * PX }; }; })();      // a point of hers in the 960 x 600 frame of the layers
+  /** Picture `src` (it lies at `at`) as far as mask `n` reaches. */
+  function masked(n, src, at) { const m = META.at[n], k = canvas(m.w, m.h), g = k.getContext('2d'); g.drawImage(IMG[n], 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(src, at.x - m.x, at.y - m.y); return k; }
+  const kindOf = (r) => (r.system && META.mods[r.system.type] ? r.system.type : 'hold');
+  function dress(ship) {
+    const kinds = DECKS.map((E, k) => E.slice(0, -1).map(x => { const r = bay(ship, x, 60 + k * 105); return r ? kindOf(r) : null; })), key = kinds.join(); if (ship._isoDress?.key === key) return ship._isoDress;
+    const D = { key };
+    for (const L of ['open', 'dark']) {
+      const m = META.at[L], k = canvas(META.at.open.w, META.at.open.h), g = k.getContext('2d'), O = META.at.open, S = IMG.mods, dy = L === 'dark' ? META.modsH : 0; g.drawImage(IMG[L], m.x - O.x, m.y - O.y);
+      const W = { wall: masked('wall', IMG[L], m), near: masked('near', IMG[L], m) };
+      const over = (n, x0, x1, yt, d0, d1) => { const q = META.at[n]; let a = 1e9, b = 1e9, A = -1e9, B = -1e9; for (const x of [x0, x1]) for (const y of [yt - 2, yt + 86]) for (const d of [d0, d1]) { const p = _fp(x, y, d); a = Math.min(a, p.x - q.x); A = Math.max(A, p.x - q.x); b = Math.min(b, p.y - q.y); B = Math.max(B, p.y - q.y); } a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(q.w, Math.ceil(A)); B = Math.min(q.h, Math.ceil(B)); if (A > a && B > b) g.drawImage(W[n], a, b, A - a, B - b, q.x + a - O.x, q.y + b - O.y, A - a, B - b); };
+      kinds.forEach((K, k_) => { const E = DECKS[k_], yt = 60 + k_ * 105; for (let i = K.length - 1; i >= 0; i--) { const q = K[i] && META.mods[K[i]]; if (q) { const o = _fp(E[i], yt, 0); g.drawImage(S, q.sx, dy, q.w, q.h, Math.round(o.x + q.rx) - O.x, Math.round(o.y + q.ry) - O.y, q.w, q.h); over('near', E[i + 1] - 14, E[i + 1] + 5, yt, -49, 9.2); } over('wall', E[i] - 14, E[i] + 5, yt, -49, B1 + 2); } });
+      const end = L === 'dark' ? 'dark' : ''; D[L] = k; for (const n of ['walls', 'wall', 'bars', 'slab']) D[n + end] = masked(n, k, O);
+    }
+    return ship._isoDress = D;
+  }
+  /** A layer in one colour: what lies over a wall or a door of a room in trouble reaches exactly as far as the wall or the door. */
+  const _flat = new Map();
+  function solid(n, col) { const key = n + col; if (_flat.has(key)) return _flat.get(key); const i = IMG[n]; if (!i) return null; const k = canvas(i.width, i.height), g = k.getContext('2d'); g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, k.width, k.height); _flat.set(key, k); return k; }
+  const RED = 'rgb(255,40,60)', NIGHT = 'rgb(9,11,19)';
   /** Things written in the ship's own side view, on the plane at depth `d`. */
   function plane(c, d, fn, dy = 0) { c.save(); c.transform(MX.a, MX.b, 0, MX.d, MX.e + DEP.x * (d - D0), MX.f + DEP.y * (d - D0) + dy * MX.d); try { _straight(c, fn); } finally { c.restore(); } }
   const flat = (c, fn) => (typeof Lens !== 'undefined' && Lens.depth ? Lens.flat(c, fn) : fn());
@@ -191,15 +218,19 @@ const Iso = (() => {
   }
 
   /* what he is doing, on the sheet (iso_people.py, SHEET) */
-  const POSE = { walk: 'walk', operate: 'work', repair: 'work', extinguish: 'aim', heal: 'idle', eat: 'idle', salute: 'idle', idle: 'idle', fight: 'fight', shoot: 'aim', die: 'lie', weld: 'weld', fly: 'fly' };
+  const POSE = { kneel: 'kneel', snipe: 'snipe', haul: 'haul', slung: 'slung', walk: 'walk', operate: 'work', repair: 'work', extinguish: 'aim', heal: 'idle', eat: 'idle', salute: 'idle', idle: 'idle', fight: 'fight', shoot: 'aim', die: 'lie', weld: 'weld', fly: 'fly' };
   const BLOW = { wind: 0.30, hit: 0.24, hurt: 0.28, block: 0.32 };           // seconds of a duel's pictures: one blow at a time, seen coming
   function frame(c, state, t) {
     const L = (c._facing ?? 1) === -1 ? 1 : 0, n = Number(c.id) || 0, p = POSE[state] ?? 'idle';
     if (p === 'walk') return L * 8 + (((Math.floor((L ? -1 : 1) * (c._isoP?.px ?? c.x) / 38 * 8)) % 8) + 8) % 8;
+    if (p === 'haul') return 48 + L * 8 + (((Math.floor((L ? -1 : 1) * (c._isoP?.px ?? c.x) / 34 * 8)) % 8) + 8) % 8;
+    if (p === 'snipe') return 64 + L * 2 + (t - (c._isoShot ?? -9) < 0.16 ? 1 : 0);
+    if (p === 'slung') return 68 + L * 2 + (Math.floor((c._isoP?.px ?? c.x) / 17) % 2 ? 1 : 0);      // `_facing` is the way he who carries him goes
     if (p === 'work') return 16 + Math.floor(t * 4 + n * 1.7) % 4;
     if (p === 'aim') return 32 + L * 2 + (t - (c._isoShot ?? -9) < 0.16 || (state === 'extinguish' && Math.floor(t * 9 + n) % 2) ? 1 : 0);
     if (p === 'fight') { const o = 24 + L * 4; return t - (c._isoBlow ?? -9) < BLOW.hit ? o + 1 : t - (c._isoHurt ?? -9) < BLOW.hurt ? o + 3 : t - (c._isoBlock ?? -9) < BLOW.block ? o + 2 : (c._isoNext ?? 9) < BLOW.wind ? o : o + 2; }
     if (p === 'lie') return 36 + (n % 2 ? 2 : L);
+    if (p === 'kneel') return 40 + L * 2;
     if (p === 'weld') return 40 + L * 2 + Math.floor(t * 3 + n) % 2;
     if (p === 'fly') return 44 + L * 2 + Math.floor(t * 1.6 + n) % 2;
     return 20 + Math.floor(t * 1.2 + n * 0.37) % 2;
@@ -207,10 +238,9 @@ const Iso = (() => {
   /** What is in his hand in this picture: a layer of the sheet, or none. */
   function inHand(c, state) {
     if (state === 'extinguish') return 's_ext'; if (state === 'weld') return 's_torch'; const d = typeof CrewArms !== 'undefined' && CrewArms.of(c) ? CrewArms.def?.(c.sidearm) ?? null : null; if (!d) return null;
-    if (d.kind === 'ranged') return state === 'shoot' || state === 'fight' && c.shooter ? (d.cells > 2 ? 's_rifle' : 's_pistol') : null; return state === 'fight' ? 's_knife' : null;
+    if (d.kind === 'ranged') return state === 'snipe' || state === 'shoot' || state === 'fight' && c.shooter ? (d.cells > 2 ? 's_rifle' : 's_pistol') : null; return state === 'fight' ? 's_knife' : null;
   }
   const FEET = 14;                                                            // his feet under c.y in the side view
-  const DECKS = [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]];
   const deckOf = (ship, m) => (pyOf(ship, m.y) > 165 ? 1 : 0);
   /** The control he stands at, from the left wall of the bay (iso_scout.py `station`). */
   const deskOf = (room) => (room.system?.type === 'piloting' ? 115 : 69);
@@ -221,31 +251,50 @@ const Iso = (() => {
   const PAIRS = [[1, 2, 0], [3, 4, 1], [3, 4, 0], [1, 2, 1], [0, 0, 1]];
   function stand(ship, t, dt) {
     ship.rooms.forEach(r => {
-      const x0 = pxOf(ship, r.x), taken = new Set(), men = ship.crew.filter(m => m && m.roomId === r.id && !m._ridingShaft && !(m.isPet && m._ductY != null)), key = (c, row) => c + ':' + row, sq = (c, row) => ({ px: x0 + SQ * (c + 0.5), d: row ? FRONT : MID });
+      const x0 = pxOf(ship, r.x), taken = new Set(), men = ship.crew.filter(m => m && m.roomId === r.id && !m._ridingShaft && !m.carriedBy && !(m.isPet && m._ductY != null)), key = (c, row) => c + ':' + row, sq = (c, row) => ({ px: x0 + SQ * (c + 0.5), d: row ? FRONT : MID });
       const go = (m) => m._waypoints?.length > 0 || (m._animKey ?? m._animState) === 'walk' && !m._duel, state = (m) => m._animKey ?? m._animState;
-      men.forEach(m => { m._isoTo = null; m._isoN = 0; });
+      men.forEach(m => { m._isoTo = null; m._isoN = 0; m._isoBed = false; });
       men.forEach(m => {
         if (go(m)) { m._isoTo = { px: pxOf(ship, m.x), d: MID, walk: true }; m._isoTile = null; return; }
+        if (m._onBed && !m.dead && !m.isPet && !m._zeroG && r.system?.type === 'medbay' && state(m) !== 'fight') { m._isoBed = true; m._isoTo = { px: x0 + 117, d: 21 }; m._isoTile = null; return; }      // the bed is there to lie on (update400)
         if (!m.down && m._duel && state(m) === 'fight' && !m.shooter) { const D = m._duel, P = PAIRS[D.pair % PAIRS.length], k = D.rank ?? 0, c = Math.max(0, Math.min(4, (D.ours ? P[0] : P[1]) + (k ? (D.ours ? -1 : 1) : 0))), row = k % 2 ? 1 - P[2] : P[2]; taken.add(key(c, row)); const q = sq(c, row); m._isoTo = { px: q.px + (k ? 0 : D.ours ? 2.5 : -2.5), d: q.d }; m._isoTile = { r: r.id, c, row }; return; }
-        if (!m.down && (state(m) === 'operate' || state(m) === 'repair') && r.system) { const px = x0 + deskOf(r) + (taken.has('desk') ? 26 : 0); taken.add('desk'); taken.add(key(Math.min(4, Math.floor((px - x0) / SQ)), 0)); m._isoTo = { px, d: MID + 3 }; m._isoTile = null; }
+        if (!m.down && !m._aimAcross && (state(m) === 'operate' || state(m) === 'repair') && r.system) { const px = x0 + deskOf(r) + (taken.has('desk') ? 26 : 0); taken.add('desk'); taken.add(key(Math.min(4, Math.floor((px - x0) / SQ)), 0)); m._isoTo = { px, d: MID + 3 }; m._isoTile = null; }
       });
       const fires = ship.fires.getFiresInRoom?.(r.id) ?? []; fires.forEach(f => { const q = fireAt(f); if (q.row < 2) taken.add(key(q.c, q.row)); });
       men.forEach(m => {
         if (m._isoTo) return; const T = m._isoTile, st = state(m), want = Math.max(0, Math.min(4, Math.floor((pxOf(ship, m.x) - x0) / SQ)));
-        if (T && T.r === r.id && !taken.has(key(T.c, T.row)) && !((m.down || m.dead) && (T.row === 0 || r.w > 60 && (T.c < 1 || T.c > 3))) && Math.abs(T.c - want) <= 2) { taken.add(key(T.c, T.row)); m._isoTo = sq(T.c, T.row); return; }
+        if (T && T.r === r.id && !(m._aimAcross && T.row) && !taken.has(key(T.c, T.row)) && !((m.down || m.dead) && (T.row === 0 || r.w > 60 && (T.c < 1 || T.c > 3))) && Math.abs(T.c - want) <= 2) { taken.add(key(T.c, T.row)); m._isoTo = sq(T.c, T.row); return; }
         /* (a man on the floor is two squares long: not half behind a wall) */
-        const first = m.down || (Number(m.id) || 0) % 3 !== 0 ? 1 : 0, edge = m.shooter && st === 'shoot'; let best = null;
-        for (let c = 0; c < Math.max(1, Math.round(r.w * 1.5 / SQ)); c++) for (const row of [0, 1]) { if (taken.has(key(c, row))) continue; const w = Math.abs(c - want) + (row === first ? 0 : edge ? 0.2 : 0.8) + ((m.down || m.dead) && row === 0 ? 5 : 0) + ((m.down || m.dead) && r.w > 60 && (c < 1 || c > 3) ? 4 : 0); if (!best || w < best.w) best = { c, row, w }; }
+        const first = m._aimAcross ? 0 : m.down || (Number(m.id) || 0) % 3 !== 0 ? 1 : 0, edge = m.shooter && st === 'shoot'; let best = null;
+        for (let c = 0; c < Math.max(1, Math.round(r.w * 1.5 / SQ)); c++) for (const row of [0, 1]) { if (taken.has(key(c, row))) continue; const w = Math.abs(c - want) + (row === first ? 0 : m._aimAcross ? 6 : edge ? 0.2 : 0.8) + ((m.down || m.dead) && row === 0 ? 5 : 0) + ((m.down || m.dead) && r.w > 60 && (c < 1 || c > 3) ? 4 : 0); if (!best || w < best.w) best = { c, row, w }; }
         if (!best) best = { c: want, row: 1 }; taken.add(key(best.c, best.row)); m._isoTile = { r: r.id, c: best.c, row: best.row }; m._isoTo = sq(best.c, best.row);
       });
     });
+    carry(ship, t);
     ship.crew.forEach(m => {
-      if (!m) return; const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: 300, d: WALL - 2 } : m._isoTo ?? { px, d: MID, walk: true };
-      if (!m._isoP || Math.abs(m._isoP.deck - pyOf(ship, m.y)) > 60 && !m._ridingShaft) m._isoP = { px: to.px, d: to.d }; const p = m._isoP, dx = to.px - p.px, dd = to.d - p.d, sp = (m._ridingShaft ? 260 : to.walk ? 190 : 62) * dt; m._isoGo = !to.walk && Math.hypot(dx, dd) > 2.5 && !m._ridingShaft && !m.down;
+      if (!m) return; if (m.carriedBy) { m._isoTile = null; m._isoCarried = true; return; }      // on another's shoulder: drawn with him (`man`)
+      if (m._isoCarried) { m._isoCarried = false; const b = m._isoTo ?? null; if (b) m._isoP = { px: b.px, d: b.d, deck: pyOf(ship, m.y) }; }      // laid down where he will lie
+      const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: 300, d: WALL - 2 } : m._isoTo ?? { px, d: MID, walk: true };
+      if (!m._isoP || Math.abs(m._isoP.deck - pyOf(ship, m.y)) > 60 && !m._ridingShaft) m._isoP = { px: to.px, d: to.d }; const p = m._isoP, dx = to.px - p.px, dd = to.d - p.d, sp = (t - (m._isoLift ?? -9) < LIFT_ ? 0 : m._ridingShaft ? 260 : to.walk ? 190 : 62) * dt; m._isoGo = !to.walk && Math.hypot(dx, dd) > 2.5 && !m._ridingShaft && !m.down;
       if (to.walk) { p.px += Math.abs(dx) <= sp ? dx : Math.sign(dx) * sp; } else { const n = Math.hypot(dx, dd); if (n <= sp || n < 0.01) { p.px = to.px; p.d = to.d; } else { p.px += dx / n * sp; p.d += dd / n * sp; } }
       if (to.walk) p.d += Math.abs(dd) <= 90 * dt ? dd : Math.sign(dd) * 90 * dt; p.deck = pyOf(ship, m.y);
       if (m._isoGo && Math.abs(dx) > 1) m._facing = dx > 0 ? 1 : -1; if (m.attackTimer) m._isoNext = Math.max(0, (m.attackTimer.interval ?? 1) - (m.attackTimer.acc ?? 0));
       const ro = ship.oxygen.getRoom(m.roomId), air = ro ? (ro.level ?? 1) : 1; const helm = m._isoHelm ? air < 0.75 : air < 0.5; if (m._isoHelm !== undefined && helm !== m._isoHelm && !m.isPet && !m.isRobot && !m.dead) { m._isoHelmT = t; if (m.isPlayer && t - _helmSaid > 0.4) { _helmSaid = t; (helm ? Audio.sfx.helmetClose : Audio.sfx.helmetOpen)?.(); } } m._isoHelm = helm;
+    });
+  }
+  /* A BODY CARRIED (update400, jj 29.12 08:33: „transport ciał słabo wygląda"): he goes down on one knee by it, stands up with it over his shoulder and
+     walks bent under it. Out of the hatch it drifts away over her bow. */
+  const LIFT_ = 0.55;
+  function carry(ship, t) {
+    const L = ship._isoLoads ??= new Map();
+    ship.crew.forEach(m => { const b = m?.carrying; if (!b) return; if (L.get(m.id)?.b !== b) { m._isoLift = t; m._facing = (b._isoP?.px ?? 0) >= (m._isoP?.px ?? 0) ? 1 : -1; L.set(m.id, { b, m }); } b._isoP = { ...(m._isoP ?? b._isoP) }; b._facing = m._facing ?? 1; });
+    for (const [id, q] of L) if (q.m.carrying !== q.b) { L.delete(id); if (q.b.ejected) (ship._isoGone ??= []).push({ c: q.b, t, k: deckOf(ship, q.m), n: (Number(q.b.id) || 3) % 5 }); }
+  }
+  function burial(c, ship, t) {
+    const L = ship._isoGone; if (!L?.length) return; ship._isoGone = L.filter(q => t - q.t < 7);
+    L.forEach(q => {
+      const u = t - q.t, o = q.k ? P(ship, 545, 246, -4) : P(ship, 905, 120, 0), x = o.x + 7 * u + 1.1 * u * u, y = o.y + 3 * u + 1.6 * u * u, i = made('s', q.c, true), W = META.crew.w, H = META.crew.h, f = 38; if (!i || u < 0.25) return;
+      c.save(); c.globalAlpha *= Math.min(1, (u - 0.25) * 4) * Math.max(0, Math.min(1, (7 - u) / 2.5)); c.translate(x, y); c.rotate(0.3 + u * (0.32 + q.n * 0.05)); c.filter = 'brightness(0.74) saturate(0.6)'; c.drawImage(i, (f % META.crew.cols) * W, Math.floor(f / META.crew.cols) * H, W, H, -W / 2 / FHD, -58 / FHD, W / FHD, H / FHD); c.restore();
     });
   }
   /** Weightless (js/zerog.js has his float, for the rules' side view): how far off the deck, off his square, and how he is turned. */
@@ -262,7 +311,7 @@ const Iso = (() => {
       return i && { i, X: (f % 8) * 56, Y: Math.floor(f / 8) * 44, W: 56, H: 44, foot: 36 };
     }
     if (key === 'fight' && m.shooter) key = 'shoot';                          // he has his gun up, not his fists (update399)
-    const f = frame(m, key, t), W = META.crew.w, H = META.crew.h; const i = sheet(m); return i && { i, X: (f % META.crew.cols) * W, Y: Math.floor(f / META.crew.cols) * H, W, H, foot: META.crew.foot, hand: inHand(m, key), glow: key === 'fight' || key === 'shoot' ? CrewArms?.def?.(m.sidearm)?.col ?? null : null };
+    const f = frame(m, key, t), W = META.crew.w, H = META.crew.h; const i = sheet(m); return i && { i, X: (f % META.crew.cols) * W, Y: Math.floor(f / META.crew.cols) * H, W, H, foot: META.crew.foot, hand: inHand(m, key), glow: key === 'fight' || key === 'shoot' || key === 'snipe' ? CrewArms?.def?.(m.sidearm)?.col ?? null : null };
   }
   const _cats = new Map();
   function catSheet(m) {
@@ -272,14 +321,17 @@ const Iso = (() => {
   const put = (c, q, k = 1 / FHD) => { c.drawImage(q.i, q.X, q.Y, q.W, q.H, -q.W / 2 * k, -q.foot * k, q.W * k, q.H * k); if (q.hand && IMG[q.hand]) { const go = () => c.drawImage(IMG[q.hand], q.X, q.Y, q.W, q.H, -q.W / 2 * k, -q.foot * k, q.W * k, q.H * k); if (q.glow) { c.save(); c.shadowColor = q.glow; c.shadowBlur = 5; go(); go(); c.restore(); } go(); } };      // a blade and a barrel glow, or nobody sees them on a man this small
   /** A man, a cat, a robot where he stands. What is written about him comes last of all (`tags`): no wall and no deck lies on that. */
   function man(c, ship, m, t) {
-    const P0 = m._isoP, s = P(ship, P0.px, m._ridingShaft ? pyOf(ship, m.y + FEET + DROP - 2) : 60 + deckOf(ship, m) * 105 + 85, P0.d), z = weightless(ship, m, t), x = s.x + (z?.x ?? 0), y = s.y - (z?.y ?? 0); m._isoAt = { x, y, t, rot: z?.rot ?? 0, gy: s.y, ship };
-    const low = m.down || m.dead, a = 0.34 / (1 + (z?.y ?? 0) * 0.22); c.save(); c.fillStyle = `rgba(6,5,8,${a})`; c.beginPath(); c.ellipse(s.x, s.y - 0.4, low ? 15 : m.isPet ? 7 : 8, low ? 4.5 : m.isPet ? 2.4 : 3, 0, 0, 7); c.fill(); c.restore();      // he stands on something
+    const P0 = m._isoP, s = P(ship, P0.px, m._ridingShaft ? pyOf(ship, m.y + FEET + DROP - 2) : 60 + deckOf(ship, m) * 105 + 85, P0.d), z = weightless(ship, m, t), bed = m._isoBed && !m._isoGo, x = s.x + (z?.x ?? 0), y = s.y - (z?.y ?? 0) - (bed ? 12.2 : 0); m._isoAt = { x, y, t, rot: z?.rot ?? 0, gy: s.y, ship };
+    const low = m.down || m.dead || bed, a = 0.34 / (1 + (z?.y ?? 0) * 0.22); if (!bed) { c.save(); c.fillStyle = `rgba(6,5,8,${a})`; c.beginPath(); c.ellipse(s.x, s.y - 0.4, low ? 15 : m.isPet ? 7 : 8, low ? 4.5 : m.isPet ? 2.4 : 3, 0, 0, 7); c.fill(); c.restore(); }      // he stands on something
     if (m.isRobot) { c.save(); c.translate(x - m.x, y - (m.y + FEET)); m.draw(c); c.restore(); return; }
-    const key = m._isoKey = low ? 'die' : z?.go ? 'fly' : m._isoGo ? 'walk' : m._animKey ?? m._animState ?? 'idle', q = posed(m, key, t); if (!q) return;
-    c.save(); c.translate(x, y); if (z?.rot) { c.translate(0, -17); c.rotate(z.rot); c.translate(0, 17); } if (m.dead) c.globalAlpha *= 0.86; put(c, q); c.restore();
+    const body = m.carrying && !m.carrying.isPet ? m.carrying : null, up = body ? t - (m._isoLift ?? -9) : 9;
+    const key = m._isoKey = low ? 'die' : body && up >= LIFT_ ? (z?.go ? 'fly' : 'haul') : body ? 'kneel' : m._aimAcross && !m._isoGo ? 'snipe' : z?.go ? 'fly' : m._isoGo ? 'walk' : m._animKey ?? m._animState ?? 'idle', q = posed(m, key, t); if (!q) return;
+    c.save(); c.translate(x, y); if (z?.rot) { c.translate(0, -17); c.rotate(z.rot); c.translate(0, 17); } if (m.dead) c.globalAlpha *= 0.86;
+    const load = body && posed(body, up < LIFT_ ? 'die' : 'slung', t); if (load && up < LIFT_) { c.save(); c.translate((m._facing ?? 1) * 9, 1.5); put(c, load); c.restore(); }
+    put(c, q); if (load && up >= LIFT_) { c.save(); c.translate(-(m._facing ?? 1) * 3.2, -6.5); put(c, load); c.restore(); body._isoAt = { x, y: y - 20, t, rot: 0, gy: s.y, ship }; } c.restore();
     if (m._smashing && !m.dead) { const b = t * 2.2 + (Number(m.id) || 0) * 0.37, u = b - Math.floor(b); if (u < 0.35) { const f = m._facing ?? 1, w = 1 - u / 0.35; c.save(); c.globalAlpha = w; c.fillStyle = '#fff4c8'; c.beginPath(); c.arc(x + f * 13, y - 20, 2 + 2 * w, 0, 7); c.fill(); c.strokeStyle = '#ff8a1e'; c.lineWidth = 1; for (let n = 0; n < 5; n++) { const g = -1.6 + f * (0.3 + n * 0.45), l = 4 + 8 * (1 - w) + n; c.beginPath(); c.moveTo(x + f * 13, y - 20); c.lineTo(x + f * 13 + Math.cos(g) * l * f, y - 20 + Math.sin(g) * l); c.stroke(); } c.restore(); } }
     if (m._stunT > 0) { c.save(); if (m._stunKind === 'freeze') { c.fillStyle = 'rgba(170,230,255,0.30)'; c.strokeStyle = 'rgba(210,245,255,0.85)'; c.lineWidth = 1; c.beginPath(); c.roundRect(x - 10, y - 39, 20, 41, 4); c.fill(); c.stroke(); } c.fillStyle = m._stunKind === 'shock' ? '#c58bff' : '#bfe8ff'; for (let i = 0; i < 3; i++) { const g = t * 5 + i * 2.094; c.beginPath(); c.arc(x + Math.cos(g) * 9, y - 36 + Math.sin(g) * 3, 1.4, 0, 7); c.fill(); } c.restore(); }
-    if (m._onBed && !m.dead) { const h = low ? 12 : 40, u = Math.abs((t * 0.7) % 2 - 1), g = c.createLinearGradient(0, y - u * h - 4, 0, y - u * h + 4); g.addColorStop(0, 'rgba(110,200,255,0)'); g.addColorStop(0.5, 'rgba(160,225,255,0.85)'); g.addColorStop(1, 'rgba(110,200,255,0)'); c.save(); c.fillStyle = g; c.fillRect(x - 12, y - u * h - 4, 24, 8); c.restore(); }
+    if (m._onBed && !m.dead && !m._isoGo) { const h = low ? 12 : 40, u = Math.abs((t * 0.7) % 2 - 1), g = c.createLinearGradient(0, y - u * h - 4, 0, y - u * h + 4); g.addColorStop(0, 'rgba(110,200,255,0)'); g.addColorStop(0.5, 'rgba(160,225,255,0.85)'); g.addColorStop(1, 'rgba(110,200,255,0)'); c.save(); c.fillStyle = g; c.fillRect(x - 12, y - u * h - 4, 24, 8); c.restore(); }
     /* a body that rots: thin green breath going up from it, no ball and no word (jj 29.12 06:32) */
     if (m.decaying) { c.save(); for (let i = 0; i < 5; i++) { const u = (t * 0.28 + i * 0.2 + (Number(m.id) || 0) * 0.13) % 1, X = x - 9 + i * 4.6 + Math.sin(t * 1.3 + i * 2) * 3, Y = y - 5 - 27 * u, r = 2.2 + 5 * u, g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(120,245,130,${0.66 * (1 - u) * Math.min(1, u * 6)})`); g.addColorStop(1, 'rgba(70,200,90,0)'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); } c.restore(); }
   }
@@ -288,14 +340,20 @@ const Iso = (() => {
   /** The screen height just under the ceiling over a spot: what is written about him starts there at the highest. */
   const under = (ship, px, k, d) => P(ship, px, 60 + k * 105 + (d + 49) * 0.378, d).y + 1.5;
   function tags(c, ship, m, t) {
-    const a = m._isoAt; if (!a || a.t !== t || a.ship !== ship || m._ductY != null || m._ridingShaft) return; const d = m._isoP?.d ?? MID, k = deckOf(ship, m), top = under(ship, m._isoP.px, k, d), h = m.isPet ? 17 : 41, low = m.down || m.dead;
+    if (m.carriedBy && !(m.decaying || !m.dead)) return; const a = m._isoAt; if (!a || a.t !== t || a.ship !== ship || m._ductY != null || m._ridingShaft) return; const d = m._isoP?.d ?? MID, k = deckOf(ship, m), top = under(ship, m._isoP.px, k, d), h = m.isPet || m._isoBed && !m._isoGo ? 17 : m._isoKey === 'snipe' ? 35 : 41, low = m.down || m.dead;
     const quiet = m._animKey === 'operate' && (m.hp ?? 0) >= (m.maxHp || 1) || m._noHpBar || m.isPet && (m.hp ?? 0) >= (m.maxHp || 1); let y = Math.max(top, a.y - h);
     if (!low && !quiet) { const f = Math.max(0, Math.min(1, (m.hp ?? 0) / (m.maxHp || 1))); c.save(); Renderer.drawPips(c, a.x - 11, y, 22, 3, m.hp, m.maxHp, Renderer.hpCol ? Renderer.hpCol(f) : '#1aff8c', undefined, m.isPlayer ? null : CrewMember.ENEMY_COLOR); c.restore(); y += 5; }
+    if (m._aimAcross && !low) { const f = Math.max(0, Math.min(1, m._aimK ?? 0)), col = CrewArms.def?.(m.sidearm)?.col ?? '#ff5566', X = a.x - 11; c.save(); c.fillStyle = 'rgba(8,8,14,0.78)'; c.beginPath(); c.roundRect(X - 0.6, y - 0.6, 23.2, 3.4, 1.7); c.fill(); c.fillStyle = m._reloadT > 0 ? '#8f97a8' : col; c.beginPath(); c.roundRect(X, y, Math.max(1.5, 22 * f), 2.2, 1.1); c.fill(); c.restore(); y += 5; }      // his gun comes to bear
     const L = m.dead ? [m.decaying ? { icon: 'plague', col: '#57e36f' } : { skull: 1 }] : m._hullDown ? [] : (Renderer.crewMarks?.(m, null) ?? []).filter(q => TROUBLE.includes(q.key));
     L.slice(0, 3).forEach((q, i) => { const S = 10, X = low ? a.x - (L.length * 12 - 2) / 2 + i * 12 : a.x + 11, Y = low ? Math.max(top, a.y - 21) : y + i * 11.5; c.save(); c.globalAlpha = q.pulse ? 0.62 + 0.38 * Math.sin(t * 5) : 1; c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 2.5; if (q.skull) { c.font = '10px monospace'; c.textAlign = 'left'; c.fillStyle = '#c4cadb'; c.fillText('☠', X, Y + 9); } else Renderer.drawStatIcon(c, q.icon, X, Y, S, q.col); c.restore(); });
     if (m.isPassenger && !m.nameShown()) { c.save(); c.fillStyle = '#ffd700'; c.translate(a.x - 14, y + 3); c.rotate(Math.PI / 4); c.fillRect(-2.4, -2.4, 4.8, 4.8); c.restore(); }
-    if (m.isPlayer && (low || m.nameShown())) { c.save(); c.font = '9px Share Tech Mono, monospace'; const w = c.measureText(m.name).width + 7, Y = a.gy + 3.5; c.fillStyle = 'rgba(7,8,15,0.80)'; c.beginPath(); c.roundRect(a.x - w / 2, Y, w, 10.5, 2.5); c.fill(); c.fillStyle = m.dead ? '#a5adc0' : m.labelColor(); c.textAlign = 'center'; c.fillText(m.name, a.x, Y + 8.4); c.restore(); }
-    if (!m.dead && typeof CrewArms !== 'undefined' && (m.sidearm || m._shot)) { c.save(); c.translate(a.x - m.x, a.y - (m.y + FEET)); CrewArms.drawOver(c, m); c.restore(); }
+    if (m.isPlayer && !m.carriedBy && (low || m.nameShown())) { c.save(); c.font = '9px Share Tech Mono, monospace'; const w = c.measureText(m.name).width + 7, Y = a.gy + 3.5; c.fillStyle = 'rgba(7,8,15,0.80)'; c.beginPath(); c.roundRect(a.x - w / 2, Y, w, 10.5, 2.5); c.fill(); c.fillStyle = m.dead ? '#a5adc0' : m.labelColor(); c.textAlign = 'center'; c.fillText(m.name, a.x, Y + 8.4); c.restore(); }
+    if (!m.dead && typeof CrewArms !== 'undefined' && (m.sidearm || m._shot)) { shot(c, ship, m); const S = m._shot; m._shot = null; if (!m._aimAcross) { c.save(); c.translate(a.x - m.x, a.y - (m.y + FEET)); CrewArms.drawOver(c, m); c.restore(); } m._shot = S; }
+  }
+  /** His shot, from the end of his barrel to the man he fired at — where the two are drawn, not where the side view has them. */
+  function shot(c, ship, m) {
+    const S = m._shot, a = m._isoAt; if (!S || !CrewArms.paintShot) return; const w = S.who && ship.crew.find(q => q.id === S.who), b = w?._isoAt?.ship === ship ? w._isoAt : null, f = m._facing ?? 1, low = m._isoKey === 'snipe', x0 = a.x + f * (S.key === 'laser_rifle' ? 19 : 12), y0 = a.y - (low ? 18.5 : 24.5) - f * 3.2;
+    CrewArms.paintShot(c, S.key, x0, y0, b ? b.x : x0 + f * 60, b ? b.y - (w.down ? 5 : 21) : y0 - f * 20, Math.max(0, Math.min(1, S.t / S.life)), S.rar);
   }
   /* FIRE GOES SQUARE BY SQUARE (jj): fifteen of them, numbered so that the next one always lies beside the last */
   const fireAt = (f) => { const i = f.cell ?? 7, c = Math.floor(i / 3), k = i % 3; return { c, row: [2, 0, 1][c % 2 ? 2 - k : k] }; };
@@ -308,17 +366,16 @@ const Iso = (() => {
     if (name) PixFX.drawAt(c, name, (f.age ?? t) + (f.id * 0.37 % 1), s.x, s.y + 2, { alpha: 1, scale: 0.72 * k }); else { c.fillStyle = `rgba(${hot},0.8)`; c.beginPath(); c.ellipse(s.x, s.y - 6 * k, 5 * k, 9 * k, 0, 0, 7); c.fill(); }
   }
   const bay = (ship, x, yt) => ship.rooms.find(q => Math.abs(pxOf(ship, q.x) - x) < 4 && Math.abs(pyOf(ship, q.y) - yt) < 20) ?? null;
-  const bright = (ship, r) => (r ? lit(ship, r) : ship.lightsOn());
   /** Everybody and everything that stands on one deck, the far ones first: bay by bay from the bow, after each the wall this side of it. */
   function deck(c, ship, k, t) {
-    const E = DECKS[k], yt = 60 + k * 105, men = ship.crew.filter(m => m && m._isoP && !m._ridingShaft && deckOf(ship, m) === k && !(m.isPet && m._ductY != null && !m.dead));
+    const E = DECKS[k], yt = 60 + k * 105, men = ship.crew.filter(m => m && m._isoP && !m._ridingShaft && !m.carriedBy && deckOf(ship, m) === k && !(m.isPet && m._ductY != null && !m.dead));
     for (let i = E.length - 2; i >= 0; i--) {
       const at = (px) => (px <= E[0] - 3 ? 0 : Math.min(E.length - 2, E.findIndex((x, j) => px > x - 3 && (j === E.length - 1 || px <= E[j + 1] - 3)))), L = men.filter(m => at(m._isoP.px) === i).map(m => ({ d: m._isoP.d, x: m._isoP.px, go: () => man(c, ship, m, t) })), r = bay(ship, E[i], yt);
       if (r) ship.fires.getFiresInRoom?.(r.id).forEach(f => { const q = fireAt(f); L.push({ d: [MID, FRONT, WALL - 6][q.row] - 1, x: E[i] + SQ * (q.c + 0.5), go: () => flame(c, ship, f, t) }); });
       L.sort((a, b) => (b.d * cA + b.x * sA) - (a.d * cA + a.x * sA)).forEach(q => q.go());
-      door(c, ship, E[i], yt, t); const left = i ? bay(ship, E[i - 1], yt) : null; /* the wall down to her deck and no lower: nobody walks in front of the duct, and what is seen of it through the bars would wipe the room's colour off them */
+      door(c, ship, E[i], yt, t); const left = i ? ship._isoCells[k][i - 1] : null; /* the wall down to her deck and no lower: nobody walks in front of the duct, and what is seen of it through the bars would wipe the room's colour off them */
       c.save(); c.beginPath(); [[E[i] - 70, yt - 50], [E[i] + 70, yt - 50], [E[i] + 70, yt + 84.5], [E[i] - 70, yt + 84.5]].forEach(([x, y], j) => { const p = P(ship, x, y, B0); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip();
-      piece(c, ship, bright(ship, left) ? 'walls' : 'wallsdark', E[i] - 6, E[i] + 5, yt - 2, yt + 107, -49, MID); c.restore(); if (left) air(c, ship, E[i], yt);
+      wallAt(c, ship, left, 'walls', E[i], yt, MID); c.restore(); if (left?.r) air(c, ship, E[i], yt);
     }
   }
 
@@ -335,23 +392,41 @@ const Iso = (() => {
 
   /* ── her rooms ── */
   const lit = (ship, r) => { if (!ship.lightsOn()) return false; const s = r.system; return !s || (s.type === 'reactor' ? s.workingLevels > 0 && !s._offline : !s.isDisabled()); };
-  function opening(c, ship, r, h = 106) {                                              // the hole she is looked into through
-    const x0 = pxOf(ship, r.x), x1 = pxOf(ship, r.x + r.w), y0 = pyOf(ship, r.y), y1 = y0 + h; c.beginPath();
-    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => { const p = P(ship, x, y, B0); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath();
+  /* A CELL IS WHAT IS SEEN BETWEEN TWO POSTS (update400, jj 08:39, with a picture: the red and the dark ended short of the wall on the right): a
+     bay or the lift, everything through its open side — the back wall, the module, the deck, the near face of the wall on its right with its
+     lamps — but not what is seen through that wall's door: that is the next one's. Posts, ceilings and ducts keep their own light. */
+  const post = 3.4;
+  function hole(c, ship, q, h = 84.5) { [[q.x0 + post, q.yt - 1], [q.x1 - post, q.yt - 1], [q.x1 - post, q.yt + h], [q.x0 + post, q.yt + h]].forEach(([x, y], i) => { const p = P(ship, x, y, B0 - 2); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
+  /** The opening of the door in the wall at x, on that wall's near face: the frame stands round it, not under it. */
+  function doorway(c, ship, x, yt, y1 = 84) { [[-17.8, 25.5], [9.8, 25.5], [9.8, y1], [-17.8, y1]].forEach(([d, y], i) => { const p = P(ship, x - 4.4, yt + y, d); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }
+  /** `fn` over all that is seen of a cell and nothing else. */
+  function inCell(c, ship, q, h, fn) {
+    c.save(); c.beginPath(); hole(c, ship, q, h); if (q.next) doorway(c, ship, q.x1, q.yt); c.clip('evenodd'); fn(); c.restore();
+    if (q.prev) { c.save(); c.beginPath(); hole(c, ship, q.prev, h); c.clip(); c.beginPath(); doorway(c, ship, q.x0, q.yt); c.clip(); fn(); c.restore(); }
   }
+  /** Her cells as they are now: `red` how much of it (no air), `dark` (no power). The lift is as its two neighbours are. */
+  function cells(ship) {
+    return ship._isoCells = DECKS.map((E, k) => {
+      const L = E.slice(0, -1).map((x0, i) => { const r = bay(ship, x0, 60 + k * 105), f = r ? airOf(ship, r) : 1; return { x0, x1: E[i + 1], yt: 60 + k * 105, k, r, red: r && f < 0.7 ? 0.50 * (1 - f / 0.7) : 0, dark: r ? !lit(ship, r) : false, hit: r?._hitFlash ?? 0 }; });
+      L.forEach((q, i) => { q.prev = L[i - 1] ?? null; q.next = L[i + 1] ?? null; if (!q.r) { q.red = ((q.prev?.red ?? 0) + (q.next?.red ?? 0)) / 2; q.dark = !ship.lightsOn() || !!(q.prev?.dark && q.next?.dark); } }); return L;
+    });
+  }
+  /** A wall drawn again over her people, in the light and the air of the cell on its left: its face looks there. */
+  function wallAt(c, ship, q, n, x, yt, d1) {
+    const go = (name, img) => piece(c, ship, name, x - 14, x + 5, yt - 2, yt + 107, -49, d1, img); go(n); if (!q) return;
+    if (q.dark) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); go(n + 'dark'); c.restore(); } if (q.red > 0) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); c.globalAlpha *= q.red; go(n, solid(n, RED)); c.restore(); }
+  }
+  function opening(c, ship, r, h = 84.5) { const x0 = pxOf(ship, r.x); c.beginPath(); hole(c, ship, { x0, x1: x0 + r.w * 1.5, yt: pyOf(ship, r.y) }, h); }      // the hole she is looked into through
   /** The frame round one of her rooms (the pen is the caller's). False: not in 3D. */
   function frameRoom(c, ship, r, fill = null) { if (!on() || !has(ship) || !r) return false; opening(c, ship, r); c.stroke(); if (fill) { c.fillStyle = fill; c.fill(); } return true; }
   const signs = { on: true };
   const airOf = (ship, r) => { const ro = ship.oxygen.getRoom(r.id), a = ro ? (ro.level ?? ro.o2 ?? ro.oxygen ?? 100) : 100; return a > 1 ? a / 100 : a; };
-  /** The colour of a room in trouble lies on all three rows of it (jj): grey without power (the dark picture), red without air. */
-  function rooms(c, ship) {
-    const dark = ship.rooms.filter(r => !lit(ship, r));
-    if (dark.length === ship.rooms.length) layer(c, ship, 'dark'); else dark.forEach(r => { c.save(); opening(c, ship, r); c.clip(); layer(c, ship, 'dark'); c.restore(); });
-  }
+  /** The colour of a room in trouble lies on all of it (jj): grey without power (the dark picture), red without air. */
+  function rooms(c, ship) { ship._isoCells.flat().forEach(q => { if (q.dark) inCell(c, ship, q, 105, () => layer(c, ship, 'dark')); }); }
   function tints(c, ship, k) {
-    ship.rooms.forEach(r => {
-      if ((pyOf(ship, r.y) > 120 ? 1 : 0) !== k) return; const f = airOf(ship, r); if (f < 0.7) { c.save(); opening(c, ship, r, 84.5); c.fillStyle = `rgba(255,40,60,${0.44 * (1 - f / 0.7)})`; c.fill(); c.restore(); }
-      if (r._hitFlash > 0) { c.save(); opening(c, ship, r, 84.5); c.fillStyle = `rgba(255,255,255,${0.6 * r._hitFlash})`; c.fill(); c.strokeStyle = `rgba(255,90,110,${r._hitFlash})`; c.lineWidth = 2; c.stroke(); c.restore(); }
+    ship._isoCells[k].forEach(q => {
+      const wash = (col) => inCell(c, ship, q, 84.5, () => { c.fillStyle = col; const p = P(ship, q.x0, q.yt, 0); c.fillRect(p.x - 90, p.y - 90, 330, 260); });
+      if (q.red > 0) wash(`rgba(255,40,60,${q.red})`); if (q.hit > 0) { wash(`rgba(255,255,255,${0.6 * q.hit})`); c.save(); opening(c, ship, q.r); c.strokeStyle = `rgba(255,90,110,${q.hit})`; c.lineWidth = 2; c.stroke(); c.restore(); }
     });
   }
   /** On the wall over the module's desk hangs its own screen: the module's sign, its damage; dead when the module is. */
@@ -362,9 +437,21 @@ const Iso = (() => {
     if (run) { c.save(); c.globalAlpha = 0.30 + 0.05 * Math.sin(t * 3 + r.x); c.fillStyle = col; c.fillRect(0, 0, 24, 18.2); c.restore(); }
     c.save(); if (gone) c.globalAlpha = Math.sin(t * 9) > -0.3 ? 0.9 : 0.25; try { Renderer.drawSystemIcon(c, s.type, 12, bad ? 7.6 : 9.1, bad ? 14 : 17, gone ? '#ff4a5a' : run ? '#ffffff' : '#76808f', 1, true); } catch (e) { /* a picture */ } c.restore();
     if (bad > 0) for (let i = 0; i < n; i++) { c.fillStyle = i < n - bad ? '#22f08e' : '#ff2d44'; c.fillRect(2 + i * 20 / n, 14.6, 20 / n - 1.2, 2.6); }
+    if (ship._isoHot?.r === r && t - ship._isoHot.t < 0.08) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; c.strokeRect(-0.6, -0.6, 25.2, 19.4); }
     if (run) { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, (t * 9 + r.x) % 18, 24, 1.4); }
     c.restore();
     if (run) { const m = P(ship, pxOf(ship, r.x) + 69, pyOf(ship, r.y) + 46, B1 - 8), g = c.createRadialGradient(m.x, m.y, 3, m.x, m.y, 22), q = rgb(col); g.addColorStop(0, `rgba(${q},0.20)`); g.addColorStop(1, `rgba(${q},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(m.x - 22, m.y - 22, 44, 44); c.restore(); }
+  }
+  /* THE MODULE UNDER THE POINTER (update400, jj 29.12 08:33: „info na modułach jak najedziemy, brakuje tego"): its screen answers at once, the machine
+     itself when the pointer rests on it — an order given across the room must not open a card on the way (jj 6.10: „przeszkadza"). */
+  const _rest = { key: null, t: 0 };
+  function moduleAt(ship, X, Y, slow = 0.35, now = performance.now() / 1000) {
+    if (!on() || !has(ship)) return null; const inside = (L) => { let n = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if ((L[i].y > Y) !== (L[j].y > Y) && X < (L[j].x - L[i].x) * (Y - L[i].y) / (L[j].y - L[i].y) + L[i].x) n = !n; return n; };
+    const box = (r, x0, x1, y0, y1, d) => { const x = pxOf(ship, r.x), y = pyOf(ship, r.y); return inside([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([a, b]) => P(ship, x + a, y + b, d))); };
+    for (const r of ship.rooms) if (r.system && box(r, 52, 86, 31, 58, B1 - 8)) { ship._isoHot = { r, t: _T }; return r.system; }
+    const r = ship.rooms.find(q => q.system && box(q, 50, 148, 24, 82, 16)); if (!r) { if (_rest.ship === ship) _rest.key = null; return null; }
+    if (_rest.key !== r.id || _rest.ship !== ship || Math.hypot(X - _rest.x, Y - _rest.y) > 14) { Object.assign(_rest, { key: r.id, ship, t: now, x: X, y: Y }); return null; }
+    if (now - _rest.t < slow) return null; ship._isoHot = { r, t: _T }; return r.system;
   }
   /** The air of the room, five lamps on the wall by its door: blue, then yellow, then the last one red. */
   function air(c, ship, x, yt) {
@@ -378,15 +465,19 @@ const Iso = (() => {
   /** The door in the wall at x: a leaf that goes up; at the bow a hatch as thick as her side, that slides into the wall. */
   function door(c, ship, x, yt, t) {
     ship.doors.forEach(d => {
-      const deck = d.y - ship.roomBounds().y > 70 ? 1 : 0, y0 = 60 + deck * 105, px = near(pxOf(ship, d.x), DECKS[deck]); if (px !== x || y0 !== yt) return; const k0 = Math.max(0, Math.min(1, d.openness ?? (d.open ? 1 : 0)), d._isoPass > _T ? 1 : 0); d._isoK ??= k0; d._isoK += Math.max(-1, Math.min(1, (k0 - d._isoK) * 1e3)) * Math.min(Math.abs(k0 - d._isoK), _dt * (d.isAirlock ? 1.9 : 6)); const k = d._isoK;
+      const deck = d.y - ship.roomBounds().y > 70 ? 1 : 0, y0 = 60 + deck * 105, px = near(pxOf(ship, d.x), DECKS[deck]); if (px !== x || y0 !== yt) return; const k0 = Math.max(0, Math.min(1, d.openness ?? (d.open ? 1 : 0)), d._isoPass > _T ? 1 : 0); d._isoK ??= k0; d._isoK += Math.max(-1, Math.min(1, (k0 - d._isoK) * 1e3)) * Math.min(Math.abs(k0 - d._isoK), _dt * (d.isAirlock ? 1.9 : 3.6)); const k = d._isoK;
       if (d.isAirlock && x === 128) { const m = P(ship, 133, y0 + 44, B0 - 8); c.fillStyle = 'rgba(6,9,16,0.85)'; c.beginPath(); c.roundRect(m.x - 5, m.y - 4, 10, 8, 2); c.fill(); c.fillStyle = k > 0.5 ? '#ff2d44' : '#22f08e'; c.beginPath(); c.arc(m.x, m.y, 2.2, 0, 7); c.fill(); return; }
-      const hole = (X, top) => { c.beginPath(); [[-19, y0 + top], [11, y0 + top], [11, y0 + 84], [-19, y0 + 84]].forEach(([dd, y], i) => { const p = P(ship, X, y, dd); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); };
+      const q = ship._isoCells[deck].find(z => z.x1 === px) ?? null, veil = (n, go) => { if (q?.dark) { c.save(); c.globalAlpha *= 0.60; go(solid(n, NIGHT)); c.restore(); } if (q?.red > 0) { c.save(); c.globalAlpha *= q.red; go(solid(n, RED)); c.restore(); } };      // the door in the light and the air of the room it is seen from
+      const mouth = (L) => { c.beginPath(); L.forEach(([X, y, dd], i) => { const p = P(ship, X, y0 + y, dd); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }, bowl = [[px - 4, 25, -18.6], [px - 8.6, 25, 10.6], [px - 8.6, 80.4, 10.6], [px - 4, 80.4, -18.6]];
       if (d.isAirlock) {
-        if (k > 0.02) { const m = P(ship, px + 12, y0 + 56, -4), g = c.createRadialGradient(m.x, m.y, 2, m.x, m.y, 20); g.addColorStop(0, `rgba(255,60,70,${0.50 * k * (0.7 + 0.3 * Math.sin(t * 7))})`); g.addColorStop(1, 'rgba(255,60,70,0)'); c.save(); hole(px - 3, 25); c.clip(); c.fillStyle = g; c.fillRect(m.x - 22, m.y - 30, 44, 60); c.restore(); }
-        if (k < 0.995) { const o = P(ship, px, y0, 0), base = P(ship, 773, 60, 0); c.save(); c.beginPath(); [[-19, 25], [11, 25], [11, 84], [-19, 84]].forEach(([dd, y], i) => { const p = P(ship, px - (i === 0 || i === 3 ? 13 : 4), y0 + y, dd); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, 'hatch', o.x - base.x + DEP.x * 31 * k, o.y - base.y + DEP.y * 31 * k); c.restore(); }
+        if (k > 0.02) { const m = P(ship, px + 12, y0 + 56, -4), g = c.createRadialGradient(m.x, m.y, 2, m.x, m.y, 20); g.addColorStop(0, `rgba(255,60,70,${0.50 * k * (0.7 + 0.3 * Math.sin(t * 7))})`); g.addColorStop(1, 'rgba(255,60,70,0)'); c.save(); mouth(bowl); c.clip(); c.fillStyle = g; c.fillRect(m.x - 22, m.y - 30, 44, 60); c.restore(); }
+        if (k < 0.995) { const o = P(ship, px, y0, 0), base = P(ship, 773, 60, 0), go = (i) => layer(c, ship, 'hatch', o.x - base.x + DEP.x * 31 * k, o.y - base.y + DEP.y * 31 * k, i); c.save(); mouth(bowl); c.clip(); go(); veil('hatch', go); c.restore(); }
         lamp(c, P(ship, px - 12.6, y0 + 33, -23), k > 0.5 ? '#ff2d44' : '#22f08e', 1.9); return;
       }
-      if (k < 0.995) { const o = P(ship, px, y0, 0), base = P(ship, 323, 60, 0); c.save(); hole(px, 25); c.lineWidth = 1; c.clip(); layer(c, ship, 'leaf', o.x - base.x, o.y - base.y - k * 59 * 0.688 * cE); c.restore(); }
+      if (k < 0.995) {                                                        // two halves (update400): one goes up behind the lintel, one down behind the sill, and the frame stays clear of both
+        const o = P(ship, px, y0, 0), base = P(ship, 323, 60, 0), u = k * k * (3 - 2 * k) * K * 0.01 * cE / C12, half = (n, dy) => { const go = (i) => layer(c, ship, n, o.x - base.x, o.y - base.y + dy, i); go(); veil(n, go); };
+        c.save(); c.beginPath(); doorway(c, ship, px, y0, 82.6); c.clip(); half('leaf_down', 42 * u); half('leaf_up', -38 * u); c.restore();
+      }
       lamp(c, P(ship, px - 5, y0 + 33, -21), d.hackT > 0 ? '#ffb020' : d.mode === 'closed' ? '#ff2d44' : '#22f08e', 1.7);
     });
   }
@@ -394,24 +485,56 @@ const Iso = (() => {
   function lift(c, ship) {
     (ship.elevators?.shafts ?? []).forEach(s => { const o = P(ship, pxOf(ship, s.x), pyOf(ship, s._cabinY + FEET + DROP - 2), 0), z = P(ship, pxOf(ship, s.x), 249, 0); c.save(); if (!s.powered) c.globalAlpha = 0.6; layer(c, ship, 'car', o.x - z.x, o.y - z.y); c.restore(); });
   }
+  /* HOW THEY MOVE (update400, jj 29.12 08:33: „przemieszczanie się szczurów i pająków do poprawienia"). The rules put a rat half a module further
+     in one jump and through a wall in none; what is seen runs after that place on its own feet: along the duct, under the lift, up its rail to the
+     other deck, quicker when it is behind, and its legs go as far as it does. It changes its lane only as it runs, and sits when it is there. */
+  const GAIT = { rat: { v: 92, step: 25 }, mouse: { v: 108, step: 17 }, spider: { v: 62, step: 15 } };
+  const breed = (p) => (p.kind === 'spider' ? 'spider' : (p.level ?? 1) < 2 ? 'mouse' : 'rat');
+  const laneOf = (p, t) => (Math.sin(t * 0.23 + String(p.id ?? '').split('').reduce((a, b) => (a * 31 + b.charCodeAt(0)) % 997, 7)) > 0 ? 27 : -33);
+  function scurry(ship, t, dt) {
+    ship.pests.forEach(p => {
+      if (!p || p.dead || p.dormant || p.big) return; const r = ship.getRoomById(p.roomId); if (!r) return; const G = GAIT[breed(p)], to = p._climb ? ship.getRoomById(p._climb.to) ?? r : r, K_ = pyOf(ship, to.y) > 120 ? 1 : 0, X = p._climb ? 300 : Math.max(pxOf(ship, r.x) + 9, Math.min(pxOf(ship, r.x + r.w) - 9, pxOf(ship, p.x)));
+      const q = p._isoV ??= { k: pyOf(ship, r.y) > 120 ? 1 : 0, x: X, d: laneOf(p, t), run: 0, f: p._facing ?? 1, v: 0 };
+      if (p._pounce) { q.leap = Math.max(0, Math.min(1, p._pounce.t / PEST_TUNING.POUNCE_SECONDS)); q.k = K_; return; } q.leap = 0;
+      if (q.climb != null) { const y1 = 161 + K_ * 105, dy = y1 - q.y, s = G.v * 0.75 * dt; q.run += s / G.step; q.climb = Math.sign(dy) || 1; if (Math.abs(dy) <= s) { q.k = K_; q.climb = null; q.d = 27; } else q.y += Math.sign(dy) * s; return; }
+      const shaft = q.k !== K_ && (ship.elevators?.shafts ?? []).length > 0, tx = shaft ? 289 : X, dx = tx - q.x, want = Math.min(G.v * (Math.abs(dx) > 90 ? 1.6 : 1), Math.abs(dx) * 5); q.v += (want - q.v) * Math.min(1, dt * 9); const s = Math.min(Math.abs(dx), q.v * dt);
+      if (Math.abs(dx) > 0.8) { q.x += Math.sign(dx) * s; q.f = dx > 0 ? 1 : -1; q.run += s / G.step; const lane = shaft ? 27 : laneOf(p, t); q.d += Math.max(-1, Math.min(1, lane - q.d)) * Math.min(Math.abs(lane - q.d), s * 0.55); q.rest = 0; }
+      else { q.rest = (q.rest ?? 0) + dt; if (shaft) { q.climb = K_ > q.k ? 1 : -1; q.y = 161 + q.k * 105; } }
+    });
+  }
+  /** Its picture now: eight to a row — six of a run, sitting, looking up (a spider: standing, ready to spring). */
+  function vermin(p, q, leap = false) {
+    const b = breed(p), z = (b === 'spider' ? 0.86 : b === 'mouse' ? 0.76 : 1.14) / FHD, still = (q.rest ?? 0) > 0.12 && q.climb == null && !leap, f = leap ? 7 : still ? 6 + (Math.sin(_T * 1.3 + q.x) > 0.72 ? 1 : 0) : ((Math.floor(q.run * 6) % 6) + 6) % 6, row = (b === 'spider' ? 2 : 0) + (q.f < 0 ? 1 : 0);
+    return (c, x, y, up) => c.drawImage(IMG.vermin, f * 48, (up ? row - row % 2 : row) * 32, 48, 32, x - 24 * z, y - 24 * z, 48 * z, 32 * z);
+  }
+  /** Out through the grating onto a man, and back. */
+  function leaps(c, ship, t) {
+    ship.pests.forEach(p => {
+      const q = p?._isoV; if (!q?.leap || p.dead || !p._pounce) return; const w = ship.crew.find(m => m.id === p._pounce.victimId), a = w?._isoAt?.ship === ship ? w._isoAt : null; if (!a) return;
+      const o = P(ship, q.x, 146 + q.k * 105, MID), u = q.leap, k = Math.sin(Math.PI * u), x = o.x + (a.x - o.x) * Math.min(1, k * 1.15), y = o.y + (a.y - 19 - o.y) * k - 10 * Math.sin(Math.PI * Math.min(1, u * 2)) * (u < 0.5 ? 1 : 0); q.f = (a.x >= o.x) === (u < 0.5) ? 1 : -1; vermin(p, q, true)(c, x, y + 6);
+    });
+  }
   /** WHAT RUNS UNDER HER DECKS: rats, mice, spiders, and the cat after them. They wander across the duct: by the open side they are seen
    *  behind the bars, further in through the grating people walk on (jj). The rules keep them in the duct over the room; here it is the one under it. */
   function ducts(c, ship, k, t) {
     const seen = (id) => trial || !ship.pestVisible || ship.pestVisible(id), L = [];      // the trial shows them all: that is what they are there for
      /* two lanes: by the open side, behind the bars (-33), and right under the grating (+27: what runs there is seen down through it) */
-    const add = (q, r, go) => {
-      const n = String(q.id ?? '').split('').reduce((a, b) => (a * 31 + b.charCodeAt(0)) % 997, 7), want = Math.sin(t * 0.37 + n) > 0 ? 27 : -33; q._isoD ??= want; q._isoD += Math.max(-1, Math.min(1, want - q._isoD)) * Math.min(Math.abs(want - q._isoD), 26 * _dt);
-      const s = P(ship, Math.max(pxOf(ship, r.x) + 10, Math.min(pxOf(ship, r.x + r.w) - 10, pxOf(ship, q.x))), pyOf(ship, r.y) + 101, q._isoD), near_ = Math.max(0, 1 - Math.min(Math.abs(q._isoD + 33), Math.abs(q._isoD - 27)) / 12);
-      L.push({ d: q._isoD, r, go: () => { const g = c.createRadialGradient(s.x, s.y - 5, 1, s.x, s.y - 5, 22); g.addColorStop(0, 'rgba(255,186,96,0.95)'); g.addColorStop(0.5, 'rgba(255,150,60,0.45)'); g.addColorStop(1, 'rgba(255,130,40,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.beginPath(); c.ellipse(s.x, s.y - 5, 22, 10, -0.18, 0, 7); c.fill(); c.restore(); go(s); }, over: () => { if (near_ <= 0) return; c.save(); c.globalAlpha *= 0.42 * near_; go(s); c.restore(); } });
+    const add = (x, d, go) => {
+      const s = P(ship, x, 161 + k * 105, d), near_ = Math.max(0, 1 - Math.min(Math.abs(d + 33), Math.abs(d - 27)) / 12), i = Math.max(0, DECKS[k].findIndex((e, j) => x < (DECKS[k][j + 1] ?? 1e9)));
+      const in_ = (fn) => { const q = ship._isoCells[k][i]; c.save(); if (q) { c.beginPath(); hole(c, ship, q, 106.5); c.clip(); } fn(); c.restore(); };      // seen in its own bay only: behind a post it is behind the post
+      L.push({ d, i, go: () => in_(() => { const g = c.createRadialGradient(s.x, s.y - 5, 1, s.x, s.y - 5, 22); g.addColorStop(0, 'rgba(255,186,96,0.95)'); g.addColorStop(0.5, 'rgba(255,150,60,0.45)'); g.addColorStop(1, 'rgba(255,130,40,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.beginPath(); c.ellipse(s.x, s.y - 5, 22, 10, -0.18, 0, 7); c.fill(); c.restore(); go(s); }), over: () => { if (near_ > 0) in_(() => { c.globalAlpha *= 0.42 * near_; go(s); }); } });
     };
     const on_ = (r) => r && (pyOf(ship, r.y) > 120 ? 1 : 0) === k;
     ship.pests.forEach(p => {
-      const r = ship.getRoomById(p.roomId); if (!p || p.dead || p._climb || p.big || !on_(r) || !seen(p.roomId)) return; const sp = p.kind === 'spider', mouse = !sp && (p.level ?? 1) < 2, z = (sp ? 0.82 : mouse ? 0.74 : 1.12) / FHD, f = Math.floor(t * (mouse ? 13 : 9) + (p.x | 0) * 0.2) % 4, row = (sp ? 2 : 0) + ((p._facing ?? 1) < 0 ? 1 : 0);
-      if (p.dormant) { if (p.revealed) L.push({ d: 0, r, go: () => plane(c, B0 + 12, () => p.draw(c, ship), (pyOf(ship, r.y) + 102 - pyOf(ship, Pest.ductFloor(r))) / 1.5) }); return; } add(p, r, (s) => c.drawImage(IMG.vermin, f * 48, row * 32, 48, 32, s.x - 24 * z, s.y - 26 * z, 48 * z, 32 * z));
+      if (!p || p.dead || p.big) return; const r = ship.getRoomById(p.roomId); if (!r || !seen(p.roomId)) return;
+      if (p.dormant) { if (p.revealed && on_(r)) L.push({ d: 0, i: Math.max(0, DECKS[k].indexOf(near(pxOf(ship, r.x), DECKS[k]))), go: () => plane(c, B0 + 12, () => p.draw(c, ship), (pyOf(ship, r.y) + 102 - pyOf(ship, Pest.ductFloor(r))) / 1.5) }); return; }
+      const q = p._isoV; if (!q || q.k !== k || q.leap) return; const v = vermin(p, q);
+      if (q.climb != null) { const s = P(ship, 289, q.y, 30); c.save(); c.translate(s.x, s.y); c.rotate(q.climb < 0 ? -Math.PI / 2 : Math.PI / 2); v(c, 0, 0, true); c.restore(); return; }
+      add(q.x, q.d, (s) => v(c, s.x, s.y));
     });
-    ship.crew.forEach(m => { const r = m && m.isPet && m._ductY != null && !m.dead ? ship.getRoomById(m.roomId) : null; if (on_(r)) add(m, r, (s) => { const q = posed(m, 'walk', t); m._isoAt = { x: s.x, y: s.y, t, rot: 0, gy: s.y, ship }; if (q) { c.save(); c.translate(s.x, s.y); put(c, q, 0.86 / FHD); c.restore(); } }); });
+    ship.crew.forEach(m => { const r = m && m.isPet && m._ductY != null && !m.dead ? ship.getRoomById(m.roomId) : null; if (!on_(r)) return; const E = DECKS[k], z = m._isoV ??= { d: -33, x: pxOf(ship, m.x) }, x = Math.max(E[0] + 10, Math.min(E[E.length - 1] - 10, pxOf(ship, m.x))), gone = Math.abs(x - z.x); z.x = x; if (gone > 0.05) z.d += Math.max(-1, Math.min(1, laneOf(m, t) - z.d)) * Math.min(Math.abs(laneOf(m, t) - z.d), gone * 0.5); add(x, z.d, (s) => { const q = posed(m, 'walk', t); m._isoAt = { x: s.x, y: s.y, t, rot: 0, gy: s.y, ship }; if (q) { c.save(); c.translate(s.x, s.y); put(c, q, 0.86 / FHD); c.restore(); } }); });
     if (!L.length) return; L.sort((a, b) => b.d - a.d).forEach(q => q.go());
-    new Set(L.map(q => q.r)).forEach(r => piece(c, ship, lit(ship, r) ? 'bars' : 'barsdark', pxOf(ship, r.x), pxOf(ship, r.x + r.w), pyOf(ship, r.y) + 81, pyOf(ship, r.y) + 106.5, B0 - 2, B1)); L.forEach(q => q.over?.());      // a hint of them on the bars themselves, or the bars are all one sees
+    new Set(L.map(q => q.i)).forEach(i => { const q = ship._isoCells[k][i]; if (!q) return; c.save(); c.beginPath(); hole(c, ship, q, 106.5); c.clip(); piece(c, ship, q.dark ? 'barsdark' : 'bars', q.x0, q.x1, q.yt + 81, q.yt + 106.5, B0 - 2, B1); c.restore(); }); L.forEach(q => q.over?.());      // a hint of them on the bars themselves, or the bars are all one sees
   }
   const SOCK = [398, 548, 698];
   /** Her guns where her sockets are, their muzzles where the barrels end: the side view's own list, for the shots (ship.js). */
@@ -485,8 +608,8 @@ const Iso = (() => {
   /** The near face of the upper deck, over whatever reaches up to it from the lower one: heads, lamps, the lift on its way (jj: the marks of a
    *  lower module lay on the grille of the one above). */
   function ceiling(c, ship) {
-    const E = DECKS[0]; for (let i = 0; i < E.length - 1; i++) { if (E[i] >= 473) break; const r = bay(ship, E[i], 60); c.save(); c.beginPath(); [[E[i] - 4, 143.4], [E[i + 1] + 4, 143.4], [E[i + 1] + 4, 166], [E[i] - 4, 166]].forEach(([x, y], j) => { const p = P(ship, x, y, B0 - 1); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, bright(ship, r) ? 'open' : 'dark'); c.restore(); }
-    layer(c, ship, 'slab');
+    const E = DECKS[0]; for (let i = 0; i < E.length - 1; i++) { if (E[i] >= 473) break; c.save(); c.beginPath(); [[E[i] - 4, 143.4], [E[i + 1] + 4, 143.4], [E[i + 1] + 4, 166], [E[i] - 4, 166]].forEach(([x, y], j) => { const p = P(ship, x, y, B0 - 1); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, ship._isoCells[0][i].dark ? 'dark' : 'open'); c.restore(); }
+    layer(c, ship, 'slab'); ship._isoCells.forEach(L => { const q = L.find(z => !z.r && z.x0 === 278); if (!q || !q.dark && !(q.red > 0)) return; c.save(); c.beginPath(); hole(c, ship, q, q.dark ? 106.5 : 84.5); c.clip(); if (q.dark) layer(c, ship, 'slabdark'); if (q.red > 0) { c.globalAlpha *= q.red; c.beginPath(); hole(c, ship, q); c.clip(); layer(c, ship, 'slab', 0, 0, solid('slab', RED)); } c.restore(); });
   }
   function draw(ctx, ship) {
     const t = _T, dt = _dt;
@@ -495,13 +618,13 @@ const Iso = (() => {
       if (W) { ctx.translate(W.x, W.y); const o = P(ship, 450, 180, 0); ctx.translate(o.x, o.y); ctx.rotate(W.r); ctx.translate(-o.x, -o.y); }
       const shut = Math.max(0, Math.min(1, ship.roofAlpha ?? 0));
       if (shut < 1) {
-        const wall = (yt) => piece(ctx, ship, bright(ship, bay(ship, 128, yt)) ? 'shaft' : 'shaftdark', 272, 284, yt - 2, yt + 107, -49, B1 + 2);
-        layer(ctx, ship, 'open'); rooms(ctx, ship); plane(ctx, B1 - 2, () => ship.breaches.draw(ctx), DROP / 2); stand(ship, t, dt); ship.crew.forEach(m => { if (m) m._isoShip = ship; });
+        dress(ship); cells(ship); const wall = (k) => wallAt(ctx, ship, ship._isoCells[k][0], 'wall', 278, 60 + k * 105, B1 + 2);
+        layer(ctx, ship, 'open'); rooms(ctx, ship); plane(ctx, B1 - 2, () => ship.breaches.draw(ctx), DROP / 2); stand(ship, t, dt); scurry(ship, t, dt); ship.crew.forEach(m => { if (m) m._isoShip = ship; });
         ducts(ctx, ship, 1, t); tints(ctx, ship, 1); ship.rooms.forEach(r => { if (pyOf(ship, r.y) > 120) screen(ctx, ship, r, t); });
-        lift(ctx, ship); ship.crew.forEach(m => { if (m && m._ridingShaft && m._isoP) man(ctx, ship, m, t); }); wall(165); door(ctx, ship, 473, 165, t); deck(ctx, ship, 1, t);
-        ceiling(ctx, ship); ducts(ctx, ship, 0, t); tints(ctx, ship, 0); ship.rooms.forEach(r => { if (pyOf(ship, r.y) <= 120) screen(ctx, ship, r, t); }); wall(60); door(ctx, ship, 773, 60, t); deck(ctx, ship, 0, t);
+        lift(ctx, ship); ship.crew.forEach(m => { if (m && m._ridingShaft && m._isoP && !m.carriedBy) man(ctx, ship, m, t); }); wall(1); door(ctx, ship, 473, 165, t); deck(ctx, ship, 1, t);
+        ceiling(ctx, ship); ducts(ctx, ship, 0, t); tints(ctx, ship, 0); ship.rooms.forEach(r => { if (pyOf(ship, r.y) <= 120) screen(ctx, ship, r, t); }); wall(0); door(ctx, ship, 773, 60, t); deck(ctx, ship, 0, t);
         plane(ctx, D0, () => { if (ship.zeroG) ship._drawZeroGMotes?.(ctx, t); ship.drones.forEach(d => d.draw(ctx, ship)); if (ship.inspectors) ship.inspectors.forEach(q => q?.draw?.(ctx)); if (typeof Particles !== 'undefined') Particles.draw(ctx, 0); }, DROP);
-        layer(ctx, ship, 'front'); air(ctx, ship, 773, 60); air(ctx, ship, 473, 165); ship.rooms.forEach(r => { const f = airOf(ship, r); if (f < 0.5) { ctx.save(); opening(ctx, ship, r, 84.5); ctx.fillStyle = `rgba(255,40,60,${0.16 * (1 - f / 0.5)})`; ctx.fill(); ctx.restore(); } });
+        layer(ctx, ship, 'front'); air(ctx, ship, 773, 60); air(ctx, ship, 473, 165); leaps(ctx, ship, t); burial(ctx, ship, t);
         ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
       }
       if (shut > 0) { ctx.save(); ctx.globalAlpha *= shut; layer(ctx, ship, 'shut'); ctx.restore(); }
@@ -535,6 +658,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { STAY, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.mods; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

@@ -6842,7 +6842,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* …and a painted sky, when the yards' painters sent one (update199) */
     /* A DOCKED HULK IS SEEN AS IT WAS DOCKED (update324): the docking's own sky, no plain under it, the sleeve out */
     const _iso = typeof Iso !== 'undefined' && Iso.on();                  // the 3D fight (update397)
-    if (_iso) Iso.tick(_paused || _B().open);                             // its own clock: one step a frame, none in pause (update399)
+    if (_iso) { Iso.tick(_paused || _B().open); Iso.aiming = !!_selectedWeapon; }                             // its own clock: one step a frame, none in pause (update399)
     const _docked = _wreckMode && !!_enemyShip?._sleeve;
     if (_docked) Renderer.drawBackground(0);
     else if (_iso) Iso.ground(ctx, _chaseScroll.ground);
@@ -11214,7 +11214,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Base.setCorp?.('terra'); Save.startRun();
     const at = Ship.stationFor('scout', true); _playerShip = new Ship('scout', true, at.x, at.y);
     [['Nyx', 'phoenix'], ['Eli', 'pegasus'], ['Una', 'aquarius'], ['Vex', 'terra']].forEach(([name, race]) => _playerShip.addCrew(new CrewMember({ name, isPlayer: true, race })));
-    _playerShip.reactor.level = 8; Tanks.ensure?.(_playerShip); _playerShip._allocateDefaultPower?.(); _playerShip.assignStations?.();
+    /* EVERY MODULE IN ITS TURN (update400: the modules are blocks now, and any of them goes into any bay): a fight more, the next one in our spare bay
+       and another in theirs, and theirs stand in another order than ours. Which one it is lives as long as the tab. */
+    const turn = (() => { try { const n = Number(sessionStorage.getItem('isoTurn') ?? 0) || 0; sessionStorage.setItem('isoTurn', String(n + 1)); return n; } catch (e) { return 0; } })() % ISO_FITS.length, fits = ISO_FITS[turn];
+    _playerShip.addModule(fits.ours); _playerShip.reactor.level = 9; Tanks.ensure?.(_playerShip); _playerShip._allocateDefaultPower?.(); _playerShip.assignStations?.();
     for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
     const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
     _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0; _isoStorm = false; _isoQuiet = _isoRats = 0;
@@ -11235,7 +11238,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* a fight and nothing but: a ship of our own house would trade instead of shooting, a beaten one would surrender or run */
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
-    if (_enemyShip?.getSystem('carbonite')) _enemyShip.stripModule('carbonite');      // the trial has no picture of that module: her hold is a hold
+    if (_enemyShip) {
+      if (_enemyShip.getSystem('carbonite')) _enemyShip.stripModule('carbonite');
+      if (_enemyShip.addModule(fits.theirs)) { const x = _enemyShip.getSystem(fits.theirs); _enemyShip.reactor.level += 2; x.power = x.desiredPower = Math.min(x.level, 2); }
+      fits.swap.forEach(([a, b]) => _swapBays(_enemyShip, a, b)); _enemyShip.assignStations?.();
+    }
+    if (typeof CrewArms !== 'undefined') CrewArms.TUNE.AIM_ACROSS = CREW_ARMS.laser_rifle.every;      // jj 29.12 08:33: down on one knee, a bar, a shot — and no console meanwhile
     /* WHAT HE ASKED TO SEE IN IT (update399, jj 29.12 06:32): a knife and a laser rifle among his hands, a cat, a rat and a mouse, spiders
        on theirs; both hulls with doors at the bow only; nothing held back by a chapter not played yet — the boarding was. */
     if (typeof Story !== 'undefined') Story.on = () => true;
@@ -11246,6 +11254,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const far = (s, i) => s.rooms[(i * 3 + 2) % s.rooms.length];
       [[_playerShip, 'rat', 2, 0], [_playerShip, 'rat', 1, 1], [_enemyShip, 'spider', 1, 0], [_enemyShip, 'rat', 2, 2]].forEach(([s, kind, level, i]) => { if (s) s.addPest(new Pest({ kind, level, roomId: far(s, i).id, x: far(s, i).cx })); });
     }
+  }
+  const ISO_FITS = [
+    { ours: 'medbay', theirs: 'autorepair', swap: [['r_oxygen', 'r_weapons']] }, { ours: 'shields', theirs: 'medbay', swap: [['r_reactor', 'r_oxygen']] }, { ours: 'autorepair', theirs: 'cloaking', swap: [['r_reactor', 'r_weapons']] },
+    { ours: 'cloaking', theirs: 'carbonite', swap: [['r_hold', 'r_weapons']] }, { ours: 'carbonite', theirs: 'tractor', swap: [['r_hold', 'r_oxygen'], ['r_weapons', 'r_reactor']] }, { ours: 'tractor', theirs: 'medbay', swap: [['r_hold', 'r_reactor']] },
+  ];
+  /** What stands in one bay goes to the other, and the other way round (the trial's enemy, update400). */
+  function _swapBays(ship, a, b) {
+    const A = ship?.getRoomById(a), B = ship?.getRoomById(b); if (!A || !B) return false; [A.system, B.system] = [B.system, A.system]; [A.type, B.type] = [B.type, A.type]; [A, B].forEach(r => { if (r.system) ship._fitSystemToRoom(r.system, r); }); ship.weapons.forEach(w => { if (w?.roomId === a) w.roomId = b; else if (w?.roomId === b) w.roomId = a; }); ship._reslotGuns?.(); return true;
   }
   /** The cat is quick, and he wants to see her at it: twenty seconds after the last one another comes up the ducts, a mouse and a rat by turns. */
   function _isoVermin(dt) {
