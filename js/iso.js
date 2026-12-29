@@ -81,16 +81,20 @@ const Iso = (() => {
      clock ship by ship: the second one drawn got the moment since the first, a hundredth of a frame, and her people crept after themselves. */
   let _T = 0, _dt = 0, _real = null;
   function tick(hold = false, r = performance.now() / 1000) { const d = _real == null ? 0 : Math.max(0, Math.min(0.05, r - _real)); _real = r; _dt = hold ? 0 : d; _T += _dt; return _dt; }
-  let _on = trial, _ready = false;
+  let _on = trial, _ready = false, _coming = null;
   const on = () => _on && _ready;
+  /** `fn` with the view off: a picture from the side in the middle of a 3D fight — the jump that led to it (update403). */
+  function aside(fn) { const was = _on; _on = false; try { return fn(); } finally { _on = was; } }
+  /** Has this module its block in her house's own sheet? */
+  const block = (ship, type) => !!META?.house[H(ship).house]?.at[type];
   /** Where the corner of a hull's room box stands in the world. */
   const station = (isPlayer, key) => { const p = isPlayer ? HOME : FOE, r = HULLS[key]?.rise?.[isPlayer ? 0 : 1] ?? 0; return { x: p.x, y: p.y - r / MX.d }; };
 
   /* ── the pictures ── */
   const IMG = {}; let META = null;
   const pic = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { IMG[n] = i; ok(true); }; i.onerror = () => ok(false); i.src = META.sheet[n] ?? `art/iso_${n}.webp`; });
-  async function load() {
-    if (_ready) return true;
+  const load = () => (_ready ? Promise.resolve(true) : _coming ??= _fetch().catch(() => { _on = false; return false; }).finally(() => { _coming = null; }));      // asked for twice, fetched once (update403)
+  async function _fetch() {
     if (!window.IsoData) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isodata.js'; e.onload = e.onerror = ok; document.head.appendChild(e); });
     META = window.IsoData ?? null; if (!META) { _on = false; return false; }
     const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', ...Object.values(META.house).map(q => q.sheet), ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
@@ -717,6 +721,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { stay, CLOSE, HULLS, SHELL, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { stay, CLOSE, HULLS, SHELL, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, get ready() { return _ready; }, aside, block, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

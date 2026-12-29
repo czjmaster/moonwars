@@ -1796,7 +1796,7 @@ async function session16(browser) {
   try {
     const at = (fn, a) => page.evaluate(fn, a);
     await page.goto(host.url, { waitUntil: 'load' }); await waitForBoot(page);
-    ok(await at(() => !Iso.trial && !Iso.on() && !window.IsoData), 'the game as always: no 3D, none of its pictures asked for');
+    ok(await at(() => !Iso.trial && !Iso.on()), 'the title as always: nothing of it in 3D');
     await at(() => { Save.reset?.(); Save.load?.(); Save.setSetting?.('masterVolume', 0.37); localStorage.setItem('mine', 'as it was'); });
     await page.reload({ waitUntil: 'load' }); await waitForBoot(page); await page.waitForTimeout(500);      // the game's own first writing, done before we look
     const had = await at(() => JSON.stringify(Object.entries(localStorage).sort()));
@@ -1847,6 +1847,39 @@ async function session16(browser) {
   } finally { await page.close(); host.close?.(); }
 }
 
+async function session17(browser) {
+  section('SESSION 17 — a fight of the ordinary game in 3D (update403): from the chart into it, won, back on the chart; the switch in OPTIONS');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    const at = (fn, a) => page.evaluate(fn, a);
+    await page.goto(host.url, { waitUntil: 'load' }); await waitForBoot(page);
+    ok(await page.waitForFunction(() => Iso.ready, null, { timeout: 30000 }).then(() => true, () => false) && await at(() => !Iso.on()), 'the pictures come while he is on the title');
+    const box = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [box.x + x * box.width / 1280, box.y + y * box.height / 720];
+    const start = (foe) => at((foe) => { const T = window.__T = Game.__test; T._isoShut(); Save.reset?.(); Save.load?.(); Save.setSetting('tutorial', false); FIRST_RUN.on = false; Drill.DRILL.on = false; ModuleTips.FL.on = false; Base.setCorp('terra'); Save.startRun(); const p = Ship.stationFor('scout', true), s = T.playerShip = new Ship('scout', true, p.x, p.y);
+      ['Nyx', 'Eli', 'Una', 'Vex'].forEach((n, i) => s.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] }))); s.reactor.level = 9; Tanks.ensure?.(s); s._allocateDefaultPower?.(); s.assignStations?.(); Commander.setActive(null); T.commander = null; T.enemyShip = null; T.event = null; Save.updateRun({ sector: 1, fights: 3, scrap: 300, story: 'ch3' });
+      let n = null; for (let k = 1; k < 400 && !n; k++) { T.sectorMap = new SectorMap(1, k * 7919, 2, 3, true); n = T.sectorMap.nodes.find(q => T.sectorMap.canJump(q.id) && q.type === 'combat' && !q.wantedId && MapNode.foeOf(q) === foe); } T.STATE = 'map'; UI.deselectCrew(); window.__home = JSON.stringify([s.worldX, s.worldY, s.doors.length, s.rooms.map(r => [r.x, r.y])]); T.sectorMap.travelTo(n.id); T._startCombat('normal'); return T.STATE; }, foe);
+    const home = () => at(() => { const s = __T.playerShip; return JSON.stringify([s.worldX, s.worldY, s.doors.length, s.rooms.map(r => [r.x, r.y])]) === __home; });
+    for (const foe of ['enemy_ra', 'enemy_raider']) {
+      ok(await start(foe) === 'combat', `a fight with ${foe} from the chart`);
+      const film = await at(async () => { const L = []; for (let i = 0; i < 12; i++) { L.push(Iso.on() && (__T.playerShip.roofAlpha ?? 0)); await new Promise(r => setTimeout(r, 90)); } return L; }); ok(film[0] > 0.9 && film.every(v => v !== false), 'both come in closed, in 3D, and open'); await page.waitForTimeout(1800);
+      const st = await at(() => ({ on: Iso.on(), foe: __T.enemyShip.layoutKey, drawn: __T.playerShip.crew.every(c => c._isoAt?.x > 60 && c._isoAt.x < 660), open: __T.playerShip.roofAlpha, cells: FIRE_DEFS.CELLS })); ok(st.on && st.foe === foe && st.drawn && !st.open && st.cells === 15, `the fight is in 3D, everybody drawn aboard (${JSON.stringify(st)})`);
+      await page.waitForFunction(() => { const c = __T.playerShip.crew.find(c => c.name === 'Una'), a = c._isoAt, was = window.__una; window.__una = a && [a.x, a.y]; return a && !c._waypoints?.length && was && Math.hypot(was[0] - a.x, was[1] - a.y) < 0.2; }, null, { timeout: 15000, polling: 200 }).catch(() => {});      // at her post, not on the way to it
+      const who = await at(() => { const c = __T.playerShip.crew.find(c => c.name === 'Una'); return { x: c._isoAt.x, y: c._isoAt.y - 14 }; }); await page.mouse.click(...px(who.x, who.y)); await page.waitForTimeout(200); ok(await at(() => UI.getSelectedCrewAll().some(c => c.name === 'Una')), 'clicked where she stands: picked');
+      await at(() => { UI.deselectCrew(); __T.enemyShip.hull = 0; }); await page.waitForFunction(() => CombatManager.isVictory() && CombatManager.salvage?.crates, null, { timeout: 25000 }).catch(() => {}); await page.waitForTimeout(1600); ok(await at(() => Iso.on() && __T.STATE === 'combat' && CombatManager.salvage?.crates?.length > 0), 'she is down, her crates adrift, still in 3D');
+      for (let i = 0; i < 5 && await at(() => __T.STATE === 'combat'); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(500); }
+      ok(await at(() => __T.STATE === 'map' && !Iso.on() && FIRE_DEFS.CELLS === 4) && await home(), 'JUMP: the chart, our hull back where she flies, the rules as they were');
+      const saved = await at(() => { const s = __T.playerShip, b = s.roomBounds(); return Save.getRun().crew.every(c => c.x >= b.x - 2 && c.x <= b.x + b.w + 2 && c.y >= b.y - 2 && c.y <= b.y + b.h + 2); }); ok(saved, 'the save has everybody aboard her');
+    }
+    await at(() => { __T.STATE = 'options'; }); await page.waitForTimeout(500); const r = await at(() => __T._opt3DRect()); await page.mouse.move(...px(r.x + 40, r.y + 14)); await page.waitForTimeout(120); await page.mouse.click(...px(r.x + 40, r.y + 14)); await page.waitForTimeout(150);
+    ok(await at(() => Save.getSetting('fight3D') === false), 'OPTIONS → FIGHTS IN 3D: off'); await start('enemy_ra').catch(() => {}); await at(() => { Save.setSetting('fight3D', false); __T._isoShut(); __T.enemyShip = null; __T._startCombat('normal'); }); await page.waitForTimeout(2200);
+    ok(await at(() => __T.STATE === 'combat' && !Iso.on() && FIRE_DEFS.CELLS === 4), 'the next fight is from the side, as before');
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
 (async () => {
   const browser = await launchBrowser();
   if (!browser) process.exit(0);
@@ -1867,6 +1900,7 @@ async function session16(browser) {
     await session14(browser);
     await session15(browser);
     await session16(browser);
+    await session17(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

@@ -477,6 +477,7 @@ const Save = (() => {
       muted:        false,
       fullscreen:   false,
       jumpFilms:    true,     // update122: the jump and arrival films
+      fight3D:      true,     // update403: fights in 3D where both hulls are modelled; false: the side view
       palette:      'classic', // update137: 'classic' or 'regolith'
     };
   }

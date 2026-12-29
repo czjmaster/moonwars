@@ -299,7 +299,10 @@ const Finish = (() => {
    * runs, where the camera is and how close, how far the bars are down,
    * and whether the victory must still wait. */
   const _ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  function _len(s) { return FINISH.LENGTH[s.key] ?? (s.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY); }
+  /* IN 3D (update403) the scenes painted for the side view are not shown yet: the camera, the bursts, the banner and the rules are, and a hull that is
+     finished goes down as any other in that view does — so the film is short. */
+  const LEN_3D = 3.2, _in3D = () => typeof Iso !== 'undefined' && Iso.on();
+  function _len(s) { if (_in3D()) return LEN_3D; return FINISH.LENGTH[s.key] ?? (s.kind === 'fatality' ? FINISH.SCENE_FATAL : FINISH.SCENE_MERCY); }
   function _aft(s) { return FINISH.AFTERS[s.key] ?? FINISH.AFTER; }
   /** 0..1..0 over the scene and its aftermath: how much of the film is on. */
   function filmK() {
@@ -412,7 +415,7 @@ const Finish = (() => {
     return (sh?.rooms ?? []).slice().sort((a, b) => Math.hypot(a.cx - e.x, a.cy - e.y) - Math.hypot(b.cx - e.x, b.cy - e.y));
   }
   /** Does this end go up in a blast? VAPORIZED and ASHES do not. */
-  function goesUp() { return !(_scene && (_scene.key === 'vaporized' || _scene.key === 'ashes')); }
+  function goesUp() { return _in3D() || !(_scene && (_scene.key === 'vaporized' || _scene.key === 'ashes')); }
   function _sceneEvents(s) {
     if (!s.ship || s.ship.destroyed || s.done) return;
     if (typeof FinishFX !== 'undefined') (FinishFX.CUES[s.key] ?? []).forEach((c, i) => {      // what is heard (update388)
@@ -438,7 +441,7 @@ const Finish = (() => {
   /** CLIPPED WINGS: the hull lists and sinks — game.js draws it turned. */
   function hullTransform(sh) {
     const s = _scene;
-    if (!s || s.key !== 'clipped_wings' || sh !== s.ship || sh?.destroyed) return null;
+    if (_in3D() || !s || s.key !== 'clipped_wings' || sh !== s.ship || sh?.destroyed) return null;
     const b = sh.roomBounds?.() ?? { x: 0, y: 0, w: 0, h: 0 };
     const w = (typeof FinishFX !== 'undefined') ? FinishFX.wings(s.t, b) : { angle: 0, dx: 0, dy: 0 };
     return { cx: b.x + b.w / 2, cy: b.y + b.h / 2, angle: w.angle, dx: w.dx, dy: w.dy };
@@ -446,12 +449,12 @@ const Finish = (() => {
   /** Her hull as the scene has it (js/finishfx.js), in place of her own drawing. False: nothing to paint here. */
   function drawHull(ctx, sh) {
     const s = _scene;
-    return !!(s && s.ship === sh && typeof FinishFX !== 'undefined' && FinishFX.hull(ctx, s, sh));
+    return !!(!_in3D() && s && s.ship === sh && typeof FinishFX !== 'undefined' && FinishFX.hull(ctx, s, sh));
   }
   /** The shadow and the plain under her, for the scenes that bring her down. True: the ordinary one is not wanted. */
   function drawUnder(ctx, sh) {
     const s = _scene;
-    if (!s || s.ship !== sh || typeof FinishFX === 'undefined' || !['clipped_wings', 'stand_down'].includes(s.key)) return false;
+    if (_in3D() || !s || s.ship !== sh || typeof FinishFX === 'undefined' || !['clipped_wings', 'stand_down'].includes(s.key)) return false;
     FinishFX.under(ctx, s, sh);
     return true;
   }
@@ -548,12 +551,12 @@ const Finish = (() => {
   function drawScene(ctx) {
     const s = _scene;
     if (!s || !s.ship) return;
-    if (s.ship.destroyed) { if (s.kind === 'fatality') _drawAfter(ctx, s); return; }
+    if (s.ship.destroyed) { if (s.kind === 'fatality' && !_in3D()) _drawAfter(ctx, s); return; }
     const sh = s.ship;
     const b = sh.roomBounds?.() ?? { x: 900, y: 200, w: 300, h: 200 };
     const us = (typeof CombatManager !== 'undefined') ? CombatManager.playerShip?.roomBounds?.() ?? null : null;
     ctx.save();
-    if (typeof FinishFX !== 'undefined') FinishFX.over(ctx, s, us);
+    if (typeof FinishFX !== 'undefined' && !_in3D()) FinishFX.over(ctx, s, us);
     if (s.key === 'open_hand') {
       /* ── OPEN HAND: FIREWORKS, NOT A FLAG (update223, jj: "biała flaga słaba — niech przeciwnik wystrzeli
          fajerwerki, a reszta załogantów staje na baczność i salutuje"). Their men salute (crew.js `saluting`);
@@ -596,7 +599,7 @@ const Finish = (() => {
        come down while a scene plays; SLOW-MO in the corner while the clock
        is held back. */
     const fk = filmK();
-    if (_scene && typeof FinishFX !== 'undefined') FinishFX.screen(ctx, _scene, W, H);      // VAPORIZED's white (update388)
+    if (_scene && typeof FinishFX !== 'undefined' && !_in3D()) FinishFX.screen(ctx, _scene, W, H);      // VAPORIZED's white (update388)
     if (fk > 0) {
       ctx.save();
       const v = ctx.createRadialGradient(cx, H / 2, Math.min(W, H) * 0.35, cx, H / 2, Math.max(W, H) * 0.75);

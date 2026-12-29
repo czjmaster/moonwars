@@ -516,7 +516,18 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update402 (jj 29.12 11:47 „działaj dalej"): Ra z trzema pokładami w próbie 3D; Set, Sobek, Hathor, Nephthys i nowa osłona na obrazkach
+## 5-0. update403 (jj 29.12 08:33, plan p. 4): walka 3D w zwykłej grze, z przełącznikiem
+- **Kiedy walka jest w 3D**: `_isoOpen()` w game.js, wołane raz, w `_startCombat` tuż przed `CombatManager.begin`. Warunki: OPTIONS → FIGHTS IN 3D (`fight3D`, domyślnie włączone), obrazki wczytane (`Iso.ready`; ładują się w tle od menu),
+  oba kadłuby w `HULLS`, każdy moduł na obu ma obrazek (`_isoFits`; hangar i artyleria go nie mają), to nie boss. Inaczej stary widok. Dziś: Bastet na Anubisa i Ra. **Nowy kadłub w `HULLS` wchodzi do zwykłej gry sam.**
+- **Co się wtedy dzieje**: oba statki przesuwają się na miejsca widoku 3D (`shiftX/shiftY`), znikają włazy na rufie (`_bowOnly`), włączają się zasady walki 3D (`_isoRules`: ogień po kratkach, wolniejszy pojedynek z blokiem, strzelec na kolanie). `_scene3` pamięta, co przesunięto.
+- **Koniec**: `_isoShut()` cofa wszystko; pilnuje tego `_isoWatch()` (co klatkę i przed każdym zapisem): inny wróg, inny statek albo ekran, z którego nie wraca się do walki. Okno wydarzenia i skrzyni walki nie kończą. **Nic z widoku nie trafia do zapisu**; zapis w środku walki przelicza miejsca ludzi (`_isoHome`).
+- **Film skoku** jest z boku także wtedy, gdy za nim czeka walka 3D (`Iso.aside`). **Przylot** jest w 3D: statki wsuwają się wzdłuż lotu, bez rozciągania (rozciąganie odrywało płomienie od dysz), cień leci ze statkiem. Ucieczka wroga tak samo.
+- **ECLIPSE i QUARTER** w 3D: zasady, napis, kamera, wybuchy i fajerwerki są; scen malowanych na widok z boku (`FinishFX`) nie ma, film trwa 3,2 s (`LEN_3D`), a zniszczony kadłub spada jak każdy inny w 3D. Osobne sceny 3D: później.
+- Próba (`?walka3d`) została; korzysta z tych samych `_isoRules` i `_bowOnly`. Paczka testerów nadal bez 3D (`DOOR`), bez wiersza w OPTIONS.
+- `GAME_VERSION` podbite do 0.403 (od 395 stało). Testy „version … or later" porównują teraz liczby, nie wzór `0.3xx`.
+- Testy: sekcja 565, sesja 17 w browser_test, cofnięcia „#403" (9 z 9 złapane).
+
+## 5-0a000000000000000000000. update402 (jj 29.12 11:47 „działaj dalej"): Ra z trzema pokładami w próbie 3D; Set, Sobek, Hathor, Nephthys i nowa osłona na obrazkach
 - **Zwykła gra bez zmian.** Próba (`index.html?walka3d`): na zmianę Ra i Anubis (`ISO_FITS[].foe` → `_isoFoe`), pierwsza jest Ra.
 - **Trzy pokłady**: wpis `enemy_ra` w `HULLS`; `rise: [nasza strona, ich strona]` = o ile px statek stoi wyżej (`Iso.station(isPlayer, layoutKey)`); `out`/`gone` = `null` dla pokładu bez włazu na dziobie
   (środkowy pokład Ra kończy się gołym szybem); podłoga przed windą (`slab`) rysowana dla każdego pokładu osobno. Rama warstw Ra ma 960 × 700 (`FRAME`), grunt niżej (`GROUND`).

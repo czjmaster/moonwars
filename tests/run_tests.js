@@ -53821,7 +53821,7 @@ section('508. update319 (jj 8.12 18:52 — his GPT mock-ups: „tam są fajne ze
     ok(!lampLog('LEAK', 18).includes('quadraticCurveTo'), 'a lamp too narrow keeps its word alone');
   }
 
-  ok(/const GAME_VERSION = '0\.3(19|[2-9]\d)';/.test(read('js/game.js')), 'version 0.319 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.319, 'version 0.319 or later');
 })();
 
 section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób według swoich wskazań"): the surrender says what the cards give; every captain reads a level-I tablet; Ma\'at is KARMA (the scale) and KNOWLEDGE (the path); Egypt red, Sumer blue; a tablet lists its rules ✓/✗; the captain\'s road pays the ship (air, He2, heat, power); the title: the Sun, the chase in the middle, the buttons in a row; the Chronicle paintings behind Act I\'s chapters');
@@ -53961,7 +53961,7 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
       ok(!n.log.some(c => c.m === 'drawImage' && c.a[0] === fake) && out2.panel.y === Math.round(360 - out2.panel.h / 2), 'without one, the panel in the middle as before');
     } finally { sb.Assets.get = orig; }
   }
-  ok(/const GAME_VERSION = '0\.3(2\d|[3-9]\d)';/.test(read('js/game.js')), 'version 0.320 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.320, 'version 0.320 or later');
 })();
 
 section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię faktycznie jakąś misję"; 22:15 „Story jako misje", całość od razu): Act I\'s chapters are missions — a place at the end of the lane with somebody waiting (a star on the chart, one beacon), a call on the way, the answers kept and remembered, objectives on the map, the closing words say what came of it');
@@ -54074,7 +54074,7 @@ section('510. update322 (jj 12.12 20:30 — „brakuje odczucia, że coś robię
     const d = StoryView.drawDone, rec = captureText(ctx, () => d(ctx, { ch: Story.chapterById('ch3'), who: 'Marcus', doneText: 'Zephyr paid you, burns and all.' }, 99, 1280, 720)).map(o => o.t).join(' ');
     ok(/Zephyr paid you, burns and all\./.test(rec), 'the done card speaks the closing words with what came of it');
   }
-  ok(/const GAME_VERSION = '0\.3(2[2-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.322 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.322, 'version 0.322 or later');
 })();
 
 section('511. update323 (jj 12.12 23:26 — „na razie róbmy następne"): Acts II–IV are missions too — a place and somebody there in every chapter, calls on the way; the people of Act I come back and remember what you did (`after` keys of other chapters); a long contract\'s place in its first sector');
@@ -54121,7 +54121,7 @@ section('511. update323 (jj 12.12 23:26 — „na razie róbmy następne"): Acts
   /* a long contract: the star in sector 1, none in sector 2 */
   quiet(() => { Save.startRun(); Save.updateRun({ story: 'a4c1', mission: 'patrol', finalSector: 2, sector: 1 }); });
   ok(new SectorMap(1, 911, null, 2, true).storyGoalNode()?.storyGoal.place === 'OUTPOST LAST LIGHT' && !new SectorMap(2, 911, 2, 2, true).storyGoalNode(), 'THE BOARD: Last Light in sector 1');
-  ok(/const GAME_VERSION = '0\.3(2[3-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.323 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.323, 'version 0.323 or later');
 })();
 
 section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno być te same… z rękawem już umieszczonym i przejście do wraku poprzez rękaw"; 23:57 „daj prompty pod przyciski, paralaksę i logo"): the hulk boarded as it was docked — level with our lock, the sleeve out, the docking\'s sky; the party walks through the sleeve; the title takes the painted sky, buttons and logo when they come');
@@ -54150,7 +54150,7 @@ section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno by
     const r = rec(), calls = [], ds = DockingGame.drawSleeve;
     DockingGame.drawSleeve = (...a) => { calls.push(a); return ds(...a); };
     try { quiet(() => T._drawCombat(r.ctx)); } finally { DockingGame.drawSleeve = ds; }
-    ok(/const _docked = _wreckMode && !!_enemyShip\?\._sleeve;\n    if \(_docked\) Renderer\.drawBackground\(0\);/.test(read('js/game.js')) && /const _ground = typeof CombatGround !== 'undefined' && !_docked;/.test(read('js/game.js')), 'the docking\'s own sky, no plain under her');
+    ok(/const _docked = _wreckMode && !!_enemyShip\?\._sleeve;\n    if \(_docked\) Renderer\.drawBackground\(0\);/.test(read('js/game.js')) && /const _ground = typeof CombatGround !== 'undefined' && !_docked && !_iso;/.test(read('js/game.js')), 'the docking\'s own sky, no plain under her');
     ok(calls.length === 1 && Math.abs(calls[0][1] - (s.ours.x - 4)) < 1 && Math.abs(calls[0][3] - (s.hers.x + 4)) < 1 && calls[0][7] === 72, 'the sleeve drawn from our lock to hers, in the fight\'s frame (update333: at the base\'s size, 72)');
     /* through it */
     const men = T.playerShip.crew.filter(c => !c.isPet).slice(0, 2);
@@ -54197,7 +54197,7 @@ section('512. update324 (jj 12.12 23:26 — „okno wraku i dokowania powinno by
       ok(di.some(c => c.a[0] === imgs.menu_buttons && c.a[1] === 568 && c.a[2] === 300), 'NEW GAME from the danger slot');
     } finally { sb.Assets.get = orig; sb.Assets.has = origHas; }
   }
-  ok(/const GAME_VERSION = '0\.3(2[4-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.324 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.324, 'version 0.324 or later');
 })();
 
 section('513. update325 (jj 13.12 00:21 — „logo użyj te niebieskie… dodałem nowe oddzielne przyciski, użyj je"): the title screen in its painted dress — five parallax layers, jj\'s second button sheet (cut from his magenta, four states), the blue logo; the words on the plates brighter, the line under them on a plate');
@@ -54214,7 +54214,7 @@ section('513. update325 (jj 13.12 00:21 — „logo użyj te niebieskie… doda�
   ok(bt.w === 1024 && bt.h === 512 && bt.colour === 6, `the button sheet: 1024×512 with alpha (the magenta keyed out) — the slots the game reads (${bt.w}×${bt.h}, type ${bt.colour})`);
   const g = read('js/game.js');
   ok(/\(_bt \? '#e8f0ff' : '#c8d8f0'\)/.test(g) && /if \(_bt\) \{\n          const tw = ctx\.measureText\(st\.text\)\.width \+ 24;/.test(g), 'brighter words on the plates, and the line under them on a plate of its own');
-  ok(/const GAME_VERSION = '0\.3(2[5-9]|[3-9]\d)';/.test(g), 'version 0.325 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(g)?.[1] ?? 0) >= 0.325, 'version 0.325 or later');
 })();
 
 section('514. update326 (jj 13.12 00:51 — „gwiazdy na tle słońca lecą za nim, nie przed słońcem"; „animacja gwiazd skacze"; „asteroidy źle powycinane — czarne otoczki"; „księżyc w logo przezroczysty"; „otoczka NEW GAME zła"; „na początku, jak gra się ładuje, też powinno być to logo"; nowy księżyc z dwóch obrazków, tło bez słońca, słońce osobno): the title, mended');
@@ -54235,7 +54235,7 @@ section('514. update326 (jj 13.12 00:51 — „gwiazdy na tle słońca lecą za 
   const html = read('index.html'), css = read('css/ui.css');
   ok(/<img class="loading-logo-img" src="art\/menu_logo\.webp" alt="MMHe3: MOON WARS"/.test(html) && /\.loading-logo-img \{/.test(css) && /url\('\.\.\/art\/menu_bg_far\.webp'\)/.test(css), 'the loading screen: the logo over the title\'s sky');
   ok(/logo\.src = 'art\/menu_logo\.webp';/.test(read('js/gate.js')) && /'MMHe3: MOON WARS'/.test(read('js/gate.js')), 'the access gate too — the words kept under it');
-  ok(/const GAME_VERSION = '0\.3(2[6-9]|[3-9]\d)';/.test(g), 'version 0.326 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(g)?.[1] ?? 0) >= 0.326, 'version 0.326 or later');
 })();
 
 section('515. update327 (jj 12.12 23:26 — „zróbmy wybór korporacji, wtedy możesz wziąć tylko kapitana z danej korporacji; statki z kapitanem tej samej korporacji — nie będzie walk, będzie można pohandlować"; 13.12 01:30 „działaj dalej"): your HOUSE — picked before the base first opens; your captains only of it; a ship of your house trades instead of fighting');
@@ -54290,7 +54290,7 @@ section('515. update327 (jj 12.12 23:26 — „zróbmy wybór korporacji, wtedy 
   quiet(() => T._resolveEvent(T.event.choices.findIndex(c => c.result.housePay?.tankFuel)));
   ok(Save.getRun().scrap === 200 - 36 && T._fuelAboard() >= fuel0, `paid 36 CC, the cells in the tank (${Save.getRun().scrap})`);
   ok(/if \(_houseMeets\(boss, opts\)\) \{\n        Commander\.setEnemy\(null\);\n        _enemyShip = null; _clearFight\(\);/.test(read('js/game.js')), 'in the fight\'s doorway: no fight, her offer instead');
-  ok(/const GAME_VERSION = '0\.3(2[7-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.327 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.327, 'version 0.327 or later');
 })();
 
 section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały księżyc, możemy go rotować i tam są misje … jedna misja aktywna"; „1 neutralny, 2 wrogie zawsze, wrogowie nie odbijają"; 02:20 „He3 zbiera się z powierzchni harvesterami"; „statki za dokończenie aktu"; „info: grawitacja, temperatura, słońce, cień … mikrometeoryty częste, brak mgławicy, bardzo rzadkie asteroidy"): the war for the moon — sectors and territories won by the acts, one mission at a time, He3 off your fields, the yard by act, Luna\'s sky on the chart, the globe up close');
@@ -54419,7 +54419,7 @@ section('516. update328 (jj 13.12 02:11 — „jak damy zbliżenie, mamy cały k
   /* ── 9. PLUMBING ── */
   ok(/<script src="js\/moon\.js"><\/script>\s*<script src="js\/moonview\.js"><\/script>/.test(read('index.html')) && /\{ name: 'Moon',\s+src: 'js\/moon\.js' \}/.test(read('js/game.js')) && /\{ name: 'MoonView',\s+src: 'js\/moonview\.js' \}/.test(read('js/game.js')),
      'index.html loads both, and a stale one fetches them');
-  ok(/const GAME_VERSION = '0\.3(2[8-9]|[3-9]\d)';/.test(read('js/game.js')), 'version 0.328 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.328, 'version 0.328 or later');
 })();
 
 section('517. update329 (jj 13.12 19:41 — „ENTER BASE tylko do kontynuacji, NEW GAME — restart albo zaczynamy nową"; „zoom na księżyc jak klikniemy 2 razy albo LAUNCH; na mapie układu nie ma misji, są na księżycu — tam LAUNCH"; „wybieramy korporację → statek z tej korporacji na start"; on the card: the house\'s small hull without its shields, the yard sells only your house): CONTINUE and NEW GAME, the house\'s starter and yard, the contracts on the moon');
@@ -54692,7 +54692,7 @@ section('520. update332 (jj 15.12 — „zajmijmy się grafiką wszystkich okien
   ok(drawn(Object.keys(imgs)).some(a => a[0] === imgs.room_bg_barracks), 'CREW\'s room is the barracks');
   BaseScreen._set({ town: true });
   ok(drawn(['menu_buttons']).filter(a => a[0] === imgs.menu_buttons).length === 1, 'the town\'s LOADOUT on the plate too');
-  ok(/const GAME_VERSION = '0\.3(3[2-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.332 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.332, 'version 0.332 or later');
 })();
 
 section('521. update333 (jj 15.12 — a list after a round of play): the title rocks without their black rims; the empty Aquarius module on the others\' floor; open doorways of Aquarius and Pegasus show the modules; a game\'s first hull brimmed, He2 and air by the 100 L, air 20 CC; Phoenix\'s air lamps in their sockets over the machines; Pegasus\'s airlocks clear of the plates; Pegasus\'s yard Hathor → Isis → Tefnut, ours with one hangar and two free bays; a bigger orrery that zooms, a smaller panel; only the starting ground at home, the mission picked on the map; her minimal console; the cat on the deck; Marcus\'s gunnery lesson and the TUTORIAL switch; the captain\'s orders wait for him; COCKPIT, not HELM; the sleeve walked inside; the offer on the let-them-go button');
@@ -54964,7 +54964,7 @@ section('521. update333 (jj 15.12 — a list after a round of play): the title r
        && /label: `Let them go — \$\{keys\.length > 1 \? 'pick one' : 'take'\}: \$\{_offerWords\(result, keys, gun\?\.label\)\}`/.test(G), 'the surrender\'s and the quarter\'s choice name the cards');
   }
 
-  ok(/const GAME_VERSION = '0\.3(3[3-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.333 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.333, 'version 0.333 or later');
 })();
 
 section('522. update334 (jj 15.12: „dodaję nowe img” — the v39 base windows from GPT): the header, the foot, the frame, the building buttons and the eight painted rooms in art/ and the manifest; the frame and the buttons cut out of their magenta; the building\'s name and line inside the painted plate');
@@ -54998,7 +54998,7 @@ section('522. update334 (jj 15.12: „dodaję nowe img” — the v39 base windo
   ok(name && line && name.x >= 30 && line.x >= 30 && line.y <= 38 && name.y < line.y, `on the painted band: the name and its line inside the plate (${name?.x},${name?.y} / ${line?.x},${line?.y})`);
   const plain = captureText(ctx, () => quiet(() => BaseScreen.draw(ctx))).find(o => /^HOME BASE — /.test(o.t));
   ok(plain && plain.y === 44 && plain.x === 24, 'without it: where it was');
-  ok(/const GAME_VERSION = '0\.3(3[4-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.334 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.334, 'version 0.334 or later');
 })();
 
 section('523. update335 (jj 15.12: „to działaj” — the base windows rebuilt from the v40 mockups): the kit (js/uikit.js — glass panels, title plates, cards, buttons, bars, icons; the v41 art taken when it comes); BARRACKS the first: no dark slab over the room, the pods on a panel as tall as its rows, the file a panel of its own, the clicks where they were');
@@ -55052,7 +55052,7 @@ section('523. update335 (jj 15.12: „to działaj” — the base windows rebuil
     const T2 = kit.seen.filter(o => /^(ON BOARD|STAYS HOME)$/.test(o.t));
     ok(T2.length === crew.length, 'each pod: ON BOARD or STAYS HOME');
   } finally { BaseScreen.KIT.on = false; }
-  ok(/const GAME_VERSION = '0\.3(3[5-9]|[4-9]\d)';/.test(read('js/game.js')), 'version 0.335 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(read('js/game.js'))?.[1] ?? 0) >= 0.335, 'version 0.335 or later');
 })();
 
 section('524. update336 (jj 15.12: v44c) → update349 (jj 16.12: Moon_Wars_v55 — „daję nowe grafiki pod główne okno bazy”; his hill of graves, „lepsza skala cmentarza”): bg_town and bg_hill, every layer of layout.json its own sprite; the clicks, the labels and the graves on the painted places; without the art, all as before');
@@ -55111,7 +55111,7 @@ section('524. update336 (jj 15.12: v44c) → update349 (jj 16.12: Moon_Wars_v55 
     ok(new Set(TownView.HILL55.map(R => R.stair.join())).size > 3, 'the stair zig-zags');
     ok(JSON.stringify(S.slice(0, 6)) !== JSON.stringify(plainSlots), 'not where the generated hill had them');
   } finally { Assets.has = oh; Assets.get = og; ctx.drawImage = di; }
-  ok(/const GAME_VERSION = '0\.3(49|[5-9]\d)';/.test(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8')), 'version 0.349 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(fs.readFileSync(path.join(ROOT, 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.349, 'version 0.349 or later');
 })();
 
 section('525. update337 (jj 15.12: „zrób jak najwięcej update" — the v40 windows, one by one): SUPPLY in the kit — the shop, the shelf and her hold each a glass panel, the painted store between them; every button and every thing on the shelf where it was');
@@ -55141,7 +55141,7 @@ section('525. update337 (jj 15.12: „zrób jak najwięcej update" — the v40 w
     const cb = BaseScreen._zonesFor('supplyCombine')[0];
     ok(!cb || !R || cb.x + cb.w <= R.holdPanel.x - 14, 'COMBINE ALIKE inside the shelf\'s panel');
   } finally { BaseScreen.KIT.on = false; }
-  ok(/const GAME_VERSION = '0\.3(3[7-9]|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.337 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.337, 'version 0.337 or later');
 })();
 
 section('526. update338: HANGAR in the kit — the dock in the kit\'s frame (no glass over the picture), her card, the berths and the yard on glass panels, the tiles as the kit\'s cards; the clicks where they were');
@@ -55175,7 +55175,7 @@ section('526. update338: HANGAR in the kit — the dock in the kit\'s frame (no 
     ok(kit.calls.filter(c => c.k === 'card').length >= 3, 'the berths and the hulls for sale as cards');
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.ship >= 1 && kit.z.interior === 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
   } finally { BaseScreen.KIT.on = false; }
-  ok(/const GAME_VERSION = '0\.3(3[8-9]|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.338 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.338, 'version 0.338 or later');
 })();
 
 section('527. update339: ARMOURY in the kit — THE RACK, FROM THE RACK and MOUNTS on panels of their own, a fitted gun on a kit card; the crates, FIT, SELL and UNFIT where they were');
@@ -55203,7 +55203,7 @@ section('527. update339: ARMOURY in the kit — THE RACK, FROM THE RACK and MOUN
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.crate >= 2 && kit.z.unfit >= 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
     ok(!kit.seen.some(o => /^MOUNTS — /.test(o.t) && o.y === 62 + 306), 'the mounts\' title on its plate, not a line of its own');
   } finally { BaseScreen.KIT.on = false; }
-  ok(/const GAME_VERSION = '0\.3(39|[4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.339 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.339, 'version 0.339 or later');
 })();
 
 section('528. update340: DISPATCH in the kit — no wall over the painted office; the board\'s title on a plate, each offer a panel with its kind on the plate, the loading bay and the sheet on glass; TAKE, DROP and the picks where they were');
@@ -55236,7 +55236,7 @@ section('528. update340: DISPATCH in the kit — no wall over the painted office
     ok(board && board.y + 28 <= 62 + 40 - 12, 'the board\'s plate clear of the offers\' plates');
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.jobPick === jobs.length, `the clicks where they were (${JSON.stringify(kit.z)})`);
   } finally { BaseScreen.KIT.on = false; Base.jobsOpen = open; }
-  ok(/const GAME_VERSION = '0\.3([4-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.340 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.340, 'version 0.340 or later');
 })();
 
 section('529. update341: MESS in the kit — the commanders\' office, the pen and READY FOR THE CHAIR on panels of their own, the counts on the plates; the window onto the sky over its glass; the clicks where they were');
@@ -55265,7 +55265,7 @@ section('529. update341: MESS in the kit — the commanders\' office, the pen an
   } finally { BaseScreen.KIT.on = false; }
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'basescreen.js'), 'utf8');
   ok(src.indexOf("area(R.office, \"THE COMMANDERS' OFFICE\"") < src.indexOf('_messWindow(ctx, R.window, t);'), 'the office\'s panel first, its window over the glass');
-  ok(/const GAME_VERSION = '0\.3(4[1-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.341 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.341, 'version 0.341 or later');
 })();
 
 section('530. update342: WANTED and THE GATE in the kit — no dark wall over the painted marshal\'s office, his file on a panel with its title on the plate; the Gate on one panel, MOON GATE on its plate; the posters, HUNT and the parts where they were');
@@ -55296,7 +55296,7 @@ section('530. update342: WANTED and THE GATE in the kit — no dark wall over th
     ok(o2.wall === 1 && k2.wall === 0 && k2.calls.some(c => c.title === 'MOON GATE'), 'THE GATE: one panel, MOON GATE on its plate');
     ok(!k2.seen.some(o => o.t === 'MOON GATE' && o.x === 16 + 24 && o.y === 62 + 34), 'and not written again under it');
   } finally { BaseScreen.KIT.on = false; }
-  ok(/const GAME_VERSION = '0\.3(4[2-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.342 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.342, 'version 0.342 or later');
 })();
 
 section('531. update343: LOADOUT in the kit — the painted hangar behind it, every panel in the kit\'s frame (the title bands as they were), the tanks too, START CONTRACT the lit one; the drags and the clicks where they were');
@@ -55323,7 +55323,7 @@ section('531. update343: LOADOUT in the kit — the painted hangar behind it, ev
     ok(kit.calls.some(c => c.k === 'button' && /^START CONTRACT/.test(c.label) && c.main), 'START CONTRACT the lit one');
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z) && kit.z.loClose === 1, `the clicks where they were (${JSON.stringify(kit.z)})`);
   } finally { BaseScreen.KIT.on = false; BaseScreen._set({ screen: null }); }
-  ok(/const GAME_VERSION = '0\.3(4[3-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.343 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.343, 'version 0.343 or later');
 })();
 
 section('532. update344: the orrery and the moon in the kit — the contracts\' panel in the kit\'s frame, the kit\'s buttons, LAUNCH (every big button) the lit one; the clicks where they were');
@@ -55350,7 +55350,7 @@ section('532. update344: the orrery and the moon in the kit — the contracts\' 
     ok(L && L.main && B && !B.main, 'LAUNCH lit, BACK not');
     ok(JSON.stringify(kit.z) === JSON.stringify(old.z), `the clicks where they were (${JSON.stringify(kit.z)})`);
   } finally { BaseScreen.KIT.on = false; BaseScreen._set({ screen: null }); }
-  ok(/const GAME_VERSION = '0\.3(4[4-9]|[5-9]\d)';/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8')), 'version 0.344 or later');
+  ok(+(/const GAME_VERSION = '([\d.]+)';/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'game.js'), 'utf8'))?.[1] ?? 0) >= 0.344, 'version 0.344 or later');
 })();
 
 section('533. update345 (jj 16.12: „nie, rozkazy nie powinny działać bez kapitana, zrób abordaż tutorial dopiero jak mamy kapitana”): no order with the chair empty — BOARD, RECALL and RETREAT wait for the captain too (a wreck is still walked); BOARDING moved from Act I to Act III, right after THE CHAIR, flown with a captain');
@@ -59558,7 +59558,7 @@ section('561. update398 (jj 29.12 04:30 — his list): five squares by three, on
   const sq = Array.from({ length: 15 }, (_, i) => Iso.fireAt({ cell: i })), ROWS = [2, 0, 1], gap = sq.slice(1).map((q, i) => Math.abs(q.c - sq[i].c) + Math.abs(ROWS.indexOf(q.row) - ROWS.indexOf(sq[i].row)));
   ok(new Set(sq.map(q => q.c + ':' + q.row)).size === 15 && gap.every(g => g === 1), 'fifteen squares, the next one to burn always beside the last');
   ok(FIRE_DEFS.CELLS === 4 && FIRE_DEFS.SUPPRESS_RATE === 0.45, 'the ordinary game\'s fire is as it was: four parts to a module');
-  const G = rd('js/game.js'), i0 = G.indexOf('function _isoTrial()'), tr = G.slice(i0, G.indexOf('\n  }\n', i0)); ok(['FIRE_DEFS, {', 'FireManager.cellOf =', 'P.strike = function', 'P.swingRate = function'].every(q => G.split(q).length === 2 && tr.includes(q)), 'its squares and its slower duels are set in the trial\'s own door and nowhere else');
+  const G = rd('js/game.js'), i0 = G.indexOf('function _isoTrial()'), tr = G.slice(i0, G.indexOf('\n  }\n', i0)), j0 = G.indexOf('function _isoRules(on)'), ru = G.slice(j0, G.indexOf('\n  }\n', j0)); ok(['Object.assign(FIRE_DEFS, R)', 'FireManager.cellOf = (', 'P.strike = function', 'P.swingRate = function'].every(q => G.split(q).length === 2 && ru.includes(q)) && tr.includes('_isoRules(true);') && G.split('_isoRules(true)').length === 3, 'its squares and its slower duels are set in one place, by the trial and by a fight that opens in 3D');
 
   /* ── one face ── */
   const who = ['Nyx', 'Eli', 'Una', 'Vex'].map((n, i) => new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] })), L = who.map(c => Iso.look(c)); ok(L.every((q, i) => { const F = CrewArt.faceOf(CrewArt.seedOf(who[i]), who[i].race); return q.hairdo === F.hairdo && ['skin', 'hair'].every(k => q[k].length === 3) && (q.her ? q.beard === 'none' : q.beard === F.beard); }), 'skin, hair, beard: what the game always said of him, on the deck and in the list');
@@ -59601,7 +59601,7 @@ section('562. update399 (jj 29.12 06:32 — his list): one clock for both hulls 
   ok(done && foe.crew.includes(x) && foe.crew.includes(y) && ['glide', 'wait'].every(p => seen.includes(p)), 'two men go across, cut the lock and are aboard her'); ok(u.drop > 40 && u.n > 60, `they are seen on their way, along the near side of both hulls (${Math.round(u.drop)} px below the hatches)`);
   ok(x.hp === hp[0] && y.hp === hp[1] && (SUIT_AIR.TANK._default ?? 8) > 0, 'on the air in their own suits: the crossing itself does not hurt'); ok([x, y].every(c => c.roomId === party.entryDoor.roomA && Math.abs(c.x - party.entryDoor.x) < 60 && c._isoP && c._isoP.d === Iso.MID), 'they come in at the hatch they opened, not in the middle of the room');
   { const L = Iso.ledge(foe, top(foe)), l = Iso.ledge(foe, low(foe)), S = Iso.toS(L.x, L.y), s = Iso.toS(l.x, l.y), e = Iso.toS(top(foe).x, top(foe).y), f = Iso.toS(low(foe).x, low(foe).y); ok(S.x > e.x && s.x > f.x, 'where they stand while they cut: outside her, past the wall the hatch is in'); }
-  const tr = G.slice(G.indexOf('function _isoTrial()'), G.indexOf('\n  }\n', G.indexOf('function _isoTrial()'))); ok(['Story.on = () => true', "eli.sidearm = 'laser_knife'", "una.sidearm = 'laser_rifle'", "makeCat('ginger', 'Rusty')", "[_playerShip, 'rat', 2, 0], [_playerShip, 'rat', 1, 1]", '(d.outward ?? 1) < 0'].every(q => tr.includes(q) && G.split(q).length === 2), 'the knife, the rifle, the cat, the rat and the mouse, the boarding nobody holds back, the stern without doors: all of it in the trial\'s own door only');
+  const tr = G.slice(G.indexOf('function _isoTrial()'), G.indexOf('\n  }\n', G.indexOf('function _isoTrial()'))); ok(['Story.on = () => true', "eli.sidearm = 'laser_knife'", "una.sidearm = 'laser_rifle'", "makeCat('ginger', 'Rusty')", "[_playerShip, 'rat', 2, 0], [_playerShip, 'rat', 1, 1]", '.forEach(_bowOnly)'].every(q => tr.includes(q) && G.split(q).length === 2), 'the knife, the rifle, the cat, the rat and the mouse, the boarding nobody holds back, the stern without doors: all of it in the trial\'s own door only');
 
   /* ── on the floor, in the air ── */
   { const s = hull(true), r = s.getRoomById('r_oxygen'), L = ['a', 'b'].map((n, i) => man(s, n, 'r_oxygen', i ? 0.97 : 0.03, { dead: true, state: 'dead', hp: 0 })); for (let i = 0; i < 90; i++) Iso.stand(s, i / 30, 1 / 30); const at = L.map(c => c._isoP.px - (HULL_SHAPED.scout.ox + (r.x - s.roomBounds().x) * 1.5)); ok(at.every(v => v > 30 && v < 120), `a man on the floor is two squares long: he lies in the room, not half behind its wall (${at.map(Math.round).join(', ')} px of 150)`); }
@@ -59640,7 +59640,7 @@ section('563. update400 (jj 29.12 08:33 and 08:39 — his list, and the modules 
     ok(now.shots === 2 && now.knee > now.n * 0.95 && now.works <= 1 && now.top > 0.9, `the 3D fight: down on one knee, the bar fills, a shot, again — and nobody at his console meanwhile (${now.shots} shots, ${now.works} of ${now.n} frames at work)`);
     ok(shut.knee === 0 && shut.shots === 0 && shut.works === shut.n, 'the door shut: he is back at his work');
     now.una._waypoints = [{ x: now.una.x + 40, y: now.una.y }]; CrewArms.TUNE.AIM_ACROSS = 3; quiet(() => now.una.update(1 / 30, now.s)); CrewArms.TUNE.AIM_ACROSS = 0; ok(!now.una._aimAcross, 'sent somewhere: he gets up and goes');
-    ok(/CrewArms\.TUNE\.AIM_ACROSS = CREW_ARMS\.laser_rifle\.every;/.test(G.slice(G.indexOf('function _isoTrial()'))) && G.split('AIM_ACROSS').length === 2, 'and it is the 3D trial that asks for it, nothing else'); }
+    { const j = G.indexOf('function _isoRules(on)'), ru = G.slice(j, G.indexOf('\n  }\n', j)); ok(/CrewArms\.TUNE\.AIM_ACROSS = CREW_ARMS\.laser_rifle\.every;/.test(ru) && G.split('AIM_ACROSS').length === ru.split('AIM_ACROSS').length, 'and it is the 3D fight that asks for it, nothing else'); } }
 
   Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', 'cat', 'cat_mask', ...Object.values(D.house).map(q => q.sheet), ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
   const px = (s, x) => HULL_SHAPED.scout.ox + (x - s.roomBounds().x) * 1.5;
@@ -59734,6 +59734,46 @@ section('564. update401, 402 (jj 29.12 10:33 and 11:47: „działaj dalej"): thr
   ok(/if \(typeof Iso !== 'undefined' && Iso\.trial && Iso\.on\(\)\) layoutKey = _isoFoe;/.test(G) && /_isoFoe = fits\.foe;/.test(G) && G.split('_isoFoe').length === 4, 'the trial fights the one whose turn it is, and only the trial is told so');
   { const F = vm.runInNewContext('(' + G.slice(G.indexOf('const ISO_FITS = [') + 17, G.indexOf('  ];', G.indexOf('const ISO_FITS = [')) + 3) + ')'), full = F.map(q => { const s = hull(q.foe, false), at = D.house[Iso.HULLS[q.foe].house].at; ['carbonite', 'shields'].forEach(k => { if (k !== q.theirs && s.getSystem(k)) s.stripModule(k); }); s.addModule(q.theirs); const done = q.swap.every(([a, c]) => T._swapBays(s, a, c)); return done && s.rooms.every(r => r.system && at[r.system.type]) && !!s.getSystem(q.theirs); }); ok(full.every(Boolean) && /\['carbonite', 'shields'\]\.forEach\(k => \{ if \(k !== fits\.theirs && _enemyShip\.getSystem\(k\)\) _enemyShip\.stripModule\(k\); \}\);/.test(G) && new Set(F.map(q => q.theirs)).size >= 5 && F.every((q, i) => q.foe === (i % 2 ? 'enemy_raider' : 'enemy_ra')), `six fits, Ra and Anubis by turns: every bay full, every module with a picture (${full.map(Number).join('')})`); }
   Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false; ok(!Iso.on() && Ship.stationFor('enemy_raider', false).x !== Iso.FOE.x, 'the ordinary fight: she stands where she always stood');
+})();
+
+// ============================================================
+section('565. update403 (jj 29.12 08:33 — „idziemy w 3D", plan, point 4): an ordinary fight opens in 3D when both hulls are modelled, and leaves nothing of it behind');
+// ============================================================
+(function test3DInTheOrdinaryGame() {
+  const vm = require('vm'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), sb = loadEngine(), { Iso, Ship, CrewMember, Save, FIRE_DEFS, FireManager, CrewArms, Finish } = sb, T = sb.Game.__test; quiet(() => { Save.reset?.(); Save.load?.(); });
+  const w = {}; vm.runInNewContext(rd('js/isodata.js'), { window: w }); const D = w.IsoData, G = rd('js/game.js');
+  const hull = (k, mine) => { const p = Ship.stationFor(k, mine), s = new Ship(k, mine, p.x, p.y); s.crew.length = 0; return s; }, man = (s, n) => { const r = s.rooms[0], c = new CrewMember({ name: n, isPlayer: s.isPlayer, race: 'terra', x: r.cx, y: r.cy, roomId: r.id }); s.crew.push(c); c.x = r.cx; c.y = r.cy; return c; };
+  const spots = (s) => JSON.stringify([s.worldX, s.worldY, s.rooms.map(r => [r.x, r.y, r.cx, r.cy]), s.doors.map(d => [d.x, d.y, !!d.isAirlock, d.outward]), s.crew.map(c => [c.x, c.y]), s.elevators.shafts.map(e => [e.x, e._cabinY, e.topY])]);
+  const rules = () => JSON.stringify([FIRE_DEFS, CrewArms.TUNE.AIM_ACROSS, FireManager.cellOf.toString().length]), r0 = rules();
+  const set = (foeKey, mineKey = 'scout') => { T.playerShip = hull(mineKey, true); T.enemyShip = hull(foeKey, false); man(T.playerShip, 'A'); man(T.enemyShip, 'B'); T.STATE = 'combat'; return [T.playerShip, T.enemyShip]; };
+
+  { set('enemy_ra'); ok(T._isoOpen() === false && !Iso.on() && T.scene3 === null, 'her pictures not here yet: the fight opens from the side, as before'); }
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', 'cat', 'cat_mask', ...Object.values(D.house).map(q => q.sheet), ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D);
+  ok(Save.getSetting('fight3D') === true && Iso.ready && !Iso.on(), 'here, and the switch on from the start: still nothing in 3D until a fight opens');
+  for (const foe of Object.keys(Iso.HULLS)) {
+    const [me, she] = set(foe), a = spots(me), b = spots(she), f = me.fires.start(me.rooms[0].id, me.rooms[0].cx, me.rooms[0].cy); f.cell = 3; const fx = f.x;
+    ok(T._isoOpen() && Iso.on(), `${foe} against Bastet: in 3D`); const st = Iso.station(true, 'scout'), q = me.roomBounds(), e = she.roomBounds(), es = Iso.station(false, foe);
+    ok(Math.abs(q.x - st.x) <= 1 && Math.abs(q.y - st.y) <= 1 && Math.abs(e.x - es.x) <= 1 && Math.abs(e.y - es.y) <= 1 && me.rooms[0].contains(me.crew[0].x, me.crew[0].y), 'both in the places of the 3D view, their people aboard');
+    ok([me, she].every(s => s.doors.filter(d => d.isAirlock).every(d => d.outward > 0)) && FIRE_DEFS.CELLS === 15 && CrewArms.TUNE.AIM_ACROSS > 0 && f.cell === null, 'hatches in the bow only, the fire on fifteen squares, a rifleman aims');
+    const rec = T._isoHome(me.crew[0].serialise()), home = JSON.parse(a)[4][0]; ok(Math.abs(rec.x - home[0]) < 0.01 && Math.abs(rec.y - home[1]) < 0.01, 'written down in the middle of it, he stands where the side view has him');
+    she.shiftX(37); T._isoWatch(); ok(Iso.on(), 'it goes on for as long as the fight does'); T.enemyShip = null; T._isoWatch();
+    ok(!Iso.on() && T.scene3 === null && spots(me) === a && rules() === r0 && f.x === fx, 'she is gone: our hull, her doors, her lift, her people to the pixel where they were, the rules too'); void b;
+  }
+  { const [me] = set('enemy_raider'), a = spots(me); T._isoOpen(); T.STATE = 'event'; T._isoWatch(); const kept = Iso.on(); T.STATE = 'loot'; T._isoWatch(); ok(kept && Iso.on(), 'a window in the middle of the fight does not end it'); T.STATE = 'map'; T._isoWatch(); ok(!Iso.on() && spots(me) === a, 'the chart does'); }
+  { Save.setSetting('fight3D', false); set('enemy_ra'); ok(!T._isoOpen() && !Iso.on(), 'OPTIONS → FIGHTS IN 3D off: from the side'); Save.setSetting('fight3D', true); }
+  { set('enemy_hathor'); ok(!T._isoOpen(), 'a hull with no model yet: from the side'); const L = sb.HULL_SHAPED, other = Object.keys(L).find(k => !Iso.HULLS[k] && k !== 'enemy_hathor' && sb.SHIP_LAYOUTS[k] && !sb.SHIP_LAYOUTS[k].isStation); set('enemy_ra', other); ok(!T._isoOpen(), `…nor ours (${other})`); }
+  { const [me, she] = set('enemy_ra'), r = me.rooms.find(q => !q.system); ok(me.addModule('hangar') && r.system && !T._isoFits(me) && T._isoFits(she) && !T._isoOpen(), 'a module with no block yet (a hangar): from the side'); }
+  { const [me, she] = set('enemy_ra'); T._isoOpen(); quiet(() => { Finish.begin(she); }); ok(Finish.length({ key: 'vaporized', kind: 'fatality' }) < 3.5 && Finish.goesUp() && !Finish.drawHull({}, she) && !Finish.hullTransform(she), 'a hull that is finished goes down as any other there: the scenes painted for the side view stay out'); quiet(() => Finish.end()); T._isoShut(); ok(Finish.length({ key: 'vaporized', kind: 'fatality' }) === 6, 'and in the side view they are as they were'); void me; }
+  { const c = man(hull('scout', true), 'D'), slow = (() => { set('enemy_ra'); T._isoOpen(); const v = c.swingRate(); T._isoShut(); return v; })(); ok(Math.abs(slow / c.swingRate() - 0.62) < 1e-6, 'a duel is slower in 3D, and only there'); }
+  { let on = null; Iso.on3d = true; Iso.aside(() => { on = Iso.on(); }); ok(on === false && Iso.on() && /if \(typeof Iso !== 'undefined'\) Iso\.aside\(film\)/.test(G), 'the jump that leads to it is filmed from the side'); Iso.on3d = false; }
+  { const V = T._opt3DRect(), S = T._optShakeRect(), B = T._optBackRect(); ok(V.y >= S.y + S.h + 16 && B.y >= V.y + V.h + 16 && B.y + B.h + 22 < 716, 'its switch stands in OPTIONS between SCREEN SHAKE and BACK'); }
+  ok((G.match(/_isoShut\(\);/g) ?? []).length >= 4 && ['_spawnEnemy(difficulty', '_startWreckBoarding(sector', '_saveShip()'].every(k => /_iso(Shut|Watch)\(\)/.test(G.slice(G.indexOf('function ' + k), G.indexOf('function ' + k) + 900))), 'a new enemy, a hulk, a save: none of them meets what is left of the last view');
+  { const body = (k) => { const i = G.indexOf('  function ' + k); return G.slice(i, G.indexOf('\n  }\n', i)); }; ok(['_update(dt) {', '_draw() {', '_saveShip() {'].every(k => /^    _isoWatch\(\);/m.test(body(k))), 'every frame asks whether the fight is over, before it is played and before it is drawn, and so does a save'); }
+  { const [me] = set('enemy_ra'); quiet(() => { Save.startRun(); }); T._isoOpen(); quiet(() => T._saveShip()); const c = Save.getRun().crew[0], s = T.scene3.seats[0]; ok(c && Math.abs(c.x - (me.crew[0].x - s.dx)) < 0.01 && Math.abs(c.y - (me.crew[0].y - s.dy)) < 0.01 && (s.dx || s.dy), 'saved in the middle of a 3D fight: everybody at his place in the side view'); T._isoShut(); }
+  { const F = rd('js/finish.js'); ok(['return !!(!_in3D() && s && s.ship === sh', 'if (_in3D() || !s || s.key !==', 'if (_in3D() || !s || s.ship !== sh', "s.kind === 'fatality' && !_in3D()) _drawAfter", '&& !_in3D()) FinishFX.over', '&& !_in3D()) FinishFX.screen'].every(q => F.split(q).length === 2), 'none of the six pictures painted for the side view is laid over a 3D hull'); }
+  T.enemyShip = null; T.STATE = 'menu';
 })();
 
 // ============================================================

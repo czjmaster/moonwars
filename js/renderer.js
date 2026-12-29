@@ -7571,7 +7571,7 @@ const JumpScene = (() => {
     if (p.dx === 0 && p.sx === 1) { ship.draw(ctx); return; }
     ctx.save();
     ctx.translate(p.dx, 0);
-    ctx.translate(p.ax, 0); ctx.scale(p.sx, 1); ctx.translate(-p.ax, 0);
+    if (!(typeof Iso !== 'undefined' && Iso.on())) { ctx.translate(p.ax, 0); ctx.scale(p.sx, 1); ctx.translate(-p.ax, 0); }      // in 3D she only glides in: a stretch would tear the flames off her drives (update403)
     ship.draw(ctx);
     ctx.restore();
   }

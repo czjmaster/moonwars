@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.395';
+const GAME_VERSION = '0.403';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -352,6 +352,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     STATE = 'menu';
     if (typeof Iso !== 'undefined' && Iso.trial && await Iso.load()) _isoTrial();      // the 3D fight's own door (update397)
+    else if (typeof Iso !== 'undefined' && Iso.door && !Iso.trial && _fight3DOn()) Iso.load();      // …and the ordinary game's: its pictures come while he is in the menu (update403)
     requestAnimationFrame(_loop);
   }
 
@@ -427,6 +428,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const AMBIENCE_SILENT_STATES = new Set(['menu', 'options', 'outcome', 'base', 'promo']);
   function _update(dt) {
     if (_stepIsoTrial(dt)) return;                                       // the 3D trial is over (update397)
+    _isoWatch();                                                         // the 3D fight over: back to the side view (update403)
     if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');        // the pointer over the hulls reads through it (update391)
     if (_fadeT > 0) _fadeT = Math.max(0, _fadeT - dt);
     UI.update(dt);
@@ -480,6 +482,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   // ── Draw ──────────────────────────────────────────────────
   function _draw() {
     const ctx = Renderer.getCtx();
+    _isoWatch();
     if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');
     Renderer.clear();
     /* WHAT IS NOT DRAWN CANNOT BE POINTED AT (update394, jj 27.12: „w stacji listy załogi nie widać, jednak jak się najedzie tam myszką,
@@ -488,7 +491,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_isoEnd) return _drawIsoEnd(ctx);
     // The jump fills the screen until its flash (update118).
     if (typeof JumpScene !== 'undefined' && JumpScene.covers()) {
-      JumpScene.draw(ctx, Renderer.getWidth(), Renderer.getHeight());
+      const film = () => JumpScene.draw(ctx, Renderer.getWidth(), Renderer.getHeight());
+      if (typeof Iso !== 'undefined') Iso.aside(film); else film();          // the jump is filmed from the side; the fight behind it may be in 3D already (update403)
       return;
     }
 
@@ -1351,8 +1355,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* SCREEN SHAKE (update372): the world's jolt when a hull is hit — for whoever it bothers */
   function _optShakeRect() { return { x: 470, y: OPT_SW.top + 2 * OPT_SW.gap, w: 340, h: 34 }; }
   function _shakeOn() { return Save.getSetting?.('screenShake') !== false; }
-  function _optBackRect() { return { x: 470, y: OPT_SW.top + 3 * OPT_SW.gap + 36, w: 150, h: 40 }; }
-  function _optMuteRect() { return { x: 660, y: OPT_SW.top + 3 * OPT_SW.gap + 36, w: 150, h: 40 }; }
+  /* THE FIGHT IN 3D (update403): where both hulls are modelled; off: the side view everywhere. The testers' package has no such row */
+  function _opt3DRect() { return { x: 470, y: OPT_SW.top + 3 * OPT_SW.gap, w: 340, h: 34 }; }
+  const _optSwitches = () => (_optDoor3D() ? 4 : 3);
+  function _optBackRect() { return { x: 470, y: OPT_SW.top + _optSwitches() * OPT_SW.gap + 18, w: 150, h: 40 }; }
+  function _optMuteRect() { return { x: 660, y: OPT_SW.top + _optSwitches() * OPT_SW.gap + 18, w: 150, h: 40 }; }
+  function _fight3DOn() { return Save.getSetting?.('fight3D') !== false; }
   function _tutorialOn() { return Save.getSetting?.('tutorial') !== false; }
 
   /* REGOLITH IS SHELVED (update138, jj: "ta paleta regolit słabo na razie,
@@ -1409,6 +1417,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (Utils.pointInRect(mx, my, tut.x, tut.y, tut.w, tut.h)) _optHover = 'tutorial';
     const shk = _optShakeRect();
     if (Utils.pointInRect(mx, my, shk.x, shk.y, shk.w, shk.h)) _optHover = 'shake';
+    const v3 = _opt3DRect();
+    if (_optDoor3D() && Utils.pointInRect(mx, my, v3.x, v3.y, v3.w, v3.h)) _optHover = 'fight3d';
     const d3 = OPT_3D; if (_optDoor3D() && Utils.pointInRect(mx, my, d3.x, d3.y, d3.w, d3.h)) _optHover = '3d';
 
     Audio.hoverCue?.(_optHover ? `opt:${_optHover}` : null);
@@ -1436,6 +1446,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         return;
       }
       if (_optHover === '3d') { Audio.sfx.uiClick(); location.search = '?walka3d'; return; }      // update397
+      if (_optHover === 'fight3d') {                                         // from the next fight on (update403)
+        Audio.sfx.uiClick();
+        Save.setSetting?.('fight3D', !_fight3DOn());
+        if (_fight3DOn()) Iso.load();
+        return;
+      }
       if (_optHover === 'shake') {
         Audio.sfx.uiClick();
         Save.setSetting?.('screenShake', !_shakeOn());
@@ -1479,7 +1495,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.textAlign = 'center'; ctx.fillStyle = '#e8f0fa'; ctx.font = '30px Orbitron, monospace';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.fillText('OPTIONS', W / 2, 92); ctx.shadowBlur = 0;
     K.panel(ctx, P.x, OPT_BAR.top - 46, P.w, 2 * OPT_BAR.gap + 92, { title: 'SOUND', accent: '#4db8ff', glass: 0.86 });
-    K.panel(ctx, P.x, OPT_SW.top - 34, P.w, 3 * OPT_SW.gap + 32, { title: 'THE GAME', accent: '#ffb020', glass: 0.86 });
+    K.panel(ctx, P.x, OPT_SW.top - 34, P.w, _optSwitches() * OPT_SW.gap + 32, { title: 'THE GAME', accent: '#ffb020', glass: 0.86 });
     const gild = typeof UITrim !== 'undefined' && UITrim.on();                                     // update392: the levers in the windows' own metal
     const label = (t, y, hot) => { ctx.textAlign = 'right'; ctx.font = `14px ${F}`; ctx.fillStyle = hot ? '#ffffff' : '#a8b8cc'; ctx.fillText(t, OPT_BAR.x - 20, y); };
     OPT_ROWS.forEach((row, i) => {
@@ -1506,7 +1522,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     });
     [[_optFilmsRect(), _filmsOn(), 'films', 'JUMP FILMS', 'the jump and the arrival are shown \u2014 ENTER skips one', 'jumps and arrivals happen at once'],
      [_optTutorialRect(), _tutorialOn(), 'tutorial', 'TUTORIAL', 'a new game: Marcus shows each module and how to shoot', 'no lessons \u2014 for a player who knows the ropes'],
-     [_optShakeRect(), _shakeOn(), 'shake', 'SCREEN SHAKE', 'a hit jolts the ships \u2014 the panels stay put', 'the picture stays still in a fight']].forEach(([r, on, id, name, yes, no]) => {
+     [_optShakeRect(), _shakeOn(), 'shake', 'SCREEN SHAKE', 'a hit jolts the ships \u2014 the panels stay put', 'the picture stays still in a fight'],
+     ...(_optDoor3D() ? [[_opt3DRect(), _fight3DOn(), 'fight3d', 'FIGHTS IN 3D', 'against ships that have their 3D model', 'every fight from the side, as before']] : [])].forEach(([r, on, id, name, yes, no]) => {
       const hot = _optHover === id, col = on ? '#1aff8c' : '#ff9a5a', h = r.h - 6;
       label(name, r.y + 19, hot);
       K.button(ctx, r.x, r.y, 92, h, on ? 'ON' : 'OFF', { accent: col, on: on || !gild, state: hot ? 'hover' : 'normal', size: 13 });      // lit only when it is on (update392)
@@ -6850,7 +6867,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE MOON UNDER THE FIGHT (update170): the plain, in the sector's
        tint; it slides by while both hulls fly, it stands still under a
        bunker. Only the eye — no rule reads it. */
-    const _ground = typeof CombatGround !== 'undefined' && !_docked;
+    const _ground = typeof CombatGround !== 'undefined' && !_docked && !_iso;      // in 3D the Moon is js/iso.js's own (update403)
     if (_ground) CombatGround.draw(ctx, Save.getRun()?.sector ?? 1, _chaseScroll.ground, CombatGround.moving(_playerShip, _enemyShip));
     /* THE LIGHT OF THE FIGHT (update372): what burns lights the plain here, the hulls below; and the world jolts */
     const _light = typeof LightFX !== 'undefined' ? LightFX.scene(_playerShip, _enemyShip, (_prevTime ?? 0) * 0.001) : null;
@@ -6884,7 +6901,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        chance to hit him (update120). Set where both ships are known. */
     if (_playerShip) _playerShip.foe = (_enemyShip && !_enemyShip.destroyed) ? _enemyShip : null;
     if (_enemyShip)  _enemyShip.foe  = _playerShip ?? null;
-    if (_iso) Lens.flat(ctx, () => { if (_playerShip) Iso.shadow(ctx, _playerShip); if (_enemyShip) Iso.foeShadow(ctx, _enemyShip, _chaseScroll.ground); });
+    if (_iso) {                                                            // each shadow goes with its hull: in from the jump, along the chase, away with her (update403)
+      const under = (sh, dx, fn) => { const p = typeof JumpScene !== 'undefined' && JumpScene.placement ? JumpScene.placement(sh) : null; if (p && !p.visible) return; ctx.save(); ctx.translate((p?.dx ?? 0) + dx, 0); Lens.flat(ctx, fn); ctx.restore(); };
+      if (_playerShip) under(_playerShip, 0, () => Iso.shadow(ctx, _playerShip));
+      if (_enemyShip && CombatManager.jumpOut?.() == null && !CombatManager._jumpedOut) under(_enemyShip, _enemyShip.destroyed ? 0 : ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(CombatManager.chase) : 0) + (CombatManager.escapeOffset?.() ?? 0), () => Iso.foeShadow(ctx, _enemyShip, _chaseScroll.ground));
+    }
     if (_iso && _enemyShip?.destroyed) Iso.drawFall(ctx, _enemyShip, _chaseScroll.ground);
     _drawSleeve(ctx);                        // under both hulls: their skins close over its ends (update324)
     if (_playerShip) _drawHull(_playerShip);
@@ -6908,7 +6929,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
             const rs = _enemyShip.rooms ?? [];
             const ax = rs.length ? Math.min(...rs.map(r => r.x)) : 0;
             const ay = rs.length ? (Math.min(...rs.map(r => r.y)) + Math.max(...rs.map(r => r.y + r.h))) / 2 : 0;
-            ctx.translate(ax, ay); ctx.scale(1 + 1.2 * _jo * _jo, 1 - 0.3 * _jo * _jo); ctx.translate(-ax, -ay);
+            if (!_iso) { ctx.translate(ax, ay); ctx.scale(1 + 1.2 * _jo * _jo, 1 - 0.3 * _jo * _jo); ctx.translate(-ax, -ay); }
             ctx.globalAlpha = Math.max(0, 1 - Math.max(0, _jo - 0.45) / 0.55);
           }
         }
@@ -9620,6 +9641,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        cleared only on a win; one that ran — or that we ran from — was
        still "the enemy" when the next wreck came up, and his badge hung
        over the hulk ("na wrakach jest nieraz ikona kapitana"). */
+    _isoShut();                                            // a hulk is walked through from the side (update403)
     Commander?.setEnemy?.(null);
     _enemyShip = opts.wreck ?? makeDerelict(sector);     // the one you lined up on (update234)
     _enemyShip = _dockSleeve(_enemyShip, sector);         // still on the sleeve you docked with (update324)
@@ -10454,6 +10476,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Commander?.setActive?.(_commander);
 
     // Veteran hull keeps its upgrades; a fresh one is built from the layout
+    _isoShut();
     _playerShip = loadout.ship.data
       ? Ship.deserialise(loadout.ship.data, true, Ship.stationFor(loadout.ship.data.layoutKey, true).x, Ship.stationFor(loadout.ship.data.layoutKey, true).y)
       : new Ship(loadout.ship.key, true, Ship.stationFor(loadout.ship.key, true).x, Ship.stationFor(loadout.ship.key, true).y);   // a shaped hull has her own place (update175)
@@ -11042,7 +11065,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const mission = MISSIONS[run.mission] ?? null;
     const boss    = mission ? mission.boss : 'station';
     BossManager.reset(boss);
-    const at = Ship.stationFor(run.ship?.layoutKey, true);          // a shaped hull has her own place (update175)
+    _isoShut(); const at = Ship.stationFor(run.ship?.layoutKey, true);          // a shaped hull has her own place (update175)
     _playerShip = Ship.deserialise(run.ship, true, at.x, at.y);
     /* A SAVE FROM BEFORE update84 HAS ITS RATS IN THE CREW LIST.
        `Pest.fromCrewRecord` recognises one and hands back the pest it
@@ -11200,14 +11223,66 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (n && (n.type === 'combat' || n.type === 'elite') && !_sosFightPending) n.beaten = true;
   }
 
+  /* ══ THE FIGHT IN 3D IN THE ORDINARY GAME (update403, jj 29.12 08:33: „idziemy w 3D"; plan, point 4) ══ A fight opens in 3D when both hulls and
+     every module aboard them are modelled, their pictures are here and OPTIONS → FIGHTS IN 3D is on. Any other fight, and every other screen, is seen
+     from the side as before. Nothing of the view is saved: `_scene` holds what was moved for it, and when the fight is left — whatever way — both
+     hulls go back, with everybody aboard. */
+  let _scene3 = null;
+  /** Can this hull be shown in 3D as she is now? Every module of hers has its block; no two bays made into one. */
+  function _isoFits(ship) { return Iso.has(ship) && !(ship._bayModules?.length) && ship.rooms.every(r => !r.system || Iso.block(ship, r.system.type)); }
+  /** Engines stand at her stern in 3D: her doors out are the ones in her bow (update399). */
+  function _bowOnly(ship) { if (ship) ship.doors = ship.doors.filter(d => !(d.isAirlock && (d.outward ?? 1) < 0)); }
+  function _isoOpen() {
+    if (typeof Iso === 'undefined' || Iso.trial || _scene3 || !Iso.door || !Iso.ready || !_fight3DOn() || !_playerShip || !_enemyShip || BossManager.isActive || !_isoFits(_playerShip) || !_isoFits(_enemyShip)) return false;
+    Iso.on3d = true; _isoRules(true);
+    _scene3 = { foe: _enemyShip, seats: [[_playerShip, true], [_enemyShip, false]].map(([ship, mine]) => {
+      const at = Ship.stationFor(ship.layoutKey, mine), dx = Math.round(at.x - ship.worldX), dy = Math.round(at.y - ship.worldY), doors = ship.doors;
+      ship.shiftX(dx); ship.shiftY(dy); _bowOnly(ship); ship.crew.forEach(c => { c._isoP = c._isoAt = c._isoTile = c._isoGo = null; }); ship.fires.fires.forEach(f => { f.cell = null; }); return { ship, dx, dy, doors };
+    }) };
+    return true;
+  }
+  /** Back to the side view: the hulls to their places, the doors to their walls, the rules to what they were. */
+  function _isoShut() {
+    const S = _scene3; if (!S) return false; _scene3 = null; Iso.on3d = false; _isoRules(false);
+    S.seats.forEach(({ ship, dx, dy, doors }) => { ship.doors = doors; ship.shiftX(-dx); ship.shiftY(-dy); ship.fires.fires.forEach(f => { f.cell = null; }); });
+    return true;
+  }
+  /** The fight this view was opened for is over, or another screen is up that does not come back to it. */
+  function _isoWatch() { if (_scene3 && (_enemyShip !== _scene3.foe || _playerShip !== _scene3.seats[0].ship || ['map', 'menu', 'base', 'outcome', 'station', 'prison', 'landing', 'docking'].includes(STATE))) _isoShut(); }
+  /** A man written down in the middle of a 3D fight stands where the side view has him. */
+  function _isoHome(rec) { const s = _scene3?.seats[0]; if (s && rec) { if (Number.isFinite(rec.x)) rec.x -= s.dx; if (Number.isFinite(rec.y)) rec.y -= s.dy; } return rec; }
+
+  /* THE 3D FIGHT'S OWN RULES (update398, jj 29.12 04:30; since update403 in the ordinary game too, for as long as a fight is in 3D). Fire square
+     by square: fifteen to a module, each a quarter of what a part did, sooner beside the last, put out one by one. A fight hand to hand as in The
+     Settlers: one to a square, a blow at a time, slower, and a blow may be caught. A rifleman goes down on one knee (update400). */
+  let _isoWas = null, _isoDuels = false;
+  function _isoRules(on) {
+    if (on && !_isoWas) {
+      const R = { CELLS: 15, CELL_SPREAD: 3.4, CELL_DAMAGE: 0.55 * 4 / 15, CREW_DAMAGE: 1.4, SUPPRESS_RATE: 0.6 };
+      _isoWas = { fire: Object.fromEntries(Object.keys(R).map(k => [k, FIRE_DEFS[k]])), of: FireManager.cellOf, spot: FireManager.cellSpot, aim: CrewArms.TUNE.AIM_ACROSS };
+      const snake = (c, row) => c * 3 + (c % 2 ? 2 - row : row), colOf = (room, x) => Math.max(0, Math.min(4, Math.floor((x - room.x) / room.w * 5)));
+      Object.assign(FIRE_DEFS, R);
+      FireManager.cellOf = (room, x) => (room && room.w > 0 ? snake(colOf(room, x), 1) : 0);
+      FireManager.cellSpot = (room, cell) => ({ x: room.x + room.w * (Math.floor(cell / 3) + 0.5) / 5, y: room.cy });
+      CrewArms.TUNE.AIM_ACROSS = CREW_ARMS.laser_rifle.every;                  // jj 29.12 08:33: a bar, a shot — and no console meanwhile
+    } else if (!on && _isoWas) { Object.assign(FIRE_DEFS, _isoWas.fire); FireManager.cellOf = _isoWas.of; FireManager.cellSpot = _isoWas.spot; CrewArms.TUNE.AIM_ACROSS = _isoWas.aim; _isoWas = null; }
+    if (!on || _isoDuels) return; _isoDuels = true;
+    const P = CrewMember.prototype, strike = P.strike, rate = P.swingRate, clock = () => Iso.now();
+    P.swingRate = function () { return rate.call(this) * (Iso.on() ? 0.62 : 1); };
+    P.strike = function (foe, dmg) {
+      if (!Iso.on()) return strike.call(this, foe, dmg);
+      if (this.shooter) this._isoShot = clock(); if (this.shooter || this.isPet || !foe) return strike.call(this, foe, dmg); this._isoBlow = clock();
+      if (foe.alive && !foe.down && !foe.isPet && Math.random() < 0.34) { foe._isoBlock = clock(); Particles.laserHit?.((this.x + foe.x) / 2, foe.y - 8, '#ffe9a8'); Audio.sfx?.uiHover?.(); return; }
+      foe._isoHurt = clock(); return strike.call(this, foe, dmg);
+    };
+  }
+
   /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Anubis or Ra by turns (update402; at first against another Bastet), four hands, a
      captain, one laser; js/iso.js draws it and has already put the saves out of reach. When it is over: once more, or home. */
   let _isoFoe = 'enemy_raider', _isoEnd = null, _isoWon = 0, _isoStorm = false, _isoQuiet = 0, _isoRats = 0;
   function _isoTrial() {
     if (typeof JumpScene !== 'undefined') JumpScene.enabled = false;
     if (typeof Finish !== 'undefined') Finish.begin = () => {};                 // the endings are painted for the side view
-    if (typeof CombatGround !== 'undefined') CombatGround.draw = CombatGround.under = CombatGround.over = () => {};      // the flat plain and what lies on it: js/iso.js has its own
-    if (typeof LightFX !== 'undefined') LightFX.ground = () => {};
     if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
     if (typeof Drill !== 'undefined' && Drill.DRILL) Drill.DRILL.on = false;
     Save.setSetting?.('tutorial', false);
@@ -11221,20 +11296,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
     const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
     _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0; _isoStorm = false; _isoQuiet = _isoRats = 0;
-    /* THE TRIAL'S OWN RULES (update398, jj 29.12 04:30) — nothing of them outside it. Fire square by square: fifteen to a module, each a
-       quarter of what a part did, sooner beside the last, put out one by one. A fight hand to hand as in The Settlers: one to a square, a
-       blow at a time, slower, and a blow may be caught. */
-    Object.assign(FIRE_DEFS, { CELLS: 15, CELL_SPREAD: 3.4, CELL_DAMAGE: 0.55 * 4 / 15, CREW_DAMAGE: 1.4, SUPPRESS_RATE: 0.6 });
-    const snake = (c, row) => c * 3 + (c % 2 ? 2 - row : row), colOf = (room, x) => Math.max(0, Math.min(4, Math.floor((x - room.x) / room.w * 5)));
-    FireManager.cellOf = (room, x) => (room && room.w > 0 ? snake(colOf(room, x), 1) : 0);
-    FireManager.cellSpot = (room, cell) => ({ x: room.x + room.w * (Math.floor(cell / 3) + 0.5) / 5, y: room.cy });
-    const P = CrewMember.prototype, strike = P.strike, rate = P.swingRate, clock = () => Iso.now();
-    P.swingRate = function () { return rate.call(this) * 0.62; };
-    P.strike = function (foe, dmg) {
-      if (this.shooter) this._isoShot = clock(); if (this.shooter || this.isPet || !foe) return strike.call(this, foe, dmg); this._isoBlow = clock();
-      if (foe.alive && !foe.down && !foe.isPet && Math.random() < 0.34) { foe._isoBlock = clock(); Particles.laserHit?.((this.x + foe.x) / 2, foe.y - 8, '#ffe9a8'); Audio.sfx?.uiHover?.(); return; }
-      foe._isoHurt = clock(); return strike.call(this, foe, dmg);
-    };
+    _isoRules(true);
     /* a fight and nothing but: a ship of our own house would trade instead of shooting, a beaten one would surrender or run */
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
@@ -11243,11 +11305,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (_enemyShip.addModule(fits.theirs)) { const x = _enemyShip.getSystem(fits.theirs); _enemyShip.reactor.level += 2; x.power = x.desiredPower = Math.min(x.level, 2); }
       fits.swap.forEach(([a, b]) => _swapBays(_enemyShip, a, b)); _enemyShip.assignStations?.();
     }
-    if (typeof CrewArms !== 'undefined') CrewArms.TUNE.AIM_ACROSS = CREW_ARMS.laser_rifle.every;      // jj 29.12 08:33: down on one knee, a bar, a shot — and no console meanwhile
     /* WHAT HE ASKED TO SEE IN IT (update399, jj 29.12 06:32): a knife and a laser rifle among his hands, a cat, a rat and a mouse, spiders
        on theirs; both hulls with doors at the bow only; nothing held back by a chapter not played yet — the boarding was. */
     if (typeof Story !== 'undefined') Story.on = () => true;
-    [_playerShip, _enemyShip].forEach(s => { if (s) s.doors = s.doors.filter(d => !(d.isAirlock && (d.outward ?? 1) < 0)); });
+    [_playerShip, _enemyShip].forEach(_bowOnly);
     const eli = _playerShip.crew.find(c => c.name === 'Eli'), una = _playerShip.crew.find(c => c.name === 'Una'); if (eli) eli.sidearm = 'laser_knife'; if (una) una.sidearm = 'laser_rifle';
     if (typeof makeCat === 'function') { const cat = makeCat('ginger', 'Rusty'), at = _playerShip.rooms[0]; cat.x = at.cx; cat.y = at.cy; cat.hunger = 60; _playerShip.addCrew(cat); }
     if (typeof Pest !== 'undefined') {
@@ -11300,6 +11361,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _spawnEnemy(difficulty='normal', opts = {}) {
+    _isoShut();                                            // the last fight's view is over: this one decides for itself (update403)
     /* THE LUNAR PATROL (update231): her own hull, her own fit (`_fitPatrol`). */
     const _patrol = !!opts.patrol;
     const _first = !!opts.first;               // the first fight of the run (update233, `FIRST_FIGHT`)
@@ -11894,7 +11956,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
 
     STATE = 'combat'; _beginFade(); _combatTimer = 0; _combatFired = false;
-    _playerShip.seatAgainst?.(_enemyShip);                 // update389
+    _playerShip.seatAgainst?.(_enemyShip); _isoOpen();     // update389; both of them modelled: this fight is in 3D (update403)
     CombatManager.begin(_playerShip, _enemyShip, difficulty === 'hard' ? 'hard' : _difficulty());
     CombatManager.noEscape = _stay;                                   // update394
     if (typeof Drill !== 'undefined' && !opts.patrol) CombatManager.school = Drill.schoolFight(_sectorMap);      // …and a school fight begun again after F5 is one still
@@ -12842,6 +12904,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _saveShip() {
     if (!_playerShip) return;
+    _isoWatch();                                           // the fight just left: she is back at her place before she is written down (update403)
     const patch = {
       ship: _playerShip.serialise(),
       // Intruders are not part of the ship (update42). The cat is
@@ -12850,7 +12913,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       crew: _playerShip.crew.filter(c => c.isPlayer)
                             /* …and whoever is out in a fighter, or waiting to be picked up (update252) */
                             .concat(typeof Fighters !== 'undefined' ? Fighters.crewAway(_playerShip).filter(c => c.isPlayer && !c.dead) : [])
-                            .map(c => c.serialise()),
+                            .map(c => _isoHome(c.serialise())),
     };
     /* WHERE WE GOT TO (update38).
      * _saveShip runs after every jump, so this is the one place that is

@@ -347,6 +347,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
   get wreckMode() { return _wreckMode; },      set wreckMode(v) { _wreckMode = v; },
   get wreckLooted() { return _wreckLooted; },
   get isoEnd() { return _isoEnd; },
+  get scene3() { return _scene3; }, _isoOpen, _isoShut, _isoWatch, _isoRules, _isoHome, _isoFits, _opt3DRect,
   get STATE() { return STATE; },            set STATE(v) { STATE = v; },
   get commander() { return typeof _commander !== 'undefined' ? _commander : undefined; },
   set commander(v) { try { _commander = v; } catch (e) {} },
