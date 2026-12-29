@@ -59455,6 +59455,30 @@ section('558x. update395 (jj 27.12 18:13): the jump first and then the event, a 
 })();
 
 // ============================================================
+section('559. update396 (jj 29.12 00:23): Bastet out of Blender — her outline and her sockets in the code are the ones on the picture');
+// ============================================================
+(function testBastetFromBlender() {
+  const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
+  const sb = loadEngine(), { HULL_SHAPED, Ship } = sb, S = HULL_SHAPED.scout, { readPng } = require('./pngread');
+  const im = (n) => readPng(path.join(ROOT, 'art', n + '.png')), cut = im('hull_scout'), roof = im('hull_scout_roof');
+  const A = (q, x, y) => q.px[(y * S.w + x) * 4 + 3];
+  const st = 7.5, bad = [];
+  S.top.forEach((v, i) => {
+    let t = S.h, b = 0;
+    for (let x = Math.floor(i * st); x < Math.min(S.w, Math.max(Math.floor(i * st) + 1, Math.floor((i + 1) * st))); x++) for (let y = 0; y < S.h; y++) if (A(cut, x, y) > 40) { t = Math.min(t, y); b = Math.max(b, y); }
+    if (Math.abs(t - v) > 1 || Math.abs(b - S.bottom[i]) > 1) bad.push(`${i}: ${t}/${b}, written ${v}/${S.bottom[i]}`);
+  });
+  ok(S.top.length === Math.ceil(S.w / st) && !bad.length, `what the code calls her back and her keel is what is drawn (${bad.slice(0, 3).join('; ') || S.top.length + ' steps'})`);
+  const ship = new Ship('scout', true, 0, 0), b = ship.roomBounds(), mid = (id) => { const r = ship.rooms.find(q => q.id === id); return S.ox + (r.x + r.w / 2 - b.x) * 1.5; };
+  const off = ['r_oxygen', 'r_reactor', 'r_hold'].map((id, i) => Math.abs((S.rings[i + 1][0] + S.rings[i + 1][1]) / 2 - mid(id)));
+  ok(S.rings.length === 4 && off.every(v => v <= 4), `three sockets on her roof, each over the middle of its bay (off by ${off.map(v => v.toFixed(1)).join(', ')} px)`);
+  let open = 0, shut = 0, n = 0;
+  ship.rooms.forEach(r => { const x0 = Math.round(S.ox + (r.x - b.x) * 1.5), y0 = Math.round(S.oy + (r.y - b.y) * 1.5); for (let y = y0 + 4; y < y0 + r.h * 1.5 - 4; y += 3) for (let x = x0 + 4; x < x0 + r.w * 1.5 - 4; x += 3) { n++; if (A(cut, x, y) === 0) open++; if (A(roof, x, y) >= 250) shut++; } });
+  ok(n > 5000 && open === n && shut === n, `all six bays open in the one picture and closed in the other (${open} and ${shut} of ${n})`);
+  ok(['kit.py', 'hull_scout.py', 'to_game.py', 'template.py'].every(f => fs.existsSync(path.join(ROOT, 'tools', 'blender', f))), 'the model she comes from is kept with the game');
+})();
+
+// ============================================================
 section('27. Engine boots and runs a frame');
 // ============================================================
 (async function testEngineBoots() {

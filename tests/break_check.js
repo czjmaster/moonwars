@@ -21146,6 +21146,11 @@ const BREAKS = [
     from: "if (typeof UITrim !== 'undefined' && UITrim.on()) { UIKit.button(ctx, W/2 - 80,", to: "if (false) { UIKit.button(ctx, W/2 - 81," },
   { name: "#392 the letters not asked for", file: F('game.js'),
     from: "    const letters = _fetchLetters();\n", to: "    const letters = Promise.resolve(0);\n" },
+  /* ── update396 (jj 29.12): Bastet out of Blender ── */
+  { name: "#396 the sockets of the old picture", file: F('ship.js'),
+    from: "    rings: [[190, 261, 2], [371, 432, 10], [514, 582, 10], [664, 736, 10]],", to: "    rings: [[175, 264, 1], [372, 430, 11], [507, 576, 11], [650, 721, 11]]," },
+  { name: "#396 the outline of the old picture", file: F('ship.js'),
+    from: "    top: [314, 70, 68, 68, 68, 68, 49, 45,", to: "    top: [314, 314, 80, 76, 73, 73, 60, 56," },
   /* ── update395 (jj 27.12 18:13): the jump first, a man who is sent goes, a body that stays, the Lunar Patrol's scan, the flight panels ── */
   { name: "#395 the second click cuts the jump out", file: F('game.js'),
     from: "{ if (key || press) JumpScene.hurry(key); JumpScene.update(dt); }", to: "{ if (key || press) JumpScene.skip(); else JumpScene.update(dt); }" },

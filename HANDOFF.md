@@ -516,7 +516,14 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update395 (27.12, wieczór) — NAJPIERW SKOK, POTEM WYDARZENIE; WYSŁANY IDZIE; CIAŁO ZOSTAJE; LUNAR SCAN; PANELE W LOCIE W WERSJI A
+## 5-0. update396 (29.12) — BASTET Z BLENDERA (NA PRÓBĘ)
+- jj 29.12 00:23: „narazie nie rób więcej statków, ale wstaw tego, zobaczymy na próbę”. `hull_scout` (4 obrazki) to render modelu 3D, reszta kadłubów bez zmian. Cofnięcie = rewert tego commitu.
+- **Model jest w repo**: `tools/blender/kit.py` (klocki, metale, kamera i światło gry), `hull_scout.py` (cały statek), `to_game.py` (rendery → `art/hull_scout*.png` w 256 kolorach i linie `rings` / `top` / `bottom` w ship.js), `template.py` (pusty plik startowy z wymiarami). Potrzebne `pip install bpy imagequant`.
+- Kolejność: `python3 tools/blender/hull_scout.py /tmp/bastet` (ok. 6 minut na 2 rdzeniach bez karty), potem `python3 tools/blender/to_game.py /tmp/bastet scout`.
+- Miejsca okien, dysz, stóp i płomieni zostały co do piksela. Gniazda dział stoją teraz równo nad środkami modułów.
+- Sekcja 559, cofki „#396”.
+
+## 5-0a00000000000000. update395 (27.12, wieczór) — NAJPIERW SKOK, POTEM WYDARZENIE; WYSŁANY IDZIE; CIAŁO ZOSTAJE; LUNAR SCAN; PANELE W LOCIE W WERSJI A
 - **Panele w locie (jj 27.12: „wybór A najlepiej wygląda”)**: `js/flightkit.js` (`FlightKit`), metal w kolorze domu, który statek zbudował, nazwa na tabliczce. Rysuje kapitana (`captain`, kapsuła `podKey`), listę załogi (`crewRow`), górny pasek (`top`: także płyty CARB i twarze ściganych), konsolę (`console`), panel wroga (`foe`), OBJECTIVES, i ramkę dla dziennika oraz karty załoganta (`frame`). **Zasady i liczby są tam, gdzie były**: strefy kliknięć trafiają do list w renderer.js z tymi samymi kluczami (`sysIndex`, `pip`, `sysToggleIndex`, `tankFeed`, `mfdStep`, `crewRef` …), więc klik, strzałka lekcji i musztra działają dalej. Wejście: `Renderer.flightKit()` (`_FK()`), działa tylko z wykończeniem A; `FlightKit.LOOK.on = false` = konsole z update196–394 (stare zestawy testów tak chodzą).
 - **Lista załogi nigdy nie leży na statku**: `crewLayout` bierze duże wiersze, potem niższe, potem drugą i trzecią kolumnę; przy mapie jedna wąska kolumna, dwa znaki przy człowieku. Dlatego nasz kadłub stoi 24 px niżej (`FlightKit.hullTop` w `Ship.stationFor`). Nowy panel u góry z lewej = najpierw `crewTop` / `HULL.top`.
 - Moduł steru nazywa się **COCKPIT** (jj 15.12), także na nowej konsoli. Alarmy na konsoli tylko te, które dzwonią (`ALARMS`), a gdy cisza: ALL QUIET · GRAVITY ON.
