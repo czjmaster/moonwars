@@ -516,7 +516,19 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update401 (jj 29.12 10:33 „działaj dalej"): Anubis wrogiem w próbie 3D, walka 3D zna dwa kadłuby; Ra (trzy pokłady) na obrazku
+## 5-0. update402 (jj 29.12 11:47 „działaj dalej"): Ra z trzema pokładami w próbie 3D; Set, Sobek, Hathor, Nephthys i nowa osłona na obrazkach
+- **Zwykła gra bez zmian.** Próba (`index.html?walka3d`): na zmianę Ra i Anubis (`ISO_FITS[].foe` → `_isoFoe`), pierwsza jest Ra.
+- **Trzy pokłady**: wpis `enemy_ra` w `HULLS`; `rise: [nasza strona, ich strona]` = o ile px statek stoi wyżej (`Iso.station(isPlayer, layoutKey)`); `out`/`gone` = `null` dla pokładu bez włazu na dziobie
+  (środkowy pokład Ra kończy się gołym szybem); podłoga przed windą (`slab`) rysowana dla każdego pokładu osobno. Rama warstw Ra ma 960 × 700 (`FRAME`), grunt niżej (`GROUND`).
+- **Moduły Aquarius**: `art/iso_mods_aquarius.webp`; bierze je też Nephthys, Horus, Thoth.
+- **`tools/blender/iso_house.py`** = z czego korporacja buduje kadłub: metale (`METALS`), napędy, mostek, gniazda, działa, dzioby, nogi, zamknięty pancerz; funkcje `px_*` Phoenix, `aq_*` Aquarius, `pg_*` Pegasus,
+  `insides()` robi pokoje, ścianki, drzwi i windę z listy miejsc. Skrypt statku to teraz lista miejsc (ok. 40 linii). `iso_raider.py` i `iso_ra.py` przepisane na te części (porównane obrazek w obrazek ze starymi).
+- **Tylko obrazki do oceny**: `iso_set.py`, `iso_sobek.py`, `iso_hathor.py`, `iso_nephthys.py`. Na „tak" od jj: dopisać `AT`, `BOW`, `GUN`, `FIT` (Nephthys i Hathor: `LIFT = 428`; Nephthys: `DECKY`, `FRAME`, `GROUND` jak Ra),
+  wpis w `iso_to_game.py` i w `HULLS`. Pegasus nie ma jeszcze arkusza modułów (robi go pierwszy jego statek).
+- **Osłona dookoła statku** (`shell()` w `js/iso.js`): gotowa, ale **wyłączona** (`SHELL.on = false`), jj ocenia obrazek. Na „tak": `on: true` i poprawić test w sekcji 564.
+- Testy: sekcja 564 (każdy kadłub z `HULLS` porównany z układem z zasad), cofnięcia „#402".
+
+## 5-0a00000000000000000000. update401 (jj 29.12 10:33 „działaj dalej"): Anubis wrogiem w próbie 3D, walka 3D zna dwa kadłuby; Ra (trzy pokłady) na obrazku
 - **Zwykła gra bez zmian.** W próbie (`index.html?walka3d`) lata teraz Bastet na Anubisa (`_spawnEnemy`: `enemy_raider`).
 - **`HULLS` w `js/iso.js`** = wszystko, co kadłub ma własnego: `art` (przedrostek warstw), `house` (czyje pokoje, więc który arkusz modułów), `decks` (ścianki każdego pokładu, górny pierwszy), `lift`,
   `socks`/`gun`, `drives`, `out` (gdzie stoi człowiek przed włazem), `gone` (skąd odpływa ciało), `nose`, `scars`, `mid`/`body` (upadek). Reszta kodu pyta `H(ship)` i nie zna żadnego statku z nazwy;

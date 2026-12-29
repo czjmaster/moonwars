@@ -7,13 +7,17 @@ one sheet for every house (update401)."""
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); os.environ['CREW'] = '0'
 ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow,mods').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
-MODEL = os.path.join(HERE, f"iso_{os.environ.get('HULL', 'scout')}.py"); src = open(MODEL, encoding='utf-8').read(); __file__ = MODEL; exec(compile(src[:src.rindex("if __name__ == '__main__':")], MODEL, 'exec'))      # whose pictures: HULL=raider is Anubis (update401)
+MODEL = os.path.join(HERE, f"iso_{os.environ.get('HULL', 'scout')}.py"); src = open(MODEL, encoding='utf-8').read(); __file__ = MODEL; LAYERS = True; exec(compile(src[:src.rindex("if __name__ == '__main__':")], MODEL, 'exec'))      # whose pictures: HULL=raider is Anubis (update401)
+LIFT, DECKY, GROUND, (PW, PH) = (globals().get(k, v) for k, v in (('LIFT', 278), ('DECKY', (UPY, LOY)), ('GROUND', -1.5), ('FRAME', (960, 600))))      # a hull's own, where she differs from Bastet (update402)
 OUT, WHAT, N = ME                                                   # (the ship's own script has names of its own)
 from iso_crew import Crew, SUITS
-AZ, EL = (math.radians(v) for v in VIEW['B']); PX = 103.2; TARGET = Vector((4.4, 0, 1.55)); PW, PH = 960, 600
+AZ, EL = (math.radians(v) for v in VIEW['B']); PX = 103.2; TARGET = Vector((4.4, 0, 1.55))
 RIGHT = Vector((math.cos(AZ), -math.sin(AZ), 0)); UP = Vector((math.sin(AZ) * math.sin(EL), math.cos(AZ) * math.sin(EL), math.cos(EL)))
 SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
 [coll(c) for c in SOLID + ('DACH', 'NITY_DACH')]; light(); LC = bpy.context.view_layer.layer_collection.children; ALL = [c.name for c in LC]
+def about(x, yt):
+    """The part of the frame a door in the wall at x fills."""
+    v = kit.SH.P(x, yt + 55, 0) - TARGET; a, b = PW / 2 + v.dot(RIGHT) * PX, PH / 2 - v.dot(UP) * PX; return a - 40, b - 60, a + 40, b + 60
 def only(*names, hold=()):
     for c in ALL: LC[c].exclude = c not in names; LC[c].holdout = c in hold
 INK = [None]                                                        # what sets up the ink otherwise than kit.picture() does
@@ -47,8 +51,8 @@ if 'gunback' in WHAT:
     shoot('gunback')
     for o in ob: o.matrix_world = T @ o.matrix_world
 if 'car' in WHAT: only('WINDA', 'LAMPY'); shoot('car')
-if 'leaf' in WHAT: only('DRZWI_GORA', 'LAMPY'); shoot('leaf_up', ink=.45, crop=(340, 220, 420, 330)); only('DRZWI_DOL', 'LAMPY'); shoot('leaf_down', ink=.45, crop=(340, 220, 420, 330))
-if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch', ink=1.0, crop=HATCH)
+if 'leaf' in WHAT: only('DRZWI_GORA', 'LAMPY'); shoot('leaf_up', ink=.45, crop=about(LIFT + 45, UPY)); only('DRZWI_DOL', 'LAMPY'); shoot('leaf_down', ink=.45, crop=about(LIFT + 45, UPY))
+if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch', ink=1.0, crop=about(BOW, UPY))
 if 'dark' in WHAT:
     with Dim(): only(*HULL); shoot('dark')
 if 'mods' in WHAT:                                                  # four to a picture, in the bays with a door on their left; what is seen of the bay itself comes with them
@@ -72,7 +76,7 @@ if 'mods' in WHAT:                                                  # four to a 
     for o in OUTER: o.visible_camera = True
     import json; json.dump(sheet_, open(os.path.join(OUT, 'mods.json'), 'w')); fit(FIT)
 if 'shadow' in WHAT:
-    only(*HULL, 'DACH', 'NITY_DACH'); bpy.ops.mesh.primitive_plane_add(size=60, location=(4, 0, -1.5)); g = bpy.context.object
+    only(*HULL, 'DACH', 'NITY_DACH'); bpy.ops.mesh.primitive_plane_add(size=60, location=(4, 0, GROUND)); g = bpy.context.object
     for c in list(g.users_collection): c.objects.unlink(g)
     bpy.context.scene.collection.objects.link(g); gm = bpy.data.materials.new('bialy'); gm.use_nodes = True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.2, .2, .2, 1); gm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 1; gm.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0; g.data.materials.append(gm)
     for o in bpy.data.objects:
@@ -80,7 +84,7 @@ if 'shadow' in WHAT:
     q = bpy.data.objects['Slonce']; rot = tuple(q.rotation_euler); q.rotation_euler = (math.radians(4), math.radians(-13), 0); q.data.angle = math.radians(22)
     seen = [o for c in ALL for o in bpy.data.collections[c].objects]
     for o in seen: o.visible_camera = False
-    shoot('shadow', 1300, 760, Vector((4.6, .4, -1.5)), 24, 0, 1); bpy.data.objects.remove(g); q.rotation_euler = rot; q.data.angle = math.radians(5)
+    shoot('shadow', 1300, 760, Vector((4.6, .4, GROUND)), 24, 0, 1); bpy.data.objects.remove(g); q.rotation_euler = rot; q.data.angle = math.radians(5)
     for o in seen: o.visible_camera = True
     for o in bpy.data.objects: o.hide_render = False
 if 'crew' in WHAT:
@@ -103,10 +107,10 @@ if 'front' in WHAT:                                                 # masks: wha
         for c in cols:
             for o in list(bpy.data.collections[c].objects) if c in bpy.data.collections else []:
                 if o.type not in ('MESH', 'CURVE'): continue
-                if name == 'slab' and c == 'KRATY' and not 278 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 323: continue
+                if name == 'slab' and c == 'KRATY' and not LIFT <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= LIFT + 45: continue
                 if name == 'bars':                                  # the deck with its holes: nothing of what is behind them, or they are no holes
                     B = [o.matrix_world @ Vector(v) for v in o.bound_box]; py = [314 - v.z / U * math.cos(math.radians(12)) for v in B]; d = [v.y / U for v in B]
-                    if any(q.material is Q.M['DUCT'] for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in (UPY, LOY) if max(py) < yt + 110)): continue
+                    if any(q.material is Q.M['DUCT'] for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in DECKY if max(py) < yt + 110)): continue
                 ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, cut * U, 0)), plane_no=Vector((0, 1, 0)), clear_outer=True)
                 if not bm.faces: bm.free(); continue
                 q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll('MASKA ' + name).objects.link(bpy.data.objects.new('przod', q))

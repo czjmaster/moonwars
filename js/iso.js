@@ -13,8 +13,8 @@
  * THE PICTURES come from her model (tools/blender/iso_scout.py → iso_layers.py → iso_to_game.py), all from one camera, so a
  * layer lies on a layer to the pixel: open, dark, shut, front (what stands nearer than her people), guns, the lift's car, a
  * door's leaf, her shadow, her people (grey, painted here), the Moon (it repeats along her course).
- * WHAT IS A HULL'S OWN — her decks, her sockets, her drives, her way out, her scars — stands in HULLS (update401: two of them now, Bastet and
- * Anubis); everything below asks it there and knows no ship by name.
+ * WHAT IS A HULL'S OWN — her decks, her sockets, her drives, her way out, her scars — stands in HULLS (Bastet, Anubis in update401, Ra with
+ * her three decks in update402); everything below asks it there and knows no ship by name.
  * ═════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -54,7 +54,8 @@ const Iso = (() => {
   /* THE HULLS (update401), each in the pixels of her side picture. `art`: what her layers are called (art/iso_<art>open.webp …); `house`: whose
      bays she has, so whose sheet of modules; `decks`: the walls of every deck, the upper one first; `lift`: the left wall of its bay; `socks`: her gun
      sockets, `gun`: the one her gun was painted in; `drives`: [x of the mouths, their heights, their depths, radius, the flame's length]; `out`: where a
-     man stands outside each deck's hatch and what the next one is moved by; `gone`: where a body leaves her; `nose`: the point furthest ahead. */
+     man stands outside each deck's hatch and what the next one is moved by; `gone`: where a body leaves her (null for a deck with no hatch in the bow);
+     `nose`: the point furthest ahead; `rise`: px of the screen she stands higher than Bastet would, on our side and on theirs: a deck more needs the room. */
   const HULLS = {
     scout: { art: '', house: 'terra', decks: [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]], lift: 278, socks: [398, 548, 698], gun: 698,
       drives: [24, [102.8, 215.8], [34, -34], 18.6, 168], nose: [900, 94, -8], mid: 560, body: [170, 640],
@@ -64,6 +65,10 @@ const Iso = (() => {
       drives: [14, [108, 220], [-5], 34, 190], nose: [790, 262, -87], mid: 400, body: [130, 520],
       out: [[748, 150, -4, 22, 4, -9], [748, 258, -4, 22, 4, -9]], gone: [[728, 124, -4], [728, 234, -4]],
       scars: [[668, 262, 1], [300, 294, .8], [650, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [664, 170, .9], [560, 52, .7], [112, 150, .8], [440, 296, .7]] },
+    enemy_ra: { art: 'ra_', house: 'aquarius', decks: [[128, 278, 323, 473, 623], [128, 278, 323], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548], gun: 548, rise: [50, 14],
+      drives: [17, [107, 219, 331], [-5], 33, 180], nose: [727, 108, -5], mid: 400, body: [130, 520],
+      out: [[754, 142, -4, 22, 4, -9], null, [754, 352, -4, 22, 4, -9]], gone: [[732, 124, -4], null, [732, 334, -4]],
+      scars: [[668, 384, 1], [300, 392, .8], [660, 74, .9], [440, 172, .7], [230, 34, .8], [180, 392, .8], [664, 280, .9], [560, 262, .7], [108, 270, .8], [440, 386, .7]] },
   };
   const has = (ship) => !!ship && !!HULLS[ship.layoutKey];
   const H = (ship) => HULLS[ship?.layoutKey] ?? HULLS.scout;
@@ -79,7 +84,7 @@ const Iso = (() => {
   let _on = trial, _ready = false;
   const on = () => _on && _ready;
   /** Where the corner of a hull's room box stands in the world. */
-  const station = (isPlayer) => (isPlayer ? { ...HOME } : { ...FOE });
+  const station = (isPlayer, key) => { const p = isPlayer ? HOME : FOE, r = HULLS[key]?.rise?.[isPlayer ? 0 : 1] ?? 0; return { x: p.x, y: p.y - r / MX.d }; };
 
   /* ── the pictures ── */
   const IMG = {}; let META = null;
@@ -118,7 +123,7 @@ const Iso = (() => {
      its bays its own way, so it has a sheet of its own (update401: Phoenix's, art/iso_mods_phoenix.webp). She is put
      together once — again only when a module comes or goes — lit and without power, and every layer drawn over her people is cut from that. */
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const _fp = (() => { const o = [right(LAYER), up(LAYER)]; return (px, py, d) => { const p = M3(px, py, d); return { x: 480 + (right(p) - o[0]) * PX, y: 300 - (up(p) - o[1]) * PX }; }; })();      // a point of hers in the 960 x 600 frame of the layers
+  const _fp = (() => { const o = [right(LAYER), up(LAYER)]; return (px, py, d, f) => { const p = M3(px, py, d); return { x: f.cx + (right(p) - o[0]) * PX, y: f.cy - (up(p) - o[1]) * PX }; }; })();      // a point of hers in the frame `f` of her layers
   /** Picture `src` (it lies at `at`) as far as mask `n` reaches. */
   function masked(n, src, at) { const m = META.at[n], k = canvas(m.w, m.h), g = k.getContext('2d'); g.drawImage(IMG[n], 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(src, at.x - m.x, at.y - m.y); return k; }
   const mods = (ship) => META.house[H(ship).house], kindOf = (ship, r) => (r.system && mods(ship).at[r.system.type] ? r.system.type : 'hold');
@@ -128,8 +133,8 @@ const Iso = (() => {
     for (const L of ['open', 'dark']) {
       const O = META.at[own_ + 'open'], m = META.at[own_ + L], k = canvas(O.w, O.h), g = k.getContext('2d'), S = IMG[U.sheet], dy = L === 'dark' ? U.h : 0; g.drawImage(IMG[own_ + L], m.x - O.x, m.y - O.y);
       const W = { wall: masked(own_ + 'wall', IMG[own_ + L], m), near: masked(own_ + 'near', IMG[own_ + L], m) };
-      const over = (n, x0, x1, yt, d0, d1) => { const q = META.at[own_ + n]; let a = 1e9, b = 1e9, A = -1e9, B = -1e9; for (const x of [x0, x1]) for (const y of [yt - 2, yt + 86]) for (const d of [d0, d1]) { const p = _fp(x, y, d); a = Math.min(a, p.x - q.x); A = Math.max(A, p.x - q.x); b = Math.min(b, p.y - q.y); B = Math.max(B, p.y - q.y); } a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(q.w, Math.ceil(A)); B = Math.min(q.h, Math.ceil(B)); if (A > a && B > b) g.drawImage(W[n], a, b, A - a, B - b, q.x + a - O.x, q.y + b - O.y, A - a, B - b); };
-      kinds.forEach((K, k_) => { const E = DK[k_], yt = 60 + k_ * 105; for (let i = K.length - 1; i >= 0; i--) { const q = K[i] && U.at[K[i]]; if (q) { const o = _fp(E[i], yt, 0); g.drawImage(S, q.sx, dy, q.w, q.h, Math.round(o.x + q.rx) - O.x, Math.round(o.y + q.ry) - O.y, q.w, q.h); over('near', E[i + 1] - 14, E[i + 1] + 5, yt, -49, 9.2); } over('wall', E[i] - 14, E[i] + 5, yt, -49, B1 + 2); } });
+      const over = (n, x0, x1, yt, d0, d1) => { const q = META.at[own_ + n]; let a = 1e9, b = 1e9, A = -1e9, B = -1e9; for (const x of [x0, x1]) for (const y of [yt - 2, yt + 86]) for (const d of [d0, d1]) { const p = _fp(x, y, d, q); a = Math.min(a, p.x - q.x); A = Math.max(A, p.x - q.x); b = Math.min(b, p.y - q.y); B = Math.max(B, p.y - q.y); } a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(q.w, Math.ceil(A)); B = Math.min(q.h, Math.ceil(B)); if (A > a && B > b) g.drawImage(W[n], a, b, A - a, B - b, q.x + a - O.x, q.y + b - O.y, A - a, B - b); };
+      kinds.forEach((K, k_) => { const E = DK[k_], yt = 60 + k_ * 105; for (let i = K.length - 1; i >= 0; i--) { const q = K[i] && U.at[K[i]]; if (q) { const o = _fp(E[i], yt, 0, O); g.drawImage(S, q.sx, dy, q.w, q.h, Math.round(o.x + q.rx) - O.x, Math.round(o.y + q.ry) - O.y, q.w, q.h); over('near', E[i + 1] - 14, E[i + 1] + 5, yt, -49, 9.2); } over('wall', E[i] - 14, E[i] + 5, yt, -49, B1 + 2); } });
       const end = L === 'dark' ? 'dark' : ''; D[L] = k; for (const n of ['walls', 'wall', 'bars', 'slab']) D[n + end] = masked(own_ + n, k, O);
     }
     return ship._isoDress = D;
@@ -316,8 +321,8 @@ const Iso = (() => {
   }
   function burial(c, ship, t) {
     const L = ship._isoGone; if (!L?.length) return; ship._isoGone = L.filter(q => t - q.t < 7);
-    const out = H(ship).gone; L.forEach(q => {
-      const u = t - q.t, o = P(ship, ...out[q.k]), x = o.x + 7 * u + 1.1 * u * u, y = o.y + 3 * u + 1.6 * u * u, i = made('s', q.c, true), W = META.crew.w, H = META.crew.h, f = 38; if (!i || u < 0.25) return;
+    const out = H(ship).gone, any = out.find(Boolean); L.forEach(q => {
+      const u = t - q.t, o = P(ship, ...(out[q.k] ?? any)), x = o.x + 7 * u + 1.1 * u * u, y = o.y + 3 * u + 1.6 * u * u, i = made('s', q.c, true), W = META.crew.w, H = META.crew.h, f = 38; if (!i || u < 0.25) return;
       c.save(); c.globalAlpha *= Math.min(1, (u - 0.25) * 4) * Math.max(0, Math.min(1, (7 - u) / 2.5)); c.translate(x, y); c.rotate(0.3 + u * (0.32 + q.n * 0.05)); c.filter = 'brightness(0.74) saturate(0.6)'; c.drawImage(i, (f % META.crew.cols) * W, Math.floor(f / META.crew.cols) * H, W, H, -W / 2 / FHD, -58 / FHD, W / FHD, H / FHD); c.restore();
     });
   }
@@ -614,15 +619,42 @@ const Iso = (() => {
   function drawFall(ctx, ship, scroll) {
     if (!has(ship)) return; const f = _fallOf(ship, scroll); if (f.u > FALL.gone) return;
     flat(ctx, () => {
-      const [bx, bw] = H(ship).body, cut = P(ship, H(ship).mid, 170, 0), broke = Math.max(0, Math.min(1, (f.u - FALL.drop * 0.55) / 0.9)), e = broke * (2 - broke);
+      const [bx, bw] = H(ship).body, tall = 105 * (decks(ship).length - 2), cut = P(ship, H(ship).mid, 170 + tall / 2, 0), broke = Math.max(0, Math.min(1, (f.u - FALL.drop * 0.55) / 0.9)), e = broke * (2 - broke);
       [[-1, -0.10, -9, 5], [1, 0.13, 15, 8]].forEach(([side, r, dx, dy]) => {
         ctx.save(); ctx.translate(f.x + dx * e, f.y + dy * e); ctx.translate(cut.x, cut.y); ctx.rotate(r * e + 0.05 * f.k); ctx.beginPath();      // a torn edge
         const Z = [[6, -260], [-10, -96], [9, -60], [-12, -22], [8, 12], [-9, 46], [11, 84], [-6, 260]]; Z.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineTo(side * 520, 260); ctx.lineTo(side * 520, -260); ctx.closePath(); ctx.clip(); ctx.translate(-cut.x, -cut.y);
         layer(ctx, ship, 'shut'); scars(ctx, ship); ctx.fillStyle = `rgba(6,5,6,${0.5 * f.k})`; ctx.globalCompositeOperation = 'source-atop'; ctx.restore();
       });
       const glow = Math.max(0, 1 - f.u / 3.2); if (glow > 0 && e > 0) { const x = cut.x + f.x, y = cut.y + f.y, g = ctx.createRadialGradient(x, y, 2, x, y, 90); g.addColorStop(0, `rgba(255,190,90,${0.8 * glow})`); g.addColorStop(0.4, `rgba(255,90,30,${0.35 * glow})`); g.addColorStop(1, 'rgba(255,60,20,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - 90, y - 90, 180, 180); ctx.restore(); }
-      const want = Math.min(9, Math.floor(f.u / 0.17)); while (ship._isoBoom < want) { const i = ship._isoBoom++, q = P(ship, bx + (i * 257) % bw, 90 + (i * 83) % 170, -40), w = toW(q.x + f.x, q.y + f.y); if (typeof PixFX !== 'undefined' && PixFX.explosion) PixFX.explosion(w.x, w.y); else if (typeof Particles !== 'undefined') Particles.explosion?.(w.x, w.y); if (i % 3 === 0) Audio.sfx.explosion?.(); }
+      const want = Math.min(9, Math.floor(f.u / 0.17)); while (ship._isoBoom < want) { const i = ship._isoBoom++, q = P(ship, bx + (i * 257) % bw, 90 + (i * 83) % (170 + tall), -40), w = toW(q.x + f.x, q.y + f.y); if (typeof PixFX !== 'undefined' && PixFX.explosion) PixFX.explosion(w.x, w.y); else if (typeof Particles !== 'undefined') Particles.explosion?.(w.x, w.y); if (i % 3 === 0) Audio.sfx.explosion?.(); }
     });
+  }
+
+  /* THE SHIELD ROUND HER (update402, a picture for jj first: `SHELL.on` is false and the fight shows the old flat ring until he says so): a skin of
+     hexagons round the whole ship, thin before her and bright at its edge, where one looks along it. The rules' own numbers: a skin a layer,
+     a flash where one was knocked down, rings running from where she was struck. */
+  const SHELL = { on: false, R: 19, PAD: [66, 47] }, _skin = new Map();
+  /** The cells of one skin, once for a hull and a layer: their corners on the screen about her middle, and how near the edge each lies (0 .. 1). */
+  function skin(ship, k) {
+    const key = ship.layoutKey + k; if (_skin.has(key)) return _skin.get(key); const D = decks(ship), x0 = H(ship).drives[0], x1 = H(ship).nose[0], ay = Math.hypot(MX.a, MX.b), g = 1 + k * 0.055;
+    const A = ((x1 - x0) / 2 + SHELL.PAD[0]) / 1.5 * ay * g, B = ((60 + 105 * D.length + 37 - 20) / 2 + SHELL.PAD[1]) / 1.5 * MX.d * g + 14, e = MX.b / MX.a, L = [];
+    /* flat hexagons on a round skin: a corner at the angle q from the middle is seen sin(q) out, so they close up towards the edge; the outline is
+       between an ellipse and a box, as she is */
+    const put = (u, v) => { const q = Math.hypot(u, v), s = q < 1e-6 ? 0 : Math.sin(Math.min(1, q) * Math.PI / 2) / q, X = u * s, Y = v * s, n = Math.hypot(X, Y), m = n < 1e-6 ? 1 : n / Math.pow(Math.pow(Math.abs(X), 3.3) + Math.pow(Math.abs(Y), 3.3), 1 / 3.3); return { x: X * m * A, y: Y * m * B + X * m * A * e }; };
+    const r = SHELL.R / 1.15, du = r * Math.sqrt(3) / A / 1.45, dv = r * 1.5 / B / 1.45; let i = 0;
+    for (let a = Math.ceil(1 / dv); a >= -Math.ceil(1 / dv); a--) for (let b = -Math.ceil(1 / du) - 1; b <= Math.ceil(1 / du) + 1; b++) { const u = (b + (a & 1 ? 0.5 : 0)) * du, v = a * dv, q = Math.hypot(u, v); if (q > 1) continue; L.push({ i: i++, q, c: put(u, v), p: Array.from({ length: 6 }, (_, j) => { const w = Math.PI / 6 + j * Math.PI / 3; return put(u + Math.cos(w) * du / Math.sqrt(3) * 0.93, v + Math.sin(w) * dv / 1.5 * 0.93); }) }); }
+    const out = { L, A, B, e }; _skin.set(key, out); return out;
+  }
+  function shell(c, ship, t) {
+    const bars = ship.shieldBars ?? 0, hit = Math.max(0, ship._shieldAlpha ?? 0); if (ship.isMoored?.() || bars <= 0 && hit <= 0) return; const D = decks(ship).length, o = P(ship, (H(ship).drives[0] + H(ship).nose[0]) / 2, 40 + (105 * D + 57) / 2, -4), waves = (ship._shieldWaves ?? []).map(w => { const s = ship.shieldShape().o, q = toS(s.x + w.x, s.y + w.y); return { x: q.x - o.x, y: q.y - o.y, a: w.age / Ship.SHIELD_WAVE_T }; });
+    c.save(); c.translate(o.x, o.y); c.lineJoin = 'round'; const path = (Q) => { c.beginPath(); Q.forEach(q => q.p.forEach((v, j) => (j ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y))) || c.closePath()); };
+    for (let k = 0; k < Math.max(bars, hit > 0.05 ? 1 : 0); k++) {
+      const S = skin(ship, k), up = k < bars ? 1 : hit, a = up * (0.75 + 0.25 * hit), B = S.bands ??= [[0, 0.45, 0.035, 0.12], [0.45, 0.66, 0.05, 0.20], [0.66, 0.80, 0.09, 0.32], [0.80, 0.91, 0.15, 0.50], [0.91, 1.01, 0.26, 0.80]].map(([lo, hi, f, l]) => ({ Q: S.L.filter(q => q.q >= lo && q.q < hi), f, l }));
+      B.forEach(b => { path(b.Q); c.globalAlpha = a * b.f; c.fillStyle = '#1a8cff'; c.fill(); c.globalAlpha = a * b.l; c.strokeStyle = '#5cbcff'; c.lineWidth = 0.9; c.stroke(); });
+      const lit_ = S.L.filter(q => Math.sin(t * 1.7 + q.i * 0.61 + k * 2.1) > 0.965); if (lit_.length) { path(lit_); c.globalAlpha = a * 0.30; c.fillStyle = '#8fd4ff'; c.fill(); }
+      if (waves.length) { const W = S.L.filter(q => waves.some(w => Math.abs(Math.hypot(q.c.x - w.x, q.c.y - w.y) - (5 + w.a * 105)) < 15 * (1 - w.a * 0.5))); if (W.length) { path(W); c.globalAlpha = up * 0.75; c.fillStyle = '#bfe8ff'; c.fill(); } }
+    }
+    c.restore();
   }
 
   /* ── all of her ── */
@@ -631,7 +663,9 @@ const Iso = (() => {
    *  lower module lay on the grille of the one above). */
   function ceiling(c, ship, k = 0) {
     const E = decks(ship)[k], y = k * 105, L_ = H(ship).lift; for (let i = 0; i < E.length - 1; i++) { if (E[i] >= bowOf(ship, k + 1)) break; c.save(); c.beginPath(); [[E[i] - 4, y + 143.4], [E[i + 1] + 4, y + 143.4], [E[i + 1] + 4, y + 166], [E[i] - 4, y + 166]].forEach(([x, y], j) => { const p = P(ship, x, y, B0 - 1); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, ship._isoCells[k][i].dark ? 'dark' : 'open'); c.restore(); }
-    layer(c, ship, 'slab'); ship._isoCells.forEach(L => { const q = L.find(z => !z.r && z.x0 === L_); if (!q || !q.dark && !(q.red > 0)) return; c.save(); c.beginPath(); hole(c, ship, q, q.dark ? 106.5 : 84.5); c.clip(); if (q.dark) layer(c, ship, 'slabdark'); if (q.red > 0) { c.globalAlpha *= q.red; c.beginPath(); hole(c, ship, q); c.clip(); layer(c, ship, 'slab', 0, 0, solid(ship, 'slab', RED)); } c.restore(); });
+    /* the floor before the lift: this deck's own and no other's (update402: with three decks the middle one's lay over the legs of its own people) */
+    const slab = (n, i) => piece(c, ship, n, L_ - 5, L_ + 50, y + 138, y + 172, -50, B1, i), q = ship._isoCells[k].find(z => !z.r && z.x0 === L_); slab('slab'); if (!q || !q.dark && !(q.red > 0)) return;
+    c.save(); c.beginPath(); hole(c, ship, q, q.dark ? 106.5 : 84.5); c.clip(); if (q.dark) slab('slabdark'); if (q.red > 0) { c.globalAlpha *= q.red; c.beginPath(); hole(c, ship, q); c.clip(); slab('slab', solid(ship, 'slab', RED)); } c.restore();
   }
   function draw(ctx, ship) {
     const t = _T, dt = _dt;
@@ -653,13 +687,13 @@ const Iso = (() => {
         ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
       }
       if (shut > 0) { ctx.save(); ctx.globalAlpha *= shut; layer(ctx, ship, 'shut'); ctx.restore(); }
-      scars(ctx, ship); flames(ctx, ship, t, !W && ship.enginesRunning() && !ship.isMoored()); if (!W) guns(ctx, ship, t); plane(ctx, D0, () => ship._drawShield(ctx)); ctx.restore();
+      scars(ctx, ship); flames(ctx, ship, t, !W && ship.enginesRunning() && !ship.isMoored()); if (!W) guns(ctx, ship, t); if (SHELL.on) shell(ctx, ship, t); else plane(ctx, D0, () => ship._drawShield(ctx)); ctx.restore();
     });
   }
 
   /* ── across, from hull to hull (jj 29.12 06:32: there are engines at her stern — everybody goes out and in by the bow) ── */
   /** Where a man outside stands at her way in (`out`): on the ledge between Bastet's prongs, at the ring in her nose, before either of Anubis's. World px. */
-  function ledge(ship, d, i = 0) { const [x, y, z, a, b, e] = H(ship).out[deckAt(ship, pyOf(ship, d.y))], n = i % 3, p = P(ship, x + n * a, y + n * b, z + n * e); return toW(p.x, p.y - 19); }
+  function ledge(ship, d, i = 0) { const O = H(ship).out, [x, y, z, a, b, e] = O[deckAt(ship, pyOf(ship, d.y))] ?? O.find(Boolean), n = i % 3, p = P(ship, x + n * a, y + n * b, z + n * e); return toW(p.x, p.y - 19); }
   /** Next to it on the inside, in the side view: where he comes in, where he leaves from. */
   const doorstep = (d, i = 0) => d.x - 14 - (i % 4) * 9;
   /** He leaves by hatch `X` for the other hull's hatch `E`: his road on the screen, a curve that drops to the near side of both. */
@@ -683,6 +717,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { stay, CLOSE, HULLS, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { stay, CLOSE, HULLS, SHELL, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

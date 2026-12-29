@@ -11200,9 +11200,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (n && (n.type === 'combat' || n.type === 'elite') && !_sosFightPending) n.beaten = true;
   }
 
-  /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Anubis (update401; till then against another Bastet), four hands, a
+  /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Anubis or Ra by turns (update402; at first against another Bastet), four hands, a
      captain, one laser; js/iso.js draws it and has already put the saves out of reach. When it is over: once more, or home. */
-  let _isoEnd = null, _isoWon = 0, _isoStorm = false, _isoQuiet = 0, _isoRats = 0;
+  let _isoFoe = 'enemy_raider', _isoEnd = null, _isoWon = 0, _isoStorm = false, _isoQuiet = 0, _isoRats = 0;
   function _isoTrial() {
     if (typeof JumpScene !== 'undefined') JumpScene.enabled = false;
     if (typeof Finish !== 'undefined') Finish.begin = () => {};                 // the endings are painted for the side view
@@ -11216,7 +11216,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     [['Nyx', 'phoenix'], ['Eli', 'pegasus'], ['Una', 'aquarius'], ['Vex', 'terra']].forEach(([name, race]) => _playerShip.addCrew(new CrewMember({ name, isPlayer: true, race })));
     /* EVERY MODULE IN ITS TURN (update400: the modules are blocks now, and any of them goes into any bay): a fight more, the next one in our spare bay
        and another in theirs, and theirs stand in another order than ours. Which one it is lives as long as the tab. */
-    const turn = (() => { try { const n = Number(sessionStorage.getItem('isoTurn') ?? 0) || 0; sessionStorage.setItem('isoTurn', String(n + 1)); return n; } catch (e) { return 0; } })() % ISO_FITS.length, fits = ISO_FITS[turn];
+    const turn = (() => { try { const n = Number(sessionStorage.getItem('isoTurn') ?? 0) || 0; sessionStorage.setItem('isoTurn', String(n + 1)); return n; } catch (e) { return 0; } })() % ISO_FITS.length, fits = ISO_FITS[turn]; _isoFoe = fits.foe;
     _playerShip.addModule(fits.ours); _playerShip.reactor.level = 9; Tanks.ensure?.(_playerShip); _playerShip._allocateDefaultPower?.(); _playerShip.assignStations?.();
     for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
     const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
@@ -11239,7 +11239,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
     if (_enemyShip) {
-      ['carbonite', 'shields'].forEach(k => { if (k !== fits.theirs && _enemyShip.getSystem(k)) _enemyShip.stripModule(k); });      // Anubis has no bay to spare: her shields make room for the module of this fight (update401)
+      ['carbonite', 'shields'].forEach(k => { if (k !== fits.theirs && _enemyShip.getSystem(k)) _enemyShip.stripModule(k); });      // neither of them has a bay to spare: her shields make room for the module of this fight (update401)
       if (_enemyShip.addModule(fits.theirs)) { const x = _enemyShip.getSystem(fits.theirs); _enemyShip.reactor.level += 2; x.power = x.desiredPower = Math.min(x.level, 2); }
       fits.swap.forEach(([a, b]) => _swapBays(_enemyShip, a, b)); _enemyShip.assignStations?.();
     }
@@ -11256,8 +11256,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     }
   }
   const ISO_FITS = [
-    { ours: 'medbay', theirs: 'autorepair', swap: [['r_oxygen', 'r_weapons']] }, { ours: 'shields', theirs: 'medbay', swap: [['r_reactor', 'r_oxygen']] }, { ours: 'autorepair', theirs: 'cloaking', swap: [['r_reactor', 'r_weapons']] },
-    { ours: 'cloaking', theirs: 'carbonite', swap: [['r_shields', 'r_weapons']] }, { ours: 'carbonite', theirs: 'tractor', swap: [['r_shields', 'r_oxygen'], ['r_weapons', 'r_reactor']] }, { ours: 'tractor', theirs: 'shields', swap: [['r_shields', 'r_reactor']] },
+    { foe: 'enemy_ra', ours: 'medbay', theirs: 'cloaking', swap: [['r_oxygen', 'r_weapons']] }, { foe: 'enemy_raider', ours: 'shields', theirs: 'medbay', swap: [['r_reactor', 'r_oxygen']] },
+    { foe: 'enemy_ra', ours: 'autorepair', theirs: 'tractor', swap: [['r_medbay', 'r_weapons']] }, { foe: 'enemy_raider', ours: 'cloaking', theirs: 'carbonite', swap: [['r_shields', 'r_weapons']] },
+    { foe: 'enemy_ra', ours: 'carbonite', theirs: 'autorepair', swap: [['r_shields', 'r_oxygen'], ['r_weapons', 'r_reactor']] }, { foe: 'enemy_raider', ours: 'tractor', theirs: 'shields', swap: [['r_shields', 'r_reactor']] },
   ];
   /** What stands in one bay goes to the other, and the other way round (the trial's enemy, update400). */
   function _swapBays(ship, a, b) {
@@ -11326,7 +11327,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        enemy (6% from sector 2, 30% with contraband) — jj never met her. She
        is the Lunar Patrol now, met near the end of a sector (`Patrol.rollAt`). */
     if (_patrol) layoutKey = 'customs_cruiser';
-    if (typeof Iso !== 'undefined' && Iso.trial && Iso.on()) layoutKey = 'enemy_raider';      // the 3D trial: Anubis against our Bastet (update401)
+    if (typeof Iso !== 'undefined' && Iso.trial && Iso.on()) layoutKey = _isoFoe;      // the 3D trial: Anubis (update401) and Ra (update402) by turns, against our Bastet
     const at = Ship.stationFor(layoutKey, false);                    // a shaped hull has her own place (update175)
     _enemyShip = new Ship(layoutKey, false, at.x, at.y + (_onGround ? CombatGround.DROP : 0));
     /* WHO BUILT HER (update117): the yard's habits, `BUILDER_TRAITS`. */

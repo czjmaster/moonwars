@@ -76,7 +76,7 @@ def gun(cx):
     prism([(cx - 9, 5), (cx - 6, -2), (cx + 6, -2), (cx + 9, 5)], -18.4, 18.4, RED, .6, name='dzialo', where=G); box(cx - 26, 5, cx + 26, 8, -14.8, 14.8, POMAR, .8, name='dzialo', where=G)
     for d in (-7, 7): tube((cx + 24, 1, d), (cx + 74, 1, d), 3.2, LUFA, n=20, bev=.6, name='dzialo', where=G); tube((cx + 34, 1, d), (cx + 50, 1, d), 5, CIEMNA, n=20, bev=.8, name='dzialo', where=G); tube((cx + 70, 1, d), (cx + 77, 1, d), 4.6, STAL, n=20, bev=.8, name='dzialo', where=G)
 gun(698); GUN = (698, 0)                                            # where it turns about
-AT = [(323, UPY), (473, UPY), (623, UPY), (323, LOY)]; HATCH = (730, 120, 810, 240)      # for iso_layers.py: bays with a door on their left; where her hatch is in the frame
+AT = [(323, UPY), (473, UPY), (623, UPY), (323, LOY)]; BOW = 773                # for iso_layers.py: bays with a door on their left; the wall her hatch is in
 # ── the way in: a docking ring in her nose, an airlock between the prongs ──
 def zcyl(x0, x1, y, d, r, m, n=48, bev=1.0, where='STATEK'): return tube((x0, y, d), (x1, y, d), r, m, n=n, bev=bev, where=where, name='wlaz')
 zcyl(846, 884, 94, 0, 22, STAL, bev=1.6); zcyl(880, 890, 94, 0, 25, JASNA, bev=1.6); zcyl(886, 891.5, 94, 0, 21.5, POMAR); zcyl(887, 892.4, 94, 0, 18.5, STAL, bev=1.2); zcyl(888, 893.6, 94, 0, 8.5, CIEMNA); zcyl(889, 894.2, 94, 0, 6, CYAN)

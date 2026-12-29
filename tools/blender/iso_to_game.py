@@ -6,7 +6,8 @@ slab before the lift) is a mask, the game cuts it out of the ship it has put tog
 HULL=raider (update401): the layers are Anubis's, art/iso_raider_*.webp, and the sheet of modules that of her house, art/iso_mods_phoenix.webp."""
 import base64, io, json, os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-PRE, HOUSE = {'scout': ('', 'terra'), 'raider': ('raider_', 'phoenix')}[os.environ.get('HULL', 'scout')]; SHEET = 'mods' + ('' if HOUSE == 'terra' else '_' + HOUSE)
+PRE, HOUSE, H, GROUND = {'scout': ('', 'terra', 600, -1.5), 'raider': ('raider_', 'phoenix', 600, -1.5), 'ra': ('ra_', 'aquarius', 700, -2.3)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
+SHEET = 'mods' + ('' if HOUSE == 'terra' else '_' + HOUSE)
 D = sys.argv[1]; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 def half(p, k=2, sharp=60):
     a = np.array(Image.open(p).convert('RGBA')).astype(np.float32) / 255; h, w = a.shape[0] // k, a.shape[1] // k; a[..., :3] *= a[..., 3:]
@@ -20,9 +21,9 @@ def old(key):
     """What js/isodata.js says of `key` now."""
     k = next(q for q in (key + ': ', key + ':') if q in OLD); return json.JSONDecoder().raw_decode(OLD[OLD.index(k) + len(k):].lstrip())[0]
 at = old('at')
-P = lambda n: os.path.join(D, n + '.png'); H, W = 600, 960; have = lambda n: os.path.exists(P(n))
-A, E = np.radians(32), np.radians(24); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, -1.5)      # (the camera, as in js/iso.js)
-def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return 480 + (r(p) - r(T)) * 103.2, 300 - (u(p) - u(T)) * 103.2      # a point of hers in the frame
+P = lambda n: os.path.join(D, n + '.png'); W = 960; have = lambda n: os.path.exists(P(n))
+A, E = np.radians(32), np.radians(24); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, GROUND)      # (the camera, as in js/iso.js)
+def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return W / 2 + (r(p) - r(T)) * 103.2, H / 2 - (u(p) - u(T)) * 103.2      # a point of hers in the frame
 box = lambda b: dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=W / 2, cy=H / 2)
 for n in ('open', 'dark', 'shut', 'gun', 'gunback', 'car', 'leaf_up', 'leaf_down', 'hatch'):
     if have(n): rgb, al = half(P(n)); at[PRE + n] = box(save(PRE + n, rgb, al, 91))
