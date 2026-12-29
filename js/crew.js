@@ -578,6 +578,7 @@ class CrewMember {
   }
   /** The line round him. Returns false when there is nothing to draw it with (or he stands in ice). */
   drawOutline(ctx, col = CrewMember.OUTLINE.col) {
+    if (typeof Iso !== 'undefined' && Iso.on() && this._isoAt) return Iso.outline(ctx, this, col);      // update397
     const O = CrewMember.OUTLINE, S = CrewMember._outlineSheets();
     if (!S || !this.anim || (this.frozen && !this.dead)) return false;
     const k = Math.max(1, Math.min(4, Math.ceil(ctx.getTransform?.()?.a ?? 1))), N = O.box * k;
@@ -990,6 +991,7 @@ class CrewMember {
       if (typeof Input === 'undefined' || !Input.mouse) return false;
       const H = this.isPet ? { cy: -1, rx: 8, ry: 14 } : CrewMember.HIT;
       const at = typeof Lens !== 'undefined' ? Lens.mouse() : Input.mouse;         // the pointer among the hulls (update391)
+      if (typeof Iso !== 'undefined' && Iso.on() && this._isoAt) return Iso.hits(this, at.x, at.y);
       const dx = (at.x - this.x) / H.rx, dy = (at.y - (this.y + H.cy)) / H.ry;
       return dx * dx + dy * dy <= 1;
     } catch (e) { return false; }
@@ -2737,7 +2739,7 @@ class CrewMember {
          above him are your men's names, and moving his bar up there
          only traded one collision for another — the screenshot showed
          it sitting across "Echo" and "Mira". */
-      const by = this.y + (this.isPlayer ? -19 - LIFT : 6);
+      const by = this.y + (typeof Iso !== 'undefined' && Iso.on() ? -20 - LIFT - (this.isPlayer ? 0 : 5) : this.isPlayer ? -19 - LIFT : 6);      // in 3D there is floor between them (update397)
       const frac = Utils.clamp((this.hp ?? 0) / (this.maxHp || 1), 0, 1);
       /* BOXES, NOT A BAR (update88) — the player: "energia załogantów
          powinna być pokazana nie w barze, a w kwadracikach, tak jak na

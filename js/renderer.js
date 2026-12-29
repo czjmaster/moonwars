@@ -4816,7 +4816,7 @@ const Renderer = (() => {
   function _drawGunBars(ctx, ship, guns, shelfEnd, secsOf) {
     const P = _sysPanelRect, G = GUN_BAR, t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const n = Math.max(G.most, guns.length), bh = Math.min(G.h, Math.floor((P.h - (n - 1) * G.gap) / n));
-    const bx = P.x + P.w + G.side, bw = Math.min(G.w, Math.max(150, shelfEnd - bx));
+    const _i3 = typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live(), bw = _i3 ? G.w : Math.min(G.w, Math.max(150, shelfEnd - P.x - P.w - G.side)), bx = _i3 ? P.x - G.side - bw : P.x + P.w + G.side;      // the 3D fight's console is on the right (update397)
     const font = (z, b) => { ctx.font = `${b ? 'bold ' : ''}${z}px Share Tech Mono, monospace`; };
     const mw = (s) => ctx.measureText?.(s)?.width ?? String(s).length * 6;
     guns.forEach((i, k) => {

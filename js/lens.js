@@ -28,13 +28,17 @@ const Lens = (() => {
   function set(fight) { _fight = !!fight; if (!_fight) _in = 0; }
   const live = () => VIEW.on && _fight;
 
+  /** THE 3D FIGHT (update397, js/iso.js): the same two places, but the world leans — screen = (a·x + e, b·x + d·y + f). */
+  const skew = () => (typeof Iso !== 'undefined' && Iso.on() ? Iso.MATRIX : null);
+
   /** Where a point of the screen is in the fight's world, fight or no fight yet: for placing a hull before it opens. */
-  const at = (x, y = VIEW.ay) => VIEW.on ? { x: VIEW.ax + (x - VIEW.ax) / VIEW.z, y: VIEW.ay + (y - VIEW.ay) / VIEW.z } : { x, y };
+  const at = (x, y = VIEW.ay) => skew() ? Iso.toW(x, y) : VIEW.on ? { x: VIEW.ax + (x - VIEW.ax) / VIEW.z, y: VIEW.ay + (y - VIEW.ay) / VIEW.z } : { x, y };
   const world = (x, y) => live() ? at(x, y) : { x, y };
-  const screen = (x, y) => live() ? { x: VIEW.ax + (x - VIEW.ax) * VIEW.z, y: VIEW.ay + (y - VIEW.ay) * VIEW.z } : { x, y };
+  const screen = (x, y) => live() && skew() ? Iso.toS(x, y) : live() ? { x: VIEW.ax + (x - VIEW.ax) * VIEW.z, y: VIEW.ay + (y - VIEW.ay) * VIEW.z } : { x, y };
   /** A rectangle of the world on the screen, everything else it carries kept; no lens — the thing itself. */
   function rect(r) {
     if (!r || !live()) return r;
+    if (skew()) { const q = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(([x, y]) => screen(x, y)), x0 = Math.min(...q.map(p => p.x)), y0 = Math.min(...q.map(p => p.y)); return { ...r, x: x0, y: y0, w: Math.max(...q.map(p => p.x)) - x0, h: Math.max(...q.map(p => p.y)) - y0 }; }
     const p = screen(r.x, r.y);
     return { ...r, x: p.x, y: p.y, w: r.w * VIEW.z, h: r.h * VIEW.z };
   }
@@ -45,6 +49,7 @@ const Lens = (() => {
   }
   /** What of the world is on the screen W × H. */
   function bounds(W = 1280, H = 720) {
+    if (live() && skew()) { const q = [world(0, 0), world(W, 0), world(0, H), world(W, H)]; return { left: Math.min(...q.map(p => p.x)), top: Math.min(...q.map(p => p.y)), right: Math.max(...q.map(p => p.x)), bottom: Math.max(...q.map(p => p.y)) }; }
     const a = world(0, 0), b = world(W, H);
     return { left: a.x, top: a.y, right: b.x, bottom: b.y };
   }
@@ -53,15 +58,17 @@ const Lens = (() => {
   function begin(ctx) {
     if (!live()) return false;
     ctx.save();
+    const M = skew(); if (M) { ctx.transform(M.a, M.b, 0, M.d, M.e, M.f); _in++; Iso.worldOpen(ctx); return true; }
     ctx.translate(VIEW.ax, VIEW.ay); ctx.scale(VIEW.z, VIEW.z); ctx.translate(-VIEW.ax, -VIEW.ay);
     _in++;
     return true;
   }
-  function end(ctx, was) { if (was) { ctx.restore(); _in = Math.max(0, _in - 1); } }
+  function end(ctx, was) { if (was) { ctx.restore(); if (skew()) Iso.worldShut(ctx); _in = Math.max(0, _in - 1); } }
   /** Something of the screen drawn between `begin` and `end`: its own pixels again for the length of `fn`. */
   function flat(ctx, fn) {
     if (!_in) return fn();
     ctx.save();
+    const M = skew(); if (M) { ctx.transform(1 / M.a, -M.b / (M.a * M.d), 0, 1 / M.d, -M.e / M.a, (M.b * M.e - M.a * M.f) / (M.a * M.d)); try { return fn(); } finally { ctx.restore(); } }
     ctx.translate(VIEW.ax, VIEW.ay); ctx.scale(1 / VIEW.z, 1 / VIEW.z); ctx.translate(-VIEW.ax, -VIEW.ay);
     try { return fn(); } finally { ctx.restore(); }
   }

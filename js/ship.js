@@ -7172,6 +7172,7 @@ class Ship {
     return { x: Math.round(V.x - Math.max(...L.rooms.map(r => r.x + r.w))), y: Math.round(V.y - (g.box.y + g.box.h)) };
   }
   static stationFor(layoutKey, isPlayer = true) {
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.has({ layoutKey })) { const p = Iso.station(isPlayer), b = (Ship._isoOff ??= {})[layoutKey] ??= (() => { const s = new Ship(layoutKey, isPlayer, 0, 0).roomBounds(); return { x: s.x, y: s.y }; })(); return { x: p.x - b.x, y: p.y - b.y }; }
     /* THEIRS FURTHER RIGHT (update391, js/lens.js): the fight is drawn smaller, and the room that makes goes between the two —
        the edge of their picture stands where the screen's edge is, not where the world's 1276 is */
     const lens = !isPlayer && typeof Lens !== 'undefined' && Lens.VIEW.on, right = lens ? Lens.at(Lens.VIEW.foeRight).x : Ship.SHAPED_STATION.enemyRight;
@@ -9117,6 +9118,7 @@ class Ship {
     // shimmering phantom (visual feedback for the evasion bonus)
     const cloakSys = this.getSystem('cloaking');
     const cloaked  = !!(cloakSys && cloakSys.cloakActive);
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.has(this)) return Iso.draw(ctx, this);      // the 3D fight (update397, js/iso.js)
     if (cloaked) {
       /* A STEADY VEIL, NOT A BREATHING ONE (update90a). The whole hull
          used to pulse between 43% and 67% opacity, slowly, for as long as
@@ -9564,6 +9566,7 @@ class Ship {
       });
       gx += widths[i] + GAP;
     });
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.has(this)) return Iso.mounts(this, out);      // the 3D fight: her guns stand in her sockets (update397)
     return out;
   }
 

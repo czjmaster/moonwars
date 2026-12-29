@@ -250,7 +250,7 @@ function buildSandbox({ realStart = false, lockedYard = false } = {}) {
 }
 
 const LOAD_ORDER = [
-  'utils', 'palette', 'richtext', 'uikit', 'uitrim', 'flightkit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera', 'lens',
+  'utils', 'palette', 'richtext', 'uikit', 'uitrim', 'flightkit', 'input', 'audio', 'assets', 'particles', 'animation', 'crewart', 'crew2data', 'crew2pdata', 'crewlayers', 'weaponart', 'pixfx', 'lightfx', 'camera', 'iso', 'lens',
   'save', 'lore', 'story', 'storyview', 'moduletips', 'drill', 'crew', 'zerog', 'robots', 'pests', 'commander', 'captaintree', 'systems', 'weapons', 'oxygen', 'fire', 'breach',
   'elevator', 'drones', 'fighters', 'chips', 'cargo', 'ship', 'combat', 'patrol', 'boss', 'crewtalk', 'finish', 'finishfx', 'eva', 'chase', 'tanks', 'console', 'crewarms', 'map', 'mapterrain', 'mapart', 'combatground', 'station', 'base', 'radio', 'preflight', 'moon', 'moonview',
   'basescreen', 'lootscreen', 'wreck', 'renderer', 'ui', 'eventview', 'nodeview', 'rewardview', 'portview', 'dockart', 'prisonview', 'stationhull', 'townview', 'game',
@@ -346,6 +346,7 @@ const GAME_TEST_EXPORT = `return { init, hasCommander: _hasCommander, ordersOpen
   get derelictOfferedSupported() { return typeof _derelictOffered !== 'undefined'; },
   get wreckMode() { return _wreckMode; },      set wreckMode(v) { _wreckMode = v; },
   get wreckLooted() { return _wreckLooted; },
+  get isoEnd() { return _isoEnd; },
   get STATE() { return STATE; },            set STATE(v) { STATE = v; },
   get commander() { return typeof _commander !== 'undefined' ? _commander : undefined; },
   set commander(v) { try { _commander = v; } catch (e) {} },

@@ -267,6 +267,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* update188 — the fight is a chase. */
     { name: 'Chase',        src: 'js/chase.js' },
     { name: 'Tanks',        src: 'js/tanks.js' },       // update191 — air and He2 tanks
+    { name: 'Iso',          src: 'js/iso.js' },         // update397 — the fight in 3D, a trial
     { name: 'ShipConsole',  src: 'js/console.js' },     // update196 — the console by yard
     { name: 'FlightKit',    src: 'js/flightkit.js' },   // update395 — the flight panels in the windows' finish
     /* update174 — a weapon in every hand. */
@@ -350,6 +351,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     Utils.hideLoadingScreen();
 
     STATE = 'menu';
+    if (typeof Iso !== 'undefined' && Iso.trial && await Iso.load()) _isoTrial();      // the 3D fight's own door (update397)
     requestAnimationFrame(_loop);
   }
 
@@ -424,6 +426,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Screens with no deck of ours under them — no fire roar, no hiss (update250). */
   const AMBIENCE_SILENT_STATES = new Set(['menu', 'options', 'outcome', 'base', 'promo']);
   function _update(dt) {
+    if (_stepIsoTrial(dt)) return;                                       // the 3D trial is over (update397)
     if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');        // the pointer over the hulls reads through it (update391)
     if (_fadeT > 0) _fadeT = Math.max(0, _fadeT - dt);
     UI.update(dt);
@@ -482,6 +485,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* WHAT IS NOT DRAWN CANNOT BE POINTED AT (update394, jj 27.12: „w stacji listy załogi nie widać, jednak jak się najedzie tam myszką,
        wyskakuje info załogi z listy, nie powinno”): the rows and the keys of the last HUD stood on under a port, an event, a report. */
     Renderer.clearHudZones?.();
+    if (_isoEnd) return _drawIsoEnd(ctx);
     // The jump fills the screen until its flash (update118).
     if (typeof JumpScene !== 'undefined' && JumpScene.covers()) {
       JumpScene.draw(ctx, Renderer.getWidth(), Renderer.getHeight());
@@ -1382,6 +1386,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /** Mute is its own persisted flag, independent of the three levels. */
   function _optMuted() { return Save.getSetting?.('muted') === true; }
 
+  const _optDoor3D = () => typeof Iso !== 'undefined' && Iso.door;
+  const OPT_3D = { x: 1052, y: 24, w: 204, h: 36 };                       // THE 3D FIGHT, a trial with a door of its own (update397)
   function _updateOptions() {
     const mx = Input.mouse.x, my = Input.mouse.y;
 
@@ -1403,6 +1409,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (Utils.pointInRect(mx, my, tut.x, tut.y, tut.w, tut.h)) _optHover = 'tutorial';
     const shk = _optShakeRect();
     if (Utils.pointInRect(mx, my, shk.x, shk.y, shk.w, shk.h)) _optHover = 'shake';
+    const d3 = OPT_3D; if (_optDoor3D() && Utils.pointInRect(mx, my, d3.x, d3.y, d3.w, d3.h)) _optHover = '3d';
 
     Audio.hoverCue?.(_optHover ? `opt:${_optHover}` : null);
 
@@ -1428,6 +1435,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         if (typeof JumpScene !== 'undefined') JumpScene.enabled = next;
         return;
       }
+      if (_optHover === '3d') { Audio.sfx.uiClick(); location.search = '?walka3d'; return; }      // update397
       if (_optHover === 'shake') {
         Audio.sfx.uiClick();
         Save.setSetting?.('screenShake', !_shakeOn());
@@ -1505,6 +1513,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       ctx.textAlign = 'left'; ctx.font = `11px ${F}`; ctx.fillStyle = hot ? '#c8d4e4' : '#8a9fb8';
       ctx.fillText(on ? yes : no, r.x + 106, r.y + 18);
     });
+    if (_optDoor3D()) K.button(ctx, OPT_3D.x, OPT_3D.y, OPT_3D.w, OPT_3D.h, '3D FIGHT · TRIAL', { accent: '#ffb52e', state: _optHover === '3d' ? 'hover' : 'normal', size: 13 });
     const b = _optBackRect(), m = _optMuteRect(), muted = _optMuted();
     K.button(ctx, b.x, b.y, b.w, b.h, 'BACK', { accent: '#4db8ff', main: true, state: _optHover === 'back' ? 'hover' : 'normal' });
     K.button(ctx, m.x, m.y, m.w, m.h, muted ? 'UNMUTE' : 'MUTE', { accent: muted ? '#ffd700' : '#ff9a5a', on: muted, state: _optHover === 'mute' ? 'hover' : 'normal' });
@@ -2985,13 +2994,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _nearestCrew(mx, my, list, drop = () => 0) {
     let best = null, bd = Infinity;
     list.forEach(c => {
-      const d = Math.hypot(mx - c.x, my - drop(c) - _crewMid(c));
+      const d = typeof Iso !== 'undefined' && Iso.on() && c._isoAt ? Iso.far(c, mx, my) : Math.hypot(mx - c.x, my - drop(c) - _crewMid(c));
       if (d < bd) { bd = d; best = c; }
     });
     return best;
   }
 
   function _hitsCrew(mx, my, c, scale = 1) {
+    if (typeof Iso !== 'undefined' && Iso.on() && c._isoAt) return Iso.hits(c, mx, my, scale);      // where he is drawn is where you click him (update397)
     /* A man is taller since update124 (CrewMember.HIT); a cat is not. */
     const H = (!c.isPet && CrewMember.HIT)
       ? ((c.dead || c.down) ? CrewMember.HIT_LYING : CrewMember.HIT)   // a body lies flat (update124)
@@ -6679,9 +6689,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* UNDER THE PLATE, ONE AFTER ANOTHER (update391, „posprawdzaj ogólnie UI"): the jump's bar, the pod's, the patrol's
      banner and the rocks' line each had a height typed in — 42, 70, 54, 116 — and the jobs' line at 46 lay under three of
      them. Whoever is up now takes the next place under that line. */
+  /** In the 3D fight her panel stands in the middle: the bars go under it (update397). */
+  const _isoBars = () => (typeof Iso !== 'undefined' && Iso.on() && _enemyShip && !_enemyShip.destroyed && typeof FlightKit !== 'undefined' ? FlightKit.foeRect?.() ?? null : null);
   function _underPlate() {
     const box = Renderer.runGoalsBox?.() ?? { y: 46, h: 17 }, out = {};
-    let y = box.y + box.h + 5;
+    const F = _isoBars(); let y = F ? F.y + F.h + 6 + (CombatManager.enemyEscapeActive ? 30 : 0) : box.y + box.h + 5;
     const take = (key, h) => { out[key] = y; y += h + 5; };
     if (CombatManager.retreatProgress > 0) take('jump', 22);
     if (_boardingParty) take('pod', 22);
@@ -6795,8 +6807,10 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        advanced by `_chaseScroll` in proportion to how fast we fly. */
     /* …and a painted sky, when the yards' painters sent one (update199) */
     /* A DOCKED HULK IS SEEN AS IT WAS DOCKED (update324): the docking's own sky, no plain under it, the sleeve out */
+    const _iso = typeof Iso !== 'undefined' && Iso.on();                  // the 3D fight (update397)
     const _docked = _wreckMode && !!_enemyShip?._sleeve;
     if (_docked) Renderer.drawBackground(0);
+    else if (_iso) Iso.ground(ctx, _chaseScroll.ground);
     else if (!(typeof CombatGround !== 'undefined' && CombatGround.drawSky?.(ctx, _chaseScroll.ground))) Renderer.drawBackground(_chaseScroll.stars);
     /* THE MOON UNDER THE FIGHT (update170): the plain, in the sector's
        tint; it slides by while both hulls fly, it stands still under a
@@ -6835,6 +6849,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        chance to hit him (update120). Set where both ships are known. */
     if (_playerShip) _playerShip.foe = (_enemyShip && !_enemyShip.destroyed) ? _enemyShip : null;
     if (_enemyShip)  _enemyShip.foe  = _playerShip ?? null;
+    if (_iso) Lens.flat(ctx, () => { if (_playerShip) Iso.shadow(ctx, _playerShip); if (_enemyShip) Iso.foeShadow(ctx, _enemyShip, _chaseScroll.ground); });
+    if (_iso && _enemyShip?.destroyed) Iso.drawFall(ctx, _enemyShip, _chaseScroll.ground);
     _drawSleeve(ctx);                        // under both hulls: their skins close over its ends (update324)
     if (_playerShip) _drawHull(_playerShip);
     if (_enemyShip && !_enemyShip.destroyed) {
@@ -6948,7 +6964,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      */
     if (_room < 0.5) _drawEvac(ctx);
     {
-      const W = Renderer.getWidth();
+      const _F = _isoBars(), W = _F ? 2 * (_F.x + _F.w / 2) : Renderer.getWidth();
       const prog = CombatManager.retreatProgress;
       if (prog > 0) {
         const rb = { x: W / 2 - 90, y: _underPlate().jump ?? 68, w: 180, h: 22 };
@@ -7058,7 +7074,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
           ctx.globalAlpha = pulse;
           ctx.strokeStyle = '#ff2d44'; ctx.lineWidth = 2;
           ctx.setLineDash([6, 3]);
-          ctx.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+          if (!(typeof Iso !== 'undefined' && Iso.frameRoom(ctx, _enemyShip, _enemyShip.getRoomById(sys.roomId)))) ctx.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
           ctx.setLineDash([]);
           ctx.globalAlpha = 1;
         });
@@ -7069,11 +7085,13 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // Targeting mode — highlight enemy rooms
     if (_selectedWeapon && _enemyShip) {
       ctx.save();
-      _enemyShip.rooms.map(_onScreen).forEach(r => {
-        const hover = Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
+      const _i3 = typeof Iso !== 'undefined' && Iso.on(), _wm = _worldMouse();
+      _enemyShip.rooms.forEach(room => {
+        const r = _onScreen(room), hover = _i3 ? room.contains(_wm.x, _wm.y) : Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h);
         ctx.strokeStyle = hover ? '#ff2d44' : 'rgba(255,45,68,0.4)';
         ctx.lineWidth = hover ? 3 : 1.5;
         ctx.setLineDash(hover ? [] : [5, 4]);
+        if (_i3) { Iso.frameRoom(ctx, _enemyShip, room, hover ? 'rgba(255,45,68,0.15)' : null); return; }      // her own opening, as it leans (update397)
         ctx.strokeRect(r.x, r.y, r.w, r.h);
         if (hover) {
           ctx.fillStyle = 'rgba(255,45,68,0.15)';
@@ -11146,6 +11164,49 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (n && (n.type === 'combat' || n.type === 'elite') && !_sosFightPending) n.beaten = true;
   }
 
+  /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Bastet, four hands, a
+     captain, one laser; js/iso.js draws it and has already put the saves out of reach. When it is over: once more, or home. */
+  let _isoEnd = null, _isoWon = 0;
+  function _isoTrial() {
+    if (typeof JumpScene !== 'undefined') JumpScene.enabled = false;
+    if (typeof Finish !== 'undefined') Finish.begin = () => {};                 // the endings are painted for the side view
+    if (typeof CombatGround !== 'undefined') CombatGround.draw = CombatGround.under = CombatGround.over = () => {};      // the flat plain and what lies on it: js/iso.js has its own
+    if (typeof LightFX !== 'undefined') LightFX.ground = () => {};
+    if (typeof FIRST_RUN !== 'undefined') FIRST_RUN.on = false;
+    if (typeof Drill !== 'undefined' && Drill.DRILL) Drill.DRILL.on = false;
+    Save.setSetting?.('tutorial', false);
+    Base.setCorp?.('terra'); Save.startRun();
+    const at = Ship.stationFor('scout', true); _playerShip = new Ship('scout', true, at.x, at.y);
+    [['Nyx', 'phoenix'], ['Eli', 'pegasus'], ['Una', 'aquarius'], ['Vex', 'terra']].forEach(([name, race]) => _playerShip.addCrew(new CrewMember({ name, isPlayer: true, race })));
+    _playerShip.reactor.level = 8; Tanks.ensure?.(_playerShip); _playerShip._allocateDefaultPower?.(); _playerShip.assignStations?.();
+    for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
+    const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
+    _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0;
+    /* a fight and nothing but: a ship of our own house would trade instead of shooting, a beaten one would surrender or run */
+    const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
+    _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
+  }
+  const ISO_KEYS = () => [{ id: 'again', x: 430, y: 392, w: 200, h: 44, label: 'FIGHT AGAIN' }, { id: 'home', x: 650, y: 392, w: 200, h: 44, label: 'MAIN MENU' }];
+  /** Is the trial over? Its own end instead of the crates, the map and the report. Returns true while the end is on the screen. */
+  function _stepIsoTrial(dt) {
+    if (typeof Iso === 'undefined' || !Iso.trial || !Iso.on()) return false;
+    if (!_isoEnd) {
+      if (STATE === 'combat' && CombatManager.isVictory()) { if ((_isoWon += dt) > 5) _isoEnd = 'SHE IS DOWN'; }
+      else if (STATE !== 'combat') _isoEnd = _isoWon > 0 ? 'SHE IS DOWN' : STATE === 'event' && _enemyShip && !_enemyShip.crew.some(c => c.alive && !c.isPlayer) ? 'SHE IS YOURS' : STATE === 'outcome' || !_playerShip || _playerShip.hull <= 0 || !_playerShip.crew.some(c => c.isPlayer && !c.dead) ? 'BASTET IS LOST' : 'THE FIGHT IS OVER';
+      return !!_isoEnd;
+    }
+    const m = Input.mouse, hit = Input.mouse.leftPressed ? ISO_KEYS().find(k => Utils.pointInRect(m.x, m.y, k.x, k.y, k.w, k.h)) : null;
+    if (hit?.id === 'again' || Input.isPressed('Enter')) { Audio.sfx.uiClick?.(); location.reload(); }
+    else if (hit?.id === 'home' || Input.isPressed('Escape')) { Audio.sfx.uiClick?.(); location.search = ''; }
+    return true;
+  }
+  function _drawIsoEnd(ctx) {
+    Iso.ground(ctx, _chaseScroll.ground); ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fillRect(0, 0, 1280, 720);
+    if (UIKit.panel) UIKit.panel(ctx, 400, 268, 480, 196, { accent: '#ffb52e' });
+    ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#f6d88f'; ctx.font = '700 30px Cinzel, serif'; ctx.fillText(_isoEnd, 640, 326); ctx.fillStyle = '#b9c6d8'; ctx.font = '14px Share Tech Mono, monospace'; ctx.fillText('The 3D fight is a trial. Your save was not touched.', 640, 358); ctx.restore();
+    ISO_KEYS().forEach(k => UIKit.button(ctx, k.x, k.y, k.w, k.h, k.label, { accent: k.id === 'again' ? '#1aff8c' : '#4db8ff', main: k.id === 'again', state: Utils.pointInRect(Input.mouse.x, Input.mouse.y, k.x, k.y, k.w, k.h) ? 'hover' : 'normal', size: 14 }));
+  }
+
   function _spawnEnemy(difficulty='normal', opts = {}) {
     /* THE LUNAR PATROL (update231): her own hull, her own fit (`_fitPatrol`). */
     const _patrol = !!opts.patrol;
@@ -11174,6 +11235,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        enemy (6% from sector 2, 30% with contraband) — jj never met her. She
        is the Lunar Patrol now, met near the end of a sector (`Patrol.rollAt`). */
     if (_patrol) layoutKey = 'customs_cruiser';
+    if (typeof Iso !== 'undefined' && Iso.trial && Iso.on()) layoutKey = 'scout';      // the 3D trial has pictures of one hull (update397)
     const at = Ship.stationFor(layoutKey, false);                    // a shaped hull has her own place (update175)
     _enemyShip = new Ship(layoutKey, false, at.x, at.y + (_onGround ? CombatGround.DROP : 0));
     /* WHO BUILT HER (update117): the yard's habits, `BUILDER_TRAITS`. */

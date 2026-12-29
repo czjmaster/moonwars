@@ -315,6 +315,8 @@ const FlightKit = (() => {
 
   /* ══ HER CONSOLE ══ */
   const CON = { h: 150, right: 304, x: 10, foot: 10, cols: 330 };
+  /** The 3D fight (update397): the hulls fly from the lower left to the upper right, so the panels stand in the other two corners. */
+  const _iso = () => typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live();
   const SHORT = { engines: 'ENG', shields: 'SHD', medbay: 'MED', oxygen: 'O₂', piloting: 'COCKPIT', weapons: 'GUNS', cloaking: 'CLOAK', carbonite: 'CARB', autorepair: 'REPAIR', artillery: 'ART', tractor: 'TRACTOR', hangar: 'HANGAR',
                   sensors: 'SENS', doors: 'DOOR', teleporter: 'TELE', drones: 'DRON', mind: 'MIND', hacking: 'HACK' };
   let _rects = {};                                           // the orders' keys as laid out last
@@ -405,7 +407,7 @@ const FlightKit = (() => {
   const ALARMS = [['fire', 'FIRE'], ['breach', 'BREACH'], ['board', 'BOARDED'], ['lowO2', 'LOW O₂'], ['hull', 'HULL LOW'], ['zero', 'ZERO-G'], ['hot', 'CORE HOT'], ['burn', 'THEY RUN'], ['pests', 'PESTS']];
   function console_(c, ship, systems, foe) {
     const Hs = houseOf(ship), col = Hs.col, n = systems.length, cw = Math.max(26, Math.min(38, Math.floor(CON.cols / Math.max(1, n)))), small = cw < 33, sw = small ? Math.min(25, cw - 2) : 27;
-    const LW = Math.max(158, n * cw + 22), W = LW + CON.right, h = CON.h, x = CON.x, y = conTop(), tt = now();
+    const LW = Math.max(158, n * cw + 22), W = LW + CON.right, h = CON.h, x = _iso() ? 1280 - W - CON.x : CON.x, y = conTop(), tt = now();
     panel(c, x, y, W, h, col, { title: Hs.name });
     const guns = systems.filter(s => s.type === 'weapons'), x0 = x + 11 + Math.round((LW - 22 - n * cw) / 2);
     systems.forEach((s, i) => column(c, ship, s, x0 + i * cw, y + 13, cw, 40, { sw, pw: small ? 20 : 26, small, click: true, guns }));
@@ -538,7 +540,7 @@ const FlightKit = (() => {
   function foe(c, state, e) {
     const Hs = houseOf(e), col = Hs.col, systems = e.systems.filter(s => s.maxPower > 0 && s.type !== 'reactor'), n = systems.length, cw = Math.max(23, Math.min(33, Math.floor((FOE.most - 24) / Math.max(1, n))));
     const cap = !!(typeof Commander !== 'undefined' && Commander.enemy && Commander.enemy()) && !e.isDerelict, arm = e.armor ?? 0, extra = cap || arm > 0 ? FOE.foot : 0;
-    const w = Math.max(232, n * cw + 24), h = FOE.h + extra, x = 1280 - w - 12, y = FOE.y;
+    const w = Math.max(232, n * cw + 24), h = FOE.h + extra, x = _iso() ? 396 : 1280 - w - 12, y = _iso() ? 74 : FOE.y;
     panel(c, x, y, w, h, col, { title: Hs.name });
     const X = x + 14, R = x + w - 14, hf = e.hull / Math.max(1, e.hullMax), nt = `${e.hull}/${e.hullMax}`, nw = wid(c, nt, 14, false, true);
     UIKit.icon(c, 'hull', X + 6, y + 21, 15, '#ffb9a0'); pips(c, X + 18, y + 16, R - X - 18 - nw - 8, 10, hf, Math.min(26, Math.max(1, e.hullMax)), hf <= 0.3 ? '#ff2d44' : '#ff7a3c'); t(c, nt, R, y + 26, { s: 14, b: true, a: 'right', c: hf <= 0.3 ? '#ff5566' : '#ff9a6a' });

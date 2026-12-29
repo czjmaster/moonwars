@@ -516,7 +516,18 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update396 (29.12) — BASTET Z BLENDERA (NA PRÓBĘ)
+## 5-0. update397 (29.12) — PRÓBNA WALKA W 3D (WIDOK B), ZA OSOBNYM WEJŚCIEM
+jj 29.12 01:12 o obrazku sceny w kącie B: „dokładnie tak". Jedna walka Bastet–Bastet do zagrania; **zwykła gra bez zmian**.
+- **Wejście:** `index.html?walka3d` albo OPTIONS → „3D FIGHT · TRIAL". Walka do końca: wróg nie poddaje się i nie ucieka, a jego kapitan nie jest z Terry (statek własnej korporacji by handlował). Koniec: SHE IS DOWN / SHE IS YOURS (jego załoga padła) / BASTET IS LOST / THE FIGHT IS OVER (odwrót) → FIGHT AGAIN / MAIN MENU. `js/iso.js` podmienia wtedy `localStorage` na kopię w pamięci: **zapis gracza nietknięty** (sprawdza to browser_test, sesja 16).
+- **Zasady nic o tym nie wiedzą.** Statek dalej jest widziany z boku (x wzdłuż, y w dół). Pochylone jest tylko przejście świat → ekran: `Iso.MATRIX` w `Lens` (`at/screen/rect/bounds/begin/end/flat`). Klik w cokolwiek działa przez `_worldMouse()` / `Lens.mouse()` jak dotąd; człowiek jest klikany tam, gdzie go narysowano (`Iso.hits`, `Iso.far`).
+- **`js/iso.js` (`Iso`)**: warstwy `open/hole/dark/shut/front/fronthatch/gun/gunback/car/leaf/shadow` z jednej kamery (`hole`/`fronthatch` = klapa w górnym pokładzie w szybie windy, otwarta, gdy winda jedzie) (32°/24°, 103,2 px/m), grunt powtarzany wzdłuż lotu, ludzie z arkusza szarego malowanego na kolor kombinezonu, skóry i włosów, `plane(c, d, fn)` = rysowanie w starych współrzędnych na płaszczyźnie o głębokości `d`; obrazki i napisy w świecie same się prostują (`_straight`).
+- **Obrazki**: `tools/blender/iso_scout.py` (model z pokojami) → `iso_layers.py <katalog>` (≈25 min) → `iso_to_game.py <katalog>` → `art/iso_*.webp` + `js/isodata.js` (położenia i arkusze ludzi; wczytywany tylko w próbie). Grunt: `iso_ground.py`. Załoga: `iso_crew.py`.
+- **Paczka testerów** nie ma ani wejścia, ani obrazków (`DOOR` w iso.js zamykane przez tools/testers/build.js).
+- Czego w próbie nie ma: innych kadłubów, innych dział (każde wygląda jak ta sama wieżyczka), FINISH HER i filmów skoku, robotów i zwierząt w 3D (stoją jako stare obrazki), wraku w środku.
+- Dalej decyduje jj: czy cała gra idzie w ten widok. Plan i koszty: dokument projektu `claude/analiza-walka-w-3d-2026-12-29.md`.
+- Testy: sekcja 560, sesja 16 w browser_test, 4 cofnięcia „#397".
+
+## 5-0a000000000000000. update396 (29.12) — BASTET Z BLENDERA (NA PRÓBĘ)
 - jj 29.12 00:23: „narazie nie rób więcej statków, ale wstaw tego, zobaczymy na próbę”. `hull_scout` (4 obrazki) to render modelu 3D, reszta kadłubów bez zmian. Cofnięcie = rewert tego commitu.
 - **Model jest w repo**: `tools/blender/kit.py` (klocki, metale, kamera i światło gry), `hull_scout.py` (cały statek), `to_game.py` (rendery → `art/hull_scout*.png` w 256 kolorach i linie `rings` / `top` / `bottom` w ship.js), `template.py` (pusty plik startowy z wymiarami). Potrzebne `pip install bpy imagequant`.
 - Kolejność: `python3 tools/blender/hull_scout.py /tmp/bastet` (ok. 6 minut na 2 rdzeniach bez karty), potem `python3 tools/blender/to_game.py /tmp/bastet scout`.

@@ -1752,7 +1752,8 @@ section('26. index.html loads every module, in dependency order');
   // Every shipped module must be referenced. Forgetting one leaves the
   // game half-loaded — clicking a menu item plays a sound and dies
   // silently, which is exactly how the base screen shipped broken.
-  files.forEach(f => ok(tags.includes(f), `index.html must load ${f}`));
+  const LAZY = { 'js/isodata.js': 'js/iso.js' };      // fetched by a module of the game when it is needed: the 3D trial's pictures (update397)
+  files.forEach(f => ok(LAZY[f] ? !tags.includes(f) && fs.readFileSync(path.join(ROOT, LAZY[f]), 'utf8').includes(`'${f}'`) : tags.includes(f), `index.html must load ${f}`));
   tags.forEach(t => ok(files.includes(t), `index.html references ${t}, which does not exist`));
 
   // Order matters: no bundler, so a file must come after what it uses.
@@ -59476,6 +59477,59 @@ section('559. update396 (jj 29.12 00:23): Bastet out of Blender — her outline 
   ship.rooms.forEach(r => { const x0 = Math.round(S.ox + (r.x - b.x) * 1.5), y0 = Math.round(S.oy + (r.y - b.y) * 1.5); for (let y = y0 + 4; y < y0 + r.h * 1.5 - 4; y += 3) for (let x = x0 + 4; x < x0 + r.w * 1.5 - 4; x += 3) { n++; if (A(cut, x, y) === 0) open++; if (A(roof, x, y) >= 250) shut++; } });
   ok(n > 5000 && open === n && shut === n, `all six bays open in the one picture and closed in the other (${open} and ${shut} of ${n})`);
   ok(['kit.py', 'hull_scout.py', 'to_game.py', 'template.py'].every(f => fs.existsSync(path.join(ROOT, 'tools', 'blender', f))), 'the model she comes from is kept with the game');
+})();
+
+// ============================================================
+section('560. update397 (jj 29.12 01:12: „dokładnie tak"): one fight in 3D, on trial — the rules see the ship they always saw, the ordinary game is as it was');
+// ============================================================
+(function testIso() {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Iso, Lens, Ship, Weapon, CrewMember, Save } = sb, near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+  quiet(() => { Save.reset?.(); Save.load?.(); });
+
+  /* ── the ordinary game ── */
+  const page = rd('index.html'); ok(page.indexOf('js/iso.js') > 0 && page.indexOf('js/iso.js') < page.indexOf('js/lens.js') && !page.includes('isodata') && /name: 'Iso',\s*src: 'js\/iso\.js'/.test(rd('js/game.js')), 'the module is in the page before the lens; its pictures are fetched only by the trial');
+  ok(!Iso.trial && !Iso.on() && Iso.door === true, 'the game opened as always: no 3D, and a door to it in OPTIONS');
+  const p0 = { me: Ship.stationFor('scout', true), foe: Ship.stationFor('scout', false) }; { const s = new Ship('scout', true, 0, 0); ok(Iso.has(s) && !Iso.has(new Ship('frigate', true, 0, 0)), 'it has pictures of Bastet, of nobody else'); }
+
+  /* ── the pictures and the numbers ── */
+  const box = { window: {} }; vm.runInNewContext(rd('js/isodata.js'), box); const D = box.window.IsoData;
+  const size = (f) => { const b = fs.readFileSync(f), k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; if (k === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, (v >> 14 & 0x3fff) + 1]; } return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
+  const off = Object.entries(D.at).filter(([n, m]) => { const [w, h] = size(path.join(ROOT, 'art', `iso_${n}.webp`)); return w !== m.w || h !== m.h; }).map(e => e[0]);
+  ok(Object.keys(D.at).length === 11 && !off.length && fs.existsSync(path.join(ROOT, 'art', 'iso_ground.webp')), `eleven layers and the Moon, each as big as it is written (${off.join(', ') || 'all'})`);
+  ok(['open', 'dark', 'shut'].every(n => D.at[n].x === D.at.open.x && D.at[n].y === D.at.open.y && D.at[n].w === D.at.open.w), 'open, dark and shut lie on one another');
+  ok(['crew', 'crew_mask'].every(n => /^data:image\/webp;base64,/.test(D.sheet[n])), 'her people\'s sheets are inside the file: they are painted pixel by pixel, and a page opened from a folder may not read a picture');
+  const src = rd('js/iso.js'), py = rd('tools/blender/iso_layers.py') + rd('tools/blender/iso_scout.py'); ok(/PX = 103\.2/.test(src) && /103\.2/.test(py) && /32 \* RAD/.test(src) && /24 \* RAD/.test(src) && /'B': \(32, 24\)/.test(py), 'one camera in the model and in the game: view B');
+
+  /* ── the lens leans ── */
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'crew', 'crew_mask'].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
+  const M = Iso.MATRIX, pts = [[0, 0], [100, 300], [640, 360], [1200, 90]];
+  ok(Iso.on() && pts.every(([x, y]) => { const s = Lens.screen(x, y), w = Lens.world(s.x, s.y); return near(w.x, x) && near(w.y, y); }), 'there and back: a point of the world, the screen, the world');
+  { let T = [1, 0, 0, 1, 0, 0]; const st = [], mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]], c = { save() { st.push(T); }, restore() { T = st.pop(); }, transform(...m) { T = mul(T, m); }, translate(x, y) { T = mul(T, [1, 0, 0, 1, x, y]); }, scale(x, y) { T = mul(T, [x, 0, 0, y, 0, 0]); } };
+    const was = Lens.begin(c), world = T; let plain = null; Lens.flat(c, () => { plain = T; }); Lens.end(c, was);
+    ok(was && near(world[1], M.b) && plain.every((v, i) => near(v, [1, 0, 0, 1, 0, 0][i], 1e-9)) && T.join() === '1,0,0,1,0,0' && !st.length, 'inside the world: leaning; a word of the screen: straight, its own pixels; after it: nothing left behind'); }
+  { const r = { x: 200, y: 340, w: 90, h: 70 }, q = Lens.rect(r), c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => Lens.screen(r.x + i * r.w, r.y + j * r.h)); ok(c.every(p => p.x >= q.x - 1e-6 && p.x <= q.x + q.w + 1e-6 && p.y >= q.y - 1e-6 && p.y <= q.y + q.h + 1e-6), 'a frame round something in the world holds all of it'); }
+
+  /* ── the two of them ── */
+  const at = (pl) => { const p = Ship.stationFor('scout', pl), s = new Ship('scout', pl, p.x, p.y); return s; }, me = at(true), foe = at(false);
+  { const b = me.roomBounds(), f = foe.roomBounds(); ok(near(b.x, Iso.HOME.x, 0.51) && near(b.y, Iso.HOME.y, 0.51) && near(f.x, Iso.FOE.x, 0.51) && near(f.y, Iso.FOE.y, 0.51), 'each stands where the picture has her'); }
+  const hull = (s) => { const r = [[128, 60], [773, 60], [773, 270], [128, 270]].map(([x, y]) => Iso.P(s, x, y, 0)); return { x0: Math.min(...r.map(p => p.x)), x1: Math.max(...r.map(p => p.x)), y0: Math.min(...r.map(p => p.y)), y1: Math.max(...r.map(p => p.y)) }; }, a = hull(me), z = hull(foe);
+  ok(a.x0 > 100 && z.x1 < 1240 && z.y0 > 40 && a.y1 < 640 && z.x0 > a.x0 + 300, `both on the screen, theirs ahead and further off (${[a.x0, a.x1, z.x0, z.x1].map(Math.round).join(', ')})`);
+  ok(foe.rooms.every(r => { const s = Lens.screen(r.x + r.w / 2, r.y + r.h / 2), w = Lens.world(s.x, s.y); return foe.rooms.find(q => q.contains(w.x, w.y)) === r; }), 'the middle of each of her rooms, clicked: that room');
+  { const c = new CrewMember({ name: 'Nyx', isPlayer: true, race: 'phoenix' }), p = Lens.world(400, 500); c._isoAt = { x: 400, y: 500, t: 0 }; const s = (x, y) => { const w = Lens.world(x, y); return Iso.hits(c, w.x, w.y); }; ok(s(400, 486) && s(404, 474) && !s(400, 520) && !s(430, 486) && Number.isFinite(p.x), 'a man is clicked where he is drawn'); }
+  { const w = new Weapon('laser_basic'), list = Iso.mounts(foe, [{ weapon: w, dir: -1 }, { weapon: w, dir: -1 }]), s = list.map(m => Lens.screen(m.muzzleX, m.muzzleY)), g = list.map(m => Iso.P(foe, m.iso, 1, 0)); ok(list[0].iso === 698 && list[1].iso === 548 && s.every((p, i) => p.x < g[i].x - 40), 'a gun in each socket, its muzzle at the end of the barrel, ahead of the turret'); }
+  { const c = { id: 3, x: 0, _facing: 1 }, seen = new Set(); let bad = 0; for (const f of [1, -1]) for (const st of ['idle', 'walk', 'operate', 'repair', 'fight', 'shoot', 'die', 'extinguish', 'heal', 'eat', 'nonsense']) for (let i = 0; i < 40; i++) { c._facing = f; c.x = i * 1.7; const n = Iso.frame(c, st, i * 0.11); seen.add(n); if (!(Number.isInteger(n) && n >= 0 && n < 32)) bad++; } ok(!bad && seen.size > 24, `whatever he does there is a picture of it (${seen.size} of 32 used)`); }
+  Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false; const p1 = { me: Ship.stationFor('scout', true), foe: Ship.stationFor('scout', false) }; ok(JSON.stringify(p0) === JSON.stringify(p1) && !Iso.on(), 'switched off again: both where they always stood');
+
+  /* ── the trial keeps its hands off the save ── */
+  { const real = new Map([['moonwars_save', 'MINE'], ['x', '1']]), store = { getItem: k => real.get(k) ?? null, setItem: (k, v) => real.set(k, v), removeItem: k => real.delete(k), clear: () => real.clear(), key: i => [...real.keys()][i], get length() { return real.size; } };
+    const w = { localStorage: store }, run = (search) => { const g = { window: w, location: { search }, console, Math, Map, Object, performance: { now: () => 0 } }; vm.runInNewContext(src, g); return w; };
+    run(''); ok(w.localStorage === store, 'the game as always writes where it always wrote');
+    run('?walka3d'); w.localStorage.setItem('moonwars_save', 'TRIAL'); w.localStorage.removeItem('x'); ok(w.localStorage !== store && w.localStorage.getItem('moonwars_save') === 'TRIAL' && real.get('moonwars_save') === 'MINE' && real.get('x') === '1', 'in the trial everything is written to a copy; his save lies untouched');
+    ok(w.localStorage.getItem('x') === null && w.localStorage.length === 1, 'and the copy behaves as the real one does'); }
+  { const b = rd('tools/testers/build.js'); ok(src.split('const DOOR = true;').length === 2 && b.includes("swap(js, 'const DOOR = true;', 'const DOOR = false;')") && b.includes("!p.startsWith('art/iso_')"), 'the testers\' package has neither the door nor the pictures'); }
+  ok(['iso_scout.py', 'iso_crew.py', 'iso_layers.py', 'iso_to_game.py', 'iso_ground.py'].every(f => fs.existsSync(path.join(ROOT, 'tools', 'blender', f))), 'the model and the way from it to the game are kept');
 })();
 
 // ============================================================

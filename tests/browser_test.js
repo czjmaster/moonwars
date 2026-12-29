@@ -1787,6 +1787,52 @@ async function session15(browser) {
   } finally { await page.close(); host.close?.(); }
 }
 
+async function session16(browser) {
+  section('SESSION 16 — the fight in 3D, on trial: its own door, a real mouse, a save nobody touches (update397)');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    const at = (fn, a) => page.evaluate(fn, a);
+    await page.goto(host.url, { waitUntil: 'load' }); await waitForBoot(page);
+    ok(await at(() => !Iso.trial && !Iso.on() && !window.IsoData), 'the game as always: no 3D, none of its pictures asked for');
+    await at(() => { Save.reset?.(); Save.load?.(); Save.setSetting?.('masterVolume', 0.37); localStorage.setItem('mine', 'as it was'); });
+    await page.reload({ waitUntil: 'load' }); await waitForBoot(page); await page.waitForTimeout(500);      // the game's own first writing, done before we look
+    const had = await at(() => JSON.stringify(Object.entries(localStorage).sort()));
+    await at(() => { Game.__test.STATE = 'options'; }); await page.waitForTimeout(700);
+    const box = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [box.x + x * box.width / 1280, box.y + y * box.height / 720];
+    await page.mouse.move(...px(1150, 42)); await page.waitForTimeout(150);
+    await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.mouse.click(...px(1150, 42))]);
+    await page.waitForFunction(() => typeof Game !== 'undefined' && Game.__test?.STATE === 'combat' && Iso.on(), null, { timeout: 60000 });
+    ok(/walka3d/.test(page.url()), 'OPTIONS → 3D FIGHT: the trial, straight into the fight');
+    await page.waitForFunction(() => CombatManager.state === 'active', null, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(400);
+    const st = await at(() => { const T = Game.__test; return { me: T.playerShip.layoutKey, foe: T.enemyShip.layoutKey, n: T.playerShip.crew.length, drawn: T.playerShip.crew.every(c => c._isoAt && c._isoAt.x > 100 && c._isoAt.x < 760) }; });
+    ok(st.me === 'scout' && st.foe === 'scout' && st.n === 4 && st.drawn, `Bastet against Bastet, four hands, each drawn aboard her (${JSON.stringify(st)})`);
+    ok(await at(() => { let n = 0; for (let i = 0; i < 300; i++) if (Commander.rollEnemy(3)?.race === 'terra') n++; return n === 0 && CombatManager.noEscape === true && CombatManager._surrenderMade === true; }), 'nobody of our own house comes to trade, nobody surrenders or runs: a fight to the end');
+    const b2 = await page.locator('#game-canvas').boundingBox(), q = (x, y) => [b2.x + x * b2.width / 1280, b2.y + y * b2.height / 720];
+    const who = await at(() => { const c = Game.__test.playerShip.crew.find(c => c.name === 'Eli'); return { x: c._isoAt.x, y: c._isoAt.y - 14 }; });
+    await page.mouse.click(...q(who.x, who.y)); await page.waitForTimeout(200);
+    ok(await at(() => UI.getSelectedCrewAll?.().some(c => c.name === 'Eli')), 'clicked where he stands: Eli is picked');
+    const to = await at(() => { const r = Game.__test.playerShip.rooms.find(r => r.id === 'r_hold'); return Iso.toS(r.x + r.w / 2, r.y + r.h * 0.6); });
+    await page.mouse.click(...q(to.x, to.y), { button: 'right' }); await page.waitForTimeout(700);
+    const goes = () => at(() => { const s = Game.__test.playerShip, c = s.crew.find(c => c.name === 'Eli'); return (c._waypoints?.length > 0) || c.roomId === 'r_hold' || s.rooms.find(r => r.contains(c.x, c.y))?.id === 'r_hold'; });
+    let g = await goes(); if (!g) { await page.mouse.click(...q(to.x, to.y)); await page.waitForTimeout(500); g = await goes(); } ok(g, 'sent to the hold: he goes');
+    const cols = await at(() => { const g = Renderer.getCtx(), K = g.canvas.width / 1280, d = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data, at = (x, y) => { const i = (Math.round(y * K) * g.canvas.width + Math.round(x * K)) * 4; return [d[i], d[i + 1], d[i + 2]]; }; let grey = 0, n = 0; for (let x = 40; x < 1240; x += 23) for (const y of [300, 330, 655]) { const c = at(x, y); if (Math.max(...c) - Math.min(...c) < 16 && c[0] > 30) grey++; n++; } return grey / n; });
+    ok(cols > 0.3, `the grey Moon lies under them (${Math.round(cols * 100)}% of the open ground)`);
+    await at(() => { Save.updateRun({ scrap: 9999 }); Save.setSetting?.('masterVolume', 0.9); });
+    await at(() => { Game.__test.enemyShip.hull = 0; });
+    await page.waitForFunction(() => Game.__test.enemyShip?.destroyed || CombatManager.isVictory(), null, { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => Game.__test.isoEnd, null, { timeout: 40000 }).catch(() => {});
+    ok(await at(() => Game.__test.isoEnd === 'SHE IS DOWN'), `she falls, and the trial says so (${await at(() => Game.__test.isoEnd)})`);
+    await page.waitForTimeout(300); const home = q(750, 414);
+    await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.mouse.click(...home)]); await waitForBoot(page);
+    ok(!/walka3d/.test(page.url()) && await at(() => !Iso.on()), 'MAIN MENU: the game as always');
+    const now = await at(() => JSON.stringify(Object.entries(localStorage).sort())); const A = new Map(JSON.parse(had)), B = new Map(JSON.parse(now)), diff = [...new Set([...A.keys(), ...B.keys()])].filter(k => A.get(k) !== B.get(k)); ok(!diff.length, `his save and his settings: not a letter changed (${diff.map(k => { let i = 0; const p = String(A.get(k)), q = String(B.get(k)); while (i < p.length && p[i] === q[i]) i++; return `${k}: …${p.slice(Math.max(0, i - 60), i + 80)} → …${q.slice(Math.max(0, i - 60), i + 80)}`; }).join(' | ') || 'the same'})`);
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
 (async () => {
   const browser = await launchBrowser();
   if (!browser) process.exit(0);
@@ -1806,6 +1852,7 @@ async function session15(browser) {
     await session13(browser);
     await session14(browser);
     await session15(browser);
+    await session16(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

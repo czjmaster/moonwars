@@ -3177,8 +3177,8 @@ const BREAKS = [
   {
     name: '#79 both sides draw their health bars on one row',
     file: F('crew.js'),
-    from: "      const by = this.y + (this.isPlayer ? -19 - LIFT : 6);",
-    to:   "      const by = this.y - 19 - LIFT;",
+    from: " : this.isPlayer ? -19 - LIFT : 6);",
+    to:   " : -19 - LIFT);",
   },
   {
     name: '#79 the CPU screen deserialises its own shelf again',
@@ -21147,6 +21147,14 @@ const BREAKS = [
   { name: "#392 the letters not asked for", file: F('game.js'),
     from: "    const letters = _fetchLetters();\n", to: "    const letters = Promise.resolve(0);\n" },
   /* ── update396 (jj 29.12): Bastet out of Blender ── */
+  { name: "#397 the trial writes over his save", file: F('iso.js'),
+    from: "Object.defineProperty(window, 'localStorage', { value: mem, configurable: true });", to: "" },
+  { name: "#397 the 3D fight for everybody", file: F('iso.js'),
+    from: "  let _on = trial, _ready = false;", to: "  let _on = true, _ready = true;" },
+  { name: "#397 a man clicked where the side view has him", file: F('iso.js'),
+    from: "const p = toS(wx, wy), a = c._isoAt, low", to: "const p = { x: wx, y: wy }, a = c._isoAt, low" },
+  { name: "#397 the screen's words lean with the hulls", file: F('lens.js'),
+    from: "-M.b / (M.a * M.d), 0, 1 / M.d,", to: "0, 0, 1 / M.d," },
   { name: "#396 the sockets of the old picture", file: F('ship.js'),
     from: "    rings: [[190, 261, 2], [371, 432, 10], [514, 582, 10], [664, 736, 10]],", to: "    rings: [[175, 264, 1], [372, 430, 11], [507, 576, 11], [650, 721, 11]]," },
   { name: "#396 the outline of the old picture", file: F('ship.js'),

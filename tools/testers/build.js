@@ -45,6 +45,7 @@ async function main() {
   const build = (js.match(/GAME_VERSION = '([^']+)'/) ?? [])[1] ?? '?';
   js = swap(js, 'img.src = artFile(name);', 'img.src = __mw(artFile(name));');
   js = swap(js, 'fetch(f.url)', 'fetch(__mw(f.url))');                       // the title's music (update387)
+  js = swap(js, 'const DOOR = true;', 'const DOOR = false;');               // the 3D fight is jj's trial, not theirs (update397)
   js = swap(js, "fetch(ART_DIR + 'manifest.json'", "fetch(__mw(ART_DIR + 'manifest.json')");
   js = swap(js, "window.addEventListener('DOMContentLoaded', () => {\n  Game.init()", "queueMicrotask(() => {\n  Game.init()");
   const min = await minify(`(()=>{'use strict';\n${js}\n})();`, { compress: { passes: 1 }, mangle: true, format: { comments: false } });
@@ -54,7 +55,7 @@ async function main() {
   const body = html.match(/<body>([\s\S]*?)<\/body>/)[1].replace(/<!--[\s\S]*?-->/g, '').replace(/<script[^>]*><\/script>/g, '').replace(/src="(art\/[^"]+)"/g, 'src="@@$1@@"').trim();
   const files = [['js', 'text/javascript', Buffer.from(min.code)], ['css', 'text/css', Buffer.from(cssMin.styles)], ['body', 'text/html', Buffer.from(body)]];
   const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach(e => { const p = d + '/' + e.name, x = e.name.split('.').pop();
-    if (e.isDirectory()) walk(p); else if (TYPES[x]) files.push([p, TYPES[x], fs.readFileSync(path.join(ROOT, p))]); });
+    if (e.isDirectory()) walk(p); else if (TYPES[x] && !p.startsWith('art/iso_')) files.push([p, TYPES[x], fs.readFileSync(path.join(ROOT, p))]); });
   walk('art'); walk('css');
   for (const [, u] of (cssMin.styles + body).matchAll(/@@([^@]+)@@/g)) if (!files.some(f => f[0] === u)) throw new Error('missing: ' + u);
 
