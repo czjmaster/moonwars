@@ -13,6 +13,8 @@
  * THE PICTURES come from her model (tools/blender/iso_scout.py → iso_layers.py → iso_to_game.py), all from one camera, so a
  * layer lies on a layer to the pixel: open, dark, shut, front (what stands nearer than her people), guns, the lift's car, a
  * door's leaf, her shadow, her people (grey, painted here), the Moon (it repeats along her course).
+ * WHAT IS A HULL'S OWN — her decks, her sockets, her drives, her way out, her scars — stands in HULLS (update401: two of them now, Bastet and
+ * Anubis); everything below asks it there and knows no ship by name.
  * ═════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -49,15 +51,32 @@ const Iso = (() => {
   const toW = (X, Y) => { const x = (X - MX.e) / MX.a; return { x, y: (Y - MX.f - MX.b * x) / MX.d }; };
   const FOE = (() => { const s = toS(HOME.x, HOME.y); return toW(s.x + FAR.x, s.y + FAR.y); })();
 
+  /* THE HULLS (update401), each in the pixels of her side picture. `art`: what her layers are called (art/iso_<art>open.webp …); `house`: whose
+     bays she has, so whose sheet of modules; `decks`: the walls of every deck, the upper one first; `lift`: the left wall of its bay; `socks`: her gun
+     sockets, `gun`: the one her gun was painted in; `drives`: [x of the mouths, their heights, their depths, radius, the flame's length]; `out`: where a
+     man stands outside each deck's hatch and what the next one is moved by; `gone`: where a body leaves her; `nose`: the point furthest ahead. */
+  const HULLS = {
+    scout: { art: '', house: 'terra', decks: [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]], lift: 278, socks: [398, 548, 698], gun: 698,
+      drives: [24, [102.8, 215.8], [34, -34], 18.6, 168], nose: [900, 94, -8], mid: 560, body: [170, 640],
+      out: [[916, 116, 4, 14, 5, -9], [566, 268, -6, 19, 0, -9]], gone: [[905, 120, 0], [545, 246, -4]],
+      scars: [[690, 262, 1], [330, 294, .8], [826, 74, .9], [492, 214, .7], [230, 34, .8], [180, 296, .8], [792, 254, .9], [604, 50, .7], [806, 142, .8], [440, 296, .7]] },
+    enemy_raider: { art: 'raider_', house: 'phoenix', decks: [[128, 278, 323, 473, 623], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548], gun: 548,
+      drives: [14, [108, 220], [-5], 34, 190], nose: [790, 262, -87], mid: 400, body: [130, 520],
+      out: [[748, 150, -4, 22, 4, -9], [748, 258, -4, 22, 4, -9]], gone: [[728, 124, -4], [728, 234, -4]],
+      scars: [[668, 262, 1], [300, 294, .8], [650, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [664, 170, .9], [560, 52, .7], [112, 150, .8], [440, 296, .7]] },
+  };
+  const has = (ship) => !!ship && !!HULLS[ship.layoutKey];
+  const H = (ship) => HULLS[ship?.layoutKey] ?? HULLS.scout;
+  const decks = (ship) => H(ship).decks, bowOf = (ship, k) => decks(ship)[k][decks(ship)[k].length - 1];
+  /** How near she may come when we are the faster, in the world's px: any closer and her drives stand in our bow (update401). */
+  const CLOSE = -12;
   /** How far ahead of us theirs may draw, in the world's px: her nose stays on the screen (update400: at the side view's 70 it was cut off). */
-  const STAY = Math.max(0, (1268 - (at3(M3(900, 94, -8)).x + FAR.x)) / MX.a);
+  const stay = (ship) => Math.max(0, Math.min(typeof CHASE !== 'undefined' ? CHASE.STAY_GAP : 70, (1268 - (at3(M3(...H(ship).nose)).x + FAR.x)) / MX.a));
   /* THE FIGHT'S OWN CLOCK (update399): one step a frame, both ships alike, and none at all while the game is paused. It was read off the wall
      clock ship by ship: the second one drawn got the moment since the first, a hundredth of a frame, and her people crept after themselves. */
   let _T = 0, _dt = 0, _real = null;
   function tick(hold = false, r = performance.now() / 1000) { const d = _real == null ? 0 : Math.max(0, Math.min(0.05, r - _real)); _real = r; _dt = hold ? 0 : d; _T += _dt; return _dt; }
   let _on = trial, _ready = false;
-  const HULLS = { scout: 1 };
-  const has = (ship) => !!ship && !!HULLS[ship.layoutKey];
   const on = () => _on && _ready;
   /** Where the corner of a hull's room box stands in the world. */
   const station = (isPlayer) => (isPlayer ? { ...HOME } : { ...FOE });
@@ -69,50 +88,55 @@ const Iso = (() => {
     if (_ready) return true;
     if (!window.IsoData) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isodata.js'; e.onload = e.onerror = ok; document.head.appendChild(e); });
     META = window.IsoData ?? null; if (!META) { _on = false; return false; }
-    const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', 'mods', ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
+    const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', ...Object.values(META.house).map(q => q.sheet), ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
     _ready = r.every(Boolean); if (!_ready) _on = false; return _ready;
   }
 
   /* ── drawing on a hull ── */
   const P = (ship, px, py, d = D0) => { const b = ship.roomBounds(), s = toS(b.x, b.y), q = at3(M3(px, py, d)); return { x: q.x - S0.x + s.x, y: q.y - S0.y + s.y }; };
   const pxOf = (ship, x) => OX + (x - ship.roomBounds().x) * 1.5, pyOf = (ship, y) => OY + (y - ship.roomBounds().y) * 1.5;
+  /** The deck a height of her side picture lies on: 0 the upper one. */
+  const deckAt = (ship, py) => Math.max(0, Math.min(decks(ship).length - 1, Math.floor((py - 60) / 105)));
+  const roomDeck = (ship, r) => deckAt(ship, pyOf(ship, r.y) + 20);
+  /** Her own picture `n`, and where it lies in the frame. */
+  const own = (ship, n) => ship._isoDress?.[n] ?? IMG[H(ship).art + n], ownAt = (ship, n) => META.at[H(ship).art + n.replace(/dark$/, '')] ?? META.at[H(ship).art + n];
   /** A layer of hers, `dx`, `dy` further on the screen. */
-  function layer(c, ship, n, dx = 0, dy = 0, i = ship._isoDress?.[n] ?? IMG[n]) {
-    const m = META.at[n.replace(/dark$/, '')] ?? META.at[n]; if (!i) return;
+  function layer(c, ship, n, dx = 0, dy = 0, i = own(ship, n)) {
+    const m = ownAt(ship, n); if (!i) return;
     const b = ship.roomBounds(), s = toS(b.x, b.y), o = at3(LAYER), x = o.x - S0.x + s.x - m.cx / FHD + m.x / FHD, y = o.y - S0.y + s.y - m.cy / FHD + m.y / FHD;
     c.drawImage(i, x + dx, y + dy, m.w / FHD, m.h / FHD);
   }
   /** The part of a layer inside a box of her side picture (px, py, depth): the walls are drawn again one by one. */
-  function piece(c, ship, n, x0, x1, y0, y1, d0, d1, i = ship._isoDress?.[n] ?? IMG[n]) {
-    const m = META.at[n.replace(/dark$/, '')]; if (!i) return; const o = at3(LAYER); let a = 1e9, b = 1e9, A = -1e9, B = -1e9;
+  function piece(c, ship, n, x0, x1, y0, y1, d0, d1, i = own(ship, n)) {
+    const m = ownAt(ship, n); if (!i) return; const o = at3(LAYER); let a = 1e9, b = 1e9, A = -1e9, B = -1e9;
     for (const x of [x0, x1]) for (const y of [y0, y1]) for (const d of [d0, d1]) { const q = at3(M3(x, y, d)), X = (q.x - o.x) * FHD + m.cx - m.x, Y = (q.y - o.y) * FHD + m.cy - m.y; a = Math.min(a, X); A = Math.max(A, X); b = Math.min(b, Y); B = Math.max(B, Y); }
     a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(m.w, Math.ceil(A)); B = Math.min(m.h, Math.ceil(B)); if (A <= a || B <= b) return;
     const r = ship.roomBounds(), s = toS(r.x, r.y); c.drawImage(i, a, b, A - a, B - b, o.x - S0.x + s.x + (m.x - m.cx + a) / FHD, o.y - S0.y + s.y + (m.y - m.cy + b) / FHD, (A - a) / FHD, (B - b) / FHD);
   }
   /* ── HER INSIDES, BUILT OF BLOCKS (update400) ── her bays are empty on the hull's picture; a module is a picture of its own (art/iso_mods.webp,
-     tools/blender/iso_parts.py), cut out of its bay with the light it throws, and lies in whatever bay of whatever ship it stands in. She is put
+     tools/blender/iso_parts.py), cut out of its bay with the light it throws, and lies in whatever bay of whatever ship it stands in; every house builds
+     its bays its own way, so it has a sheet of its own (update401: Phoenix's, art/iso_mods_phoenix.webp). She is put
      together once — again only when a module comes or goes — lit and without power, and every layer drawn over her people is cut from that. */
-  const DECKS = [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]];
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
   const _fp = (() => { const o = [right(LAYER), up(LAYER)]; return (px, py, d) => { const p = M3(px, py, d); return { x: 480 + (right(p) - o[0]) * PX, y: 300 - (up(p) - o[1]) * PX }; }; })();      // a point of hers in the 960 x 600 frame of the layers
   /** Picture `src` (it lies at `at`) as far as mask `n` reaches. */
   function masked(n, src, at) { const m = META.at[n], k = canvas(m.w, m.h), g = k.getContext('2d'); g.drawImage(IMG[n], 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(src, at.x - m.x, at.y - m.y); return k; }
-  const kindOf = (r) => (r.system && META.mods[r.system.type] ? r.system.type : 'hold');
+  const mods = (ship) => META.house[H(ship).house], kindOf = (ship, r) => (r.system && mods(ship).at[r.system.type] ? r.system.type : 'hold');
   function dress(ship) {
-    const kinds = DECKS.map((E, k) => E.slice(0, -1).map(x => { const r = bay(ship, x, 60 + k * 105); return r ? kindOf(r) : null; })), key = kinds.join(); if (ship._isoDress?.key === key) return ship._isoDress;
+    const own_ = H(ship).art, U = mods(ship), DK = decks(ship), kinds = DK.map((E, k) => E.slice(0, -1).map(x => { const r = bay(ship, x, 60 + k * 105); return r ? kindOf(ship, r) : null; })), key = kinds.join(); if (ship._isoDress?.key === key) return ship._isoDress;
     const D = { key };
     for (const L of ['open', 'dark']) {
-      const m = META.at[L], k = canvas(META.at.open.w, META.at.open.h), g = k.getContext('2d'), O = META.at.open, S = IMG.mods, dy = L === 'dark' ? META.modsH : 0; g.drawImage(IMG[L], m.x - O.x, m.y - O.y);
-      const W = { wall: masked('wall', IMG[L], m), near: masked('near', IMG[L], m) };
-      const over = (n, x0, x1, yt, d0, d1) => { const q = META.at[n]; let a = 1e9, b = 1e9, A = -1e9, B = -1e9; for (const x of [x0, x1]) for (const y of [yt - 2, yt + 86]) for (const d of [d0, d1]) { const p = _fp(x, y, d); a = Math.min(a, p.x - q.x); A = Math.max(A, p.x - q.x); b = Math.min(b, p.y - q.y); B = Math.max(B, p.y - q.y); } a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(q.w, Math.ceil(A)); B = Math.min(q.h, Math.ceil(B)); if (A > a && B > b) g.drawImage(W[n], a, b, A - a, B - b, q.x + a - O.x, q.y + b - O.y, A - a, B - b); };
-      kinds.forEach((K, k_) => { const E = DECKS[k_], yt = 60 + k_ * 105; for (let i = K.length - 1; i >= 0; i--) { const q = K[i] && META.mods[K[i]]; if (q) { const o = _fp(E[i], yt, 0); g.drawImage(S, q.sx, dy, q.w, q.h, Math.round(o.x + q.rx) - O.x, Math.round(o.y + q.ry) - O.y, q.w, q.h); over('near', E[i + 1] - 14, E[i + 1] + 5, yt, -49, 9.2); } over('wall', E[i] - 14, E[i] + 5, yt, -49, B1 + 2); } });
-      const end = L === 'dark' ? 'dark' : ''; D[L] = k; for (const n of ['walls', 'wall', 'bars', 'slab']) D[n + end] = masked(n, k, O);
+      const O = META.at[own_ + 'open'], m = META.at[own_ + L], k = canvas(O.w, O.h), g = k.getContext('2d'), S = IMG[U.sheet], dy = L === 'dark' ? U.h : 0; g.drawImage(IMG[own_ + L], m.x - O.x, m.y - O.y);
+      const W = { wall: masked(own_ + 'wall', IMG[own_ + L], m), near: masked(own_ + 'near', IMG[own_ + L], m) };
+      const over = (n, x0, x1, yt, d0, d1) => { const q = META.at[own_ + n]; let a = 1e9, b = 1e9, A = -1e9, B = -1e9; for (const x of [x0, x1]) for (const y of [yt - 2, yt + 86]) for (const d of [d0, d1]) { const p = _fp(x, y, d); a = Math.min(a, p.x - q.x); A = Math.max(A, p.x - q.x); b = Math.min(b, p.y - q.y); B = Math.max(B, p.y - q.y); } a = Math.max(0, Math.floor(a)); b = Math.max(0, Math.floor(b)); A = Math.min(q.w, Math.ceil(A)); B = Math.min(q.h, Math.ceil(B)); if (A > a && B > b) g.drawImage(W[n], a, b, A - a, B - b, q.x + a - O.x, q.y + b - O.y, A - a, B - b); };
+      kinds.forEach((K, k_) => { const E = DK[k_], yt = 60 + k_ * 105; for (let i = K.length - 1; i >= 0; i--) { const q = K[i] && U.at[K[i]]; if (q) { const o = _fp(E[i], yt, 0); g.drawImage(S, q.sx, dy, q.w, q.h, Math.round(o.x + q.rx) - O.x, Math.round(o.y + q.ry) - O.y, q.w, q.h); over('near', E[i + 1] - 14, E[i + 1] + 5, yt, -49, 9.2); } over('wall', E[i] - 14, E[i] + 5, yt, -49, B1 + 2); } });
+      const end = L === 'dark' ? 'dark' : ''; D[L] = k; for (const n of ['walls', 'wall', 'bars', 'slab']) D[n + end] = masked(own_ + n, k, O);
     }
     return ship._isoDress = D;
   }
   /** A layer in one colour: what lies over a wall or a door of a room in trouble reaches exactly as far as the wall or the door. */
   const _flat = new Map();
-  function solid(n, col) { const key = n + col; if (_flat.has(key)) return _flat.get(key); const i = IMG[n]; if (!i) return null; const k = canvas(i.width, i.height), g = k.getContext('2d'); g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, k.width, k.height); _flat.set(key, k); return k; }
+  function solid(ship, n_, col) { const n = H(ship).art + n_, key = n + col; if (_flat.has(key)) return _flat.get(key); const i = IMG[n]; if (!i) return null; const k = canvas(i.width, i.height), g = k.getContext('2d'); g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, k.width, k.height); _flat.set(key, k); return k; }
   const RED = 'rgb(255,40,60)', NIGHT = 'rgb(9,11,19)';
   /** Things written in the ship's own side view, on the plane at depth `d`. */
   function plane(c, d, fn, dy = 0) { c.save(); c.transform(MX.a, MX.b, 0, MX.d, MX.e + DEP.x * (d - D0), MX.f + DEP.y * (d - D0) + dy * MX.d); try { _straight(c, fn); } finally { c.restore(); } }
@@ -155,9 +179,9 @@ const Iso = (() => {
   /* ── fire out of her drives ── */
   function flames(c, ship, t, burning) {
     if (!burning) return;
-    const k = 1 + 0.6 * (ship._burnGlow ?? 0); c.save(); c.globalCompositeOperation = 'lighter';
-    for (const d of [34, -34]) for (const cy of [102.8, 215.8]) {
-      const fl = 0.86 + 0.10 * Math.sin(t * 31 + cy + d) + 0.05 * Math.sin(t * 53 + d * 2), m = P(ship, 24, cy, d), e = P(ship, 24 - 168 * fl * k, cy, d), r = 27 * 0.688, rx = r * sA * 0.98, ry = r * cE;
+    const k = 1 + 0.6 * (ship._burnGlow ?? 0), [mx, CY, DD, r, len] = H(ship).drives; c.save(); c.globalCompositeOperation = 'lighter';      // blue whoever built her (jj 17.11)
+    for (const d of DD) for (const cy of CY) {
+      const fl = 0.86 + 0.10 * Math.sin(t * 31 + cy + d) + 0.05 * Math.sin(t * 53 + d * 2), m = P(ship, mx, cy, d), e = P(ship, mx - len * fl * k, cy, d), rx = r * sA * 0.98, ry = r * cE;
       for (const [s, l, col] of [[1, 1, ['rgba(70,140,255,0.60)', 'rgba(45,100,255,0.34)']], [0.66, 0.72, ['rgba(190,232,255,0.95)', 'rgba(90,170,255,0.30)']]]) {
         const ex = m.x + (e.x - m.x) * l, ey = m.y + (e.y - m.y) * l, g = c.createLinearGradient(m.x, m.y, ex, ey); g.addColorStop(0, col[0]); g.addColorStop(0.5, col[1]); g.addColorStop(1, 'rgba(30,60,255,0)');
         c.fillStyle = g; c.beginPath(); c.ellipse(m.x, m.y, rx * s, ry * s, 0, -Math.PI / 2, Math.PI / 2); c.moveTo(m.x, m.y - ry * s); c.quadraticCurveTo(m.x + (ex - m.x) * 0.45, m.y - ry * s * 0.82 + (ey - m.y) * 0.45, ex, ey); c.quadraticCurveTo(m.x + (ex - m.x) * 0.45, m.y + ry * s * 0.82 + (ey - m.y) * 0.45, m.x, m.y + ry * s); c.closePath(); c.fill();
@@ -241,7 +265,7 @@ const Iso = (() => {
     if (d.kind === 'ranged') return state === 'snipe' || state === 'shoot' || state === 'fight' && c.shooter ? (d.cells > 2 ? 's_rifle' : 's_pistol') : null; return state === 'fight' ? 's_knife' : null;
   }
   const FEET = 14;                                                            // his feet under c.y in the side view
-  const deckOf = (ship, m) => (pyOf(ship, m.y) > 165 ? 1 : 0);
+  const deckOf = (ship, m) => deckAt(ship, pyOf(ship, m.y));
   /** The control he stands at, from the left wall of the bay (iso_scout.py `station`). */
   const deskOf = (room) => (room.system?.type === 'piloting' ? 115 : 69);
   /* WHERE EVERYBODY STANDS: one man to a square. He walks in the middle row; at work he is at the module's desk; otherwise he takes the
@@ -274,7 +298,7 @@ const Iso = (() => {
     ship.crew.forEach(m => {
       if (!m) return; if (m.carriedBy) { m._isoTile = null; m._isoCarried = true; return; }      // on another's shoulder: drawn with him (`man`)
       if (m._isoCarried) { m._isoCarried = false; const b = m._isoTo ?? null; if (b) m._isoP = { px: b.px, d: b.d, deck: pyOf(ship, m.y) }; }      // laid down where he will lie
-      const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: 300, d: WALL - 2 } : m._isoTo ?? { px, d: MID, walk: true };
+      const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: H(ship).lift + 22, d: WALL - 2 } : m._isoTo ?? { px, d: MID, walk: true };
       if (!m._isoP || Math.abs(m._isoP.deck - pyOf(ship, m.y)) > 60 && !m._ridingShaft) m._isoP = { px: to.px, d: to.d }; const p = m._isoP, dx = to.px - p.px, dd = to.d - p.d, sp = (t - (m._isoLift ?? -9) < LIFT_ ? 0 : m._ridingShaft ? 260 : to.walk ? 190 : 62) * dt; m._isoGo = !to.walk && Math.hypot(dx, dd) > 2.5 && !m._ridingShaft && !m.down;
       if (to.walk) { p.px += Math.abs(dx) <= sp ? dx : Math.sign(dx) * sp; } else { const n = Math.hypot(dx, dd); if (n <= sp || n < 0.01) { p.px = to.px; p.d = to.d; } else { p.px += dx / n * sp; p.d += dd / n * sp; } }
       if (to.walk) p.d += Math.abs(dd) <= 90 * dt ? dd : Math.sign(dd) * 90 * dt; p.deck = pyOf(ship, m.y);
@@ -292,8 +316,8 @@ const Iso = (() => {
   }
   function burial(c, ship, t) {
     const L = ship._isoGone; if (!L?.length) return; ship._isoGone = L.filter(q => t - q.t < 7);
-    L.forEach(q => {
-      const u = t - q.t, o = q.k ? P(ship, 545, 246, -4) : P(ship, 905, 120, 0), x = o.x + 7 * u + 1.1 * u * u, y = o.y + 3 * u + 1.6 * u * u, i = made('s', q.c, true), W = META.crew.w, H = META.crew.h, f = 38; if (!i || u < 0.25) return;
+    const out = H(ship).gone; L.forEach(q => {
+      const u = t - q.t, o = P(ship, ...out[q.k]), x = o.x + 7 * u + 1.1 * u * u, y = o.y + 3 * u + 1.6 * u * u, i = made('s', q.c, true), W = META.crew.w, H = META.crew.h, f = 38; if (!i || u < 0.25) return;
       c.save(); c.globalAlpha *= Math.min(1, (u - 0.25) * 4) * Math.max(0, Math.min(1, (7 - u) / 2.5)); c.translate(x, y); c.rotate(0.3 + u * (0.32 + q.n * 0.05)); c.filter = 'brightness(0.74) saturate(0.6)'; c.drawImage(i, (f % META.crew.cols) * W, Math.floor(f / META.crew.cols) * H, W, H, -W / 2 / FHD, -58 / FHD, W / FHD, H / FHD); c.restore();
     });
   }
@@ -368,7 +392,7 @@ const Iso = (() => {
   const bay = (ship, x, yt) => ship.rooms.find(q => Math.abs(pxOf(ship, q.x) - x) < 4 && Math.abs(pyOf(ship, q.y) - yt) < 20) ?? null;
   /** Everybody and everything that stands on one deck, the far ones first: bay by bay from the bow, after each the wall this side of it. */
   function deck(c, ship, k, t) {
-    const E = DECKS[k], yt = 60 + k * 105, men = ship.crew.filter(m => m && m._isoP && !m._ridingShaft && !m.carriedBy && deckOf(ship, m) === k && !(m.isPet && m._ductY != null && !m.dead));
+    const E = decks(ship)[k], yt = 60 + k * 105, men = ship.crew.filter(m => m && m._isoP && !m._ridingShaft && !m.carriedBy && deckOf(ship, m) === k && !(m.isPet && m._ductY != null && !m.dead));
     for (let i = E.length - 2; i >= 0; i--) {
       const at = (px) => (px <= E[0] - 3 ? 0 : Math.min(E.length - 2, E.findIndex((x, j) => px > x - 3 && (j === E.length - 1 || px <= E[j + 1] - 3)))), L = men.filter(m => at(m._isoP.px) === i).map(m => ({ d: m._isoP.d, x: m._isoP.px, go: () => man(c, ship, m, t) })), r = bay(ship, E[i], yt);
       if (r) ship.fires.getFiresInRoom?.(r.id).forEach(f => { const q = fireAt(f); L.push({ d: [MID, FRONT, WALL - 6][q.row] - 1, x: E[i] + SQ * (q.c + 0.5), go: () => flame(c, ship, f, t) }); });
@@ -406,7 +430,7 @@ const Iso = (() => {
   }
   /** Her cells as they are now: `red` how much of it (no air), `dark` (no power). The lift is as its two neighbours are. */
   function cells(ship) {
-    return ship._isoCells = DECKS.map((E, k) => {
+    return ship._isoCells = decks(ship).map((E, k) => {
       const L = E.slice(0, -1).map((x0, i) => { const r = bay(ship, x0, 60 + k * 105), f = r ? airOf(ship, r) : 1; return { x0, x1: E[i + 1], yt: 60 + k * 105, k, r, red: r && f < 0.7 ? 0.50 * (1 - f / 0.7) : 0, dark: r ? !lit(ship, r) : false, hit: r?._hitFlash ?? 0 }; });
       L.forEach((q, i) => { q.prev = L[i - 1] ?? null; q.next = L[i + 1] ?? null; if (!q.r) { q.red = ((q.prev?.red ?? 0) + (q.next?.red ?? 0)) / 2; q.dark = !ship.lightsOn() || !!(q.prev?.dark && q.next?.dark); } }); return L;
     });
@@ -414,7 +438,7 @@ const Iso = (() => {
   /** A wall drawn again over her people, in the light and the air of the cell on its left: its face looks there. */
   function wallAt(c, ship, q, n, x, yt, d1) {
     const go = (name, img) => piece(c, ship, name, x - 14, x + 5, yt - 2, yt + 107, -49, d1, img); go(n); if (!q) return;
-    if (q.dark) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); go(n + 'dark'); c.restore(); } if (q.red > 0) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); c.globalAlpha *= q.red; go(n, solid(n, RED)); c.restore(); }
+    if (q.dark) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); go(n + 'dark'); c.restore(); } if (q.red > 0) { c.save(); c.beginPath(); hole(c, ship, q); c.clip(); c.globalAlpha *= q.red; go(n, solid(ship, n, RED)); c.restore(); }
   }
   function opening(c, ship, r, h = 84.5) { const x0 = pxOf(ship, r.x); c.beginPath(); hole(c, ship, { x0, x1: x0 + r.w * 1.5, yt: pyOf(ship, r.y) }, h); }      // the hole she is looked into through
   /** The frame round one of her rooms (the pen is the caller's). False: not in 3D. */
@@ -465,17 +489,17 @@ const Iso = (() => {
   /** The door in the wall at x: a leaf that goes up; at the bow a hatch as thick as her side, that slides into the wall. */
   function door(c, ship, x, yt, t) {
     ship.doors.forEach(d => {
-      const deck = d.y - ship.roomBounds().y > 70 ? 1 : 0, y0 = 60 + deck * 105, px = near(pxOf(ship, d.x), DECKS[deck]); if (px !== x || y0 !== yt) return; const k0 = Math.max(0, Math.min(1, d.openness ?? (d.open ? 1 : 0)), d._isoPass > _T ? 1 : 0); d._isoK ??= k0; d._isoK += Math.max(-1, Math.min(1, (k0 - d._isoK) * 1e3)) * Math.min(Math.abs(k0 - d._isoK), _dt * (d.isAirlock ? 1.9 : 3.6)); const k = d._isoK;
+      const deck = deckAt(ship, pyOf(ship, d.y)), y0 = 60 + deck * 105, px = near(pxOf(ship, d.x), decks(ship)[deck]); if (px !== x || y0 !== yt) return; const k0 = Math.max(0, Math.min(1, d.openness ?? (d.open ? 1 : 0)), d._isoPass > _T ? 1 : 0); d._isoK ??= k0; d._isoK += Math.max(-1, Math.min(1, (k0 - d._isoK) * 1e3)) * Math.min(Math.abs(k0 - d._isoK), _dt * (d.isAirlock ? 1.9 : 3.6)); const k = d._isoK;
       if (d.isAirlock && x === 128) { const m = P(ship, 133, y0 + 44, B0 - 8); c.fillStyle = 'rgba(6,9,16,0.85)'; c.beginPath(); c.roundRect(m.x - 5, m.y - 4, 10, 8, 2); c.fill(); c.fillStyle = k > 0.5 ? '#ff2d44' : '#22f08e'; c.beginPath(); c.arc(m.x, m.y, 2.2, 0, 7); c.fill(); return; }
-      const q = ship._isoCells[deck].find(z => z.x1 === px) ?? null, veil = (n, go) => { if (q?.dark) { c.save(); c.globalAlpha *= 0.60; go(solid(n, NIGHT)); c.restore(); } if (q?.red > 0) { c.save(); c.globalAlpha *= q.red; go(solid(n, RED)); c.restore(); } };      // the door in the light and the air of the room it is seen from
+      const q = ship._isoCells[deck].find(z => z.x1 === px) ?? null, veil = (n, go) => { if (q?.dark) { c.save(); c.globalAlpha *= 0.60; go(solid(ship, n, NIGHT)); c.restore(); } if (q?.red > 0) { c.save(); c.globalAlpha *= q.red; go(solid(ship, n, RED)); c.restore(); } };      // the door in the light and the air of the room it is seen from
       const mouth = (L) => { c.beginPath(); L.forEach(([X, y, dd], i) => { const p = P(ship, X, y0 + y, dd); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); }, bowl = [[px - 4, 25, -18.6], [px - 8.6, 25, 10.6], [px - 8.6, 80.4, 10.6], [px - 4, 80.4, -18.6]];
       if (d.isAirlock) {
         if (k > 0.02) { const m = P(ship, px + 12, y0 + 56, -4), g = c.createRadialGradient(m.x, m.y, 2, m.x, m.y, 20); g.addColorStop(0, `rgba(255,60,70,${0.50 * k * (0.7 + 0.3 * Math.sin(t * 7))})`); g.addColorStop(1, 'rgba(255,60,70,0)'); c.save(); mouth(bowl); c.clip(); c.fillStyle = g; c.fillRect(m.x - 22, m.y - 30, 44, 60); c.restore(); }
-        if (k < 0.995) { const o = P(ship, px, y0, 0), base = P(ship, 773, 60, 0), go = (i) => layer(c, ship, 'hatch', o.x - base.x + DEP.x * 31 * k, o.y - base.y + DEP.y * 31 * k, i); c.save(); mouth(bowl); c.clip(); go(); veil('hatch', go); c.restore(); }
+        if (k < 0.995) { const o = P(ship, px, y0, 0), base = P(ship, bowOf(ship, 0), 60, 0), go = (i) => layer(c, ship, 'hatch', o.x - base.x + DEP.x * 31 * k, o.y - base.y + DEP.y * 31 * k, i); c.save(); mouth(bowl); c.clip(); go(); veil('hatch', go); c.restore(); }
         lamp(c, P(ship, px - 12.6, y0 + 33, -23), k > 0.5 ? '#ff2d44' : '#22f08e', 1.9); return;
       }
       if (k < 0.995) {                                                        // two halves (update400): one goes up behind the lintel, one down behind the sill, and the frame stays clear of both
-        const o = P(ship, px, y0, 0), base = P(ship, 323, 60, 0), u = k * k * (3 - 2 * k) * K * 0.01 * cE / C12, half = (n, dy) => { const go = (i) => layer(c, ship, n, o.x - base.x, o.y - base.y + dy, i); go(); veil(n, go); };
+        const o = P(ship, px, y0, 0), base = P(ship, H(ship).lift + 45, 60, 0), u = k * k * (3 - 2 * k) * K * 0.01 * cE / C12, half = (n, dy) => { const go = (i) => layer(c, ship, n, o.x - base.x, o.y - base.y + dy, i); go(); veil(n, go); };
         c.save(); c.beginPath(); doorway(c, ship, px, y0, 82.6); c.clip(); half('leaf_down', 42 * u); half('leaf_up', -38 * u); c.restore();
       }
       lamp(c, P(ship, px - 5, y0 + 33, -21), d.hackT > 0 ? '#ffb020' : d.mode === 'closed' ? '#ff2d44' : '#22f08e', 1.7);
@@ -483,7 +507,7 @@ const Iso = (() => {
   }
   const lamp = (c, p, col, r) => { c.save(); c.fillStyle = col; c.globalAlpha *= 0.28; c.beginPath(); c.ellipse(p.x, p.y, r * 2, r * 1.3, 0, 0, 7); c.fill(); c.globalAlpha /= 0.28; c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.62, 0, 0, 7); c.fill(); c.restore(); };      // no blur: it is the slowest thing a canvas does
   function lift(c, ship) {
-    (ship.elevators?.shafts ?? []).forEach(s => { const o = P(ship, pxOf(ship, s.x), pyOf(ship, s._cabinY + FEET + DROP - 2), 0), z = P(ship, pxOf(ship, s.x), 249, 0); c.save(); if (!s.powered) c.globalAlpha = 0.6; layer(c, ship, 'car', o.x - z.x, o.y - z.y); c.restore(); });
+    (ship.elevators?.shafts ?? []).forEach(s => { const o = P(ship, pxOf(ship, s.x), pyOf(ship, s._cabinY + FEET + DROP - 2), 0), z = P(ship, pxOf(ship, s.x), 39 + 105 * decks(ship).length, 0); c.save(); if (!s.powered) c.globalAlpha = 0.6; layer(c, ship, 'car', o.x - z.x, o.y - z.y); c.restore(); });
   }
   /* HOW THEY MOVE (update400, jj 29.12 08:33: „przemieszczanie się szczurów i pająków do poprawienia"). The rules put a rat half a module further
      in one jump and through a wall in none; what is seen runs after that place on its own feet: along the duct, under the lift, up its rail to the
@@ -493,11 +517,11 @@ const Iso = (() => {
   const laneOf = (p, t) => (Math.sin(t * 0.23 + String(p.id ?? '').split('').reduce((a, b) => (a * 31 + b.charCodeAt(0)) % 997, 7)) > 0 ? 27 : -33);
   function scurry(ship, t, dt) {
     ship.pests.forEach(p => {
-      if (!p || p.dead || p.dormant || p.big) return; const r = ship.getRoomById(p.roomId); if (!r) return; const G = GAIT[breed(p)], to = p._climb ? ship.getRoomById(p._climb.to) ?? r : r, K_ = pyOf(ship, to.y) > 120 ? 1 : 0, X = p._climb ? 300 : Math.max(pxOf(ship, r.x) + 9, Math.min(pxOf(ship, r.x + r.w) - 9, pxOf(ship, p.x)));
-      const q = p._isoV ??= { k: pyOf(ship, r.y) > 120 ? 1 : 0, x: X, d: laneOf(p, t), run: 0, f: p._facing ?? 1, v: 0 };
+      if (!p || p.dead || p.dormant || p.big) return; const r = ship.getRoomById(p.roomId); if (!r) return; const G = GAIT[breed(p)], to = p._climb ? ship.getRoomById(p._climb.to) ?? r : r, K_ = roomDeck(ship, to), rail = H(ship).lift + 11, X = p._climb ? rail + 11 : Math.max(pxOf(ship, r.x) + 9, Math.min(pxOf(ship, r.x + r.w) - 9, pxOf(ship, p.x)));
+      const q = p._isoV ??= { k: roomDeck(ship, r), x: X, d: laneOf(p, t), run: 0, f: p._facing ?? 1, v: 0 };
       if (p._pounce) { q.leap = Math.max(0, Math.min(1, p._pounce.t / PEST_TUNING.POUNCE_SECONDS)); q.k = K_; return; } q.leap = 0;
       if (q.climb != null) { const y1 = 161 + K_ * 105, dy = y1 - q.y, s = G.v * 0.75 * dt; q.run += s / G.step; q.climb = Math.sign(dy) || 1; if (Math.abs(dy) <= s) { q.k = K_; q.climb = null; q.d = 27; } else q.y += Math.sign(dy) * s; return; }
-      const shaft = q.k !== K_ && (ship.elevators?.shafts ?? []).length > 0, tx = shaft ? 289 : X, dx = tx - q.x, want = Math.min(G.v * (Math.abs(dx) > 90 ? 1.6 : 1), Math.abs(dx) * 5); q.v += (want - q.v) * Math.min(1, dt * 9); const s = Math.min(Math.abs(dx), q.v * dt);
+      const shaft = q.k !== K_ && (ship.elevators?.shafts ?? []).length > 0, tx = shaft ? rail : X, dx = tx - q.x, want = Math.min(G.v * (Math.abs(dx) > 90 ? 1.6 : 1), Math.abs(dx) * 5); q.v += (want - q.v) * Math.min(1, dt * 9); const s = Math.min(Math.abs(dx), q.v * dt);
       if (Math.abs(dx) > 0.8) { q.x += Math.sign(dx) * s; q.f = dx > 0 ? 1 : -1; q.run += s / G.step; const lane = shaft ? 27 : laneOf(p, t); q.d += Math.max(-1, Math.min(1, lane - q.d)) * Math.min(Math.abs(lane - q.d), s * 0.55); q.rest = 0; }
       else { q.rest = (q.rest ?? 0) + dt; if (shaft) { q.climb = K_ > q.k ? 1 : -1; q.y = 161 + q.k * 105; } }
     });
@@ -520,42 +544,40 @@ const Iso = (() => {
     const seen = (id) => trial || !ship.pestVisible || ship.pestVisible(id), L = [];      // the trial shows them all: that is what they are there for
      /* two lanes: by the open side, behind the bars (-33), and right under the grating (+27: what runs there is seen down through it) */
     const add = (x, d, go) => {
-      const s = P(ship, x, 161 + k * 105, d), near_ = Math.max(0, 1 - Math.min(Math.abs(d + 33), Math.abs(d - 27)) / 12), i = Math.max(0, DECKS[k].findIndex((e, j) => x < (DECKS[k][j + 1] ?? 1e9)));
+      const s = P(ship, x, 161 + k * 105, d), near_ = Math.max(0, 1 - Math.min(Math.abs(d + 33), Math.abs(d - 27)) / 12), E = decks(ship)[k], i = Math.max(0, E.findIndex((e, j) => x < (E[j + 1] ?? 1e9)));
       const in_ = (fn) => { const q = ship._isoCells[k][i]; c.save(); if (q) { c.beginPath(); hole(c, ship, q, 106.5); c.clip(); } fn(); c.restore(); };      // seen in its own bay only: behind a post it is behind the post
       L.push({ d, i, go: () => in_(() => { const g = c.createRadialGradient(s.x, s.y - 5, 1, s.x, s.y - 5, 22); g.addColorStop(0, 'rgba(255,186,96,0.95)'); g.addColorStop(0.5, 'rgba(255,150,60,0.45)'); g.addColorStop(1, 'rgba(255,130,40,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.beginPath(); c.ellipse(s.x, s.y - 5, 22, 10, -0.18, 0, 7); c.fill(); c.restore(); go(s); }), over: () => { if (near_ > 0) in_(() => { c.globalAlpha *= 0.42 * near_; go(s); }); } });
     };
-    const on_ = (r) => r && (pyOf(ship, r.y) > 120 ? 1 : 0) === k;
+    const on_ = (r) => r && roomDeck(ship, r) === k;
     ship.pests.forEach(p => {
       if (!p || p.dead || p.big) return; const r = ship.getRoomById(p.roomId); if (!r || !seen(p.roomId)) return;
-      if (p.dormant) { if (p.revealed && on_(r)) L.push({ d: 0, i: Math.max(0, DECKS[k].indexOf(near(pxOf(ship, r.x), DECKS[k]))), go: () => plane(c, B0 + 12, () => p.draw(c, ship), (pyOf(ship, r.y) + 102 - pyOf(ship, Pest.ductFloor(r))) / 1.5) }); return; }
+      if (p.dormant) { if (p.revealed && on_(r)) L.push({ d: 0, i: Math.max(0, decks(ship)[k].indexOf(near(pxOf(ship, r.x), decks(ship)[k]))), go: () => plane(c, B0 + 12, () => p.draw(c, ship), (pyOf(ship, r.y) + 102 - pyOf(ship, Pest.ductFloor(r))) / 1.5) }); return; }
       const q = p._isoV; if (!q || q.k !== k || q.leap) return; const v = vermin(p, q);
-      if (q.climb != null) { const s = P(ship, 289, q.y, 30); c.save(); c.translate(s.x, s.y); c.rotate(q.climb < 0 ? -Math.PI / 2 : Math.PI / 2); v(c, 0, 0, true); c.restore(); return; }
+      if (q.climb != null) { const s = P(ship, H(ship).lift + 11, q.y, 30); c.save(); c.translate(s.x, s.y); c.rotate(q.climb < 0 ? -Math.PI / 2 : Math.PI / 2); v(c, 0, 0, true); c.restore(); return; }
       add(q.x, q.d, (s) => v(c, s.x, s.y));
     });
-    ship.crew.forEach(m => { const r = m && m.isPet && m._ductY != null && !m.dead ? ship.getRoomById(m.roomId) : null; if (!on_(r)) return; const E = DECKS[k], z = m._isoV ??= { d: -33, x: pxOf(ship, m.x) }, x = Math.max(E[0] + 10, Math.min(E[E.length - 1] - 10, pxOf(ship, m.x))), gone = Math.abs(x - z.x); z.x = x; if (gone > 0.05) z.d += Math.max(-1, Math.min(1, laneOf(m, t) - z.d)) * Math.min(Math.abs(laneOf(m, t) - z.d), gone * 0.5); add(x, z.d, (s) => { const q = posed(m, 'walk', t); m._isoAt = { x: s.x, y: s.y, t, rot: 0, gy: s.y, ship }; if (q) { c.save(); c.translate(s.x, s.y); put(c, q, 0.86 / FHD); c.restore(); } }); });
+    ship.crew.forEach(m => { const r = m && m.isPet && m._ductY != null && !m.dead ? ship.getRoomById(m.roomId) : null; if (!on_(r)) return; const E = decks(ship)[k], z = m._isoV ??= { d: -33, x: pxOf(ship, m.x) }, x = Math.max(E[0] + 10, Math.min(E[E.length - 1] - 10, pxOf(ship, m.x))), gone = Math.abs(x - z.x); z.x = x; if (gone > 0.05) z.d += Math.max(-1, Math.min(1, laneOf(m, t) - z.d)) * Math.min(Math.abs(laneOf(m, t) - z.d), gone * 0.5); add(x, z.d, (s) => { const q = posed(m, 'walk', t); m._isoAt = { x: s.x, y: s.y, t, rot: 0, gy: s.y, ship }; if (q) { c.save(); c.translate(s.x, s.y); put(c, q, 0.86 / FHD); c.restore(); } }); });
     if (!L.length) return; L.sort((a, b) => b.d - a.d).forEach(q => q.go());
     new Set(L.map(q => q.i)).forEach(i => { const q = ship._isoCells[k][i]; if (!q) return; c.save(); c.beginPath(); hole(c, ship, q, 106.5); c.clip(); piece(c, ship, q.dark ? 'barsdark' : 'bars', q.x0, q.x1, q.yt + 81, q.yt + 106.5, B0 - 2, B1); c.restore(); }); L.forEach(q => q.over?.());      // a hint of them on the bars themselves, or the bars are all one sees
   }
-  const SOCK = [398, 548, 698];
   /** Her guns where her sockets are, their muzzles where the barrels end: the side view's own list, for the shots (ship.js). */
   function mounts(ship, list) {
-    const b = ship.roomBounds(); return list.map((m, i) => {
-      const cx = SOCK[SOCK.length - 1 - (i % 3)], dir = m.dir, q = P(ship, cx + dir * 78, 1, 0), w = toW(q.x, q.y), o = toW(P(ship, cx, 10, 0).x, P(ship, cx, 10, 0).y);
+    const b = ship.roomBounds(), S = H(ship).socks; return list.map((m, i) => {
+      const cx = S[S.length - 1 - (i % S.length)], dir = m.dir, q = P(ship, cx + dir * 78, 1, 0), w = toW(q.x, q.y), o = toW(P(ship, cx, 10, 0).x, P(ship, cx, 10, 0).y);
       return { ...m, iso: cx, x: o.x - 22, y: o.y - 9, w: 44, h: 18, muzzleX: w.x, muzzleY: w.y, muzzles: [w, w], bx: b.x };
     });
   }
   function guns(c, ship, t) {
-    const o = P(ship, 698, 0, 0); ship.weaponMounts().forEach(m => {
+    const o = P(ship, H(ship).gun, 0, 0); ship.weaponMounts().forEach(m => {
       const p = P(ship, m.iso, 0, 0), w = m.weapon; w._isoShot = w._isoShot ?? 0; const was = w._isoCh ?? 0, ch = w.armed ? 1 : Math.max(0, Math.min(1, w.charge > 1 ? w.charge / (w.chargeSeconds?.() ?? w.def.chargeTime ?? 1) : w.charge ?? 0)); if (was > 0.9 && ch < 0.3) w._isoShot = t; w._isoCh = ch;
       const kick = Math.max(0, 1 - (t - w._isoShot) / 0.28), a = P(ship, m.iso - m.dir * 7 * kick, 0, 0); layer(c, ship, m.dir > 0 ? 'gun' : 'gunback', a.x - o.x, a.y - o.y);
       const q = P(ship, m.iso, -24, 0), W = 30; c.fillStyle = 'rgba(5,8,14,0.8)'; c.fillRect(q.x - W / 2 - 1, q.y - 1, W + 2, 5); c.fillStyle = w.armed ? '#1aff8c' : '#ffb52e'; c.fillRect(q.x - W / 2, q.y, W * ch, 3);
     });
   }
   /** What the fight has done to her side. */
-  const SCARS = [[690, 262, 1], [330, 294, .8], [826, 74, .9], [492, 214, .7], [230, 34, .8], [180, 296, .8], [792, 254, .9], [604, 50, .7], [806, 142, .8], [440, 296, .7]];
   function scars(c, ship) {
-    const f = ship.hull / ship.hullMax, n = Math.round((1 - f) * SCARS.length); c.save();
-    SCARS.slice(0, n).forEach(([x, y, k]) => { const p = P(ship, x, y, -62), g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, 17 * k); g.addColorStop(0, 'rgba(8,6,5,0.92)'); g.addColorStop(0.45, 'rgba(16,11,8,0.62)'); g.addColorStop(1, 'rgba(20,14,10,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(p.x, p.y, 17 * k, 12 * k, -0.2, 0, 7); c.fill(); }); c.restore();
+    const f = ship.hull / ship.hullMax, S = H(ship).scars, n = Math.round((1 - f) * S.length); c.save();
+    S.slice(0, n).forEach(([x, y, k]) => { const p = P(ship, x, y, -62), g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, 17 * k); g.addColorStop(0, 'rgba(8,6,5,0.92)'); g.addColorStop(0.45, 'rgba(16,11,8,0.62)'); g.addColorStop(1, 'rgba(20,14,10,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(p.x, p.y, 17 * k, 12 * k, -0.2, 0, 7); c.fill(); }); c.restore();
   }
 
   /* ── out in the wreckage: the crates she spills, the man who cuts them open ── drawn between Lens.begin and end, upright */
@@ -592,14 +614,14 @@ const Iso = (() => {
   function drawFall(ctx, ship, scroll) {
     if (!has(ship)) return; const f = _fallOf(ship, scroll); if (f.u > FALL.gone) return;
     flat(ctx, () => {
-      const cut = P(ship, 560, 170, 0), broke = Math.max(0, Math.min(1, (f.u - FALL.drop * 0.55) / 0.9)), e = broke * (2 - broke);
+      const [bx, bw] = H(ship).body, cut = P(ship, H(ship).mid, 170, 0), broke = Math.max(0, Math.min(1, (f.u - FALL.drop * 0.55) / 0.9)), e = broke * (2 - broke);
       [[-1, -0.10, -9, 5], [1, 0.13, 15, 8]].forEach(([side, r, dx, dy]) => {
         ctx.save(); ctx.translate(f.x + dx * e, f.y + dy * e); ctx.translate(cut.x, cut.y); ctx.rotate(r * e + 0.05 * f.k); ctx.beginPath();      // a torn edge
         const Z = [[6, -260], [-10, -96], [9, -60], [-12, -22], [8, 12], [-9, 46], [11, 84], [-6, 260]]; Z.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineTo(side * 520, 260); ctx.lineTo(side * 520, -260); ctx.closePath(); ctx.clip(); ctx.translate(-cut.x, -cut.y);
         layer(ctx, ship, 'shut'); scars(ctx, ship); ctx.fillStyle = `rgba(6,5,6,${0.5 * f.k})`; ctx.globalCompositeOperation = 'source-atop'; ctx.restore();
       });
       const glow = Math.max(0, 1 - f.u / 3.2); if (glow > 0 && e > 0) { const x = cut.x + f.x, y = cut.y + f.y, g = ctx.createRadialGradient(x, y, 2, x, y, 90); g.addColorStop(0, `rgba(255,190,90,${0.8 * glow})`); g.addColorStop(0.4, `rgba(255,90,30,${0.35 * glow})`); g.addColorStop(1, 'rgba(255,60,20,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - 90, y - 90, 180, 180); ctx.restore(); }
-      const want = Math.min(9, Math.floor(f.u / 0.17)); while (ship._isoBoom < want) { const i = ship._isoBoom++, q = P(ship, 170 + (i * 257) % 640, 90 + (i * 83) % 170, -40), w = toW(q.x + f.x, q.y + f.y); if (typeof PixFX !== 'undefined' && PixFX.explosion) PixFX.explosion(w.x, w.y); else if (typeof Particles !== 'undefined') Particles.explosion?.(w.x, w.y); if (i % 3 === 0) Audio.sfx.explosion?.(); }
+      const want = Math.min(9, Math.floor(f.u / 0.17)); while (ship._isoBoom < want) { const i = ship._isoBoom++, q = P(ship, bx + (i * 257) % bw, 90 + (i * 83) % 170, -40), w = toW(q.x + f.x, q.y + f.y); if (typeof PixFX !== 'undefined' && PixFX.explosion) PixFX.explosion(w.x, w.y); else if (typeof Particles !== 'undefined') Particles.explosion?.(w.x, w.y); if (i % 3 === 0) Audio.sfx.explosion?.(); }
     });
   }
 
@@ -607,9 +629,9 @@ const Iso = (() => {
   function shadow(c, ship, a = 1) { c.save(); c.globalAlpha *= a; layer(c, ship, 'shadow'); c.restore(); }
   /** The near face of the upper deck, over whatever reaches up to it from the lower one: heads, lamps, the lift on its way (jj: the marks of a
    *  lower module lay on the grille of the one above). */
-  function ceiling(c, ship) {
-    const E = DECKS[0]; for (let i = 0; i < E.length - 1; i++) { if (E[i] >= 473) break; c.save(); c.beginPath(); [[E[i] - 4, 143.4], [E[i + 1] + 4, 143.4], [E[i + 1] + 4, 166], [E[i] - 4, 166]].forEach(([x, y], j) => { const p = P(ship, x, y, B0 - 1); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, ship._isoCells[0][i].dark ? 'dark' : 'open'); c.restore(); }
-    layer(c, ship, 'slab'); ship._isoCells.forEach(L => { const q = L.find(z => !z.r && z.x0 === 278); if (!q || !q.dark && !(q.red > 0)) return; c.save(); c.beginPath(); hole(c, ship, q, q.dark ? 106.5 : 84.5); c.clip(); if (q.dark) layer(c, ship, 'slabdark'); if (q.red > 0) { c.globalAlpha *= q.red; c.beginPath(); hole(c, ship, q); c.clip(); layer(c, ship, 'slab', 0, 0, solid('slab', RED)); } c.restore(); });
+  function ceiling(c, ship, k = 0) {
+    const E = decks(ship)[k], y = k * 105, L_ = H(ship).lift; for (let i = 0; i < E.length - 1; i++) { if (E[i] >= bowOf(ship, k + 1)) break; c.save(); c.beginPath(); [[E[i] - 4, y + 143.4], [E[i + 1] + 4, y + 143.4], [E[i + 1] + 4, y + 166], [E[i] - 4, y + 166]].forEach(([x, y], j) => { const p = P(ship, x, y, B0 - 1); j ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.clip(); layer(c, ship, ship._isoCells[k][i].dark ? 'dark' : 'open'); c.restore(); }
+    layer(c, ship, 'slab'); ship._isoCells.forEach(L => { const q = L.find(z => !z.r && z.x0 === L_); if (!q || !q.dark && !(q.red > 0)) return; c.save(); c.beginPath(); hole(c, ship, q, q.dark ? 106.5 : 84.5); c.clip(); if (q.dark) layer(c, ship, 'slabdark'); if (q.red > 0) { c.globalAlpha *= q.red; c.beginPath(); hole(c, ship, q); c.clip(); layer(c, ship, 'slab', 0, 0, solid(ship, 'slab', RED)); } c.restore(); });
   }
   function draw(ctx, ship) {
     const t = _T, dt = _dt;
@@ -618,13 +640,16 @@ const Iso = (() => {
       if (W) { ctx.translate(W.x, W.y); const o = P(ship, 450, 180, 0); ctx.translate(o.x, o.y); ctx.rotate(W.r); ctx.translate(-o.x, -o.y); }
       const shut = Math.max(0, Math.min(1, ship.roofAlpha ?? 0));
       if (shut < 1) {
-        dress(ship); cells(ship); const wall = (k) => wallAt(ctx, ship, ship._isoCells[k][0], 'wall', 278, 60 + k * 105, B1 + 2);
+        dress(ship); cells(ship); const N = decks(ship).length, wall = (k) => { const x = H(ship).lift, L = ship._isoCells[k], i = L.findIndex(q => q.x0 === x); if (i > 0) wallAt(ctx, ship, L[i - 1], 'wall', x, 60 + k * 105, B1 + 2); };
         layer(ctx, ship, 'open'); rooms(ctx, ship); plane(ctx, B1 - 2, () => ship.breaches.draw(ctx), DROP / 2); stand(ship, t, dt); scurry(ship, t, dt); ship.crew.forEach(m => { if (m) m._isoShip = ship; });
-        ducts(ctx, ship, 1, t); tints(ctx, ship, 1); ship.rooms.forEach(r => { if (pyOf(ship, r.y) > 120) screen(ctx, ship, r, t); });
-        lift(ctx, ship); ship.crew.forEach(m => { if (m && m._ridingShaft && m._isoP && !m.carriedBy) man(ctx, ship, m, t); }); wall(1); door(ctx, ship, 473, 165, t); deck(ctx, ship, 1, t);
-        ceiling(ctx, ship); ducts(ctx, ship, 0, t); tints(ctx, ship, 0); ship.rooms.forEach(r => { if (pyOf(ship, r.y) <= 120) screen(ctx, ship, r, t); }); wall(0); door(ctx, ship, 773, 60, t); deck(ctx, ship, 0, t);
+        for (let k = N - 1; k >= 0; k--) {                                    // the lowest deck first: what stands on it reaches up behind the one above
+          if (k < N - 1) ceiling(ctx, ship, k);
+          ducts(ctx, ship, k, t); tints(ctx, ship, k); ship.rooms.forEach(r => { if (roomDeck(ship, r) === k) screen(ctx, ship, r, t); });
+          if (k === N - 1) { lift(ctx, ship); ship.crew.forEach(m => { if (m && m._ridingShaft && m._isoP && !m.carriedBy) man(ctx, ship, m, t); }); }
+          wall(k); door(ctx, ship, bowOf(ship, k), 60 + k * 105, t); deck(ctx, ship, k, t);
+        }
         plane(ctx, D0, () => { if (ship.zeroG) ship._drawZeroGMotes?.(ctx, t); ship.drones.forEach(d => d.draw(ctx, ship)); if (ship.inspectors) ship.inspectors.forEach(q => q?.draw?.(ctx)); if (typeof Particles !== 'undefined') Particles.draw(ctx, 0); }, DROP);
-        layer(ctx, ship, 'front'); air(ctx, ship, 773, 60); air(ctx, ship, 473, 165); leaps(ctx, ship, t); burial(ctx, ship, t);
+        layer(ctx, ship, 'front'); decks(ship).forEach((E, k) => air(ctx, ship, bowOf(ship, k), 60 + k * 105)); leaps(ctx, ship, t); burial(ctx, ship, t);
         ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
       }
       if (shut > 0) { ctx.save(); ctx.globalAlpha *= shut; layer(ctx, ship, 'shut'); ctx.restore(); }
@@ -633,8 +658,8 @@ const Iso = (() => {
   }
 
   /* ── across, from hull to hull (jj 29.12 06:32: there are engines at her stern — everybody goes out and in by the bow) ── */
-  /** Where a man outside stands at her way in: on the ledge between her prongs (the lower deck's), at the ring in her nose (the upper one's). World px. */
-  function ledge(ship, d, i = 0) { const low = d.y - ship.roomBounds().y > 70, p = low ? P(ship, 566 + (i % 3) * 19, 268, -6 - (i % 3) * 9) : P(ship, 916 + (i % 3) * 14, 116 + (i % 3) * 5, 4 - (i % 3) * 9); return toW(p.x, p.y - 19); }
+  /** Where a man outside stands at her way in (`out`): on the ledge between Bastet's prongs, at the ring in her nose, before either of Anubis's. World px. */
+  function ledge(ship, d, i = 0) { const [x, y, z, a, b, e] = H(ship).out[deckAt(ship, pyOf(ship, d.y))], n = i % 3, p = P(ship, x + n * a, y + n * b, z + n * e); return toW(p.x, p.y - 19); }
   /** Next to it on the inside, in the side view: where he comes in, where he leaves from. */
   const doorstep = (d, i = 0) => d.x - 14 - (i % 4) * 9;
   /** He leaves by hatch `X` for the other hull's hatch `E`: his road on the screen, a curve that drops to the near side of both. */
@@ -650,7 +675,7 @@ const Iso = (() => {
     if (m.u < 0.9 && Math.random() < 0.35 && typeof Particles !== 'undefined') Particles.emit?.({ x: w.x - m.c._facing * 9, y: w.y + 4 + Math.random() * 5, vx: -m.c._facing * 40, vy: 6, ay: 0, color: '#8fd4ff', size: 2, sizeEnd: 0, life: 0.35, alpha: 0.7, alphaEnd: 0 }); return m.u >= 1;
   }
   /** Through the lock: he stands inside the hatch, and goes on from there on his own feet. */
-  function arrive(ship, c, E) { const i = ship.crew.indexOf(c); c.x = doorstep(E, i); c.y = (ship.getRoomById(E.roomA) ?? { cy: E.y, h: 0 }).cy + (ship.getRoomById(E.roomA)?.h ?? 0) * 0.2; c.targetX = c.x; c.targetY = c.y; c._facing = -1; c._isoTile = null; c._isoP = { px: near(pxOf(ship, E.x), DECKS[pyOf(ship, E.y) > 165 ? 1 : 0]) - 9, d: MID, deck: pyOf(ship, c.y) }; }
+  function arrive(ship, c, E) { const i = ship.crew.indexOf(c); c.x = doorstep(E, i); c.y = (ship.getRoomById(E.roomA) ?? { cy: E.y, h: 0 }).cy + (ship.getRoomById(E.roomA)?.h ?? 0) * 0.2; c.targetX = c.x; c.targetY = c.y; c._facing = -1; c._isoTile = null; c._isoP = { px: near(pxOf(ship, E.x), decks(ship)[deckAt(ship, pyOf(ship, E.y))]) - 9, d: MID, deck: pyOf(ship, c.y) }; }
   /** The boxes of a man in the open, over his helmet. */
   function vitals(ctx, c, x, y) { const s = toS(x, y); flat(ctx, () => { const f = Math.max(0, Math.min(1, (c.hp ?? 0) / (c.maxHp || 1))); ctx.save(); Renderer.drawPips(ctx, s.x - 11, s.y - 25, 22, 3, c.hp, c.maxHp, Renderer.hpCol ? Renderer.hpCol(f) : '#1aff8c', undefined, c.isPlayer ? null : CrewMember.ENEMY_COLOR); ctx.restore(); }); }
   /** A bar of work done, over the thing worked on: gold on nothing, upright (jj: no black under it). */
@@ -658,6 +683,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { STAY, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.mods; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { stay, CLOSE, HULLS, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

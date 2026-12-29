@@ -11200,7 +11200,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (n && (n.type === 'combat' || n.type === 'elite') && !_sosFightPending) n.beaten = true;
   }
 
-  /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Bastet, four hands, a
+  /* ══ THE 3D FIGHT, ON TRIAL (update397, jj 29.12: „dokładnie tak") ══ index.html?walka3d: Bastet against Anubis (update401; till then against another Bastet), four hands, a
      captain, one laser; js/iso.js draws it and has already put the saves out of reach. When it is over: once more, or home. */
   let _isoEnd = null, _isoWon = 0, _isoStorm = false, _isoQuiet = 0, _isoRats = 0;
   function _isoTrial() {
@@ -11239,7 +11239,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
     if (_enemyShip) {
-      if (_enemyShip.getSystem('carbonite')) _enemyShip.stripModule('carbonite');
+      ['carbonite', 'shields'].forEach(k => { if (k !== fits.theirs && _enemyShip.getSystem(k)) _enemyShip.stripModule(k); });      // Anubis has no bay to spare: her shields make room for the module of this fight (update401)
       if (_enemyShip.addModule(fits.theirs)) { const x = _enemyShip.getSystem(fits.theirs); _enemyShip.reactor.level += 2; x.power = x.desiredPower = Math.min(x.level, 2); }
       fits.swap.forEach(([a, b]) => _swapBays(_enemyShip, a, b)); _enemyShip.assignStations?.();
     }
@@ -11257,7 +11257,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
   const ISO_FITS = [
     { ours: 'medbay', theirs: 'autorepair', swap: [['r_oxygen', 'r_weapons']] }, { ours: 'shields', theirs: 'medbay', swap: [['r_reactor', 'r_oxygen']] }, { ours: 'autorepair', theirs: 'cloaking', swap: [['r_reactor', 'r_weapons']] },
-    { ours: 'cloaking', theirs: 'carbonite', swap: [['r_hold', 'r_weapons']] }, { ours: 'carbonite', theirs: 'tractor', swap: [['r_hold', 'r_oxygen'], ['r_weapons', 'r_reactor']] }, { ours: 'tractor', theirs: 'medbay', swap: [['r_hold', 'r_reactor']] },
+    { ours: 'cloaking', theirs: 'carbonite', swap: [['r_shields', 'r_weapons']] }, { ours: 'carbonite', theirs: 'tractor', swap: [['r_shields', 'r_oxygen'], ['r_weapons', 'r_reactor']] }, { ours: 'tractor', theirs: 'shields', swap: [['r_shields', 'r_reactor']] },
   ];
   /** What stands in one bay goes to the other, and the other way round (the trial's enemy, update400). */
   function _swapBays(ship, a, b) {
@@ -11326,7 +11326,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        enemy (6% from sector 2, 30% with contraband) — jj never met her. She
        is the Lunar Patrol now, met near the end of a sector (`Patrol.rollAt`). */
     if (_patrol) layoutKey = 'customs_cruiser';
-    if (typeof Iso !== 'undefined' && Iso.trial && Iso.on()) layoutKey = 'scout';      // the 3D trial has pictures of one hull (update397)
+    if (typeof Iso !== 'undefined' && Iso.trial && Iso.on()) layoutKey = 'enemy_raider';      // the 3D trial: Anubis against our Bastet (update401)
     const at = Ship.stationFor(layoutKey, false);                    // a shaped hull has her own place (update175)
     _enemyShip = new Ship(layoutKey, false, at.x, at.y + (_onGround ? CombatGround.DROP : 0));
     /* WHO BUILT HER (update117): the yard's habits, `BUILDER_TRAITS`. */

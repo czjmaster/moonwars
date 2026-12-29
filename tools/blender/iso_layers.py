@@ -2,16 +2,18 @@
 Raw renders at twice the game's Full HD size; iso_to_game.py trims them into art/iso_*. One camera for all of them: VIEW B, 103.2 px
 to a metre, the ship's picture 960 x 600 about TARGET (js/iso.js holds the same numbers).
 Since update400 her bays are EMPTY on `open` and `dark`; `mods` are the modules, four to a picture, each cut out of its bay with the light
-it throws (iso_to_game.py puts them all on one sheet, the game lays them into whatever bay they stand in)."""
+it throws (iso_to_game.py puts them all on one sheet, the game lays them into whatever bay they stand in). A module looks as its house builds it:
+one sheet for every house (update401)."""
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); os.environ['CREW'] = '0'
 ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow,mods').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
-src = open(os.path.join(HERE, 'iso_scout.py'), encoding='utf-8').read(); __file__ = os.path.join(HERE, 'iso_scout.py'); exec(compile(src[:src.rindex("if __name__ == '__main__':")], 'iso_scout', 'exec'))
+MODEL = os.path.join(HERE, f"iso_{os.environ.get('HULL', 'scout')}.py"); src = open(MODEL, encoding='utf-8').read(); __file__ = MODEL; exec(compile(src[:src.rindex("if __name__ == '__main__':")], MODEL, 'exec'))      # whose pictures: HULL=raider is Anubis (update401)
 OUT, WHAT, N = ME                                                   # (the ship's own script has names of its own)
 from iso_crew import Crew, SUITS
 AZ, EL = (math.radians(v) for v in VIEW['B']); PX = 103.2; TARGET = Vector((4.4, 0, 1.55)); PW, PH = 960, 600
 RIGHT = Vector((math.cos(AZ), -math.sin(AZ), 0)); UP = Vector((math.sin(AZ) * math.sin(EL), math.cos(AZ) * math.sin(EL), math.cos(EL)))
-light(); LC = bpy.context.view_layer.layer_collection.children; ALL = [c.name for c in LC]
+SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
+[coll(c) for c in SOLID + ('DACH', 'NITY_DACH')]; light(); LC = bpy.context.view_layer.layer_collection.children; ALL = [c.name for c in LC]
 def only(*names, hold=()):
     for c in ALL: LC[c].exclude = c not in names; LC[c].holdout = c in hold
 INK = [None]                                                        # what sets up the ink otherwise than kit.picture() does
@@ -22,7 +24,6 @@ def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2, crop=None):
     r.use_border = bool(crop); r.use_crop_to_border = False
     if crop: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = crop[0] / w, crop[2] / w, 1 - crop[3] / h, 1 - crop[1] / h
     r.use_freestyle = bool(ink); (INK[0] or (lambda: None))(); bpy.ops.render.render(write_still=True); r.use_border = False; print('ok', name, flush=True)
-SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'POKLAD', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
 os.makedirs(OUT, exist_ok=True)
 class Dim:
     """The lamps of the rooms out, the module's own lights nearly so: a room without power."""
@@ -41,17 +42,17 @@ if 'open' in WHAT: only(*HULL); shoot('open')
 if 'shut' in WHAT: only(*HULL, 'DACH', 'NITY_DACH'); shoot('shut')
 if 'gun' in WHAT: only('DZIALO'); shoot('gun')
 if 'gunback' in WHAT:
-    c = kit.SH.P(698, 0, 0); only('DZIALO'); T = Matrix.Translation((c.x, 0, 0)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Translation((-c.x, 0, 0)); ob = list(bpy.data.collections['DZIALO'].objects)
+    c = kit.SH.P(GUN[0], 0, GUN[1]); only('DZIALO'); T = Matrix.Translation((c.x, c.y, 0)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Translation((-c.x, -c.y, 0)); ob = list(bpy.data.collections['DZIALO'].objects)
     for o in ob: o.matrix_world = T @ o.matrix_world
     shoot('gunback')
     for o in ob: o.matrix_world = T @ o.matrix_world
 if 'car' in WHAT: only('WINDA', 'LAMPY'); shoot('car')
 if 'leaf' in WHAT: only('DRZWI_GORA', 'LAMPY'); shoot('leaf_up', ink=.45, crop=(340, 220, 420, 330)); only('DRZWI_DOL', 'LAMPY'); shoot('leaf_down', ink=.45, crop=(340, 220, 420, 330))
-if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch', ink=1.0, crop=(730, 120, 810, 240))
+if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch', ink=1.0, crop=HATCH)
 if 'dark' in WHAT:
     with Dim(): only(*HULL); shoot('dark')
 if 'mods' in WHAT:                                                  # four to a picture, in the bays with a door on their left; what is seen of the bay itself comes with them
-    AT = [(323, UPY), (473, UPY), (623, UPY), (323, LOY)]; KINDS = os.environ.get('MODS', ','.join(Q.MODULES)).split(','); KINDS = [k for k in KINDS if k]; only(); sheet_ = {}
+    KINDS = os.environ.get('MODS', ','.join(Q.MODULES)).split(','); KINDS = [k for k in KINDS if k]; only(); sheet_ = {}
     flat_ = bpy.data.materials.new('maska modulu'); flat_.use_nodes = True; n = flat_.node_tree.nodes; n.clear(); e = n.new('ShaderNodeEmission'); o_ = n.new('ShaderNodeOutputMaterial'); flat_.node_tree.links.new(e.outputs[0], o_.inputs[0])
     # her hull throws its shadow into the bays but does not stand before them: under the roof the top of a module would be missing on a lower deck
     OUTER = [o for c in ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA') for o in bpy.data.collections[c].objects]; ink_ = bpy.data.collections.new('TUSZ')
@@ -105,7 +106,7 @@ if 'front' in WHAT:                                                 # masks: wha
                 if name == 'slab' and c == 'KRATY' and not 278 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 323: continue
                 if name == 'bars':                                  # the deck with its holes: nothing of what is behind them, or they are no holes
                     B = [o.matrix_world @ Vector(v) for v in o.bound_box]; py = [314 - v.z / U * math.cos(math.radians(12)) for v in B]; d = [v.y / U for v in B]
-                    if any(q.material is DUCT for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in (UPY, LOY) if max(py) < yt + 110)): continue
+                    if any(q.material is Q.M['DUCT'] for q in o.material_slots) or (max(d) - min(d) > 20 and any(min(py) > yt + 98 for yt in (UPY, LOY) if max(py) < yt + 110)): continue
                 ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, cut * U, 0)), plane_no=Vector((0, 1, 0)), clear_outer=True)
                 if not bm.faces: bm.free(); continue
                 q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll('MASKA ' + name).objects.link(bpy.data.objects.new('przod', q))

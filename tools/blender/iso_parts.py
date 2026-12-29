@@ -18,6 +18,7 @@ class Plain(kit.Sheet):                                             # straight w
 M = {}                                                              # her metals and lamps, by name
 HOUSE = {                                                           # what a house builds its insides of
     'terra': dict(WALL=(0.120, 0.098, 0.078), WALLW=(0.45, 0.38, 0.30), FLOOR=(0.205, 0.180, 0.150), FLOORW=(0.42, 0.37, 0.31), ZOLTY=(0.62, 0.30, 0.02), LINE=(0.62, 0.30, 0.02), LAMP=(1.0, 0.62, 0.22), ROOM=(1.0, .82, .62)),
+    'aquarius': dict(WALL=(0.052, 0.080, 0.104), WALLW=(0.30, 0.41, 0.48), FLOOR=(0.104, 0.132, 0.150), FLOORW=(0.32, 0.41, 0.46), ZOLTY=(0.62, 0.30, 0.02), LINE=(0.015, 0.26, 0.38), LAMP=(0.42, 0.84, 1.0), ROOM=(.80, .93, 1.0), DRZWI=(0.145, 0.190, 0.215)),
     'phoenix': dict(WALL=(0.085, 0.052, 0.046), WALLW=(0.42, 0.27, 0.22), FLOOR=(0.130, 0.100, 0.092), FLOORW=(0.36, 0.28, 0.25), ZOLTY=(0.62, 0.30, 0.02), LINE=(0.50, 0.035, 0.012), LAMP=(1.0, 0.40, 0.16), ROOM=(1.0, .74, .56)),
 }
 def setup(house='terra', **metals):
@@ -26,7 +27,7 @@ def setup(house='terra', **metals):
     M['WALL'] = metal('Sciana', H['WALL'], worn=H['WALLW'], rough=0.55, metallic=0.25, wear=0.6, dirt=0.6, grain=0.22)
     M['FLOOR'] = metal('Podloga', H['FLOOR'], worn=H['FLOORW'], rough=0.55, metallic=0.20, wear=0.5, dirt=0.55, grain=0.22)
     M['PALE'] = metal('Winda', (0.34, 0.32, 0.29), worn=(0.6, 0.56, 0.5), rough=0.45, metallic=0.25, wear=0.6, dirt=0.55, grain=0.15)
-    M['DRZWI'] = metal('Drzwi', (0.27, 0.245, 0.215) if house == 'terra' else (0.20, 0.135, 0.12), worn=(0.6, 0.55, 0.48), rough=0.48, metallic=0.25, wear=0.5, dirt=0.45, grain=0.15)
+    M['DRZWI'] = metal('Drzwi', H.get('DRZWI', (0.27, 0.245, 0.215) if house == 'terra' else (0.20, 0.135, 0.12)), worn=(0.6, 0.55, 0.48), rough=0.48, metallic=0.25, wear=0.5, dirt=0.45, grain=0.15)
     M['ZOLTY'] = metal('Pas', H['ZOLTY'], worn=(0.3, 0.22, 0.15), rough=0.6, metallic=0.0, wear=0.8, dirt=0.4)
     M['LINE'] = M['ZOLTY'] if H['LINE'] == H['ZOLTY'] else metal('Linia', H['LINE'], worn=(0.3, 0.22, 0.15), rough=0.6, metallic=0.0, wear=0.8, dirt=0.4)
     M['CYAN'] = glow('Ekran', (0.10, 0.75, 1.0), 1.0, 5.0); M['AMBER'] = glow('Swiatlo', H['LAMP'], 1.25, 26.0); M['CORE'] = glow('Rdzen', (1.0, 0.42, 0.05), 1.3, 22.0)

@@ -516,7 +516,27 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update400 (jj 29.12 08:33 i 08:39, próbna walka 3D): moduły jako klocki, strzelec na kolanie, karta modułu, czerwień po całości, szczury na nogach, noszenie ciał, drzwi z połówek
+## 5-0. update401 (jj 29.12 10:33 „działaj dalej"): Anubis wrogiem w próbie 3D, walka 3D zna dwa kadłuby; Ra (trzy pokłady) na obrazku
+- **Zwykła gra bez zmian.** W próbie (`index.html?walka3d`) lata teraz Bastet na Anubisa (`_spawnEnemy`: `enemy_raider`).
+- **`HULLS` w `js/iso.js`** = wszystko, co kadłub ma własnego: `art` (przedrostek warstw), `house` (czyje pokoje, więc który arkusz modułów), `decks` (ścianki każdego pokładu, górny pierwszy), `lift`,
+  `socks`/`gun`, `drives`, `out` (gdzie stoi człowiek przed włazem), `gone` (skąd odpływa ciało), `nose`, `scars`, `mid`/`body` (upadek). Reszta kodu pyta `H(ship)` i nie zna żadnego statku z nazwy;
+  liczba pokładów jest dowolna (`deckAt`, `roomDeck`, `bowOf`; pętla w `draw` od najniższego). `Iso.STAY` → `Iso.stay(ship)`.
+- **Nowy kadłub krok po kroku**: skrypt `tools/blender/iso_<nazwa>.py` (wysokość arkusza `H = 314`, pokoje od x = 128, y = 60, jak w `iso_raider.py`; ma dać `fit`, `FIT`, `GUN`, `AT`, `HATCH`) →
+  `HULL=<nazwa> python3 tools/blender/iso_layers.py <dir>` → wpis w `PRE, HOUSE` i `HULL=<nazwa> python3 tools/blender/iso_to_game.py <dir>` → wpis w `HULLS`. Sekcja 564 sprawdza każdy wpis z układem z zasad.
+  Przy 8 GB pamięci maski po trzy na raz (`MASKS=front,walls,slab … front`, potem `MASKS=bars,wall,near`). Całość ok. 45 minut na dwóch rdzeniach.
+- **Moduły w barwach korporacji**: `IsoData.house.<korporacja>` = `{ sheet, h, at }`, arkusze `art/iso_mods.webp` (Terra) i `art/iso_mods_phoenix.webp`. Kolejny statek Phoenix (Sobek, Osiris) bierze gotowy arkusz.
+- **Próba**: Anubis ma sześć pokoi i wszystkie zajęte, więc na moduł z `ISO_FITS` robi miejsce jego tarcza (w szóstej walce tarcza zostaje).
+- **Pościg w 3D**: gdy jesteśmy szybsi, wróg zbliża się najwyżej o `Iso.CLOSE` (12), nie o `CHASE.MIN_GAP` (60): jego dysze wchodziły nam w dziób (`chase.min`).
+- **Płomień Anubisa niebieski**, choć na obrazku do oceny był pomarańczowy: zasada jj z 17.11 (`HE2_FLAME`, ten sam kolor dla każdej stoczni).
+- **Ra** (`tools/blender/iso_ra.py`): **tylko obrazek do oceny**, pierwszy kadłub z trzema pokładami, Aquarius (`HOUSE.aquarius` w `iso_parts.py`).
+- **Trzy pokłady mieszczą się bez zmniejszania** (sprawdzone na obrazkach): wróg stoi ok. 14 px wyżej niż Anubis, nasz statek trzeba podnieść o ok. 50 px (konsola). Do zrobienia razem z pierwszym takim kadłubem:
+  przesunięcie w `station()`, warstwa `slab` na każdy pokład z szybem (`ceiling`), modele modułów w barwach Aquarius.
+- **Czego jeszcze brakuje**: osłona w 3D to nadal płaska siatka z widoku z boku (`_drawShield` na pochylonej płaszczyźnie).
+- Limit wielkości `art/` w testach 40 → 44 MB (kadłub 3D waży ok. 0,34 MB, arkusz modułów korporacji 0,1 MB).
+- Test „the third may run" padał losowo: kapitan z Terry zamiast walczyć proponował handel. Sekcja 558w ma teraz obcego kapitana.
+- Testy: sekcja 564, cofnięcia „#401".
+
+## 5-0a0000000000000000000. update400 (jj 29.12 08:33 i 08:39, próbna walka 3D): moduły jako klocki, strzelec na kolanie, karta modułu, czerwień po całości, szczury na nogach, noszenie ciał, drzwi z połówek
 - **Zwykła gra bez zmian.** Wszystko niżej działa tylko w próbie (`Iso.on()`); reguła strzelca jest w zwykłym kodzie, ale wyłączona (`CrewArms.TUNE.AIM_ACROSS = 0`).
 - **MODUŁY = KLOCKI.** Kadłub (`iso_open`, `iso_dark`) ma puste pokoje. Moduł to osobny obrazek na arkuszu `art/iso_mods.webp` (górny rząd: działa, dolny: bez prądu), wycięty
   z pokoju razem ze światłem, które rzuca. `Iso.dress(ship)` składa statek raz (klucz = co stoi w pokojach), od dziobu do rufy: moduł → ścianka po prawej (`near`) → ścianka po lewej (`wall`),

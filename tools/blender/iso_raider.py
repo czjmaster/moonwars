@@ -1,13 +1,13 @@
-"""ANUBIS IN 3D (update400, for a picture first): Phoenix's raider in view B, after her side view (art/hull_enemy_raider*.png) — maroon steel, red
-faceted blades, slits of red light — round the common bays, doors and modules of iso_parts.py.
-python3 tools/blender/iso_raider.py <out.png> <open|shut> [k 2] [samples 32]: 960 x 600 of the game's Full HD pixels, k times over."""
-import sys, os, math
+"""ANUBIS IN 3D (a picture in update400, in the fight since update401): Phoenix's raider in view B, after her side view (art/hull_enemy_raider*.png) —
+maroon steel, red faceted blades, slits of red light — round the common bays, doors and modules of iso_parts.py. The pictures the game draws her
+from: HULL=raider python3 tools/blender/iso_layers.py <dir>, then HULL=raider python3 tools/blender/iso_to_game.py <dir>.
+python3 tools/blender/iso_raider.py <out.png> <open|shut> [k 2] [samples 32]: a picture of her alone, 960 x 600 of the game's Full HD pixels, k times over."""
+import sys, os, math, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
 import bpy, bmesh, kit
 from kit import *
 import iso_parts as Q
-OUT, MODE = os.path.abspath(sys.argv[1]), sys.argv[2]; K_ = float(sys.argv[3]) if len(sys.argv) > 3 else 2; N_ = int(sys.argv[4]) if len(sys.argv) > 4 else 32
-W, H = 760, 330; reset(); kit.COL.clear(); sheet(W, H); kit.SH = Q.Plain(W, H); random.seed(7)
+W, H = 760, 314; reset(); kit.COL.clear(); sheet(W, H); kit.SH = Q.Plain(W, H); random.seed(7)
 STAL   = metal('Stal',        (0.066, 0.031, 0.027), worn=(0.42, 0.26, 0.21), rough=0.50, metallic=0.42, wear=0.90, dirt=0.72, grain=0.32, soot=0.35)
 JASNA  = metal('Stal jasna',  (0.112, 0.054, 0.046), worn=(0.52, 0.33, 0.27), rough=0.46, metallic=0.38, wear=0.95, dirt=0.66, grain=0.28, soot=0.30)
 CIEMNA = metal('Stal ciemna', (0.022, 0.013, 0.013), worn=(0.17, 0.10, 0.09), rough=0.60, metallic=0.50, wear=0.55, dirt=0.60, grain=0.35)
@@ -23,10 +23,13 @@ FIT = dict(zip(BAYS, ('piloting', 'shields', 'oxygen', 'weapons', 'reactor', 'en
 for x, y in BAYS: Q.room(x, y)
 Q.room(278, UPY, 45, 'lift', True); Q.room(278, LOY, 45, 'lift')
 for y in (UPY, LOY):
-    Q.bulk(128, y, False); Q.bulk(278, y); Q.bulk(323, y); Q.bulk(473, y); Q.bow(623, y); Q.hatch(623, y)
-    for x in (278, 473): Q.leaves(x, y) if x == 473 else None
-Q.lift(278, UPY, LOY); Q.lamps([(x + 75, y) for x, y in BAYS] + [(300, UPY), (300, LOY)])
-for (x, y), k in FIT.items(): Q.module(k, x, y)
+    Q.bulk(128, y, False); Q.bulk(278, y); Q.bulk(323, y); Q.bulk(473, y); Q.bow(623, y)
+Q.leaves(323, UPY); Q.hatch(623, UPY); Q.lift(278, UPY, LOY); Q.lamps([(x + 75, y) for x, y in BAYS] + [(300, UPY), (300, LOY)])
+def fit(kinds):
+    """These modules in her bays, and no others."""
+    for o in list(coll('MODUL').objects): bpy.data.objects.remove(o)
+    for (x, y), k in kinds.items(): Q.module(k, x, y)
+fit(FIT)
 # ── shapes of her own ──
 def both(fn, *a, **k): fn(*a, side=-1, **k); fn(*a, side=1, **k)
 def pr(pts, d0, d1, m, bev=1.4, side=-1, **k):
@@ -95,17 +98,19 @@ for cx in (398, 548):
     top = kit.SH.P(cx, 18.6, -4)
     for k in range(12): a = 2 * math.pi * (k + .5) / 12; o = bolt(0, 0, 0, STAL, 1.5); o.location = (top.x + math.cos(a) * 30.5 * U, top.y + math.sin(a) * 30.5 * U, top.z); o.scale = (1, 1, .6)
 def gun(cx):
-    tube((cx, 32, -4), (cx, 17, -4), 24, CIEMNA, n=48, bev=2); tube((cx, 17, -4), (cx, 11, -4), 21, STAL, n=48, bev=2); q = lambda pts, a, b, m, v: prism(pts, a - 4, b - 4, m, v)
+    G = dict(where='DZIALO'); tube((cx, 32, -4), (cx, 17, -4), 24, CIEMNA, n=48, bev=2, **G); tube((cx, 17, -4), (cx, 11, -4), 21, STAL, n=48, bev=2, **G); q = lambda pts, a, b, m, v: prism(pts, a - 4, b - 4, m, v, **G)
     q([(cx - 27, 12), (cx - 30, -2), (cx - 10, -13), (cx + 12, -12), (cx + 30, -2), (cx + 28, 8), (cx + 22, 12)], -14, 14, JASNA, 2.4); q([(cx - 16, 8), (cx - 12, -6), (cx + 8, -6), (cx + 16, 2), (cx + 16, 8)], -17, 17, CZERW, 1.6); q([(cx - 9, 5), (cx - 6, -2), (cx + 6, -2), (cx + 9, 5)], -18.4, 18.4, LAMPA, .6)
-    for d in (-11, 3): tube((cx + 24, 1, d), (cx + 74, 1, d), 3.2, LUFA, n=20, bev=.6); tube((cx + 34, 1, d), (cx + 50, 1, d), 5, CIEMNA, n=20, bev=.8); tube((cx + 70, 1, d), (cx + 77, 1, d), 4.6, STAL, n=20, bev=.8)
-    horn([(cx - 20, -4), (cx - 34, -16), (cx - 50, -20)], [5, 5, 0], [4, 3, 0], d=-4)
-gun(548)
+    for d in (-11, 3): tube((cx + 24, 1, d), (cx + 74, 1, d), 3.2, LUFA, n=20, bev=.6, **G); tube((cx + 34, 1, d), (cx + 50, 1, d), 5, CIEMNA, n=20, bev=.8, **G); tube((cx + 70, 1, d), (cx + 77, 1, d), 4.6, STAL, n=20, bev=.8, **G)
+    horn([(cx - 20, -4), (cx - 34, -16), (cx - 50, -20)], [5, 5, 0], [4, 3, 0], d=-4, **G)
+gun(548); GUN = (548, -4)                                           # where it turns about
 # ── her bow: a blunt wedge, a ring at either deck, and the fangs ──
 def wedge(pts, d0, d1, m, bev, k=.42, x0=640, x1=700):
     o = prism(pts, d0, d1, m, bev); mid = (F + B) / 2
     for v in o.data.vertices: t = max(0, min(1, (v.co.x / U - x0) / (x1 - x0))); v.co.y = (mid + (v.co.y / U - mid) * (1 - k * t)) * U
     return o
-wedge([(620, 42), (668, 46), (702, 74), (712, 100), (712, 148), (690, 166), (712, 186), (712, 244), (694, 274), (660, 300), (620, 300)], F, B, STAL, 3.0, x1=720)
+wedge([(641, 43), (668, 46), (702, 74), (712, 100), (712, 148), (690, 166), (712, 186), (712, 244), (694, 274), (660, 300), (641, 300)], F, B, STAL, 3.0, x1=720)
+for a, b in ((F, -47.5), (Q.DB + 7, B)): box(626.6, 42, 643, 300, a, b, STAL, .8)      # round the two chambers behind her hatches: her sides, her roof, what lies between the decks
+for a, b in ((42, UPY + 17), (UPY + 87, LOY + 17), (LOY + 87, 300)): box(626.6, a, 643, b, -48, Q.DB + 8, STAL, .8)
 for y0, y1 in ((60, 152), (178, 284)):
     for a, b in ((F - 4, F), (B, B + 4)): wedge([(628, y0), (662, y0), (690, y0 + 20), (697, y0 + 34), (697, y1 - 24), (676, y1), (628, y1)], a, b, JASNA, 1.8, x1=720)
     for a, b in ((F - 7, F - 3), (B + 3, B + 7)): wedge([(636, y0 + 9), (658, y0 + 9), (674, y0 + 21), (636, y0 + 21)], a, b, STAL, 1.0, x1=720); wedge([(690, y0 + 40), (696, y0 + 44), (696, y1 - 34), (664, y1 - 6), (650, y1 - 6), (686, y1 - 38)], a, b, CZERW, 1.4, x1=720); [wedge([(636 + q * 7, y1 - 32), (639.6 + q * 7, y1 - 32), (639.6 + q * 7, y1 - 12), (636 + q * 7, y1 - 12)], a, b, CIEMNA, .5, x1=720) for q in range(3)]
@@ -141,10 +146,14 @@ def panel(x, y, w=150):
 for x, y in BAYS: panel(x, y)
 panel(278, UPY, 45); panel(278, LOY, 45)
 # ── the picture ──
-AZ, EL = math.radians(32), math.radians(24); PX = 103.2; light(); LC = bpy.context.view_layer.layer_collection.children; WINDOW = (960, 640) if len(sys.argv) < 6 else tuple(int(v) for v in sys.argv[5].split('x'))
-for c in LC: c.exclude = c.name in (('DACH', 'NITY_DACH') if MODE == 'open' else ())
-t_ = Vector((3.95, 0, 1.55)); d_ = Vector((-math.sin(AZ) * math.cos(EL), -math.cos(AZ) * math.cos(EL), math.sin(EL))); c = bpy.data.cameras.new('Kamera'); c.type = 'ORTHO'; c.ortho_scale = WINDOW[0] / PX; c.clip_end = 200; o = bpy.data.objects.new('Kamera', c); bpy.context.scene.collection.objects.link(o); o.location = t_ + d_ * 40; o.rotation_euler = (t_ - o.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o
+VIEW = {'B': (32, 24)}
+AT = [(323, UPY), (473, UPY), (323, LOY), (473, LOY)]; HATCH = (600, 145, 680, 275)      # for iso_layers.py: bays with a door on their left; where her hatch is in the frame
+def eye(az, el, scale, target):
+    a, e = math.radians(az), math.radians(el); d = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    c = bpy.data.cameras.new('Kamera'); c.type = 'ORTHO'; c.ortho_scale = scale; c.clip_end = 200; o = bpy.data.objects.new('Kamera', c); bpy.context.scene.collection.objects.link(o); o.location = Vector(target) + d * 40; o.rotation_euler = (Vector(target) - o.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o; return o
 if __name__ == '__main__':
-    picture(*WINDOW, OUT, K_, N_, float(os.environ.get("INK", 1.4))); bpy.context.scene.render.use_freestyle = os.environ.get("INK") != "0"; 
-    if os.environ.get("CROP"): a, b, c_, d = (float(v) for v in os.environ["CROP"].split(",")); q = bpy.context.scene.render; q.use_border = True; q.use_crop_to_border = False; q.border_min_x, q.border_max_x, q.border_min_y, q.border_max_y = a / WINDOW[0], c_ / WINDOW[0], 1 - d / WINDOW[1], 1 - b / WINDOW[1]      # only this part of it
-    bpy.ops.render.render(write_still=True); print("ok", OUT, len(bpy.data.objects))
+    OUT, MODE = os.path.abspath(sys.argv[1]), sys.argv[2]; K_ = float(sys.argv[3]) if len(sys.argv) > 3 else 2; N_ = int(sys.argv[4]) if len(sys.argv) > 4 else 32; light()
+    for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name in (('DACH', 'NITY_DACH') if MODE == 'open' else ())
+    eye(*VIEW['B'], 960 / 103.2, (4.4, 0, 1.55)); picture(960, 600, OUT, K_, N_, float(os.environ.get('INK', 1.4))); bpy.context.scene.render.use_freestyle = os.environ.get('INK') != '0'
+    if os.environ.get('CROP'): a, b, c_, d = (float(v) for v in os.environ['CROP'].split(',')); q = bpy.context.scene.render; q.use_border = True; q.use_crop_to_border = False; q.border_min_x, q.border_max_x, q.border_min_y, q.border_max_y = a / 960, c_ / 960, 1 - d / 600, 1 - b / 600      # only this part of it
+    bpy.ops.render.render(write_still=True); print('ok', OUT, len(bpy.data.objects))
