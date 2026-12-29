@@ -4816,7 +4816,7 @@ const Renderer = (() => {
   function _drawGunBars(ctx, ship, guns, shelfEnd, secsOf) {
     const P = _sysPanelRect, G = GUN_BAR, t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const n = Math.max(G.most, guns.length), bh = Math.min(G.h, Math.floor((P.h - (n - 1) * G.gap) / n));
-    const _i3 = typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live(), bw = _i3 ? G.w : Math.min(G.w, Math.max(150, shelfEnd - P.x - P.w - G.side)), bx = _i3 ? P.x - G.side - bw : P.x + P.w + G.side;      // the 3D fight's console is on the right (update397)
+    const bw = Math.min(G.w, Math.max(150, shelfEnd - P.x - P.w - G.side)), bx = P.x + P.w + G.side;
     const font = (z, b) => { ctx.font = `${b ? 'bold ' : ''}${z}px Share Tech Mono, monospace`; };
     const mw = (s) => ctx.measureText?.(s)?.width ?? String(s).length * 6;
     guns.forEach((i, k) => {
@@ -6846,6 +6846,7 @@ const Renderer = (() => {
 
   /** A framed portrait: his own sprite, nearest-neighbour, corp band under it. */
   function drawCrewPortrait(ctx, rec, x, y, s, frameCol = null, whole = false) {
+    if (typeof Iso !== 'undefined' && Iso.on() && Iso.face(ctx, rec, x, y, s, frameCol)) return;      // the 3D fight: the face of the man on the deck (update398)
     ctx.save();
     const g = ctx.createLinearGradient ? ctx.createLinearGradient(x, y, x, y + s) : null;
     if (g) { g.addColorStop(0, '#16233a'); g.addColorStop(1, '#0a0f1c'); }

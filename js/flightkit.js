@@ -68,6 +68,8 @@ const FlightKit = (() => {
 
   /** A panel in the finish; `title` on a tab in the middle of its top edge (it stands TAB px over `y`). */
   const TAB = 11;
+  /** The 3D fight (update398, jj: „zmniejsz ikonę listy załogantów i kapitana … bardziej sexy"): his plate and the crew's rows are small there. */
+  const _iso = () => typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live();
   function panel(c, x, y, w, h, col, o = {}) {
     UITrim.panel(c, x, y, w, h, { accent: col, house: col, glass: o.glass ?? 0.84, tight: o.tight ?? (h < 60 || w < 100), sun: false });
     if (!o.title) return;
@@ -117,6 +119,7 @@ const FlightKit = (() => {
   /* ══ THE CAPTAIN ══ */
   const KEY2 = { w: 31, h: 17, gap: 3 };                       // his orders and tablets: flat keys, a row of their own
   function capRects() {
+    if (_iso()) return _capMini();
     const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null;
     const list = cap ? Commander.ordersFor(cap) : [], quick = (cap && typeof Chips !== 'undefined' && Chips.quick) ? Chips.quick(cap) : [];
     const x = 10, y = _chart ? 8 : 12, w = 296, h = _chart ? 60 : 62, P = _chart ? 4 : 8;
@@ -130,6 +133,20 @@ const FlightKit = (() => {
     out.bottom = n ? at(n - 1).y + KEY2.h : y + h;
     return out;
   }
+  /** The small plate: a face, a name, KNOWLEDGE and Ma'at as two thin lines, POD and the Book as two little keys. */
+  function _capMini() {
+    const cap = (typeof Commander !== 'undefined' && Commander.active) ? Commander.active() : null, list = cap ? Commander.ordersFor(cap) : [], quick = (cap && typeof Chips !== 'undefined' && Chips.quick) ? Chips.quick(cap) : [];
+    const x = 10, y = 10, w = 186, h = 40, out = { kit: true, compact: true, mini: true, bar: { x, y, w, h }, portrait: { x: x + 5, y: y + 5, w: 30, h: 30 }, who: { x: x + 3, y: y + 3, w: 132, h: h - 6 }, knowledge: { x: x + 42, y: y + 20, w: 92, h: 6 }, pod: { x: x + w - 45, y: y + 6, w: 19, h: h - 12 }, book: { x: x + w - 24, y: y + 6, w: 19, h: h - 12 }, specials: [], tablets: [], seps: [] };
+    const P = 5, at = (i) => ({ x: x + (i % P) * (KEY2.w + KEY2.gap), y: y + h + 5 + Math.floor(i / P) * (KEY2.h + KEY2.gap), w: KEY2.w, h: KEY2.h, flat: true });
+    list.forEach((def, i) => out.specials.push({ key: def.key, def, ...at(i) })); quick.forEach((q, i) => out.tablets.push({ key: q.key, t: q, ...at(list.length + i) })); const n = list.length + quick.length; out.specialsX = out.tabletsX = x; out.bottom = n ? at(n - 1).y + KEY2.h : y + h; return out;
+  }
+  function _capFace(c, cap, R, col, have, max) {
+    const { x, y } = R.bar, k = R.knowledge; c.fillStyle = lg(c, x, x + R.bar.w, 'rgba(12,16,34,0.92)', 'rgba(12,16,34,0.60)'); c.beginPath(); c.roundRect(x, y, R.bar.w, R.bar.h, 5); c.fill(); c.strokeStyle = rgba(col, 0.75); c.lineWidth = 1.2; c.stroke(); c.fillStyle = '#e9c46a'; c.fillRect(x, y + 6, 2.4, R.bar.h - 12);
+    Renderer.drawCrewPortrait(c, cap, R.portrait.x, R.portrait.y, 30, null, true); c.strokeStyle = _pt(R.who) ? '#ffffff' : '#e9c46a'; c.lineWidth = 1.2; c.strokeRect(R.portrait.x - 0.5, R.portrait.y - 0.5, 31, 31);
+    const n = t(c, String(cap.name || '—').toUpperCase(), k.x, y + 15, { s: 11, ttl: true, c: '#f6d88f', w: 58 }); Renderer.drawRankInsignia(c, cap.level ?? 1, k.x + n + 5, y + 7, 8); t(c, cap.level ?? 1, k.x + n + 25, y + 15, { s: 9.5, c: '#a9b8cc' });
+    pips(c, k.x, k.y, k.w - 26, 5, max ? have / max : 0, Math.max(5, Math.min(14, Math.round(max / 2))), have <= 0 ? '#ff7c20' : '#a878ff'); t(c, `${Math.floor(have)}/${max}`, k.x + k.w - 22, k.y + 6.5, { s: 9.5, b: true, c: have <= 0 ? '#ff9a4d' : '#dccbff', w: 26 }); Renderer.drawMaatMini?.(c, k.x, k.y + 9, k.w - 26, cap.karma ?? 50);
+    UIKit.button(c, R.book.x, R.book.y, R.book.w, R.book.h, '', { accent: '#b9a6e8', state: _pt(R.book) ? 'hover' : 'normal' }); UIKit.icon(c, 'chronicle', R.book.x + R.book.w / 2, R.book.y + R.book.h / 2, 13, '#d8c4ff');
+  }
   function _flat(c, r, col, o) {
     c.fillStyle = o.run ? rgba(col, 0.28) : 'rgba(7,10,20,0.92)'; c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, 3); c.fill();
     c.strokeStyle = _pt(r) ? '#ffffff' : col; c.lineWidth = o.run ? 2 : 1.2; c.stroke();
@@ -141,12 +158,14 @@ const FlightKit = (() => {
   function captain(c, state) {
     const cap = Commander.active(), R = capRects(), b = R.bar, H = houseOf(state.playerShip), col = H.col, x = b.x, y = b.y;
     const has = (typeof Game !== 'undefined' && Game.hasCommander) ? Game.hasCommander() : true, inFight = !!state.enemyShip;
-    panel(c, x, y, b.w, b.h, col, { tight: false });
-    portrait(c, cap, R.portrait.x, R.portrait.y, R.portrait.w, col, true, _pt(R.who));
+    if (R.mini) _capFace(c, cap, R, col, Commander.knowledge(cap), Commander.knowledgeMax(cap));
+    if (!R.mini) panel(c, x, y, b.w, b.h, col, { tight: false });
+    if (!R.mini) portrait(c, cap, R.portrait.x, R.portrait.y, R.portrait.w, col, true, _pt(R.who));
+    const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap), k = R.knowledge;
+    if (!R.mini) {
     const n = t(c, String(cap.name || '—').toUpperCase(), x + 68, y + 21, { s: 15, ttl: true, c: '#f6d88f', w: 84 });
     Renderer.drawRankInsignia(c, cap.level ?? 1, x + 68 + n + 8, y + 10, 12);
     t(c, `LVL ${cap.level ?? 1}`, x + 68 + n + 38, y + 21, { s: 11, c: '#a9b8cc' });
-    const have = Commander.knowledge(cap), max = Commander.knowledgeMax(cap), k = R.knowledge;
     Renderer.drawStatIcon(c, 'knowledge', k.x, k.y - 1, 12, '#b98cff');
     pips(c, k.x + 17, k.y + 0.5, k.w - 17, 9, max ? have / max : 0, Math.max(5, Math.min(14, Math.round(max / 2))), have <= 0 ? '#ff7c20' : '#a878ff');
     t(c, `${Math.floor(have)}/${max}`, k.x + k.w + 6, k.y + 9, { s: 12, b: true, c: have <= 0 ? '#ff9a4d' : '#dccbff', w: 34 });
@@ -155,6 +174,7 @@ const FlightKit = (() => {
     /* the Book: a key like the windows' */
     UIKit.button(c, R.book.x, R.book.y, R.book.w, R.book.h, '', { accent: '#b9a6e8', state: _pt(R.book) ? 'hover' : 'normal' });
     UIKit.icon(c, 'chronicle', R.book.x + R.book.w / 2, R.book.y + R.book.h * 0.36, 18, '#d8c4ff'); t(c, 'B', R.book.x + R.book.w / 2, R.book.y + R.book.h - 7, { s: 11, b: true, a: 'center', c: '#e8dcff' });
+    }
     B.zones.push({ ...R.book, bookOpen: true });
     /* his special orders, his tablets */
     R.specials.forEach(sp => {
@@ -172,10 +192,11 @@ const FlightKit = (() => {
   }
   /** The escape pod's key in his plate: `st` 'run' (with the seconds and how much is left), 'live', 'dark', 'none'. */
   function podKey(c, st, secs = 0, frac = 0) {
-    const r = capRects().pod, live = st === 'live', run = st === 'run', col = run ? '#ff2d44' : live ? '#ff8adf' : '#6a7488', cx = r.x + r.w / 2;
+    const R = capRects(), r = R.pod, live = st === 'live', run = st === 'run', col = run ? '#ff2d44' : live ? '#ff8adf' : '#6a7488', cx = r.x + r.w / 2;
     UIKit.button(c, r.x, r.y, r.w, r.h, '', { accent: col, state: run || live ? (_pt(r) ? 'hover' : 'normal') : 'disabled' });
     if (run) { c.fillStyle = 'rgba(255,45,68,0.45)'; c.fillRect(r.x + 3, r.y + 3 + (r.h - 6) * (1 - c01(frac)), r.w - 6, (r.h - 6) * c01(frac)); }
     const cy = r.y + r.h * 0.38, ink = run || live ? mix(col, '#ffffff', 0.35) : '#77829a';
+    if (R.mini) { if (run) t(c, Math.ceil(secs), cx, r.y + r.h / 2 + 4, { s: 11, b: true, a: 'center', c: '#ffd7d7' }); else { c.save(); c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 1.3; c.beginPath(); c.ellipse(cx, r.y + r.h / 2 - 2, 3.4, 6, 0, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(cx, r.y + r.h / 2 - 3.4, 1.4, 0, 7); c.fill(); c.beginPath(); c.moveTo(cx - 2.2, r.y + r.h / 2 + 4); c.lineTo(cx, r.y + r.h / 2 + 7.4); c.lineTo(cx + 2.2, r.y + r.h / 2 + 4); c.stroke(); c.restore(); } return r; }
     c.save(); c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 1.5;
     c.beginPath(); c.ellipse(cx, cy, 4.6, 7.6, 0, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(cx, cy - 1.8, 1.8, 0, Math.PI * 2); c.fill();
     c.beginPath(); c.moveTo(cx - 2.8, cy + 7.6); c.lineTo(cx, cy + 11.5); c.lineTo(cx + 2.8, cy + 7.6); c.stroke(); c.restore();
@@ -188,6 +209,7 @@ const FlightKit = (() => {
   const ROW = {
     big:   { w: 168, h: 34, gap: 4, face: 28, fx: 7, tx: 44, name: 13, ny: 14.5, gl: 11, rank: 9, py: 20, ph: 8, heart: 11, sign: 25, side: 7, most: 9 },
     small: { w: 124, h: 30, gap: 3, face: 24, fx: 6, tx: 37, name: 11, ny: 12, gl: 9, rank: 8, py: 17, ph: 7, heart: 9, sign: 21, side: 5, most: 9 },
+    iso:   { w: 116, h: 24, gap: 3, face: 21, fx: 4, tx: 30, name: 10.5, ny: 10.5, gl: 8, rank: 7, py: 14.5, ph: 5, heart: 7.5, sign: 17, side: 4, most: 4 },      // the 3D fight's (update398)
     chart: { w: 118, h: 30, gap: 3, face: 24, fx: 6, tx: 37, name: 11, ny: 12, gl: 9, rank: 8, py: 17, ph: 7, heart: 9, sign: 18, side: 4, most: 2 },
   };
   /** Her hull's place in flight (Ship.stationFor): under four big rows of the list, its foot clear of the console's tab. */
@@ -201,6 +223,7 @@ const FlightKit = (() => {
     const n = roster.length, top = crewTop(capUp), fit = (K, to) => Math.max(1, Math.floor((to - top + K.gap) / (K.h + K.gap)));
     let K, cols = 1, rows;
     if (_chart) { K = ROW.chart; rows = fit(K, floor); }
+    else if (_iso()) { K = ROW.iso; rows = fit(K, Math.min(floor, HULL.top + 40)); cols = Math.max(1, Math.min(3, Math.ceil(n / rows))); }
     else {
       const over = Math.min(floor, HULL.top), B1 = fit(ROW.big, over), S1 = fit(ROW.small, over);
       [K, cols] = n <= B1 ? [ROW.big, 1] : n <= S1 ? [ROW.small, 1] : n <= 2 * B1 ? [ROW.big, 2] : n <= 2 * S1 ? [ROW.small, 2] : [ROW.small, 3];
@@ -315,8 +338,6 @@ const FlightKit = (() => {
 
   /* ══ HER CONSOLE ══ */
   const CON = { h: 150, right: 304, x: 10, foot: 10, cols: 330 };
-  /** The 3D fight (update397): the hulls fly from the lower left to the upper right, so the panels stand in the other two corners. */
-  const _iso = () => typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live();
   const SHORT = { engines: 'ENG', shields: 'SHD', medbay: 'MED', oxygen: 'O₂', piloting: 'COCKPIT', weapons: 'GUNS', cloaking: 'CLOAK', carbonite: 'CARB', autorepair: 'REPAIR', artillery: 'ART', tractor: 'TRACTOR', hangar: 'HANGAR',
                   sensors: 'SENS', doors: 'DOOR', teleporter: 'TELE', drones: 'DRON', mind: 'MIND', hacking: 'HACK' };
   let _rects = {};                                           // the orders' keys as laid out last
@@ -407,7 +428,7 @@ const FlightKit = (() => {
   const ALARMS = [['fire', 'FIRE'], ['breach', 'BREACH'], ['board', 'BOARDED'], ['lowO2', 'LOW O₂'], ['hull', 'HULL LOW'], ['zero', 'ZERO-G'], ['hot', 'CORE HOT'], ['burn', 'THEY RUN'], ['pests', 'PESTS']];
   function console_(c, ship, systems, foe) {
     const Hs = houseOf(ship), col = Hs.col, n = systems.length, cw = Math.max(26, Math.min(38, Math.floor(CON.cols / Math.max(1, n)))), small = cw < 33, sw = small ? Math.min(25, cw - 2) : 27;
-    const LW = Math.max(158, n * cw + 22), W = LW + CON.right, h = CON.h, x = _iso() ? 1280 - W - CON.x : CON.x, y = conTop(), tt = now();
+    const LW = Math.max(158, n * cw + 22), W = LW + CON.right, h = CON.h, x = CON.x, y = conTop(), tt = now();
     panel(c, x, y, W, h, col, { title: Hs.name });
     const guns = systems.filter(s => s.type === 'weapons'), x0 = x + 11 + Math.round((LW - 22 - n * cw) / 2);
     systems.forEach((s, i) => column(c, ship, s, x0 + i * cw, y + 13, cw, 40, { sw, pw: small ? 20 : 26, small, click: true, guns }));
@@ -540,7 +561,7 @@ const FlightKit = (() => {
   function foe(c, state, e) {
     const Hs = houseOf(e), col = Hs.col, systems = e.systems.filter(s => s.maxPower > 0 && s.type !== 'reactor'), n = systems.length, cw = Math.max(23, Math.min(33, Math.floor((FOE.most - 24) / Math.max(1, n))));
     const cap = !!(typeof Commander !== 'undefined' && Commander.enemy && Commander.enemy()) && !e.isDerelict, arm = e.armor ?? 0, extra = cap || arm > 0 ? FOE.foot : 0;
-    const w = Math.max(232, n * cw + 24), h = FOE.h + extra, x = _iso() ? 396 : 1280 - w - 12, y = _iso() ? 74 : FOE.y;
+    const w = Math.max(232, n * cw + 24), h = FOE.h + extra, x = 1280 - w - 12, y = FOE.y;
     panel(c, x, y, w, h, col, { title: Hs.name });
     const X = x + 14, R = x + w - 14, hf = e.hull / Math.max(1, e.hullMax), nt = `${e.hull}/${e.hullMax}`, nw = wid(c, nt, 14, false, true);
     UIKit.icon(c, 'hull', X + 6, y + 21, 15, '#ffb9a0'); pips(c, X + 18, y + 16, R - X - 18 - nw - 8, 10, hf, Math.min(26, Math.max(1, e.hullMax)), hf <= 0.3 ? '#ff2d44' : '#ff7a3c'); t(c, nt, R, y + 26, { s: 14, b: true, a: 'right', c: hf <= 0.3 ? '#ff5566' : '#ff9a6a' });

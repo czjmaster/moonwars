@@ -4815,6 +4815,8 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   const CUT_BAR = { W: 36, H: 3, GAP: 8, TOP: true };   // the cutting's progress over a crate or a body (update369)
+  /** What the man outside is at, for the 3D picture of him. */
+  const _isoOut = (m) => { const k = CombatManager.salvage?.crates?.find(q => q.by === m.c || q.id === m.queue?.[0]); return m.phase !== 'home' && k && k.state === 'sealed' && Utils.dist(m.x, m.y, k.x, k.y) < 70 && k.cutT > 0 ? 'weld' : 'fly'; };
   function _drawSalvage(ctx) {
     if (!CombatManager.salvage) return;
     const t = (_prevTime ?? 0) / 1000, at = _worldMouse();
@@ -4829,12 +4831,15 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const body = k.kind === 'body';
       const y = k.y + Math.sin(t * 1.3 + k.phase) * 2;
       if (k.state === 'towed') { _drawTow(ctx, k, t); return; }
-      const hot = under === k;
+      const hot = under === k, _i3 = typeof Iso !== 'undefined' && Iso.on();
       ctx.save();
       if (done) ctx.globalAlpha = body && hot && sel.length ? 1 : 0.7;
+      if (_i3 && !body) Iso.crate(ctx, k, k.x, y, t, hot);
+      const _i3body = _i3 && body && !!k.who && Iso.outside(ctx, k.who, k.x, y, 'drift', t, t * 0.25 + k.phase);
       ctx.translate(k.x, y);
       ctx.rotate(body ? t * 0.25 + k.phase : Math.sin(t * 0.7 + k.phase) * 0.12);
-      if (body && k.who?.draw) {
+      if (_i3body) { if (hot) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke(); } }
+      else if (body && k.who?.draw) {
         // a dead man of theirs, turning slowly in the dark (update187)
         const w = k.who, ox = w.x, oy = w.y, od = w.dead, nb = w._noHpBar;
         w.x = 0; w.y = 10; w._noHpBar = true; w._noTag = true;          // a body: no health boxes over him (update208)
@@ -4888,7 +4893,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     CombatManager.salvage.men.forEach(m => {
       if (m.phase === 'muster') return;
       if (m._push) Eva.drawJet(ctx, m, m._push);       // his jets, when he flies by hand (update187)
-      m.c.draw(ctx);
+      if (!(typeof Iso !== 'undefined' && Iso.on() && Iso.outside(ctx, m.c, m.x, m.y, _isoOut(m), t))) m.c.draw(ctx);
       // His bottle, over his head, always — it is the clock of the trip.
       const max = m.c.airMax ? m.c.airMax() : 0;
       if (max > 0) {
@@ -4945,6 +4950,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ];
   }
   function _drawPaintedCrate(ctx, k, t, hot) {
+    if (typeof Iso !== 'undefined' && Iso.on()) return true;                  // drawn already, in its own view (update398)
     if (!k.house || !Assets.get || Assets.source?.(`crate_${k.house}_sealed`) !== 'file') return false;
     const st = _crateArtState(k), img = Assets.get(`crate_${k.house}_${st}`);
     if (!img || !(img.width > 0)) return false;
@@ -6689,11 +6695,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   /* UNDER THE PLATE, ONE AFTER ANOTHER (update391, „posprawdzaj ogólnie UI"): the jump's bar, the pod's, the patrol's
      banner and the rocks' line each had a height typed in — 42, 70, 54, 116 — and the jobs' line at 46 lay under three of
      them. Whoever is up now takes the next place under that line. */
-  /** In the 3D fight her panel stands in the middle: the bars go under it (update397). */
-  const _isoBars = () => (typeof Iso !== 'undefined' && Iso.on() && _enemyShip && !_enemyShip.destroyed && typeof FlightKit !== 'undefined' ? FlightKit.foeRect?.() ?? null : null);
   function _underPlate() {
     const box = Renderer.runGoalsBox?.() ?? { y: 46, h: 17 }, out = {};
-    const F = _isoBars(); let y = F ? F.y + F.h + 6 + (CombatManager.enemyEscapeActive ? 30 : 0) : box.y + box.h + 5;
+    let y = box.y + box.h + 5;
     const take = (key, h) => { out[key] = y; y += h + 5; };
     if (CombatManager.retreatProgress > 0) take('jump', 22);
     if (_boardingParty) take('pod', 22);
@@ -6964,7 +6968,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      */
     if (_room < 0.5) _drawEvac(ctx);
     {
-      const _F = _isoBars(), W = _F ? 2 * (_F.x + _F.w / 2) : Renderer.getWidth();
+      const W = Renderer.getWidth();
       const prog = CombatManager.retreatProgress;
       if (prog > 0) {
         const rb = { x: W / 2 - 90, y: _underPlate().jump ?? 68, w: 180, h: 22 };
@@ -11182,16 +11186,32 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     for (let i = 0; i < 3; i++) _playerShip.cargo?.add?.('medkit');
     const cap = Commander.rollEnemy(5); cap.name = 'Rhea'; cap.race = 'terra'; Commander.setActive?.(cap); _commander = cap; Commander.takeBreath?.(cap);
     _sectorMap = new SectorMap(1, 7919 * 5, 2, 3, true); Save.updateRun({ sector: 1, fights: 3, scrap: 120, missiles: 4 }); STATE = 'map'; _isoEnd = null; _isoWon = 0;
+    /* THE TRIAL'S OWN RULES (update398, jj 29.12 04:30) — nothing of them outside it. Fire square by square: fifteen to a module, each a
+       quarter of what a part did, sooner beside the last, put out one by one. A fight hand to hand as in The Settlers: one to a square, a
+       blow at a time, slower, and a blow may be caught. */
+    Object.assign(FIRE_DEFS, { CELLS: 15, CELL_SPREAD: 3.4, CELL_DAMAGE: 0.55 * 4 / 15, CREW_DAMAGE: 1.4, SUPPRESS_RATE: 0.6 });
+    const snake = (c, row) => c * 3 + (c % 2 ? 2 - row : row), colOf = (room, x) => Math.max(0, Math.min(4, Math.floor((x - room.x) / room.w * 5)));
+    FireManager.cellOf = (room, x) => (room && room.w > 0 ? snake(colOf(room, x), 1) : 0);
+    FireManager.cellSpot = (room, cell) => ({ x: room.x + room.w * (Math.floor(cell / 3) + 0.5) / 5, y: room.cy });
+    const P = CrewMember.prototype, strike = P.strike, rate = P.swingRate, clock = () => performance.now() / 1000;
+    P.swingRate = function () { return rate.call(this) * 0.62; };
+    P.strike = function (foe, dmg) {
+      if (this.shooter || this.isPet || !foe) return strike.call(this, foe, dmg); this._isoBlow = clock();
+      if (foe.alive && !foe.down && !foe.isPet && Math.random() < 0.34) { foe._isoBlock = clock(); Particles.laserHit?.((this.x + foe.x) / 2, foe.y - 8, '#ffe9a8'); Audio.sfx?.uiHover?.(); return; }
+      foe._isoHurt = clock(); return strike.call(this, foe, dmg);
+    };
     /* a fight and nothing but: a ship of our own house would trade instead of shooting, a beaten one would surrender or run */
     const roll = Commander.rollEnemy; Commander.rollEnemy = (...a) => { const c = roll.apply(Commander, a); if (c?.race === 'terra') c.race = 'phoenix'; return c; };
     _startCombat('normal'); CombatManager.noEscape = CombatManager._surrenderMade = CombatManager._hullRolled = true; if (UI.isLogOpen?.()) UI.toggleLog?.();
+    if (_enemyShip?.getSystem('carbonite')) _enemyShip.stripModule('carbonite');      // the trial has no picture of that module: her hold is a hold
   }
   const ISO_KEYS = () => [{ id: 'again', x: 430, y: 392, w: 200, h: 44, label: 'FIGHT AGAIN' }, { id: 'home', x: 650, y: 392, w: 200, h: 44, label: 'MAIN MENU' }];
   /** Is the trial over? Its own end instead of the crates, the map and the report. Returns true while the end is on the screen. */
   function _stepIsoTrial(dt) {
     if (typeof Iso === 'undefined' || !Iso.trial || !Iso.on()) return false;
     if (!_isoEnd) {
-      if (STATE === 'combat' && CombatManager.isVictory()) { if ((_isoWon += dt) > 5) _isoEnd = 'SHE IS DOWN'; }
+      if (STATE === 'combat' && CombatManager.isVictory()) { _isoWon += dt; }                          // the crates she spills are his to cut open; JUMP ends it (jj: zrób lutowanie po walce też)
+      else if (_isoWon > 0 && !['map', 'outcome', 'base', 'menu'].includes(STATE)) return false;      // a crate's goods, a body searched: windows of the salvage
       else if (STATE !== 'combat') _isoEnd = _isoWon > 0 ? 'SHE IS DOWN' : STATE === 'event' && _enemyShip && !_enemyShip.crew.some(c => c.alive && !c.isPlayer) ? 'SHE IS YOURS' : STATE === 'outcome' || !_playerShip || _playerShip.hull <= 0 || !_playerShip.crew.some(c => c.isPlayer && !c.dead) ? 'BASTET IS LOST' : 'THE FIGHT IS OVER';
       return !!_isoEnd;
     }

@@ -51,10 +51,7 @@ const UI = (() => {
   const LOG_RECT_COMPACT = { x: 866, y: 606, w: 406, h: 82 };
   let _logCompact = false;
   let _unread = 0;              // notices while the window was shut
-  /** The 3D fight (update397): the console stands in the log's corner, so the log goes to the other one. */
-  const _iso = () => typeof Iso !== 'undefined' && Iso.on() && typeof Lens !== 'undefined' && Lens.live();
   function logRect() {
-    if (_iso()) return { x: 10, y: 546, w: 330, h: 164 };
     if (_logCompact) return LOG_RECT_COMPACT;
     /* Below the enemy's module strip, whatever height their hull is
        (update91) — the window gives up lines rather than cover it. */
@@ -69,7 +66,7 @@ const UI = (() => {
     const R = _logOpen ? _logFitRect() : logRect();
     return _logOpen
       ? { x: R.x + R.w - 78, y: R.y - 18, w: 78, h: 18 }
-      : { x: _iso() ? R.x : R.x + R.w - 78, y: R.y + R.h - 18, w: 78, h: 18 };
+      : { x: R.x + R.w - 78, y: R.y + R.h - 18, w: 78, h: 18 };
   }
   function toggleLog() { _logOpen = !_logOpen; if (_logOpen) _unread = 0; return _logOpen; }
   function isLogOpen() { return _logOpen; }

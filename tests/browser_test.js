@@ -1807,8 +1807,9 @@ async function session16(browser) {
     await page.waitForFunction(() => typeof Game !== 'undefined' && Game.__test?.STATE === 'combat' && Iso.on(), null, { timeout: 60000 });
     ok(/walka3d/.test(page.url()), 'OPTIONS → 3D FIGHT: the trial, straight into the fight');
     await page.waitForFunction(() => CombatManager.state === 'active', null, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(400);
-    const st = await at(() => { const T = Game.__test; return { me: T.playerShip.layoutKey, foe: T.enemyShip.layoutKey, n: T.playerShip.crew.length, drawn: T.playerShip.crew.every(c => c._isoAt && c._isoAt.x > 100 && c._isoAt.x < 760) }; });
+    const st = await at(() => { const T = Game.__test; return { me: T.playerShip.layoutKey, foe: T.enemyShip.layoutKey, n: T.playerShip.crew.length, drawn: T.playerShip.crew.every(c => c._isoAt && c._isoAt.x > 100 && c._isoAt.x < 660) }; });
     ok(st.me === 'scout' && st.foe === 'scout' && st.n === 4 && st.drawn, `Bastet against Bastet, four hands, each drawn aboard her (${JSON.stringify(st)})`);
+    { const g = () => at(() => { const g = Renderer.getCtx(), K = g.canvas.width / 1280; return [...g.getImageData(700 * K, 640 * K, 200 * K, 30 * K).data].filter((v, i) => i % 4 === 0); }), a = await g(); await page.waitForTimeout(700); const b = await g(); let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 6) n++; ok(n / a.length > 0.25, `the Moon runs by under her (${Math.round(100 * n / a.length)}% of a strip of it changed in 0.7 s)`); }
     ok(await at(() => { let n = 0; for (let i = 0; i < 300; i++) if (Commander.rollEnemy(3)?.race === 'terra') n++; return n === 0 && CombatManager.noEscape === true && CombatManager._surrenderMade === true; }), 'nobody of our own house comes to trade, nobody surrenders or runs: a fight to the end');
     const b2 = await page.locator('#game-canvas').boundingBox(), q = (x, y) => [b2.x + x * b2.width / 1280, b2.y + y * b2.height / 720];
     const who = await at(() => { const c = Game.__test.playerShip.crew.find(c => c.name === 'Eli'); return { x: c._isoAt.x, y: c._isoAt.y - 14 }; });
@@ -1823,8 +1824,10 @@ async function session16(browser) {
     await at(() => { Save.updateRun({ scrap: 9999 }); Save.setSetting?.('masterVolume', 0.9); });
     await at(() => { Game.__test.enemyShip.hull = 0; });
     await page.waitForFunction(() => Game.__test.enemyShip?.destroyed || CombatManager.isVictory(), null, { timeout: 20000 }).catch(() => {});
-    await page.waitForFunction(() => Game.__test.isoEnd, null, { timeout: 40000 }).catch(() => {});
-    ok(await at(() => Game.__test.isoEnd === 'SHE IS DOWN'), `she falls, and the trial says so (${await at(() => Game.__test.isoEnd)})`);
+    await page.waitForTimeout(6500); ok(await at(() => !Game.__test.isoEnd && Game.__test.STATE === 'combat' && CombatManager.salvage?.crates?.length > 0), 'she falls and spills her crates: the trial waits, they can be cut open');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500); if (await at(() => !Game.__test.isoEnd)) await page.keyboard.press('Enter');
+    await page.waitForFunction(() => Game.__test.isoEnd, null, { timeout: 20000 }).catch(() => {});
+    ok(await at(() => Game.__test.isoEnd === 'SHE IS DOWN'), `JUMP, and the trial says how it ended (${await at(() => Game.__test.isoEnd)})`);
     await page.waitForTimeout(300); const home = q(750, 414);
     await Promise.all([page.waitForNavigation({ timeout: 20000 }), page.mouse.click(...home)]); await waitForBoot(page);
     ok(!/walka3d/.test(page.url()) && await at(() => !Iso.on()), 'MAIN MENU: the game as always');

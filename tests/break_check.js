@@ -21147,6 +21147,12 @@ const BREAKS = [
   { name: "#392 the letters not asked for", file: F('game.js'),
     from: "    const letters = _fetchLetters();\n", to: "    const letters = Promise.resolve(0);\n" },
   /* ── update396 (jj 29.12): Bastet out of Blender ── */
+  { name: "#398 the ground that stood still", file: F('iso.js'),
+    from: "const p = ((scroll * RUSH * MX.a * FHD)", to: "const p = ((scroll * MX.a * FHD)" },
+  { name: "#398 two men on one square", file: F('iso.js'),
+    from: "if (taken.has(key(c, row))) continue;", to: "" },
+  { name: "#398 fire that jumps across the room", file: F('iso.js'),
+    from: "row: [2, 0, 1][c % 2 ? 2 - k : k]", to: "row: [2, 0, 1][k]" },
   { name: "#397 the trial writes over his save", file: F('iso.js'),
     from: "Object.defineProperty(window, 'localStorage', { value: mem, configurable: true });", to: "" },
   { name: "#397 the 3D fight for everybody", file: F('iso.js'),

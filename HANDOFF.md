@@ -516,7 +516,21 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update397 (29.12) — PRÓBNA WALKA W 3D (WIDOK B), ZA OSOBNYM WEJŚCIEM
+## 5-0. update398 (29.12, rano) — PRÓBA 3D PO LIŚCIE JJ: KRATKI, NOWE POSTACIE, RUCHOMY GRUNT, LUTOWANIE
+Lista jj z 29.12 04:30 (z obrazkiem ze strzałkami). Wszystko tylko w próbie 3D (`?walka3d`); **zwykła gra bez zmian**.
+- **Pokój = 5 × 3 kratki** (`Iso.SQ`, rzędy `WALL`, `MID`, `FRONT`). Rząd przy ścianie należy do modułu, środkiem się chodzi (tam są drzwi), przedni jest do stania, walki i leżenia. `Iso.stand()` daje każdemu osobną kratkę; zasady dalej znają tylko x. Kolejność rysowania: `decks()` od dziobu do rufy, po każdym pokoju ścianka po jego lewej.
+- **Model** (`tools/blender/iso_scout.py`): ścianka od drzwi do otwartej strony, winda w dwóch kratkach przy ścianie za szybą, moduły podobne do siebie (`station` + maszyna), gruby właz na dziobie (`hatch`), kanał z kratami pod podłogą. Warstwy: `open dark shut front walls wallsdark slab bars car leaf hatch gun gunback shadow crate crate_open` + `iso_vermin.webp`.
+- **Ekranik modułu** na ścianie nad pulpitem (`screen`), **lampki powietrza** na ściance przy drzwiach (`air`). Czerwień (brak powietrza) i szarość (brak prądu) leżą na wszystkich trzech rzędach.
+- **Postacie z Blendera** (`tools/blender/iso_people.py`): jedno ciało i warstwy (7 fryzur, 4 brody, 4 okulary, oko cyborga, hełm, nóż, pistolet, karabin, gaśnica, palnik), 48 klatek 80×80 oraz twarz 200×200. `Iso.look(c)` czyta wygląd z `CrewArt.faceOf` (ziarno jak dotąd), `made()` składa i maluje: **twarz na liście i ludzik na pokładzie to ten sam model**. `Renderer.drawCrewPortrait` w próbie oddaje rysowanie do `Iso.face`.
+- **Ogień po kratkach** (15 na moduł, `Iso.fireAt`), **walka wręcz** wolniejsza, po jednym ciosie, cios można zablokować. Te zasady ustawia `_isoTrial()` w game.js i nic poza nim.
+- **Układ**: nasz statek wyżej z lewej, wróg niżej z prawej, konsola, panel wroga i LOG na zwykłych miejscach; mały kapitan i niskie wiersze załogi (`ROW.iso`, `_capMini`).
+- **Grunt**: w 397 przesuwał się o 1 px na sekundę (błąd: zegar gruntu liczy sekundy, nie piksele). Teraz `RUSH` = 132 px/s i smugi pyłu.
+- **Po walce** próba się nie kończy: skrzynie, lutowanie, okno skrzyni; koniec po JUMP.
+- `art/iso_hole.webp` i `art/iso_fronthatch.webp` z 397 nie są już używane (można skasować).
+- Obrazki od nowa: `iso_layers.py`, `iso_people.py <kat> sheet` i `face`, `iso_crate.py`, `iso_vermin.py`, potem `iso_to_game.py <warstwy> <ludzie>`.
+- Testy: sekcja 561, sesja 16, cofnięcia „#398".
+
+## 5-0a0000000000000000. update397 (29.12) — PRÓBNA WALKA W 3D (WIDOK B), ZA OSOBNYM WEJŚCIEM
 jj 29.12 01:12 o obrazku sceny w kącie B: „dokładnie tak". Jedna walka Bastet–Bastet do zagrania; **zwykła gra bez zmian**.
 - **Wejście:** `index.html?walka3d` albo OPTIONS → „3D FIGHT · TRIAL". Walka do końca: wróg nie poddaje się i nie ucieka, a jego kapitan nie jest z Terry (statek własnej korporacji by handlował). Koniec: SHE IS DOWN / SHE IS YOURS (jego załoga padła) / BASTET IS LOST / THE FIGHT IS OVER (odwrót) → FIGHT AGAIN / MAIN MENU. `js/iso.js` podmienia wtedy `localStorage` na kopię w pamięci: **zapis gracza nietknięty** (sprawdza to browser_test, sesja 16).
 - **Zasady nic o tym nie wiedzą.** Statek dalej jest widziany z boku (x wzdłuż, y w dół). Pochylone jest tylko przejście świat → ekran: `Iso.MATRIX` w `Lens` (`at/screen/rect/bounds/begin/end/flat`). Klik w cokolwiek działa przez `_worldMouse()` / `Lens.mouse()` jak dotąd; człowiek jest klikany tam, gdzie go narysowano (`Iso.hits`, `Iso.far`).

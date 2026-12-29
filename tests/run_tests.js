@@ -59497,13 +59497,13 @@ section('560. update397 (jj 29.12 01:12: „dokładnie tak"): one fight in 3D, o
   const box = { window: {} }; vm.runInNewContext(rd('js/isodata.js'), box); const D = box.window.IsoData;
   const size = (f) => { const b = fs.readFileSync(f), k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; if (k === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, (v >> 14 & 0x3fff) + 1]; } return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; };
   const off = Object.entries(D.at).filter(([n, m]) => { const [w, h] = size(path.join(ROOT, 'art', `iso_${n}.webp`)); return w !== m.w || h !== m.h; }).map(e => e[0]);
-  ok(Object.keys(D.at).length === 11 && !off.length && fs.existsSync(path.join(ROOT, 'art', 'iso_ground.webp')), `eleven layers and the Moon, each as big as it is written (${off.join(', ') || 'all'})`);
+  ok(['open', 'dark', 'shut', 'front', 'walls', 'wallsdark', 'slab', 'bars', 'car', 'leaf', 'hatch', 'gun', 'gunback', 'shadow', 'crate', 'crate_open'].every(n => D.at[n]) && ['iso_vermin.webp'].every(f => fs.existsSync(path.join(ROOT, 'art', f))) && !off.length && fs.existsSync(path.join(ROOT, 'art', 'iso_ground.webp')), `every layer of her and the Moon, each as big as it is written (${off.join(', ') || 'all'})`);
   ok(['open', 'dark', 'shut'].every(n => D.at[n].x === D.at.open.x && D.at[n].y === D.at.open.y && D.at[n].w === D.at.open.w), 'open, dark and shut lie on one another');
-  ok(['crew', 'crew_mask'].every(n => /^data:image\/webp;base64,/.test(D.sheet[n])), 'her people\'s sheets are inside the file: they are painted pixel by pixel, and a page opened from a folder may not read a picture');
+  ok(['s_body', 's_mask', 'f_body', 'f_mask', 's_helmet', 's_ext', 's_torch', 's_knife', 's_pistol', 's_rifle'].every(n => /^data:image\/webp;base64,/.test(D.sheet[n])), 'her people\'s sheets are inside the file: they are painted pixel by pixel, and a page opened from a folder may not read a picture');
   const src = rd('js/iso.js'), py = rd('tools/blender/iso_layers.py') + rd('tools/blender/iso_scout.py'); ok(/PX = 103\.2/.test(src) && /103\.2/.test(py) && /32 \* RAD/.test(src) && /24 \* RAD/.test(src) && /'B': \(32, 24\)/.test(py), 'one camera in the model and in the game: view B');
 
   /* ── the lens leans ── */
-  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'crew', 'crew_mask'].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
   const M = Iso.MATRIX, pts = [[0, 0], [100, 300], [640, 360], [1200, 90]];
   ok(Iso.on() && pts.every(([x, y]) => { const s = Lens.screen(x, y), w = Lens.world(s.x, s.y); return near(w.x, x) && near(w.y, y); }), 'there and back: a point of the world, the screen, the world');
   { let T = [1, 0, 0, 1, 0, 0]; const st = [], mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]], c = { save() { st.push(T); }, restore() { T = st.pop(); }, transform(...m) { T = mul(T, m); }, translate(x, y) { T = mul(T, [1, 0, 0, 1, x, y]); }, scale(x, y) { T = mul(T, [x, 0, 0, y, 0, 0]); } };
@@ -59515,11 +59515,11 @@ section('560. update397 (jj 29.12 01:12: „dokładnie tak"): one fight in 3D, o
   const at = (pl) => { const p = Ship.stationFor('scout', pl), s = new Ship('scout', pl, p.x, p.y); return s; }, me = at(true), foe = at(false);
   { const b = me.roomBounds(), f = foe.roomBounds(); ok(near(b.x, Iso.HOME.x, 0.51) && near(b.y, Iso.HOME.y, 0.51) && near(f.x, Iso.FOE.x, 0.51) && near(f.y, Iso.FOE.y, 0.51), 'each stands where the picture has her'); }
   const hull = (s) => { const r = [[128, 60], [773, 60], [773, 270], [128, 270]].map(([x, y]) => Iso.P(s, x, y, 0)); return { x0: Math.min(...r.map(p => p.x)), x1: Math.max(...r.map(p => p.x)), y0: Math.min(...r.map(p => p.y)), y1: Math.max(...r.map(p => p.y)) }; }, a = hull(me), z = hull(foe);
-  ok(a.x0 > 100 && z.x1 < 1240 && z.y0 > 40 && a.y1 < 640 && z.x0 > a.x0 + 300, `both on the screen, theirs ahead and further off (${[a.x0, a.x1, z.x0, z.x1].map(Math.round).join(', ')})`);
+  ok(a.x0 > 40 && z.x1 < 1262 && a.y0 > 60 && z.y0 > 150 && a.y1 < 556 && z.x0 > a.x0 + 500, `both on the screen, ours over the console, theirs under her own panel (${[a.x0, a.x1, z.x0, z.x1].map(Math.round).join(', ')})`);
   ok(foe.rooms.every(r => { const s = Lens.screen(r.x + r.w / 2, r.y + r.h / 2), w = Lens.world(s.x, s.y); return foe.rooms.find(q => q.contains(w.x, w.y)) === r; }), 'the middle of each of her rooms, clicked: that room');
-  { const c = new CrewMember({ name: 'Nyx', isPlayer: true, race: 'phoenix' }), p = Lens.world(400, 500); c._isoAt = { x: 400, y: 500, t: 0 }; const s = (x, y) => { const w = Lens.world(x, y); return Iso.hits(c, w.x, w.y); }; ok(s(400, 486) && s(404, 474) && !s(400, 520) && !s(430, 486) && Number.isFinite(p.x), 'a man is clicked where he is drawn'); }
+  { const c = new CrewMember({ name: 'Nyx', isPlayer: true, race: 'phoenix' }), p = Lens.world(400, 500); c._isoAt = { x: 400, y: 500, t: 0 }; const s = (x, y) => { const w = Lens.world(x, y); return Iso.hits(c, w.x, w.y); }; ok(s(400, 486) && s(404, 468) && !s(400, 520) && !s(430, 486) && Number.isFinite(p.x), 'a man is clicked where he is drawn'); }
   { const w = new Weapon('laser_basic'), list = Iso.mounts(foe, [{ weapon: w, dir: -1 }, { weapon: w, dir: -1 }]), s = list.map(m => Lens.screen(m.muzzleX, m.muzzleY)), g = list.map(m => Iso.P(foe, m.iso, 1, 0)); ok(list[0].iso === 698 && list[1].iso === 548 && s.every((p, i) => p.x < g[i].x - 40), 'a gun in each socket, its muzzle at the end of the barrel, ahead of the turret'); }
-  { const c = { id: 3, x: 0, _facing: 1 }, seen = new Set(); let bad = 0; for (const f of [1, -1]) for (const st of ['idle', 'walk', 'operate', 'repair', 'fight', 'shoot', 'die', 'extinguish', 'heal', 'eat', 'nonsense']) for (let i = 0; i < 40; i++) { c._facing = f; c.x = i * 1.7; const n = Iso.frame(c, st, i * 0.11); seen.add(n); if (!(Number.isInteger(n) && n >= 0 && n < 32)) bad++; } ok(!bad && seen.size > 24, `whatever he does there is a picture of it (${seen.size} of 32 used)`); }
+  { const c = { id: 3, x: 0, _facing: 1 }, seen = new Set(); let bad = 0; for (const f of [1, -1]) for (const st of ['idle', 'walk', 'operate', 'repair', 'fight', 'shoot', 'die', 'extinguish', 'heal', 'eat', 'nonsense']) for (let i = 0; i < 40; i++) { c._facing = f; c.x = i * 1.7; const n = Iso.frame(c, st, i * 0.11); seen.add(n); if (!(Number.isInteger(n) && n >= 0 && n < 48)) bad++; } ok(!bad && seen.size > 24, `whatever he does there is a picture of it (${seen.size} of 48 used)`); }
   Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false; const p1 = { me: Ship.stationFor('scout', true), foe: Ship.stationFor('scout', false) }; ok(JSON.stringify(p0) === JSON.stringify(p1) && !Iso.on(), 'switched off again: both where they always stood');
 
   /* ── the trial keeps its hands off the save ── */
@@ -59529,7 +59529,44 @@ section('560. update397 (jj 29.12 01:12: „dokładnie tak"): one fight in 3D, o
     run('?walka3d'); w.localStorage.setItem('moonwars_save', 'TRIAL'); w.localStorage.removeItem('x'); ok(w.localStorage !== store && w.localStorage.getItem('moonwars_save') === 'TRIAL' && real.get('moonwars_save') === 'MINE' && real.get('x') === '1', 'in the trial everything is written to a copy; his save lies untouched');
     ok(w.localStorage.getItem('x') === null && w.localStorage.length === 1, 'and the copy behaves as the real one does'); }
   { const b = rd('tools/testers/build.js'); ok(src.split('const DOOR = true;').length === 2 && b.includes("swap(js, 'const DOOR = true;', 'const DOOR = false;')") && b.includes("!p.startsWith('art/iso_')"), 'the testers\' package has neither the door nor the pictures'); }
-  ok(['iso_scout.py', 'iso_crew.py', 'iso_layers.py', 'iso_to_game.py', 'iso_ground.py'].every(f => fs.existsSync(path.join(ROOT, 'tools', 'blender', f))), 'the model and the way from it to the game are kept');
+  ok(['iso_scout.py', 'iso_crew.py', 'iso_people.py', 'iso_crate.py', 'iso_vermin.py', 'iso_layers.py', 'iso_to_game.py', 'iso_ground.py'].every(f => fs.existsSync(path.join(ROOT, 'tools', 'blender', f))), 'the model and the way from it to the game are kept');
+})();
+
+// ============================================================
+section('561. update398 (jj 29.12 04:30 — his list): five squares by three, one man to a square, fire from square to square, one face in the list and on the deck, a Moon that runs by');
+// ============================================================
+(function testIsoSquares() {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Iso, Lens, Ship, CrewMember, Save, CrewArt, FIRE_DEFS, FireManager, HULL_SHAPED } = sb; quiet(() => { Save.reset?.(); Save.load?.(); });
+  const box = { window: {} }; vm.runInNewContext(rd('js/isodata.js'), box); const D = box.window.IsoData, src = rd('js/iso.js');
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
+  const p = Ship.stationFor('scout', true), ship = new Ship('scout', true, p.x, p.y), room = (id) => ship.getRoomById(id), man = (name, r, k, o = {}) => { const c = new CrewMember({ name, isPlayer: true, race: 'terra' }); c.roomId = r.id; c.x = r.x + r.w * k; c.y = r.y + r.h - 14; c._waypoints = []; ship.crew.push(c); return Object.assign(c, o); };
+
+  /* ── one man to a square ── */
+  const oxy = room('r_oxygen'), crowd = Array.from({ length: 7 }, (_, i) => man('N' + i, oxy, 0.5)); for (let i = 0; i < 200; i++) Iso.stand(ship, i / 30, 1 / 30);
+  const at = (c) => `${Math.round(c._isoP.px)}:${Math.round(c._isoP.d)}`; ok(new Set(crowd.map(at)).size === 7, `seven men sent to one spot stand on seven squares (${crowd.map(at).join(' ')})`);
+  ok(crowd.every(c => [Iso.MID, Iso.FRONT].some(d => Math.abs(c._isoP.d - d) < 0.01)) && Iso.WALL > Iso.MID && Iso.MID > Iso.FRONT, 'all of them in the two rows that are for people: nobody in the row by the wall, that is the module\'s');
+  const mouths = crowd.map(c => c._isoP.px - (HULL_SHAPED.scout.ox + (oxy.x - ship.roomBounds().x) * 1.5)); ok(mouths.every(v => Math.abs((v / Iso.SQ) % 1 - 0.5) < 0.02 && v > 0 && v < 150), 'each in the middle of his square');
+  ship.crew.length = 0; const go = man('Walker', oxy, 0.2, { _waypoints: [{ x: 1, y: 1 }] }); for (let i = 0; i < 90; i++) Iso.stand(ship, i / 30, 1 / 30); ok(Math.abs(go._isoP.d - Iso.MID) < 0.01, 'on his way he goes by the middle row, through the doors');
+  ship.crew.length = 0; const A = man('A', oxy, 0.45), B = man('B', oxy, 0.55); B.isPlayer = false; [A, B].forEach(c => { c._animState = 'fight'; c._animKey = 'fight'; }); A._duel = { pair: 0, pairs: 1, rank: 0, ours: true }; B._duel = { pair: 0, pairs: 1, rank: 0, ours: false }; for (let i = 0; i < 90; i++) Iso.stand(ship, i / 30, 1 / 30);
+  ok(A._isoP.d === B._isoP.d && B._isoP.px - A._isoP.px > 20 && B._isoP.px - A._isoP.px <= Iso.SQ, `two who fight stand on two squares side by side (${Math.round(B._isoP.px - A._isoP.px)} px apart)`);
+  A._isoBlow = 5; B._isoHurt = 5; const f = [Iso.frame(A, 'fight', 5.1), Iso.frame(B, 'fight', 5.1), Iso.frame(A, 'fight', 9)]; ok(new Set(f).size === 3, 'the blow, the man who takes it, the guard: three pictures');
+
+  /* ── fire ── */
+  const sq = Array.from({ length: 15 }, (_, i) => Iso.fireAt({ cell: i })), ROWS = [2, 0, 1], gap = sq.slice(1).map((q, i) => Math.abs(q.c - sq[i].c) + Math.abs(ROWS.indexOf(q.row) - ROWS.indexOf(sq[i].row)));
+  ok(new Set(sq.map(q => q.c + ':' + q.row)).size === 15 && gap.every(g => g === 1), 'fifteen squares, the next one to burn always beside the last');
+  ok(FIRE_DEFS.CELLS === 4 && FIRE_DEFS.SUPPRESS_RATE === 0.45, 'the ordinary game\'s fire is as it was: four parts to a module');
+  const G = rd('js/game.js'), i0 = G.indexOf('function _isoTrial()'), tr = G.slice(i0, G.indexOf('\n  }\n', i0)); ok(['FIRE_DEFS, {', 'FireManager.cellOf =', 'P.strike = function', 'P.swingRate = function'].every(q => G.split(q).length === 2 && tr.includes(q)), 'its squares and its slower duels are set in the trial\'s own door and nowhere else');
+
+  /* ── one face ── */
+  const who = ['Nyx', 'Eli', 'Una', 'Vex'].map((n, i) => new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] })), L = who.map(c => Iso.look(c)); ok(L.every((q, i) => { const F = CrewArt.faceOf(CrewArt.seedOf(who[i]), who[i].race); return q.hairdo === F.hairdo && ['skin', 'hair'].every(k => q[k].length === 3) && (q.her ? q.beard === 'none' : q.beard === F.beard); }), 'skin, hair, beard: what the game always said of him, on the deck and in the list');
+  ok(/made\('s', c, helmeted\(c\)\)/.test(src) && /made\('f', who, helmeted\(who\), blink\)/.test(src) && /Iso\.face\(ctx, rec, x, y, s, frameCol\)/.test(rd('js/renderer.js')), 'both pictures are put together by one function from one look');
+  const need = new Set(); for (const h of ['short', 'buzz', 'long', 'bun', 'mohawk', 'tail', 'fringe']) need.add('hair_' + h); for (const b of ['stubble', 'full', 'tache', 'goatee']) need.add('beard_' + b); for (const g of ['round', 'square', 'shades', 'goggles']) need.add('glasses_' + g); ok([...need, 'cyborg', 'helmet', 'helmet_mask', 'visor', 'lash', 'brows'].every(n => D.sheet['s_' + n] && D.sheet['f_' + n]), 'every haircut, beard and pair of glasses the game can roll is there, small and large');
+
+  /* ── the Moon runs ── */
+  const xs = (t) => { const out = []; Iso.ground({ drawImage: (i, x) => out.push(x), save() {}, restore() {} }, t); return out[0]; }, d = xs(1) - xs(2); ok(d > 60 && d < 220, `a second of flight moves the ground by ${Math.round(d)} px: it is seen to go by`);
+  Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false;
 })();
 
 // ============================================================

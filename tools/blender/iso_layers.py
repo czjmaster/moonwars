@@ -1,9 +1,9 @@
-"""THE PICTURES THE GAME DRAWS THE 3D FIGHT FROM (update397): python3 tools/blender/iso_layers.py <dir> [open,hole,dark,shut,front,gun,gunback,car,leaf,shadow,crew] [samples 32]
+"""THE PICTURES THE GAME DRAWS THE 3D FIGHT FROM (update397): python3 tools/blender/iso_layers.py <dir> [open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow] [samples 32]
 Raw renders at twice the game's Full HD size; iso_to_game.py trims them into art/iso_*. One camera for all of them: VIEW B, 103.2 px
 to a metre, the ship's picture 960 x 600 about TARGET (js/iso.js holds the same numbers)."""
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); os.environ['CREW'] = '0'
-ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,hole,dark,shut,front,gun,gunback,car,leaf,shadow,crew').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
+ME = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else 'open,dark,shut,front,gun,gunback,car,leaf,hatch,shadow').split(','), int(sys.argv[3]) if len(sys.argv) > 3 else 32
 src = open(os.path.join(HERE, 'iso_scout.py'), encoding='utf-8').read(); __file__ = os.path.join(HERE, 'iso_scout.py'); exec(compile(src[:src.rindex("if __name__ == '__main__':")], 'iso_scout', 'exec'))
 OUT, WHAT, N = ME                                                   # (the ship's own script has names of its own)
 from iso_crew import Crew, SUITS
@@ -16,11 +16,9 @@ def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2):
     for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
     eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink)
     bpy.context.scene.render.use_freestyle = bool(ink); bpy.ops.render.render(write_still=True); print('ok', name, flush=True)
-SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE'); HULL = (*SOLID, 'KLAPA')
+SOLID = ('STATEK', 'NITY', 'KADLUB_DRUGA_STRONA', 'NITY_DRUGA_STRONA', 'PANCERZ_DRUGA_STRONA', 'WNETRZE', 'KLAPA', 'KRATY', 'SCIANA', 'SZYBA', 'LAMPY'); HULL = SOLID
 os.makedirs(OUT, exist_ok=True)
 if 'open' in WHAT: only(*HULL); shoot('open')
-if 'hole' in WHAT:                                                  # the hatch in the upper deck open (the lift's shaft)
-    sc = bpy.context.scene; only(*SOLID); sc.render.use_border = True; sc.render.use_crop_to_border = False; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = .22, .50, .28, .72; shoot('hole'); sc.render.use_border = False
 if 'shut' in WHAT: only(*HULL, 'DACH', 'NITY_DACH'); shoot('shut')
 if 'gun' in WHAT: only('DZIALO'); shoot('gun')
 if 'gunback' in WHAT:
@@ -28,13 +26,14 @@ if 'gunback' in WHAT:
     for o in ob: o.matrix_world = T @ o.matrix_world
     shoot('gunback')
     for o in ob: o.matrix_world = T @ o.matrix_world
-if 'car' in WHAT: only('WINDA'); shoot('car')
-if 'leaf' in WHAT: only('DRZWI'); shoot('leaf')
+if 'car' in WHAT: only('WINDA', 'LAMPY'); shoot('car')
+if 'leaf' in WHAT: only('DRZWI', 'LAMPY'); shoot('leaf')
+if 'hatch' in WHAT: only('WLAZ', 'LAMPY'); shoot('hatch')
 if 'dark' in WHAT:
     keep = [(l, l.energy) for l in bpy.data.lights if l.name.startswith('Lampa pokoju')]
     for l, _ in keep: l.energy = .8; l.color = (.45, .6, 1)
     dim = []
-    for m in (AMBER, CYAN, CORE, GREEN, RED):
+    for m in (AMBER, CYAN, CORE, GREEN, RED, ZIEL, NIEBO):
         r = next(q for q in m.node_tree.nodes if q.type == 'MAP_RANGE'); dim.append((r, r.inputs['To Min'].default_value, r.inputs['To Max'].default_value)); r.inputs['To Min'].default_value = 0; r.inputs['To Max'].default_value = .035
     only(*HULL); shoot('dark')
     for l, e in keep: l.energy = e; l.color = (1.0, .82, .62)
@@ -63,14 +62,16 @@ if 'crew' in WHAT:
             x, y = (i % COLS + .5) * CW - COLS * CW / 2, rows * CH / 2 - (i // COLS) * CH - 54; C.man(T0 + RIGHT * (x / PX) + UP * (y / PX), 'sheet', f, a, t, where=name, **GREY)
         for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name != name
         shoot(name, COLS * CW, rows * CH, T0, 48 if name == 'crew' else 8, 1.0 if name == 'crew' else 0)
-if 'front' in WHAT:                                                 # what stands nearer than her people: the same ship cut at their backs
+if 'front' in WHAT:                                                 # masks: what stands nearer than her people, each kind by itself, cut at their backs
     only(*HULL); dg = bpy.context.evaluated_depsgraph_get(); m = bpy.data.materials.new('maska'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); e = n.new('ShaderNodeEmission'); o_ = n.new('ShaderNodeOutputMaterial'); l.new(e.outputs[0], o_.inputs[0])
-    objs = [(o, k) for c, k in (('STATEK', 'PRZOD'), ('NITY', 'PRZOD'), ('WNETRZE', 'PRZOD'), ('KLAPA', 'PRZOD_KLAPA')) for o in bpy.data.collections[c].objects]
-    for o, where in objs:
-        if o.type not in ('MESH', 'CURVE'): continue
-        ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, -18.2 * U, 0)), plane_no=Vector((0, 1, 0)), clear_outer=True)
-        if not bm.faces: bm.free(); continue
-        q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll(where).objects.link(bpy.data.objects.new('przod', q))
-    for name, k in (('front', 'PRZOD'), ('fronthatch', 'PRZOD_KLAPA')):
-        for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name != k
+    for name, cols, cut in (('front', ('STATEK', 'NITY', 'LUK'), -18.2), ('walls', ('SCIANA',), -4.5), ('slab', ('KLAPA', 'KRATY'), 40), ('bars', ('KRATY',), 40)):
+        for c in cols:
+            for o in list(bpy.data.collections[c].objects) if c in bpy.data.collections else []:
+                if o.type not in ('MESH', 'CURVE'): continue
+                if name == 'slab' and c == 'KRATY' and not 278 <= (o.matrix_world @ Vector(o.bound_box[0])).x / U <= 323: continue
+                ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); bm = bmesh.new(); bm.from_mesh(me); bm.transform(o.matrix_world); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, cut * U, 0)), plane_no=Vector((0, 1, 0)), clear_outer=True)
+                if not bm.faces: bm.free(); continue
+                q = bpy.data.meshes.new('przod'); bm.to_mesh(q); bm.free(); q.materials.clear(); q.materials.append(m); coll('MASKA ' + name).objects.link(bpy.data.objects.new('przod', q))
+    for name in ('front', 'walls', 'slab', 'bars'):
+        for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name != 'MASKA ' + name
         shoot(name, n=8, ink=0)
