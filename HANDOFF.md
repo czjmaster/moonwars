@@ -516,7 +516,13 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update404 (jj 29.12 14:47 „załadowane, działaj dalej"): Set, Sobek, Hathor i Nephthys w 3D; cały sektor 1 dla Bastet w 3D
+## 5-0. update405 (plan p. 5, 30.12): modele Khnum i Montu na obrazkach, części Terry w iso_house.py
+- **Gra bez zmian** (`GAME_VERSION` zostaje 0.404): to same modele, jj ocenia obrazki.
+- **`tools/blender/iso_house.py` zna Terrę**: `begin('terra', seed)` i funkcje `tr_*` (dysze parami, klamry, mostek, gniazdo, działo, głowa `tr_beak`, kły `tr_jaw`, goła ściana krótszego pokładu `tr_end`, stopień między pokładami `tr_step`, nogi, pancerz). Kształty z Basteta (`hull_scout.py`), ale Bastet dalej ma własny skrypt `iso_scout.py`.
+- **`iso_khnum.py`**: trzy pokłady schodkami, właz tylko na górnym dziobie. **`iso_montu.py`**: dwa pokłady przesunięte o pokój, górne dysze na ramie. Oba mają już `AT`, `BOW`, `LIFT`, `DECKY`, `GUN` (Khnum też `FRAME`, `GROUND`) dla `iso_layers.py`.
+- **Na „tak" od jj**: warstwy, wpis w `iso_to_game.py` (dom `terra`, arkusz modułów `mods` już jest) i w `HULLS`. **Nowe dla `js/iso.js`**: dysze stoją w różnych miejscach wzdłuż statku (Khnum +300 / +150 / 0, Montu +88 / 0), a `drives` ma dziś jedno x dla wszystkich; górny pokład Khnum zaczyna się od windy (428), górny Montu od 278.
+
+## 5-0a00000000000000000000000. update404 (jj 29.12 14:47 „załadowane, działaj dalej"): Set, Sobek, Hathor i Nephthys w 3D; cały sektor 1 dla Bastet w 3D
 - **Cztery nowe wpisy w `HULLS`**: `enemy_frigate` (Set, `set_`), `enemy_gunship` (Sobek, `sobek_`), `enemy_hathor` (`hathor_`), `enemy_nephthys` (`nephthys_`). Każda zwykła walka Bastet w sektorze 1 może być w 3D (sekcja 565 losuje wrogów i sprawdza każdego). Khnum i Montu są z Terry, gra ich Bastet w sektorze 1 nie daje.
 - **Pegasus ma arkusz modułów** (`art/iso_mods_pegasus.webp`, z Seta; bierze go też Hathor). Sobek bierze arkusz Phoenix, Nephthys arkusz Aquarius.
 - **Dwa działa** (Sobek, Nephthys): model daje jedno działo (`GUN` = przednie gniazdo, w trybie warstw tylko ono: `'LAYERS' in globals()`), gra stawia je w dwóch gniazdach z `socks`.

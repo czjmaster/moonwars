@@ -10,6 +10,13 @@ from iso_parts import N
 F, B = -60, 50
 UPY, MDY, LOY = 60, 165, 270                                        # the ceilings of three decks; a hull of two has UPY and MDY
 METALS = {
+    'terra': dict(                                                  # as on Bastet (hull_scout.py)
+        STAL=('Stal', (0.086, 0.063, 0.047), dict(worn=(0.50, 0.42, 0.33), rough=0.50, metallic=0.45, wear=0.95, dirt=0.72, grain=0.30, soot=0.30)),
+        JASNA=('Stal jasna', (0.140, 0.105, 0.079), dict(worn=(0.60, 0.51, 0.41), rough=0.46, metallic=0.40, wear=1.0, dirt=0.66, grain=0.26, soot=0.28)),
+        CIEMNA=('Stal ciemna', (0.026, 0.021, 0.019), dict(worn=(0.20, 0.17, 0.14), rough=0.60, metallic=0.50, wear=0.55, dirt=0.60, grain=0.35)),
+        LUFA=('Metal dysz', (0.100, 0.088, 0.078), dict(worn=(0.60, 0.53, 0.45), rough=0.34, metallic=0.85, wear=0.95, dirt=0.70, grain=0.35, soot=0.35)),
+        POMAR=('Pomaranczowy', (0.520, 0.128, 0.008), dict(worn=(0.40, 0.30, 0.22), rough=0.44, metallic=0.20, wear=0.95, dirt=0.62, grain=0.22)),
+        GUMA=('Guma', (0.020, 0.018, 0.018), dict(worn=(0.10, 0.09, 0.08), rough=0.75, metallic=0.05, wear=0.50, dirt=0.50))),
     'phoenix': dict(
         STAL=('Stal', (0.066, 0.031, 0.027), dict(worn=(0.42, 0.26, 0.21), rough=0.50, metallic=0.42, wear=0.90, dirt=0.72, grain=0.32, soot=0.35)),
         JASNA=('Stal jasna', (0.112, 0.054, 0.046), dict(worn=(0.52, 0.33, 0.27), rough=0.46, metallic=0.38, wear=0.95, dirt=0.66, grain=0.28, soot=0.30)),
@@ -34,7 +41,7 @@ METALS = {
         POMAR=('Blekit', (0.050, 0.235, 0.430), dict(worn=(0.45, 0.70, 0.90), rough=0.38, metallic=0.25, wear=0.80, dirt=0.50, grain=0.22)),
         GUMA=('Guma', (0.018, 0.020, 0.024), dict(worn=(0.09, 0.10, 0.11), rough=0.75, metallic=0.05, wear=0.50, dirt=0.50))),
 }
-LIGHTS = {'phoenix': (((1.0, 0.055, 0.012), 1.0, 6.0, (0.40, 0.012, 0.004)), ((1.0, 0.16, 0.03), 1.25, 14.0)), 'aquarius': (((0.05, 0.55, 1.0), 1.0, 6.0, (0.01, 0.10, 0.32)), ((0.06, 0.85, 1.0), 1.2, 13.0)), 'pegasus': (((0.04, 0.42, 0.85), 1.0, 5.0, (0.01, 0.12, 0.34)), ((0.05, 0.72, 1.0), 1.25, 14.0))}
+LIGHTS = {'terra': (((1.0, 0.36, 0.03), 0.95, 5.0, (0.42, 0.075, 0.004)), ((0.80, 0.86, 0.10), 1.15, 14.0)), 'phoenix': (((1.0, 0.055, 0.012), 1.0, 6.0, (0.40, 0.012, 0.004)), ((1.0, 0.16, 0.03), 1.25, 14.0)), 'aquarius': (((0.05, 0.55, 1.0), 1.0, 6.0, (0.01, 0.10, 0.32)), ((0.06, 0.85, 1.0), 1.2, 13.0)), 'pegasus': (((0.04, 0.42, 0.85), 1.0, 5.0, (0.01, 0.12, 0.34)), ((0.05, 0.72, 1.0), 1.25, 14.0))}
 def begin(house, seed=7, w=900):
     reset(); kit.COL.clear(); sheet(w, 314); kit.SH = Q.Plain(w, 314); random.seed(seed); kit._BOLT.clear()
     m = {k: metal(n, c, **o) for k, (n, c, o) in METALS[house].items()}; g, l = LIGHTS[house]
@@ -271,6 +278,105 @@ def pg_panel(x, y, w=150):
         slit(m, y + 40, 48, 9, f - 7, N.LAMPA, N.SZARA, **D)
     beam(a, b, [(f - 1, y + 81), (f - 4, y + 84), (f - 4, y + 100), (f, y + 104), (f + 4, y + 104), (f + 4, y + 81)], N.SZARA, 1.0, **D)
     for q in ((m - 11,) if w < 60 else (a + 14, b - 36)): [box(q, y + 87 + i * 4.6, q + 22, y + 89.4 + i * 4.6, f - 5.4, f - 2, N.CIEMNA, .5, **D) for i in range(3)]
+
+# ══ TERRA (update405): brown plates, orange clamps and blades, drives in pairs, long jaws under her bow — Bastet's own shapes, hull_scout.py ══
+def tr_clamp(x, y, up=True):
+    """The orange clamp at a post: on the roof's edge or the keel's."""
+    s = 1 if up else -1; pr(cham(x - 8.5, min(y - 1 * s, y - 16 * s), x + 8.5, max(y - 1 * s, y - 16 * s), 2.5), 1, 7, N.POMAR, 1.2); nit([(x, y - 8.5 * s)], F - 7.4, 2.0, N.STAL)
+def tr_edges(L, y, up=True, lamp=(), h=14):
+    s = 1 if up else -1
+    for i, (a, b) in enumerate(L):
+        pr([(a, y - s * 2), (a, y - s * (h - 4)), (a + 6, y - s * h), (b - 6, y - s * h), (b, y - s * (h - 4)), (b, y - s * 2)], 0, 4, N.JASNA, 1.2); nit([(a + 7, y - s * h * .5), (a + 12, y - s * h * .5), (b - 12, y - s * h * .5), (b - 7, y - s * h * .5)], F - 4.4, 1.3, N.STAL)
+        if i in lamp: slit((a + b) / 2, y - s * h * .5, 20, 3, F - 4)
+def tr_drive(cy, dx=0, ds=(-39, 29)):
+    """A pair of drives side by side and the clamp that holds them; `dx`: how far ahead of the lowest stern they stand."""
+    X = lambda q: [(x + dx, r) for x, r in q]
+    for d in ds:
+        lathe(cy, d, X([(62, 9), (50, 13), (38, 18.5), (26, 24.5), (17, 28), (15, 29.2), (15.6, 31.4), (18.5, 32.6), (22.5, 32.6), (24.5, 30.6), (27, 30.6), (28.5, 33.0), (33, 33.0), (34.5, 30.2), (46, 30.2), (47.5, 33.4), (57, 33.4), (58.5, 31.4), (61, 31.4), (63, 34), (74, 34), (77, 30), (98, 30), (98, 12)]), N.LUFA)
+        staves(cy, d, 40.6 + dx, 31.4, 26, (12.8, 3.4, 3.4), (N.STAL,)); staves(cy, d, 68.5 + dx, 34.2, 18, (11, 5, 2.4), (N.CIEMNA,)); lathe(cy, d, X([(24.8, 30.0), (24.8, 31.4), (26.8, 31.4), (26.8, 30.0)]), N.POMAR, name='obrecz', cap=False)
+    pr([(x + dx, cy + y) for x, y in ((63, -37), (82, -40), (93, -30), (93, 30), (82, 40), (63, 37), (75, 22), (75, -22))], -6, 9, N.POMAR, 2.0); pr([(80 + dx, cy - 25), (88 + dx, cy - 25), (88 + dx, cy + 25), (80 + dx, cy + 25)], 8, 11, N.CIEMNA, .8); slit(84 + dx, cy, 3, 18, F - 11)
+    nit([(76 + dx, cy - 33), (76 + dx, cy + 33), (84 + dx, cy - 20), (84 + dx, cy + 20)], F - 11.4, 1.6)
+def tr_stern(x, y0, y1):
+    """The bulkhead behind the wall at x, pipes standing on its face."""
+    prism([(x - 30, y0 + 6), (x - 22, y0), (x, y0), (x, y1), (x - 22, y1), (x - 30, y1 - 8)], F, B, N.CIEMNA, 1.6); pr([(x - 14, y0 + 10), (x - 1, y0 + 4), (x - 1, y1 - 4), (x - 14, y1 - 8)], 0, 4, N.STAL, 1.4); nit([(x - 7.5, y0 + 20 + i * (y1 - y0 - 40) / 3) for i in range(4)], F - 4.4, 1.5)
+    [ribbed_v(x - 22, y0 + 12, y1 - 12, d, 2.8) for d in (F - 1, F + 6)]
+def tr_step(x, y, back=150):
+    """Where a deck stands on the one below it, further ahead: the brace that comes down from its stern along the lower roof. `y`: the lower ceiling."""
+    pr([(x - back, y - 3), (x - back + 9, y - 15), (x - 44, y - 15), (x - 22, y - 38), (x + 2, y - 38), (x + 2, y - 3)], 0, 5, N.STAL, 2.0); pr([(x - back + 8, y - 5), (x - back + 13, y - 12), (x - 40, y - 12), (x - 19, y - 34), (x - 4, y - 34), (x - 4, y - 27), (x - 15, y - 27), (x - 34, y - 5)], 4, 7, N.JASNA, 1.2); nit([(x - back + 18, y - 8.5), (x - 48, y - 8.5), (x - 10, y - 30.5)], F - 7.4, 1.4, N.STAL)
+    for d in (F + 22, B - 20): ribbed(x - back + 14, x - 36, y - 17, d, 4.0, 13)
+    [box(x - back + 22 + i * 30, y - 19, x - back + 42 + i * 30, y - 14, -26, 16, N.JASNA if i % 2 else N.CIEMNA, 1.2) for i in range(max(1, int((back - 66) / 30)))]
+def tr_cowl(x, y0):
+    """The roof's end that reaches out over the drives."""
+    for m, a, b, k in ((N.STAL, 0, 5, 0), (N.JASNA, 5, 7, 1)): pr([(x - 78 + 5 * k, y0 + 21 - 3 * k), (x - 78 + 5 * k, y0 + 15 + k), (x - 66, y0 + 9 + 2 * k), (x - 48, y0 + 9 + 2 * k), (x - 34, y0 - 3 + 3 * k), (x - 2 - 3 * k, y0 - 3 + 3 * k), (x - 2 - 3 * k, y0 + 8 - 2 * k), (x - 28, y0 + 9 - k), (x - 42, y0 + 21 - 3 * k)], a, b, m, 1.6)
+    prism([(x - 78, y0 + 15), (x - 66, y0 + 9), (x - 48, y0 + 9), (x - 34, y0 - 3), (x - 4, y0 - 3), (x - 4, y0 + 6), (x - 30, y0 + 7), (x - 46, y0 + 16)], F, B, N.STAL, 1.8)
+    for d in (-34, -5, 24): [box(x - 63 + i * 5, y0 + 4, x - 60.4 + i * 5, y0 + 12, d - 9, d + 9, N.LUFA, .4) for i in range(3)]
+def tr_bridge(cx=203):
+    q = lambda L: [(cx + x, y) for x, y in L]
+    prism(q([(-67, 46), (-47, 20), (-31, 9), (31, 9), (47, 20), (67, 46)]), -40, 30, N.STAL, 2.4)
+    for a, b in ((-45, -39), (29, 35)): prism(q([(-50, 40), (-34, 18), (34, 18), (50, 40)]), a, b, N.SZYBA, .5)
+    prism(q([(-46, 20), (-33, 9.6), (33, 9.6), (46, 20)]), -48, 38, N.JASNA, 1.8); prism(q([(-68, 47), (-57, 39), (57, 39), (68, 47)]), -49, 39, N.JASNA, 1.8)
+    for s in (-1, 1): [prism(q([(s * 38, 18), (s * 47, 18), (s * 68, 44), (s * 53, 44)][::s]), a, b, N.STAL, 1.4) for a, b in ((-48, -40), (30, 38))]
+    for a, b in ((-17, -25), (0, 0), (17, 25)): tube((cx + a, 18, -45), (cx + b, 40, -45), 1.3, N.CIEMNA, n=12, bev=0)
+    box(cx - 24, 6, cx + 24, 10, -22, 12, N.STAL, 1.8); tube((cx, 7, -5), (cx, 2, -5), 9, N.JASNA, n=36, bev=2.5); tube((cx, 2, -5), (cx, -1, -5), 4, N.LAMPA, n=24, bev=.8); [box(cx - 30, 7.6, cx + 30, 10, d - 1.2, d + 1.2, N.POMAR, .5) for d in (-34, 24)]
+    tube((cx - 42, 14, -5), (cx - 42, -26, -5), 1.3, N.STAL, n=12, bev=0); [tube((cx - 42, y, -5 - r), (cx - 42, y, -5 + r), .9, N.STAL, n=10, bev=0) for y, r in ((-13, 8), (-19, 5))]; tube((cx - 42, -26, -5), (cx - 42, -29, -5), 2.1, N.LAMPA, n=14, bev=.5); nit(q([(-28, 14), (0, 14), (28, 14)]), -48.6, 1.4, N.STAL)
+def tr_socket(cx):
+    prism([(cx - 55, 44), (cx - 42, 31), (cx + 42, 31), (cx + 55, 44)], -48, 38, N.STAL, 2.0); collar(cx, 24, -4, 38, 27, 12, N.STAL, 1.4); collar(cx, 18.6, -4, 35, 26, 11, N.JASNA, 1.6); tube((cx, 31, -4), (cx, 25, -4), 26, N.CZERN, n=48, bev=0); top = kit.SH.P(cx, 18.6, -4)
+    for k in range(12): a = 2 * math.pi * (k + .5) / 12; o = bolt(0, 0, 0, N.STAL, 1.5); o.location = (top.x + math.cos(a) * 30.5 * U, top.y + math.sin(a) * 30.5 * U, top.z); o.scale = (1, 1, .6)
+def tr_gun(cx): _gun(cx, [(-27, 12), (-24, -4), (-8, -12), (12, -12), (26, -4), (28, 8), (22, 12)], [(-16, 8), (-12, -6), (8, -6), (16, 2), (16, 8)], (N.JASNA, N.STAL), N.POMAR)
+def tr_back(a, b):
+    """Plates and coolers on the roof between what stands there."""
+    box(a, 30.5, b, 36, -26, 16, N.STAL, 2.0); box(a + 5, 28.8, b - 5, 33, -18, 8, N.JASNA, 1.4); box(a + 9, 27.9, b - 9, 31, -7.5, -2.5, N.POMAR, .6); [box(a + 10, 28.2, b - 10, 31, d - 1.2, d + 1.2, N.CZERN, .3) for d in (-14, 4)]
+    for s in (F + 14, B - 24): box(a, 32.5, b, 36, s, s + 10, N.CIEMNA, .8); [box(x, 28, x + 1.8, 35, s + 1, s + 9, N.LUFA, .3) for x in range(int(a) + 3, int(b) - 3, 5)]
+def tr_legs(a, y, w=100):
+    prism([(a, y + 12), (a + w, y + 12), (a + w, y + 38), (a, y + 38)], F + 6, B - 6, N.CZERN, .5); pr(cham(a, y + 16, a + w, y + 39, 6), -4, 6, N.JASNA, 1.8); pr([(a + w / 2 - 17, y + 19), (a + w / 2 + 17, y + 19), (a + w / 2 + 12, y + 27), (a + w / 2 - 12, y + 27)], 5, 8, N.CIEMNA, .8); pr([(a + 14, y + 30.5), (a + w - 14, y + 30.5), (a + w - 14, y + 34), (a + 14, y + 34)], 5, 8, N.POMAR, .6); nit([(a + 10, y + 23), (a + w - 10, y + 23), (a + 20, y + 23), (a + w - 20, y + 23)], F - 6.4, 1.5, N.STAL)
+def tr_vent(a, y, w=46): pr(cham(a, y + 14, a + w, y + 36, 2), -1, 4, N.STAL, 1.0); [beam(a + 4, a + w - 4, [(F - 6, y + 20 + i * 4.4), (F - 4.4, y + 18 + i * 4.4), (F - 2, y + 18.6 + i * 4.4), (F - 4, y + 21.4 + i * 4.4)], N.CIEMNA, .3, 1) for i in range(4)]
+def tr_belly(a, y, w=92): pr(cham(a, y + 15, a + w, y + 36, 6), 0, 4, N.JASNA, 1.6); slit(a + w / 2, y + 25.5, 28, 5, F - 4); nit([(a + 9, y + 19), (a + 9, y + 32), (a + w - 9, y + 19), (a + w - 9, y + 32)], F - 4.4, 1.5, N.STAL)
+def tr_heel(x, y):
+    """The corner under her lowest drives."""
+    for s, a, b, m in (((0, 0, 0), -2, 4, N.STAL), ((3, 3, 5), 4, 7, N.JASNA)): pr([(x - 76 + s[0], y - 6 + s[1]), (x - 34, y - 6 + s[1]), (x - 22, y + 3), (x - 2, y + 6), (x - 2, y + 37 - s[2]), (x - 24, y + 37 - s[2]), (x - 40, y + 20 - s[2]), (x - 60, y + 8 - s[1]), (x - 76 + s[0], y + 3)], a, b, m, 1.8)
+    slit(x - 52, y + .5, 20, 4, F - 7)
+def tr_beak(x, yt):
+    """Her head on the wall at x, for the deck under `yt`: a wedge, its orange blade underneath, a lamp for an eye."""
+    y = yt - 60; T = x + 120; nr = lambda o: narrow(o, x + 4, T + 4, .80); q = lambda L: [(x + a, y + b) for a, b in L]
+    nr(prism(q([(18, 43), (58, 46), (115, 91), (115, 98), (50, 141), (34, 160), (18, 181)]), F, B, N.STAL, 3.0)); hollow(x, y + 43, y + 181, [yt])
+    pr(q([(3, 50), (18, 50), (18, 176), (3, 176)]), -2, 4, N.STAL, 1.4); pr(q([(7, 62), (14, 62), (14, 164), (7, 164)]), 3, 6, N.JASNA, .8)
+    for a, b in ((F - 5, F), (B, B + 5)):
+        s = -1 if a < 0 else 1; o_ = lambda k: (a - (k if s < 0 else 0), b + (k if s > 0 else 0))
+        nr(prism(q([(20, 49), (56, 49), (108, 90), (78, 90), (50, 69), (20, 69)]), *o_(3), N.JASNA, 2.0)); nr(prism(q([(20, 72), (48, 72), (77, 93), (45, 116), (20, 116)]), a, b, N.STAL, 1.6)); nr(prism(q([(20, 120), (43, 120), (50, 130), (31, 155), (20, 166)]), *o_(1), N.JASNA, 1.8))
+        nr(prism(q([(118, 94), (81, 95), (34, 131), (40, 137), (54, 138)]), *o_(6), N.POMAR, 2.0)); [nr(prism(q([(88 - i * 13, 97.5 + i * 9.2), (95 - i * 13, 97.5 + i * 9.2), (89 - i * 13, 102.5 + i * 9.2), (82 - i * 13, 102.5 + i * 9.2)]), *o_(7.4), N.CZERN, .3)) for i in range(4)]
+    port(x + 112, yt + 34); o = set(coll('STATEK').objects); slit(x + 44, y + 92.5, 24, 5.4, F - 3); [nr(z) for z in coll('STATEK').objects if z not in o]
+    nit(q([(25, 54), (25, 64), (25, 78), (25, 110)]), F - 8.2, 1.5, N.STAL)
+def tr_jaw(x, y, long=0, root=0):
+    """A jaw: it grows out of the hull where a shorter deck ends (the wall at x, its floor's bottom y), one on either side, the orange blade under its tip.
+    `long`: how much further it reaches; `root`: how far back its beam goes."""
+    q = lambda L: [(x + a + (long if a > 60 else long * .3 if a > 20 else 0), y + b) for a, b in L]; T = x + 124 + long
+    def nr(o):
+        for v in o.data.vertices: t = max(0, min(1, (v.co.x / U - x - 40) / (T - x - 40))); v.co.y += (1 if v.co.y / U < -5 else -1) * 13 * t * U
+        return o
+    for s in (-1, 1):
+        D = lambda a, b: (F - b, F - a) if s < 0 else (B + a, B + b); p = lambda L, a, b, m, bev=1.8: nr(prism(q(L), *D(a, b), m, bev))
+        p([(-6 - root, -3), (14, -3), (34, -27), (62, -27), (74, -38), (114, -38), (122, -26), (122, -17), (68, 19), (22, 19), (4, 15), (-6 - root, 15)], -26, 1, N.STAL, 2.4)
+        p([(66, -28), (77, -35), (112, -35), (118, -27), (102, -22), (84, -14), (50, -14), (56, -24)], 1, 5, N.JASNA); p([(18, -4), (37, -23), (52, -23), (45, -10), (62, -8), (52, 5), (30, 15), (8, 12)], 0, 4, N.JASNA); p([(66, -9), (88, -10), (66, 12), (40, 15), (58, 4)], 0, 3, N.STAL, 1.2)
+        p([(125, -23), (103, -18), (84, -7), (58, 17), (70, 20), (124, -14)], 1, 8, N.POMAR); [nr(prism([(x + long + 112 - i * 13, y - 18 + i * 7.6), (x + long + 119 - i * 13, y - 19 + i * 7.6), (x + long + 110 - i * 13, y - 9 + i * 7.6), (x + long + 103 - i * 13, y - 8 + i * 7.6)], *D(6, 9.4), N.CZERN, .3)) for i in range(4)]
+    prism([(x - 6, y + 1), (x + 34, y + 1), (x + 44, y - 8), (x + 62 + long * .5, y - 8), (x + 62 + long * .5, y + 4), (x + 30, y + 16), (x - 6, y + 16)], F + 12, B - 12, N.CIEMNA, 1.8); [box(x + 24 + i * 12, y - 9, x + 31 + i * 12, y + 2, F + 20, B - 20, N.STAL, 1.2) for i in range(3)]      # what joins the two
+    slit(x + 52 + long * .6, y - 1, 20, 4.6, F - 4); nit([(x + 14, y + 7), (x + 40 + long * .3, y - 17), (x + 84 + long, y - 30)], F - 5.4, 1.5, N.STAL)
+def tr_end(x, y0, y1, reach=70):
+    """The bare wall a shorter deck ends with: a frame, feed lines that come down it and go off along the jaw."""
+    box(x + 3, y0, x + 19, y1, F, B, N.STAL, 1.8); pr([(x + 4, y0 + 2), (x + 30, y0 + 2), (x + 21, y0 + 14), (x + 21, y1 - 12), (x + 26, y1), (x + 4, y1)], -1, 4, N.JASNA, 1.6); [box(x + 18, y0 + 14 + i * 24, x + 22, y0 + 32 + i * 24, -34, 24, N.JASNA if i % 2 else N.CIEMNA, 1.2) for i in range(int((y1 - y0 - 20) / 24))]; nit([(x + 12, y0 + 10), (x + 12, y1 - 10), (x + 12, (y0 + y1) / 2)], F - 4.4, 1.5, N.STAL)
+    for i, d in enumerate((F + 7, F + 17, B - 12)): X = x + 28 + i % 2 * 8; Y = y1 - 14 - i % 2 * 9; elbow([(X + 26, y0 + 4, d), (X + 8, y0 + 6, d), (X, y0 + 15, d), (X, Y - 12, d), (X + 10, Y, d), (X + reach, Y, d)], 4.4, N.GUMA if i == 1 else N.LUFA); [tube((q, Y, d), (q + 5, Y, d), 6.2, N.STAL, n=22, bev=.8) for q in range(int(X) + 22, int(X + reach) - 5, 22)]
+def tr_panel(x, y, w=150, kind=0):
+    a, b = x + 2, x + w - 2; f = F + 6; D = dict(where='DACH'); box(a, y, b, y + 105, f + 1, f + 7, N.CIEMNA, .6, **D); m = x + w / 2
+    if w < 60:
+        prism(cham(a, y + 1, b, y + 78, 5), f - 3, f + 3, N.STAL, 1.4, **D); prism(cham(m - 10, y + 9, m + 10, y + 69, 3), f - 6, f, N.CIEMNA, 1.2, **D); prism([(m - 5, y + 14), (m + 5, y + 14), (m + 5, y + 64), (m - 5, y + 64)], f - 7, f - 2, N.SZYBA, .3, **D); [box(m - 6, y + q - .9, m + 6, y + q + .9, f - 8.4, f - 3, N.CIEMNA, .3, **D) for q in (26.5, 39, 51.5)]; [bolt_(q, y + r, f - 3.4, N.STAL) for q in (a + 5, b - 5) for r in (9, 70)]
+    else:
+        prism(cham(a, y + 1, b, y + 78, 3), f - 2, f + 3, N.STAL, 1.2, **D); prism([(a + 25, y + 7), (b - 25, y + 7), (b - 17, y + 15), (b, y + 15), (b, y + 62), (b - 14, y + 62), (b - 26, y + 74), (a + 26, y + 74), (a + 14, y + 62), (a, y + 62), (a, y + 15), (a + 17, y + 15)], f - 6, f + 1, N.JASNA, 2.0, **D)
+        prism(cham(m - 37, y + 27, m + 37, y + 48, 4), f - 9, f - 3, N.CIEMNA, 1.2, **D); prism(cham(m - 31.5, y + 31, m + 31.5, y + 44, 1.5), f - 10, f - 4, N.SZYBA, .3, **D); [box(q - .9, y + 30, q + .9, y + 45, f - 11.4, f - 5, N.CIEMNA, .3, **D) for q in (m - 10.5, m + 10.5)]; prism([(m - 36, y + 25.5), (m + 36, y + 25.5), (m + 39, y + 29), (m + 39, y + 23), (m - 39, y + 23), (m - 39, y + 29)], f - 12, f - 4, N.STAL, .8, **D)
+        [bolt_(m + s * q, y + r, f - (6.4 if q < 60 or r in (20, 56) else 3), N.STAL) for s in (-1, 1) for q, r in ((67, 20), (67, 56), (46, 13), (46, 68), (68, 71))]; [box(m - s * 66 + i * 3.8 * s, y + 44 - 18 * (kind % 2), m - s * 66 + i * 3.8 * s + 1.5, y + 52 - 18 * (kind % 2), f - 6.6, f - 3, N.CZERN, .2, **D) for s in ((1, -1)[kind % 2],) for i in range(4)]
+        if kind % 3 == 0: prism([(m - 22, y + 57), (m + 22, y + 57), (m + 18, y + 66), (m - 18, y + 66)], f - 8, f - 3, N.STAL, 1.0, **D)
+        elif kind % 3 == 1: [tube((m + s * 26, y + 61, f - 9), (m + s * 26, y + 61, f - 3), 6, N.STAL, n=8, bev=1, **D) for s in (-1, 1)]; [box(m - 10 + i * 4, y + 57, m - 8.4 + i * 4, y + 64, f - 6.6, f - 3, N.CZERN, .2, **D) for i in range(6)]
+        else: box(m - 27, y + 56, m + 27, y + 66, f - 8, f - 3, N.CIEMNA, .8, **D); [prism([(m - 24 + i * 9, y + 58), (m - 19 + i * 9, y + 58), (m - 22 + i * 9, y + 64), (m - 27 + i * 9, y + 64)], f - 9, f - 6, N.POMAR, .3, **D) for i in range(6)]
+    beam(a, b, [(f - 1, y + 79), (f - 6, y + 83), (f - 6, y + 97), (f, y + 103.5), (f + 4, y + 103.5), (f + 4, y + 79)], N.STAL, 1.0, **D); beam(a, b, [(f - 2.4, y + 78.6), (f - 6.6, y + 81.4), (f - 6.2, y + 83), (f + 2, y + 80)], N.POMAR, .3, 1, **D)
+    for q in ((m - 12,) if w < 60 else (a + 14, b - 42)): box(q - 2, y + 84, q + 28 if w > 60 else q + 26, y + 97, f - 7.4, f - 4, N.CIEMNA, .8, **D); [box(q, y + 86 + i * 3.6, q + 26 if w > 60 else q + 24, y + 87.8 + i * 3.6, f - 8.6, f - 6, N.STAL, .3, **D) for i in range(3)]
 
 # ── a picture of her alone ──
 VIEW = {'B': (32, 24)}
