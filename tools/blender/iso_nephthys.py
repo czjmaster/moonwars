@@ -1,4 +1,4 @@
-"""NEPHTHYS IN 3D (update402, a picture first): Aquarius's two-gun hull in view B, after her side view (art/hull_enemy_nephthys*.png) — two whole ships one
+"""NEPHTHYS IN 3D (a picture in update402, in the fight since update404): Aquarius's two-gun hull in view B, after her side view (art/hull_enemy_nephthys*.png) — two whole ships one
 over the other, and nothing between them but the lift.
 python3 tools/blender/iso_nephthys.py <out.png> <open|shut> [k 2] [samples 32]"""
 import sys, os
@@ -6,7 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from iso_house import *
 begin('aquarius', 12)
 BAYS = [(x, y) for y in (UPY, LOY) for x in (128, 278, 473, 623)]
-insides({UPY: [128, 278, 473, 623], LOY: [128, 278, 473, 623]}, [(773, UPY), (773, LOY)], 428, (UPY, MDY, LOY), dict(zip(BAYS, ('piloting', 'weapons', 'shields', 'weapons', 'engines', 'oxygen', 'reactor', 'medbay'))), low_ends=[(473, MDY)])
+FIT = dict(zip(BAYS, ('piloting', 'weapons', 'shields', 'weapons', 'engines', 'oxygen', 'reactor', 'medbay')))
+insides({UPY: [128, 278, 473, 623], LOY: [128, 278, 473, 623]}, [(773, UPY), (773, LOY)], 428, (UPY, MDY, LOY), FIT, low_ends=[(473, MDY)])
 roof(104, 790); keel(104, 790, 165, 16); arm_roof(127, 790, 270); keel(104, 790, 375, 36); far(108, 60, 782, 172); far(108, 262, 782, 375)
 E = ((136, 272), (288, 346), (358, 420), (482, 542), (554, 614), (632, 692), (704, 764)); L4 = ((136, 272), (288, 418), (482, 614), (632, 764))
 aq_edges(E, 60); aq_edges(E, 375, False); aq_edges(L4, 166, False, True); aq_edges(L4, 268, True, True)
@@ -26,8 +27,9 @@ for a, b in ((252, 330), (346, 394), (510, 588), (604, 654)): ribbed(a, b, 399, 
 pr([(326, 390), (336, 385), (350, 385), (356, 390), (352, 411), (330, 411)], -4, 6, N.SZARA, 1.8); pr([(584, 390), (594, 385), (608, 385), (614, 390), (610, 411), (588, 411)], -4, 6, N.JASNA, 1.8)
 for y0, y1 in ((42, 181), (250, 408)): prism([(96, y0), (128, y0), (128, y1), (100, y1), (88, y1 - 20), (88, y0 + 20)], F, B, N.CIEMNA, 1.8)
 for cy in (109, 325): aq_drive(cy)
-aq_bridge(); [aq_socket(x) for x in (353, 548, 698)]; aq_gun(548); aq_gun(698)
+aq_bridge(); [aq_socket(x) for x in (353, 548, 698)]; GUN = (698, -4); [aq_gun(x) for x in ((698,) if 'LAYERS' in globals() else (548, 698))]      # the game puts one gun into either socket
 aq_dome(773, UPY, 38, 181); aq_dome(773, LOY, 252, 408)
 for i, (x, y) in enumerate(BAYS): aq_panel(x, y, teal=(i + i // 4) % 2 == 1)
 [aq_panel(428, y, 45) for y in (UPY, MDY, LOY)]
+BOW = 773; LIFT = 428; DECKY = (UPY, MDY, LOY); FRAME = (960, 700); GROUND = -2.3      # for iso_layers.py
 if __name__ == '__main__': alone(sys.argv)

@@ -14,7 +14,7 @@
  * layer lies on a layer to the pixel: open, dark, shut, front (what stands nearer than her people), guns, the lift's car, a
  * door's leaf, her shadow, her people (grey, painted here), the Moon (it repeats along her course).
  * WHAT IS A HULL'S OWN — her decks, her sockets, her drives, her way out, her scars — stands in HULLS (Bastet, Anubis in update401, Ra with
- * her three decks in update402); everything below asks it there and knows no ship by name.
+ * her three decks in update402, Set, Sobek, Hathor and Nephthys in update404); everything below asks it there and knows no ship by name.
  * ═════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -69,6 +69,23 @@ const Iso = (() => {
       drives: [17, [107, 219, 331], [-5], 33, 180], nose: [727, 108, -5], mid: 400, body: [130, 520],
       out: [[754, 142, -4, 22, 4, -9], null, [754, 352, -4, 22, 4, -9]], gone: [[732, 124, -4], null, [732, 334, -4]],
       scars: [[668, 384, 1], [300, 392, .8], [660, 74, .9], [440, 172, .7], [230, 34, .8], [180, 392, .8], [664, 280, .9], [560, 262, .7], [108, 270, .8], [440, 386, .7]] },
+    /* update404: Pegasus's two, Anubis's big sister, and the two ships in one */
+    enemy_frigate: { art: 'set_', house: 'pegasus', decks: [[128, 278, 323, 473, 623], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548], gun: 548,
+      drives: [13, [108, 222], [-5], 34, 180], nose: [744, 110, -5], mid: 400, body: [130, 520],
+      out: [[766, 146, -4, 22, 4, -9], [766, 262, -4, 22, 4, -9]], gone: [[744, 124, -4], [744, 246, -4]],
+      scars: [[668, 262, 1], [300, 294, .8], [650, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [646, 120, .9], [560, 52, .7], [112, 150, .8], [440, 296, .7]] },
+    enemy_gunship: { art: 'sobek_', house: 'phoenix', decks: [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548, 698], gun: 698,
+      drives: [14, [108, 220], [-5], 34, 190], nose: [926, 95, -43], mid: 480, body: [130, 640],
+      out: [[900, 150, -4, 22, 4, -9], [726, 246, -6, 19, 0, -9]], gone: [[880, 124, -4], [704, 230, -4]],
+      scars: [[668, 292, 1], [300, 294, .8], [800, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [760, 160, .9], [560, 52, .7], [112, 150, .8], [440, 296, .7]] },
+    enemy_hathor: { art: 'hathor_', house: 'pegasus', decks: [[128, 278, 428, 473, 623, 773], [128, 278, 428, 473]], lift: 428, socks: [548, 698], gun: 698,
+      drives: [13, [108, 222], [-5], 34, 180], nose: [902, 112, -5], mid: 520, body: [130, 670],
+      out: [[924, 146, -4, 22, 4, -9], null], gone: [[902, 124, -4], null],
+      scars: [[620, 288, 1], [300, 294, .8], [810, 80, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [560, 172, .9], [700, 52, .7], [112, 150, .8], [440, 290, .7]] },
+    enemy_nephthys: { art: 'nephthys_', house: 'aquarius', decks: [[128, 278, 428, 473, 623, 773], [428, 473], [128, 278, 428, 473, 623, 773]], lift: 428, socks: [353, 548, 698], gun: 698, rise: [50, 14],
+      drives: [17, [109, 325], [-5], 33, 180], nose: [877, 108, -5], mid: 450, body: [130, 640],
+      out: [[904, 142, -4, 22, 4, -9], null, [904, 352, -4, 22, 4, -9]], gone: [[882, 124, -4], null, [882, 334, -4]],
+      scars: [[820, 360, 1], [300, 392, .8], [810, 84, .9], [440, 172, .7], [230, 34, .8], [180, 392, .8], [800, 282, .9], [600, 264, .7], [108, 312, .8], [560, 386, .7]] },
   };
   const has = (ship) => !!ship && !!HULLS[ship.layoutKey];
   const H = (ship) => HULLS[ship?.layoutKey] ?? HULLS.scout;

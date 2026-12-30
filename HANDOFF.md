@@ -516,7 +516,17 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update403 (jj 29.12 08:33, plan p. 4): walka 3D w zwykłej grze, z przełącznikiem
+## 5-0. update404 (jj 29.12 14:47 „załadowane, działaj dalej"): Set, Sobek, Hathor i Nephthys w 3D; cały sektor 1 dla Bastet w 3D
+- **Cztery nowe wpisy w `HULLS`**: `enemy_frigate` (Set, `set_`), `enemy_gunship` (Sobek, `sobek_`), `enemy_hathor` (`hathor_`), `enemy_nephthys` (`nephthys_`). Każda zwykła walka Bastet w sektorze 1 może być w 3D (sekcja 565 losuje wrogów i sprawdza każdego). Khnum i Montu są z Terry, gra ich Bastet w sektorze 1 nie daje.
+- **Pegasus ma arkusz modułów** (`art/iso_mods_pegasus.webp`, z Seta; bierze go też Hathor). Sobek bierze arkusz Phoenix, Nephthys arkusz Aquarius.
+- **Dwa działa** (Sobek, Nephthys): model daje jedno działo (`GUN` = przednie gniazdo, w trybie warstw tylko ono: `'LAYERS' in globals()`), gra stawia je w dwóch gniazdach z `socks`.
+- **Winda w innym miejscu** (Hathor, Nephthys): `LIFT = 428` w skrypcie i `lift: 428` w `HULLS`. Środkowy pokład Nephthys to sam szyb: `decks[1] = [428, 473]`.
+- **Czas renderowania**: ok. 11–13 minut na kadłub na dwóch rdzeniach, arkusz modułów korporacji drugie 12 (nie 45, jak pisaliśmy). Blender: `pip install bpy` (5.3.1, Python 3.13); kolejność jak w 5-0 update401.
+- Limit wielkości `art/` w testach 44 → 47 MB.
+- **Osłona dookoła statku nadal wyłączona** (`SHELL.on = false`): jj o niej jeszcze nie zdecydował.
+- Testy: sekcje 564 i 565, sesja 17 (pięciu wrogów po kolei), cofnięcia „#404".
+
+## 5-0a0000000000000000000000. update403 (jj 29.12 08:33, plan p. 4): walka 3D w zwykłej grze, z przełącznikiem
 - **Kiedy walka jest w 3D**: `_isoOpen()` w game.js, wołane raz, w `_startCombat` tuż przed `CombatManager.begin`. Warunki: OPTIONS → FIGHTS IN 3D (`fight3D`, domyślnie włączone), obrazki wczytane (`Iso.ready`; ładują się w tle od menu),
   oba kadłuby w `HULLS`, każdy moduł na obu ma obrazek (`_isoFits`; hangar i artyleria go nie mają), to nie boss. Inaczej stary widok. Dziś: Bastet na Anubisa i Ra. **Nowy kadłub w `HULLS` wchodzi do zwykłej gry sam.**
 - **Co się wtedy dzieje**: oba statki przesuwają się na miejsca widoku 3D (`shiftX/shiftY`), znikają włazy na rufie (`_bowOnly`), włączają się zasady walki 3D (`_isoRules`: ogień po kratkach, wolniejszy pojedynek z blokiem, strzelec na kolanie). `_scene3` pamięta, co przesunięto.

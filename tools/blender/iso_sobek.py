@@ -1,4 +1,4 @@
-"""SOBEK IN 3D (update402, a picture first): Phoenix's gunship in view B, after her side view (art/hull_enemy_gunship*.png) — Anubis's big sister: a bay
+"""SOBEK IN 3D (a picture in update402, in the fight since update404): Phoenix's gunship in view B, after her side view (art/hull_enemy_gunship*.png) — Anubis's big sister: a bay
 more on the upper deck, a long lower jaw under it, two guns.
 python3 tools/blender/iso_sobek.py <out.png> <open|shut> [k 2] [samples 32]"""
 import sys, os
@@ -6,7 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from iso_house import *
 begin('phoenix', 9)
 LO = MDY
-insides({UPY: [128, 323, 473, 623], LO: [128, 323, 473]}, [(773, UPY), (623, LO)], 278, (UPY, LO), dict(zip([(128, UPY), (323, UPY), (473, UPY), (623, UPY), (128, LO), (323, LO), (473, LO)], ('piloting', 'weapons', 'oxygen', 'shields', 'engines', 'reactor', 'weapons'))))
+FIT = dict(zip([(128, UPY), (323, UPY), (473, UPY), (623, UPY), (128, LO), (323, LO), (473, LO)], ('piloting', 'weapons', 'oxygen', 'shields', 'engines', 'reactor', 'weapons')))
+insides({UPY: [128, 323, 473, 623], LO: [128, 323, 473]}, [(773, UPY), (623, LO)], 278, (UPY, LO), FIT)
 # ── roof, keel, sides ──
 roof(104, 790); keel(104, 640, 270); keel(630, 790, 165, 15); far(108, 60, 782, 172); far(108, 165, 632, 270)
 for a, b in ((136, 272), (286, 316), (332, 464), (482, 614), (632, 764)): px_edge(a, b, 60)
@@ -21,7 +22,7 @@ for d in (-40, 30): ribbed(262, 786, 34, d, 2.6, 26)
 for a in (150, 482): px_legs(a, 270)
 for a in (262, 402): px_vent(a, 270)
 pr([(341, 272), (404, 272), (392, 285), (346, 285)], 3, 7, N.POMAR, 1.4); slit(363, 296, 16, 3, F - 1)
-px_stern((108, 220), 42, 298); px_bridge(); [px_socket(x) for x in (398, 548, 698)]; px_gun(548); px_gun(698)
+px_stern((108, 220), 42, 298); px_bridge(); [px_socket(x) for x in (398, 548, 698)]; GUN = (698, -4); [px_gun(x) for x in ((698,) if 'LAYERS' in globals() else (548, 698))]      # the game puts one gun into either socket
 # ── the upper bow: a blunt wedge and its fangs ──
 nr = lambda o: narrow(o, 790, 870, .42)
 hollow(773, 42, 176, [UPY]); nr(prism([(791, 43), (818, 46), (848, 70), (860, 98), (860, 122), (844, 152), (822, 176), (791, 176)], F, B, N.STAL, 3.0)); port(872, 107)
@@ -39,4 +40,5 @@ for x, k in ((282, 1), (456, .92), (606, .86), (752, .78)): px_crest(x, k)
 px_spurs(42, 164, 300)
 for x, y in ((128, UPY), (323, UPY), (473, UPY), (623, UPY), (128, LO), (323, LO), (473, LO)): px_panel(x, y)
 [px_panel(278, y, 45) for y in (UPY, LO)]
+BOW = 773; DECKY = (UPY, LO)                                         # for iso_layers.py; her house has its sheet of modules from Anubis
 if __name__ == '__main__': alone(sys.argv)
