@@ -14,7 +14,7 @@
  * layer lies on a layer to the pixel: open, dark, shut, front (what stands nearer than her people), guns, the lift's car, a
  * door's leaf, her shadow, her people (grey, painted here), the Moon (it repeats along her course).
  * WHAT IS A HULL'S OWN — her decks, her sockets, her drives, her way out, her scars — stands in HULLS (Bastet, Anubis in update401, Ra with
- * her three decks in update402, Set, Sobek, Hathor and Nephthys in update404); everything below asks it there and knows no ship by name.
+ * her three decks in update402, Set, Sobek, Hathor and Nephthys in update404, Terra's Khnum and Montu in update406); everything below asks it there and knows no ship by name.
  * ═════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -53,15 +53,15 @@ const Iso = (() => {
 
   /* THE HULLS (update401), each in the pixels of her side picture. `art`: what her layers are called (art/iso_<art>open.webp …); `house`: whose
      bays she has, so whose sheet of modules; `decks`: the walls of every deck, the upper one first; `lift`: the left wall of its bay; `socks`: her gun
-     sockets, `gun`: the one her gun was painted in; `drives`: [x of the mouths, their heights, their depths, radius, the flame's length]; `out`: where a
+     sockets, `gun`: the one her gun was painted in; `drives`: [x of the mouths (a list where they stand in steps: one for every height), their heights, their depths, radius, the flame's length]; `out`: where a
      man stands outside each deck's hatch and what the next one is moved by; `gone`: where a body leaves her (null for a deck with no hatch in the bow);
-     `nose`: the point furthest ahead; `rise`: px of the screen she stands higher than Bastet would, on our side and on theirs: a deck more needs the room. */
+     `nose`: the point furthest ahead; `pad`: how much wider than others' her shield is (her blades); `rise`: px of the screen she stands higher than Bastet would, on our side and on theirs: a deck more needs the room. */
   const HULLS = {
     scout: { art: '', house: 'terra', decks: [[128, 278, 323, 473, 623, 773], [128, 278, 323, 473]], lift: 278, socks: [398, 548, 698], gun: 698,
       drives: [24, [102.8, 215.8], [34, -34], 18.6, 168], nose: [900, 94, -8], mid: 560, body: [170, 640],
       out: [[916, 116, 4, 14, 5, -9], [566, 268, -6, 19, 0, -9]], gone: [[905, 120, 0], [545, 246, -4]],
       scars: [[690, 262, 1], [330, 294, .8], [826, 74, .9], [492, 214, .7], [230, 34, .8], [180, 296, .8], [792, 254, .9], [604, 50, .7], [806, 142, .8], [440, 296, .7]] },
-    enemy_raider: { art: 'raider_', house: 'phoenix', decks: [[128, 278, 323, 473, 623], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548], gun: 548,
+    enemy_raider: { art: 'raider_', house: 'phoenix', decks: [[128, 278, 323, 473, 623], [128, 278, 323, 473, 623]], lift: 278, socks: [398, 548], gun: 548, pad: 78,
       drives: [14, [108, 220], [-5], 34, 190], nose: [790, 262, -87], mid: 400, body: [130, 520],
       out: [[748, 150, -4, 22, 4, -9], [748, 258, -4, 22, 4, -9]], gone: [[728, 124, -4], [728, 234, -4]],
       scars: [[668, 262, 1], [300, 294, .8], [650, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [664, 170, .9], [560, 52, .7], [112, 150, .8], [440, 296, .7]] },
@@ -86,7 +86,18 @@ const Iso = (() => {
       drives: [17, [109, 325], [-5], 33, 180], nose: [877, 108, -5], mid: 450, body: [130, 640],
       out: [[904, 142, -4, 22, 4, -9], null, [904, 352, -4, 22, 4, -9]], gone: [[882, 124, -4], null, [882, 334, -4]],
       scars: [[820, 360, 1], [300, 392, .8], [810, 84, .9], [440, 172, .7], [230, 34, .8], [180, 392, .8], [800, 282, .9], [600, 264, .7], [108, 312, .8], [560, 386, .7]] },
+    /* update406: Terra's two; their decks stand in steps, and so do their drives */
+    enemy_khnum: { art: 'khnum_', house: 'terra', decks: [[428, 473, 623, 773], [278, 428, 473, 623], [128, 278, 428, 473]], lift: 428, socks: [548, 698], gun: 698, rise: [50, -18],
+      drives: [[324, 174, 24], [103, 208, 316], [29, -39], 18.6, 168], nose: [888, 94, -5], mid: 450, body: [130, 640],
+      out: [[912, 142, -4, 22, 4, -9], [716, 268, -6, 19, 0, -9], null], gone: [[890, 124, -4], [695, 246, -4], null],
+      scars: [[560, 172, 1], [220, 392, .8], [800, 84, .9], [340, 280, .7], [690, 50, .8], [410, 392, .8], [600, 280, .9], [450, 52, .7], [180, 262, .8], [540, 386, .7]] },
+    enemy_montu: { art: 'montu_', house: 'terra', decks: [[278, 428, 473, 623, 773], [128, 278, 428, 473, 623]], lift: 428, socks: [548, 698], gun: 698, rise: [0, -14],
+      drives: [[112, 24], [103, 214], [29, -39], 18.6, 168], nose: [888, 94, -5], mid: 480, body: [130, 640],
+      out: [[912, 142, -4, 22, 4, -9], [716, 268, -6, 19, 0, -9]], gone: [[890, 124, -4], [695, 246, -4]],
+      scars: [[640, 292, 1], [300, 294, .8], [800, 84, .9], [450, 52, .7], [220, 48, .8], [180, 296, .8], [690, 172, .9], [600, 52, .7], [200, 156, .8], [440, 296, .7]] },
   };
+  /** The x of her hindmost drive. */
+  const stern = (ship) => Math.min(...[H(ship).drives[0]].flat());
   const has = (ship) => !!ship && !!HULLS[ship.layoutKey];
   const H = (ship) => HULLS[ship?.layoutKey] ?? HULLS.scout;
   const decks = (ship) => H(ship).decks, bowOf = (ship, k) => decks(ship)[k][decks(ship)[k].length - 1];
@@ -205,8 +216,9 @@ const Iso = (() => {
   /* ── fire out of her drives ── */
   function flames(c, ship, t, burning) {
     if (!burning) return;
-    const k = 1 + 0.6 * (ship._burnGlow ?? 0), [mx, CY, DD, r, len] = H(ship).drives; c.save(); c.globalCompositeOperation = 'lighter';      // blue whoever built her (jj 17.11)
-    for (const d of DD) for (const cy of CY) {
+    const k = 1 + 0.6 * (ship._burnGlow ?? 0), [MXS, CY, DD, r, len] = H(ship).drives; c.save(); c.globalCompositeOperation = 'lighter';      // blue whoever built her (jj 17.11)
+    for (const d of DD) for (const [i, cy] of CY.entries()) {
+      const mx = MXS[i] ?? MXS;
       const fl = 0.86 + 0.10 * Math.sin(t * 31 + cy + d) + 0.05 * Math.sin(t * 53 + d * 2), m = P(ship, mx, cy, d), e = P(ship, mx - len * fl * k, cy, d), rx = r * sA * 0.98, ry = r * cE;
       for (const [s, l, col] of [[1, 1, ['rgba(70,140,255,0.60)', 'rgba(45,100,255,0.34)']], [0.66, 0.72, ['rgba(190,232,255,0.95)', 'rgba(90,170,255,0.30)']]]) {
         const ex = m.x + (e.x - m.x) * l, ey = m.y + (e.y - m.y) * l, g = c.createLinearGradient(m.x, m.y, ex, ey); g.addColorStop(0, col[0]); g.addColorStop(0.5, col[1]); g.addColorStop(1, 'rgba(30,60,255,0)');
@@ -305,6 +317,8 @@ const Iso = (() => {
       const go = (m) => m._waypoints?.length > 0 || (m._animKey ?? m._animState) === 'walk' && !m._duel, state = (m) => m._animKey ?? m._animState;
       men.forEach(m => { m._isoTo = null; m._isoN = 0; m._isoBed = false; });
       men.forEach(m => {
+        /* he eats, he dresses a wound where he is (update406, jj 30.12: „robią to w miejscu, co stoją, nie robią ruchów do przodu"): no step off the desk and back */
+        if (!go(m) && !m.down && !m.dead && !m.isPet && m._isoP && !m._isoCarried && Math.abs(m._isoP.deck - pyOf(ship, m.y)) < 30 && m._isoP.px > x0 && m._isoP.px < x0 + r.w * 1.5 && (['eat', 'heal'].includes(state(m)) || m._busyT > 0 && ['eat', 'heal', 'thaw'].includes(m._busyAct))) { const k = m._isoP; taken.add(key(Math.max(0, Math.min(4, Math.floor((k.px - x0) / SQ))), k.d < (MID + FRONT) / 2 ? 1 : 0)); m._isoTo = { px: k.px, d: k.d }; return; }
         if (go(m)) { m._isoTo = { px: pxOf(ship, m.x), d: MID, walk: true }; m._isoTile = null; return; }
         if (m._onBed && !m.dead && !m.isPet && !m._zeroG && r.system?.type === 'medbay' && state(m) !== 'fight') { m._isoBed = true; m._isoTo = { px: x0 + 117, d: 21 }; m._isoTile = null; return; }      // the bed is there to lie on (update400)
         if (!m.down && m._duel && state(m) === 'fight' && !m.shooter) { const D = m._duel, P = PAIRS[D.pair % PAIRS.length], k = D.rank ?? 0, c = Math.max(0, Math.min(4, (D.ours ? P[0] : P[1]) + (k ? (D.ours ? -1 : 1) : 0))), row = k % 2 ? 1 - P[2] : P[2]; taken.add(key(c, row)); const q = sq(c, row); m._isoTo = { px: q.px + (k ? 0 : D.ours ? 2.5 : -2.5), d: q.d }; m._isoTile = { r: r.id, c, row }; return; }
@@ -324,7 +338,7 @@ const Iso = (() => {
     ship.crew.forEach(m => {
       if (!m) return; if (m.carriedBy) { m._isoTile = null; m._isoCarried = true; return; }      // on another's shoulder: drawn with him (`man`)
       if (m._isoCarried) { m._isoCarried = false; const b = m._isoTo ?? null; if (b) m._isoP = { px: b.px, d: b.d, deck: pyOf(ship, m.y) }; }      // laid down where he will lie
-      const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: H(ship).lift + 22, d: WALL - 2 } : m._isoTo ?? { px, d: MID, walk: true };
+      const px = pxOf(ship, m.x), to = m._ridingShaft ? { px: H(ship).lift + 22, d: CAR.d } : m._isoTo ?? { px, d: MID, walk: true };
       if (!m._isoP || Math.abs(m._isoP.deck - pyOf(ship, m.y)) > 60 && !m._ridingShaft) m._isoP = { px: to.px, d: to.d }; const p = m._isoP, dx = to.px - p.px, dd = to.d - p.d, sp = (t - (m._isoLift ?? -9) < LIFT_ ? 0 : m._ridingShaft ? 260 : to.walk ? 190 : 62) * dt; m._isoGo = !to.walk && Math.hypot(dx, dd) > 2.5 && !m._ridingShaft && !m.down;
       if (to.walk) { p.px += Math.abs(dx) <= sp ? dx : Math.sign(dx) * sp; } else { const n = Math.hypot(dx, dd); if (n <= sp || n < 0.01) { p.px = to.px; p.d = to.d; } else { p.px += dx / n * sp; p.d += dd / n * sp; } }
       if (to.walk) p.d += Math.abs(dd) <= 90 * dt ? dd : Math.sign(dd) * 90 * dt; p.deck = pyOf(ship, m.y);
@@ -397,7 +411,7 @@ const Iso = (() => {
     const L = m.dead ? [m.decaying ? { icon: 'plague', col: '#57e36f' } : { skull: 1 }] : m._hullDown ? [] : (Renderer.crewMarks?.(m, null) ?? []).filter(q => TROUBLE.includes(q.key));
     L.slice(0, 3).forEach((q, i) => { const S = 10, X = low ? a.x - (L.length * 12 - 2) / 2 + i * 12 : a.x + 11, Y = low ? Math.max(top, a.y - 21) : y + i * 11.5; c.save(); c.globalAlpha = q.pulse ? 0.62 + 0.38 * Math.sin(t * 5) : 1; c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 2.5; if (q.skull) { c.font = '10px monospace'; c.textAlign = 'left'; c.fillStyle = '#c4cadb'; c.fillText('☠', X, Y + 9); } else Renderer.drawStatIcon(c, q.icon, X, Y, S, q.col); c.restore(); });
     if (m.isPassenger && !m.nameShown()) { c.save(); c.fillStyle = '#ffd700'; c.translate(a.x - 14, y + 3); c.rotate(Math.PI / 4); c.fillRect(-2.4, -2.4, 4.8, 4.8); c.restore(); }
-    if (m.isPlayer && !m.carriedBy && (low || m.nameShown())) { c.save(); c.font = '9px Share Tech Mono, monospace'; const w = c.measureText(m.name).width + 7, Y = a.gy + 3.5; c.fillStyle = 'rgba(7,8,15,0.80)'; c.beginPath(); c.roundRect(a.x - w / 2, Y, w, 10.5, 2.5); c.fill(); c.fillStyle = m.dead ? '#a5adc0' : m.labelColor(); c.textAlign = 'center'; c.fillText(m.name, a.x, Y + 8.4); c.restore(); }
+    if (m.isPlayer && !m.carriedBy && (low || m.nameShown())) { c.save(); c.font = '9px Share Tech Mono, monospace'; const w = c.measureText(m.name).width + 7, Y = a.gy + 3.5, r_ = ship.getRoomById(m.roomId), B = r_?.system && plateRect(ship, r_.system), X = B && a.x - w / 2 < B.x + B.w && a.x + w / 2 > B.x && Y < B.y + B.h && Y + 10.5 > B.y ? B.x + B.w + 2 + w / 2 : a.x;      /* never over his module's plate */ c.shadowColor = 'rgba(0,0,0,0.95)'; c.shadowBlur = 3; c.fillStyle = m.dead ? '#a5adc0' : m.labelColor(); c.textAlign = 'center'; c.fillText(m.name, X, Y + 8.4); c.fillText(m.name, X, Y + 8.4); c.restore(); }
     if (!m.dead && typeof CrewArms !== 'undefined' && (m.sidearm || m._shot)) { shot(c, ship, m); const S = m._shot; m._shot = null; if (!m._aimAcross) { c.save(); c.translate(a.x - m.x, a.y - (m.y + FEET)); CrewArms.drawOver(c, m); c.restore(); } m._shot = S; }
   }
   /** His shot, from the end of his barrel to the man he fired at — where the two are drawn, not where the side view has them. */
@@ -479,18 +493,35 @@ const Iso = (() => {
       if (q.red > 0) wash(`rgba(255,40,60,${q.red})`); if (q.hit > 0) { wash(`rgba(255,255,255,${0.6 * q.hit})`); c.save(); opening(c, ship, q.r); c.strokeStyle = `rgba(255,90,110,${q.hit})`; c.lineWidth = 2; c.stroke(); c.restore(); }
     });
   }
-  /** On the wall over the module's desk hangs its own screen: the module's sign, its damage; dead when the module is. */
+  /** The light a working module throws on the wall over its desk. */
   function screen(c, ship, r, t) {
-    const s = r.system; if (!signs.on || !s || typeof drawModuleSign !== 'function') return;
-    const o = P(ship, pxOf(ship, r.x) + 57, pyOf(ship, r.y) + 35.4, B1 - 8.6), k = K * 0.01, run = lit(ship, r) && (s.type === 'reactor' || (s.power ?? 0) > 0), n = s.level ?? 0, bad = s.damagedLevels ?? 0, col = typeof ShipConsole !== 'undefined' ? ShipConsole.modColor(s.type) : '#c8e8ff', gone = n > 0 && bad >= n;
-    c.save(); c.transform(k * cA, -k * sA * sE, 0, k * cE / C12, o.x, o.y); c.fillStyle = '#04060b'; c.fillRect(0, 0, 24, 18.2);
-    if (run) { c.save(); c.globalAlpha = 0.30 + 0.05 * Math.sin(t * 3 + r.x); c.fillStyle = col; c.fillRect(0, 0, 24, 18.2); c.restore(); }
-    c.save(); if (gone) c.globalAlpha = Math.sin(t * 9) > -0.3 ? 0.9 : 0.25; try { Renderer.drawSystemIcon(c, s.type, 12, bad ? 7.6 : 9.1, bad ? 14 : 17, gone ? '#ff4a5a' : run ? '#ffffff' : '#76808f', 1, true); } catch (e) { /* a picture */ } c.restore();
-    if (bad > 0) for (let i = 0; i < n; i++) { c.fillStyle = i < n - bad ? '#22f08e' : '#ff2d44'; c.fillRect(2 + i * 20 / n, 14.6, 20 / n - 1.2, 2.6); }
-    if (ship._isoHot?.r === r && t - ship._isoHot.t < 0.08) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.4; c.strokeRect(-0.6, -0.6, 25.2, 19.4); }
-    if (run) { c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(0, (t * 9 + r.x) % 18, 24, 1.4); }
-    c.restore();
-    if (run) { const m = P(ship, pxOf(ship, r.x) + 69, pyOf(ship, r.y) + 46, B1 - 8), g = c.createRadialGradient(m.x, m.y, 3, m.x, m.y, 22), q = rgb(col); g.addColorStop(0, `rgba(${q},0.20)`); g.addColorStop(1, `rgba(${q},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(m.x - 22, m.y - 22, 44, 44); c.restore(); }
+    const s = r.system; if (!signs.on || !s || !(lit(ship, r) && (s.type === 'reactor' || (s.power ?? 0) > 0))) return;
+    const m = P(ship, pxOf(ship, r.x) + 69, pyOf(ship, r.y) + 46, B1 - 8), g = c.createRadialGradient(m.x, m.y, 3, m.x, m.y, 22), q = rgb(tone(s)); g.addColorStop(0, `rgba(${q},0.20)`); g.addColorStop(1, `rgba(${q},0)`); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(m.x - 22, m.y - 22, 44, 44); c.restore();
+  }
+  const tone = (s) => (typeof ShipConsole !== 'undefined' ? ShipConsole.modColor(s.type) : '#c8e8ff');
+  /* THE MODULE'S PLATE (update406, jj 30.12 15:51: „ikonki modułów słabo widać, trzeba je gdzieś umieścić indziej, aby były całe, zawsze dobrze
+     czytelne"): on the wall over the desk the machine, the post and whoever worked there stood before it. Now it is bolted to the face of the deck
+     under the module, nearer than anything aboard: the sign, and a bar for each level — lit, dark, red where it is broken. */
+  const PLATE = { x: 7, y: 82, h: 29, icon: 32, bar: 6 };
+  const plateW = (s) => PLATE.icon + (s.level ?? 0) * PLATE.bar + 3;
+  /** Its four corners on the screen. */
+  function plateOf(ship, r) { if (!r?.system || !has(ship)) return null; const x = pxOf(ship, r.x) + PLATE.x, y = pyOf(ship, r.y) + PLATE.y, w = plateW(r.system); return [[x, y], [x + w, y], [x + w, y + PLATE.h], [x, y + PLATE.h]].map(([a, b]) => P(ship, a, b, B0 - 4)); }
+  const boundsOf = (L) => { const x = L.map(p => p.x), y = L.map(p => p.y), x0 = Math.min(...x), y0 = Math.min(...y); return { x: x0, y: y0, w: Math.max(...x) - x0, h: Math.max(...y) - y0, poly: L }; };
+  /** The plate of a module of hers on the screen; null when it is not a 3D view. */
+  function plateRect(ship, sys) { const r = on() && sys && ship?.rooms?.find(q => q.system === sys), L = r && plateOf(ship, r); return L ? boundsOf(L) : null; }
+  /** A room as it is seen: the whole opening of the bay, leaning as she does. */
+  function bayRect(ship, r) { if (!on() || !has(ship) || !r) return null; const x = pxOf(ship, r.x), y = pyOf(ship, r.y), w = r.w * 1.5; return boundsOf([[x + post, y - 1], [x + w - post, y - 1], [x + w - post, y + 84.5], [x + post, y + 84.5]].map(([a, b]) => P(ship, a, b, B0 - 2))); }
+  function plates(c, ship, t) {
+    if (!signs.on || typeof Renderer === 'undefined' || !Renderer.drawSystemIcon) return; const k = K * 0.01;
+    ship.rooms.forEach(r => {
+      const s = r.system, L = s && plateOf(ship, r); if (!L) return; const n = s.level ?? 0, bad = s.damagedLevels ?? 0, run = lit(ship, r) && (s.type === 'reactor' || (s.power ?? 0) > 0), gone = n > 0 && bad >= n, w = plateW(s), h = PLATE.h, live = s.type === 'reactor' ? n - bad : Math.min(n - bad, s.power ?? 0), hot = ship._isoHot?.r === r && t - ship._isoHot.t < 0.08, col = tone(s);
+      c.save(); c.transform(k * cA, -k * sA * sE, 0, k * cE / C12, L[0].x, L[0].y);
+      c.fillStyle = '#0a0d14'; c.beginPath(); c.roundRect(-1.5, -1.5, w + 3, h + 3, 4); c.fill(); c.fillStyle = gone ? '#3a0d14' : run ? '#1b2434' : '#161a22'; c.beginPath(); c.roundRect(0, 0, w, h, 3); c.fill();
+      c.strokeStyle = hot ? '#ffffff' : gone ? '#ff4a5a' : run ? col : '#5a6474'; c.lineWidth = hot ? 2 : 1.3; c.beginPath(); c.roundRect(0.4, 0.4, w - 0.8, h - 0.8, 3); c.stroke();
+      c.save(); if (gone) c.globalAlpha = Math.sin(t * 9) > -0.3 ? 1 : 0.3; try { Renderer.drawSystemIcon(c, s.type, PLATE.icon / 2, h / 2, 25, gone ? '#ff6a78' : run ? '#ffffff' : '#93a0b2', 1, true); } catch (e) { /* a picture */ } c.restore();
+      for (let i = 0; i < n; i++) { c.fillStyle = i >= n - bad ? '#ff2d44' : i < live ? '#2dffa0' : '#3c4658'; c.fillRect(PLATE.icon - 1 + i * PLATE.bar, 5, PLATE.bar - 1.5, h - 10); }
+      c.restore();
+    });
   }
   /* THE MODULE UNDER THE POINTER (update400, jj 29.12 08:33: „info na modułach jak najedziemy, brakuje tego"): its screen answers at once, the machine
      itself when the pointer rests on it — an order given across the room must not open a card on the way (jj 6.10: „przeszkadza"). */
@@ -498,7 +529,7 @@ const Iso = (() => {
   function moduleAt(ship, X, Y, slow = 0.35, now = performance.now() / 1000) {
     if (!on() || !has(ship)) return null; const inside = (L) => { let n = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) if ((L[i].y > Y) !== (L[j].y > Y) && X < (L[j].x - L[i].x) * (Y - L[i].y) / (L[j].y - L[i].y) + L[i].x) n = !n; return n; };
     const box = (r, x0, x1, y0, y1, d) => { const x = pxOf(ship, r.x), y = pyOf(ship, r.y); return inside([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([a, b]) => P(ship, x + a, y + b, d))); };
-    for (const r of ship.rooms) if (r.system && box(r, 52, 86, 31, 58, B1 - 8)) { ship._isoHot = { r, t: _T }; return r.system; }
+    for (const r of ship.rooms) if (r.system && inside(plateOf(ship, r))) { ship._isoHot = { r, t: _T }; return r.system; }
     const r = ship.rooms.find(q => q.system && box(q, 50, 148, 24, 82, 16)); if (!r) { if (_rest.ship === ship) _rest.key = null; return null; }
     if (_rest.key !== r.id || _rest.ship !== ship || Math.hypot(X - _rest.x, Y - _rest.y) > 14) { Object.assign(_rest, { key: r.id, ship, t: now, x: X, y: Y }); return null; }
     if (now - _rest.t < slow) return null; ship._isoHot = { r, t: _T }; return r.system;
@@ -532,8 +563,27 @@ const Iso = (() => {
     });
   }
   const lamp = (c, p, col, r) => { c.save(); c.fillStyle = col; c.globalAlpha *= 0.28; c.beginPath(); c.ellipse(p.x, p.y, r * 2, r * 1.3, 0, 0, 7); c.fill(); c.globalAlpha /= 0.28; c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.62, 0, 0, 7); c.fill(); c.restore(); };      // no blur: it is the slowest thing a canvas does
-  function lift(c, ship) {
-    (ship.elevators?.shafts ?? []).forEach(s => { const o = P(ship, pxOf(ship, s.x), pyOf(ship, s._cabinY + FEET + DROP - 2), 0), z = P(ship, pxOf(ship, s.x), 39 + 105 * decks(ship).length, 0); c.save(); if (!s.powered) c.globalAlpha = 0.6; layer(c, ship, 'car', o.x - z.x, o.y - z.y); c.restore(); });
+  /* THE LIFT RUNS ON HER OPEN SIDE (update406, jj 30.12 15:51: „winda dalej jak jeździ to przechodzi przez moduły i widać to słabo"): by the back wall
+     it stood behind the wall on its left, and all one saw of a ride was a leg in the next room's doorway. Now an open platform runs down two rails on
+     the outer posts of its bay, nearer than any deck: the man on it is seen from the first moment to the last. */
+  const CAR = { d0: -63, d1: -34, d: -47, x0: 3, x1: 42, tall: 72 };
+  function lift(c, ship, t) {
+    const X = H(ship).lift, on_ = (x, y, d) => P(ship, X + x, y, d), quad = (Q, col, line = null) => { c.beginPath(); Q.forEach((q, i) => { const p = on_(...q); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath(); c.fillStyle = col; c.fill(); if (line) { c.strokeStyle = line; c.lineWidth = 0.9; c.stroke(); } };
+    const rod = (a, b, col, w) => { const p = on_(...a), q = on_(...b); c.strokeStyle = 'rgba(8,8,12,0.9)'; c.lineWidth = w + 1.4; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    const levels = decks(ship).map((E, k) => (E.includes(X) ? k : -1)).filter(k => k >= 0), top = 60 + levels[0] * 105 + 8, low = 60 + levels[levels.length - 1] * 105 + 92;
+    (ship.elevators?.shafts ?? []).forEach(s => {
+      const y = pyOf(ship, s._cabinY + FEET + DROP - 2), { d0, d1, x0, x1, tall } = CAR, on = s.powered, riders = ship.crew.filter(m => m && m._ridingShaft === s && m._isoP && !m.carriedBy);
+      c.save(); c.lineJoin = 'round'; for (const x of [1, 44]) rod([x, top, B0 - 3], [x, low, B0 - 3], '#8d8f96', 1.6);
+      for (const x of [x0, x1]) rod([x, y, d1], [x, y - tall, d1], '#6f727b', 1.2);
+      quad([[x0, y, d0], [x1, y, d0], [x1, y, d1], [x0, y, d1]], on ? '#9b9c9f' : '#5a5c62', '#17181d'); for (const u of [0.33, 0.66]) { const p = on_(x0 + (x1 - x0) * u, y, d0), q = on_(x0 + (x1 - x0) * u, y, d1); c.strokeStyle = 'rgba(20,20,26,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke(); }
+      if (on) quad([[x0 + 5, y, d0 + 5], [x1 - 5, y, d0 + 5], [x1 - 5, y, d1 - 4], [x0 + 5, y, d1 - 4]], 'rgba(255,214,140,0.28)');
+      riders.forEach(m => man(c, ship, m, t));
+      quad([[x0, y, d0], [x1, y, d0], [x1, y + 6, d0], [x0, y + 6, d0]], '#d9a01c', '#17181d'); for (let i = 0; i < 4; i++) quad([[x0 + 3 + i * 10, y, d0], [x0 + 7.5 + i * 10, y, d0], [x0 + 4.5 + i * 10, y + 6, d0], [x0 + i * 10, y + 6, d0]], '#1b1a1c');
+      quad([[x0, y, d1], [x0, y, d0], [x0, y + 6, d0], [x0, y + 6, d1]], '#7a5a14', '#17181d');
+      for (const x of [x0, x1]) rod([x, y, d0], [x, y - tall, d0], '#b9bbc2', 1.4);
+      quad([[x0, y - tall, d0], [x1, y - tall, d0], [x1, y - tall, d1], [x0, y - tall, d1]], '#7d8089', '#17181d'); quad([[x0, y - tall, d0], [x1, y - tall, d0], [x1, y - tall + 4, d0], [x0, y - tall + 4, d0]], '#5c5f68', '#17181d');
+      const L = on_(22, y - tall + 2, d0); c.fillStyle = !on ? '#ff3448' : riders.length || s._isoY !== undefined && Math.abs(s._isoY - y) > 0.05 ? '#ffb52e' : '#22f08e'; c.beginPath(); c.arc(L.x, L.y, 1.7, 0, 7); c.fill(); s._isoY = y; c.restore();
+    });
   }
   /* HOW THEY MOVE (update400, jj 29.12 08:33: „przemieszczanie się szczurów i pająków do poprawienia"). The rules put a rat half a module further
      in one jump and through a wall in none; what is seen runs after that place on its own feet: along the duct, under the lift, up its rail to the
@@ -651,14 +701,14 @@ const Iso = (() => {
     });
   }
 
-  /* THE SHIELD ROUND HER (update402, a picture for jj first: `SHELL.on` is false and the fight shows the old flat ring until he says so): a skin of
+  /* THE SHIELD ROUND HER (update402; in the fight since update406, jj 30.12 „osłonę tak”): a skin of
      hexagons round the whole ship, thin before her and bright at its edge, where one looks along it. The rules' own numbers: a skin a layer,
      a flash where one was knocked down, rings running from where she was struck. */
-  const SHELL = { on: false, R: 19, PAD: [66, 47] }, _skin = new Map();
+  const SHELL = { on: true, R: 19, PAD: [62, 47] }, _skin = new Map();
   /** The cells of one skin, once for a hull and a layer: their corners on the screen about her middle, and how near the edge each lies (0 .. 1). */
   function skin(ship, k) {
-    const key = ship.layoutKey + k; if (_skin.has(key)) return _skin.get(key); const D = decks(ship), x0 = H(ship).drives[0], x1 = H(ship).nose[0], ay = Math.hypot(MX.a, MX.b), g = 1 + k * 0.055;
-    const A = ((x1 - x0) / 2 + SHELL.PAD[0]) / 1.5 * ay * g, B = ((60 + 105 * D.length + 37 - 20) / 2 + SHELL.PAD[1]) / 1.5 * MX.d * g + 14, e = MX.b / MX.a, L = [];
+    const key = ship.layoutKey + k; if (_skin.has(key)) return _skin.get(key); const D = decks(ship), x0 = stern(ship), x1 = H(ship).nose[0], ay = Math.hypot(MX.a, MX.b), g = 1 + k * 0.055;
+    const A = ((x1 - x0) / 2 + (H(ship).pad ?? SHELL.PAD[0])) / 1.5 * ay * g, B = ((60 + 105 * D.length + 37 - 20) / 2 + SHELL.PAD[1]) / 1.5 * MX.d * g + 14, e = MX.b / MX.a, L = [];
     /* flat hexagons on a round skin: a corner at the angle q from the middle is seen sin(q) out, so they close up towards the edge; the outline is
        between an ellipse and a box, as she is */
     const put = (u, v) => { const q = Math.hypot(u, v), s = q < 1e-6 ? 0 : Math.sin(Math.min(1, q) * Math.PI / 2) / q, X = u * s, Y = v * s, n = Math.hypot(X, Y), m = n < 1e-6 ? 1 : n / Math.pow(Math.pow(Math.abs(X), 3.3) + Math.pow(Math.abs(Y), 3.3), 1 / 3.3); return { x: X * m * A, y: Y * m * B + X * m * A * e }; };
@@ -666,14 +716,26 @@ const Iso = (() => {
     for (let a = Math.ceil(1 / dv); a >= -Math.ceil(1 / dv); a--) for (let b = -Math.ceil(1 / du) - 1; b <= Math.ceil(1 / du) + 1; b++) { const u = (b + (a & 1 ? 0.5 : 0)) * du, v = a * dv, q = Math.hypot(u, v); if (q > 1) continue; L.push({ i: i++, q, c: put(u, v), p: Array.from({ length: 6 }, (_, j) => { const w = Math.PI / 6 + j * Math.PI / 3; return put(u + Math.cos(w) * du / Math.sqrt(3) * 0.93, v + Math.sin(w) * dv / 1.5 * 0.93); }) }); }
     const out = { L, A, B, e }; _skin.set(key, out); return out;
   }
+  /** Where the middle of the skin is on the screen. */
+  const heart = (ship) => P(ship, (stern(ship) + H(ship).nose[0]) / 2, 40 + (105 * decks(ship).length + 57) / 2, -4);
+  /** Is a point of the world behind her skin, the outermost one that stands? A shot bursts where the shield is SEEN (update406), not on the ring of the side view. */
+  function within(ship, x, y) { const S = skin(ship, Math.max(0, (ship.shieldBars ?? 0) - 1)), o = heart(ship), q = toS(x, y), X = q.x - o.x, Y = q.y - o.y - X * S.e; return Math.pow(Math.abs(X / S.A), 3.3) + Math.pow(Math.abs(Y / S.B), 3.3) <= 1; }
+  const skinned = (ship) => SHELL.on && on() && has(ship);
+  /** One skin at rest, painted once: some two hundred cells in five shades. */
+  function painted(S) {
+    if (S.img) return S.img; const w = Math.ceil((S.A + 3) * 2 * FHD), h = Math.ceil((S.B + S.A * Math.abs(S.e) + 3) * 2 * FHD), k = canvas(w, h), g = k.getContext('2d'); g.translate(w / 2, h / 2); g.scale(FHD, FHD); g.lineJoin = 'round'; g.lineWidth = 0.9; g.fillStyle = '#1a8cff'; g.strokeStyle = '#5cbcff';
+    [[0, 0.45, 0.035, 0.12], [0.45, 0.66, 0.05, 0.20], [0.66, 0.80, 0.09, 0.32], [0.80, 0.91, 0.15, 0.50], [0.91, 1.01, 0.26, 0.80]].forEach(([lo, hi, f, l]) => { trace(g, S.L.filter(q => q.q >= lo && q.q < hi)); g.globalAlpha = f; g.fill(); g.globalAlpha = l; g.stroke(); });
+    return S.img = k;
+  }
+  const trace = (c, Q) => { c.beginPath(); Q.forEach(q => q.p.forEach((v, j) => (j ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y))) || c.closePath()); };
   function shell(c, ship, t) {
-    const bars = ship.shieldBars ?? 0, hit = Math.max(0, ship._shieldAlpha ?? 0); if (ship.isMoored?.() || bars <= 0 && hit <= 0) return; const D = decks(ship).length, o = P(ship, (H(ship).drives[0] + H(ship).nose[0]) / 2, 40 + (105 * D + 57) / 2, -4), waves = (ship._shieldWaves ?? []).map(w => { const s = ship.shieldShape().o, q = toS(s.x + w.x, s.y + w.y); return { x: q.x - o.x, y: q.y - o.y, a: w.age / Ship.SHIELD_WAVE_T }; });
-    c.save(); c.translate(o.x, o.y); c.lineJoin = 'round'; const path = (Q) => { c.beginPath(); Q.forEach(q => q.p.forEach((v, j) => (j ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y))) || c.closePath()); };
+    const bars = ship.shieldBars ?? 0, hit = Math.max(0, ship._shieldAlpha ?? 0); if (ship.isMoored?.() || bars <= 0 && hit <= 0) return; const o = heart(ship), waves = (ship._shieldWaves ?? []).map(w => { const s = ship.shieldShape().o, q = toS(s.x + w.x, s.y + w.y); return { x: q.x - o.x, y: q.y - o.y, a: w.age / Ship.SHIELD_WAVE_T }; });
+    c.save(); c.translate(o.x, o.y);
     for (let k = 0; k < Math.max(bars, hit > 0.05 ? 1 : 0); k++) {
-      const S = skin(ship, k), up = k < bars ? 1 : hit, a = up * (0.75 + 0.25 * hit), B = S.bands ??= [[0, 0.45, 0.035, 0.12], [0.45, 0.66, 0.05, 0.20], [0.66, 0.80, 0.09, 0.32], [0.80, 0.91, 0.15, 0.50], [0.91, 1.01, 0.26, 0.80]].map(([lo, hi, f, l]) => ({ Q: S.L.filter(q => q.q >= lo && q.q < hi), f, l }));
-      B.forEach(b => { path(b.Q); c.globalAlpha = a * b.f; c.fillStyle = '#1a8cff'; c.fill(); c.globalAlpha = a * b.l; c.strokeStyle = '#5cbcff'; c.lineWidth = 0.9; c.stroke(); });
-      const lit_ = S.L.filter(q => Math.sin(t * 1.7 + q.i * 0.61 + k * 2.1) > 0.965); if (lit_.length) { path(lit_); c.globalAlpha = a * 0.30; c.fillStyle = '#8fd4ff'; c.fill(); }
-      if (waves.length) { const W = S.L.filter(q => waves.some(w => Math.abs(Math.hypot(q.c.x - w.x, q.c.y - w.y) - (5 + w.a * 105)) < 15 * (1 - w.a * 0.5))); if (W.length) { path(W); c.globalAlpha = up * 0.75; c.fillStyle = '#bfe8ff'; c.fill(); } }
+      const S = skin(ship, k), up = k < bars ? 1 : hit, a = up * (0.75 + 0.25 * hit), i = painted(S); c.globalAlpha = a; c.drawImage(i, -i.width / 2 / FHD, -i.height / 2 / FHD, i.width / FHD, i.height / FHD);
+      const lit_ = S.L.filter(q => Math.sin(t * 1.7 + q.i * 0.61 + k * 2.1) > 0.965); if (lit_.length) { trace(c, lit_); c.globalAlpha = a * 0.30; c.fillStyle = '#8fd4ff'; c.fill(); }
+      /* struck: a ring of bright cells runs from the place and goes out as it goes, or it would hide her people */
+      for (const w of waves) { const W = S.L.filter(q => Math.abs(Math.hypot(q.c.x - w.x, q.c.y - w.y) - (5 + w.a * 130)) < 17 * (1 - w.a * 0.4)); if (W.length) { trace(c, W); c.globalAlpha = up * 0.72 * (1 - w.a * 0.75); c.fillStyle = '#bfe8ff'; c.fill(); } }
     }
     c.restore();
   }
@@ -700,12 +762,11 @@ const Iso = (() => {
         for (let k = N - 1; k >= 0; k--) {                                    // the lowest deck first: what stands on it reaches up behind the one above
           if (k < N - 1) ceiling(ctx, ship, k);
           ducts(ctx, ship, k, t); tints(ctx, ship, k); ship.rooms.forEach(r => { if (roomDeck(ship, r) === k) screen(ctx, ship, r, t); });
-          if (k === N - 1) { lift(ctx, ship); ship.crew.forEach(m => { if (m && m._ridingShaft && m._isoP && !m.carriedBy) man(ctx, ship, m, t); }); }
           wall(k); door(ctx, ship, bowOf(ship, k), 60 + k * 105, t); deck(ctx, ship, k, t);
         }
         plane(ctx, D0, () => { if (ship.zeroG) ship._drawZeroGMotes?.(ctx, t); ship.drones.forEach(d => d.draw(ctx, ship)); if (ship.inspectors) ship.inspectors.forEach(q => q?.draw?.(ctx)); if (typeof Particles !== 'undefined') Particles.draw(ctx, 0); }, DROP);
-        layer(ctx, ship, 'front'); decks(ship).forEach((E, k) => air(ctx, ship, bowOf(ship, k), 60 + k * 105)); leaps(ctx, ship, t); burial(ctx, ship, t);
-        ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
+        layer(ctx, ship, 'front'); lift(ctx, ship, t); decks(ship).forEach((E, k) => air(ctx, ship, bowOf(ship, k), 60 + k * 105)); leaps(ctx, ship, t); burial(ctx, ship, t);
+        plates(ctx, ship, t); ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
       }
       if (shut > 0) { ctx.save(); ctx.globalAlpha *= shut; layer(ctx, ship, 'shut'); ctx.restore(); }
       scars(ctx, ship); flames(ctx, ship, t, !W && ship.enginesRunning() && !ship.isMoored()); if (!W) guns(ctx, ship, t); if (SHELL.on) shell(ctx, ship, t); else plane(ctx, D0, () => ship._drawShield(ctx)); ctx.restore();
@@ -738,6 +799,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { stay, CLOSE, HULLS, SHELL, aiming: false, moduleAt, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, get ready() { return _ready; }, aside, block, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { stay, CLOSE, HULLS, SHELL, skinned, within, skin, flames, aiming: false, moduleAt, plateRect, plates: (c, ship) => plates(c, ship, _T), bayRect, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, get ready() { return _ready; }, aside, block, on, has, load, station, draw, drawFall, foeShadow, ground, shadow, mounts, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

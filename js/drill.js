@@ -191,6 +191,8 @@ const Drill = (() => {
   /** What the finger points at in this step: the man's row until he is picked, then the module, then its power. */
   function targets(ship) {
     if (!_d || !ship) return [];
+    const T = typeof ModuleTips !== 'undefined' ? ModuleTips : null, bayAt = (r) => T?.seen ? T.seen(r, ship) : { x: r.x, y: r.y, w: r.w, h: r.h };      // in 3D the bay as it leans (update406)
+    const manAt = (c) => (typeof Iso !== 'undefined' && Iso.on() && c._isoAt ? { x: c._isoAt.x - 13, y: c._isoAt.y - 42, w: 26, h: 46 } : { x: c.x - 12, y: c.y - 34, w: 24, h: 36 });
     const st = STEPS[_d.i], out = [];
     const who = st.who != null ? man(ship, st.who) : null;
     const picked = !!who && typeof UI !== 'undefined' && !!UI.getSelectedCrewAll?.().includes(who);
@@ -199,13 +201,13 @@ const Drill = (() => {
     if (who && !picked && !sent) {
       const r = typeof Renderer !== 'undefined' && Renderer.crewRowRect ? Renderer.crewRowRect(who) : null;
       if (r) out.push({ x: r.x - 3, y: r.y - 3, w: r.w + 6, h: r.h + 6, col: ACC.crew, tag: 'CLICK' });
-      out.push({ x: who.x - 12, y: who.y - 34, w: 24, h: 36, col: ACC.crew, tag: '' });
+      out.push({ ...manAt(who), col: ACC.crew, tag: '' });
     }
-    if (dest && !sent && (picked || !who)) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.crew, tag: 'CLICK' });     // one click at a time (update374)
+    if (dest && !sent && (picked || !who)) out.push({ ...bayAt(dest), col: ACC.crew, tag: 'CLICK' });     // one click at a time (update374)
     if (st.pips && (!dest || sent)) { const r = _pipRect(ship, st.pips); if (r) out.push({ ...r, col: ACC.crew, tag: 'CLICK' }); }
-    if (st.key === 'oxygen' && sent) out.push({ x: dest.x, y: dest.y, w: dest.w, h: dest.h, col: ACC.crew, tag: 'REPAIRING…' });
+    if (st.key === 'oxygen' && sent) out.push({ ...bayAt(dest), col: ACC.crew, tag: 'REPAIRING…' });
     /* update369 (jj: „info niech pokaże, gdzie kliknąć, jak jest info o modułach”): the module's icon in its corner, framed */
-    if (st.badge) { const b = sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, col: ACC.crew, tag: 'CLICK = INFO' }); }
+    if (st.badge) { const b = T?.badge ? T.badge(ship, sys(ship, st.badge)) : sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, poly: b.poly, col: ACC.crew, tag: 'CLICK = INFO' }); }
     return out;
   }
 
@@ -225,7 +227,7 @@ const Drill = (() => {
   }
   /** The finger (update374): ModuleTips' own green frame, arrow and word — one look for every lesson. */
   function _point(ctx, b, t) {
-    if (typeof ModuleTips !== 'undefined' && ModuleTips.outline) { ModuleTips.outline(ctx, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 6 }, null, b.tag || null, t); return; }
+    if (typeof ModuleTips !== 'undefined' && ModuleTips.outline) { ModuleTips.outline(ctx, { x: b.x + 3, y: b.y + 3, w: b.w - 6, h: b.h - 6, poly: b.poly }, null, b.tag || null, t); return; }
     ctx.strokeStyle = ACC.crew; ctx.lineWidth = 2; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
   }
   /** The SPACE bar, going down and up (update383): what to press, as a key. */

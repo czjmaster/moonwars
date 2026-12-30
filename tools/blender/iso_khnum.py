@@ -1,4 +1,4 @@
-"""KHNUM IN 3D (update405, a picture for jj): Terra's patrol hull in view B, after her side view (art/hull_enemy_khnum*.png) — a staircase: three decks, each a bay
+"""KHNUM IN 3D (a picture in update405, in the fight since update406): Terra's patrol hull in view B, after her side view (art/hull_enemy_khnum*.png) — a staircase: three decks, each a bay
 further ahead than the one under it, a pair of drives at every stern, a jaw under every bow.
 python3 tools/blender/iso_khnum.py <out.png> <open|shut> [k 2] [samples 32]"""
 import sys, os
@@ -6,8 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from iso_house import *
 begin('terra', 21)
 BAYS = [(473, UPY), (623, UPY), (278, MDY), (473, MDY), (128, LOY), (278, LOY)]
-FIT = dict(zip(BAYS, ('weapons', 'engines', 'shields', 'reactor', 'piloting', 'oxygen')))
-insides({UPY: [473, 623], MDY: [278, 473], LOY: [128, 278]}, [(773, UPY)], 428, (UPY, MDY, LOY), FIT, low_ends=[(623, MDY), (473, LOY)])
+FIT = dict(zip(BAYS, ('piloting', 'weapons', 'shields', 'reactor', 'engines', 'oxygen')))
+insides({UPY: [473, 623], MDY: [278, 473], LOY: [128, 278]}, [(773, UPY), (623, MDY)], 428, (UPY, MDY, LOY), FIT, low_ends=[(473, LOY)])
 # ── each deck: a roof where nothing stands on it, a floor where nothing is under it, her far side ──
 roof(404, 790); arm_roof(254, 432, MDY); arm_roof(104, 282, LOY); keel(626.5, 790, 165, 15); keel(476.5, 640, 270, 15); keel(104, 490, 375); far(408, 60, 782, 172); far(258, 165, 632, 277); far(108, 270, 482, 375)
 tr_edges(((440, 464), (482, 614), (632, 762)), 60, lamp=(2,)); tr_edges(((634, 700), (706, 764)), 167, False, lamp=(0,), h=11); tr_edges(((484, 550), (556, 612)), 272, False, lamp=(0,), h=11); tr_edges(((288, 420),), MDY, h=11); tr_edges(((138, 270),), LOY, h=11)
@@ -20,7 +20,7 @@ tr_cowl(428, 42); tr_cowl(278, 146); tr_cowl(128, 252); tr_heel(128, 375)
 tr_bridge(548); tr_socket(698); tr_gun(698); GUN = (698, -4); tr_back(626, 652); tr_back(744, 786); tr_back(408, 470)
 for d in (F + 22, B - 20): ribbed(612, 662, 34, d, 3.4, 14); ribbed(736, 786, 34, d, 3.4, 14)
 # ── her bows: the head, and a jaw where either lower deck ends ──
-tr_beak(773, UPY); tr_end(623, 180, 270); tr_end(473, 285, 375, 110); tr_jaw(623, 270, root=130); tr_jaw(473, 375, 82)
+tr_beak(773, UPY); tr_end(623, 180, 270, way=MDY); tr_end(473, 285, 375, 110); tr_jaw(623, 270, root=130); tr_jaw(473, 375, 82)
 # ── the keel ──
 for a in (138, 320): tr_legs(a, 375)
 tr_vent(252, 375, 56); tr_vent(434, 375, 50)

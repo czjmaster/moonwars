@@ -695,11 +695,13 @@ const ModuleTips = (() => {
   }
   /** Where a frame goes on the screen (update391): a room, and what is marked `deck` — a man, a crate, a craft — stand among
    *  the hulls, seen through the fight's lens; a row, a pip, a button are the screen's own. */
-  const _seen = (r) => (typeof Lens !== 'undefined' && r && (r.deck || r.cx !== undefined) ? Lens.rect({ x: r.x, y: r.y, w: r.w, h: r.h, id: r.id }) : r);
+  const _seen = (r, ship = null) => (ship && r && r.cx !== undefined && typeof Iso !== 'undefined' && Iso.bayRect?.(ship, r)) ? { ...Iso.bayRect(ship, r), id: r.id } : (typeof Lens !== 'undefined' && r && (r.deck || r.cx !== undefined) ? Lens.rect({ x: r.x, y: r.y, w: r.w, h: r.h, id: r.id }) : r);
+  /** A module's sign on the screen: the plate on her deck in 3D, the badge in the room's corner from the side (update406). */
+  function _badge(ship, sys) { const p = typeof Iso !== 'undefined' && Iso.plateRect?.(ship, sys); if (p) return p; const q = sys?.badgeRect?.(); return q ? _seen({ ...q, deck: true }) : null; }
   function flMarks(ctx, ship, now) {
     if (!_fl || _fl.done || !ship || _call) return [];                    // on the chart her rooms are not there to frame (update394)
     const st = FIGHT_LESSONS[_fl.key].steps[_fl.i], out = [];
-    (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { const r = _seen(m.r); _outline(ctx, r, m.col, m.word, now); out.push({ what: m.word, ...r }); } });
+    (st.marks?.(ship) ?? []).forEach(m => { if (m?.r) { const r = _seen(m.r, ship); _outline(ctx, r, m.col, m.word, now); out.push({ what: m.word, ...r }); } });
     return out;
   }
   function _drawFight(ctx, face, at = null) {
@@ -765,7 +767,9 @@ const ModuleTips = (() => {
     ctx.save();
     ctx.strokeStyle = col; ctx.lineWidth = 2 + p * 1.5; ctx.globalAlpha = 0.65 + 0.35 * p;
     ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 20;
-    ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); ctx.setLineDash([]);
+    /* in 3D a room is no rectangle: the frame is the bay itself, all of it, and it glows (update406, jj 30.12: „powinien być zaznaczony cały moduł") */
+    if (r.poly) { ctx.beginPath(); r.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 0.10 + 0.08 * p; ctx.fillStyle = col; ctx.fill(); }
+    else ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); ctx.setLineDash([]);
     if (side) {
       const ax = r.x + r.w + 10 + p * 5, ay = r.y + r.h / 2;
       ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath();
@@ -798,7 +802,7 @@ const ModuleTips = (() => {
     if (!_lesson) return null;
     const n = gunNeeds(ship), out = { step: _lesson.step, marks: [] };
     if (_lesson.step === 'load' && n.room) {
-      const bay = _seen(n.room);
+      const bay = _seen(n.room, ship);
       _outline(ctx, bay, n.power && n.hand ? COL.hand : COL.power, n.power ? (n.hand ? 'CHARGING' : 'A HAND HERE') : '⚡ POWER', now);
       out.marks.push({ what: 'bay', ...bay });
     }
@@ -808,7 +812,7 @@ const ModuleTips = (() => {
       if (c) { _outline(ctx, c, COL.gun, 'CLICK YOUR GUN', now); out.marks.push({ what: 'gun', x: c.x, y: c.y, w: c.w, h: c.h }); }
     }
     if (_lesson.step === 'aim') {
-      const r = _seen(lessonTarget(enemy));
+      const r = _seen(lessonTarget(enemy), enemy);
       if (r) {
         _outline(ctx, r, COL.aim, 'CLICK — FIRE HERE', now, true);
         ctx.save(); _sight(ctx, r.x + r.w / 2, r.y + r.h / 2, 9 + 2 * Math.sin(now * 6), MARK, 2); ctx.restore();
@@ -818,8 +822,8 @@ const ModuleTips = (() => {
     /* update369 (jj: „info niech pokaże, gdzie kliknąć”): the lesson's last word — a module's icon gives what it does — frames
        one icon of hers and one of theirs */
     if (_lesson.step === 'done') {
-      [n.room?.system, lessonTarget(enemy)?.system].forEach(sys => {
-        const q = sys?.badgeRect?.(), b = q ? _seen({ ...q, deck: true }) : null;
+      [[ship, n.room?.system], [enemy, lessonTarget(enemy)?.system]].forEach(([sh, sys]) => {
+        const b = _badge(sh, sys);
         if (b) { _outline(ctx, b, '#4dc8ff', 'INFO', now); out.marks.push({ what: 'badge', ...b }); }
       });
     }
@@ -1006,7 +1010,7 @@ const ModuleTips = (() => {
            /** A gun of ours was just given a room of theirs (game.js, the targeted click). */
            noteAimed: () => { if (_lesson) _lesson.aimed = true; },
            MOMENTS, moment, seenMoment, tick, queued: () => _queue.slice(),                  // update313
-           MARK, outline: _outline,                                                                               // update374
+           MARK, outline: _outline, seen: _seen, badge: _badge,                                                                               // update374
            pipZones, beginHunt, huntOn, huntHeld,                                                                           // update383
            FL, FIGHT_LESSONS, FL_ORDER, flDue, fight: () => (_fl ? { ..._fl } : null),                       // update370
            call: () => _call,                                                                                   // update394: the chart's call to her decks

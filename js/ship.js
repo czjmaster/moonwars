@@ -9709,6 +9709,7 @@ class Ship {
 
   /** Is (x, y) inside the bubble — inside its outermost standing layer? */
   insideShield(x, y) {
+    if (typeof Iso !== 'undefined' && Iso.skinned?.(this)) return Iso.within(this, x, y);      // in 3D her skin is another shape (update406)
     const k = Math.max(0, (this.shieldBars ?? 0) - 1);
     return this.shieldDist(x, y) <= Ship.shieldRadius(k) + Ship.SHIELD_HEX * 0.75;
   }

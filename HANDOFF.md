@@ -516,7 +516,23 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
-## 5-0. update405 (plan p. 5, 30.12): modele Khnum i Montu na obrazkach, części Terry w iso_house.py
+## 5-0. update406 (jj 30.12 15:19 „zaladowane, 1 tak … 2 osłonę tak"): Khnum i Montu w 3D, osłona dookoła statku włączona
+- **`enemy_khnum` i `enemy_montu` w `HULLS`** (dom `terra`, arkusz modułów Basteta). Od sektora 2 z boku zostają: lotniskowce Geb/Tefnut/Sopdet, bunkier, mech (sekcja 565 losuje sektor 2 i to sprawdza).
+- **`drives[0]` może być listą** (jedno x na każdą wysokość): dysze stoją schodkami. `stern(ship)` = najdalej wysunięta do tyłu.
+- **Włazy**: zasady dają obu statkom drugi właz na x = 623 (Khnum środkowy pokład, Montu dolny). Modele z 405 miały tam ścianę; `tr_end(..., way=<sufit>)` robi komorę za włazem. Opis w 5-0 update405 „właz tylko na górnym dziobie" jest nieaktualny.
+- **Osłona** (`SHELL.on = true`): `within(ship, x, y)` = czy punkt świata jest za widoczną osłoną; `Ship.insideShield` pyta o to w 3D, więc **strzał pęka tam, gdzie osłonę widać**, a nie na pierścieniu z widoku z boku. Warstwa w spoczynku jest malowana raz (`painted`), na klatkę rysuje się tylko ten obrazek, migające pola i fala po trafieniu. `PAD` 66 → 62, Anubis ma własne `pad: 78` (kolce): osłony dwóch statków stojących blisko nie zachodziły na siebie przy jednej warstwie.
+- **Lista jj z 15:51** (`claude/lista-jj-2026-12-30-1551.md` w projekcie), zrobione:
+  - **3D między walkami i w tutorialu**: `_isoSolo()` otwiera widok, gdy `STATE === 'map'` i `_mapView === 'ship'` (`_soloNow`); `_scene3 = { solo: true }`, statek przesunięty o `SOLO` px. Pilnuje tego ten sam `_isoWatch`; mapa sektora i wszystkie inne ekrany są płaskie. `Lens.set` jest włączone także wtedy.
+  - **Lekcje obrysowują cały pokój**: `ModuleTips.seen(room, ship)` daje w 3D `poly` (cztery rogi, `Iso.bayRect`), `_outline` rysuje po nim. `ModuleTips.badge(ship, sys)` = gdzie jest znak modułu.
+  - **Tabliczki modułów** (`plates`, `PLATE`, `Iso.plateRect`): na krawędzi pokładu pod modułem, bliżej niż ludzie i ścianki; znak + kreska na każdy poziom (świeci, ciemna, czerwona). Znak na tylnej ścianie zniknął, została poświata. `moduleAt` pyta o tabliczkę.
+  - **Winda na otwartej burcie** (`lift`, `CAR`): platforma rysowana w canvasie po warstwie `front`; jadący stoi na głębokości `CAR.d`. Obrazek `car` z Blendera nie jest już używany.
+  - **Jedzenie, leczenie, odmrażanie w miejscu**: na początku `stand()`.
+  - **Celowanie**: pełne ramki z ciemnym obrysem; opis broni staje NAD jej kartą i znika, gdy celujemy. Napisy przy skrzyniach i ciałach bez czarnego tła.
+  - **Tylko obrazki do oceny**: `tools/blender/iso_hangar.py` (hangar) i `tools/blender/iso_town.py` (baza, dziewięć miejsc); oba pod kątem walki 3D. Pełna jakość ok. 10 minut; nie renderować dwóch naraz (brakło pamięci).
+- Testy: sekcja 566, sekcje 564 i 565, sesje 16 i 17 (siedmiu wrogów), cofnięcia „#406" (9); wyjęte „#402 the shield nobody has said yes to".
+- jj 30.12: Phoenix mu się nie podoba, statki i moduły pewnie do poprawki, wszystko po jego teście. Creative Europe: wraca w pierwszym tygodniu stycznia.
+
+## 5-0a000000000000000000000000. update405 (plan p. 5, 30.12): modele Khnum i Montu na obrazkach, części Terry w iso_house.py
 - **Gra bez zmian** (`GAME_VERSION` zostaje 0.404): to same modele, jj ocenia obrazki.
 - **`tools/blender/iso_house.py` zna Terrę**: `begin('terra', seed)` i funkcje `tr_*` (dysze parami, klamry, mostek, gniazdo, działo, głowa `tr_beak`, kły `tr_jaw`, goła ściana krótszego pokładu `tr_end`, stopień między pokładami `tr_step`, nogi, pancerz). Kształty z Basteta (`hull_scout.py`), ale Bastet dalej ma własny skrypt `iso_scout.py`.
 - **`iso_khnum.py`**: trzy pokłady schodkami, właz tylko na górnym dziobie. **`iso_montu.py`**: dwa pokłady przesunięte o pokój, górne dysze na ramie. Oba mają już `AT`, `BOW`, `LIFT`, `DECKY`, `GUN` (Khnum też `FRAME`, `GROUND`) dla `iso_layers.py`.

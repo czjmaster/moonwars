@@ -360,10 +360,11 @@ def tr_jaw(x, y, long=0, root=0):
         p([(125, -23), (103, -18), (84, -7), (58, 17), (70, 20), (124, -14)], 1, 8, N.POMAR); [nr(prism([(x + long + 112 - i * 13, y - 18 + i * 7.6), (x + long + 119 - i * 13, y - 19 + i * 7.6), (x + long + 110 - i * 13, y - 9 + i * 7.6), (x + long + 103 - i * 13, y - 8 + i * 7.6)], *D(6, 9.4), N.CZERN, .3)) for i in range(4)]
     prism([(x - 6, y + 1), (x + 34, y + 1), (x + 44, y - 8), (x + 62 + long * .5, y - 8), (x + 62 + long * .5, y + 4), (x + 30, y + 16), (x - 6, y + 16)], F + 12, B - 12, N.CIEMNA, 1.8); [box(x + 24 + i * 12, y - 9, x + 31 + i * 12, y + 2, F + 20, B - 20, N.STAL, 1.2) for i in range(3)]      # what joins the two
     slit(x + 52 + long * .6, y - 1, 20, 4.6, F - 4); nit([(x + 14, y + 7), (x + 40 + long * .3, y - 17), (x + 84 + long, y - 30)], F - 5.4, 1.5, N.STAL)
-def tr_end(x, y0, y1, reach=70):
-    """The bare wall a shorter deck ends with: a frame, feed lines that come down it and go off along the jaw."""
-    box(x + 3, y0, x + 19, y1, F, B, N.STAL, 1.8); pr([(x + 4, y0 + 2), (x + 30, y0 + 2), (x + 21, y0 + 14), (x + 21, y1 - 12), (x + 26, y1), (x + 4, y1)], -1, 4, N.JASNA, 1.6); [box(x + 18, y0 + 14 + i * 24, x + 22, y0 + 32 + i * 24, -34, 24, N.JASNA if i % 2 else N.CIEMNA, 1.2) for i in range(int((y1 - y0 - 20) / 24))]; nit([(x + 12, y0 + 10), (x + 12, y1 - 10), (x + 12, (y0 + y1) / 2)], F - 4.4, 1.5, N.STAL)
-    for i, d in enumerate((F + 7, F + 17, B - 12)): X = x + 28 + i % 2 * 8; Y = y1 - 14 - i % 2 * 9; elbow([(X + 26, y0 + 4, d), (X + 8, y0 + 6, d), (X, y0 + 15, d), (X, Y - 12, d), (X + 10, Y, d), (X + reach, Y, d)], 4.4, N.GUMA if i == 1 else N.LUFA); [tube((q, Y, d), (q + 5, Y, d), 6.2, N.STAL, n=22, bev=.8) for q in range(int(X) + 22, int(X + reach) - 5, 22)]
+def tr_end(x, y0, y1, reach=70, way=None):
+    """The wall a shorter deck ends with: a frame, feed lines that come down it and go off along the jaw. `way`: the ceiling of a deck with a hatch
+    here: there is a chamber behind it, and nothing before its door."""
+    hollow(x, y0, y1, [way]) if way else box(x + 3, y0, x + 19, y1, F, B, N.STAL, 1.8); pr([(x + 4, y0 + 2), (x + 30, y0 + 2), (x + 21, y0 + 14), (x + 21, y1 - 12), (x + 26, y1), (x + 4, y1)], -1, 4, N.JASNA, 1.6); [box(x + 18, y0 + 14 + i * 24, x + 22, y0 + 32 + i * 24, -34, 24, N.JASNA if i % 2 else N.CIEMNA, 1.2) for i in range(0 if way else int((y1 - y0 - 20) / 24))]; nit([(x + 12, y0 + 10), (x + 12, y1 - 10), (x + 12, (y0 + y1) / 2)], F - 4.4, 1.5, N.STAL)
+    for i, d in enumerate((F + 5, F + 14, B - 7)[::2 if way else 1]): X = x + 28 + i % 2 * 8; Y = y1 - 14 - i % 2 * 9; elbow([(X + 26, y0 + 4, d), (X + 8, y0 + 6, d), (X, y0 + 15, d), (X, Y - 12, d), (X + 10, Y, d), (X + reach, Y, d)], 4.4, N.GUMA if i == 1 else N.LUFA); [tube((q, Y, d), (q + 5, Y, d), 6.2, N.STAL, n=22, bev=.8) for q in range(int(X) + 22, int(X + reach) - 5, 22)]
 def tr_panel(x, y, w=150, kind=0):
     a, b = x + 2, x + w - 2; f = F + 6; D = dict(where='DACH'); box(a, y, b, y + 105, f + 1, f + 7, N.CIEMNA, .6, **D); m = x + w / 2
     if w < 60:

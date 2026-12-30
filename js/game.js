@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.404';
+const GAME_VERSION = '0.406';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -429,7 +429,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _update(dt) {
     if (_stepIsoTrial(dt)) return;                                       // the 3D trial is over (update397)
     _isoWatch();                                                         // the 3D fight over: back to the side view (update403)
-    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');        // the pointer over the hulls reads through it (update391)
+    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat' || !!_scene3?.solo);        // the pointer over the hulls reads through it (update391)
     if (_fadeT > 0) _fadeT = Math.max(0, _fadeT - dt);
     UI.update(dt);
     Camera.update(dt);
@@ -483,7 +483,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _draw() {
     const ctx = Renderer.getCtx();
     _isoWatch();
-    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat');
+    if (typeof Lens !== 'undefined') Lens.set(STATE === 'combat' || !!_scene3?.solo);
     Renderer.clear();
     /* WHAT IS NOT DRAWN CANNOT BE POINTED AT (update394, jj 27.12: „w stacji listy załogi nie widać, jednak jak się najedzie tam myszką,
        wyskakuje info załogi z listy, nie powinno”): the rows and the keys of the last HUD stood on under a port, an event, a report. */
@@ -1707,7 +1707,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   }
 
   function _updateMap(dt) {
-    _playerShip?.seatAgainst?.(null);                      // the fight over: back at her own height (update389)
+    if (!_scene3) _playerShip?.seatAgainst?.(null);        // the fight over: back at her own height (update389)
     /* the crew's firsts off a fight (update313): a click on the card puts it away and is not a click on the map */
     if (typeof ModuleTips !== 'undefined' && ModuleTips.tick) {
       const m = Input.mouse;
@@ -2138,13 +2138,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
   function _drawMap(ctx) {
     /* between fights: her drives burn, so the stars drift by, and Luna stands large on the right (update373) */
-    if (_mapView === 'ship' && Renderer.SKY_MOON) Renderer.drawBackground(Date.now() / 1000 * Renderer.SKY_MOON.DRIFT, { moon: Renderer.SKY_MOON.FLIGHT });
+    const _solo = !!_scene3?.solo;
+    if (_solo) { const dt = Iso.tick(_paused || _B().open); _soloRun += dt * 0.8; Iso.aiming = false; Iso.ground(ctx, _soloRun); }      // update406: low over the Moon, as in a fight
+    else if (_mapView === 'ship' && Renderer.SKY_MOON) Renderer.drawBackground(Date.now() / 1000 * Renderer.SKY_MOON.DRIFT, { moon: Renderer.SKY_MOON.FLIGHT });
     else Renderer.drawBackground(0);
     if (_mapView === 'ship') {
       // SHIP view — full-size ship, crew management between jumps
+      const lens = _solo && Lens.begin(ctx); if (_solo) Lens.flat(ctx, () => Iso.shadow(ctx, _playerShip));
       if (_playerShip) _playerShip.draw(ctx);
       _drawCrewSelection(ctx);
-      _drawBodyMenu(ctx);
+      if (_solo) { Lens.flat(ctx, () => _drawBodyMenu(ctx)); Lens.end(ctx, lens); } else _drawBodyMenu(ctx);
     } else {
       // MAP view — centered sector map
       Renderer.drawMapScreen(_sectorMap, _mapHover ?? _mapPeek, _playerShip?.cargo ?? null);
@@ -4922,9 +4925,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         const L = body ? (done ? ['CLICK · BAG HIM'] : ['CLICK · SEARCH', 'RIGHT CLICK · SEARCH / BAG']) : [k.state === 'open' ? 'CLICK · OPEN' : 'CLICK · CUT IT OPEN'];
         ctx.font = 'bold 9px Share Tech Mono, monospace';
         const w = Math.max(...L.map(q => ctx.measureText?.(q)?.width ?? q.length * 5)) + 14, h = 7 + L.length * 11;
-        ctx.fillStyle = 'rgba(8,10,20,0.90)'; ctx.beginPath(); ctx.roundRect(k.x - w / 2, ty - 9, w, h, 3); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,215,128,0.75)'; ctx.lineWidth = 1; ctx.stroke();
-        L.forEach((q, i) => { ctx.fillStyle = i ? '#b9c6da' : '#ffd780'; ctx.fillText(q, k.x, ty + 2 + i * 11); });
+        if (_i3) { ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 4; }      // words alone, no black plate (update406, jj 30.12: „czarne tło … wyrzuć to")
+        else { ctx.fillStyle = 'rgba(8,10,20,0.90)'; ctx.beginPath(); ctx.roundRect(k.x - w / 2, ty - 9, w, h, 3); ctx.fill(); ctx.strokeStyle = 'rgba(255,215,128,0.75)'; ctx.lineWidth = 1; ctx.stroke(); }
+        L.forEach((q, i) => { ctx.fillStyle = i ? '#b9c6da' : '#ffd780'; ctx.fillText(q, k.x, ty + 2 + i * 11); }); ctx.shadowBlur = 0;
       } else if (_bodyMenu?.crate !== k.id) {                    // the wheel over him has his name already
         ctx.fillStyle = ours ? '#ffd27a' : done ? '#6a7890' : k.state === 'open' ? '#1aff8c' : body ? '#ffb0a0' : '#c8d8f0';
         ctx.fillText(k.by ? k.by.name.toUpperCase() : done ? (body ? (ours ? `${k.who.name.toUpperCase()} · SEARCHED` : 'SEARCHED') : 'EMPTY')
@@ -7148,14 +7151,16 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
         ctx.strokeStyle = hover ? '#ff2d44' : 'rgba(255,45,68,0.4)';
         ctx.lineWidth = hover ? 3 : 1.5;
         ctx.setLineDash(hover ? [] : [5, 4]);
-        if (_i3) { Iso.frameRoom(ctx, _enemyShip, room, hover ? 'rgba(255,45,68,0.15)' : null); return; }      // her own opening, as it leans (update397)
+        if (_i3) {      // her own opening, as it leans (update397); a dark line under a bright one, whole, or it is lost on red steel (update406)
+          ctx.setLineDash([]); ctx.strokeStyle = 'rgba(10,4,8,0.75)'; ctx.lineWidth = hover ? 6 : 4; Iso.frameRoom(ctx, _enemyShip, room, null); ctx.strokeStyle = hover ? '#ffffff' : '#ff5a70'; ctx.lineWidth = hover ? 2.6 : 1.6; Iso.frameRoom(ctx, _enemyShip, room, hover ? 'rgba(255,45,68,0.32)' : 'rgba(255,45,68,0.07)'); return;
+        }
         ctx.strokeRect(r.x, r.y, r.w, r.h);
         if (hover) {
           ctx.fillStyle = 'rgba(255,45,68,0.15)';
           ctx.fillRect(r.x, r.y, r.w, r.h);
         }
       });
-      ctx.setLineDash([]);
+      ctx.setLineDash([]); if (_i3) Iso.plates(ctx, _enemyShip);      // their signs over the frames: this is when they are read (update406)
       // Crosshair at cursor
       ctx.strokeStyle = '#ff2d44';
       ctx.lineWidth = 1.5;
@@ -11232,13 +11237,25 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _isoFits(ship) { return Iso.has(ship) && !(ship._bayModules?.length) && ship.rooms.every(r => !r.system || Iso.block(ship, r.system.type)); }
   /** Engines stand at her stern in 3D: her doors out are the ones in her bow (update399). */
   function _bowOnly(ship) { if (ship) ship.doors = ship.doors.filter(d => !(d.isAirlock && (d.outward ?? 1) < 0)); }
+  /** Between fights, on her decks (update406, jj 30.12: „tutorial powinien być na statku 3D … 3D wstaw też pomiędzy walkami"): she alone, in the middle of the
+      screen, low over the Moon. `SOLO`: how much further right and up she stands than in a fight. */
+  const SOLO = { x: 225, y: 16 }; let _soloRun = 0;
+  function _isoSolo() {
+    if (typeof Iso === 'undefined' || Iso.trial || _scene3 || !Iso.door || !Iso.ready || !_fight3DOn() || !_playerShip || !_isoFits(_playerShip)) return false;
+    _playerShip.seatAgainst?.(null); Iso.on3d = true; _isoRules(true); const a = Ship.stationFor(_playerShip.layoutKey, true), p = Iso.toS(a.x, a.y), at = Iso.toW(p.x + SOLO.x, p.y + SOLO.y);
+    _scene3 = { solo: true, foe: null, seats: [_isoSeat(_playerShip, at)] }; return true;
+  }
+  /** One hull into her place in the 3D view; what it takes to put her back. */
+  function _isoSeat(ship, at) {
+    const dx = Math.round(at.x - ship.worldX), dy = Math.round(at.y - ship.worldY), doors = ship.doors;
+    ship.shiftX(dx); ship.shiftY(dy); _bowOnly(ship); ship.crew.forEach(c => { c._isoP = c._isoAt = c._isoTile = c._isoGo = null; }); ship.fires.fires.forEach(f => { f.cell = null; }); return { ship, dx, dy, doors };
+  }
+  const _soloNow = () => STATE === 'map' && _mapView === 'ship' && !_tree;
   function _isoOpen() {
+    if (_scene3?.solo) _isoShut();
     if (typeof Iso === 'undefined' || Iso.trial || _scene3 || !Iso.door || !Iso.ready || !_fight3DOn() || !_playerShip || !_enemyShip || BossManager.isActive || !_isoFits(_playerShip) || !_isoFits(_enemyShip)) return false;
     Iso.on3d = true; _isoRules(true);
-    _scene3 = { foe: _enemyShip, seats: [[_playerShip, true], [_enemyShip, false]].map(([ship, mine]) => {
-      const at = Ship.stationFor(ship.layoutKey, mine), dx = Math.round(at.x - ship.worldX), dy = Math.round(at.y - ship.worldY), doors = ship.doors;
-      ship.shiftX(dx); ship.shiftY(dy); _bowOnly(ship); ship.crew.forEach(c => { c._isoP = c._isoAt = c._isoTile = c._isoGo = null; }); ship.fires.fires.forEach(f => { f.cell = null; }); return { ship, dx, dy, doors };
-    }) };
+    _scene3 = { foe: _enemyShip, seats: [[_playerShip, true], [_enemyShip, false]].map(([ship, mine]) => _isoSeat(ship, Ship.stationFor(ship.layoutKey, mine))) };
     return true;
   }
   /** Back to the side view: the hulls to their places, the doors to their walls, the rules to what they were. */
@@ -11248,7 +11265,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return true;
   }
   /** The fight this view was opened for is over, or another screen is up that does not come back to it. */
-  function _isoWatch() { if (_scene3 && (_enemyShip !== _scene3.foe || _playerShip !== _scene3.seats[0].ship || ['map', 'menu', 'base', 'outcome', 'station', 'prison', 'landing', 'docking'].includes(STATE))) _isoShut(); }
+  function _isoWatch() {
+    if (_scene3?.solo && (!_soloNow() || _playerShip !== _scene3.seats[0].ship || !_fight3DOn() || !_isoFits(_playerShip))) _isoShut(); else if (!_scene3 && _soloNow()) _isoSolo(); if (_scene3?.solo) return;
+    if (_scene3 && (_enemyShip !== _scene3.foe || _playerShip !== _scene3.seats[0].ship || ['map', 'menu', 'base', 'outcome', 'station', 'prison', 'landing', 'docking'].includes(STATE))) _isoShut(); }
   /** A man written down in the middle of a 3D fight stands where the side view has him. */
   function _isoHome(rec) { const s = _scene3?.seats[0]; if (s && rec) { if (Number.isFinite(rec.x)) rec.x -= s.dx; if (Number.isFinite(rec.y)) rec.y -= s.dy; } return rec; }
 

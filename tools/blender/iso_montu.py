@@ -1,4 +1,4 @@
-"""MONTU IN 3D (update405, a picture for jj): Terra's two-decker in view B, after her side view (art/hull_enemy_montu*.png) — two decks of three bays slid one
+"""MONTU IN 3D (a picture in update405, in the fight since update406): Terra's two-decker in view B, after her side view (art/hull_enemy_montu*.png) — two decks of three bays slid one
 bay apart, her upper drives held out behind on an open frame, a long jaw under her head.
 python3 tools/blender/iso_montu.py <out.png> <open|shut> [k 2] [samples 32]"""
 import sys, os
@@ -6,8 +6,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys
 from iso_house import *
 begin('terra', 22)
 LO = MDY; BAYS = [(278, UPY), (473, UPY), (623, UPY), (128, LO), (278, LO), (473, LO)]
-FIT = dict(zip(BAYS, ('piloting', 'weapons', 'engines', 'shields', 'oxygen', 'reactor')))
-insides({UPY: [278, 473, 623], LO: [128, 278, 473]}, [(773, UPY)], 428, (UPY, LO), FIT, low_ends=[(623, LO)])
+FIT = dict(zip(BAYS, ('piloting', 'weapons', 'shields', 'engines', 'oxygen', 'reactor')))
+insides({UPY: [278, 473, 623], LO: [128, 278, 473]}, [(773, UPY), (623, LO)], 428, (UPY, LO), FIT)
 roof(254, 790); arm_roof(104, 282, LO); keel(626.5, 790, 165, 15); keel(104, 640, 270); far(258, 60, 782, 172); far(108, 165, 632, 270)
 tr_edges(((288, 420), (438, 464), (482, 614), (632, 762)), 60, lamp=(3,)); tr_edges(((634, 700), (706, 764)), 167, False, lamp=(0,), h=11); tr_edges(((138, 270),), LO, h=11)
 for x in (278, 428, 473, 623, 773): tr_clamp(x, 60)
@@ -23,7 +23,7 @@ tr_cowl(128, 146); tr_heel(128, 270)
 # ── her back ──
 tr_bridge(353); [tr_socket(x) for x in (548, 698)]; tr_gun(698); GUN = (698, -4); tr_back(436, 490); tr_back(606, 640); tr_back(750, 786)
 for d in (F + 22, B - 20): ribbed(420, 506, 34, d, 3.4, 14); ribbed(590, 656, 34, d, 3.4, 14); ribbed(740, 786, 34, d, 3.4, 14)
-tr_beak(773, UPY); tr_end(623, 180, 270, 120); tr_jaw(623, 270, 84)
+tr_beak(773, UPY); tr_end(623, 180, 270, 120, way=LO); tr_jaw(623, 270, 84)
 # ── the keel ──
 for a in (138, 536): tr_legs(a, 270, 84)
 tr_vent(240, 270, 54); tr_vent(464, 270, 50); tr_belly(322, 270, 124); pr(cham(300, 284, 316, 308, 2), 0, 5, N.POMAR, 1.2)

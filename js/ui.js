@@ -1846,8 +1846,10 @@ const UI = (() => {
   }
   function _drawWeaponTip(ctx, ship) {
     const w = _weaponUnderMouse(ship);
-    if (!w) return;
-    RichText.drawTip(ctx, weaponTipSpec(w.def ?? WEAPON_DEFS[w.defKey], w), Input.mouse.x, Input.mouse.y);
+    if (!w || (typeof Iso !== 'undefined' && Iso.on() && Iso.aiming)) return;      // she is being aimed: nothing over their ship (update406)
+    /* over the gun's own card, never on it: its bar and READY stay in sight (update406, jj 30.12: „przy broni źle pokazane info") */
+    const c = Renderer.weaponCards().find(r => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h)), spec = weaponTipSpec(w.def ?? WEAPON_DEFS[w.defKey], w), B = RichText.tipBox?.(ctx, spec);
+    if (B && RichText.drawTipAt && c.y - B.h - 8 > 60) RichText.drawTipAt(ctx, spec, Math.min(c.x, Renderer.getWidth() - B.w - 4), c.y - B.h - 8, B); else RichText.drawTip(ctx, spec, Input.mouse.x, Input.mouse.y);
   }
 
   /** HIS CARD IN THE CONSOLE'S DRESS (update354, jj's GPT battle screen, stage one). Beside the list's plate, level

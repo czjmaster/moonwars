@@ -7,7 +7,8 @@ HULL=raider (update401): the layers are Anubis's, art/iso_raider_*.webp, and the
 import base64, io, json, os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 PRE, HOUSE, H, GROUND = {'scout': ('', 'terra', 600, -1.5), 'raider': ('raider_', 'phoenix', 600, -1.5), 'ra': ('ra_', 'aquarius', 700, -2.3),
-    'set': ('set_', 'pegasus', 600, -1.5), 'sobek': ('sobek_', 'phoenix', 600, -1.5), 'hathor': ('hathor_', 'pegasus', 600, -1.5), 'nephthys': ('nephthys_', 'aquarius', 700, -2.3)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
+    'set': ('set_', 'pegasus', 600, -1.5), 'sobek': ('sobek_', 'phoenix', 600, -1.5), 'hathor': ('hathor_', 'pegasus', 600, -1.5), 'nephthys': ('nephthys_', 'aquarius', 700, -2.3),
+    'khnum': ('khnum_', 'terra', 700, -2.3), 'montu': ('montu_', 'terra', 600, -1.5)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
 SHEET = 'mods' + ('' if HOUSE == 'terra' else '_' + HOUSE)
 D = sys.argv[1]; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 def half(p, k=2, sharp=60):
