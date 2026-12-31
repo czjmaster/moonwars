@@ -354,52 +354,50 @@ const FlightKit = (() => {
   }
 
   /* ══ HER CONSOLE ══ */
-  const CON = { h: 150, right: 304, x: 10, foot: 10, cols: 330 };
+  const CON = { h: 150, right: 304, x: 10, foot: 10, line: 90 };
   const SHORT = { engines: 'ENG', shields: 'SHD', medbay: 'MED', oxygen: 'O₂', piloting: 'COCKPIT', weapons: 'GUNS', cloaking: 'CLOAK', carbonite: 'CARB', autorepair: 'REPAIR', artillery: 'ART', tractor: 'TRACTOR', hangar: 'HANGAR',
                   sensors: 'SENS', doors: 'DOOR', teleporter: 'TELE', drones: 'DRON', mind: 'MIND', hacking: 'HACK' };
   let _rects = {};                                           // the orders' keys as laid out last
   let _con = null;
   const conTop = () => 720 - CON.h - CON.foot;
-  /** One module: its sign (a click switches it), who is at it and what burns there, its power, its name. */
-  function column(c, ship, sys, x, y, cw, H, o) {
-    const cx = x + cw / 2, sw = o.sw, sx = Math.round(cx - sw / 2), i = ship.systems.indexOf(sys), st = Renderer.moduleIconState(sys), broken = st === 'broken', run = st === 'running';
-    const r = { x: sx, y, w: sw, h: sw - 1 };
-    if (o.click && _pt(r)) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(sx - 3, y - 3, sw + 6, sw + 5, 5); c.fill(); }
-    if (typeof drawModuleSign === 'function') drawModuleSign(c, sys.type, sx, y, sw, sw - 1, run);
-    if (broken) { c.save(); c.strokeStyle = '#ff3b4e'; c.lineWidth = 1.8; c.beginPath(); c.roundRect(sx + 0.5, y + 0.5, sw - 1, sw - 2, 4); c.stroke(); c.restore(); }
+  /* A MODULE IS A LINE, NOT A COLUMN (update408, jj 31.12: „mamy w panelu góra dół, a może zmienimy właśnie od lewej do prawej … nie będzie tak jak w FTL”): its sign on the left,
+     its name over its power, and the power runs from left to right. They stand in a small table, so eight of them take less room than four did.
+     A module: its sign (a click switches it), who is at it and what burns there, its power, its name. `o`: ic the sign's size, ph a box's height. */
+  function line(c, ship, sys, x, y, w, h, o) {
+    const ic = o.ic, i = ship.systems.indexOf(sys), st = Renderer.moduleIconState(sys), broken = st === 'broken', run = st === 'running', sy = Math.round(y + (h - ic) / 2), r = { x, y: sy, w: ic, h: ic };
+    if (o.click && _pt(r)) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(x - 1, sy - 1, ic + 2, ic + 2, 4); c.fill(); }
+    if (typeof drawModuleSign === 'function') drawModuleSign(c, sys.type, x, sy, ic, ic, run);
+    if (broken) { c.save(); c.strokeStyle = '#ff3b4e'; c.lineWidth = 1.8; c.beginPath(); c.roundRect(x + 0.5, sy + 0.5, ic - 1, ic - 1, 4); c.stroke(); c.restore(); }
     const act = sys.type === 'cloaking' || (sys.type === 'hangar' && ship.isPlayer && typeof Fighters !== 'undefined');
     if (o.click) B.zones.push({ ...r, ...(act ? { sysActivateIndex: i } : { sysToggleIndex: i }) });
-    /* who stands at it, and what is wrong in there */
-    const hand = sys.roomId && ship.consoleOperator ? ship.consoleOperator(sys.roomId) : null, manned = !!hand && hand.isPlayer === ship.isPlayer && !hand.isPrisoner && !hand.isPet;
-    const here = B.roomStatus(ship, sys), S = [];
-    if (manned) S.push('man'); else if (here.includes('crew')) S.push('guest');
-    if (here.includes('fire')) S.push('fire'); if (here.includes('noO2')) S.push('air');
-    const y1 = y + sw + 1, step = o.small ? 8 : 10; let q = cx - (S.length - 1) * step / 2;
-    S.forEach(k => {
-      if (k === 'man' || k === 'guest') { c.fillStyle = k === 'man' ? '#6cc4ff' : '#5a7088'; c.beginPath(); c.arc(q, y1 + 2.6, 2.5, 0, 7); c.fill(); c.beginPath(); c.roundRect(q - 3.6, y1 + 5.4, 7.2, 4.6, 2); c.fill(); }
-      else { const blink = Math.sin(now() * 9) > -0.4; if (blink) Renderer.drawStatIcon(c, k === 'fire' ? 'fire' : 'air', q - 4.5, y1, 9.5, k === 'fire' ? '#ff7c20' : '#ff5566'); }
-      q += step;
-    });
-    /* its power, from the bottom */
-    const n = Math.max(1, sys.maxPower), top = y1 + 12, area = H, slots = Math.max(o.small ? 4 : 5, n), g = 2, b = Math.min(o.small ? 8 : 9, (area - g * (slots - 1)) / slots), pw = o.pw, px = Math.round(cx - pw / 2), foot = top + area;
-    const alloc = Math.min(sys.power, sys.workingLevels), core = sys.reactorDraw(alloc), his = sys.ionDamage <= 0 && sys.effectivePower() > core;
-    for (let p = 0; p < n; p++) {
-      const py = foot - (p + 1) * (b + g) + g, bad = p >= n - sys.damagedLevels, lit = !bad && p < core, cyb = !bad && his && p === core, ion = sys.ionDamage > 0 && !bad && p < alloc && p >= alloc - sys.ionDamage;
-      c.fillStyle = bad ? '#8a1624' : ion ? '#4db8ff' : cyb ? '#4dffd8' : lit ? (ship.isPlayer ? '#ffb52e' : '#ff9a4a') : 'rgba(18,25,40,0.95)'; c.fillRect(px, py, pw, b);
-      if (lit || cyb || ion) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px, py, pw, 1.4); }
-      else { c.strokeStyle = bad ? '#ff5566' : 'rgba(150,172,205,0.35)'; c.lineWidth = 1; c.strokeRect(px + 0.5, py + 0.5, pw - 1, b - 1); }
-      if (bad && p === n - sys.damagedLevels) Renderer.repairFill?.(c, px, py, pw, b, sys.repairProgress);
-      if (!bad && p === n - sys.damagedLevels - 1) Renderer.sabotageFill?.(c, px, py, pw, b, Renderer.sabotageOf?.(ship, sys));
-      if (o.click && !bad) B.zones.push({ x: px - 3, y: py - 1, w: pw + 6, h: b + g, sysIndex: i, pip: p });
-    }
+    /* who stands at it, and what is wrong in there: at the end of its name */
+    const hand = sys.roomId && ship.consoleOperator ? ship.consoleOperator(sys.roomId) : null, manned = !!hand && hand.isPlayer === ship.isPlayer && !hand.isPrisoner && !hand.isPet, here = B.roomStatus(ship, sys), S = [];
+    if (here.includes('fire')) S.push('fire'); if (here.includes('noO2')) S.push('air'); if (manned) S.push('man'); else if (here.includes('crew')) S.push('guest');
+    const px = x + ic + 4, R = x + w - 2, ph = o.ph, top = y + (h - ph - 11) / 2, foot = top + 11;
     /* its name — or what the cloak and the hangar have to say instead */
-    const L = B.sysLabel(sys, o.guns, ship), own = act && o.click, word = own ? L.text : sys.type === 'weapons' && o.guns.length > 1 ? `GUN ${o.guns.indexOf(sys) + 1}` : SHORT[sys.type] ?? L.text;
-    t(c, word, cx, foot + (o.small ? 10.5 : 12.5), { s: o.small ? 9 : 10.5, a: 'center', c: own ? L.col : broken ? '#ff8a95' : run ? '#c3d0e2' : '#7a8aa0', w: cw - 3 });
-    if (own) {
-      const R = { x: x + 1, y: foot + 2, w: cw - 2, h: 14 }; c.strokeStyle = rgba(L.col, _pt(R) ? 0.95 : 0.45); c.lineWidth = 1; c.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
-      B.zones.push({ ...R, sysActivateIndex: i, label: true });
+    const L = B.sysLabel(sys, o.guns, ship), own = act && o.click, word = own ? L.text : sys.type === 'weapons' && o.guns.length > 1 ? `GUN ${o.guns.indexOf(sys) + 1}` : SHORT[sys.type] ?? L.text, room = R - px - S.length * 9, ww = Math.min(room, wid(c, word, 9) + (own ? 6 : 0));
+    if (own) { const K = { x: px - 1, y: top - 2, w: ww, h: 11 }; c.strokeStyle = rgba(L.col, _pt(K) ? 0.95 : 0.45); c.lineWidth = 1; c.strokeRect(K.x + 0.5, K.y + 0.5, K.w - 1, K.h - 1); B.zones.push({ ...K, sysActivateIndex: i, label: true }); }
+    t(c, word, px + (own ? 2 : 0), top + 7.2, { s: 9, c: own ? L.col : broken ? '#ff8a95' : run ? '#c3d0e2' : '#7a8aa0', w: room - (own ? 4 : 0) });
+    let q = px + ww + 7;
+    S.forEach(k => {
+      if (k === 'man' || k === 'guest') { c.fillStyle = k === 'man' ? '#6cc4ff' : '#5a7088'; c.beginPath(); c.arc(q, top + 2, 2.1, 0, 7); c.fill(); c.beginPath(); c.roundRect(q - 3, top + 4.4, 6, 3.8, 1.8); c.fill(); }
+      else if (Math.sin(now() * 9) > -0.4) Renderer.drawStatIcon(c, k === 'fire' ? 'fire' : 'air', q - 4.5, top - 0.6, 9, k === 'fire' ? '#ff7c20' : '#ff5566');
+      q += 9;
+    });
+    /* its power, from the left */
+    const n = Math.max(1, sys.maxPower), g = 2, pw = Math.min(o.pw, (R - px - g * (n - 1)) / n), alloc = Math.min(sys.power, sys.workingLevels), core = sys.reactorDraw(alloc), his = sys.ionDamage <= 0 && sys.effectivePower() > core;
+    for (let p = 0; p < n; p++) {
+      const X = px + p * (pw + g), bad = p >= n - sys.damagedLevels, lit = !bad && p < core, cyb = !bad && his && p === core, ion = sys.ionDamage > 0 && !bad && p < alloc && p >= alloc - sys.ionDamage;
+      c.fillStyle = bad ? '#8a1624' : ion ? '#4db8ff' : cyb ? '#4dffd8' : lit ? (ship.isPlayer ? '#ffb52e' : '#ff9a4a') : 'rgba(18,25,40,0.95)'; c.fillRect(X, foot, pw, ph);
+      if (lit || cyb || ion) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(X, foot, pw, 1.4); }
+      else { c.strokeStyle = bad ? '#ff5566' : 'rgba(150,172,205,0.35)'; c.lineWidth = 1; c.strokeRect(X + 0.5, foot + 0.5, pw - 1, ph - 1); }
+      if (bad && p === n - sys.damagedLevels) Renderer.repairFill?.(c, X, foot, pw, ph, sys.repairProgress);
+      if (!bad && p === n - sys.damagedLevels - 1) Renderer.sabotageFill?.(c, X, foot, pw, ph, Renderer.sabotageOf?.(ship, sys));
+      if (o.click && !bad) B.zones.push({ x: X - 1, y: foot - 1, w: pw + g, h: ph + 3, sysIndex: i, pip: p });
     }
   }
+  /** How the lines stand: so many across, so many down. */
+  const table = (n, rows) => { const across = Math.max(1, Math.ceil(n / rows)); return { across, down: Math.ceil(n / across) }; };
   function _core(c, ship, x, y, w, col) {
     const r = ship.reactor, off = !!r.offline, P = Renderer.reactorPips(ship), n = P.length, rated = r.ratedPower ?? r.totalPower;
     const s = { x, y: y - 1, w: 21, h: 20 };
@@ -444,11 +442,11 @@ const FlightKit = (() => {
   }
   const ALARMS = [['fire', 'FIRE'], ['breach', 'BREACH'], ['board', 'BOARDED'], ['lowO2', 'LOW O₂'], ['hull', 'HULL LOW'], ['zero', 'ZERO-G'], ['hot', 'CORE HOT'], ['burn', 'THEY RUN'], ['pests', 'PESTS']];
   function console_(c, ship, systems, foe) {
-    const Hs = houseOf(ship), col = Hs.col, n = systems.length, cw = Math.max(26, Math.min(38, Math.floor(CON.cols / Math.max(1, n)))), small = cw < 33, sw = small ? Math.min(25, cw - 2) : 27;
-    const LW = Math.max(158, n * cw + 22), W = LW + CON.right, h = CON.h, x = CON.x, y = conTop(), tt = now();
+    const Hs = houseOf(ship), col = Hs.col, n = systems.length, G = table(n, 4), cw = G.across > 1 ? CON.line : 112;
+    const LW = Math.max(158, G.across * cw + 22), W = LW + CON.right, h = CON.h, x = CON.x, y = conTop(), tt = now();
     panel(c, x, y, W, h, col, { title: Hs.name });
-    const guns = systems.filter(s => s.type === 'weapons'), x0 = x + 11 + Math.round((LW - 22 - n * cw) / 2);
-    systems.forEach((s, i) => column(c, ship, s, x0 + i * cw, y + 13, cw, 40, { sw, pw: small ? 20 : 26, small, click: true, guns }));
+    const guns = systems.filter(s => s.type === 'weapons'), x0 = x + 11 + Math.round((LW - 22 - G.across * cw) / 2), lh = Math.min(30, 106 / G.down), y0 = y + 12 + (106 - lh * G.down) / 2;
+    systems.forEach((s, i) => line(c, ship, s, x0 + (i % G.across) * cw, y0 + Math.floor(i / G.across) * lh, cw, lh, { ic: 23, pw: 13, ph: 9, click: true, guns }));
     const bar = _core(c, ship, x + 12, y + h - 28, LW - 20, col);
     c.fillStyle = rgba(col, 0.45); c.fillRect(x + LW + 2, y + 14, 1, h - 28);
     /* the hull */
@@ -490,7 +488,7 @@ const FlightKit = (() => {
     if (AL.length > shown) t(c, `+${AL.length - shown}`, ax + 1, ay + 2, { s: 10, b: true, c: '#ff9aa4' });
     if (!AL.length) { c.fillStyle = '#22f08e'; c.beginPath(); c.arc(X + 5, ay - 2, 3, 0, 7); c.fill(); t(c, 'ALL QUIET · GRAVITY ON', X + 13, ay + 2, { s: 10, c: '#93a6bf', w: mx - X - 18 }); }
     if ((ship._overheatFlashT ?? 0) > 0) t(c, 'REACTOR OVERHEAT', x + 12, y - 5, { s: 12, b: true, c: `rgba(255,70,90,${0.6 + 0.4 * Math.sin(tt * 14)})` });
-    _con = { x, y, w: W, h, tab: TAB, right: X, mfd: M, core: bar, alarms: AL.map(a => a[1]), cw, columns: { x: x0, n }, readings: Q };
+    _con = { x, y, w: W, h, tab: TAB, right: X, mfd: M, core: bar, alarms: AL.map(a => a[1]), cw, columns: { x: x0, n, ...G }, readings: Q };
     return _con;
   }
   function _shieldStat(c, ship, x, y, w, h, col) {
@@ -573,12 +571,12 @@ const FlightKit = (() => {
   }
 
   /* ══ THEIRS ══ */
-  const FOE = { y: 16, h: 143, foot: 23, most: 306 };
+  const FOE = { y: 16, h: 72, foot: 23 };
   let _foe = null;
   function foe(c, state, e) {
-    const Hs = houseOf(e), col = Hs.col, systems = e.systems.filter(s => s.maxPower > 0 && s.type !== 'reactor'), n = systems.length, cw = Math.max(23, Math.min(33, Math.floor((FOE.most - 24) / Math.max(1, n))));
+    const Hs = houseOf(e), col = Hs.col, systems = e.systems.filter(s => s.maxPower > 0 && s.type !== 'reactor'), n = systems.length, G = table(n, 3), cw = Math.max(70, Math.floor(208 / G.across)), lh = 22;
     const cap = !!(typeof Commander !== 'undefined' && Commander.enemy && Commander.enemy()) && !e.isDerelict, arm = e.armor ?? 0, extra = cap || arm > 0 ? FOE.foot : 0;
-    const w = Math.max(232, n * cw + 24), h = FOE.h + extra, x = 1280 - w - 12, y = FOE.y;
+    const w = Math.max(232, G.across * cw + 24), h = FOE.h + G.down * lh + extra, x = 1280 - w - 12, y = FOE.y;
     panel(c, x, y, w, h, col, { title: Hs.name });
     const X = x + 14, R = x + w - 14, hf = e.hull / Math.max(1, e.hullMax), nt = `${e.hull}/${e.hullMax}`, nw = wid(c, nt, 14, false, true);
     UIKit.icon(c, 'hull', X + 6, y + 21, 15, '#ffb9a0'); pips(c, X + 18, y + 16, R - X - 18 - nw - 8, 10, hf, Math.min(26, Math.max(1, e.hullMax)), hf <= 0.3 ? '#ff2d44' : '#ff7a3c'); t(c, nt, R, y + 26, { s: 14, b: true, a: 'right', c: hf <= 0.3 ? '#ff5566' : '#ff9a6a' });
@@ -588,10 +586,10 @@ const FlightKit = (() => {
     _shieldStat(c, e, X + 2 * w4, cy, w4 - 4, ch, col);
     const run = typeof CombatManager !== 'undefined' ? CombatManager.chase : null, v = run?.on ? run.vEnemy : Q.v;
     _stat(c, e, X + 3 * w4, cy, w4 - 4, ch, 'engines', e.gravityActive === false ? '0-G' : 'SPEED', Math.round(v), e.gravityActive === false ? '#ff9a4d' : '#ffd27a', col);
-    const guns = systems.filter(s => s.type === 'weapons'), x0 = x + (w - n * cw) / 2;
-    systems.forEach((s, i) => column(c, e, s, x0 + i * cw, y + 63, cw, 28, { sw: Math.min(21, cw - 2), pw: Math.min(20, cw - 6), small: true, click: false, guns }));
+    const guns = systems.filter(s => s.type === 'weapons'), x0 = x + (w - G.across * cw) / 2;
+    systems.forEach((s, i) => line(c, e, s, x0 + (i % G.across) * cw, y + 63 + Math.floor(i / G.across) * lh, cw, lh, { ic: 19, pw: 11, ph: 7, click: false, guns }));
     if (extra) {
-      const fy = y + FOE.h - 5; c.fillStyle = rgba(col, 0.4); c.fillRect(X, fy, R - X, 1);
+      const fy = y + FOE.h + G.down * lh - 5; c.fillStyle = rgba(col, 0.4); c.fillRect(X, fy, R - X, 1);
       if (cap) {                                                  // his house's sign and his level, no box round them
         const F = Commander.enemy(), crime = Commander.isSyndicate?.(F) || Commander.isSyndicate?.(e);
         if (crime) Commander.skull(c, X + 7, fy + 12, 16); else Renderer.drawCorpGlyph(c, F, X, fy + 5, 14);

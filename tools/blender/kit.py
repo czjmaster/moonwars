@@ -1,7 +1,7 @@
 """Moon Wars in Blender: one picture pixel of the game = 0.01 m, the camera from the side and a little from above.
 Everything is given in the pixels of the game's own picture (x to the right, y down), depth d in the same pixels: 0 is the plane of
 the windows, minus is towards the eye."""
-import bpy, bmesh, math, random
+import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix
 U = 0.01
 PHI = math.radians(12)                      # how much of the tops is seen
@@ -169,3 +169,35 @@ def picture(w, h, path, k=2, samples=48, ink=1.5):
             st = bpy.data.linestyles.new(nm); ls.linestyle = st; st.color = (0.010, 0.009, 0.012); st.thickness = max(1.0, th * k); st.alpha = al
 def window(x0, y0, x1, y1, w, h):
     r = bpy.context.scene.render; r.use_border = True; r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0 / w, x1 / w, 1 - y1 / h, 1 - y0 / h
+# ── the pen without Freestyle (update408): on a tower of 4000 parts, or a whole room, Freestyle takes half an hour and all the memory there is ──
+def pen(path, k=2, ink=1.4):
+    """Draws the ink on the picture just rendered at `path`: the scene once more, one ray to a pixel, as depth and as numbers of its parts; a line goes where something ends in front of something else."""
+    import numpy as np
+    s = bpy.context.scene; r = s.render; vl = s.view_layers[0]; m = bpy.data.materials.get('PIORO')
+    if not m:
+        m = bpy.data.materials.new('PIORO'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear(); c = n.new('ShaderNodeCameraData'); o = n.new('ShaderNodeObjectInfo'); q = n.new('ShaderNodeCombineColor'); e = n.new('ShaderNodeEmission'); u = n.new('ShaderNodeOutputMaterial')
+        l.new(c.outputs['View Z Depth'], q.inputs[0]); l.new(o.outputs['Random'], q.inputs[1]); l.new(q.outputs[0], e.inputs[0]); l.new(e.outputs[0], u.inputs[0])
+    lc = vl.layer_collection.children; hid = [c for c in lc if c.name.startswith('NITY') and not c.exclude]; keep = (r.use_freestyle, s.cycles.samples, s.cycles.use_denoising, s.cycles.pixel_filter_type, r.image_settings.file_format, r.image_settings.color_depth, s.view_settings.view_transform, r.filepath)
+    for c in hid: c.exclude = True
+    vl.material_override = m; r.use_freestyle = False; s.cycles.samples = 1; s.cycles.use_denoising = False; s.cycles.pixel_filter_type = 'BOX'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; s.view_settings.view_transform = 'Raw'; r.filepath = path + '.exr'; bpy.ops.render.render(write_still=True)
+    vl.material_override = None; r.use_freestyle, s.cycles.samples, s.cycles.use_denoising, s.cycles.pixel_filter_type, r.image_settings.file_format, _, s.view_settings.view_transform, r.filepath = keep; r.image_settings.color_depth = '8'
+    for c in hid: c.exclude = False
+    i = bpy.data.images.load(path + '.exr'); w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1]; bpy.data.images.remove(i); os.remove(path + '.exr')
+    some = a[..., 3] > .5; d = np.where(some, a[..., 0], 1e3); part = a[..., 1]
+    def near(f, x, y):
+        p = np.pad(f, 1, mode='edge'); return p[1 + y:1 + y + h, 1 + x:1 + x + w]
+    line = np.zeros((h, w), bool)
+    for x, y in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        for t in (1, -1):                                              # this one is in front, the next one further off than her own slope explains
+            n_, b_ = near(d, x * t, y * t), near(d, -x * t, -y * t); step = (n_ - d) - np.clip(d - b_, -.03, .03); line |= some & (((near(part, x * t, y * t) != part) & (step > .011)) | (step > .05))
+    rim = some & ~np.minimum.reduce([near(some, x, y) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1))])
+    def fat(f, rad):
+        o = np.zeros((h, w), np.float32); R_ = int(math.ceil(rad)); g = np.pad(f.astype(np.float32), R_)
+        for x in range(-R_, R_ + 1):
+            for y in range(-R_, R_ + 1): c = max(0, min(1, rad + .5 - math.hypot(x, y))); o = np.maximum(o, c * g[R_ + y:R_ + y + h, R_ + x:R_ + x + w]) if c else o
+        return o
+    al = np.maximum(fat(line, ink * .31 * k) * .80, fat(rim, ink * .85 * k) * .96)
+    i = bpy.data.images.load(path); i.colorspace_settings.name = 'Non-Color'; i.alpha_mode = 'STRAIGHT'; p = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(p); p = p.reshape(h, w, 4)[::-1].copy(); bpy.data.images.remove(i)
+    out = al + p[..., 3] * (1 - al); rgb = (np.array((.103, .098, .113)) * al[..., None] + p[..., :3] * (p[..., 3] * (1 - al))[..., None]) / np.maximum(out, 1e-4)[..., None]
+    from PIL import Image
+    Image.fromarray((np.dstack([rgb, out]).clip(0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path)

@@ -20,6 +20,7 @@ def about(x, yt):
     v = kit.SH.P(x, yt + 55, 0) - TARGET; a, b = PW / 2 + v.dot(RIGHT) * PX, PH / 2 - v.dot(UP) * PX; return a - 40, b - 60, a + 40, b + 60
 def only(*names, hold=()):
     for c in ALL: LC[c].exclude = c not in names; LC[c].holdout = c in hold
+PEN = os.environ.get('PEN') == '1'                                 # the kit's own pen instead of Freestyle: for the big ones (update408)
 INK = [None]                                                        # what sets up the ink otherwise than kit.picture() does
 def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2, crop=None):
     """`crop`: only this part of the frame (x0, y0, x1, y1 in its pixels), the rest stays empty."""
@@ -27,7 +28,7 @@ def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2, crop=None):
     eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink); r = bpy.context.scene.render
     r.use_border = bool(crop); r.use_crop_to_border = False
     if crop: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = crop[0] / w, crop[2] / w, 1 - crop[3] / h, 1 - crop[1] / h
-    r.use_freestyle = bool(ink); (INK[0] or (lambda: None))(); bpy.ops.render.render(write_still=True); r.use_border = False; print('ok', name, flush=True)
+    r.use_freestyle = bool(ink) and not PEN; (INK[0] or (lambda: None))(); bpy.ops.render.render(write_still=True); kit.pen(r.filepath, k, ink) if ink and PEN else None; r.use_border = False; print('ok', name, flush=True)
 os.makedirs(OUT, exist_ok=True)
 class Dim:
     """The lamps of the rooms out, the module's own lights nearly so: a room without power."""

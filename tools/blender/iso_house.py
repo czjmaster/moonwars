@@ -433,4 +433,5 @@ def alone(argv):
     """<out.png> <open|shut> [k 2] [samples 32]: 960 x 700 of the game's Full HD pixels about (4.4, 0, 1.05), k times over; INK=0 without the pen."""
     out, mode = os.path.abspath(argv[1]), argv[2]; k = float(argv[3]) if len(argv) > 3 else 2; n = int(argv[4]) if len(argv) > 4 else 32; light(); [coll(c) for c in ('DACH', 'NITY_DACH')]
     for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name in (('DACH', 'NITY_DACH') if mode == 'open' else ())
-    eye(*VIEW['B'], 960 / 103.2, (4.4, 0, 1.05)); picture(960, 700, out, k, n, float(os.environ.get('INK', 1.4))); bpy.context.scene.render.use_freestyle = os.environ.get('INK') != '0'; bpy.ops.render.render(write_still=True); print('ok', out, len(bpy.data.objects))
+    w, h = getattr(sys.modules['__main__'], 'FRAME', (960, 700)); w, h, z = (w, h, 1.55) if h > 810 else (960, 700, 1.05)      # a tower is taller than any ship (update408)
+    eye(*VIEW['B'], w / 103.2, (4.4, 0, z)); picture(w, h, out, k, n, float(os.environ.get('INK', 1.4))); bpy.context.scene.render.use_freestyle = os.environ.get('INK') != '0'; bpy.ops.render.render(write_still=True); print('ok', out, len(bpy.data.objects))

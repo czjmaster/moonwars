@@ -39,11 +39,15 @@ const Radio = (() => {
   function update(dt) {
     if (!busy()) return;
     _t += dt;
-    if (_now && (_t >= _now.at + _now.d || (_q.length && _t >= _q[0].at))) _now = null;
+    if (_now && (_t >= _now.at + _now.d || (_q.length && _t >= _q[0].at && _t >= _now.at + (_now.said ?? 0)))) _now = null;      // nobody talks over a man who is speaking (update408)
     if (!_now && _q.length && _t >= _q[0].at) {
       _now = _q.shift();
       _voice?.stop?.();
-      _voice = (typeof Audio !== 'undefined' && Audio.radioVoice) ? Audio.radioVoice(_now.text.length / LOOK.cps, _now.side === 'tower') : null;
+      /* a recording, when there is one for every piece of the line (update408); the mumble of update390 for anybody else */
+      const D = typeof window !== 'undefined' ? window.VoiceData : null, clips = D && _now.say?.map(k => D.at[k] ?? (/:N:/.test(k) ? null : undefined));
+      _voice = clips && !clips.includes(undefined) && typeof Audio !== 'undefined' && Audio.radioClip ? Audio.radioClip(clips.filter(Boolean)) : null;
+      if (_voice) { _now.at = _t; _now.said = _voice.seconds; _now.cps = _now.text.length / Math.max(0.5, _voice.seconds - 0.25); _now.d = _voice.seconds + 0.55; }
+      else _voice = (typeof Audio !== 'undefined' && Audio.radioVoice) ? Audio.radioVoice(_now.text.length / LOOK.cps, _now.side === 'tower') : null;
     }
   }
 
@@ -57,19 +61,20 @@ const Radio = (() => {
     return n * 6;
   }
   /** How much of the text is out after `t` seconds. */
-  function typed(text, t) { return String(text).slice(0, Math.max(0, Math.floor(t * LOOK.cps))); }
+  function typed(text, t, cps = LOOK.cps) { return String(text).slice(0, Math.max(0, Math.floor(t * cps))); }
 
   function draw(ctx, W, H, opts = {}) {
     if (!_now || !ctx) return null;
     const t = _t - _now.at, a = Math.max(0, Math.min(1, t / 0.15, (_now.d - t) / 0.2));
     if (a <= 0) return null;
-    const col = LOOK.col[_now.side] ?? LOOK.col.tower, foot = H - (opts.foot ?? 0), x = opts.x ?? Math.round(W * 0.16);
-    const out = typed(_now.text, t), on = out.length < _now.text.length;
+    const col = LOOK.col[_now.side] ?? LOOK.col.tower, card = opts.card, foot = card ? card.y + 104 : H - (opts.foot ?? 0), x = card ? Math.round(W / 2 - card.w / 2) + 24 : opts.x ?? Math.round(W * 0.16);      // `card` { y, w }: on a plate of its own under the top bar, where the panels are up (update408)
+    const out = typed(_now.text, t, _now.cps), on = out.length < _now.text.length;
     ctx.save();
     ctx.globalAlpha = a;
-    const g = ctx.createLinearGradient(0, foot - LOOK.h - 60, 0, foot);
+    if (card) { ctx.fillStyle = 'rgba(6,9,18,0.86)'; ctx.fillRect(x - 24, card.y, card.w, 92); ctx.fillStyle = col; ctx.fillRect(x - 24, card.y, 3, 92); }
+    else { const g = ctx.createLinearGradient(0, foot - LOOK.h - 60, 0, foot);
     g.addColorStop(0, 'rgba(2,4,10,0)'); g.addColorStop(0.55, 'rgba(2,4,10,0.72)'); g.addColorStop(1, 'rgba(2,4,10,0.92)');
-    ctx.fillStyle = g; ctx.fillRect(0, foot - LOOK.h - 60, W, LOOK.h + 60);
+    ctx.fillStyle = g; ctx.fillRect(0, foot - LOOK.h - 60, W, LOOK.h + 60); }
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.font = 'bold 20px Orbitron, monospace'; ctx.fillStyle = col;
     ctx.fillText(_now.who, x, foot - 66);
@@ -80,24 +85,28 @@ const Radio = (() => {
     return { who: _now.who, text: out, x, y: foot - LOOK.h, h: LOOK.h };
   }
 
-  /* ── WHAT THEY SAY ── the tower and the ship before a launch: `{N}` is her name. Two lines while her modules wake, three
-     while the roof opens and she goes; a different set each time, never the last one again. No secrets here, only men at work. */
+  /* ── WHAT THEY SAY ── (update408, jj 31.12: „te przed startem, jak wylatuje statek, ble ble ble, jest słabe — powinien być jakiś lektor, głos z tower control, tak profesjonalne”) The words
+     of real traffic: who is called, who calls, the clearance; short, and no jokes. `{N}` is her name, `|` parts what is spoken in one breath: every piece is a recording of its own
+     (tools/voice/say.py → js/voicedata.js), so any ship can be called by her name. Two lines while her modules wake, three while the roof opens and she goes. */
   const LAUNCH = [
-    { wake: [['tower', '{N}, tower. Radio check.'], ['ship', 'Loud and clear. Crew is aboard. Powering up.']],
-      go:   [['tower', 'Bulkheads opening. Reactor is green.'], ['ship', '{N}, ready for departure.'], ['tower', 'You are cleared. Come back to us, {N}.']] },
-    { wake: [['tower', '{N}, this is tower. Do you read?'], ['ship', 'We read you. Everyone at his post. Waking her up.']],
-      go:   [['tower', 'Good lights from here. Opening the roof.'], ['ship', 'Engines are warm. {N} is ready.'], ['tower', 'The lane is yours. Fly safe, {N}.']] },
-    { wake: [['tower', 'Tower to {N}. The board is yours.'], ['ship', 'Board is dark. Starting her now.']],
-      go:   [['tower', 'I see your lamps. Bulkheads moving.'], ['ship', 'Holding for your word, tower.'], ['tower', 'Go, {N}. We will leave a light on.']] },
-    { wake: [['tower', '{N}, tower. How do you hear me?'], ['ship', 'Five by five. Doors sealed. Reactor first.']],
-      go:   [['tower', 'Pad is clear. Roof is opening.'], ['ship', 'Gear and engines, all good. {N} is ready.'], ['tower', 'Cleared to go. Bring them all home, {N}.']] },
+    { wake: [['tower', '{N},|Luna Tower. Radio check.'], ['ship', 'Tower,|{N}.|Five by five. Request start-up.']],
+      go:   [['tower', '{N},|start-up approved. Bay doors opening.'], ['ship', '{N},|ready for departure.'], ['tower', '{N},|cleared for lift-off.']] },
+    { wake: [['tower', '{N},|Luna Tower. Bay is sealed. Confirm crew aboard.'], ['ship', '{N},|crew aboard, hatches locked. Starting reactor.']],
+      go:   [['tower', '{N},|bay pressure is zero. Doors are moving.'], ['ship', 'Tower,|{N}.|All systems green.'], ['tower', '{N},|you are cleared to depart, lane two.']] },
+    { wake: [['tower', '{N},|Luna Tower. You are first for departure.'], ['ship', 'Tower,|{N}.|Copy, number one. Powering up.']],
+      go:   [['tower', '{N},|traffic is clear. Opening bay doors.'], ['ship', '{N},|holding for clearance.'], ['tower', '{N},|cleared for lift-off. Safe flight.']] },
+    { wake: [['tower', '{N},|Luna Tower. Go ahead with your checklist.'], ['ship', '{N},|reactor start. Running the checklist.']],
+      go:   [['tower', '{N},|reactor reads normal. Doors opening.'], ['ship', '{N},|checklist complete. Ready to go.'], ['tower', '{N},|lift-off approved. Contact us on return.']] },
   ];
-  /** Leaving a port: the port's own voice, a stranger's, and shorter. */
+  /** Leaving a port: the port's own controller, and shorter. */
   const PORT = [
-    [['tower', 'Clamps are off, {N}. Roof is opening.'], ['ship', 'Thank you, port. {N} is away.']],
-    [['tower', '{N}, you are clear of the sleeve.'], ['ship', 'Copy. Easy on the lamps, we are going.']],
-    [['tower', 'Port to {N}. The lane is empty. Go.'], ['ship', 'Going. See you on the way back.']],
+    [['port', '{N},|port control. Clamps released, doors open.'], ['ship', 'Control,|{N}.|Departing.']],
+    [['port', '{N},|port control. You are clear of the sleeve.'], ['ship', '{N},|copy. Departing now.']],
+    [['port', '{N},|port control. The lane is clear, you may depart.'], ['ship', 'Control,|{N}.|On our way.']],
   ];
+  /** The last hull of a contract coming down, called by those who watched. */
+  const BOSS = { tower: [['tower', 'All stations,|Luna Tower. Apophis is down. I say again, Apophis is down.'], ['ship', 'Tower,|{N}.|Target destroyed. Coming home.']],
+                 carrier: [['tower', '{N},|Luna Tower. We see the carrier breaking up. Confirm.'], ['ship', 'Tower,|{N}.|Target destroyed. Coming home.']] };
   let _last = { launch: -1, port: -1 };
   function _pick(list, key) {
     let i = Math.floor(Math.random() * list.length);
@@ -105,16 +114,19 @@ const Radio = (() => {
     _last[key] = i;
     return list[i];
   }
-  const _lines = (rows, name, ats) => rows.map(([side, text], i) => ({ at: ats[i], side, who: side === 'tower' ? 'TOWER' : String(name).toUpperCase(),
-    text: text.replace(/\{N\}/g, name) }));
+  const VOICE = { tower: 'T', ship: 'S', port: 'P' };
+  const _lines = (rows, name, ats) => rows.map(([side, text], i) => ({ at: ats[i], side: side === 'ship' ? 'ship' : 'tower', who: side === 'tower' ? 'LUNA TOWER' : side === 'port' ? 'PORT CONTROL' : String(name).toUpperCase(),
+    text: text.split('|').join(' ').replace(/\{N\}/g, name), say: text.split('|').map(p => VOICE[side] + ':' + (/^\{N\}[,.]$/.test(p) ? 'N:' + name : p)) }));
   /** A launch's words: { wake: lines, go: lines }, timed to preflight.js and DockArt's DEPART. */
   function launchLines(name) {
     const s = _pick(LAUNCH, 'launch');
     return { wake: _lines(s.wake, name, [0.35, 2.45]), go: _lines(s.go, name, [0.1, 2.25, 4.0]) };
   }
-  function portLines(name) { return _lines(_pick(PORT, 'port'), name, [0.25, 2.7]).map((l, i) => i ? l : { ...l, who: 'PORT' }); }
+  function portLines(name) { return _lines(_pick(PORT, 'port'), name, [0.25, 2.7]); }
+  /** …and the end of a boss: `tower` or the carrier. */
+  function bossLines(name, tower) { return _lines(BOSS[tower ? 'tower' : 'carrier'], name, [1.9, 5.2]); }
 
-  return { LOOK, LAUNCH, PORT, queue, clear, busy, current, update, draw, bars, typed, lengthOf, launchLines, portLines };
+  return { LOOK, LAUNCH, PORT, queue, clear, busy, current, update, draw, bars, typed, lengthOf, launchLines, portLines, bossLines, BOSS };
 })();
 
 if (typeof window !== 'undefined') window.Radio = Radio;

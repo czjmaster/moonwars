@@ -8289,7 +8289,7 @@ class Ship {
     });
     (this.crew ?? []).forEach(c => {
       c.y += dy; if (typeof c.targetY === 'number') c.targetY += dy;
-      (c._waypoints ?? []).forEach(w => { w.y += dy; });
+      (c._waypoints ?? []).forEach(w => { w.y += dy; if (typeof w.srcY === 'number') w.srcY += dy; if (typeof w.dstY === 'number') w.dstY += dy; });      // …and the landing he calls the lift from: left behind, it never came, and he stood before it to the end of the fight (update408)
     });
     (this.fires?.fires ?? []).forEach(f => { f.y += dy; });
     (this.breaches?.breaches ?? []).forEach(b => { b.y += dy; });

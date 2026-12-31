@@ -1059,7 +1059,7 @@ const TownView = (() => {
     const t3 = _t3(), art = t3 ? null : paintedTown();
     const p = art || t3 ? null : town();
     const n = Math.max(0, Math.min(1, o.night ?? 0));
-    if (t3) t3.town(ctx, { bg: _artImg('bg_town'), T, t, night: n, sun: o.sun ?? null, hot, col: hot ? byKey(hot).col : null, ship: o.ship ?? null });      // update407
+    if (t3) t3.town(ctx, { bg: _artImg('bg_town'), T, t, night: n, sun: o.sun ?? null, hot, col: hot ? byKey(hot).col : null, ship: o.ship ?? null, graves: o.graves ?? 0 });      // update407
     else if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T, o.ship ?? null);
     else if (p) {
       ctx.save();

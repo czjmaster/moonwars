@@ -516,6 +516,23 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
+## 5-00. update408 (jj 31.12 16:51, lista 23 punktów): bossowie w 3D, głos wieży, wybuch na strzępy, panele od lewej, światła gasną powoli
+- **Bossowie w 3D**: wieża Apophis (`tools/blender/iso_apophis.py`, `HULLS.boss_station`, `zoom: .84`) i lotniskowiec Rakha. `Iso.zoom(z)` oddala oko; grunt i to, co na nim, trzyma rozmiar (`RUN_PX`). Z boku nie zostaje żadna walka.
+- **Koniec bossa** (`_bossEnds` w game.js): kontrakt czeka, aż wieża runie (`_tower`: ładunki, pęknięcia, kurz, gruz) i radio skończy (`Radio.bossLines`, tabliczka `card` u góry).
+- **Wybuch** (`shards`, `_burst`): kadłub leci na kawałki własnego pancerza; skrzynie i ciała widać dopiero po `Iso.burst(ship)`.
+- **Radio = nagrany lektor** (`js/voicedata.js`, `tools/voice/say.py`, Kokoro, trzy głosy z filtrem radia). Każdy kawałek linii (dzielone `|`) to osobne nagranie, nazwa statku też: **nowa linia albo nowy statek w stoczni = nowe nagranie**, pilnuje test 569. Bez nagrania zostaje stary pomruk (`radioVoice`).
+- **Panele walki**: moduł = znak, nazwa, poziomy mocy od lewej (`line()` + `table()` w `js/flightkit.js`), także u przeciwnika.
+- **Światła pokoi** (`LUX`, `dimOf` w iso.js): gasną 1,5 s, wracają 1,9 s, bez migotania; maszyny zwalniają razem z nimi.
+- **Winda** stoi przy ścianie wewnętrznej (`CAR.d = 24`), pasażera widać przez ścianę z szyby. **Naprawiony błąd**: `shiftY` nie przesuwał `srcY`/`dstY`, więc człowiek w drodze do windy przy otwarciu widoku 3D czekał na nią bez końca.
+- **Ster** rusza się tylko w uniku (`sys._dodge`, `DODGE`). **Osłona** migocze tylko przy brzegu. **Jedzenie i leczenie** mają pozy (klatki 72–79, warstwa `s_food`).
+- **Księżyc**: tylko kamienie i wraki (`WILD`), co 1150 px; statki wyżej (`HIGH` = o ile niżej pada cień i światło).
+- **Kontener łupu** od nowa (`iso_crate.py`, środek 75, 65).
+- **Baza**: klawisz 0 = TOWN; groby (`bits.graves`, `graves` = ich miejsca, najbliższe latarni pierwsze) tylu, ilu pochowanych; stojaki (`bits.gear`) tylko ze statkiem; ciągniki z `iso_tug.py` (wspólny dla bazy i hali).
+- **`PEN=1`** w `iso_layers.py`: własne pióro (`kit.pen`) zamiast Freestyle, ok. 20 razy szybsze i mało pamięci. Dla dużych kadłubów jedyne wyjście.
+- **Wnętrza bazy 1–9 zostają malowane** (decyzja jj 31.12): modeli ARMOURY i BARRACKS nie ma w repo.
+- Testy: sekcja 569, cofnięcia „#408”.
+- **Kąt wybrany przez jj 31.12 18:46: A = 20/26** (bardziej z boku, trochę wyżej; dziś 32/24). Obrazki: `katy-statku.png`, `katy-bazy.png`. Zmiana = nowe rendery wszystkich kadłubów, modułów, ludzi, dział i rzeczy; port, start, skoki i stacje w 3D robić już w nowym kącie.
+
 ## 5-0. update407 (jj 30.12 18:17 „tak, zrób wszystko"): baza i hangar w 3D, każdy moduł się rusza, roboty, myśliwce, lotniskowce, bunkier, machina i statki wszystkich stoczni w 3D, Phoenix bez kolców, dziewięć rodzajów dział
 - **Wszystkie zwykłe walki są w 3D.** Z boku: ostatni boss, chodzenie po wrakach, port, więzienie, ekran tytułowy, filmy skoku, wnętrza budynków bazy.
 - **Jedna furtka**: OPTIONS → FIGHTS IN 3D włącza teraz także bazę i hangar. Wyłączone albo brak obrazków = wszystko jak przed 407 (stara baza `town55_*`, stary dok `DockArt`). Testerzy dalej nie mają 3D (`DOOR`, `art/iso_*` poza paczką).

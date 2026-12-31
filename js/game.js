@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.407';
+const GAME_VERSION = '0.408';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -4864,10 +4864,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const _isoOut = (m) => { const k = CombatManager.salvage?.crates?.find(q => q.by === m.c || q.id === m.queue?.[0]); return m.phase !== 'home' && k && k.state === 'sealed' && Utils.dist(m.x, m.y, k.x, k.y) < 70 && k.cutT > 0 ? 'weld' : 'fly'; };
   function _drawSalvage(ctx) {
     if (!CombatManager.salvage) return;
+    if (typeof Iso !== 'undefined' && Iso.on() && _enemyShip?.destroyed && !Iso.burst(_enemyShip)) return;      // it flies out of her when she goes, not before (update408)
     const t = (_prevTime ?? 0) / 1000, at = _worldMouse();
     const sel = UI.getSelectedCrewAll?.() ?? [];
     // the torn plates first: they are what you fly round (update187)
-    (CombatManager.salvage.debris ?? []).forEach(d => Eva.drawDebris(ctx, d, t));
+    (CombatManager.salvage.debris ?? []).forEach(d => { if (!(typeof Iso !== 'undefined' && Iso.on() && _enemyShip && Iso.scrap(ctx, _enemyShip, d, t))) Eva.drawDebris(ctx, d, t); });      // in 3D: torn pieces of her own armour (update408)
     const CW = EVA.CRATE_W, CH = EVA.CRATE_H, under = _salvageCrateAt(at.x, at.y);      // one thing lights up: what a click would take
     CombatManager.salvage.crates.forEach(k => {
       /* IT DOES NOT VANISH (update374, jj 22.12: „skrzynia i trup nie powinny znikać, jak je przeszukamy”): emptied, it drifts
@@ -5959,7 +5960,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       STATE = 'combat'; _beginFade();
       _combatTimer = 0;
       _combatFired = false;
-      _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
+      _isoShut(); _playerShip.seatAgainst?.(_enemyShip); _isoOpen();      // higher over a target on the ground (update389); the bosses in 3D, too (update408)
         CombatManager.begin(_playerShip, _enemyShip, 'boss');
       if (typeof JumpScene !== 'undefined') JumpScene.arrive(_playerShip, _enemyShip);   // update118
       Audio.resume(); Audio.playMusic('boss');
@@ -5967,6 +5968,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     } else {
       UI.notify('Path clear.', 'info');
     }
+  }
+
+  /* THE BOSS'S END IS SEEN (update408, jj 31.12: „po pokonaniu zrób coś fajnego, ale w miarę realnego"): the contract was settled in the same frame her hull gave out, and one was in the
+     home bay. In 3D she comes down first — nobody fires, nothing is lost or won meanwhile — and only then we fly home. True while it lasts. */
+  function _bossEnds() {
+    if (!BossManager.isActive || typeof Iso === 'undefined' || !Iso.on() || !_enemyShip || _enemyShip.hull > 0 || BossManager.phase < BossManager.totalPhases - 1) return false;
+    if (!_enemyShip.destroyed) {
+      _enemyShip.destroyed = true; if (CombatManager.projectiles) CombatManager.projectiles.length = 0; _selectedWeapon = null;
+      UI.notify(`${String(BossManager.currentPhaseDef?.label ?? 'APOPHIS').toUpperCase()} IS COMING DOWN`, 'good');
+      if (typeof Radio !== 'undefined' && Radio.bossLines) Radio.queue(Radio.bossLines(SHIP_CATALOG[_playerShip?.layoutKey]?.label ?? 'Ship', !!_enemyShip.layout?.grounded));
+    }
+    return _enemyShip._isoDown == null || !Iso.ended(_enemyShip) || (typeof Radio !== 'undefined' && Radio.busy());
   }
 
   // ── COMBAT ────────────────────────────────────────────────
@@ -5997,13 +6010,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // ── Boss phase machine — runs BEFORE CombatManager so a downed
     //    phase chains straight into the next one: no victory screen,
     //    no scrap payout, no jump prompt between phases. ──
+    if (_bossEnds()) { if (typeof Radio !== 'undefined') Radio.update(realDt); return; }
     if (BossManager.isActive) {
       const bres = BossManager.update(dt);
       if (bres === 'next_phase') {
         CombatManager.end();
         { const at = Ship.bossStation(BossManager.variantDef.layout); _enemyShip = BossManager.nextPhase(at.x, at.y); }
         _combatTimer = 0; _combatFired = false;
-        _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
+        _isoShut(); _playerShip.seatAgainst?.(_enemyShip); _isoOpen();      // higher over a target on the ground (update389); the bosses in 3D, too (update408)
         CombatManager.begin(_playerShip, _enemyShip, 'boss');
         UI.notify(`MOTHERSHIP — PHASE ${BossManager.phase + 1}/${BossManager.totalPhases}: "${BossManager.currentPhaseDef.taunt}"`, 'alert');
         Audio.sfx.bossWarning();
@@ -6444,14 +6458,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     // Outcomes
     // ── Boss phase machine ──
-    if (BossManager.isActive) {
+    if (BossManager.isActive && !_bossEnds()) {
       const bres = BossManager.update(0);
       if (bres === 'next_phase') {
         CombatManager.end();
         UI.notify(`MOTHERSHIP — PHASE ${BossManager.phase + 2}`, 'alert');
         { const at = Ship.bossStation(BossManager.variantDef.layout); _enemyShip = BossManager.nextPhase(at.x, at.y); }
         _combatTimer = 0; _combatFired = false;
-        _playerShip.seatAgainst?.(_enemyShip);                 // higher over a target on the ground (update389)
+        _isoShut(); _playerShip.seatAgainst?.(_enemyShip); _isoOpen();      // higher over a target on the ground (update389); the bosses in 3D, too (update408)
         CombatManager.begin(_playerShip, _enemyShip, 'boss');
         Audio.sfx.bossWarning();
         return;
@@ -7014,6 +7028,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (_room > 0) ctx.restore();
     }
     if (typeof CrewTalk !== 'undefined') CrewTalk.draw(ctx, [_playerShip, _enemyShip]);   // bubbles and the streak (update173)
+    if (typeof Radio !== 'undefined' && BossManager.isActive && _enemyShip?.destroyed && Radio.busy()) Radio.draw(ctx, Renderer.getWidth(), Renderer.getHeight(), { card: { y: 92, w: 860 } });      // what is said over his wreck, read as well as heard (update408)
     if (typeof Finish !== 'undefined') Finish.draw(ctx);    // FINISH HER! / FATALITY / MERCY (update182)
 
     /* ── THE FIGHT ORDERS MOVED (update53) ────────────────────
@@ -11255,14 +11270,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   const _soloNow = () => STATE === 'map' && _mapView === 'ship' && !_tree;
   function _isoOpen() {
     if (_scene3?.solo) _isoShut();
-    if (typeof Iso === 'undefined' || Iso.trial || _scene3 || !Iso.door || !Iso.ready || !_fight3DOn() || !_playerShip || !_enemyShip || BossManager.isActive || !_isoFits(_playerShip) || !_isoFits(_enemyShip)) return false;
-    Iso.on3d = true; _isoRules(true);
+    if (typeof Iso === 'undefined' || Iso.trial || _scene3 || !Iso.door || !Iso.ready || !_fight3DOn() || !_playerShip || !_enemyShip || !_isoFits(_playerShip) || !_isoFits(_enemyShip)) return false;
+    Iso.zoom(Iso.HULLS[_enemyShip.layoutKey]?.zoom ?? 1); Iso.on3d = true; _isoRules(true);      // a tower is seen from further away (update408)
     _scene3 = { foe: _enemyShip, seats: [[_playerShip, true], [_enemyShip, false]].map(([ship, mine]) => _isoSeat(ship, Ship.stationFor(ship.layoutKey, mine))) };
     return true;
   }
   /** Back to the side view: the hulls to their places, the doors to their walls, the rules to what they were. */
   function _isoShut() {
-    const S = _scene3; if (!S) return false; _scene3 = null; Iso.on3d = false; _isoRules(false);
+    const S = _scene3; if (!S) return false; _scene3 = null; Iso.on3d = false; Iso.zoom(1); _isoRules(false);
     S.seats.forEach(({ ship, dx, dy, doors }) => { ship.doors = doors; ship.shiftX(-dx); ship.shiftY(-dy); ship.fires.fires.forEach(f => { f.cell = null; }); });
     return true;
   }

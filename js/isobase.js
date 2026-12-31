@@ -174,17 +174,27 @@ const IsoBase = (() => {
   }
   function parked(ctx, key) {
     if (!key || !Iso.ready) return null; const S = D.ship, o = at(...S.at), m = modelOf(key), N = m ? Iso.HULLS[m].decks.length : 2, foot = 314 + 105 * (N - 2); soft(ctx, 'berth', [[60, -44], [600, -44], [600, 44], [60, 44]].map(([x, d]) => at(S.at[0] + x * 0.74, S.at[1] + d * 0.74, 6)), 5, 0.55);
+    if (D.bits.gear) bit(ctx, 'gear', 0, 0, 0);                    // what she stands on comes and goes with her (update408)
     if (m && Iso.moored(ctx, m, o.x, o.y, S.k, [0, foot, 0])) return { key, model: m };
     const t = thick(key); if (!t) return null; const M = Iso.MATRIX, q = S.k / 1.5; ctx.save(); ctx.translate(o.x, o.y); for (let d = 34; d >= -46; d -= 2) { ctx.save(); ctx.translate(d * D.m.d[0] / 100 * K * 0.74, d * D.m.d[1] / 100 * K * 0.74); ctx.transform(M.a * q, M.b * q, 0, M.d * q, 0, 0); ctx.drawImage(d > -46 ? t.dark : t.side, 40, -t.h - 8, t.w, t.h); ctx.restore(); } ctx.restore(); return { key, model: null };
+  }
+
+  /* THE HILL FILLS WITH WHOEVER LIES THERE (update408, jj 31.12: „cmentarz lub jego kawałek jest pusty, żadnych krzyży, jak nie ma ciał"): the stones are a layer, and as many are cut out
+     of it as men have been brought home and buried — the nearest to the light first. Not a man in the ground: bare rock. */
+  let _hill = null;
+  function graves(ctx, count) {
+    const b = D.bits.graves, n = Math.min(count | 0, D.graves?.length ?? 0); if (!b || n < 1) return 0; const id = house() + '|' + n;
+    if (_hill?.id !== id) { const c = canvas(b.w, b.h), g = c.getContext('2d'); g.beginPath(); for (let i = 0; i < n; i++) g.rect(D.graves[i][0] - b.x - 17, D.graves[i][1] - b.y - 31, 36, 46); g.clip(); g.drawImage(bits_(), b.at[0], b.at[1], b.w, b.h, 0, 0, b.w, b.h); _hill = { id, c }; }
+    ctx.drawImage(_hill.c, b.x * K, b.y * K, b.w * K, b.h * K); return n;
   }
 
   /** The base: everything under its labels. `o`: bg (the old painting, for its sky), T, t (since the pointer came), night 0…1, sun 0…1 or null, hot, col, ship. */
   function town(ctx, o) {
     const T = o.T ?? 0, dt = _t == null ? 0 : Math.max(0, Math.min(0.1, T - _t)), n = Math.max(0, Math.min(1, o.night ?? 0)); _t = T; Iso.tick(); men(dt);
-    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; sky(ctx, o.bg, T, o.sun ?? null); ctx.drawImage(town_(), 0, 0, 1280, 720);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; sky(ctx, o.bg, T, o.sun ?? null); ctx.drawImage(town_(), 0, 0, 1280, 720); const lie = graves(ctx, o.graves ?? 0);
     dish(ctx, T); cabin(ctx, T); const her = parked(ctx, o.ship); people(ctx, true); tug(ctx, T); const c = crane(o.hot === 'supply' ? dt : 0); drawCrane(ctx, c); shield(ctx, T);
     ctx.drawImage(front_(), D.front.x * K, D.front.y * K, IMG.town_front.width * K, IMG.town_front.height * K); people(ctx, false); nox(ctx, T, n); steam(ctx, T);
-    if (typeof TownView !== 'undefined') TownView.nightWash?.(ctx, n * 0.42, 0.12, 0.24); shining(ctx, T, n); drone(ctx, T); if (o.hot && D.at[o.hot]) hotLight(ctx, o.hot, o.col ?? '#ffffff', o.t ?? 0); ctx.restore(); return { ship: her, crane: c };
+    if (typeof TownView !== 'undefined') TownView.nightWash?.(ctx, n * 0.42, 0.12, 0.24); shining(ctx, T, n); drone(ctx, T); if (o.hot && D.at[o.hot]) hotLight(ctx, o.hot, o.col ?? '#ffffff', o.t ?? 0); ctx.restore(); return { ship: her, crane: c, graves: lie };
   }
   /** Nox by the café's door, in her bubble. */
   function nox(ctx, T, n) { const p = at(...D.nox), who = { isPet: true, id: 2, catKind: 'black', _facing: 1, x: 0, _animState: 'idle' }; if (!Iso.figure(ctx, who, p.x, p.y, D.man * 1.15)) return; ctx.save(); ctx.fillStyle = 'rgba(170,215,255,0.16)'; ctx.strokeStyle = 'rgba(205,235,255,0.75)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(p.x + 3.2, p.y - 9.5, 4.6, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }

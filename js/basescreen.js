@@ -519,6 +519,7 @@ const BaseScreen = (() => {
       const door = (typeof TownView !== 'undefined' ? TownView.BUILDINGS : [])
         .find(bd => Input.isPressed(`Digit${bd.n}`) || Input.isPressed(`Numpad${bd.n}`));   // 6 is DISPATCH again (update161)
       if (door) return _act('building', door.tab);
+      if (!_town && (Input.isPressed('Digit0') || Input.isPressed('Numpad0'))) return _act('town');      // 0: back out on the square (update408, jj 31.12)
     }
     if (!_screen && !modal && !_town && _tab === 'HANGAR' && _yardPick && Input.isPressed('Escape')) {
       _yardPick = null; return null;      // a hull for sale on view: ESC puts your own back (update154)
@@ -7688,7 +7689,7 @@ const BaseScreen = (() => {
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8aa0ba'; ctx.font = '10px Share Tech Mono, monospace';
-    ctx.fillText('ESC the town', W - 158, 30);
+    ctx.fillText('ESC or 0: town', W - 158, 30);
     ctx.fillStyle = '#1aff8c'; ctx.font = '19px Share Tech Mono, monospace';
     ctx.fillText(`${Base.cc()} CC`, W - PURSE_R, 32);
     if (typeof UIKit !== 'undefined') {                       // the coin before the purse (update361)
@@ -7765,7 +7766,7 @@ const BaseScreen = (() => {
       if (hot) Audio.hoverCue?.(`b:building:${L.tab}:${L.x},${L.y}`);
       if (!L.here) _zones.push({ x: L.x, y: L.y, w: L.w, h: L.h, act: 'building', arg: L.tab });
     });
-    T(ctx, 'ESC the town', W - 158, 28, { size: 10, col: '#8aa0ba', align: 'right' });
+    T(ctx, 'ESC or 0: town', W - 158, 28, { size: 10, col: '#8aa0ba', align: 'right' });
     _purse(ctx, W - PURSE_R, 31, 19);
   }
   /** The purse, its coins before it — the same in every window of the base (update392). `x`: its right edge. */
@@ -8117,7 +8118,7 @@ const BaseScreen = (() => {
     const night = Base.nightLevel?.() ?? 0, sun = Base.sunPath?.() ?? null;
     /* the title band is the buttons', not the roofs' under it (update351): over it no place is hot */
     const overHead = Input.mouse.y < TOWN_HEAD_H;
-    const r = TownView.draw(ctx, { T: _blink, mx: overHead ? -999 : Input.mouse.x, my: overHead ? -999 : Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt), ship: b.ships[_shipIdx]?.key ?? null,
+    const r = TownView.draw(ctx, { T: _blink, mx: overHead ? -999 : Input.mouse.x, my: overHead ? -999 : Input.mouse.y, info: _townInfo(b), night, sun, say: _meiSay(dt), ship: b.ships[_shipIdx]?.key ?? null, graves: _buriedGraves().length,
                                    crates: Base.crates?.() ?? [] });
     // the title over the sky
     ctx.fillStyle = 'rgba(4,6,12,.72)';

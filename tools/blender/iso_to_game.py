@@ -9,7 +9,7 @@ PRE, HOUSE, H, GROUND = {'scout': ('', 'terra', 600, -1.5), 'raider': ('raider_'
     'set': ('set_', 'pegasus', 600, -1.5), 'sobek': ('sobek_', 'phoenix', 600, -1.5), 'hathor': ('hathor_', 'pegasus', 600, -1.5), 'nephthys': ('nephthys_', 'aquarius', 700, -2.3),
     'khnum': ('khnum_', 'terra', 700, -2.3), 'montu': ('montu_', 'terra', 600, -1.5), 'geb': ('geb_', 'terra', 700, -2.3), 'tefnut': ('tefnut_', 'pegasus', 720, -2.3), 'tefnutb': ('tefnutb_', 'pegasus', 720, -2.3), 'sopdet': ('sopdet_', 'phoenix', 640, -1.5),
     'hapi': ('hapi_', 'terra', 600, -1.5), 'maat': ('maat_', 'terra', 700, -2.3), 'thoth': ('thoth_', 'aquarius', 700, -2.3), 'isis': ('isis_', 'pegasus', 700, -2.3), 'osiris': ('osiris_', 'phoenix', 700, -2.3),
-    'horus': ('horus_', 'aquarius', 700, -2.3), 'sekhmet': ('sekhmet_', 'terra', 810, -.45), 'ptah': ('ptah_', 'terra', 720, -.58)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
+    'horus': ('horus_', 'aquarius', 700, -2.3), 'sekhmet': ('sekhmet_', 'terra', 810, -.45), 'ptah': ('ptah_', 'terra', 720, -.58), 'apophis': ('apophis_', 'phoenix', 1420, -3.33)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
 D = sys.argv[1]; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 def half(p, k=2, sharp=60):
     a = np.array(Image.open(p).convert('RGBA')).astype(np.float32) / 255; h, w = a.shape[0] // k, a.shape[1] // k; a[..., :3] *= a[..., 3:]
@@ -23,7 +23,7 @@ def old(key):
     """What js/isodata.js says of `key` now."""
     k = next(q for q in (key + ': ', key + ':') if q in OLD); return json.JSONDecoder().raw_decode(OLD[OLD.index(k) + len(k):].lstrip())[0]
 at = old('at')
-P = lambda n: os.path.join(D, n + '.png'); W = {'sopdet': 1140, 'sekhmet': 1240, 'ptah': 1010}.get(os.environ.get('HULL'), 960); have = lambda n: os.path.exists(P(n))
+P = lambda n: os.path.join(D, n + '.png'); W = {'sopdet': 1140, 'sekhmet': 1240, 'ptah': 1010, 'apophis': 1340}.get(os.environ.get('HULL'), 960); have = lambda n: os.path.exists(P(n))
 A, E = np.radians(32), np.radians(24); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, GROUND)      # (the camera, as in js/iso.js)
 def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return W / 2 + (r(p) - r(T)) * 103.2, H / 2 - (u(p) - u(T)) * 103.2      # a point of hers in the frame
 box = lambda b: dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=W / 2, cy=H / 2)
@@ -41,7 +41,7 @@ if have('shadow'):
     im = Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)); a = np.array(im) / 255.; b = save(PRE + 'shadow', np.zeros((*a.shape, 3), np.uint8) + np.array([4, 5, 9], np.uint8), a, 80)
     # its own frame is 1300 x 760 about a point on the ground: written as if it were the ship's
     at[PRE + 'shadow'] = dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=round(650 - 103.2 * (r(G) - r(T)), 2), cy=round(380 + 103.2 * (u(G) - u(T)), 2))
-for n in [q for q in ('crate', 'crate_open') if have(q)]: rgb, al = half(P(n)); b = save(n, rgb, al, 91); at[n] = dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=65, cy=55)      # iso_crate.py
+for n in [q for q in ('crate', 'crate_open') if have(q)]: rgb, al = half(P(n)); b = save(n, rgb, al, 91); at[n] = dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=75, cy=65)      # iso_crate.py
 # her people (iso_people.py): each layer with its own ink, drawn here — a thin dark edge along what is seen of it
 PEOPLE = sys.argv[2] if len(sys.argv) > 2 else None; uri = old('sheet')
 def layer(p, ink, sharp):
@@ -64,7 +64,7 @@ if PEOPLE:
         if not os.path.isdir(os.path.join(PEOPLE, kind)): continue
         T_ = os.path.join(PEOPLE, kind, 'from.txt'); first = int(open(T_).read()) if os.path.exists(T_) else 0      # only the lower rows are new: the upper ones as the game has them
         def under(n, rgb, al):
-            o = np.array(Image.open(io.BytesIO(base64.b64decode(uri[n].split(',')[1]))).convert('RGBA'))[:first * 80]; return np.vstack([o[..., :3], rgb]), np.vstack([o[..., 3].astype(np.float32) / 255, al])
+            o = np.array(Image.open(io.BytesIO(base64.b64decode(uri[n].split(',')[1]))).convert('RGBA'))[:first * 80] if n in uri else np.zeros((first * 80, rgb.shape[1], 4), np.uint8); return np.vstack([o[..., :3], rgb]), np.vstack([o[..., 3].astype(np.float32) / 255, al])
         for f in sorted(os.listdir(os.path.join(PEOPLE, kind))):
             n = f[:-4]
             if n == 'depth' or not f.endswith('.png'): continue

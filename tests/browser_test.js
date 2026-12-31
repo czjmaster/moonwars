@@ -583,7 +583,7 @@ async function session1(browser) {
     }
     const launched = await clickBaseAct(page, 'launch');
     /* her modules wake first, the tower on the radio (update390): in a real browser, with a real AudioContext */
-    ok(await page.waitForFunction(() => Preflight.active() && Radio.current()?.who === 'TOWER', null, { timeout: 5000 }).then(() => true).catch(() => false), 'LAUNCH: the tower calls her while she is dark (update390)');
+    ok(await page.waitForFunction(() => Preflight.active() && Radio.current()?.who === 'LUNA TOWER', null, { timeout: 5000 }).then(() => true).catch(() => false), 'LAUNCH: the tower calls her while she is dark (update390)');
     ok(await page.waitForFunction(() => (Preflight.state()?.lit ?? []).filter(l => l.on).length >= 3, null, { timeout: 12000 }).then(() => true).catch(() => false), 'and her modules come on one by one');
     const inRun = await page.waitForFunction(
       () => Save.hasActiveRun() && !!Save.getRun(),

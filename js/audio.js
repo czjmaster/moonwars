@@ -60,6 +60,7 @@ const Audio = (() => {
         masterGain.connect(ctx.destination);
       }
       Object.entries(MUSIC_FILES).forEach(([m, url]) => setTrack(m, url));
+      if (typeof setTimeout === 'function' && typeof window !== 'undefined' && window.VoiceData) setTimeout(voicesLoad, 1200);      // the tower's voice is ready before the first launch, not from the second line on (update408)
     } catch(e) {
       console.warn('[Audio] Web Audio not available:', e);
       _enabled = false;
@@ -231,6 +232,21 @@ const Audio = (() => {
   const FORMANTS = [[730, 1090], [530, 1840], [390, 1990], [570, 840], [440, 1020], [640, 1190]];
   const LAMP_NOTES = [50, 53, 57, 60, 62, 65, 69, 74];
   let _squash = null;
+  /* THE TOWER'S RECORDED VOICE (update408): pieces of one recording ([from, seconds] of js/voicedata.js) one after another over the open channel, a squelch before and after. Null
+     while it is not decoded yet (the first call sends for it), or where there is no sound. */
+  let _voices = null, _voicesAsked = false;
+  function voicesLoad() {
+    const D = typeof window !== 'undefined' ? window.VoiceData : null; if (_voicesAsked || !D || !ctx?.decodeAudioData) return; _voicesAsked = true;
+    try { const b = atob(D.src.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); ctx.decodeAudioData(a.buffer, (q) => { _voices = q; }, () => {}); } catch (e) { /* no voice is not an error */ }
+  }
+  function radioClip(pieces) {
+    voicesLoad(); if (!_enabled || !ctx || _hush > 0 || !_voices || !pieces?.length) return null;
+    const t0 = ctx.currentTime + 0.12, out = ctx.createGain(), L = []; out.gain.value = 1.25; out.connect(sfxGain); let t = t0;
+    pieces.forEach(([at, d]) => { const s = ctx.createBufferSource(); s.buffer = _voices; s.connect(out); s.start(t, at, d); L.push(s); t += d + 0.03; });
+    _noise({ duration: t - t0, gain: 0.005, filter: 'bandpass', freq: 1500, Q: 0.6, attack: 0.03, release: 0.05, when: t0, destination: out });
+    [t0 - 0.08, t + 0.02].forEach(at => _noise({ duration: 0.075, gain: 0.045, filter: 'bandpass', freq: 2100, Q: 0.7, attack: 0.004, release: 0.05, when: at, destination: out }));
+    return { seconds: t - t0 + 0.12, clip: true, stop() { try { const c = ctx.currentTime; out.gain.setValueAtTime(1.25, c); out.gain.linearRampToValueAtTime(0, c + 0.05); L.forEach(s => s.stop(c + 0.06)); } catch (e) { /* already over */ } } };
+  }
   function radioVoice(seconds = 1.5, hi = false) {
     if (!_enabled || !ctx || _hush > 0 || !ctx.createWaveShaper) return null;
     const t0 = ctx.currentTime + 0.05, d = Math.max(0.3, Math.min(6, seconds)), R = (a, b) => a + Math.random() * (b - a);
@@ -1774,7 +1790,7 @@ const Audio = (() => {
     setTrack, trackFor, playTitle,
     stinger, stingers, stingerLog,
     setAmbience, ambience,
-    fireVoice, impactVoice, radioVoice,
+    fireVoice, impactVoice, radioVoice, radioClip, voicesLoad,
     setMasterVolume,
     setSfxVolume,
     setMusicVolume,

@@ -197,13 +197,14 @@ if len(ARGS) > 1 and ARGS[1] != 'pack' or __name__ != '__main__':
     A.box(1010, 1024, 4, 30, 300, 420, STALOWA, 2); A.box(1150, 1164, 4, 30, 300, 420, STALOWA, 2); A.tube((990, 76, 360), (1180, 76, 360), 50, N.PALE, n=52, bev=12); [A.tube((x, 76, 360), (x + 10, 76, 360), 53, N.POMAR, n=52, bev=1.6) for x in (1020, 1140)]; A.box(1066, 1110, 56, 88, 304, 314, CIEM, 3); A.box(1070, 1106, 60, 84, 302, 308, BLEK, .8); A.pipe([(990, 60, 360), (960, 40, 360), (930, 8, 330), (870, 8, 300)], 5, N.GUMA)
     for x, d, w, m in ((40, 470, 60, MUR2), (112, 480, 44, N.POMAR), (60, 380, 70, BLACHA), (150, 400, 40, CIEM)): A.box(x, x + w, 4, 40, d, d + 40, m, 3); A.box(x + 6, x + w - 6, 40, 45, d + 4, d + 36, STALOWA, 1.4)
     A.box(40, 64, 0, 172, 250, 274, N.POMAR, 3); A.box(40, 200, 160, 178, 254, 270, N.POMAR, 3); A.tube((176, 160, 262), (176, 104, 262), 1.6, STALOWA, n=8, bev=0); A.box(160, 192, 84, 104, 246, 278, CIEM, 3); A.tube((176, 84, 262), (176, 52, 262), 17, N.LUFA, n=30, bev=2)      # a crane with an engine on its hook
-    def cart(x, d, e=1):                                             # a tug: `e` 1 her nose to the right
-        X = lambda a, b: (min(x + 30 + e * (a - 30), x + 30 + e * (b - 30)), max(x + 30 + e * (a - 30), x + 30 + e * (b - 30))); A.box(*X(0, 60), 12, 28, d, d + 30, N.POMAR, 4); A.box(*X(40, 60), 28, 50, d + 3, d + 27, CIEM, 3); A.box(*X(38, 42), 32, 46, d + 6, d + 24, BLEK, .6); A.box(*X(58, 61), 17, 23, d + 4, d + 26, BURSZ, .4); [A.tube((x + 30 + e * (w - 30), 10, d - 3), (x + 30 + e * (w - 30), 10, d + 4), 8, N.GUMA, n=22) for w in (12, 48)]
-    cart(330, 34); cart(1090, 60)
-    for nm, e in (('S_cartr', 1), ('S_cartl', -1)): WH[0] = nm; cart(600, 60, e); A.box(604 if e > 0 else 634, 626 if e > 0 else 656, 28, 44, 64, 86, BLACHA, 2)
+    from iso_tug import tug                                          # update408: the tugs are tractors now, not blocks
+    TM = dict(STAL=N.STAL, CIEM=CIEM, GUMA=N.GUMA, POMAR=N.POMAR, LUFA=N.LUFA, MUR=MUR2, ZOL=ZOL, WNET=CIEM, SZYBA=glow('Blekit szyby', (.06, .42, .60), .7, 2, (.02, .14, .22)), LAMPA=BURSZ, CZERW=CZ)
+    def cart(x, d, e=1, load=0): tug(A.box, A.side_, lambda a, c, r, m, n: A.tube(a, c, r, m, n=n, bev=.2), TM, x + 30, d + 15, e, .74, load)
+    cart(330, 34, 1, 2); cart(1090, 60, -1, 1)
+    for nm, e in (('S_cartr', 1), ('S_cartl', -1)): WH[0] = nm; cart(600, 60, e, 1)
     CARTS = ((A.x + 90, A.d + 75), (A.x + 1130, A.d + 75), (A.x + 630, A.d + 75)); A.use()      # the tug's road, from end to end, and where she was drawn
     for i in range(5): A.box(A_ := 700 + i * 34, A_ + 26, 4, 26, HD - 140, HD - 110, (MUR2, N.POMAR, CIEM)[i % 3], 2)
-    BERTH = (345, 215); [(A.box(BERTH[0] + x - 20, BERTH[0] + x + 20, 4, 16, BERTH[1] + d - 20, BERTH[1] + d + 20, CIEM, 3), A.box(BERTH[0] + x - 7, BERTH[0] + x + 7, 14, 44, BERTH[1] + d - 7, BERTH[1] + d + 7, STALOWA, 2)) for x in (70, 230, 400) for d in (-26, 26)]      # what she stands on; BERTH: the point (x 0, d 0) of her side picture
+    WH[0] = 'S_gear'; BERTH = (345, 215); [(A.box(BERTH[0] + x - 20, BERTH[0] + x + 20, 4, 16, BERTH[1] + d - 20, BERTH[1] + d + 20, CIEM, 3), A.box(BERTH[0] + x - 7, BERTH[0] + x + 7, 14, 44, BERTH[1] + d - 7, BERTH[1] + d + 7, STALOWA, 2)) for x in (70, 230, 400) for d in (-26, 26)]; A.use()      # what she stands on, in the game only while she is there (update408, jj 31.12: „jak statku nie ma w town, to została grafika podwozia — zlikwiduj"); BERTH: the point (x 0, d 0) of her side picture
     A.use(); WH[0] = 'B_hangar_front'                                # nearer than the ship: the beams the roof runs on, their near post is outside her
     for d in (26, HD * .30): A.box(-4, HX + 6, HH - 2, HH + 16, d - 9, d + 9, MUR2, 3); [A.box(60 + i * 180, 72 + i * 180, HH - 8, HH + 20, d - 12, d + 12, STALOWA, 1.6) for i in range(7)]
     A.box(540, 620, HH - 24, HH + 24, 10, HD * .30 + 18, BLACHA, 4); A.box(552, 608, HH - 34, HH - 22, 60, 130, CIEM, 3); A.box(-4, HX + 6, HH + 2, HH + 12, 15, 17.4, ZOL, .6)
@@ -306,14 +307,15 @@ if len(ARGS) > 1 and ARGS[1] != 'pack' or __name__ != '__main__':
     LX, LY = 1764, 262; Lh = At('hill', LX, LY, L3); Lh.pad(-130, 130, -110, 110, 4)
     for r0, r1, h0, h1, m in ((78, 62, 4, 40, CIEM), (70, 62, 40, 50, MUR2), (56, 40, 50, 236, MUR2), (60, 60, 236, 248, N.POMAR), (33, 33, 248, 302, BURSZ), (62, 58, 302, 310, CIEM), (58, 7, 310, 362, MUR)): Lh.tube((0, h0, 0), (0, h1, 0), r0, m, r2=r1, n=8 if r0 not in (33,) else 32, bev=2)
     [Lh.tube((math.cos(a) * 37, 246, math.sin(a) * 37), (math.cos(a) * 37, 304, math.sin(a) * 37), 2.8, CIEM, n=8, bev=0) for a in [z * math.pi / 4 + .39 for z in range(8)]]; Lh.rail([(math.cos(a) * 58, math.sin(a) * 58) for a in [z * math.pi / 4 + .39 for z in range(9)]], 248, 15); [Lh.tube((math.cos(a) * 60, 46, math.sin(a) * 60), (math.cos(a) * 41, 238, math.sin(a) * 41), 4, CIEM, n=8, bev=0) for a in [z * math.pi / 4 + .39 for z in range(8)]]; Lh.box(-17, 17, 4, 58, -86, -62, MUR2, 3); Lh.box(-10, 10, 8, 48, -90, -80, OKNO, 1); [Lh.box(-7, 7, 96 + i * 48, 116 + i * 48, -56 + i * 5, -46 + i * 5, OKNO, .6) for i in range(3)]; Lh.mast(0, 0, 360, 410, 1.6); Lh.lamp(0, 276, -10, 90, (1, .66, .30)); Lh.lamp(0, 60, -130, 24)
-    g = random.Random(9); lit = 0
+    g = random.Random(9); lit = 0; GRAVES = []                       # a layer of its own: the game shows as many as lie there (update408, jj 31.12: „cmentarz jest pusty, żadnych krzyży, jak nie ma ciał")
     for _ in range(900):                                             # graves: a slab, a stone or a cross, a lantern by some
         a, u = g.uniform(5.4, 15.4), g.uniform(-19, -3); h = hill(a, u); x, d = (a * CA + u * SA) * 100, (-a * SA + u * CA) * 100
         if h <= 0 or lit > 74 or any(abs(hill(a + p, u + q) - h) > 1 for p, q in ((-.42, 0), (.42, 0), (0, -.55), (0, .6), (-.35, -.5))) or math.hypot(x - Lh.x, d - Lh.d) < 175 or any(math.hypot(x - p, d - q) < 52 for p, q in FREE_G) if (FREE_G := globals().setdefault('FREE_G', [])) is not None else 0: continue
-        FREE_G.append((x, d)); lit += 1; S = At.__new__(At); S.x, S.d, S.h, S.key = x, d, h + 6, 'hill'; S.use(); m = (MUR2, MUR, BLACHA)[lit % 3]; S.box(-9, 9, -6, 3, -26, -4, CIEM, 1.4)
+        FREE_G.append((x, d)); lit += 1; S = At.__new__(At); S.x, S.d, S.h, S.key = x, d, h + 6, 'hill'; WH[0] = 'S_graves'; GRAVES.append(seen(x, d, h + 6)); m = (MUR2, MUR, BLACHA)[lit % 3]; S.box(-9, 9, -6, 3, -26, -4, CIEM, 1.4)
         if lit % 3: S.side_([(-9, 0), (-9, 24), (-5, 31), (5, 31), (9, 24), (9, 0)], -2, 4, m, 1.4)
         else: S.box(-2.6, 2.6, 0, 36, -1, 4, m, .8); S.box(-10, 10, 21, 26, -1, 4, m, .8)
-        if lit % 4 == 0: S.box(13, 19, 0, 9, -14, -8, CIEM, .6); S.box(13.8, 18.2, 2, 8, -14.8, -7.2, BURSZ, .4); S.lamp(16, 12, -18, 5)
+        if lit % 4 == 0: S.box(13, 19, 0, 9, -14, -8, CIEM, .6); S.box(13.8, 18.2, 2, 8, -14.8, -7.2, BURSZ, .4)
+    WH[0] = 'GRUNT'
     # ══ the ways between them ══
     c = lambda s, x, d: (s.x + x, s.d + d)
     P0 = lambda px, py, h=L1: ground(px, py, h)
@@ -342,7 +344,7 @@ def main():
         for c in LC: c.exclude = (c.name not in n and c.name != 'LAMPY') if n else (c.name in moving and not look)
     def shoot(name, k, n, pen): kit.picture(W, H, os.path.join(out, name + '.png'), k, n, pen); sc.render.use_freestyle = bool(pen); bpy.ops.render.render(write_still=True); print('ok', name, len(bpy.data.objects), flush=True)
     show(); J = dict(m=dict(zip('oxdh', [[round(v, 4) for v in q] for q in (seen(0, 0, 0), *[[a - b for a, b in zip(seen(*[100 if i == j else 0 for j in range(3)]), seen(0, 0, 0))] for i in range(3)])])),
-        ship=dict(at=[A.x + BERTH[0], A.d + BERTH[1], 44], k=round(SHIP * W / ZOOM / 103.2, 5)), open=[[A.x, A.d - 8, 6], [A.x + HX, A.d - 8, 6], [A.x + HX, A.d - 8, HH - 8], [A.x, A.d - 8, HH - 8]], crane=dict(x=B_.x, d=B_.d + CRANE['d'], **{q: CRANE[q] for q in ('spots', 'high', 'top', 'up')}), cab=CAB, dish=DISH, carts=CARTS, drone=DRONE, ring=dict(at=[Rg.x, Rg.d - 40, L2 + HH_], r=RR - 34, gap=[27, 32], n=44), light=[Lh.x, Lh.d, L3 + 275], nox=[M_.x - 34, M_.d - 128, L1 + 5], man=round(W / ZOOM / 103.2, 5), blink=BLINK, steam=STEAM, walk=WALK)
+        ship=dict(at=[A.x + BERTH[0], A.d + BERTH[1], 44], k=round(SHIP * W / ZOOM / 103.2, 5)), open=[[A.x, A.d - 8, 6], [A.x + HX, A.d - 8, 6], [A.x + HX, A.d - 8, HH - 8], [A.x, A.d - 8, HH - 8]], crane=dict(x=B_.x, d=B_.d + CRANE['d'], **{q: CRANE[q] for q in ('spots', 'high', 'top', 'up')}), cab=CAB, dish=DISH, carts=CARTS, drone=DRONE, ring=dict(at=[Rg.x, Rg.d - 40, L2 + HH_], r=RR - 34, gap=[27, 32], n=44), light=[Lh.x, Lh.d, L3 + 275], nox=[M_.x - 34, M_.d - 128, L1 + 5], man=round(W / ZOOM / 103.2, 5), blink=BLINK, steam=STEAM, walk=WALK, graves=[[round(v) for v in q] for q in sorted(GRAVES, key=lambda q: math.hypot(q[0] - LX, q[1] - LY))])
     json.dump(J, open(os.path.join(out, 'town.json'), 'w'), default=float)
     if 'patch' in only:                                              # a corner of the picture again: x0 y0 x1 y1, laid into town.png
         from PIL import Image
@@ -424,6 +426,7 @@ def pack_town(d):
     S = Image.new('RGBA', (1400, y + row)); at = {}
     for n, f, x, y in P: v = B[n]; S.paste(Image.open(os.path.join(d, 'bit_%s_%02d.png' % (n, f))).convert('RGBA').resize((v['w'], v['h']), Image.LANCZOS), (x, y)); at.setdefault(n, dict(x=v['x'], y=v['y'], w=v['w'], h=v['h'], at=[]))['at'] += [x, y]
     S = S.crop((0, 0, max(x + B[n]['w'] for n, f, x, y in P), y + row)); save(sharp(S), 'iso_town_bits'); J['bits'] = at
+    J['graves'] = [q for q in J['graves'] if q[0] < W - 12 and all(who[max(0, min(H - 1, q[1] + b)), max(0, min(W - 1, q[0] + a))] in (0, 9) for a, b in ((0, 0), (0, -20), (-14, -8), (14, -8)))]      # on the bare hill: none before the café
     J['at'] = {}; y_, x_ = np.nonzero(who == 12); J['shaft'] = [int(x_.min()), int(y_.min()), int(x_.max() - x_.min()), int(y_.max() - y_.min())]      # what is seen of the lift: lower down it runs behind the rock
     for i, key in enumerate(KEYS):
         z = Image.fromarray(((who == i + 1) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)); b = z.getbbox(); c = np.nonzero(np.array(z).any(0))[0]; mid = LABEL.get(key, (b[0] + b[2]) // 2); col = np.nonzero(np.array(z)[:, max(0, mid - 70):mid + 70].any(1))[0]; J['at'][key] = dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], lx=mid, ly=int(col[0]) if len(col) else b[1]); print(key, J['at'][key])
