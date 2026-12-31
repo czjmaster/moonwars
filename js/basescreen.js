@@ -2499,19 +2499,26 @@ const BaseScreen = (() => {
     const seq = sh && !_yardPick && typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null;
     /* NO HULL IN THE CRADLE (update364): with the v60 hangar the painting's own empty cradle shows instead of the dock */
     const bareCradle = !sh && !!R.v60;
-    if (typeof DockArt !== 'undefined' && !bareCradle) { DockArt.bridgeHouse?.(Base.corp?.() ?? null); DockArt.draw(ctx, R.dock, sh, seq); }      // the bridge's brackets in the house's colour (update391)
+    /* IN 3D (update407, js/isobase.js): a hull that has its model stands in the hall seen from the fight's own corner, drawn from the pictures she is
+       fought in — open, with her people at their posts, while the pointer is on her; the others in the old dock */
+    const hall = typeof IsoBase !== 'undefined' && (sh ? IsoBase.hallHas(sh) : IsoBase.on() && Iso.ready) ? { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND } : null;
+    if (hall) { if (!sh) IsoBase.hall(ctx, hall, null); }
+    else if (typeof DockArt !== 'undefined' && !bareCradle) { DockArt.bridgeHouse?.(Base.corp?.() ?? null); DockArt.draw(ctx, R.dock, sh, seq); }      // the bridge's brackets in the house's colour (update391)
     _hangarStage = { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND };
     if (sh) {
       const onStage = Utils.pointInRect(Input.mouse.x, Input.mouse.y, _hangarStage.x, _hangarStage.y, _hangarStage.w, _hangarStage.h);
       sh.roofAlpha = _roofEase(_yardPick ? 'hangar:yard' : 'hangar', (onStage || _interior) ? 0 : 1);
       if (seq) sh.moored = !seq.engines;
+      if (hall) { try { IsoBase.hall(ctx, hall, sh, { lift: seq?.lift ?? 0 }); } catch (e) { /* the same */ } }
+      else {
       ctx.save(); if (seq?.lift) ctx.translate(0, -seq.lift);
       try { sh.draw(ctx); } catch (e) { /* a preview must never kill the screen */ }
       ctx.restore();
+      }
       /* the jet bridge's bellows over her airlock (update153) */
-      if (typeof DockArt !== 'undefined') DockArt.drawOver?.(ctx, R.dock, sh, seq);
+      if (typeof DockArt !== 'undefined' && !hall) DockArt.drawOver?.(ctx, R.dock, sh, seq);
       // every module tagged, the way THE PLANS does it
-      if (sh.roofAlpha < 0.5) sh.rooms.forEach(room => {
+      if (sh.roofAlpha < 0.5 && !hall) sh.rooms.forEach(room => {              // (in 3D her modules wear the fight's own signs)
         if (room.type === 'empty') {
           ctx.setLineDash([4, 4]); ctx.strokeStyle = '#9db1c8'; ctx.lineWidth = 1;
           ctx.strokeRect(room.x + 2.5, room.y + 2.5, room.w - 5, room.h - 5); ctx.setLineDash([]);
@@ -2836,8 +2843,9 @@ const BaseScreen = (() => {
         T(`BERTH ${t.i + 1}${t.i === _shipIdx ? ' · FLIES' : ''}`, t.x + 7, t.y + 14, t.i === _shipIdx ? '#1aff8c' : '#8aa0ba', 9, 'left', true);
         ctx.fillStyle = '#05070d'; ctx.fillRect(t.x + 5, t.y + 20, t.w - 10, 56);
         // closed in the berth, open under the pointer (update118)
-        Renderer.drawShipThumb(ctx, e.key, t.x + 8, t.y + 23, t.w - 16, 50,
-                               { rooms: _entryRooms(e), levels: _entryLevels(e), roof: _roofEase(`row:${e.key}:${t.x},${t.y}`, hot(t) ? 0 : 1) });
+        const roof = _roofEase(`row:${e.key}:${t.x},${t.y}`, hot(t) ? 0 : 1);
+        if (!(typeof IsoBase !== 'undefined' && IsoBase.on() && IsoBase.thumb(ctx, _entryShip(e), t.x + 6, t.y + 21, t.w - 12, 54, roof)))      // in 3D, like the one in the hall (update407)
+          Renderer.drawShipThumb(ctx, e.key, t.x + 8, t.y + 23, t.w - 16, 50, { rooms: _entryRooms(e), levels: _entryLevels(e), roof });
         T(_clip(ctx, SHIP_CATALOG[e.key]?.label ?? e.key, t.w - 14), t.x + 7, t.y + 92, '#c8e8ff', 12, 'left', true);
         const q = Base.hullRepairQuote?.(t.i), sh = _entryShip(e);
         T(q ? `hull ${q.hull}/${q.hullMax} · weld` : `hull ${sh?.hullMax ?? '?'} · sound`, t.x + 7, t.y + 108, q ? '#ff5566' : '#9db1c8', 9);
@@ -2874,7 +2882,9 @@ const BaseScreen = (() => {
       tileBox(t, sel, '#2a3a52');
       T((CORP_DEFS[yard]?.label ?? '').toUpperCase(), t.x + 7, t.y + 14, CORP_DEFS[yard]?.color ?? '#9db1c8', 9, 'left', true);
       ctx.fillStyle = '#05070d'; ctx.fillRect(t.x + 5, t.y + 20, t.w - 10, 56);
-      Renderer.drawShipThumb(ctx, t.key, t.x + 8, t.y + 23, t.w - 16, 50, { roof: _roofEase(`row:${t.key}:${t.x},${t.y}`, hot(t) ? 0 : 1), engines: false });   // for sale: cold engines (update185)
+      const roof = _roofEase(`row:${t.key}:${t.x},${t.y}`, hot(t) ? 0 : 1);
+      if (!(typeof IsoBase !== 'undefined' && IsoBase.on() && IsoBase.thumb(ctx, _yardShip(t.key, 0, 0), t.x + 6, t.y + 21, t.w - 12, 54, roof)))
+        Renderer.drawShipThumb(ctx, t.key, t.x + 8, t.y + 23, t.w - 16, 50, { roof, engines: false });   // for sale: cold engines (update185)
       T(_clip(ctx, t.def.label, t.w - 14), t.x + 7, t.y + 92, '#c8e8ff', 12, 'left', true);
       const br = { x: t.x + 5, y: t.y + t.h - 26, w: t.w - 10, h: 21 };
       /* LOCKED TILL HER ACT (update328) — she can still be looked over */
@@ -5617,8 +5627,9 @@ const BaseScreen = (() => {
     return { cx: S.x + S.w / 2, cy: S.y + S.h / 2, k: Math.max(0.5, k) };
   }
   /** Screen → ship space, through the stage's scale. */
-  function _loMouse(mx, my) {
+  function _loMouse(mx, my, d) {
     const v = _loView;
+    if (v.iso && _preview) return IsoBase.hallBack(_preview, v.iso, mx, my, d);      // she stands in 3D: the plane of her open side, or of her roof (update407)
     return v.k === 1 ? { x: mx, y: my } : { x: v.cx + (mx - v.cx) / v.k, y: v.cy + (my - v.cy) / v.k };
   }
 
@@ -5673,7 +5684,7 @@ const BaseScreen = (() => {
     if (!Utils.pointInRect(mx, my, R.stage.x, R.stage.y, R.stage.w, R.stage.h)) return null;
     const sh = _preview;
     if (!sh) return null;
-    ({ x: mx, y: my } = _loMouse(mx, my));
+    ({ x: mx, y: my } = _loMouse(mx, my, 0));
     const m = (sh.weaponMounts?.() ?? []).find(q => Utils.pointInRect(mx, my, q.x - 2, q.y - 10, q.w + 4, q.h + 14));
     if (m) return { slot: m.weapon.slot ?? sh.weapons.indexOf(m.weapon), rect: m };
     const r = _loRoofBand(sh);
@@ -6470,6 +6481,7 @@ const BaseScreen = (() => {
       return;
     }
     const loKey = Base.get().ships[_shipIdx]?.key;
+    if (_loStage3(ctx, S)) { _loHint(ctx, S); return; }                          // update407
     /* THE SCALE FIRST (update185): her whole hull and a short jet bridge
        must fit the stage — before, the bridge pushed her half off it. */
     const probe = _previewShip(S.x + S.w / 2, S.y + S.h / 2 + 14);
@@ -6526,11 +6538,24 @@ const BaseScreen = (() => {
       }
       ctx.restore();
     }
+    _loHint(ctx, S);
+  }
+  function _loHint(ctx, S) {
     ctx.font = '9px Share Tech Mono, monospace'; ctx.textAlign = 'center';
     { const say = 'drop a man on a room to post him there · a gun on her roof to fit it', sw = Math.ceil(ctx.measureText(say).width) + 14;      // on a strip: over the painted floor nobody could read it (update391)
       ctx.fillStyle = 'rgba(5,8,14,0.72)'; ctx.fillRect(Math.round(S.x + S.w / 2 - sw / 2), S.y + S.h - 18, sw, 14);
       ctx.fillStyle = '#a8bdd6'; ctx.fillText(say, S.x + S.w / 2, S.y + S.h - 8); }
     ctx.textAlign = 'left';
+  }
+  /** HER IN 3D ON THE LOADOUT'S STAGE (update407): the same hall as in the HANGAR; a room is lit, and taken, as she is seen there. False: the old dock. */
+  function _loStage3(ctx, S) {
+    const sh = typeof IsoBase !== 'undefined' && IsoBase.on() ? _previewShip(S.x + S.w / 2, S.y + S.h / 2) : null; if (!sh || !IsoBase.hallHas(sh)) return false;
+    const ph = typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null, box = { x: S.x + 2, y: S.y + 2, w: S.w - 4, h: S.h - 4 }; sh.roofAlpha = 0; if (ph) sh.moored = !ph.engines;
+    let V = null; try { V = IsoBase.hall(ctx, box, sh, { lift: ph?.lift ?? 0 }); } catch (e) { return false; } _loView = { cx: S.x + S.w / 2, cy: S.y + S.h / 2, k: V.k, iso: V };
+    ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); const mx = Input.mouse.x, my = Input.mouse.y;
+    if (_hand?.kind === 'gun') { const band = _loRoofBand(sh), roof = _loRoofAt(mx, my); if (band) { IsoBase.hallBox(ctx, sh, V, band, 0); ctx.fillStyle = roof ? 'rgba(255,138,149,0.20)' : 'rgba(255,138,149,0.09)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,138,149,0.7)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); } if (roof?.rect) { const q = roof.rect; IsoBase.hallBox(ctx, sh, V, { x: q.x - 2, y: q.y - 2, w: q.w + 4, h: q.h + 4 }, 0); ctx.strokeStyle = '#ff8a95'; ctx.lineWidth = 2; ctx.stroke(); } }
+    if (_hand?.kind === 'crew') { const room = _loRoomAt(mx, my); if (room) { IsoBase.hallBox(ctx, sh, V, { x: room.x + 2, y: room.y, w: room.w - 4, h: 56 }); ctx.fillStyle = 'rgba(26,255,140,0.10)'; ctx.fill(); ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]); } }
+    ctx.restore(); return true;
   }
 
   /** The word for where a man stands: his posted room, or where the ship put him. */
@@ -8264,7 +8289,7 @@ const BaseScreen = (() => {
     KIT, KIT_TABS,                                 // update335: the windows drawn with the v40 kit
     supplyCombinable, supplyCombine, loadoutSupplyRect,   // update220
     /** A point of the hull in the loadout picture → where it is on screen. */
-    loadoutToScreen: (x, y) => { const v = _loView; return { x: v.cx + (x - v.cx) * v.k, y: v.cy + (y - v.cy) * v.k }; },
+    loadoutToScreen: (x, y, d) => { const v = _loView; if (v.iso && _preview) return IsoBase.hallAt(_preview, v.iso, x, y, d); return { x: v.cx + (x - v.cx) * v.k, y: v.cy + (y - v.cy) * v.k }; },
     /** The roof strip of the ship in the loadout picture, and the ship (update128). */
     loadoutRoof: () => (_preview ? { band: _loRoofBand(_preview), ship: _preview } : null),
     destRects: (W, H) => _destRects(W, H),

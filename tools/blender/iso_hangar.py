@@ -1,10 +1,11 @@
-"""THE HANGAR IN 3D (update406, a picture for jj): after his own pictures of a ship on a station's floor (mw_corvetta_ab_01_space_station_*, 30.12) — seen from the
+"""THE HANGAR IN 3D (update406 a picture for jj, since update407 behind the HANGAR and the LOADOUT, `empty`: the game puts in the ship you fly): after his own pictures of a ship on a station's floor (mw_corvetta_ab_01_space_station_*, 30.12) — seen from the
 same corner as the 3D fight, so a hull's pictures lie on it to the pixel. Terra's yard: worn plates, yellow lines, pillars, a gate open on the sky.
-python3 tools/blender/iso_hangar.py <out.png> [open|shut|empty] [k 1] [samples 32]: 1920 x 1080 of the game's Full HD pixels."""
+python3 tools/blender/iso_hangar.py <out.png> [open|shut|empty] [k 1] [samples 32] [mask]: 1920 x 1080 of the game's Full HD pixels. For the game: `<dir>/hall.png empty 1 32 mask`,
+then `iso_town.py pack <dir>`."""
 import sys, os, math, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True; ARGS = sys.argv[:]; os.environ['CREW'] = '0'
 MODEL = os.path.join(HERE, 'iso_scout.py'); src = open(MODEL, encoding='utf-8').read(); __file__ = MODEL; exec(compile(src[:src.rindex("if __name__ == '__main__':")], MODEL, 'exec'))
-random.seed(12); H_ = 'HANGAR'; G = 372                                # the floor, in the pixels of her side picture
+random.seed(12); HERS = set(coll('NITY').objects); H_ = 'HANGAR'; G = 372                                # the floor, in the pixels of her side picture
 def m_(n, c, w, **k): return metal(n, c, worn=w, **{**dict(rough=.62, metallic=.25, wear=.8, dirt=.7, grain=.30), **k})
 PL = [m_('Plyta %d' % i, c, (.42, .41, .39), scale=4.0) for i, c in enumerate(((.150, .146, .140), (.118, .116, .113), (.182, .176, .166)))]; SCIA = m_('Sciana hangaru', (.074, .082, .090), (.34, .37, .40)); FIL = m_('Filar', (.215, .205, .188), (.62, .60, .55)); CIEM = m_('Ciemna hangaru', (.022, .026, .031), (.16, .19, .22)); LINIA = m_('Linia', (.62, .36, .03), (.20, .18, .15), metallic=0, wear=1.0); BIALY = m_('Bialy lakier', (.56, .55, .52), (.32, .31, .30), metallic=.1, scale=5)
 TURK = glow('Turkus', (.05, .80, .95), 1.25, 16); CIEPLA = glow('Ciepla', (1, .72, .38), 1.3, 22); EKRAN = glow('Ekran hangaru', (.06, .55, .75), 1.0, 7, (.02, .16, .26))
@@ -63,7 +64,23 @@ def sky():
     bpy.ops.mesh.primitive_uv_sphere_add(radius=5.2, segments=128, ring_count=64, location=(0, 0, 0)); s = bpy.context.object; s.name = 'Ziemia'; [q.objects.unlink(s) for q in list(s.users_collection)]; coll(H_).objects.link(s); [setattr(p, 'use_smooth', True) for p in s.data.polygons]
     A, E = (math.radians(v) for v in VIEW['B']); R_ = Vector((math.cos(A), -math.sin(A), 0)); U_ = Vector((math.sin(A) * math.sin(E), math.cos(A) * math.sin(E), math.cos(E))); F_ = Vector((math.sin(A) * math.cos(E), math.cos(A) * math.cos(E), -math.sin(E))); at_ = lambda a, b, f: Vector((5.0, 0, 1.5)) + R_ * a + U_ * b + F_ * f      # placed on the picture: right, up, away
     s.location = at_(2.9, -.6, 40); bpy.data.objects.remove(o_); bpy.ops.mesh.primitive_plane_add(size=40, location=at_(0, 0, 60)); o_ = bpy.context.object; o_.rotation_euler = (-F_).to_track_quat('Z', 'Y').to_euler(); [q.objects.unlink(o_) for q in list(o_.users_collection)]; coll(H_).objects.link(o_); o_.data.materials.append(m)
-    m = bpy.data.materials.new('Ziemia'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); o = n.new('ShaderNodeOutputMaterial'); e = n.new('ShaderNodeEmission'); l.new(e.outputs[0], o.inputs[0]); w = n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value = .5; r = n.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].color = (.012, .055, .20, 1); r.color_ramp.elements[1].color = (.45, .80, 1, 1); r.color_ramp.elements[0].position = .62; z = n.new('ShaderNodeTexNoise'); z.inputs['Scale'].default_value = 1.1; z.inputs['Detail'].default_value = 10; mx = n.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'ADD'; c = n.new('ShaderNodeValToRGB'); c.color_ramp.elements[0].position = .50; c.color_ramp.elements[1].position = .74; c.color_ramp.elements[1].color = (.30, .36, .42, 1); l.new(z.outputs['Fac'], c.inputs[0]); mx.inputs[0].default_value = .8; l.new(w.outputs['Facing'], r.inputs[0]); l.new(r.outputs[0], mx.inputs[6]); l.new(c.outputs[0], mx.inputs[7]); l.new(mx.outputs[2], e.inputs[0]); s.data.materials.append(m)
+    # THE EARTH IS SMALL AND RUINED (jj 20.10; js/townview.js `ruinedEarth` — the only Earth anywhere in the game): ash from pole to pole, fires under it
+    m = bpy.data.materials.new('Ziemia'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); o = n.new('ShaderNodeOutputMaterial'); e = n.new('ShaderNodeEmission'); l.new(e.outputs[0], o.inputs[0]); t = n.new('ShaderNodeTexCoord')
+    def N_(k, **q):
+        x = n.new(k)
+        for a_, v in q.items(): (setattr(x, a_, v) if hasattr(x, a_) else x.inputs[a_].__setattr__('default_value', v))
+        return x
+    def ramp(src, *L):
+        r = n.new('ShaderNodeValToRGB'); [r.color_ramp.elements.new(.5) for _ in range(len(L) - 2)]
+        for q, (at, c) in zip(r.color_ramp.elements, L): q.position = at; q.color = (*c, 1)
+        l.new(src, r.inputs[0]); return r.outputs[0]
+    def mix(a, b, f, how='MIX'):
+        x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = how; l.new(a, x.inputs[6]); l.new(b, x.inputs[7]); (l.new(f, x.inputs[0]) if not isinstance(f, (int, float)) else setattr(x.inputs[0], 'default_value', f)); return x.outputs[2]
+    warp = N_('ShaderNodeTexNoise', Scale=.55, Detail=5.0); l.new(t.outputs['Object'], warp.inputs['Vector']); add = n.new('ShaderNodeVectorMath'); add.operation = 'MULTIPLY_ADD'; l.new(warp.outputs['Color'], add.inputs[0]); add.inputs[1].default_value = (2.6, 2.6, 1.1); l.new(t.outputs['Object'], add.inputs[2])
+    ash = N_('ShaderNodeTexNoise', Scale=.62, Detail=12.0, Roughness=.62); l.new(add.outputs[0], ash.inputs['Vector']); cloud = ramp(ash.outputs['Fac'], (.30, (.014, .011, .012)), (.46, (.050, .038, .034)), (.58, (.125, .098, .083)), (.74, (.270, .215, .180)))
+    fire = N_('ShaderNodeTexNoise', Scale=2.3, Detail=9.0, Roughness=.66); l.new(add.outputs[0], fire.inputs['Vector']); gap = ramp(ash.outputs['Fac'], (.36, (1, 1, 1)), (.50, (0, 0, 0))); burn = mix(ramp(fire.outputs['Fac'], (.50, (0, 0, 0)), (.60, (.75, .10, .012)), (.72, (1.9, .72, .14))), gap, 1.0, 'MULTIPLY')
+    g_ = n.new('ShaderNodeNewGeometry'); d_ = n.new('ShaderNodeVectorMath'); d_.operation = 'DOT_PRODUCT'; l.new(g_.outputs['Normal'], d_.inputs[0]); d_.inputs[1].default_value = tuple((R_ * -.55 + U_ * .62 - F_ * .35).normalized()); day = ramp(d_.outputs['Value'], (.02, (.10, .10, .13)), (.75, (1.25, 1.20, 1.15)))
+    w = N_('ShaderNodeLayerWeight', Blend=.5); haze = mix(ramp(w.outputs['Facing'], (.60, (0, 0, 0)), (.90, (.20, .11, .065)), (1.0, (.55, .34, .22))), day, 1.0, 'MULTIPLY'); l.new(mix(mix(mix(cloud, day, 1.0, 'MULTIPLY'), burn, 1.0, 'ADD'), haze, 1.0, 'ADD'), e.inputs[0]); s.data.materials.append(m)
 sky()
 # ── the wall ahead of her bow, seen from its near side ──
 XW = 1560
@@ -78,26 +95,40 @@ for d in (-640, -330, 330): bx_(XW - 70, XW + 10, TOP, G, d - 34, d + 34, FIL, 6
 bx_(XW - 34, XW - 6, -60, G, -250, 260, STAL, 4); [bx_(XW - 40, XW - 30, -40 + i * 62, 12 + i * 62, -236, 246, FIL if i % 2 else PL[0], 4) for i in range(6)]; bx_(XW - 46, XW - 20, -84, -58, -262, 272, POMAR, 3); [bx_(XW - 48, XW - 40, G - 30, G - 4, -240 + i * 40, -220 + i * 40, LINIA, .4) for i in range(12)]
 # ── things about ──
 def crate(x, d, s=46, h=38, y=G, m=None): m = m or random.choice((POMAR, STAL, FIL)); prism(cham(x, y - h, x + s, y, 4), d, d + s * .8, m, 2, where=H_); [bx_(x + s * q - 3, x + s * q + 3, y - h - 1.5, y, d - 2, d + s * .8 + 2, CIEM, 1) for q in (.22, .78)]; bx_(x + s * .36, x + s * .64, y - h * .62, y - h * .42, d - 3, d, TURK, .6)
-for a in ((1010, -120), (1062, -120), (1030, -70), (1290, 330), (1345, 330), (-430, 330), (-370, 330), (-480, 380)): crate(*a)
-crate(1034, -112, y=G - 38); crate(1312, 338, 42, 34, G - 38); crate(-410, 340, 42, 34, G - 38)
+for a in ((1010, -120), (1062, -120), (1030, -70), (1330, 330), (1385, 330), (-430, 330), (-370, 330), (-480, 380)): crate(*a)
+crate(1034, -112, y=G - 38); crate(1352, 338, 42, 34, G - 38); crate(-410, 340, 42, 34, G - 38)
 def desk(x, d, w=92): prism(cham(x, G - 60, x + w, G, 6), d, d + 40, STAL, 3, where=H_); beam(x + 6, x + w - 6, [(d - 8, G - 60), (d + 34, G - 84), (d + 40, G - 78), (d + 2, G - 54)], CIEM, 1.5, where=H_); beam(x + 14, x + w - 14, [(d - 6.6, G - 62), (d + 30, G - 83.4), (d + 30, G - 85), (d - 7.6, G - 63.4)], EKRAN, .2, where=H_); bx_(x + 10, x + w - 10, G - 132, G - 88, d + 38, d + 46, CIEM, 3); bx_(x + 16, x + w - 16, G - 127, G - 93, d + 36, d + 40, EKRAN, .5); bx_(x + w / 2 - 6, x + w / 2 + 6, G - 100, G - 40, d + 42, d + 50, LUFA, 1)
-desk(-220, 390, 92); desk(100, 390, 92); desk(1180, 400, 84)
+desk(-220, 390, 92); desk(100, 390, 92)
 def tank(x, d, L=250, r=62):                                         # he2, and the hose to her
     y = G - r - 22; cy_((x, y, d), (x + L, y, d), r, BIALY, n=64, bev=16); [cy_((x + q * L, y, d), (x + q * L + 12, y, d), r + 2.5, m, n=64) for q, m in ((.16, POMAR), (.78, STAL))]; [bx_(x + q * L - 14, x + q * L + 14, G - 46, G, d - 52, d + 52, STAL, 3) for q in (.2, .8)]; [cy_((x + q * L, y - r - 12, d), (x + q * L, y - r + 6, d), 13, LUFA) for q in (.38, .6)]; bx_(x + L * .40, x + L * .62, y - 16, y + 18, d - r - 4, d - r + 10, CIEM, 2); bx_(x + L * .43, x + L * .59, y - 11, y + 4, d - r - 6, d - r, EKRAN, .5); cy_((x - 6, y, d), (x + 2, y, d), 22, POMAR, n=40)
     pipe([(x + L * .2, G - 40, d + 40), (x + L * .1, G - 6, d + 90), (x + L * .3, G - 5, d + 170), (x + L * .8, G - 5, d + 150), (x + L * .9, G - 5, d + 250), (x + L * .7, G - 70, d + 330)], 5.5, GUMA, where=H_)
-tank(60, -470)
+tank(985, 300, 270, 66); tank(-640, -60, 230, 58)
 def cart(x, d): bx_(x, x + 84, G - 30, G - 10, d, d + 46, POMAR, 3); bx_(x + 50, x + 82, G - 62, G - 28, d + 4, d + 42, STAL, 3); bx_(x + 48, x + 52, G - 54, G - 38, d + 8, d + 38, EKRAN, .4); [cy_((x + a, G - 9, d + b), (x + a, G - 9, d + b + 8), 9, GUMA) for a in (16, 68) for b in (-4, 42)]
-cart(720, -330); cart(-330, -330)
+cart(860, -200); cart(-330, -330)
+def chest(x, d, w=70, h=74):                                         # a tool chest on wheels, its drawers
+    prism(cham(x, G - h, x + w, G - 9, 4), d, d + 40, POMAR, 2.4, where=H_); [bx_(x + 5, x + w - 5, G - h + 8 + i * 15, G - h + 20 + i * 15, d - 2.4, d + 1, CIEM, 1) for i in range(4)]; [bx_(x + w * .3, x + w * .7, G - h + 12 + i * 15, G - h + 14.6 + i * 15, d - 5, d - 2, STAL, .6) for i in range(4)]; bx_(x - 2, x + w + 2, G - h - 5, G - h + 1, d - 3, d + 43, STAL, 1.4); [cy_((x + a, G - 6, d + b), (x + a, G - 6, d + b + 5), 6, GUMA) for a in (10, w - 10) for b in (0, 34)]; bx_(x + 8, x + 30, G - h - 16, G - h - 5, d + 8, d + 26, LUFA, 1.4); cy_((x + 40, G - h - 10, d + 6), (x + 60, G - h - 10, d + 30), 4, STAL)
+def stairs(x, d, n=6):                                               # steps on wheels, for whoever works on her side
+    for i in range(n): bx_(x + i * 20, x + i * 20 + 24, G - 18 - i * 17, G - 13 - i * 17, d, d + 54, STAL, 1); [cy_((x + i * 20 + 12, G - 14 - i * 17, d + e), (x + i * 20 + 12, G - 14 - i * 17 - 44, d + e), 1.6, LINIA, n=8, bev=0) for e in (2, 52) if i % 2 == 0]
+    [cy_((x + 12, G - 58, d + e), (x + (n - 1) * 20 + 12, G - 58 - (n - 1) * 17, d + e), 1.8, LINIA, n=8, bev=0) for e in (2, 52)]; bx_(x + n * 20, x + n * 20 + 62, G - 18 - n * 17, G - 12 - n * 17, d, d + 54, PL[2], 1); [cy_((x + n * 20 + a, G - 14 - n * 17, d + e), (x + n * 20 + a, G - 8, d + e), 3, FIL, n=10, bev=0) for a in (4, 58) for e in (4, 50)]; [cy_((x + n * 20 + a, G - 14 - n * 17, d + 52), (x + n * 20 + a, G - 58 - n * 17, d + 52), 1.6, LINIA, n=8, bev=0) for a in (2, 60)]; cy_((x + n * 20, G - 58 - n * 17, d + 52), (x + n * 20 + 62, G - 58 - n * 17, d + 52), 1.8, LINIA, n=8, bev=0); [cy_((x + n * 20 + a, G - 7, d + e), (x + n * 20 + a, G - 7, d + e + 5), 7, GUMA) for a in (6, 56) for e in (2, 46)]
+chest(560, 235); chest(-120, -205, 62, 66); stairs(640, 205); stairs(-160, 250, 5)
+[cy_((330 + i * 26, G - 26, 262), (330 + i * 26, G, 262), 10, (TURK, N_BUT := FIL, POMAR)[i % 3] if i else POMAR, n=24, bev=2) for i in range(4)]
 # the crane over the far side: a rail, a trolley, a hook
 bx_(-1000, 1560, -400, -372, 300, 330, POMAR, 3); [bx_(-1000 + i * 60, -970 + i * 60, -394, -378, 296, 300, CIEM, .5) for i in range(43)]; bx_(1190, 1290, -372, -330, 285, 345, STAL, 4); bx_(1205, 1275, -330, -318, 290, 340, LINIA, 1); [cy_((1240 + q, -320, 315), (1240 + q, -120, 315), 1.6, GUMA, n=8, bev=0) for q in (-10, 10)]; bx_(1222, 1258, -124, -96, 300, 330, LINIA, 3); ring((1240, -78, 315), 13, 4, LUFA, axis='Y', where=H_)
 # people at work
 from iso_crew import Crew; CR = Crew(kit, dict(CIEMNA=CIEMNA, STAL=STAL, PALE=PALE))
-for x, d, suit, f, a in ((-160, 330, 'terra', 'B', 'idle'), (150, 340, 'terra', 'B', 'idle'), (300, -380, 'terra', 'B', 'idle'), (690, -300, 'terra', 'R', 'walk'), (960, -160, 'aquarius', 'R', 'idle'), (560, -200, 'terra', 'L', 'walk'), (1230, 330, 'pegasus', 'B', 'idle'), (-300, -290, 'phoenix', 'R', 'idle')): CR.man(kit.SH.P(x, G - 1, d), suit, f, a, .15, where=H_)
+for x, d, suit, f, a in ((-160, 330, 'terra', 'B', 'idle'), (150, 340, 'terra', 'B', 'idle'), (960, -160, 'aquarius', 'R', 'idle'), (1290, 240, 'pegasus', 'B', 'idle'), (-300, -270, 'phoenix', 'R', 'idle')): CR.man(kit.SH.P(x, G - 1, d), suit, f, a, .15, where=H_)
 def area(x, y, d, e, c, s, tilt=(0, 0, 0)): L = bpy.data.lights.new('Lampa hangaru', 'AREA'); L.energy = e; L.color = c; L.size = s; o = bpy.data.objects.new('Lampa hangaru', L); o.location = kit.SH.P(x, y, d); o.rotation_euler = tilt; coll(H_).objects.link(o)
 for x in (-500, 300, 1100): area(x, -520, 40, 190, (1, .90, .76), 2.4)
 for x, y, d, c in ((-600, 200, 470, (.1, .8, 1)), (180, 220, 470, (.1, .8, 1)), (1450, 150, 330, (.1, .8, 1)), (1450, 150, -330, (.1, .8, 1)), (1250, 60, 470, (1, .6, .25))): area(x, y, d, 26, c, .8, (math.radians(70), 0, 0))
+for o in [o for o in coll('NITY').objects if o not in HERS]: coll('NITY').objects.unlink(o); coll(H_).objects.link(o)      # the floor's rivets are the hangar's
 if __name__ == '__main__':
     out, mode, k, n = os.path.abspath(ARGS[1]), ARGS[2] if len(ARGS) > 2 else 'open', float(ARGS[3]) if len(ARGS) > 3 else 1, int(ARGS[4]) if len(ARGS) > 4 else 32
     light(); [setattr(q, 'energy', q.energy * v) for q, v in ((bpy.data.lights['Slonce'], .50), (bpy.data.lights['Wypelnienie'], 1.0), (bpy.data.lights['Kontra'], .7))]
-    for c in bpy.context.view_layer.layer_collection.children: c.exclude = (c.name in ('DACH', 'NITY_DACH') and mode != 'shut') or (mode == 'empty' and c.name not in (H_, 'NITY')) or c.name == 'DZIALO' and mode == 'empty'
+    for c in bpy.context.view_layer.layer_collection.children: c.exclude = (c.name in ('DACH', 'NITY_DACH') and mode != 'shut') or (mode == 'empty' and c.name != H_) or c.name == 'DZIALO' and mode == 'empty'
     eye(*VIEW['B'], 1920 / 103.2, (5.0, 0, 1.5)); picture(1920, 1080, out, k, n, 1.3); bpy.ops.render.render(write_still=True); print('ok', out, len(bpy.data.objects))
+    if len(ARGS) > 5 and ARGS[5] == 'mask':                          # where the sky and the Earth are seen: white, the rest black
+        def flat(c): m = bpy.data.materials.new('id'); m.use_nodes = True; q = m.node_tree.nodes; q.clear(); e = q.new('ShaderNodeEmission'); e.inputs[0].default_value = (c, c, c, 1); o = q.new('ShaderNodeOutputMaterial'); m.node_tree.links.new(e.outputs[0], o.inputs[0]); return m
+        B0, B1 = flat(0), flat(1); S_ = {o.name for o in bpy.data.objects if any(z.material and z.material.name.startswith(('Niebo', 'Ziemia')) for z in o.material_slots)}
+        for o in bpy.data.objects:
+            for z in o.material_slots: z.link = 'OBJECT'; z.material = B1 if o.name in S_ else B0
+        picture(1920, 1080, out.replace('.png', 'mask.png'), k, 1, 0); bpy.context.scene.cycles.use_denoising = False; bpy.context.scene.render.use_freestyle = False; bpy.ops.render.render(write_still=True); print('ok mask')

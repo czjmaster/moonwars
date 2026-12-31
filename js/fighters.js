@@ -1450,6 +1450,16 @@ const Fighters = (() => {
         if (f.state !== 'out' && f.state !== 'returning' && f.state !== 'crashing') return;     // on her platform she is the lift's (drawLift)
         const G = geom(ship, room), T = ship.trim ? ship.trim() : null;
         f._G = G;
+        /* IN THE 3D FIGHT (update407) she is a model of her own, upright, turning and climbing as she flies (js/iso.js); her card and her
+           gun's charge are written on the screen beside her, and the frames of her modules lean as her hull does */
+        const iso = typeof Iso !== 'undefined' && Iso.craftAir && Iso.on() && Iso.craftAir(ctx, ship, f, now);
+        if (iso) {
+          if (f.state === 'crashing') { if (typeof Particles !== 'undefined' && Math.sin(now * 37 + f.x) > 0.6) Particles.damageSmoke?.(f.x - f.face * 20, f.y); return; }
+          const hov = overHer(o.mouse?.x, o.mouse?.y, f.x, f.y + G.fighterH / 2, G.kx, G.ky), at = f._isoSeen ?? { x: f.x, y: f.y };
+          Lens.flat(ctx, () => { if (hov || (o.aiming && !ship.isPlayer)) drawCard(ctx, ship, sys, f, at.x, at.y + (ship.isPlayer ? 12 : -14), G); drawCharge(ctx, ship, f, at.x, at.y + (ship.isPlayer ? 10 : -10), G); });
+          aimFrames(ctx, ship, f, G, 0, o);
+          return;
+        }
         const bob = Math.sin(now * 3 + String(sys.roomId).length) * 1.2;
         /* her flame, behind her — weak with her engine out */
         const tail = f.x - f.face * FIGHTER.LEN * G.kx / 2;
@@ -1469,19 +1479,21 @@ const Fighters = (() => {
            jak przy ładowaniu broni") */
         if (hov || cover < 0.5) drawCard(ctx, ship, sys, f, f.x, f.y, G);
         drawCharge(ctx, ship, f, f.x, f.y, G);
-        if (o.aiming && !ship.isPlayer) {
-          const R = modRects(f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky, f.face);
-          const mx = o.mouse?.x, my = o.mouse?.y;
-          ctx.save(); ctx.lineWidth = 1; ctx.setLineDash?.([2, 2]);
-          R.forEach(r => {
-            const over = mx != null && mx >= r.x - 3 && mx <= r.x + r.w + 3 && my >= r.y - 6 && my <= r.y + r.h + 6;
-            if (over) { ctx.fillStyle = 'rgba(255,45,68,0.3)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
-            ctx.strokeStyle = over ? '#ffd0d6' : 'rgba(255,45,68,0.85)'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-          });
-          ctx.restore();
-        }
+        aimFrames(ctx, ship, f, G, bob, o);
       });
     });
+  }
+  /** A gun of ours is picked: the modules of their fighter outlined to be clicked, the one under the mouse lit. */
+  function aimFrames(ctx, ship, f, G, bob, o) {
+    if (!o.aiming || ship.isPlayer) return;
+    const R = modRects(f.x, f.y + G.fighterH / 2 + bob, G.kx, G.ky, f.face), mx = o.mouse?.x, my = o.mouse?.y;
+    ctx.save(); ctx.lineWidth = 1; ctx.setLineDash?.([2, 2]);
+    R.forEach(r => {
+      const over = mx != null && mx >= r.x - 3 && mx <= r.x + r.w + 3 && my >= r.y - 6 && my <= r.y + r.h + 6;
+      if (over) { ctx.fillStyle = 'rgba(255,45,68,0.3)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+      ctx.strokeStyle = over ? '#ffd0d6' : 'rgba(255,45,68,0.85)'; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    });
+    ctx.restore();
   }
 
   /** The line on the hangar's screen: what she is doing. */

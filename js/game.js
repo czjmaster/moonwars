@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.406';
+const GAME_VERSION = '0.407';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -268,6 +268,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Chase',        src: 'js/chase.js' },
     { name: 'Tanks',        src: 'js/tanks.js' },       // update191 — air and He2 tanks
     { name: 'Iso',          src: 'js/iso.js' },         // update397 — the fight in 3D, a trial
+    { name: 'IsoBase',      src: 'js/isobase.js' },     // update407 — the home base and its hangar in 3D
     { name: 'ShipConsole',  src: 'js/console.js' },     // update196 — the console by yard
     { name: 'FlightKit',    src: 'js/flightkit.js' },   // update395 — the flight panels in the windows' finish
     /* update174 — a weapon in every hand. */
@@ -352,7 +353,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
 
     STATE = 'menu';
     if (typeof Iso !== 'undefined' && Iso.trial && await Iso.load()) _isoTrial();      // the 3D fight's own door (update397)
-    else if (typeof Iso !== 'undefined' && Iso.door && !Iso.trial && _fight3DOn()) Iso.load();      // …and the ordinary game's: its pictures come while he is in the menu (update403)
+    else if (typeof Iso !== 'undefined' && Iso.door && !Iso.trial && _fight3DOn()) { Iso.load(); if (typeof IsoBase !== 'undefined') IsoBase.load(); }      // …and the ordinary game's: its pictures come while he is in the menu (update403)
     requestAnimationFrame(_loop);
   }
 
@@ -1449,7 +1450,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       if (_optHover === 'fight3d') {                                         // from the next fight on (update403)
         Audio.sfx.uiClick();
         Save.setSetting?.('fight3D', !_fight3DOn());
-        if (_fight3DOn()) Iso.load();
+        if (_fight3DOn()) { Iso.load(); if (typeof IsoBase !== 'undefined') IsoBase.load(); }
         return;
       }
       if (_optHover === 'shake') {
@@ -1523,7 +1524,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     [[_optFilmsRect(), _filmsOn(), 'films', 'JUMP FILMS', 'the jump and the arrival are shown \u2014 ENTER skips one', 'jumps and arrivals happen at once'],
      [_optTutorialRect(), _tutorialOn(), 'tutorial', 'TUTORIAL', 'a new game: Marcus shows each module and how to shoot', 'no lessons \u2014 for a player who knows the ropes'],
      [_optShakeRect(), _shakeOn(), 'shake', 'SCREEN SHAKE', 'a hit jolts the ships \u2014 the panels stay put', 'the picture stays still in a fight'],
-     ...(_optDoor3D() ? [[_opt3DRect(), _fight3DOn(), 'fight3d', 'FIGHTS IN 3D', 'against ships that have their 3D model', 'every fight from the side, as before']] : [])].forEach(([r, on, id, name, yes, no]) => {
+     ...(_optDoor3D() ? [[_opt3DRect(), _fight3DOn(), 'fight3d', 'FIGHTS IN 3D', 'and the base; against ships that have their 3D model', 'the fights and the base from the side, as before']] : [])].forEach(([r, on, id, name, yes, no]) => {
       const hot = _optHover === id, col = on ? '#1aff8c' : '#ff9a5a', h = r.h - 6;
       label(name, r.y + 19, hot);
       K.button(ctx, r.x, r.y, 92, h, on ? 'ON' : 'OFF', { accent: col, on: on || !gild, state: hot ? 'hover' : 'normal', size: 13 });      // lit only when it is on (update392)
@@ -2139,7 +2140,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _drawMap(ctx) {
     /* between fights: her drives burn, so the stars drift by, and Luna stands large on the right (update373) */
     const _solo = !!_scene3?.solo;
-    if (_solo) { const dt = Iso.tick(_paused || _B().open); _soloRun += dt * 0.8; Iso.aiming = false; Iso.ground(ctx, _soloRun); }      // update406: low over the Moon, as in a fight
+    if (_solo) { const dt = Iso.tick(_paused || _B().open); _soloRun += dt * 0.8; Iso.aiming = false; Iso.ground(ctx, _soloRun, 'one'); if (typeof LightFX !== 'undefined' && _playerShip) LightFX.ground(ctx, LightFX.scene(_playerShip, null, (_prevTime ?? 0) * 0.001), 0, Iso.pools(_playerShip)); }      // update406: low over the Moon, as in a fight
     else if (_mapView === 'ship' && Renderer.SKY_MOON) Renderer.drawBackground(Date.now() / 1000 * Renderer.SKY_MOON.DRIFT, { moon: Renderer.SKY_MOON.FLIGHT });
     else Renderer.drawBackground(0);
     if (_mapView === 'ship') {
@@ -6865,7 +6866,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (_iso) { Iso.tick(_paused || _B().open); Iso.aiming = !!_selectedWeapon; }                             // its own clock: one step a frame, none in pause (update399)
     const _docked = _wreckMode && !!_enemyShip?._sleeve;
     if (_docked) Renderer.drawBackground(0);
-    else if (_iso) Iso.ground(ctx, _chaseScroll.ground);
+    else if (_iso) Iso.ground(ctx, _chaseScroll.ground, _enemyShip?.layout?.grounded ? 'siege' : 'two');
     else if (!(typeof CombatGround !== 'undefined' && CombatGround.drawSky?.(ctx, _chaseScroll.ground))) Renderer.drawBackground(_chaseScroll.stars);
     /* THE MOON UNDER THE FIGHT (update170): the plain, in the sector's
        tint; it slides by while both hulls fly, it stands still under a
@@ -6875,6 +6876,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     /* THE LIGHT OF THE FIGHT (update372): what burns lights the plain here, the hulls below; and the world jolts */
     const _light = typeof LightFX !== 'undefined' ? LightFX.scene(_playerShip, _enemyShip, (_prevTime ?? 0) * 0.001) : null;
     const _jolt = typeof LightFX !== 'undefined' ? LightFX.shake() : null;
+    if (_light && _iso && !_docked) LightFX.ground(ctx, _light, 0, Iso.pools(_playerShip, _enemyShip));      // the drives, the shots and the blasts light the Moon (update407)
     if (_jolt) { ctx.save(); ctx.translate(_jolt.x, _jolt.y); }
     // (crew selection visuals drawn after ships, see below)
 
@@ -11234,7 +11236,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      hulls go back, with everybody aboard. */
   let _scene3 = null;
   /** Can this hull be shown in 3D as she is now? Every module of hers has its block; no two bays made into one. */
-  function _isoFits(ship) { return Iso.has(ship) && !(ship._bayModules?.length) && ship.rooms.every(r => !r.system || Iso.block(ship, r.system.type)); }
+  function _isoFits(ship) { return Iso.fits(ship) && !(ship._bayModules?.length); }
   /** Engines stand at her stern in 3D: her doors out are the ones in her bow (update399). */
   function _bowOnly(ship) { if (ship) ship.doors = ship.doors.filter(d => !(d.isAirlock && (d.outward ?? 1) < 0)); }
   /** Between fights, on her decks (update406, jj 30.12: „tutorial powinien być na statku 3D … 3D wstaw też pomiędzy walkami"): she alone, in the middle of the
@@ -11268,8 +11270,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
   function _isoWatch() {
     if (_scene3?.solo && (!_soloNow() || _playerShip !== _scene3.seats[0].ship || !_fight3DOn() || !_isoFits(_playerShip))) _isoShut(); else if (!_scene3 && _soloNow()) _isoSolo(); if (_scene3?.solo) return;
     if (_scene3 && (_enemyShip !== _scene3.foe || _playerShip !== _scene3.seats[0].ship || ['map', 'menu', 'base', 'outcome', 'station', 'prison', 'landing', 'docking'].includes(STATE))) _isoShut(); }
-  /** A man written down in the middle of a 3D fight stands where the side view has him. */
-  function _isoHome(rec) { const s = _scene3?.seats[0]; if (s && rec) { if (Number.isFinite(rec.x)) rec.x -= s.dx; if (Number.isFinite(rec.y)) rec.y -= s.dy; } return rec; }
+  /** A man written down in the middle of a 3D fight stands where the side view has him; over a bunker she flies higher (`seatAgainst`), and he is written down
+   *  at her own height, where the next load finds her (update407: a deck too high before, in either view). */
+  function _isoHome(rec) { const s = _scene3?.seats[0], up = _playerShip?._groundLift ?? 0; if (s && rec) { if (Number.isFinite(rec.x)) rec.x -= s.dx; if (Number.isFinite(rec.y)) rec.y -= s.dy; } if (rec && up && Number.isFinite(rec.y)) rec.y += up; return rec; }
 
   /* THE 3D FIGHT'S OWN RULES (update398, jj 29.12 04:30; since update403 in the ordinary game too, for as long as a fight is in 3D). Fire square
      by square: fifteen to a module, each a quarter of what a part did, sooner beside the last, put out one by one. A fight hand to hand as in The

@@ -2,14 +2,14 @@
 Full HD pixels, trimmed, and js/isodata.js: where each one sits in the ship's 960 x 600 frame, and her people's two sheets inside it (a page opened
 straight from a folder may show a picture but not read its pixels, and they are painted pixel by pixel; js/iso.js).
 Since update400 only what lies in <dir> is made anew, everything else stays as it is in js/isodata.js; what lies over her people (walls, bars, the
-slab before the lift) is a mask, the game cuts it out of the ship it has put together; and the modules are one sheet, art/iso_mods.webp.
-HULL=raider (update401): the layers are Anubis's, art/iso_raider_*.webp, and the sheet of modules that of her house, art/iso_mods_phoenix.webp."""
+slab before the lift) is a mask, the game cuts it out of the ship it has put together. HULL=raider (update401): the layers are Anubis's."""
 import base64, io, json, os, sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 PRE, HOUSE, H, GROUND = {'scout': ('', 'terra', 600, -1.5), 'raider': ('raider_', 'phoenix', 600, -1.5), 'ra': ('ra_', 'aquarius', 700, -2.3),
     'set': ('set_', 'pegasus', 600, -1.5), 'sobek': ('sobek_', 'phoenix', 600, -1.5), 'hathor': ('hathor_', 'pegasus', 600, -1.5), 'nephthys': ('nephthys_', 'aquarius', 700, -2.3),
-    'khnum': ('khnum_', 'terra', 700, -2.3), 'montu': ('montu_', 'terra', 600, -1.5)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
-SHEET = 'mods' + ('' if HOUSE == 'terra' else '_' + HOUSE)
+    'khnum': ('khnum_', 'terra', 700, -2.3), 'montu': ('montu_', 'terra', 600, -1.5), 'geb': ('geb_', 'terra', 700, -2.3), 'tefnut': ('tefnut_', 'pegasus', 720, -2.3), 'tefnutb': ('tefnutb_', 'pegasus', 720, -2.3), 'sopdet': ('sopdet_', 'phoenix', 640, -1.5),
+    'hapi': ('hapi_', 'terra', 600, -1.5), 'maat': ('maat_', 'terra', 700, -2.3), 'thoth': ('thoth_', 'aquarius', 700, -2.3), 'isis': ('isis_', 'pegasus', 700, -2.3), 'osiris': ('osiris_', 'phoenix', 700, -2.3),
+    'horus': ('horus_', 'aquarius', 700, -2.3), 'sekhmet': ('sekhmet_', 'terra', 810, -.45), 'ptah': ('ptah_', 'terra', 720, -.58)}[os.environ.get('HULL', 'scout')]      # her layers' name, her house, how high her frame is, how low the ground (as in her own script)
 D = sys.argv[1]; ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art')
 def half(p, k=2, sharp=60):
     a = np.array(Image.open(p).convert('RGBA')).astype(np.float32) / 255; h, w = a.shape[0] // k, a.shape[1] // k; a[..., :3] *= a[..., 3:]
@@ -23,35 +23,19 @@ def old(key):
     """What js/isodata.js says of `key` now."""
     k = next(q for q in (key + ': ', key + ':') if q in OLD); return json.JSONDecoder().raw_decode(OLD[OLD.index(k) + len(k):].lstrip())[0]
 at = old('at')
-P = lambda n: os.path.join(D, n + '.png'); W = 960; have = lambda n: os.path.exists(P(n))
+P = lambda n: os.path.join(D, n + '.png'); W = {'sopdet': 1140, 'sekhmet': 1240, 'ptah': 1010}.get(os.environ.get('HULL'), 960); have = lambda n: os.path.exists(P(n))
 A, E = np.radians(32), np.radians(24); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, GROUND)      # (the camera, as in js/iso.js)
 def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return W / 2 + (r(p) - r(T)) * 103.2, H / 2 - (u(p) - u(T)) * 103.2      # a point of hers in the frame
 box = lambda b: dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=W / 2, cy=H / 2)
 for n in ('open', 'dark', 'shut', 'gun', 'gunback', 'car', 'leaf_up', 'leaf_down', 'hatch'):
     if have(n): rgb, al = half(P(n)); at[PRE + n] = box(save(PRE + n, rgb, al, 91))
+if have('wheel_0'):                                                  # …and one that turns: five of it in a row, all cut to what the five fill (update407)
+    F_ = [half(P(f'wheel_{i}')) for i in range(5)]; m = np.max([a for _, a in F_], 0); ys, xs = np.where(m > .03); b = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1); w_ = b[2] - b[0]; im = Image.new('RGBA', (5 * w_, b[3] - b[1])); [im.paste(Image.fromarray(np.dstack([c, (np.where(a < .02, 0, a) * 255 + .5).astype(np.uint8)]), 'RGBA').crop(b), (i * w_, 0)) for i, (c, a) in enumerate(F_)]
+    im.save(os.path.join(ART, f'iso_{PRE}wheel.webp'), quality=90, method=6); at[PRE + 'wheel'] = dict(box(b), n=5)
 if have('front'): rgb, al = half(P('open')); _, m = half(P('front'), 2, 0); at[PRE + 'front'] = box(save(PRE + 'front', rgb, np.where(m > .97, 1, m) * al, 91))      # her own side, nearer than her people
 for n in ('walls', 'wall', 'near', 'bars', 'slab'):                 # masks: how far each of them is seen
     if have(n): _, m = half(P(n), 2, 0); at[PRE + n] = box(save(PRE + n, np.zeros((*m.shape, 3), np.uint8), np.where(m > .97, 1, m), 60))
-# THE MODULES (update400): each as it is seen in its bay — between the posts, without what is seen through the door on its right, with what is
-# seen of it through the door on its left; `rx`, `ry`: from the corner of a bay (its left wall, its ceiling, depth 0) to the corner of the picture
-house = old('house') if 'house: ' in OLD else dict(terra=dict(sheet='mods', h=old('modsH'), at=old('mods')))
-if os.path.exists(os.path.join(D, 'mods.json')):
-    def shape(*polys):
-        """Coverage of polygons in the frame, the second and later ones: (sign, points)."""
-        k = 4; out = np.zeros((H, W), np.float32)
-        for sign, pts in polys: im = Image.new('L', (W * k, H * k), 0); ImageDraw.Draw(im).polygon([(x * k, y * k) for x, y in pts], fill=255); q = np.array(im.resize((W, H), Image.BOX)).astype(np.float32) / 255; out = np.maximum(out, q) if sign > 0 else out * (1 - q)
-        return out
-    hole = lambda x, y, w=150: [fp(a, b, -48) for a, b in ((x + 2.4, y + 1), (x + w - 2.4, y + 1), (x + w - 2.4, y + 85), (x + 2.4, y + 85))]; door = lambda x, y: [fp(x - 4.4, y + b, d) for d, b in ((-17.8, 25.5), (9.8, 25.5), (9.8, 84), (-17.8, 84))]
-    cells = []
-    for kind, (pic, x, y) in json.load(open(os.path.join(D, 'mods.json'))).items():
-        (lit, _), (dim, _), (_, m) = half(P(pic)), half(P(pic + '_dark')), half(P(pic + '_mask'), 2, 0); al = np.where(m > .97, 1, m) * shape((1, hole(x, y)), (-1, door(x + 150, y)), (1, door(x, y))); al = np.where(al < .02, 0, al); ys, xs = np.nonzero(al); b = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1; o = fp(x, y, 0)
-        cells.append((kind, [np.dstack([q, (al * 255 + .5).astype(np.uint8)])[b[1]:b[3], b[0]:b[2]] for q in (lit, dim)], round(b[0] - o[0], 2), round(b[1] - o[1], 2)))
-    h_ = max(c[1][0].shape[0] for c in cells) + 2; sheet_ = np.zeros((h_ * 2, sum(c[1][0].shape[1] + 2 for c in cells), 4), np.uint8); sx = 0; mods = {}
-    for kind, L, rx, ry in cells:
-        h, w = L[0].shape[:2]; mods[kind] = dict(sx=sx, w=w, h=h, rx=rx, ry=ry)
-        for i, q in enumerate(L): sheet_[i * h_:i * h_ + h, sx:sx + w] = q
-        sx += w + 2
-    Image.fromarray(sheet_, 'RGBA').save(os.path.join(ART, f'iso_{SHEET}.webp'), quality=90, method=6, exact=False); house[HOUSE] = dict(sheet=SHEET, h=h_, at=mods); print(SHEET, sheet_.shape, list(mods))
+house = old('house')                                                # her modules: written by iso_mods.py (update407)
 if have('shadow'):
     q = np.array(Image.open(P('shadow')).convert('RGB')).astype(np.float32)[..., 0] / 255; q = np.where(q <= .04045, q / 12.92, ((q + .055) / 1.055) ** 2.4); lit = np.percentile(q, 95); a = np.clip(1 - q / lit, 0, 1) * .80; a = np.where(a < .03, 0, a)
     im = Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)); a = np.array(im) / 255.; b = save(PRE + 'shadow', np.zeros((*a.shape, 3), np.uint8) + np.array([4, 5, 9], np.uint8), a, 80)
@@ -94,4 +78,4 @@ if PEOPLE:
         b, ba = half(os.path.join(PEOPLE, kind, 'hair_short.png'), 2, 0); greys[kind[0] + '_hair'] = int(np.percentile(b[..., 1][ba > .98], 62))
 for n in ('cat', 'cat_mask'): uri[n] = 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(ART, f'iso_{n}.webp'), 'rb').read()).decode()      # her fur is painted pixel by pixel too: opened from a folder the game may not read a file's pixels (update400)
 J = lambda q: json.dumps(q, separators=(',', ':'))
-open(os.path.join(ART, '..', 'js', 'isodata.js'), 'w', encoding='utf-8').write("/* THE 3D FIGHT'S PICTURES: where each lies, and her people's sheets (update397). Written by tools/blender/iso_to_game.py — not by hand;\n * js/iso.js fetches it, and only for the trial. */\nwindow.IsoData = {\n  at: " + J(at) + ',\n  crew: ' + J(dict(w=80, h=80, cols=8, foot=70, face=200, greys=greys)) + ', ground: ' + J(dict(dx=2014, dy=512)) + ',\n  house: ' + J(house) + ',\n  sheet: ' + J(uri) + ',\n};\n'); print(J(at)[:300])
+open(os.path.join(ART, '..', 'js', 'isodata.js'), 'w', encoding='utf-8').write("/* THE 3D FIGHT'S PICTURES: where each lies, and her people's sheets (update397). Written by tools/blender/iso_to_game.py — not by hand;\n * js/iso.js fetches it, and only for the trial. */\nwindow.IsoData = {\n  at: " + J(at) + ',\n  crew: ' + J(dict(w=80, h=80, cols=8, foot=70, face=200, greys=greys)) + ', ground: ' + J(dict(dx=2014, dy=512)) + ',\n  house: ' + J(house) + ''.join(f',\n  {k}: ' + J(old(k)) for k in ('props', 'guns') if f'\n  {k}: ' in OLD) + ',\n  sheet: ' + J(uri) + ',\n};\n'); print(J(at)[:300])

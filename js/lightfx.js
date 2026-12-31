@@ -209,11 +209,13 @@ const LightFX = (() => {
     return box;
   }
 
-  /** On the plain: a flat pool below each source, weaker and wider the higher it is. `horizon` — nothing above it. */
-  function ground(ctx, L, horizon = 400) {
+  /** On the plain: a flat pool below each source, weaker and wider the higher it is. `horizon` — nothing above it. `place` (update407) — in the 3D fight
+   * the ground is seen from above and says itself where the foot of a light lies: { x, y, far, flat } (js/iso.js, `pools`). */
+  function ground(ctx, L, horizon = 400, place = null) {
     if (!LIGHT.on || !ctx) return null;
     const spots = (L ?? []).filter(l => l.kind !== 'fire' && l.a > 0.01)     // a fire is inside her: her deck keeps it off the plain
       .map(l => {
+        if (place) { const p = place(l), rx = l.r * POOL.wide * (1 + p.far * 0.5) * (l.kind === 'drive' ? 1.15 : 0.9); return { l, a: Math.min(0.9, l.a * POOL.k * (l.kind === 'drive' ? 1.25 : 1) * (1 - p.far)), x: p.x, y: p.y, rx, ry: rx * p.flat }; }
         const y = clamp(l.y + POOL.drop, horizon + 50, SCREEN_H - 90), far = clamp((y - l.y) / 420, 0, 0.7);
         const rx = l.r * POOL.wide * (1 + far * 0.4);
         return { l, a: l.a * POOL.k * (1 - far), x: l.x, y, rx, ry: rx * POOL.flat };
@@ -221,6 +223,7 @@ const LightFX = (() => {
     if (!spots.length) return null;
     ctx.save(); ctx.imageSmoothingEnabled = true;
     const box = _dodge(ctx, spots, horizon, wide(horizon));
+    if (place) { ctx.globalCompositeOperation = 'lighter'; spots.forEach(s => { const d = disc(s.l.col); if (d) { ctx.globalAlpha = s.a * 0.22; ctx.drawImage(d, s.x - s.rx, s.y - s.ry, s.rx * 2, s.ry * 2); } }); }      // grey rock dodged goes white: a breath of the light's own colour
     ctx.restore();
     return box;
   }

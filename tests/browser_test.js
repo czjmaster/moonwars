@@ -1860,10 +1860,10 @@ async function session17(browser) {
     ok(await page.waitForFunction(() => Iso.ready, null, { timeout: 30000 }).then(() => true, () => false) && await at(() => !Iso.on()), 'the pictures come while he is on the title');
     const box = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [box.x + x * box.width / 1280, box.y + y * box.height / 720];
     const start = (foe) => at((foe) => { const T = window.__T = Game.__test; T._isoShut(); Save.reset?.(); Save.load?.(); Save.setSetting('tutorial', false); FIRST_RUN.on = false; Drill.DRILL.on = false; ModuleTips.FL.on = false; Base.setCorp('terra'); Save.startRun(); const p = Ship.stationFor('scout', true), s = T.playerShip = new Ship('scout', true, p.x, p.y);
-      ['Nyx', 'Eli', 'Una', 'Vex'].forEach((n, i) => s.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] }))); s.reactor.level = 9; Tanks.ensure?.(s); s._allocateDefaultPower?.(); s.assignStations?.(); Commander.setActive(null); T.commander = null; T.enemyShip = null; T.event = null; Save.updateRun({ sector: 1, fights: 3, scrap: 300, story: 'ch3' }); if (/khnum|montu/.test(foe)) Save.updateRun({ sector: 2 });      // Terra's own meet Bastet from the second sector
-      let n = null; for (let k = 1; k < 900 && !n; k++) { T.sectorMap = new SectorMap(1, k * 7919, 2, 3, true); n = T.sectorMap.nodes.find(q => T.sectorMap.canJump(q.id) && q.type === 'combat' && !q.wantedId && MapNode.foeOf(q) === foe); } T.STATE = 'map'; UI.deselectCrew(); window.__home = JSON.stringify([s.worldX, s.worldY, s.doors.length, s.rooms.map(r => [r.x, r.y])]); T.sectorMap.travelTo(n.id); T._startCombat('normal'); return T.STATE; }, foe);
+      ['Nyx', 'Eli', 'Una', 'Vex'].forEach((n, i) => s.addCrew(new CrewMember({ name: n, isPlayer: true, race: ['phoenix', 'pegasus', 'aquarius', 'terra'][i] }))); s.reactor.level = 9; Tanks.ensure?.(s); s._allocateDefaultPower?.(); s.assignStations?.(); Commander.setActive(null); T.commander = null; T.enemyShip = null; T.event = null; Save.updateRun({ sector: 1, fights: 3, scrap: 300, story: 'ch3' }); if (/khnum|geb|sopdet|montu|bunker|mech/.test(foe)) Save.updateRun({ sector: 2 });      // Terra's own meet Bastet from the second sector, and so does what stands on the ground
+      let n = null; for (let k = 1; k < 4000 && !n; k++) { T.sectorMap = new SectorMap(1, k * 7919, 2, 3, true); n = T.sectorMap.nodes.find(q => T.sectorMap.canJump(q.id) && q.type === 'combat' && !q.wantedId && MapNode.foeOf(q) === foe); } T.STATE = 'map'; UI.deselectCrew(); window.__home = JSON.stringify([s.worldX, s.worldY, s.doors.length, s.rooms.map(r => [r.x, r.y])]); T.sectorMap.travelTo(n.id); T._startCombat('normal'); return T.STATE; }, foe);
     const home = () => at(() => { const s = __T.playerShip; return JSON.stringify([s.worldX, s.worldY, s.doors.length, s.rooms.map(r => [r.x, r.y])]) === __home; });
-    for (const foe of ['enemy_ra', 'enemy_raider', 'enemy_frigate', 'enemy_gunship', 'enemy_hathor', 'enemy_khnum', 'enemy_montu']) {
+    for (const foe of ['enemy_ra', 'enemy_raider', 'enemy_frigate', 'enemy_gunship', 'enemy_hathor', 'enemy_khnum', 'enemy_montu', 'enemy_geb', 'enemy_sopdet', 'bunker_small', 'enemy_mech']) {
       ok(await start(foe) === 'combat', `a fight with ${foe} from the chart`);
       const film = await at(async () => { const L = []; for (let i = 0; i < 12; i++) { L.push(Iso.on() && (__T.playerShip.roofAlpha ?? 0)); await new Promise(r => setTimeout(r, 90)); } return L; }); ok(film[0] > 0.9 && film.every(v => v !== false), 'both come in closed, in 3D, and open'); await page.waitForTimeout(1800);
       const st = await at(() => ({ on: Iso.on(), foe: __T.enemyShip.layoutKey, drawn: __T.playerShip.crew.every(c => c._isoAt?.x > 60 && c._isoAt.x < 660), open: __T.playerShip.roofAlpha, cells: FIRE_DEFS.CELLS })); ok(st.on && st.foe === foe && st.drawn && !st.open && st.cells === 15, `the fight is in 3D, everybody drawn aboard (${JSON.stringify(st)})`);
@@ -1878,6 +1878,30 @@ async function session17(browser) {
     await at(() => { __T.STATE = 'options'; }); await page.waitForTimeout(500); const r = await at(() => __T._opt3DRect()); await page.mouse.move(...px(r.x + 40, r.y + 14)); await page.waitForTimeout(120); await page.mouse.click(...px(r.x + 40, r.y + 14)); await page.waitForTimeout(150);
     ok(await at(() => Save.getSetting('fight3D') === false), 'OPTIONS → FIGHTS IN 3D: off'); await start('enemy_ra').catch(() => {}); await at(() => { Save.setSetting('fight3D', false); __T._isoShut(); __T.enemyShip = null; __T._startCombat('normal'); }); await page.waitForTimeout(2200);
     ok(await at(() => __T.STATE === 'combat' && !Iso.on() && FIRE_DEFS.CELLS === 4), 'the next fight is from the side, as before');
+    ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
+  } finally { await page.close(); host.close?.(); }
+}
+
+async function session18(browser) {
+  section('SESSION 18 — the home base and its hangar in 3D (update407): a door by its shape, the ship in the hall, a man dragged onto a room of hers; the switch in OPTIONS');
+  const { exposeGameInternals } = require('./harness.js');
+  const host = await serve({ '/js/game.js': exposeGameInternals(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')) });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = watchErrors(page, host.url);
+  try {
+    const at = (fn, a) => page.evaluate(fn, a);
+    await page.goto(host.url, { waitUntil: 'load' }); await waitForBoot(page);
+    ok(await page.waitForFunction(() => Iso.ready && IsoBase.ready, null, { timeout: 60000 }).then(() => true, () => false), 'the pictures of the fights and of the base come while he is on the title');
+    const box = await page.locator('#game-canvas').boundingBox(), px = (x, y) => [box.x + x * box.width / 1280, box.y + y * box.height / 720];
+    await at(() => { const T = window.__T = Game.__test; Save.reset?.(); Save.load?.(); Save.setSetting('tutorial', false); FIRST_RUN.on = false; Base.setCorp('terra'); T._newGame(); Base.earn(6000); for (let i = 0; i < 3; i++) Base.hireRecruit(); T.STATE = 'base'; T._enterBase?.(); BaseScreen._set({ town: true, screen: null }); }); await page.waitForTimeout(1200);
+    const spot = (key) => at((key) => { const z = IsoBase.zones().filter(q => q.key === key && q.y > 60).sort((a, b) => b.w - a.w)[0]; return { x: z.x + z.w / 2, y: z.y + z.h / 2 }; }, key), grid = () => at(() => { const c = document.getElementById('game-canvas'), g = c.getContext('2d'), L = []; for (let y = 90; y < 700; y += 61) for (let x = 40; x < 1260; x += 97) L.push([...g.getImageData(x * c.width / 1280, y * c.height / 720, 1, 1).data].slice(0, 3).join()); return new Set(L).size; });
+    ok(await at(() => BaseScreen._state().town && IsoBase.on() && !Iso.on()) && await grid() > 60, 'the base is drawn in 3D');
+    for (const [key, tab] of [['mess', 'MESS'], ['hill', 'MEMORIAL'], ['works', 'DISPATCH']]) { const p = await spot(key); await page.mouse.move(...px(p.x, p.y)); await page.waitForTimeout(200); await page.mouse.click(...px(p.x, p.y)); await page.waitForTimeout(400); ok(await at((t) => BaseScreen._state().tab === t && !BaseScreen._state().town, tab), `a click on its shape opens ${tab}`); await page.keyboard.press('Escape'); await page.waitForTimeout(400); await at(() => BaseScreen._set({ town: true })); }
+    { const p = await spot('hangar'); await page.mouse.click(...px(p.x, p.y)); await page.waitForTimeout(1200); const st = await at(() => ({ tab: BaseScreen._state().tab, stage: BaseScreen._state().hangarStage })); await page.mouse.move(...px(st.stage.x + st.stage.w / 2, st.stage.y + st.stage.h / 2)); await page.waitForTimeout(1500); ok(st.tab === 'HANGAR' && await grid() > 50, 'the HANGAR: she stands in the hall, and opens under the pointer'); }
+    await at(() => BaseScreen._set({ screen: 'loadout', picked: [] })); await page.waitForTimeout(900); const R = await at(() => BaseScreen.loadoutRects()); ok(await at(() => !!BaseScreen.loadoutView().iso), 'and on the LOADOUT\'s stage');
+    await page.mouse.move(...px(R.barr.x + 30, R.barr.y + 20)); await page.mouse.down(); await page.waitForTimeout(150); const to = await at(() => { const r = BaseScreen.loadoutShip().rooms.find(q => q.system?.type === 'piloting'); return { id: r.id, ...BaseScreen.loadoutToScreen(r.cx, r.cy) }; }); await page.mouse.move(...px(to.x, to.y), { steps: 8 }); await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(400);
+    ok(await at((id) => { const s = BaseScreen._state(); return s.picked.length === 1 && Object.values(s.posts).includes(id); }, to.id), 'a man dragged from STAYING HOME onto her cockpit is posted there');
+    await at(() => { Save.setSetting('fight3D', false); BaseScreen._set({ screen: null, town: true }); }); await page.waitForTimeout(600); ok(await at(() => !IsoBase.on() && BaseScreen._state().town) && await grid() > 60, 'OPTIONS → FIGHTS IN 3D off: the painted base, as before');
     ok(errors.length === 0, 'no error in the console: ' + (errors[0] || 'clean'));
   } finally { await page.close(); host.close?.(); }
 }
@@ -1903,6 +1927,7 @@ async function session17(browser) {
     await session15(browser);
     await session16(browser);
     await session17(browser);
+    await session18(browser);
   } catch (e) {
     failed++;
     console.error('\nFATAL: ' + (e && e.stack ? e.stack : e));

@@ -576,12 +576,15 @@ const TownView = (() => {
     ctx.font = LABEL_FONT(on);
     const td = _tidy(), tr = td && _trimmed(), tw = (ctx.measureText?.(b.name)?.width ?? b.name.length * 7) + (tr ? 58 : td ? 46 : 30);      // a plate with points needs room for them
     let x = b.at[0] * 2, y = b.at[1] * 2;
-    if (paintedTown() && labelAt(b.key)) { const a = labelAt(b.key); x = a.x; y = Math.max(76, a.y - 2); }   // over its picture (update336, update349)
+    const a = _t3() ? IsoBase.labelAt(b.key) : paintedTown() ? labelAt(b.key) : null; if (a) { x = a.x; y = Math.max(76, a.y - 2); }   // over its picture (update336, update349)
     if (td) return { x: Math.round(Math.max(4, Math.min(PW * 2 - tw - 4, x - tw / 2))), y: y - 18, w: Math.round(tw), h: on ? 24 : 21 };
     return { x: Math.round(x - tw / 2), y: y - 16, w: Math.round(tw), h: on ? 22 : 18 };
   }
   const _in = (mx, my, r) => mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h;
-  const bodyRect = (b) => paintedTown() && _layersOf(b.key).length
+  /* THE BASE IN 3D (update407, js/isobase.js): with the option on and its pictures here, the picture, the places' shapes, their labels, what moves there and
+     the ship in the hangar are its own; the labels' plates, the tips, what is said, the crates earned are drawn here as before. */
+  const _t3 = () => (typeof IsoBase !== 'undefined' && IsoBase.on() ? IsoBase : null);
+  const bodyRect = (b) => _t3() ? IsoBase.rect(b.key) : paintedTown() && _layersOf(b.key).length
     ? spriteRect(b.key)
     : { x: b.body[0] * 2, y: b.body[1] * 2, w: b.body[2] * 2, h: b.body[3] * 2 };
 
@@ -590,6 +593,7 @@ const TownView = (() => {
     // the lit label is drawn larger — it keeps the pointer it already has
     if (_hotKey && _in(mx, my, _labelRect(ctx, byKey(_hotKey), true))) return _hotKey;
     for (const b of BUILDINGS) if (!b.closed && _in(mx, my, _labelRect(ctx, b, false))) return b.key;
+    if (_t3()) { const k = IsoBase.hitAt(mx, my); return k && !byKey(k).closed ? k : null; }      // by its shape, not by a box round it
     for (const k of HIT_ORDER) if (!byKey(k).closed && _in(mx, my, bodyRect(byKey(k)))) return k;
     return null;
   }
@@ -933,8 +937,10 @@ const TownView = (() => {
   /* update394 (jj 27.12, an arrow on his picture): the first one stood at the hangar's corner, by the crane's cargo — it stands in
      front of the hangar's doors now, a little nearer the rails; five or six of them start further left, so the row ends before the hill */
   const YARD = { x: 700, right: 1530, step: 180, ground: 1036, box: { w: 144, h: 84 }, big: { w: 176, h: 103 }, max: 6 };   // update366: the HD art has a margin — bigger still
+  const YARD3 = { x: 735, y: 1062, step: 86, up: -21 };
   function _crateRects(list) {
     const row = (list ?? []).slice(0, YARD.max), x0 = Math.min(YARD.x, YARD.right - row.length * YARD.step);
+    if (_t3()) return row.map((c, i) => { const k = c.tier === 'act' ? 0.92 : 0.76, w = YARD.box.w * k, h = YARD.box.h * k; return { c, x: YARD3.x + i * YARD3.step - w / 2, y: YARD3.y + i * YARD3.up - h, w, h }; });      // along the hangar's front
     return row.map((c, i) => {
       const B = c.tier === 'act' ? YARD.big : YARD.box;
       return { c, x: x0 + i * YARD.step + (YARD.step - B.w) / 2, y: YARD.ground - B.h, w: B.w, h: B.h };
@@ -1046,14 +1052,15 @@ const TownView = (() => {
 
   function draw(ctx, o = {}) {
     const T = o.T ?? 0, mx = o.mx ?? -1, my = o.my ?? -1;
-    const K0 = V55.K, onCrate = !!paintedTown() && _crateRects(o.crates).some(r => mx >= r.x * K0 && mx <= (r.x + r.w) * K0 && my >= r.y * K0 && my <= (r.y + r.h) * K0);
+    const K0 = V55.K, onCrate = (!!_t3() || !!paintedTown()) && _crateRects(o.crates).some(r => mx >= r.x * K0 && mx <= (r.x + r.w) * K0 && my >= r.y * K0 && my <= (r.y + r.h) * K0);
     const hot = onCrate ? null : hitAt(ctx, mx, my);                  // a crate over a roof is the crate (update352)
     if (hot !== _hotKey) { _hotKey = hot; _hotSince = T; }
     const t = T - _hotSince;
-    const art = paintedTown();
-    const p = art ? null : town();
+    const t3 = _t3(), art = t3 ? null : paintedTown();
+    const p = art || t3 ? null : town();
     const n = Math.max(0, Math.min(1, o.night ?? 0));
-    if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T, o.ship ?? null);
+    if (t3) t3.town(ctx, { bg: _artImg('bg_town'), T, t, night: n, sun: o.sun ?? null, hot, col: hot ? byKey(hot).col : null, ship: o.ship ?? null });      // update407
+    else if (art) _drawPaintedTown(ctx, art, hot, t, n, o.sun, T, o.ship ?? null);
     else if (p) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -1067,9 +1074,9 @@ const TownView = (() => {
     } else {
       ctx.fillStyle = '#0a0e1a'; ctx.fillRect(0, 0, PW * 2, PH * 2);
     }
-    const crateZones = art ? _drawYardCrates(ctx, o.crates, T, mx, my) : [];      // update352: the crates earned
-    if (!art) _live(ctx, hot, t, T);                         // the generated town's moving parts — not on the painting
-    _drawNox(ctx, T, n, art ? { x: V55.nox.x * V55.K, y: V55.nox.y * V55.K } : null);   // update295; by the painted mess (update336, update349)
+    const crateZones = art || t3 ? _drawYardCrates(ctx, o.crates, T, mx, my) : [];      // update352: the crates earned
+    if (!art && !t3) _live(ctx, hot, t, T);                         // the generated town's moving parts — not on the painting
+    if (!t3) _drawNox(ctx, T, n, art ? { x: V55.nox.x * V55.K, y: V55.nox.y * V55.K } : null);   // update295; by the painted mess (update336, update349)
 
     // a soft outline round the hot place, so the click target reads
     const zones = [];
@@ -1111,7 +1118,8 @@ const TownView = (() => {
       ctx.fillText(b.name, r.x + r.w / 2 + 5, r.y + r.h - (on ? 6 : 5));
       zones.push({ ...r, key: b.key, tab: b.tab });
     });
-    HIT_ORDER.forEach(k => { const b = byKey(k); if (!b.closed) zones.push({ ...bodyRect(b), key: k, tab: b.tab }); });
+    if (t3) t3.zones().forEach(z => { const b = byKey(z.key); if (!b.closed) zones.push({ ...z, tab: b.tab }); });
+    else HIT_ORDER.forEach(k => { const b = byKey(k); if (!b.closed) zones.push({ ...bodyRect(b), key: k, tab: b.tab }); });
 
     _tipKit = null;
     if (hot && _v57town()) {
@@ -1557,7 +1565,7 @@ const TownView = (() => {
     town, draw, hitAt, bodyRect, tipKit: () => _tipKit, bays: () => _bays,
     labelRect: (ctx, key, on = false) => _labelRect(ctx, byKey(key), on),
     hill, drawHill, hillSlots, hillTier, hillCapacity, lantern,
-    nightWash, sunAt, NIGHT_WASH,                   // update294
+    nightWash, sunAt, NIGHT_WASH, drawSun: _drawSun,                   // update294
     /** Where the stair crosses a terrace, in screen pixels: no marker there. */
     stairSpan: (row) => paintedHill() ? paintedRow(row).stair : [(_stairX(row) - 9) * 2, (_stairX(row) + 22) * 2],
     V55, HILL55, paintedTown, paintedHill, spriteRect, labelAt, paintedRow,

@@ -583,6 +583,9 @@ const Patrol = (() => {
         const c = m.c, room = m.at;
         const now = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
         const sw = Math.sin(now * 2.2 + c.x) * room.w * 0.35;
+        /* in 3D (update407) he stands on the deck's own squares: his torch is in his hand there, and its light on the floor before him */
+        const at = typeof Iso !== 'undefined' && Iso.on?.() && c._isoAt ? Iso.toW(c._isoAt.x, c._isoAt.y) : null;
+        if (at) { const g = ctx.createRadialGradient(at.x + sw * 0.7, at.y + 6, 1, at.x + sw * 0.7, at.y + 6, 26); g.addColorStop(0, 'rgba(255,240,170,0.42)'); g.addColorStop(1, 'rgba(255,240,170,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,170,0.13)'; ctx.beginPath(); ctx.moveTo(at.x + 3, at.y - 14); ctx.lineTo(at.x + sw * 0.7 - 13, at.y + 7); ctx.lineTo(at.x + sw * 0.7 + 13, at.y + 7); ctx.closePath(); ctx.fill(); ctx.fillStyle = g; ctx.fillRect(at.x + sw * 0.7 - 26, at.y - 4, 52, 18); ctx.restore(); return; }
         ctx.save();
         ctx.fillStyle = 'rgba(255,240,170,0.18)';
         ctx.beginPath(); ctx.moveTo(c.x + 4, c.y - 14); ctx.lineTo(room.cx + sw - 10, room.floorTop + room.floorH - 2);
