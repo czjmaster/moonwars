@@ -45,7 +45,7 @@ for i, (x, d, r, m) in enumerate(((-25, -5, 5, STAL), (-13, 4, 6, MIEDZ), (0, -4
 for s in (-1, 1):
     kit.beam(-36, 36, [(s * 15, -16), (s * 28, -32), (s * 31, -30), (s * 18.4, -14)], STAL, 1.3, where='OTW'); kit.beam(-30, 30, [(s * 17.4, -20.4), (s * 26, -31), (s * 27, -30.4), (s * 18.6, -19.6)], POM, .6, where='OTW')
     for x in (-30, 30): rod((x, -8, s * 19), (x, -23, s * 25), 1.4, MIEDZ, 'OTW')
-kit.light(); a, e = math.radians(32), math.radians(24); d = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+kit.light(); a, e = (math.radians(v) for v in kit.AZEL); d = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
 c = bpy.data.cameras.new('K'); c.type = 'ORTHO'; W, H = 150, 130; c.ortho_scale = W / 103.2; o = bpy.data.objects.new('K', c); bpy.context.scene.collection.objects.link(o); o.location = d * 20; o.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o
 for name, off in (('crate', 'OTW'), ('crate_open', 'ZAMK')):
     for q in bpy.context.view_layer.layer_collection.children: q.exclude = q.name == off

@@ -62,5 +62,5 @@ tr_bridge(548); tr_socket(353); tr_gun(353); GUN = (353, -4); tr_back(268, 300);
 for d in (F + 22, B - 20): ribbed(262, 304, 34, d, 3.4, 14); ribbed(404, 482, 34, d, 3.4, 14)
 for i, (x, y) in enumerate(BAYS): tr_panel(x, y, kind=i)
 [tr_panel(428, y, 45) for y in (UPY, LO)]
-AT = [(278, UPY), (473, UPY), (278, LO), (473, LO)]; BOW = 623; LIFT = 428; DECKY = (UPY, LO); FRAME = (1010, 720); GROUND = -.58; WHEEL = (WX, WY, 18)      # for iso_layers.py: she stands on it; what turns, and how many teeth it has
+AT = [(278, UPY), (473, UPY), (278, LO), (473, LO)]; BOW = 623; LIFT = 428; DECKY = (UPY, LO); FRAME = (1110, 720); GROUND = -.58; WHEEL = (WX, WY, 18)      # for iso_layers.py: she stands on it; what turns, and how many teeth it has
 if __name__ == '__main__': alone(sys.argv)

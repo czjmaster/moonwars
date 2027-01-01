@@ -15,12 +15,12 @@ const IsoBase = (() => {
   const KEYS = [null, 'hangar', 'armoury', 'barracks', 'mess', 'supply', 'works', 'wanted', 'gate', 'hill'];      // the order of `ids`
   const IMG = {}; let D = null, _ready = false, _coming = null, _dead = false, _who = null;
   const wanted = () => { try { return typeof Iso !== 'undefined' && !!Iso.door && !Iso.trial && typeof Save !== 'undefined' && Save.getSetting?.('fight3D') !== false; } catch (e) { return false; } };
-  const pic = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { IMG[n] = i; ok(true); }; i.onerror = () => ok(false); i.src = `art/iso_${n}.webp`; });
+  const pic = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { IMG[n] = i; ok(true); }; i.onerror = () => ok(false); i.src = `art/iso_${n}.webp${Iso.VER()}`; });
   async function _fetch() {
-    if (!window.IsoTown) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isotown.js'; e.onload = e.onerror = ok; document.head.appendChild(e); });
+    if (!window.IsoTown) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isotown.js' + Iso.VER(); e.onload = e.onerror = ok; document.head.appendChild(e); });
     D = window.IsoTown ?? null; if (!D) return false;
     const r = await Promise.all(PICS.map(pic)); if (!r.every(Boolean)) return false;
-    _who = unfold(D.ids); return _ready = true;
+    _who = unfold(D.ids); Promise.all(['port', 'port_mask'].map(pic)).then(() => {}); return _ready = true;      // a port's landing pad comes after: without it the port is as it was (update409)
   }
   /** Whose each pixel is, half the picture's size: a letter for the place, how many of it in a row; a row that is the one above it is a dot. */
   function unfold(q) {
@@ -36,8 +36,8 @@ const IsoBase = (() => {
 
   /* ── whose colours ── what is Terra's orange on the picture is the house's own on another's base, and nothing else (jj 26.12) */
   const house = () => { try { return Base.corp?.() ?? 'terra'; } catch (e) { return 'terra'; } }, _dyed = new Map();
-  function dyed(n, mask = null, at = [0, 0], only = null) {
-    const h = house(), P = typeof UIKit !== 'undefined' ? UIKit.HOUSE_PAINT?.[h] : null, im = IMG[n]; if (h === 'terra' || !P) return im; const key = h + '|' + n; if (_dyed.has(key)) return _dyed.get(key);
+  function dyed(n, mask = null, at = [0, 0], only = null, h = house()) {
+    const P = typeof UIKit !== 'undefined' ? UIKit.HOUSE_PAINT?.[h] : null, im = IMG[n]; if (h === 'terra' || !P) return im; const key = h + '|' + n; if (_dyed.has(key)) return _dyed.get(key);
     const q = canvas(im.width, im.height), g = q.getContext('2d'), over = (op, col) => { g.globalCompositeOperation = op; g.fillStyle = col; g.fillRect(0, 0, q.width, q.height); };
     g.drawImage(im, 0, 0); over('hue', P.hue); if (P.sat) over('saturation', P.sat); if (P.deep) over('multiply', P.deep); g.globalCompositeOperation = 'destination-in'; if (mask) g.drawImage(IMG[mask], at[0], at[1]); else g.drawImage(im, 0, 0);
     const out = canvas(im.width, im.height), o = out.getContext('2d'); o.drawImage(im, 0, 0); if (only) { o.beginPath(); only.forEach(r => o.rect(...r)); o.clip(); o.globalAlpha = 0.75; } o.drawImage(q, 0, 0); _dyed.set(key, out); return out;
@@ -217,29 +217,51 @@ const IsoBase = (() => {
   function hallBox(ctx, ship, V, r, d = -46) { ctx.beginPath(); [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].forEach(([x, y], i) => { const p = hallAt(ship, V, x, y, d); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); }
   const hallHas = (ship) => on() && Iso.ready && !!ship && Iso.fits(ship) && !(ship._bayModules?.length);
   /* who is about in it, and what blinks: the points in the pixels of a hull's side picture (along, away), on its floor */
-  const ROUNDS = [{ at: [[-190, -300], [880, -290]], who: 'terra' }, { at: [[930, -250], [945, 150]], who: 'phoenix' }, { at: [[-250, 150], [-160, 215], [540, 215]], who: 'aquarius', far: 1 }, { at: [[840, 340], [420, 330]], who: 'terra', far: 1 }]; let _crew = null, _hallT = null;
-  function hands(p, V, dt, T) {
-    if (!_crew) _crew = ROUNDS.map((w, i) => { const L = [0]; for (let k = 1; k < w.at.length; k++) L.push(L[k - 1] + Math.hypot(w.at[k][0] - w.at[k - 1][0], w.at[k][1] - w.at[k - 1][1])); return { w, L, u: hash(i + 5) * L[L.length - 1], to: i % 2 ? 1 : -1, rest: 0, who: { id: i * 5 + 2, race: w.who, _facing: 1, x: 0, suitColor: () => SUIT[w.who] } }; });
+  /* …and on the pad of a port (update409, tools/blender/iso_port.py): `paint` whose colours each kind of port wears */
+  const PAINT = { general: 'terra', military: 'phoenix', science: 'aquarius', outpost: 'pegasus' }, PLACES = { hall: { pic: 'hangar', mask: 'hangar_mask' }, port: { pic: 'port', mask: 'port_mask', out: true,
+    rounds: [{ at: [[-540, -110], [-90, -110]], who: 'phoenix' }, { at: [[930, -240], [1270, -150]], who: 'terra' }, { at: [[970, 40], [1250, 80]], who: 'pegasus', far: 1 }, { at: [[-210, 305], [560, 305]], who: 'aquarius', far: 1 }] } };
+  const ROUNDS = [{ at: [[-190, -300], [880, -290]], who: 'terra' }, { at: [[930, -250], [945, 150]], who: 'phoenix' }, { at: [[-250, 150], [-160, 215], [540, 215]], who: 'aquarius', far: 1 }, { at: [[840, 340], [420, 330]], who: 'terra', far: 1 }]; let _crew = null, _hallT = null, _crewOf = null;
+  function hands(p, V, dt, T, rounds = ROUNDS) {
+    if (!_crew || _crewOf !== rounds) { _crewOf = rounds; _crew = null; }
+    if (!_crew) _crew = rounds.map((w, i) => { const L = [0]; for (let k = 1; k < w.at.length; k++) L.push(L[k - 1] + Math.hypot(w.at[k][0] - w.at[k - 1][0], w.at[k][1] - w.at[k - 1][1])); return { w, L, u: hash(i + 5) * L[L.length - 1], to: i % 2 ? 1 : -1, rest: 0, who: { id: i * 5 + 2, race: w.who, _facing: 1, x: 0, suitColor: () => SUIT[w.who] } }; });
     _crew.forEach((m, i) => {
       if (m.rest > 0) { m.rest -= dt; m.key = m.w.far && i % 2 ? 'repair' : 'idle'; } else { m.key = 'walk'; m.u += m.to * 82 * dt; const E = m.L[m.L.length - 1]; if (m.u <= 0 || m.u >= E) { m.u = Math.max(0, Math.min(E, m.u)); m.to = -m.to; m.rest = 3 + 6 * hash(i + Math.floor(T)); } }
       let k = 1; while (k < m.L.length - 1 && m.u > m.L[k]) k++; const a = m.w.at[k - 1], b = m.w.at[k], q = (m.u - m.L[k - 1]) / Math.max(1, m.L[k] - m.L[k - 1]); m.s = p(a[0] + (b[0] - a[0]) * q, HALL.floor, a[1] + (b[1] - a[1]) * q); m.who._facing = (p(b[0], 0, b[1]).x - p(a[0], 0, a[1]).x) * m.to >= 0 ? 1 : -1; m.who.x = m.u * m.to * m.who._facing;
     });
   }
   function hall(ctx, S, ship, o = {}) {
-    Iso.tick(); const T = Iso.now(), dt = _hallT == null ? 0 : Math.max(0, Math.min(0.1, T - _hallT)); _hallT = T; const V = hallFor(ship, S), her = ship ?? { layoutKey: 'scout', roomBounds: () => ({ x: 0, y: 0 }) }, p0 = Iso.mooring(her, V.X, V.Y, V.k, V.at), step = 105 * (V.N - 2), p = (x, y, d) => p0(x, y + step, d); hands(p, V, dt, T);
-    ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(dyed('hangar', 'hangar_mask'), V.X - 640 * V.k, V.Y - 360 * V.k, 1280 * V.k, 720 * V.k);
-    lit(ctx, () => {
+    Iso.tick(); const T = Iso.now(), dt = _hallT == null ? 0 : Math.max(0, Math.min(0.1, T - _hallT)); _hallT = T; const V = hallFor(ship, S), her = ship ?? { layoutKey: 'scout', roomBounds: () => ({ x: 0, y: 0 }) }, p0 = Iso.mooring(her, V.X, V.Y, V.k, V.at), step = 105 * (V.N - 2), p = (x, y, d) => p0(x, y + step, d), place = PLACES[o.place] ?? PLACES.hall; hands(p, V, dt, T, place.rounds);
+    ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(dyed(place.pic, place.mask, [0, 0], null, o.paint), V.X - 640 * V.k, V.Y - 360 * V.k, 1280 * V.k, 720 * V.k);
+    if (place.out) lit(ctx, () => { [[-590, 300], [1290, 290], [330, 372]].forEach(([x, d], i) => { for (const q of [-23, 23]) glow(ctx, p(x + q, HALL.floor - 450, d - 18), 24 * V.k, '255,214,150', 0.42 + 0.03 * Math.sin(T * 9 + i + q)); }); [[500, 670, 190], [1620, 630, 230]].forEach(([x, d, h], i) => { if ((T + i * 0.7) % 1.6 < 0.35) glow(ctx, p(x, 114 - h, d), 16 * V.k, '255,60,40', 0.9); }); });      // the floodlights, the red lamps on her masts
+    else lit(ctx, () => {
       [[-80, -180], [0, -200], [118, -222], [160, -350]].forEach(([x, y], i) => glow(ctx, { x: V.X + x * K * V.k, y: V.Y + y * K * V.k }, 34 * V.k, '255,120,40', 0.16 + 0.12 * Math.sin(T * (0.7 + i * 0.31) + i * 2)));      // the fires on the Earth in the gate
       [-590, -280, 30, 330, 1130, 1430].forEach((x, i) => { const u = (T * 0.32 + i * 0.21) % 1.5; if (u < 1) { const q = p(x, HALL.floor - 130 - 660 * u, 473); glow(ctx, q, 26 * V.k, '120,240,255', 0.55 * Math.sin(u * Math.PI)); } });      // a light runs up every pillar
       [[926, -177], [-264, -307]].forEach(([x, d], i) => { if ((T + i * 0.6) % 1.2 < 0.16) glow(ctx, p(x, HALL.floor - 66, d), 16 * V.k, '255,170,50', 0.9); });      // the tugs' lamps
     });
-    const crew = (far) => _crew.filter(m => !!m.w.far === far).sort((a, b) => a.s.y - b.s.y).forEach(m => Iso.figure(ctx, m.who, m.s.x, m.s.y, V.k * MAN, m.key)); crew(true);
+    const crew = (far) => _crew.filter(m => !!m.w.far === far).sort((a, b) => a.s.y - b.s.y).forEach(m => Iso.figure(ctx, m.who, m.s.x, m.s.y, V.k * MAN, m.key)); crew(true); o.under?.(V, p);
     if (ship) {
       const lift = o.lift ?? 0, E = Iso.HULLS[ship.layoutKey].decks, last = E[E.length - 1]; soft(ctx, ['hall', ship.layoutKey, V.X, V.Y, V.k].join(), [[last[0] - 20, -52], [last[last.length - 1] + 30, -52], [last[last.length - 1] + 30, 46], [last[0] - 20, 46]].map(([x, d]) => p(x, HALL.floor, d)), 9, 0.72 * Math.max(0.25, 1 - lift / 260));
       Iso.moored(ctx, ship, V.X, V.Y - lift, V.k, V.at); if (lift < 1 && ship.hull < ship.hullMax) welder(ctx, ship, p0, V, T);
     }
     crew(false); ctx.restore(); return V;
   }
+  /* ── SHE LEAVES ── (update409, jj 31.12: „animacja startu 3D również"). The whole screen is the hall; the phases are the dock's own (DockArt: the roof parts, the engines, off her stands, up and
+     up), and before them her modules wake (js/preflight.js). Light falls in from above as the roof opens, amber lamps turn on the pillars, her drives press dust along the floor. `ph` null: she stands. */
+  function launch(ctx, ship, ph, win, roof = 1, o = {}) {
+    if (!hallHas(ship)) return null; const V0 = hallFor(ship, win), N = V0.N, step = 105 * (N - 2), p0 = Iso.mooring(ship, V0.X, V0.Y, V0.k, V0.at), hull = Iso.HULLS[ship.layoutKey], st = Math.min(...[hull.drives[0]].flat()), out = p0(st - 26, 330 + step, -60).y - win.y + 60;
+    const fly = ph?.fly ?? 0, lift = fly * out + (ph?.hover ?? 0) * V0.k * 1.3, hatch = ph?.hatch ?? 0, burn = ph?.engines ? 1 : 0, T = Iso.now(), was = [ship.moored, ship.roofAlpha], mid = (st + hull.nose[0]) / 2, near_ = Math.max(0, 1 - lift / 420), shake = burn * near_ * 1.1; ship.moored = !burn; ship.roofAlpha = roof; ctx.save(); if (shake) ctx.translate((hash(Math.floor(T * 40)) - 0.5) * shake, (hash(Math.floor(T * 40) + 9) - 0.5) * shake); let V;
+    try {
+      V = hall(ctx, win, ship, { ...o, lift, under: (V, p) => { if (!burn) return; lit(ctx, () => { for (const [x, r] of [[st + 60, 150], [mid, 190], [hull.nose[0] - 180, 130]]) { const q = p(x, HALL.floor, 0); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(1, 0.42); glow(ctx, { x: 0, y: 0 }, r * V.k, '110,170,255', (0.42 + 0.05 * Math.sin(T * 31 + x)) * near_); ctx.restore(); } });
+        for (let i = 0; i < 34; i++) { const u = (T * (0.5 + 0.3 * hash(i)) + hash(i * 7)) % 1, a = hash(i * 3) * 6.283, r = 60 + 420 * u, q = p(mid + Math.cos(a) * r * 1.5, HALL.floor, Math.sin(a) * r * 0.8), R = (14 + 60 * u) * V.k, g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g.addColorStop(0, `rgba(176,186,205,${0.13 * (1 - u) * near_ * Math.min(1, u * 6)})`); g.addColorStop(1, 'rgba(176,186,205,0)'); ctx.fillStyle = g; ctx.fillRect(q.x - R, q.y - R, 2 * R, 2 * R); } } });
+      if (hatch > 0.01 && !PLACES[o.place]?.out) lit(ctx, () => {
+        const c = p0(mid, 60, 0).x; ctx.save(); ctx.translate(c, win.y - 30); ctx.scale(1.25, 1.1); glow(ctx, { x: 0, y: 0 }, 640, '165,198,255', 0.46 * hatch); glow(ctx, { x: 0, y: 0 }, 250, '220,235,255', 0.40 * hatch); ctx.restore();
+        [-590, -280, 1130, 1430].forEach((x, i) => { const q = p0(x, HALL.floor + step - 330, 440), a = T * 5.2 + i; glow(ctx, q, 20 * V0.k, '255,170,40', 0.8); const k = Math.max(0, Math.cos(a)); glow(ctx, q, (60 + 90 * k) * V0.k, '255,150,30', 0.10 + 0.30 * k); });      // the lamps that say: stand clear
+      });
+    } finally { ship.moored = was[0]; ship.roofAlpha = was[1]; ctx.restore(); }
+    return { ...V, lift, at: (x, y, d) => { const q = hallAt(ship, V, x, y, d); return { x: q.x, y: q.y - lift }; } };
+  }
+  /** The window of a port: her on the pad, whichever way she comes or goes (`ph`), her roof off if he looks inside. False: no picture of it. */
+  function port(ctx, station, ship, ph, win, inside) { if (!on() || !IMG.port || !IMG.port_mask || !hallHas(ship)) return false; return !!launch(ctx, ship, ph, win, inside ? 0 : 1, { place: 'port', paint: PAINT[station?.type] ?? 'terra' }); }
   /** Somebody is at the plates she came home without. */
   function welder(ctx, ship, p, V, T) {
     const L = Iso.HULLS[ship.layoutKey].scars, i = Math.floor(T / 5) % L.length, on_ = T % 5 < 3.6 && Math.sin(T * 37) * Math.sin(T * 23) > -0.35; if (!on_) return; const q = p(L[i][0], L[i][1], -62), k = V.k;
@@ -256,6 +278,6 @@ const IsoBase = (() => {
     const a = ctx.globalAlpha; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (roof < 1) ctx.drawImage(one(true), x, y, w, h); if (roof > 0) { ctx.globalAlpha = a * roof; ctx.drawImage(one(false), x, y, w, h); } ctx.restore(); return true;
   }
 
-  return { on, load, wanted, thumb, town, hitAt, idAt, zones, rect, labelAt, hall, hallHas, hallFor, at, crane, noxAt, hallAt, hallBack, hallBox, KEYS, get ready() { return _ready; }, get data() { return D; }, get img() { return IMG; }, _force: (img, data) => { Object.assign(IMG, img); D = data; _who = unfold(data.ids); _ready = true; _dead = false; _men = null; _crane = null; _zones = null; } };
+  return { on, load, wanted, thumb, town, hitAt, idAt, zones, rect, labelAt, hall, launch, port, PAINT, hallHas, hallFor, at, crane, noxAt, hallAt, hallBack, hallBox, KEYS, get ready() { return _ready; }, get data() { return D; }, get img() { return IMG; }, _force: (img, data) => { Object.assign(IMG, img); D = data; _who = unfold(data.ids); _ready = true; _dead = false; _men = null; _crane = null; _zones = null; } };
 })();
 if (typeof window !== 'undefined') window.IsoBase = IsoBase;

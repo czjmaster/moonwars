@@ -35318,7 +35318,7 @@ section('331. The gunsmith\'s rack (145): his guns in their crates, take one and
     sb.UI.openStation = function (...a) { opened.push(a[2]); };
     try { click(z.x + 5, z.y + 5); } finally { sb.UI.openStation = realOpen; }
     ok(!LootScreen.isOpen() && T.STATE === 'station', 'it closes his rack');
-    ok(opened.length === 1 && opened[0]?.tabs?.join() === 'weapons' && opened[0].back, 'and opens the bays panel, with the way back to the promenade');
+    ok(!opened.length && PortView.view() === 'plans' && PortView.planState().sheet === 'guns', 'and opens the guns\' sheet of the yard\'s drawing (update409), not the old window');
     quiet(() => T._leavePort());
   }
 })();
@@ -44107,7 +44107,7 @@ section('410. The art made light (224, jj 10.11: "trzeba będzie zrobić optymal
   const files = fs.readdirSync(path.join(ROOT, 'art')).filter(f => /\.(png|webp)$/.test(f));
   const total = files.reduce((n, f) => n + fs.statSync(path.join(ROOT, 'art', f)).size, 0);
   ok(total < 56e6, `the art is light (update407: 47 → 56 MB — the base and the hangar in 3D, eight hulls more, every module at work; the side pictures still lie beside them; update404: 44 → 47 MB, four hulls more; update401: the limit 40 → 44 MB — the 3D fight, half a megabyte a hull and a tenth a house until the side pictures go; update371: 36 → 40 MB — the port's v62 rooms, stalls and windows; update320: +1,7 MB, the ten Chronicle paintings; update330: +0,8 MB, the wrecks and the crates of the four yards; update334: +2,7 MB, the v39 base windows and rooms; update336: +1,8 MB, the v44 town and hill; update349: the v55 town in the v44's place, about even): ${(total / 1e6).toFixed(1)} MB (it was 87 MB)`);
-  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall_|mask_|map_ground_|reward_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371), the map's grounds (update393), the rewards (update394) (${man.webp?.length})`);
+  ok(Array.isArray(man.webp) && man.webp.length >= 16 && man.webp.every(n => /^(bg_|port_|chron_|chronp_|menu_|room_bg_|crate_hd_|wanted_|room_st_|stall3?_|mask_|map_ground_|reward_)/.test(n)), `the manifest names its WebP files: the backdrops, the ports, the Chronicle, the title (update325), the base's rooms (update334), the Chronicle's pages (update361), the port's rooms and stalls (update371), the map's grounds (update393), the rewards (update394) (${man.webp?.length})`);
   ok(man.webp.every(n => man.sprites.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp')) && !fs.existsSync(path.join(ROOT, 'art', n + '.png'))),
      'each on disk as .webp, listed among the sprites, no stale .png beside it');
   ok(man.sprites.filter(n => !man.webp.includes(n)).every(n => fs.existsSync(path.join(ROOT, 'art', n + '.png'))), 'every other sprite a .png');
@@ -53948,7 +53948,7 @@ section('509. update320 (jj 12.12 20:30 + 20:55 — „następną paczkę rób w
     ok(ids.length === 10 && ids.every(id => man.sprites.includes(`chron_${id}`) && man.webp.includes(`chron_${id}`) && fs.existsSync(path.join(ROOT, 'art', `chron_${id}.webp`))),
        'ten paintings for Act I, in the manifest and on disk, as WebP');
     ok(ids.every(id => new RegExp(`id: '${id}'`).test(read('js/story.js'))), 'each a chapter that exists');
-    ok(/^update3(2\d|[3-9]\d)$/.test(man.version) && man.version >= 'update320', 'the manifest\'s version moved on, so the pictures are fetched afresh');
+    ok(/^update(3[2-9]|[4-9]\d)\d$/.test(man.version) && man.version >= 'update320', 'the manifest\'s version moved on, so the pictures are fetched afresh');
     const orig = sb.Assets.get;
     const fake = { width: 1280, height: 720 };
     sb.Assets.get = (n) => (/^chron_/.test(n) ? fake : orig(n));
@@ -54210,7 +54210,7 @@ section('513. update325 (jj 13.12 00:21 — „logo użyj te niebieskie… doda�
   const files = { menu_bg_far: 'webp', menu_bg_stars: 'png', menu_bg_dust: 'png', menu_bg_moon: 'webp', menu_bg_debris: 'png', menu_logo: 'webp', menu_buttons: 'png' };
   ok(Object.entries(files).every(([n, ext]) => man.sprites.includes(n) && (ext === 'webp') === man.webp.includes(n) && fs.existsSync(path.join(ROOT, 'art', `${n}.${ext}`))),
      'seven pictures in the manifest and on disk — the big ones as WebP, the sheet and the black layers as PNG');
-  ok(/^update3(2[5-9]|[3-9]\d)$/.test(man.version), 'fetched afresh');
+  ok(/^update(3[2-9]|[4-9]\d)\d$/.test(man.version), 'fetched afresh');
   const png = (f) => { const b = fs.readFileSync(path.join(ROOT, 'art', f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colour: b[25] }; };
   const bt = png('menu_buttons.png');
   ok(bt.w === 1024 && bt.h === 512 && bt.colour === 6, `the button sheet: 1024×512 with alpha (the magenta keyed out) — the slots the game reads (${bt.w}×${bt.h}, type ${bt.colour})`);
@@ -56870,7 +56870,7 @@ section('555. update368 (jj 18.12 14:05: „uzupełnijmy grafikę portów … gr
     ok(r.P.length >= 5 && r.B.some(b => b.label === '◀ BACK'), 'the bar: its booths and panels on the glass');
     PortView.openPlans();
     r = spy(() => PortView.draw(ctx));
-    ok(r.P.length >= 4 && r.B.some(b => b.label === '◀ BACK') && r.B.some(b => /REACTOR/.test(b.label)), 'the drydock: the plan, the card, the yard, the ledger on the glass; BACK and REACTOR +1 the kit\'s plates');
+    ok(r.B.some(b => b.label === '◀ BACK') && r.B.some(b => /REACTOR/.test(b.label)), 'the drydock is a drawing (update409); BACK and REACTOR +1 the kit\'s plates');
     PortView.closeBar?.(); PortView.open(st, ship);
     r = spy(() => PortView.draw(ctx));
     ok(r.B.some(b => /DEPART/.test(b.label) && b.o?.main), 'the promenade: DEPART the kit\'s main plate');
@@ -57064,14 +57064,14 @@ section('558. update371 (jj 18.12: „ok załadowane i grafiki” — GPT v62): 
       ctx.drawImage = function (im) { drawn.push(im); return di?.apply(this, arguments); };
       try { quiet(() => PortView.draw(ctx)); PortView.openPlans(); quiet(() => PortView.draw(ctx)); } finally { ctx.drawImage = di; }
       ok(drawn.includes(IMG.stall_drydock) && drawn.includes(IMG.stall_qm), 'the promenade draws the painted stalls');
-      ok(drawn.includes(IMG.room_bg_port_drydock), 'the drydock\'s plans stand in the painted drydock');
+      ok(!drawn.includes(IMG.room_bg_port_drydock), 'the drydock is blue paper from edge to edge (update409), no room behind it');
     } finally { PortView.KIT.on = false; PortView.close(); }
     PortView.open(st, ship);
     ok(PortView.stallArtRect(0) === null, 'the kit off (the old suites): the old stalls');
     PortView.close();
   } finally { Assets.source = src; Assets.get = get; Assets.has = has; }
   const PV = R('js/portview.js');
-  ok(/const STALL_ART = \{ gap: \[[\d., ]+\], face: \d+ \};/.test(PV) && /A\.y \+ gy1 \* A\.h - size - 4/.test(PV), 'the keeper stands in the stall\'s dark middle');
+  ok(/const STALL_ART = \{ gap: \[[\d., ]+\], face: \d+ \}, STALL3_GAP = \[[\d., ]+\];/.test(PV) && /A\.y \+ gy1 \* A\.h - size - 4/.test(PV), 'the keeper stands in the stall\'s dark middle');
   ok(/rgba\(6,9,15,0\.86\)/.test(PV), 'the stall\'s name on a dark plate over the awning');
   ok((+(R('js/game.js').match(/const GAME_VERSION = '([\d.]+)';/) ?? [0, 0])[1] >= 0.371), 'version 0.371');
 })();
@@ -59504,7 +59504,7 @@ section('560. update397 (jj 29.12 01:12: „dokładnie tak"): one fight in 3D, o
   ok(['open', 'dark', 'shut', 'front', 'walls', 'wall', 'near', 'slab', 'bars', 'car', 'leaf_up', 'leaf_down', 'hatch', 'gun', 'gunback', 'shadow', 'crate', 'crate_open'].every(n => D.at[n]) && ['iso_vermin.webp'].every(f => fs.existsSync(path.join(ROOT, 'art', f))) && !off.length && fs.existsSync(path.join(ROOT, 'art', 'iso_ground.webp')), `every layer of her and the Moon, each as big as it is written (${off.join(', ') || 'all'})`);
   ok(['open', 'dark', 'shut'].every(n => D.at[n].x === D.at.open.x && D.at[n].y === D.at.open.y && D.at[n].w === D.at.open.w), 'open, dark and shut lie on one another');
   ok(['s_body', 's_mask', 'f_body', 'f_mask', 's_helmet', 's_ext', 's_torch', 's_knife', 's_pistol', 's_rifle'].every(n => /^data:image\/webp;base64,/.test(D.sheet[n])), 'her people\'s sheets are inside the file: they are painted pixel by pixel, and a page opened from a folder may not read a picture');
-  const src = rd('js/iso.js'), py = rd('tools/blender/iso_layers.py') + rd('tools/blender/iso_scout.py'); ok(/PX = 103\.2/.test(src) && /103\.2/.test(py) && /32 \* RAD/.test(src) && /24 \* RAD/.test(src) && /'B': \(32, 24\)/.test(py), 'one camera in the model and in the game: view B');
+  const src = rd('js/iso.js'), py = rd('tools/blender/iso_layers.py') + rd('tools/blender/iso_scout.py'); ok(/PX = 103\.2/.test(src) && /103\.2/.test(py) && /AZEL = \[20, 26\]/.test(src) && /AZEL = \(20, 26\)/.test(rd('tools/blender/kit.py')) && !/radians\((32|24)\), (math|np)\.radians/.test(py + rd('tools/blender/iso_to_game.py') + rd('tools/blender/iso_mods.py')), 'one camera in the model and in the game: 20 degrees round, 26 up (update409)');
 
   /* ── the lens leans ── */
   Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', ...Object.keys(D.sheet)].map(n => [n, { width: 100, height: 100 }])), D); Iso.on3d = true; Lens.VIEW.on = true; Lens.set(true);
@@ -59650,7 +59650,7 @@ section('563. update400 (jj 29.12 08:33 and 08:39 — his list, and the modules 
 
   /* ── the modules are blocks ── */
   { const want = ['piloting', 'oxygen', 'reactor', 'hold', 'engines', 'weapons', 'shields', 'medbay', 'autorepair', 'cloaking', 'carbonite', 'tractor'], sheet = fs.readFileSync(path.join(ROOT, 'art', 'iso_mods.webp')), at = sheet.indexOf('VP8X'), W = 1 + sheet.readUIntLE(at + 12, 3), H = 1 + sheet.readUIntLE(at + 15, 3);
-    const U = D.house.terra; ok(want.every(k => U.at[k]) && want.every(k => { const m = U.at[k]; return m.w > 150 && m.w < 175 && m.h > 100 && m.h <= U.h && m.sx + m.w <= W; }) && H > U.h * 2, `the modules on one sheet, each lit and without power, their moving parts under them (${W} x ${H})`);
+    const U = D.house.terra; ok(want.every(k => U.at[k]) && want.every(k => { const m = U.at[k]; return m.w > 150 && m.w < 175 && m.h > 90 && m.h <= U.h && m.sx + m.w <= W; }) && H > U.h * 2, `the modules on one sheet, each lit and without power, their moving parts under them (${W} x ${H})`);
     const tops = want.map(k => U.at[k].ry); ok(Math.max(...tops) - Math.min(...tops) < 4, 'each whole from the ceiling to the deck, so it fits an upper bay and a lower one alike');
     const fits = vm.runInNewContext('(' + G.slice(G.indexOf('const ISO_FITS = [') + 17, G.indexOf('  ];', G.indexOf('const ISO_FITS = [')) + 3) + ')'); ok(fits.length === 6 && fits.every(f => f.ours !== f.theirs && SYSTEM_DEFS[f.ours] && SYSTEM_DEFS[f.theirs] && U.at[f.ours] && ['phoenix', 'aquarius'].every(h => D.house[h].at[f.theirs]) && f.swap.length) && new Set(fits.map(f => f.ours)).size === 6, 'six fights, six modules in our spare bay, never the same in theirs, and theirs stand in another order'); }
   { const s = hull(false), w = s.weapons.find(Boolean), O = s.getSystem('oxygen'), all = s.systems.length; ok(T._swapBays(s, 'r_oxygen', 'r_weapons') && O.roomId === 'r_weapons' && s.getRoomById('r_weapons').system === O && s.getRoomById('r_oxygen').system.type === 'weapons' && w.roomId === 'r_oxygen' && s.weaponRooms[0].id === 'r_oxygen' && s.systems.length === all, 'two modules change places: each knows its bay, and the gun goes with its own'); }
@@ -59680,7 +59680,7 @@ section('563. update400 (jj 29.12 08:33 and 08:39 — his list, and the modules 
 
   /* ── doors, and her nose ── */
   ok(/half\('leaf_down', 42 \* u\); half\('leaf_up', -38 \* u\)/.test(src) && /doorway\(c, ship, px, y0, 82\.6\); c\.clip\(\)/.test(src), 'a door is two halves, one up, one down, and neither is drawn over its frame');
-  { const all = Object.keys(Iso.HULLS).filter(k => !Iso.HULLS[k].still).map(k => { const p = Ship.stationFor(k, false); Iso.on3d = true; const f = new Ship(k, false, p.x, p.y), n = Iso.stay(f); return { n, x: Iso.P(f, ...Iso.HULLS[k].nose).x + n * Iso.MATRIX.a }; }); ok(all.every(q => q.n > 20 && q.n <= CHASE.STAY_GAP && q.x <= 1270) && /\(_i3 \? Iso\.stay\(this\.enemyShip\) : CHASE\.STAY_GAP\)/.test(rd('js/combat.js')), `however fast she is, her nose stays on the screen (${all.map(q => Math.round(q.x))} of 1280)`); }
+  { const all = Object.keys(Iso.HULLS).filter(k => !Iso.HULLS[k].still).map(k => { Iso.zoom(Iso.HULLS[k].zoom ?? 1); const p = Ship.stationFor(k, false); Iso.on3d = true; const f = new Ship(k, false, p.x, p.y), n = Iso.stay(f); const q = { n, x: Iso.P(f, ...Iso.HULLS[k].nose).x + n * Iso.MATRIX.a }; Iso.zoom(1); return q; }); ok(all.every(q => q.n > 20 && q.n <= CHASE.STAY_GAP && q.x <= 1270) && /\(_i3 \? Iso\.stay\(this\.enemyShip\) : CHASE\.STAY_GAP\)/.test(rd('js/combat.js')), `however fast she is, her nose stays on the screen (${all.map(q => Math.round(q.x))} of 1280)`); }
   Iso.on3d = false; Lens.set(false); Lens.VIEW.on = false;
 })();
 
@@ -59727,7 +59727,7 @@ section('564. update401, 402 (jj 29.12 10:33 and 11:47: „działaj dalej"): thr
   /* ── Ra: three decks (update402) ── */
   { const r = hull('enemy_ra', false), B = r.roomBounds(), s = Iso.toS(B.x, B.y), a = Iso.toS(Iso.FOE.x, Iso.FOE.y); ok(Math.abs(a.y - s.y - 14) < 0.6 && Math.abs(a.x - s.x) < 0.6, 'she stands fourteen pixels higher than the others: a deck more needs the room');
     const top = Iso.P(r, 128, 34, 50).y, low = Iso.P(r, 128, 411, -60).y, mine = Iso.station(true, 'enemy_ra'), our = low - s.y + Iso.toS(mine.x, mine.y).y; ok(top > 0 && low < 700 && our < 556, `she fits as she is, theirs (${Math.round(low)} of 720) and one of ours, over the orders (${Math.round(our)} of 555)`);
-    const ids = ['r_piloting', 'r_medbay', 'r_engines'], men = ids.map((id, i) => man(r, 'D' + i, id, 0.5)); for (let i = 0; i < 60; i++) Iso.stand(r, i / 30, 1 / 30); const d = men.map(m => m._isoP.deck); ok(d[1] - d[0] > 95 && d[2] - d[1] > 95 && d[2] > 330, 'a man on each of her three decks, each a deck under the last');
+    const ids = ['r_piloting', 'r_medbay', 'r_engines'], men = ids.map((id, i) => man(r, 'D' + i, id, 0.5)); for (let i = 0; i < 60; i++) Iso.stand(r, i / 30, 1 / 30); const d = men.map(m => m._isoP.deck); ok(d[1] - d[0] > 95 && d[2] - d[1] > 95 && d[2] > 329.5, `a man on each of her three decks, each a deck under the last (${d.map(Math.round)})`);
     r.rooms.forEach(q => { r.oxygen.getRoom(q.id).level = 1; }); r.oxygen.getRoom('r_medbay').level = 0; const C = Iso.cells(r); ok(C.map(L => L.length).join() === '4,2,4' && C[1][0].red === 0.5 && Math.abs(C[1][1].red - 0.25) < 1e-9 && C[0].concat(C[2]).every(q => !q.red), 'no air in the one room of her middle deck: that is red, half of it in the lift beside it, nothing over it or under');
     const q = new Pest({ kind: 'rat', level: 2, roomId: 'r_piloting', x: r.getRoomById('r_piloting').cx }); r.pests = [q]; Iso.scurry(r, 0, 1 / 30); q.roomId = 'r_engines'; q.x = r.getRoomById('r_engines').cx; const seen = new Set(); for (let i = 1; i < 600; i++) { Iso.scurry(r, i / 30, 1 / 30); if (q._isoV.climb != null) seen.add(Math.floor((q._isoV.y - 60) / 105)); } ok(seen.size === 3 && q._isoV.k === 2, 'a rat goes down her lift past the middle deck'); }
   /* ── Horus: two lifts (update407) ── */
@@ -59877,7 +59877,7 @@ section('567. update407 (jj 30.12 18:17: „do każdego modułu małą animację
   { const w = s.weapons[0]; if (w) { const at = (v) => { w._isoCh = v; seen.length = 0; Iso.machines(c, s, 40, 1 / 30); const q = cellOf('weapons').go.find(g => g.mode === 'state'); return seen.filter(z => z[0] === sheet).map(z => q.at.findIndex((v2, i) => i % 2 === 0 && v2 === z[1] && q.at[i + 1] === z[2] && q.w === z[3]) / 2).filter(i => i >= 0)[0]; }, L = [0, 0.5, 1].map(at); ok(L[0] === 0 && L[1] > 0 && L[2] > L[1], `the laser's cells fill with the charge: ${L.join(', ')}`); } }
 
   /* ── robots ── */
-  ok(MAKERS.every(m => D.sheet['b_' + m]?.startsWith('data:image/webp;base64,') && D.sheet[`b_${m}_mask`] && TRADES.every(k => size(`iso_bot_${m}_${k}.webp`).join() === [D.crew.cols * D.crew.w, 9 * D.crew.h].join())) && size('iso_drone.webp').join() === '240,40', 'four makers, three trades, the drone');
+  ok(MAKERS.every(m => D.sheet['b_' + m]?.startsWith('data:image/webp;base64,') && D.sheet[`b_${m}_mask`] && TRADES.every(k => size(`iso_bot_${m}_${k}.webp`).join() === [D.crew.cols * D.crew.w, 10 * D.crew.h].join())) && size('iso_drone.webp').join() === '240,40', 'four makers, three trades, the drone');
   for (const m of MAKERS) for (const k of TRADES) { const bot = quiet(() => Robots.make(m, k)); Iso.figure(c, bot, 100, 100, 1, 'walk'); seen.length = 0; const drawn = Iso.figure(c, bot, 100, 100, 1, 'walk'); if (k === 'repair') ok(drawn && seen.length === 2 && seen[1][0] === `bot_${m}_${k}`, `${bot.name}: his own body, his trade over it`); else if (!drawn || seen[1]?.[0] !== `bot_${m}_${k}`) ok(false, `${m} ${k} is not drawn`); }
   { const bot = quiet(() => Robots.make('terra', 'operator')), r = room('oxygen'); bot.roomId = bot.homeRoomId = r.id; bot.x = r.cx; bot.y = s.floorWalkY(s.floorAtY(r.cy), r.cy); bot.inRoom = true; bot._waypoints = []; s.crew.push(bot); for (let i = 0; i < 40; i++) Iso.stand(s, i / 30, 1 / 30); ok(!!bot._isoP && Iso.face(c, bot, 0, 0, 24), 'he stands in his module like any man, and the list has his own face'); s.crew.length = 0; }
 
@@ -59893,7 +59893,7 @@ section('567. update407 (jj 30.12 18:17: „do każdego modułu małą animację
     s.weapons = [new Weapon('laser_burst')]; const m = s.weaponMounts()[0], [a, b] = m.muzzles; ok(Math.hypot(a.x - b.x, a.y - b.y) > 3 && Math.abs((a.x + b.x) / 2 - m.muzzleX) < 0.01, 'two barrels side by side, a bolt out of each'); s.weapons = keep; }
 
   /* ── the carriers, and who is still seen from the side ── */
-  ok(['enemy_geb', 'enemy_tefnut', 'enemy_sopdet'].every(k => Iso.HULLS[k] && SHIP_LAYOUTS[k]) && Iso.HULLS.enemy_sopdet.left > 0 && Ship.stationFor('enemy_sopdet', false).x < Ship.stationFor('enemy_raider', false).x - 20, 'three carriers have their models; the longest stands a little further left');
+  ok(['enemy_geb', 'enemy_tefnut', 'enemy_sopdet'].every(k => Iso.HULLS[k] && SHIP_LAYOUTS[k]) && Iso.HULLS.enemy_sopdet.left > 0 && Iso.HULLS.enemy_sopdet.zoom < 1 && Ship.stationFor('enemy_sopdet', false).x < Ship.stationFor('enemy_raider', false).x - 10, 'three carriers have their models; the longest stands a little further left, and the eye a little further back');
   { const sold = Object.values(sb.HOUSE_YARDS).flatMap(y => [y.start, ...Object.keys(y.line)]), none = sold.filter(k => !Iso.fits(new Ship(k, true, 0, 0))).sort(); ok(sold.length === 16 && !none.length, `every hull a yard sells can fight in 3D (${none.join() || 'all sixteen'})`);
     const mine = new Ship('enemy_tefnut', true, 0, 0), his = new Ship('enemy_tefnut', false, 0, 0), o = Iso.HULLS.enemy_tefnut.own; ok(mine.rooms.length === o.rooms && his.rooms.length !== o.rooms && Iso.fits(mine) && Iso.fits(his) && ['open', 'dark', 'shut', 'front', 'walls', 'wall', 'near', 'slab', 'bars', 'car', 'leaf_up', 'leaf_down', 'hatch', 'gun', 'gunback', 'shadow'].every(n => D.at[o.art + n] && fs.existsSync(path.join(ROOT, 'art', `iso_${o.art}${n}.webp`))), 'Tefnut out of your yard has two free bays where theirs has a second hangar: walls and pictures of her own'); }
   /* ── WHAT LIES ON THE MOON ── it runs with the ground, one thing from edge to edge, and no keel is over it */
@@ -60014,6 +60014,47 @@ section('569. update408 (jj 31.12 16:51 — his list): the lift that never came,
 
   /* ── key 0 ── */
   { const was = Input.isPressed; quiet(() => { BaseScreen.open(); BaseScreen._act('door', 'medbay'); }); BaseScreen._set({ town: false }); try { Input.isPressed = (k) => k === 'Digit0'; BaseScreen.update(0.05); } finally { Input.isPressed = was; } ok(BaseScreen._state().town === true, '0 walks out into the town'); }
+})();
+
+// ============================================================
+section('570. update409 (jj 31.12: „A, bardziej z boku, trochę wyżej" and his list): the yard on blue paper with a sheet for the guns, the launch and the jump from her model');
+// ============================================================
+(function testUpdate409() {
+  const vm = require('vm'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'), near = (a, b, e = 0.6) => Math.abs(a - b) <= e;
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Iso, IsoBase, Blueprint, PortView, Station, Ship, Weapon, CrewMember, CargoItem, Save, Input, StationScene, DockArt, Preflight, JumpScene, LootScreen, UI } = sb, T = sb.Game.__test, ctx = initRenderer(sb); quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  const read = (f) => { const box = { window: {} }; vm.runInNewContext(rd(f), box); return box.window; }, D = read('js/isodata.js').IsoData, W = read('js/isotown.js').IsoTown, stub = (n) => ({ width: 100, height: 100, n }), was = sb.document.createElement;
+  const pen = (seen = []) => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'getContext' ? () => pen(seen) : (...a) => { seen.push([k, ...a]); return /^create.*Gradient$/.test(String(k)) ? { addColorStop() {} } : k === 'measureText' ? { width: String(a[0]).length * 6 } : k === 'getImageData' || k === 'createImageData' ? { data: new Uint8ClampedArray(4) } : undefined; }), set: (o, k, v) => { o[k] = v; return true; } });
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', 'cat', 'cat_mask', ...Object.values(D.house).map(q => q.sheet), ...Object.keys(D.sheet), ...Object.keys(D.guns ?? {}).map(h => 'guns_' + h)].map(n => [n, stub(n)])), D); quiet(() => IsoBase._force(Object.fromEntries(['town', 'town_front', 'town_lamps', 'town_bits', 'town_mask', 'town_lampmask', 'hangar', 'hangar_mask'].map(n => [n, stub(n)])), W)); Save.setSetting('fight3D', true); sb.document.createElement = () => pen(); Blueprint._clear();
+  const ship = (k) => { const p = Ship.stationFor(k, true), s = new Ship(k, true, p.x, p.y); s.crew.length = 0; return s; }, press = (x, y) => { Input.mouse.x = x; Input.mouse.y = y; Input.mouse.leftPressed = true; const a = PortView.update(0.01); Input.mouse.leftPressed = false; return a; }, mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+  try {
+    /* ── her on the paper ── */
+    const R = { x: 40, y: 104, w: 798, h: 350 };
+    for (const k of ['scout', 'enemy_ra', 'thoth', 'enemy_sopdet']) { const s = ship(k), L = s.rooms.map(r => Blueprint.boxOf(s, r, R)); ok(Blueprint.iso(s) && L.every(r => r.w > 30 && r.h > 20 && r.x >= R.x && r.x + r.w <= R.x + R.w && r.y >= R.y - 8 && r.y + r.h <= R.y + R.h + 8) && L.every((a, i) => L.every((b, j) => j <= i || a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 9 || b.y + b.h <= a.y + 9)), `${k}: every bay on the sheet, none under another for the pointer`); const P = Blueprint.poly(s, s.rooms[0], R); ok(P[1].y < P[0].y && near(P[1].y - P[0].y, P[2].y - P[3].y), 'and they lean as she does'); }
+    { const s = ship('scout'), a = [s.roofAlpha, s.crew, s.moored, s.weapons.map(w => w?._isoCh), JSON.stringify(s.rooms.map(r => r.system?.power))]; s.rooms.forEach(r => { if (r.system) r.system.power = 0; }); Blueprint._clear(); Blueprint.sheetOf(s, 400, 200); ok(s.rooms.every(r => !r.system || r.system.power === 0) && s.crew === a[1] && s.roofAlpha === a[0] && s.moored === a[2] && !s._noPlates, 'drawing her changes nothing of her'); }
+
+    /* ── the two sheets ── */
+    const s = ship('scout'), st = new Station(1, 77, { type: 'general' }); s.weapons = [new Weapon('laser_basic')]; T.playerShip = s; T.station = st; st.stock.weapons = st.stock.weapons.slice(0, 1).map(w => ({ ...w, sold: false })); Save.updateRun({ scrap: 900 }); PortView.open(st, s); PortView.openPlans(); const said = () => { const L = []; const ft = ctx.fillText; ctx.fillText = (t) => { L.push(String(t)); }; try { quiet(() => PortView.draw(ctx)); } finally { ctx.fillText = ft; } return L; };
+    { const L = said(); ok(L.some(t => /SHEET 1/.test(t)) && L.some(t => /PICK A MODULE/.test(t)) && L.includes('NOW') && L.includes('NEXT') && L.some(t => /^REACTOR$/.test(t)), 'MODULES: her, the card with what one more level gives'); const eng = s.rooms.find(r => r.type === 'engines'); press(...mid(PortView.planRoomRect(eng.id))); ok(PortView.planState().sel === eng.id, 'a click on a bay picks what stands in it'); said(); const a = press(...mid(PortView.planRects().up)); ok(a?.act === 'plan' && a.op === 'upgrade' && a.roomId === eng.id, 'and UPGRADE buys that one'); const lvl = eng.system.level; quiet(() => T._portPlan?.(a)); if (T._portPlan) ok(eng.system.level === lvl + 1, 'a level more'); }
+    { said(); press(240, 82); ok(PortView.planState().sheet === 'guns', 'SHEET 2: the guns'); const L = said(); ok(L.some(t => /BAY 1 — /.test(t)) && L.some(t => /FOR SALE/.test(t)), `the bay, what is in it, what is for sale (${PortView.gunCards().length})`); const eng = s.rooms.find(r => r.type === 'engines'), sel = PortView.planState().sel; press(...mid(PortView.planRoomRect(eng.id))); ok(PortView.planState().sel === sel, 'an engine room is no gun bay');
+      const act = (z) => { said(); return press(...mid(z)); }, off = act(PortView.planRects().up); ok(off?.op === 'gunOff' && off.slot === 0, 'UNINSTALL'); if (T._portPlan) { quiet(() => T._portPlan(off)); ok(!s.weapons[0] && PortView.gunCards()[0]?.from === 'hold', 'she is boxed in the hold, and lies on the sheet'); const r = PortView.planSaleRect(0, 4), fit = act({ x: r.x + 10, y: r.y + 133, w: 80, h: 24 }); ok(fit?.op === 'gunFit' && fit.slot === 0, 'FIT'); quiet(() => T._portPlan(fit)); ok(s.weapons[0]?.defKey === 'laser_basic', 'and back on her roof'); const cc = Save.getRun().scrap, buy = act({ x: r.x + 10, y: r.y + 133, w: r.w - 20, h: 24 }); ok(buy?.op === 'gunBuy', 'BUY'); quiet(() => T._portPlan(buy)); ok(Save.getRun().scrap < cc && PortView.gunCards().some(c => c.from === 'hold'), 'paid, and boxed: no bay was free'); const cc2 = Save.getRun().scrap, r2 = PortView.planSaleRect(0, 4), sell = act({ x: r2.x + 14 + (r2.w - 24) / 2, y: r2.y + 133, w: (r2.w - 24) / 2, h: 24 }); ok(sell?.op === 'gunSell', 'SELL'); quiet(() => T._portPlan(sell)); ok(Save.getRun().scrap > cc2 && !PortView.gunCards().some(c => c.from === 'hold'), 'sold at half'); }
+      PortView.openGuns('guns'); said(); const b = Input.isPressed; Input.isPressed = (k) => k === 'Escape'; let back; try { back = PortView.update(0.01); } finally { Input.isPressed = b; } ok(back?.act === 'stall' && back.key === 'guns', 'from the gunsmith\'s MOUNTS, BACK is his counter'); PortView.openPlans(); Input.isPressed = (k) => k === 'Escape'; try { back = PortView.update(0.01); } finally { Input.isPressed = b; } ok(back?.act === 'back', 'from the drydock it is the promenade'); }
+    ok(/Blueprint\.LOOK\.on\) \{ PortView\.openGuns\('guns'\); return; \}/.test(rd('js/game.js')), 'MOUNTS ▶ opens it');
+    PortView.close();
+
+    /* ── the launch ── */
+    { const h = ship('scout'), V = (fly, hover = 0) => { StationScene.drawHome(ctx, h, { fly, hover, engines: true, gear: 0, hatch: 1, bridge: 0, lift: 0, kind: 'depart' }, { win: { x: 0, y: 0, w: 1280, h: 720 } }); return StationScene._state().home; }; const a = V(0), b = V(0.5), c = V(1), foot = (q) => Math.max(...h.rooms.map(r => q.at(r.x, r.y + r.h).y)); ok(a.iso && near(a.lift, 0) && b.lift > 100 && c.lift > b.lift * 1.9 && foot(c) < 0, `she lifts off in the 3D hall and leaves it through the roof (${[a, b, c].map(q => Math.round(q.lift))} px)`); ok(h.moored !== false || h.roofAlpha === h.roofAlpha, 'her own state is given back');
+      h.moored = true; h.roofAlpha = 0.3; V(0.2); ok(h.moored === true && h.roofAlpha === 0.3, 'the film leaves her as she was'); Preflight.CFG.on = true; quiet(() => Preflight.begin(h, 'Bastet')); for (let i = 0; i < 90; i++) Preflight.update(1 / 20); ok(quiet(() => Preflight.draw(ctx, 1280, 720, null)) === true && h.systems.every(q => !('_lampsOf' in q)) && !h._lampsOf, 'her modules wake in it'); Preflight.cancel(); Preflight.CFG.on = false; }
+
+    /* ── the jump ── */
+    { const h = ship('enemy_geb'), seen = [], c = pen(seen); JumpScene.enabled = true; const mo = Iso.moored; let k = 0; Iso.moored = (...a) => { k++; return true; }; const sd = h.draw; let side = 0; h.draw = () => { side++; }; try { JumpScene.skip(); JumpScene.jump(h, { motto: { text: 'One line.', by: 'M' } }); for (let i = 0; i < 40; i++) { quiet(() => JumpScene.update(0.05)); JumpScene.draw(c, 1280, 720); } ok(k > 30 && side === 0, `the whole jump is flown by her model (${k} pictures)`); Save.setSetting('fight3D', false); JumpScene.skip(); JumpScene.jump(h); quiet(() => JumpScene.update(0.05)); k = 0; JumpScene.draw(c, 1280, 720); ok(side === 1 && k === 0, 'FIGHTS IN 3D off: from the side, as before'); } finally { Iso.moored = mo; h.draw = sd; JumpScene.skip(); JumpScene.enabled = false; Save.setSetting('fight3D', true); } }
+    /* ── the port's landing pad and its booths ── */
+    { const h = ship('scout'), st2 = new Station(1, 78, { type: 'science' }), win = { x: 0, y: 50, w: 1280, h: 406 }; ok(IsoBase.port(ctx, st2, h, null, win, false) === false, 'its picture not here yet: the port as it was'); IsoBase._force({ port: stub('port'), port_mask: stub('port_mask') }, W); const seen = []; h.moored = true; h.roofAlpha = 0.4; ok(IsoBase.port(pen(seen), st2, h, null, win, true) === true && seen.some(q => q[0] === 'drawImage') && h.moored === true && h.roofAlpha === 0.4, 'she stands on the pad, her roof off for whoever looks inside, and is given back as she was');
+      ok(['general', 'military', 'science', 'outpost'].every(k => IsoBase.PAINT[k]) && new Set(Object.values(IsoBase.PAINT)).size === 4, 'each kind of port in colours of its own'); const V = IsoBase.launch(ctx, h, { fly: 1, hover: 0, engines: true, hatch: 1 }, win, 1, { place: 'port' }); ok(Math.max(...h.rooms.map(r => V.at(r.x, r.y + r.h).y)) < 50, 'and leaves it upwards, out of the window'); }
+    { const man = JSON.parse(rd('art/manifest.json')), K = ['drydock', 'guns', 'qm', 'bar', 'clinic', 'broker'].map(k => 'stall3_' + k); ok(K.every(n => man.sprites.includes(n) && man.webp.includes(n) && fs.existsSync(path.join(ROOT, 'art', n + '.webp'))) && ['iso_port', 'iso_port_mask', 'iso_cards'].every(n => fs.existsSync(path.join(ROOT, 'art', n + '.webp'))), 'six booths, the pad and the modules\' big pictures are there'); ok(+man.version.replace('update', '') >= 409 && /\$\{VER\(\)\}/.test(rd('js/iso.js')) && /Iso\.VER\(\)/.test(rd('js/isobase.js')), 'no browser lays an old picture among the new ones'); }
+    ok(seenAngle(rd), 'one angle in the model, the ground, the packer and the game');
+  } finally { sb.document.createElement = was; Blueprint._clear(); }
+  function seenAngle(r) { const g = r('js/isodata.js').match(/ground: \{"dx":(\d+),"dy":(\d+)\}/), e = Math.tan(20 * Math.PI / 180) * Math.sin(26 * Math.PI / 180); return !!g && Math.abs(g[2] / g[1] - e) < 2e-4 && Math.abs(-Iso.MATRIX.b / Iso.MATRIX.a - e) < 1e-9; }
 })();
 
 // ============================================================

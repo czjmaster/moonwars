@@ -595,12 +595,20 @@ const StationScene = (() => {
      contract) — the same phase as at a port, the leaves sliding, her flying through the opening.
      No pictures (the suites): the painted bay, the same sequence. */
   let _home = null;
+  /** What is happening, and that a click hurries it. */
+  function _caption(ctx, win, opts) {
+    if (!opts.caption) return; ctx.save(); ctx.fillStyle = 'rgba(4,6,12,0.78)'; ctx.fillRect(win.x, win.y + win.h - 46, win.w, 46);
+    ctx.fillStyle = '#ffb020'; ctx.font = '16px Orbitron, monospace'; ctx.textAlign = 'center'; ctx.fillText(opts.caption, win.x + win.w / 2, win.y + win.h - 22);
+    if (opts.hint) { ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText(opts.hint, win.x + win.w / 2, win.y + win.h - 8); } ctx.restore();
+  }
   function drawHome(ctx, ship, ph = null, opts = {}) {
     const win = opts.win ?? { x: 0, y: 0, w: W, h: 720 }, t = opts.t ?? _now();
     ctx.save();
     ctx.beginPath(); ctx.rect(win.x, win.y, win.w, win.h); ctx.clip();
     ctx.fillStyle = '#04050a'; ctx.fillRect(win.x, win.y, win.w, win.h);
     if (!ship || typeof ship.roomBounds !== 'function') { ctx.restore(); _home = null; return false; }
+    const three = typeof IsoBase !== 'undefined' && IsoBase.launch?.(ctx, ship, ph, win, opts.roof ?? 1);      // her model in the hall (update409)
+    if (three) { ctx.restore(); _caption(ctx, win, opts); _home = { k: three.k, at: three.at, art: true, iso: true, lift: three.lift }; return true; }
     const A = portArt(_homeYard()), H = PORT_ART.HANGAR;
     const orr = ship.roomBounds(), ob = _box(ship) ?? orr;
     const JB = (typeof DockArt !== 'undefined' && DockArt.JB) ? DockArt.JB.CAB + DockArt.JB.FULL + DockArt.JB.WALL + 10 : 200;
@@ -635,15 +643,7 @@ const StationScene = (() => {
     _drawBerthed(ctx, ship, fp, dockLocal, A ? { hangar: true, shaft: false } : {}, ox, oy, A && fp?.lift > 0 ? hd : null, ww, wh);
     ship.moored = was.moored; ship.roofAlpha = was.roof;
     ctx.restore();
-    // the caption: what is happening, and that a click hurries it
-    if (opts.caption) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(4,6,12,0.78)'; ctx.fillRect(win.x, win.y + win.h - 46, win.w, 46);
-      ctx.fillStyle = '#ffb020'; ctx.font = '16px Orbitron, monospace'; ctx.textAlign = 'center';
-      ctx.fillText(opts.caption, win.x + win.w / 2, win.y + win.h - 22);
-      if (opts.hint) { ctx.fillStyle = '#7a90a8'; ctx.font = '10px Share Tech Mono, monospace'; ctx.fillText(opts.hint, win.x + win.w / 2, win.y + win.h - 8); }
-      ctx.restore();
-    }
+    _caption(ctx, win, opts);
     _home = { k, ww, wh, feet, rx, ry, drop, out, head, art: !!A, hatch: hd ? { ...hd } : null, lift: fp?.lift ?? 0 };
     return true;
   }

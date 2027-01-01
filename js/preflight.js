@@ -20,8 +20,8 @@
 'use strict';
 
 const Preflight = (() => {
-  /** `first` — the first lamp (s), `step` — between two, never more than `most` for all of them, `hold` — lit before the roof shuts. */
-  const CFG = { on: true, first: 3.0, step: 0.42, most: 3.8, hold: 0.9, roof: 0.7, skipAfter: 0.35 };
+  /** `first` — the first lamp (s), `step` — between two, never more than `most` for all of them, `hold` — lit before the roof shuts (update409: as long as a lamp needs to come up). */
+  const CFG = { on: true, first: 3.0, step: 0.42, most: 3.8, hold: 1.7, roof: 0.7, skipAfter: 0.35 };
   const ORDER = ['reactor', 'piloting', 'oxygen', 'engines', 'shields', 'weapons', 'artillery', 'medbay', 'autorepair', 'sensors', 'cloaking', 'hangar'];
   const NAME = { piloting: 'COCKPIT', oxygen: 'AIR', autorepair: 'REPAIR', cloaking: 'CLOAK' };
   let S = null;
@@ -88,12 +88,13 @@ const Preflight = (() => {
     }
     const h = StationScene._state?.().home;
     if (!ok || !h) return ok;
-    const b = ship.roomBounds(), k = h.k, X = (x) => (x - b.x + h.rx) * k, Y = (y) => (y - b.y + h.ry) * k;
+    const b = ship.roomBounds(), k = h.k, spot = h.at ?? ((x, y) => ({ x: (x - b.x + h.rx) * k, y: (y - b.y + h.ry) * k }));      // from the side, or on her model as she stands in the hall (update409)
+    const box = (r) => { [[r.x, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], [r.x + r.w, r.y]].forEach(([x, y], i) => { const p = spot(x, y); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); };
     const share = S.next / S.lit.length;
     // the bay dimmed round her rooms, less with every lamp
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H);
-    ship.rooms.forEach(r => { ctx.moveTo(X(r.x), Y(r.y)); ctx.lineTo(X(r.x), Y(r.y + r.h)); ctx.lineTo(X(r.x + r.w), Y(r.y + r.h)); ctx.lineTo(X(r.x + r.w), Y(r.y)); ctx.closePath(); });
+    ship.rooms.forEach(box);
     ctx.globalCompositeOperation = 'multiply';
     const q = Math.round(255 * Math.min(1, 0.42 + 0.22 * share + 0.36 * roof));
     ctx.fillStyle = `rgb(${q},${q},${Math.min(255, q + 16)})`; ctx.fill('evenodd');
@@ -101,20 +102,20 @@ const Preflight = (() => {
     if (roof > 0.98) return true;
     ctx.save();
     ctx.globalAlpha = 1 - roof;
-    ship.rooms.forEach(r => { if (!on.has(r.id)) { ctx.fillStyle = 'rgba(3,6,14,0.34)'; ctx.fillRect(X(r.x), Y(r.y), r.w * k, r.h * k); } });
+    ship.rooms.forEach(r => { if (!on.has(r.id)) { ctx.fillStyle = 'rgba(3,6,14,0.34)'; ctx.beginPath(); box(r); ctx.fill(); } });
     S.lit.forEach(({ room: r, at, label }) => {
       const a = t - at;
       if (a < 0 || a > 1.9) return;
-      const cx = X(r.x + r.w / 2), cy = Y((r.floorTop ?? r.y) + 4), v = 0.5 * Math.exp(-a * 2.2);
+      const { x: cx, y: cy } = spot(r.x + r.w / 2, (r.floorTop ?? r.y) + 4), foot = spot(r.x + r.w / 2, r.y + r.h), v = 0.5 * Math.exp(-a * 2.2);
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 70 * k);
       g.addColorStop(0, `rgba(190,245,255,${v.toFixed(3)})`); g.addColorStop(1, 'rgba(120,220,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(X(r.x), Y(r.y), r.w * k, r.h * k);
+      ctx.fillStyle = g; ctx.beginPath(); box(r); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
       if (!label) return;
       ctx.globalAlpha = (1 - roof) * Math.min(1, a * 5) * Math.max(0, Math.min(1, (1.9 - a) * 2.5));
       ctx.font = `bold ${Math.round(9.5 * k)}px Share Tech Mono, monospace`; ctx.textAlign = 'center';
-      ctx.fillStyle = '#8dffc4'; ctx.fillText(label, cx, Y(r.y + r.h) - 6 * k);
+      ctx.fillStyle = '#8dffc4'; ctx.fillText(label, foot.x, foot.y - 6 * k);
       ctx.globalAlpha = 1 - roof;
     });
     ctx.restore();

@@ -2,7 +2,8 @@
 camera (iso_layers.py) and lit by their sun. It repeats along her course: DX px to the right it is the same ground DY px higher."""
 import sys, os, numpy as np
 from PIL import Image
-A, E, PX = np.radians(32), np.radians(24), 103.2; DX, DY = 2014, 512; H = 1080 + 2 * DY
+AZEL = tuple(int(v) for v in __import__('re').search(r'AZEL = \((\d+), (\d+)\)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'), encoding='utf-8').read()).groups())      # the kit's, read without Blender
+A, E, PX = *np.radians(AZEL), 103.2; DX, DY = 2012, 321; H = 1080 + 2 * DY
 L = DX / PX / np.cos(A); h = .02; nx = round(L / h); hx = L / nx                          # one period along her course, in metres
 r0, u1 = 0, H / PX; cs = [(-r * np.sin(A) + u / np.sin(E) * np.cos(A)) for r in (0, DX / PX) for u in (0, H / PX)]; D0, D1 = min(cs) - 2, max(cs) + 2; nd = int((D1 - D0) / h)
 rng = np.random.default_rng(11)

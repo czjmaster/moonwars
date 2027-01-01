@@ -7586,6 +7586,20 @@ const JumpScene = (() => {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
+  /* ══ THE SAME FILM FROM THE FIGHT'S OWN CORNER (update409, jj 31.12: „przeskoki też 3D, wszędzie z 2D zamienić na 3D") ══ Her model instead of her side: the stars, the light of her drives and
+     the stretch all run along her course, which climbs to the right as it does in a fight. A hull with no model, or FIGHTS IN 3D off: from the side, as before. */
+  const _three = (ship) => typeof IsoBase !== 'undefined' && typeof Iso !== 'undefined' && !!ship && IsoBase.hallHas(ship);
+  const _course = () => Math.atan2(Iso.MATRIX.b, Iso.MATRIX.a);
+  /** Turned so that „ahead" is along her course, about the middle of the screen. */
+  function _along(ctx, W, H, on, fn) { ctx.save(); if (on) { ctx.translate(W / 2, H / 2); ctx.rotate(_course()); ctx.scale(1.12, 1.35); ctx.translate(-W / 2, -H / 2); } fn(); ctx.restore(); }
+  /** Her at cx, cy, drawn out `sx` times along her course, her drives throwing light `L` long. */
+  function _her3(ctx, ship, W, H, cx, cy, sx, L, wide) {
+    const w = W * 0.70, h = H * 0.62, V = IsoBase.hallFor(ship, { x: 0, y: 0, w, h, bare: true }), X = V.X + cx - w / 2, Y = V.Y + cy - h / 2, p = Iso.mooring(ship, X, Y, V.k, V.at), [MX_, CY_, DD_] = Iso.HULLS[ship.layoutKey].drives, D = DD_.flatMap(z => CY_.map((y, i) => [MX_[i] ?? MX_, y, z])), a = _course(), o = p(...D[0]);
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(a); ctx.scale(sx, 1); ctx.rotate(-a); ctx.translate(-o.x, -o.y);
+    if (L > 0) D.forEach((d, i) => { const q = p(...d), g = ctx.createLinearGradient(0, 0, -L, 0), hh = wide * V.k * (0.94 + 0.06 * Math.sin(L + i * 2)); g.addColorStop(0, 'rgba(210,240,255,0.92)'); g.addColorStop(0.24, 'rgba(90,170,255,0.52)'); g.addColorStop(1, 'rgba(60,110,255,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(q.x, q.y); ctx.rotate(a); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -hh / 2); ctx.lineTo(-L, -hh * 0.18); ctx.lineTo(-L, hh * 0.18); ctx.lineTo(0, hh / 2); ctx.closePath(); ctx.fill(); ctx.restore(); });
+    const was = [ship.roofAlpha, ship.moored]; ship.roofAlpha = 1; ship.moored = false; try { Iso.tick(); Iso.moored(ctx, ship, X, Y, V.k, V.at); } catch (e) { /* a film never kills the game */ } finally { ship.roofAlpha = was[0]; ship.moored = was[1]; } ctx.restore(); return { p, k: V.k };
+  }
+
   /** The full-screen film — only while `covers()`. */
   function draw(ctx, W, H) {
     if (!covers()) return;
@@ -7601,16 +7615,21 @@ const JumpScene = (() => {
     ctx.fillRect(0, 0, W, H);
     // stars: dots at rest, streaks as she goes
     const drift = (t * 14) + run * run * run * 120 + str * str * 900;
-    ctx.lineCap = 'round';
-    STARS.forEach(st => {
+    ctx.lineCap = 'round'; const three = _three(ship);
+    _along(ctx, W, H, three, () => STARS.forEach(st => {
       const x = (((st.x * W - drift * st.z * 3) % W) + W) % W, y = st.y * H;
       const len = Math.max(1, speed * st.z * 0.06);
       ctx.strokeStyle = `rgba(200,225,255,${0.35 + st.z * 0.55})`;
       ctx.lineWidth = st.z > 0.8 ? 2 : 1;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
-    });
+    }));
 
-    if (ship && typeof ship.roomBounds === 'function') {
+    if (three) {
+      const a = _course(), fwd = run * run * 160 + str * 420, shake = t < tRun ? Math.sin(t * 90) * (Math.max(0, t) / tRun) * 1.5 : 0, cx = W * 0.44 + fwd * Math.cos(a) + shake, cy = H * 0.52 + fwd * Math.sin(a), k = t < tStr ? clamp01(t / OUT.charge) * (1 - run) : 0;
+      if (k > 0) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.scale(1, 0.5); const g = ctx.createRadialGradient(0, 0, 60, 0, 0, W * 0.46); g.addColorStop(0, `rgba(77,184,255,${0.34 * k})`); g.addColorStop(1, 'rgba(77,184,255,0)'); ctx.fillStyle = g; ctx.fillRect(-W / 2, -W / 2, W, W);
+        for (let i = 0; i < 3; i++) { const q = ((t / OUT.charge) * 1.4 + i / 3) % 1; ctx.strokeStyle = `rgba(140,220,255,${0.55 * (1 - q) * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, W * (0.30 + 0.20 * q), 0, 7); ctx.stroke(); } ctx.restore(); }      // the drive charging, in rings round her
+      ctx.save(); ctx.globalAlpha = 1 - str * 0.85; _her3(ctx, ship, W, H, cx, cy, 1 + str * str * 7, run > 0 ? 40 + run * 300 + str * 500 : 0, 30); ctx.restore();
+    } else if (ship && typeof ship.roomBounds === 'function') {
       const b = ship.roomBounds();
       const cx = W * 0.42, cy = H * 0.5;
       // the run-up: she pulls ahead, faster and faster
@@ -7691,9 +7710,9 @@ const JumpScene = (() => {
     ctx.fillStyle = '#03050d'; ctx.fillRect(0, 0, W, H);
     const g = ctx.createRadialGradient(W * 0.78, cy, 10, W * 0.78, cy, W * 0.75);
     g.addColorStop(0, 'rgba(120,190,255,0.34)'); g.addColorStop(0.25, 'rgba(60,120,230,0.20)'); g.addColorStop(1, 'rgba(10,20,60,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const three = _three(ship); _along(ctx, W, H, three, () => { ctx.fillStyle = g; ctx.fillRect(-W, -H, 3 * W, 3 * H); });
     ctx.lineCap = 'round';
-    STARS.forEach((st, i) => {
+    _along(ctx, W, H, three, () => STARS.forEach((st, i) => {
       const v = 900 + st.z * 2600, len = 60 + st.z * 340, span = W + len + 80;
       const x = W + 40 - ((u * v + st.x * span * 3) % span), y = cy + (st.y - 0.5) * H * (0.35 + st.z * 0.95);
       const lg = ctx.createLinearGradient(x, 0, x + len, 0);
@@ -7701,8 +7720,9 @@ const JumpScene = (() => {
       lg.addColorStop(0, `rgba(${col},${0.10 + st.z * 0.65})`); lg.addColorStop(1, `rgba(${col},0)`);
       ctx.strokeStyle = lg; ctx.lineWidth = st.z > 0.8 ? 2.2 : 1.1;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
-    });
-    if (ship && typeof ship.roomBounds === 'function') {
+    }));
+    if (three) _her3(ctx, ship, W, H, W * 0.47 + Math.sin(u * 1.3) * 7, cy + 10 + Math.sin(u * 2.1) * 4, 1, 330 + Math.sin(u * 17) * 26, 30);
+    else if (ship && typeof ship.roomBounds === 'function') {
       const b = ship.roomBounds(), dy = Math.sin(u * 2.1) * 4, dx = Math.sin(u * 1.3) * 7;
       ctx.save();
       ctx.translate(W * 0.46 - (b.x + b.w / 2) + dx, cy - (b.y + b.h / 2) + dy);

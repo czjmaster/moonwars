@@ -516,6 +516,22 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
+## 5-000. update409 (jj 31.12 18:46 „A, bardziej z boku, trochę wyżej” i 19:32 „1 tak, 2 tak”): nowy kąt całego 3D, stocznia jako blueprint, port, start, przeskok i tytuł w 3D
+- **Kąt 20/26** (obrót/wysokość; było 32/24). Dwa miejsca, które muszą się zgadzać: `AZEL` w `tools/blender/kit.py` i `AZEL` w `js/iso.js`. Grunt (`iso_ground.py`): `DX, DY` = nachylenie kursu (tan 20 · sin 26), te same liczby w `iso_to_game.py` → `ground`. Pilnuje test 570. Zmiana kąta = wszystkie rendery od nowa.
+- **Rendery**: `iso_layers.py` robi teraz wszystkie warstwy kadłuba w jednym przebiegu: `PEN=1 HULL=<n> iso_layers.py <dir> open,shut,gun,gunback,car,leaf,hatch,dark,shadow,front[,wheel] 12` (ok. 10 minut).
+- **Adresy obrazków 3D mają wersję** (`Iso.VER()`), a `art/manifest.json` `version` = update409: przeglądarka nie pokaże starych obrazków obok nowych.
+- **Blueprint** (`js/blueprint.js`): statek i moduły w liniach na niebieskim papierze. `ink()` = obrazek odjęty od samego siebie przesuniętego o piksel (bez czytania pikseli, działa z folderu). W kolorze to, co zbudowane; na karcie modułu kolor sięga tak daleko jak poziom, następny poziom świeci. Bez modelu 3D rysuje kadłub z boku.
+- **Stocznia** (`_drawBlue` w `js/portview.js`): SHEET 1 MODULES, SHEET 2 GUNS (`openGuns`, `gunCards`, `gunBay`). Zastąpiła stare okno MOUNTS; operacje `gunOff/gunFit/gunSell/gunBuy` w `_portPlan`. `_plan.back` = do kogo wraca BACK (rusznikarz albo promenada).
+- **Duże obrazki modułów**: `QUICK=1 K=5 HOUSE=<dom> iso_mods.py <dir>_<dom> ["" | hangar] 28`, potem `iso_mods.py cards <dir>_terra …` → `art/iso_cards.webp`, `cards` w isodata.
+- **Start w 3D** (`IsoBase.launch`): ta sama hala, fazy z `DockArt.phase`. `StationScene.drawHome` i `Preflight` pytają o punkt statku (`_home.at`).
+- **Przeskok w 3D** (`_her3`, `_three` w JumpScene): gwiazdy i rozciąganie wzdłuż kursu (`_course`).
+- **Port w 3D** (`IsoBase.port`, `tools/blender/iso_port.py`): lądowisko na Księżycu; `PAINT` = kolory rodzaju portu. Obrazek dochodzi osobno; bez niego port jest jak dawniej. **Stoiska** `art/stall3_*` (`iso_stalls.py`), twarz sprzedawcy jak na liście załogi.
+- **Tytuł w 3D** (`_drawMenuShip`): zasady strzelaniny liczone jak dotąd na płasko, rysunek pochylony macierzą.
+- **Sopdet** ma `zoom: 0.92` (jak Apophis 0.84): przy nowym kącie jej płomień wchodził na nasz dziób.
+- **Miasto liczyć SAMO**: `iso_town.py` bierze ok. 6 GB (trzy razy zabiła je pamięć, gdy obok szło cokolwiek); pomaga `use_culling`. Kadłuby wystarczą na 6 próbkach (ostatni argument `iso_layers.py`), moduły na 10–12. Całość nowego kąta: ok. 8 godzin.
+- Z boku zostają: więzienie, chodzenie po wrakach, statki w testach bez 3D (testerzy).
+- Testy: sekcja 570, cofnięcia „#409”.
+
 ## 5-00. update408 (jj 31.12 16:51, lista 23 punktów): bossowie w 3D, głos wieży, wybuch na strzępy, panele od lewej, światła gasną powoli
 - **Bossowie w 3D**: wieża Apophis (`tools/blender/iso_apophis.py`, `HULLS.boss_station`, `zoom: .84`) i lotniskowiec Rakha. `Iso.zoom(z)` oddala oko; grunt i to, co na nim, trzyma rozmiar (`RUN_PX`). Z boku nie zostaje żadna walka.
 - **Koniec bossa** (`_bossEnds` w game.js): kontrakt czeka, aż wieża runie (`_tower`: ładunki, pęknięcia, kurz, gruz) i radio skończy (`Radio.bossLines`, tabliczka `card` u góry).
@@ -531,7 +547,7 @@
 - **`PEN=1`** w `iso_layers.py`: własne pióro (`kit.pen`) zamiast Freestyle, ok. 20 razy szybsze i mało pamięci. Dla dużych kadłubów jedyne wyjście.
 - **Wnętrza bazy 1–9 zostają malowane** (decyzja jj 31.12): modeli ARMOURY i BARRACKS nie ma w repo.
 - Testy: sekcja 569, cofnięcia „#408”.
-- **Kąt wybrany przez jj 31.12 18:46: A = 20/26** (bardziej z boku, trochę wyżej; dziś 32/24). Obrazki: `katy-statku.png`, `katy-bazy.png`. Zmiana = nowe rendery wszystkich kadłubów, modułów, ludzi, dział i rzeczy; port, start, skoki i stacje w 3D robić już w nowym kącie.
+- Kąt A = 20/26 wybrany przez jj 31.12 18:46: zrobiony w update409.
 
 ## 5-0. update407 (jj 30.12 18:17 „tak, zrób wszystko"): baza i hangar w 3D, każdy moduł się rusza, roboty, myśliwce, lotniskowce, bunkier, machina i statki wszystkich stoczni w 3D, Phoenix bez kolców, dziewięć rodzajów dział
 - **Wszystkie zwykłe walki są w 3D.** Z boku: ostatni boss, chodzenie po wrakach, port, więzienie, ekran tytułowy, filmy skoku, wnętrza budynków bazy.

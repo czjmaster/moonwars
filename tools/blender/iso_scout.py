@@ -137,13 +137,13 @@ def moon(z, cx, cy, size=44, n=900):
 def eye(az, el, scale, target):
     a, e = math.radians(az), math.radians(el); d = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
     c = bpy.data.cameras.new('Kamera'); c.type = 'ORTHO'; c.ortho_scale = scale; c.clip_end = 200; o = bpy.data.objects.new('Kamera', c); bpy.context.scene.collection.objects.link(o); o.location = Vector(target) + d * 40; o.rotation_euler = (Vector(target) - o.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o; return o
-VIEW = {'A': (45, 30), 'B': (32, 24), 'C': (0, 27)}
+VIEW = {'A': (45, 30), 'B': kit.AZEL, 'C': (0, 27)}
 if __name__ == '__main__':
     out, which, pct, smp = ARG[1], ARG[2], int(ARG[3]), int(ARG[4]); mode = ARG[5]; light()
     if mode == 'file':
         armour(True); exec(READY); kit.SH = kit.Sheet(W, H); camera(W, H); picture(W, H, '//bastet.png', 2, 48)
         for a_, b_ in (('DACH', 'PANCERZ'), ('NITY_DACH', 'PANCERZ_NITY'), ('STATEK', 'KADLUB'), ('ZALOGA', 'ZALOGA'), ('WNETRZE', 'WNETRZE')): coll(a_).name = b_
-        eye(32, 24, 9.4, (4.4, 0, 1.55)).name = 'Kamera 3D'; bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = 1600, 900; ready(out); sys.exit()
+        eye(*kit.AZEL, 9.4, (4.4, 0, 1.55)).name = 'Kamera 3D'; bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = 1600, 900; ready(out); sys.exit()
     if mode in ('open', 'shut'): az, el = VIEW[which]; armour(mode == 'shut'); eye(az, el, 9.4, (4.4, 0, 1.55)); picture(1600, 900, out, pct / 100, smp, 1.4)
     elif mode == 'bow': armour(True); eye(int(which), 24, 9.4, (4.4, 0, 1.5)); picture(1600, 900, out, pct / 100, smp, 1.4)
     elif mode == 'front': armour(True); eye(-90 + 24, 15, 5.4, (4.4, 0, 1.5)); picture(1200, 900, out, pct / 100, smp, 1.4)

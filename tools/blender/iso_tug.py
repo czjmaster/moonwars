@@ -46,4 +46,4 @@ if __name__ == '__main__':
     bx = lambda a, b_, h0, h1, d0, d1, m, bev: box(a, Y(h1), b_, Y(h0), d0, d1, m, bev, where='X'); sd = lambda L, d0, d1, m, bev: prism([(a, Y(h)) for a, h in L], d0, d1, m, bev, where='X'); tu = lambda a, c, r, m, n: tube((a[0], Y(a[1]), a[2]), (c[0], Y(c[1]), c[2]), r, m, n=n, bev=.3, where='X')
     M = dict(STAL=N.STAL, CIEM=N.CIEMNA, GUMA=N.GUMA, POMAR=N.POMAR, LUFA=N.LUFA, MUR=N.STAL, ZOL=metal('zolty', (.60, .38, .03), rough=.5, metallic=.05), WNET=metal('wnetrze kabiny', (.02, .022, .028), rough=.8), SZYBA=glow('szyba', (.06, .42, .60), .7, 2, (.02, .14, .22)), LAMPA=glow('lampa', (1, .62, .2), 1.3, 12), CZERW=glow('tyl', (1, .08, .04), 1.2, 6))
     tug(bx, sd, tu, M, -20, 0, 1, 1, 1); tug(bx, sd, tu, M, 150, 0, -1, 1, 2)
-    eye(32, 24, 3.6, (.65, 0, .25)); picture(1200, 700, os.path.abspath(ARGS[1]), 1, 32, 1.2); bpy.ops.render.render(write_still=True)
+    eye(*VIEW['B'], 3.6, (.65, 0, .25)); picture(1200, 700, os.path.abspath(ARGS[1]), 1, 32, 1.2); bpy.ops.render.render(write_still=True)

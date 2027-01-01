@@ -62,6 +62,7 @@ const PortView = (() => {
   /* OUR SHIP, INSIDE (update192, jj: "przycisk podglądu wnętrza naszego
      statku, jak w bazie"): the roof comes off her in the window. */
   const INTERIOR = { x: 14, y: 60, w: 168, h: 26 };
+  const PAD = { x: 0, y: 50, w: W, h: 406 };             // the window the pad is seen in: from the band to the signs of the stalls (update409)
   let _interior = false;
   /* THE TANKS FROM THE HOLD, FREE — right on the promenade (update195, jj: "jeżeli
      mamy w inventory wodór lub powietrze, to powinien być przycisk uzupełniający to,
@@ -965,7 +966,7 @@ const PortView = (() => {
   }
   /** After a module went in: the offer is used up, the new module is the one picked. */
   function planDone(roomId) { _plan.offer = null; if (roomId != null) _plan.sel = roomId; }
-  function planState() { return { sel: _plan.sel, offer: _plan.offer }; }
+  function planState() { return { sel: _plan.sel, offer: _plan.offer, sheet: _plan.sheet ?? 'modules', slot: _plan.slot ?? 0, page: _plan.page ?? 0 }; }
   const _purse = () => ((typeof Save !== 'undefined') ? (Save.getRun?.()?.scrap ?? 0) : 0);
 
   /** What is for sale today: the station's new modules this hull has not got, and a gun mount while it has room. */
@@ -1059,6 +1060,7 @@ const PortView = (() => {
   function planRoomRect(roomId) {
     const room = _ship?.getRoomById?.(roomId);
     if (!room) return null;
+    if (_blue()) return Blueprint.boxOf(_ship, room, BLUE.ship);      // on the drawing: her bay as she lies there (update409)
     const f = _planFit();
     return { x: f.ox + room.x * f.k, y: f.oy + room.y * f.k, w: room.w * f.k, h: room.h * f.k };
   }
@@ -1068,24 +1070,28 @@ const PortView = (() => {
   }
   function planRects() { return { ...PLAN, up: PLAN_UP, back: BAR_BACK }; }
 
+  const _planBack = () => { _plan.offer = null; const to = _plan.back; _plan.back = null; return to ? { act: 'stall', key: to } : { act: 'back' }; };      // back to whoever sent him here (update409)
   function _updatePlans() {
     if (Input.isPressed?.('Escape')) {
       if (_plan.offer) { _plan.offer = null; return null; }
-      return { act: 'back' };                // the plans ARE the drydock: out to the promenade (update185)
+      return _planBack();                    // the plans ARE the drydock: out to the promenade (update185)
     }
     if (!Input.mouse.leftPressed) return null;
     const mx = Input.mouse.x, my = Input.mouse.y;
     for (const z of _zones) {
       if (!Utils.pointInRect(mx, my, z.x, z.y, z.w, z.h)) continue;
       Audio.sfx?.uiClick?.();
-      if (z.act === 'back') { _plan.offer = null; return { act: 'back' }; }
+      if (z.act === 'back') return _planBack();
+      if (z.act === 'plSheet') { if (z.arg === 'guns') { const b = _plan.back; openGuns(b); } else { _plan.sheet = 'modules'; _plan.offer = null; } return null; }
+      if (z.act === 'plPage') { _plan.page = ((_plan.page ?? 0) + z.arg + _gunPages()) % _gunPages(); return null; }
       if (z.act === 'svc') return { act: 'svc', key: z.arg.key, n: z.arg.n };     // the weld (update185)
-      if (z.act === 'plUp') return { act: 'plan', op: z.arg.op, roomId: _plan.sel };
+      if (z.act === 'plUp') return { act: 'plan', roomId: _plan.sel, ...z.arg };
       if (z.act === 'plReactor') return { act: 'plan', op: 'reactor' };
       if (z.act === 'plOffer') { _plan.offer = _plan.offer === z.arg ? null : z.arg; return null; }
       if (z.act === 'plRoom') {
         const room = _ship.getRoomById(z.arg);
         if (_plan.offer && room?.type === 'empty') return { act: 'plan', op: 'install', offer: _plan.offer, roomId: room.id };
+        if (_plan.sheet === 'guns') { const b = _ship.weaponRooms.indexOf(room); if (b >= 0) { _plan.slot = b; _plan.sel = z.arg; } return null; }      // on the guns' sheet only the gun bays answer (update409)
         _plan.offer = null; _plan.sel = z.arg;
         return null;
       }
@@ -1130,7 +1136,110 @@ const PortView = (() => {
     _button(ctx, R.pour, h.he2 || h.air ? 'FROM HOLD — FREE' : 'HOLD: NONE', any, '#1aff8c', { act: 'svc', arg: { key: 'pour', n: 1 } });
   }
 
+  /* ══ THE SAME YARD ON BLUE PAPER (update409, js/blueprint.js; jj 31.12: „jak robię upgrade modułów, okno przerobimy na blueprinty" and „w stacjach mount broni jest stare okno") ══
+     One drawing with two sheets: MODULES — what the plans have shown since update151 — and GUNS, which was a window of the old station panel. The rules are the station's own, as before:
+     this says what was pressed. `_plan.sheet`: 'modules' | 'guns'; `_plan.slot`: the gun bay picked. */
+  const _blue = () => typeof Blueprint !== 'undefined' && Blueprint.LOOK.on && typeof document !== 'undefined';
+  const BLUE = { all: { x: 0, y: 50, w: 1280, h: 670 }, ship: { x: 40, y: 104, w: 798, h: 350 }, tabs: [{ key: 'modules', name: 'SHEET 1 · MODULES', x: 24, y: 70, w: 158, h: 24 }, { key: 'guns', name: 'SHEET 2 · GUNS', x: 188, y: 70, w: 138, h: 24 }], per: 6 };
+  const HOUSE = () => (typeof Iso !== 'undefined' && Iso.HULLS[_ship?.layoutKey]?.house) || 'terra';
+  /** The gunsmith's way in: straight to the sheet with her guns (`back`: to his counter, not to the promenade). */
+  function openGuns(back = null) { openPlans(); if (!_ship) return; _plan.sheet = 'guns'; _plan.slot = Math.max(0, _ship.weaponRooms.findIndex((r, i) => !_ship.weapons[i])); _plan.sel = _ship.weaponRooms[_plan.slot]?.id ?? _plan.sel; _plan.back = back; }
+  /** What lies under the drawing on the guns' sheet: the crates in the hold first, then his stock. */
+  function gunCards() {
+    const sh = _ship, s = _st; if (!sh || !s) return []; const L = (sh.cargo?.items ?? []).filter(it => it.def?.kind === 'weapon' && it.meta).map(it => ({ from: 'hold', it, key: it.meta, price: Math.floor((WEAPON_DEFS[it.meta]?.cost ?? 20) * 0.5) }));
+    (s.stock?.weapons ?? []).forEach((item, idx) => { if (!item.sold) L.push({ from: 'stock', idx, key: item.key, price: s.weaponCost(item) }); }); return L;
+  }
+  const _gunPages = () => Math.max(1, Math.ceil(gunCards().length / BLUE.per));
+  /** …those on the page that is open. */
+  function gunPage() { _plan.page = Math.min(_plan.page ?? 0, _gunPages() - 1); return gunCards().slice(_plan.page * BLUE.per, (_plan.page + 1) * BLUE.per); }
+  /** Which bay takes the gun `key`: the one picked, if it is free and fits; else the first that does; -1 none. */
+  function gunBay(key) { const sh = _ship, i = _plan.slot ?? 0; if (sh.weaponRooms[i] && !sh.weapons[i] && sh.bayTakes(sh.weaponRooms[i], key)) return i; return sh.freeBayFor(key); }
+
+  function _drawBlue(ctx) {
+    _zones = []; const B = Blueprint, K = B.LOOK, sh = _ship, s = _st, cc = _purse(), guns = _plan.sheet === 'guns', hot = (r) => Utils.pointInRect(Input.mouse.x, Input.mouse.y, r.x, r.y, r.w, r.h), T = (t, x, y, o) => B.text(ctx, t, x, y, o);
+    const offers = planOffers(), offer = guns ? null : offers.find(o => o.key === _plan.offer) ?? null, pulse = 0.5 + 0.5 * Math.sin(_t * 4); if (_plan.offer && !offer) _plan.offer = null;
+    ctx.fillStyle = '#060a12'; ctx.fillRect(0, 0, W, H); B.paper(ctx, BLUE.all);
+    if (!_counterBand(ctx, 'drydock', 'DRYDOCK', `${String(s.name ?? '').toUpperCase()} — modules and the hull`, '#4db8ff')) { ctx.fillStyle = 'rgba(5,8,14,0.9)'; ctx.fillRect(0, 0, W, 50); T('DRYDOCK', 24, 26, { size: 20, b: 1 }); T(`${cc} CC`, 1250, 31, { size: 18, b: 1, col: '#ffd700', align: 'right' }); }
+    _drawTankStrip(ctx, _ship, s, cc);
+    const key = (r, label, col, can, zone, o = {}) => { UIKit.button(ctx, r.x, r.y, r.w, r.h, label, { accent: col, state: !can ? 'disabled' : hot(r) ? 'hover' : 'normal', size: 13, ...o }); if (can && zone) _zones.push({ ...zone, ...r }); };
+    const wrap = (t, x, y, w, col, px = 11, lines = 3) => { if (typeof RichText === 'undefined') { T(String(t), x, y, { col, size: px }); return y + px + 5; } const L = RichText.layout(ctx, RichText.auto(String(t)), w, { size: px, col, lineH: px + 5 }), more = L.lines.length > lines, last = L.lines[lines - 1]; if (more && last) last.items.push({ t: '…', col, x: last.w + 1, w: px * 0.6 }); L.lines = L.lines.slice(0, lines); L.h = L.lines.length * L.lh; RichText.drawLayout(ctx, L, x, y - px); return y + L.h; };
+
+    // ── HER ──
+    const S = PLAN.stage, R = BLUE.ship, selRoom = sh.getRoomById(_plan.sel), inks = offer ? [] : selRoom ? [selRoom] : [], empties = sh.rooms.filter(r => r.type === 'empty').length;
+    B.field(ctx, S, null); BLUE.tabs.forEach(q => { const on = (q.key === 'guns') === guns; ctx.fillStyle = on ? 'rgba(223,241,255,0.92)' : hot(q) ? 'rgba(170,214,255,0.24)' : 'rgba(170,214,255,0.10)'; ctx.fillRect(q.x, q.y, q.w, q.h); T(q.name, q.x + q.w / 2, q.y + 16, { size: 12, b: 1, align: 'center', col: on ? '#0b2f5c' : K.dim }); if (!on) _zones.push({ act: 'plSheet', arg: q.key, x: q.x, y: q.y, w: q.w, h: q.h }); });
+    T(offer ? `click a green bay: the ${offer.label} goes in there` : guns ? 'YOUR SHIP — PICK A GUN BAY' : 'YOUR SHIP — PICK A MODULE', S.x + S.w - 14, S.y + 24, { size: 12, b: 1, col: offer ? K.green : K.ink, align: 'right' });
+    B.ship(ctx, sh, R, inks);
+    const name = (room) => `${PLAN_NAME[room.type] ?? room.type.toUpperCase()}${room.type === 'weapons' ? ` ${sh.weaponRooms.indexOf(room) + 1}` : ''}`;
+    sh.rooms.forEach(room => {
+      const P = B.poly(sh, room, R), r = B.boxOf(sh, room, R), on = room.id === _plan.sel && !offer, bay = sh.weaponRooms.indexOf(room), dull = guns && bay < 0, lean = (P[1].y - P[0].y) / Math.max(1, P[1].x - P[0].x), empty = room.type === 'empty';
+      const edge = (col, w, dash) => { ctx.save(); B.path(ctx, P); ctx.strokeStyle = col; ctx.lineWidth = w; if (dash) ctx.setLineDash(dash); ctx.stroke(); ctx.restore(); };
+      if (empty && offer) { ctx.save(); B.path(ctx, P); ctx.fillStyle = `rgba(93,255,176,${0.12 + 0.16 * pulse})`; ctx.fill(); ctx.restore(); edge(K.green, 2, [6, 4]); }
+      else if (on) { edge(K.gold, 2); edge('rgba(255,215,106,0.25)', 7); } else if (!dull) edge(hot(r) ? '#ffffff' : 'rgba(207,233,255,0.55)', hot(r) ? 1.6 : 1, empty ? [4, 4] : null);
+      if (dull) return;
+      /* what it is, written along the deck under it, leaning as she does */
+      const L = planLevel(room), col = empty ? (offer ? K.green : K.dim) : on ? K.gold : K.ink; ctx.save(); ctx.transform(1, lean, 0, 1, P[3].x, P[3].y);
+      const gun = guns && bay >= 0 ? sh.weapons[bay] : null, tag = empty ? (offer ? 'INSTALL HERE' : 'EMPTY BAY') : guns ? `BAY ${bay + 1}` : name(room), w = r.w - 6; ctx.fillStyle = 'rgba(6,30,66,0.86)'; ctx.fillRect(3, -21, w, 19); ctx.fillStyle = col; ctx.fillRect(3, -21, 2, 19); T(tag, 9, -12.5, { size: 9, b: 1, col });
+      if (guns && !empty) T(gun ? gun.label : 'empty', 9, -4, { size: 9, col: gun ? K.green : K.dim }); else if (L) { B.levels(ctx, 9, -9, w - 12, 5, L.l, L.m, on ? K.gold : '#a9dcff', _t, false); if (L.l >= L.m) T('MAX', w, -12.5, { size: 8, b: 1, col: K.gold, align: 'right' }); } ctx.restore();
+    });
+    { const xs = sh.rooms.flatMap(r => B.poly(sh, r, R)).map(p => p.x); B.measure(ctx, Math.min(...xs), Math.max(...xs), S.y + S.h - 28, `${String((typeof SHIP_CATALOG !== 'undefined' ? SHIP_CATALOG[sh.layoutKey]?.label : null) ?? sh.name ?? 'SHIP').toUpperCase()} · ${sh.rooms.length} BAYS`); }
+    T(`REACTOR ${sh.reactor.level} power · ${empties} empty bay${empties === 1 ? '' : 's'} · hull ${sh.hull}/${sh.hullMax}`, S.x + 14, S.y + S.h - 9, { size: 10, col: K.dim });
+
+    // ── THE CARD ──
+    const C = PLAN.card, A = { x: C.x + 22, y: C.y + 46, w: C.w - 44, h: 150 }, yard = (typeof artYard === 'function') ? artYard(sh.layoutKey) : null, flat = (type) => (g, w, h) => { if (typeof drawModuleCard === 'function' && drawModuleCard(g, type, yard, 0, (h - w / 2) / 2, w, w / 2)) return; const i = typeof moduleArt === 'function' ? moduleArt(type, yard) : null; if (i) g.drawImage(i, 0, (h - w / 2) / 2, w, w / 2); };
+    const from = offer ? null : selRoom ? B.poly(sh, selRoom, R) : null; if (from) B.leader(ctx, [[from[1].x, (from[1].y + from[2].y) / 2], [S.x + S.w - 26, C.y + 40], [C.x, C.y + 40]], 'rgba(255,215,106,0.75)');      // from the bay to what is written of it
+    if (guns) _blueGun(ctx, { B, K, T, C, A, key, wrap, hot });
+    else if (offer) {
+      const can = cc >= offer.cost; B.field(ctx, C, `NEW: ${offer.label.toUpperCase()}`, { head: K.green, note: 'LEVEL 1', noteCol: K.ink }); B.module(ctx, HOUSE(), offer.type, A, 0, 1, _t, flat(offer.type));
+      wrap(offer.line, C.x + 18, C.y + 224, C.w - 36, K.ink); T('NEEDS', C.x + 18, C.y + 292, { size: 10, b: 1, col: K.dim }); T(empties ? 'an empty bay — click a green one on your ship' : 'an empty bay — and this hull has none', C.x + 78, C.y + 292, { col: empties ? K.green : K.red });
+      T('LEVELS', C.x + 18, C.y + 314, { size: 10, b: 1, col: K.dim }); T(`starts at 1 · up to ${offer.maxLevel}, upgraded here`, C.x + 78, C.y + 314); key(PLAN_UP, !empties ? 'NO EMPTY BAY' : can ? `PICK A GREEN BAY  ·  ${offer.cost} CC` : `NEED ${offer.cost - cc} MORE CC`, '#1aff8c', can && !!empties, null, { size: 15, on: true, icon: can && empties ? 'arrow' : 'padlock', sub: 'ESC puts the plans back' });
+    } else if (selRoom && selRoom.type !== 'empty') {
+      const L = planLevel(selRoom), label = selRoom.type === 'reactor' ? 'Reactor' : (selRoom.system?.label ?? selRoom.type), up = planUpgrade(selRoom), can = up && !up.block; B.field(ctx, C, label.toUpperCase(), { head: K.gold, note: `LEVEL ${L.l} / ${L.m}`, noteCol: K.ink });
+      B.module(ctx, HOUSE(), selRoom.type, A, L.l, L.m, _t, flat(selRoom.type)); T('LEVEL', C.x + 18, C.y + 222, { size: 10, b: 1, col: K.dim }); B.levels(ctx, C.x + 78, C.y + 213, C.w - 96, 9, L.l, L.m, K.gold, _t);
+      const rows = planRows(selRoom); T('NOW', C.x + 210, C.y + 246, { size: 9, b: 1, col: K.dim, align: 'center' }); T('NEXT', C.x + 320, C.y + 246, { size: 9, b: 1, col: K.dim, align: 'center' });
+      rows.forEach((row, i) => { const y = C.y + 266 + i * 24; ctx.fillStyle = K.faint; ctx.fillRect(C.x + 18, y + 6, C.w - 36, 0.7); T(row.k, C.x + 22, y, { b: 1 }); T(row.now, C.x + 210, y, { size: 13, b: 1, align: 'center' }); T('→', C.x + 265, y, { size: 13, b: 1, align: 'center', col: row.next ? K.gold : K.dim }); T(row.next ?? '—', C.x + 320, y, { size: 13, b: 1, align: 'center', col: row.next ? K.gold : K.dim }); });
+      let y = C.y + 272 + rows.length * 24; if (selRoom.type === 'weapons' || selRoom.type === 'artillery') { const g = sh.weapons[sh.weaponRooms.indexOf(selRoom)]; T(g ? `mounted: ${g.label} · ${g.powerCost} power` : 'empty mount — see SHEET 2, GUNS', C.x + 18, y, { col: g ? K.green : K.dim, size: 10 }); y += 16; }
+      wrap(selRoom.type === 'reactor' ? 'Powers every module: 1 power per level. Hits knock out power.' : (selRoom.system?.def?.description ?? ''), C.x + 18, y, C.w - 36, K.dim, 10, 2);
+      const hangar = selRoom.type === 'hangar' && typeof Fighters !== 'undefined', U = hangar ? { ...PLAN_UP, w: PLAN_UP.w / 2 - 4 } : PLAN_UP;
+      key(U, up?.top ? 'MAX LEVEL' : can ? `${hangar ? 'BAY' : 'UPGRADE'}  ▶  ${up.cost} CC` : up?.block ?? '—', '#ffd700', !!can, can ? { act: 'plUp', arg: { op: up.op } } : null, { main: !!can, size: hangar ? 13 : 16, icon: up?.top ? 'check' : can ? 'upgrade' : 'padlock', sub: up?.top ? 'nothing more a yard can do' : can ? `${cc} CC → ${cc - up.cost} CC after` : `${up?.cost ?? 0} CC` });
+      if (hangar) { const F = { ...PLAN_UP, x: PLAN_UP.x + PLAN_UP.w / 2 + 4, w: PLAN_UP.w / 2 - 4 }, fp = planFighter(selRoom), fc = fp && !fp.block; key(F, fp ? (fc ? `${fp.label}  ${fp.cost} CC` : fp.block) : '—', '#9fb8ff', !!fc, fc ? { act: 'plUp', arg: { op: fp.op } } : null, { size: 12, sub: fp?.sub ?? '' }); }
+    } else { B.field(ctx, C, selRoom ? 'EMPTY BAY' : 'PICK A MODULE'); wrap(selRoom ? 'Nothing fitted here. Pick a new module below, then click this bay to have it fitted.' : 'Click any module on your ship to see what one more level gives.', C.x + 18, C.y + 226, C.w - 36, K.ink); }
+
+    // ── WHAT CAN GO IN ──
+    if (guns) _blueRack(ctx, { B, K, T, key, wrap, hot, cc }); else {
+      const Q = PLAN.sale, n = Math.min(offers.length, 6); B.field(ctx, Q, offers.length ? `NEW MODULES — ${offers.length} FOR SALE` : 'NEW MODULES', { head: K.green, note: offers.length ? 'pick one, then a green bay on your ship' : '' }); if (!offers.length) T('Nothing new in stock here.', Q.x + Q.w / 2, Q.y + 120, { size: 12, col: K.dim, align: 'center' });
+      offers.slice(0, n).forEach((o, i) => { const r = planSaleRect(i, n), sel = o.key === _plan.offer, can = cc >= o.cost, a = { x: r.x + 8, y: r.y + 7, w: r.w - 16, h: 50 }; ctx.fillStyle = sel ? 'rgba(93,255,176,0.14)' : can && hot(r) ? 'rgba(170,214,255,0.14)' : 'rgba(4,20,48,0.40)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = sel ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        B.module(ctx, HOUSE(), o.type, a, sel || (can && hot(r)) ? 1 : 0, 1, 0, flat(o.type)); T(o.label.toUpperCase(), r.x + 10, r.y + 71, { size: 12, b: 1 }); wrap(o.line, r.x + 10, r.y + 85, r.w - 18, K.dim, 9, 4); key({ x: r.x + 10, y: r.y + 133, w: r.w - 20, h: 24 }, sel ? 'PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, '#1aff8c', can, null, { size: 12, on: sel, icon: sel ? 'check' : can ? 'cart' : 'padlock' }); if (can) _zones.push({ act: 'plOffer', arg: o.key, ...r }); }); }
+
+    // ── the hull and its weld, the reactor, BACK ──
+    { const L = PLAN.ledger, hp = sh.hull ?? 0, max = sh.hullMax ?? 1, missing = max - hp, col = hp < max * 0.34 ? '#ff5566' : hp < max * 0.67 ? K.gold : K.green, opts = weldOptions(), broken = (sh.systems ?? []).filter(y => y.damagedLevels > 0); B.field(ctx, L, 'HULL — REPAIR', { note: `${hp} / ${max}`, noteCol: col }); B.levels(ctx, L.x + 14, L.y + 30, L.w - 28, 12, hp, Math.min(max, 60), col, _t, false);
+      T(missing ? `${missing} HP to weld · ${s.stock?.hullRepair ?? 0} HP of plate here · ${s.hullRepairCost(1)} CC a point` : 'the hull is sound — nothing to weld', L.x + 14, L.y + 58, { size: 10, col: missing ? K.ink : K.green });
+      opts.forEach((o, i) => key({ x: L.x + 14 + i * 122, y: L.y + 70, w: 114, h: 34 }, `${o.label} — ${o.cost} CC`, '#1aff8c', true, { act: 'svc', arg: { key: 'weld', n: o.n } }, { size: 11 })); if (missing && !opts.length) T((s.stock?.hullRepair ?? 0) <= 0 ? 'This yard has no plate left.' : `You cannot pay for a point (${s.hullRepairCost(1)} CC).`, L.x + 14, L.y + 88, { col: K.red });
+      if (broken.length) T(`damaged: ${broken.map(y => y.label).join(', ')} — crew fix these free`.slice(0, 62), L.x + 14, L.y + 128, { size: 9, col: K.gold }); }
+    const rc = s.reactorCost(sh), rTop = sh.reactor.level >= sh.reactor.maxLevel, rCan = !rTop && !s.refusal?.() && !!s.stock?.reactorUpgrade && cc >= rc; key(PLAN.reactor, rTop ? 'REACTOR AT MAX' : `REACTOR +1 — ${rc} CC`, '#ffb020', rCan, { act: 'plReactor' });
+    key(BAR_BACK, '◀ BACK', '#4db8ff', true, { act: 'back' }); sh.rooms.forEach(room => _zones.push({ act: 'plRoom', arg: room.id, ...planRoomRect(room.id) })); ctx.textAlign = 'left';
+  }
+  /** The gun in the bay that is picked, or what an empty one waits for. */
+  function _blueGun(ctx, { B, K, T, C, A, key, wrap }) {
+    const sh = _ship, i = _plan.slot ?? 0, room = sh.weaponRooms[i], g = sh.weapons[i], lvl = room?.system?.level ?? 1; if (!room) { B.field(ctx, C, 'NO GUN BAY'); wrap('This hull has no gun bay. SHEET 1 sells a WEAPON MOUNT for an empty bay.', C.x + 18, C.y + 226, C.w - 36, K.ink); return; }
+    B.field(ctx, C, `BAY ${i + 1} — ${(g?.label ?? 'EMPTY').toUpperCase()}`, { head: K.gold, note: `BAY LEVEL ${lvl}`, noteCol: K.ink }); if (!g) { ctx.save(); ctx.strokeStyle = K.dim; ctx.setLineDash([6, 5]); ctx.strokeRect(A.x + 30.5, A.y + 20.5, A.w - 61, A.h - 41); ctx.restore(); T('no gun in it', A.x + A.w / 2, A.y + A.h / 2 + 4, { size: 13, col: K.dim, align: 'center' }); wrap(gunCards().some(c => c.from === 'hold') ? 'Click FIT on a gun from your hold below.' : 'Buy a gun below: it goes straight into a free bay.', C.x + 18, C.y + 226, C.w - 36, K.ink); return; }
+    _gunPic(ctx, g.defKey, A); const def = WEAPON_DEFS[g.defKey] ?? {}, short = (def.powerCost ?? 1) > lvl; _gunLines(ctx, def, C.x + 22, C.y + 222, C.w - 44, T, K); wrap(def.description ?? '', C.x + 18, C.y + 290, C.w - 36, K.dim, 10, 2);
+    T(short ? `⚠ needs bay level ${def.powerCost}: it will never fire here` : `bay level ${lvl} feeds it: it needs ${def.powerCost ?? 1}`, C.x + 18, C.y + 338, { col: short ? K.red : K.green, b: short }); key(PLAN_UP, 'UNINSTALL → HOLD', '#ffb020', true, { act: 'plUp', arg: { op: 'gunOff', slot: i } }, { size: 15, icon: 'arrow', sub: 'boxed into your hold' });
+  }
+  /** Her gun as it stands on the roof, in lines and in colour over them. */
+  function _gunPic(ctx, k, A) { const G = typeof Iso !== 'undefined' && Iso.gunCard ? Iso.gunCard(HOUSE(), k) : null; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (G) { const s = Math.min(A.w / G.w, A.h / G.h); ctx.drawImage(G.img, G.x, G.y, G.w, G.h, A.x + (A.w - G.w * s) / 2, A.y + (A.h - G.h * s) / 2, G.w * s, G.h * s); } else Renderer.drawWeaponIcon?.(ctx, k, A.x + A.w * 0.1, A.y + A.h * 0.1, A.w * 0.8, A.h * 0.8); ctx.restore(); }
+  /** What it does, two by two. */
+  function _gunLines(ctx, d, x, y, w, T, K, size = 11, step = 18) { const L = [['DAMAGE', d.damage ?? 0], ['SHOTS', d.projectiles ?? d.shots ?? 1], ['CHARGE', `${d.chargeTime ?? '—'} s`], ['POWER', d.powerCost ?? 1]]; L.forEach(([k, v], i) => { const X = x + (i % 2) * w / 2, Y = y + Math.floor(i / 2) * step; T(k, X, Y, { size, col: K.dim }); T(String(v), X + w / 2 - 14, Y, { size: size + 1, b: 1, align: 'right' }); }); }
+  /** The guns that are not bolted on: yours in their crates, his for sale. */
+  function _blueRack(ctx, { B, K, T, key, hot, cc }) {
+    const sh = _ship, Q = PLAN.sale, all = gunCards(), L = gunPage(), n = L.length, held = all.filter(c => c.from === 'hold').length, pages = _gunPages(); B.field(ctx, Q, `GUNS — ${held} IN THE HOLD · ${all.length - held} FOR SALE`, { head: K.green, note: sh.cargo && pages < 2 ? `hold ${sh.cargo.usedCells()}/${sh.cargo.capacity} cells` : '' }); if (!n) T('No spare guns aboard, and none in stock here.', Q.x + Q.w / 2, Q.y + 120, { size: 12, col: K.dim, align: 'center' });
+    if (pages > 1) { T(`${_plan.page + 1} / ${pages}`, Q.x + Q.w - 60, Q.y + 20, { size: 11, align: 'center' }); [['◀', -1, 112], ['▶', 1, 34]].forEach(([c, d, dx]) => key({ x: Q.x + Q.w - dx, y: Q.y + 6, w: 26, h: 20 }, c, '#4db8ff', true, { act: 'plPage', arg: d }, { size: 11 })); }
+    L.forEach((c, i) => { const r = planSaleRect(i, Math.max(4, n)), def = WEAPON_DEFS[c.key] ?? {}, bay = gunBay(c.key), can = c.from === 'hold' || cc >= c.price, bw = (r.w - 24) / 2; ctx.fillStyle = hot(r) ? 'rgba(170,214,255,0.14)' : 'rgba(4,20,48,0.40)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = c.from === 'hold' ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      _gunPic(ctx, c.key, { x: r.x + 8, y: r.y + 14, w: r.w - 16, h: 46 }); T(c.from === 'hold' ? `YOURS · ${c.it.w}x${c.it.h}` : 'FOR SALE', r.x + 8, r.y + 12, { size: 9, b: 1, col: c.from === 'hold' ? K.green : K.dim }); T(def.label ?? c.key, r.x + 10, r.y + 74, { size: 12, b: 1 }); _gunLines(ctx, def, r.x + 10, r.y + 91, r.w - 14, T, K, 9, 15); T(bay >= 0 ? `fits BAY ${bay + 1}` : 'no free bay for it', r.x + 10, r.y + 122, { size: 9, col: bay >= 0 ? K.green : K.gold });
+      if (c.from === 'hold') { key({ x: r.x + 10, y: r.y + 133, w: bw, h: 24 }, bay >= 0 ? `FIT ${bay + 1}` : 'FULL', '#1aff8c', bay >= 0, { act: 'plUp', arg: { op: 'gunFit', it: c.it, slot: bay } }, { size: 11 }); key({ x: r.x + 14 + bw, y: r.y + 133, w: bw, h: 24 }, `SELL ${c.price}`, '#ff7c20', true, { act: 'plUp', arg: { op: 'gunSell', it: c.it } }, { size: 11 }); } else key({ x: r.x + 10, y: r.y + 133, w: r.w - 20, h: 24 }, can ? `BUY — ${c.price} CC` : `${c.price} CC — need more`, '#1aff8c', can, { act: 'plUp', arg: { op: 'gunBuy', idx: c.idx } }, { size: 12, icon: can ? 'cart' : 'padlock' }); });
+  }
+
   function _drawPlans(ctx) {
+    if (_blue()) { _drawBlue(ctx); return; }
     _zones = [];
     const sh = _ship, s = _st, cc = _purse();
     const box = (r, fill, line, kit = true) => { if (kit && line && _kpanel(ctx, r.x, r.y, r.w, r.h, line)) return; ctx.fillStyle = fill; ctx.fillRect(r.x, r.y, r.w, r.h); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); } };
@@ -1452,9 +1561,10 @@ const PortView = (() => {
 
   /* THE PAINTED STALLS (update371, jj's GPT v62 `stall_<key>`): the stall's front over the row, the keeper in its dark
      middle. `STALL_ART.gap`: that middle, as parts of the picture (x0, y0, x1, y1). */
-  const STALL_ART = { gap: [0.335, 0.34, 0.665, 0.71], face: 62 };
+  const STALL_ART = { gap: [0.335, 0.34, 0.665, 0.71], face: 62 }, STALL3_GAP = [0.364, 0.399, 0.619, 0.629];
   function _stallArt(i) {
     if (!_kitOn() || typeof Assets === 'undefined') return null;
+    const b3 = `stall3_${STALLS[i].key}`; if (Assets.has?.(b3)) { const q = Assets.get(b3); if (q?.width > 0) return q; }      // the booth built in 3D (update409, tools/blender/iso_stalls.py)
     const n = `stall_${STALLS[i].key}`;
     if (!Assets.has?.(n)) return null;
     const im = Assets.get(n);
@@ -1474,12 +1584,13 @@ const PortView = (() => {
     const r = stallRect(i);
     const A = stallArtRect(i);
     if (A) {                                                   // the keeper in the painted stall's dark middle (update371)
-      const [gx0, gy0, gx1, gy1] = STALL_ART.gap, gw = (gx1 - gx0) * A.w, gh = (gy1 - gy0) * A.h;
+      const three = _stallArt(i) === Assets.get(`stall3_${STALLS[i].key}`), [gx0, gy0, gx1, gy1] = three ? STALL3_GAP : STALL_ART.gap, gw = (gx1 - gx0) * A.w, gh = (gy1 - gy0) * A.h;
       const size = Math.round(Math.min(STALL_ART.face, gw - 4, gh - 4));
       ctx.save(); ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = STALLS[i].suit;
       ctx.fillRect(Math.round(A.x + (gx0 + gx1) / 2 * A.w - size * 0.42), Math.round(A.y + gy1 * A.h - 12), Math.round(size * 0.84), 12);
-      ctx.drawImage(pc, Math.round(A.x + (gx0 + gx1) / 2 * A.w - size / 2), Math.round(A.y + gy1 * A.h - size - 4), size, size);
+      const fx = Math.round(A.x + (gx0 + gx1) / 2 * A.w - size / 2), fy = Math.round(A.y + gy1 * A.h - size - 4);
+      if (!(three && typeof IsoBase !== 'undefined' && IsoBase.on() && Iso.ashore(() => Iso.face(ctx, vendor(i), fx, fy, size)))) ctx.drawImage(pc, Math.round(A.x + (gx0 + gx1) / 2 * A.w - size / 2), Math.round(A.y + gy1 * A.h - size - 4), size, size);      // his face as the crew's are in 3D (update409)
       ctx.restore();
       return;
     }
@@ -1595,7 +1706,8 @@ const PortView = (() => {
     /* THE PORT IS A HULL (update168): the window shows the station — its rooms
        are the stalls — with our ship at its gate (StationScene). The old
        painted window with the ship's picture is the fallback. */
-    const hull = typeof StationScene !== 'undefined'
+    const pad = typeof IsoBase !== 'undefined' && !!IsoBase.port && IsoBase.port(ctx, _st, _ship, typeof DockArt !== 'undefined' && DockArt.phase && DockArt.PORT_SEQ?.on !== false ? DockArt.phase() : null, PAD, _interior);      // on the landing pad, in 3D (update409)
+    const hull = pad || typeof StationScene !== 'undefined'
       && StationScene.draw(ctx, _st, _ship, _hot >= 0 ? STALLS[_hot].key : null, _t, { interior: _interior });
     if (!hull) {
       _drawShipInWindow(ctx);
@@ -1744,7 +1856,7 @@ const PortView = (() => {
   return {
     KIT, SIGN, signRect, shipGauges, drawHead, trimmed: () => KIT.head && _trimOn(), STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
     INTERIOR, interior: () => _interior, POUR, canPour,
-    todayPrices, drawKeeper, drawLedger, mountRows,
+    todayPrices, drawKeeper, drawLedger, mountRows, openGuns, gunCards, gunPage, gunBay,
     openBar, closeBar, view, rumours, boothRect, hireRect, hireBlock,
     BARMAN_PANEL,
     openRoom, patientRows, clinicServices, weldOptions,

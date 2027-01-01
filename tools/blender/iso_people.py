@@ -12,7 +12,7 @@ from mathutils import Vector, Matrix
 from skimage.measure import marching_cubes
 import kit
 U = kit.U
-AZ, EL = math.radians(32), math.radians(24)
+AZ, EL = (math.radians(v) for v in kit.AZEL)
 
 # ── solids ──
 L = lambda *a: np.sqrt(sum(q * q for q in a))

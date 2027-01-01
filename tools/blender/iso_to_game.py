@@ -23,8 +23,9 @@ def old(key):
     """What js/isodata.js says of `key` now."""
     k = next(q for q in (key + ': ', key + ':') if q in OLD); return json.JSONDecoder().raw_decode(OLD[OLD.index(k) + len(k):].lstrip())[0]
 at = old('at')
-P = lambda n: os.path.join(D, n + '.png'); W = {'sopdet': 1140, 'sekhmet': 1240, 'ptah': 1010, 'apophis': 1340}.get(os.environ.get('HULL'), 960); have = lambda n: os.path.exists(P(n))
-A, E = np.radians(32), np.radians(24); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, GROUND)      # (the camera, as in js/iso.js)
+P = lambda n: os.path.join(D, n + '.png'); W = {'sopdet': 1140, 'sekhmet': 1240, 'ptah': 1110, 'apophis': 1340}.get(os.environ.get('HULL'), 960); have = lambda n: os.path.exists(P(n))
+AZEL = tuple(int(v) for v in __import__('re').search(r'AZEL = \((\d+), (\d+)\)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'), encoding='utf-8').read()).groups())
+A, E = np.radians(AZEL); C12 = np.cos(np.radians(12)); r = lambda p: p[0] * np.cos(A) - p[1] * np.sin(A); u = lambda p: (p[0] * np.sin(A) + p[1] * np.cos(A)) * np.sin(E) + p[2] * np.cos(E); T, G = (4.4, 0, 1.55), (4.6, .4, GROUND)      # (the camera, as in js/iso.js)
 def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return W / 2 + (r(p) - r(T)) * 103.2, H / 2 - (u(p) - u(T)) * 103.2      # a point of hers in the frame
 box = lambda b: dict(x=b[0], y=b[1], w=b[2] - b[0], h=b[3] - b[1], cx=W / 2, cy=H / 2)
 for n in ('open', 'dark', 'shut', 'gun', 'gunback', 'car', 'leaf_up', 'leaf_down', 'hatch'):
@@ -78,4 +79,4 @@ if PEOPLE:
         b, ba = half(os.path.join(PEOPLE, kind, 'hair_short.png'), 2, 0); greys[kind[0] + '_hair'] = int(np.percentile(b[..., 1][ba > .98], 62))
 for n in ('cat', 'cat_mask'): uri[n] = 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(ART, f'iso_{n}.webp'), 'rb').read()).decode()      # her fur is painted pixel by pixel too: opened from a folder the game may not read a file's pixels (update400)
 J = lambda q: json.dumps(q, separators=(',', ':'))
-open(os.path.join(ART, '..', 'js', 'isodata.js'), 'w', encoding='utf-8').write("/* THE 3D FIGHT'S PICTURES: where each lies, and her people's sheets (update397). Written by tools/blender/iso_to_game.py — not by hand;\n * js/iso.js fetches it, and only for the trial. */\nwindow.IsoData = {\n  at: " + J(at) + ',\n  crew: ' + J(dict(w=80, h=80, cols=8, foot=70, face=200, greys=greys)) + ', ground: ' + J(dict(dx=2014, dy=512)) + ',\n  house: ' + J(house) + ''.join(f',\n  {k}: ' + J(old(k)) for k in ('props', 'guns') if f'\n  {k}: ' in OLD) + ',\n  sheet: ' + J(uri) + ',\n};\n'); print(J(at)[:300])
+open(os.path.join(ART, '..', 'js', 'isodata.js'), 'w', encoding='utf-8').write("/* THE 3D FIGHT'S PICTURES: where each lies, and her people's sheets (update397). Written by tools/blender/iso_to_game.py — not by hand;\n * js/iso.js fetches it, and only for the trial. */\nwindow.IsoData = {\n  at: " + J(at) + ',\n  crew: ' + J(dict(w=80, h=80, cols=8, foot=70, face=200, greys=greys)) + ', ground: ' + J(dict(dx=2012, dy=321)) + ',\n  house: ' + J(house) + ''.join(f',\n  {k}: ' + J(old(k)) for k in ('props', 'guns', 'cards') if f'\n  {k}: ' in OLD) + ',\n  sheet: ' + J(uri) + ',\n};\n'); print(J(at)[:300])

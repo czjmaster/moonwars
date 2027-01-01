@@ -12,7 +12,7 @@ cut to where it moves, so its light and its shadow go with it (js/iso.js, `machi
     state   not time but the game says which: how far a gun is charged, how many lie in the ice"""
 import sys, os, math, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
-PACK = len(sys.argv) > 1 and sys.argv[1] == 'pack' and __name__ == '__main__'
+PACK = len(sys.argv) > 1 and sys.argv[1] in ('pack', 'cards') and __name__ == '__main__'
 if not PACK:
     import bpy, bmesh
     from mathutils import Vector, Matrix
@@ -345,7 +345,7 @@ def main():
     def shoot(name, box, samples, pen=1.4):
         """This part of the frame, through an eye of its own: the pen draws only what that eye sees."""
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
-        w, h = box[2] - box[0], box[3] - box[1]; Hs.eye(*Hs.VIEW['B'], max(w, h) / PX, T + RIGHT * (((box[0] + box[2]) / 2 - W / 2) / PX) - UP * (((box[1] + box[3]) / 2 - H / 2) / PX)); kit.picture(w, h, os.path.join(out, name + '.png'), 2, samples, pen); r.use_border = False; r.use_freestyle = bool(pen); fs = bpy.context.view_layer.freestyle_settings; fs.use_culling = True
+        w, h = box[2] - box[0], box[3] - box[1]; Hs.eye(*Hs.VIEW['B'], max(w, h) / PX, T + RIGHT * (((box[0] + box[2]) / 2 - W / 2) / PX) - UP * (((box[1] + box[3]) / 2 - H / 2) / PX)); kit.picture(w, h, os.path.join(out, name + '.png'), float(os.environ.get('K', 2)), samples, pen); r.use_border = False; r.use_freestyle = bool(pen); fs = bpy.context.view_layer.freestyle_settings; fs.use_culling = True
         for ls in fs.linesets: ls.select_by_collection = True; ls.collection = ink; ls.collection_negation = 'INCLUSIVE'
         bpy.ops.render.render(write_still=True)
     def only(hold=()):
@@ -368,7 +368,7 @@ def main():
     for kind in kinds:
         for o in list(coll('MODUL').objects): bpy.data.objects.remove(o)
         P = build(kind, AT, TOP); [ink.objects.unlink(o) for o in list(ink.objects)]; [ink.objects.link(o) for c in ('WNETRZE', 'POKLAD', 'SCIANA', 'MODUL') for o in coll(c).objects if o.name not in ink.objects]
-        if os.environ.get('QUICK'):                                  # a look at it: lit, its parts halfway
+        if os.environ.get('QUICK'):                                  # a look at it: lit, its parts halfway (QUICK=1 K=5: the big picture for the yard's blueprint, update409)
             only(); [p.at(p.n // 2) for p in P if os.environ['QUICK'] == '2']; shoot(kind, full, ns); print('ok', house, kind, [(p.n, len(p.objs)) for p in P], flush=True); continue
         only(); shoot(kind, full, ns); dim(True); shoot(kind + '_dark', full, ns); dim(False)
         only(hold=[c for c in ALL if c not in ('WNETRZE', 'POKLAD', 'MODUL', 'LAMPY')]); bpy.context.view_layer.material_override = flat; shoot(kind + '_mask', full, 8, 0); bpy.context.view_layer.material_override = None; only(); parts = []
@@ -394,7 +394,7 @@ def pack(dirs):
     import re, numpy as np
     from PIL import Image, ImageDraw, ImageFilter
     ART = os.path.join(HERE, '..', '..', 'art'); JS = os.path.join(HERE, '..', '..', 'js', 'isodata.js'); src = open(JS, encoding='utf-8').read(); W, H = 960, 600
-    A, E = math.radians(32), math.radians(24); C12 = math.cos(math.radians(12)); rt = lambda p: p[0] * math.cos(A) - p[1] * math.sin(A); up = lambda p: (p[0] * math.sin(A) + p[1] * math.cos(A)) * math.sin(E) + p[2] * math.cos(E); T = (4.4, 0, 1.55)
+    A, E = (math.radians(int(v)) for v in re.search(r'AZEL = \((\d+), (\d+)\)', open(os.path.join(HERE, 'kit.py'), encoding='utf-8').read()).groups()); C12 = math.cos(math.radians(12)); rt = lambda p: p[0] * math.cos(A) - p[1] * math.sin(A); up = lambda p: (p[0] * math.sin(A) + p[1] * math.cos(A)) * math.sin(E) + p[2] * math.cos(E); T = (4.4, 0, 1.55)
     def fp(x, y, d): p = (x * .01, d * .01, (314 - y) * .01 / C12); return W / 2 + (rt(p) - rt(T)) * 103.2, H / 2 - (up(p) - up(T)) * 103.2
     def half(p, sharp=60):
         a = np.array(Image.open(p).convert('RGBA')).astype(np.float32) / 255; h, w = a.shape[0] // 2, a.shape[1] // 2; a = a[:h * 2, :w * 2]; a[..., :3] *= a[..., 3:]; ch = [np.array(Image.fromarray(a[..., i]).resize((w, h), Image.LANCZOS)) for i in range(4)]; al = np.clip(ch[3], 0, 1); rgb = np.clip(np.stack(ch[:3], -1) / np.maximum(al, 1e-3)[..., None], 0, 1); im = Image.fromarray((rgb * 255 + .5).astype(np.uint8))
@@ -439,4 +439,18 @@ def pack(dirs):
         sheet = 'mods' + ('' if name == 'terra' else '_' + name); Image.fromarray(im, 'RGBA').save(os.path.join(ART, f'iso_{sheet}.webp'), quality=90, method=6, exact=False); house[name] = dict(sheet=sheet, h=h_, at=mods); print(sheet, im.shape, os.path.getsize(os.path.join(ART, f'iso_{sheet}.webp')) // 1024, 'KB')
     open(JS, 'w', encoding='utf-8').write(src[:at] + json.dumps(house, separators=(',', ':')) + src[end:])
 ORDER = ('piloting', 'oxygen', 'reactor', 'hold', 'engines', 'weapons', 'artillery', 'shields', 'medbay', 'autorepair', 'cloaking', 'carbonite', 'tractor', 'hangar')
-if __name__ == '__main__': pack(sys.argv[2:]) if PACK else main()
+def cards(dirs):
+    """The big pictures of the modules for the yard's blueprint (update409): `QUICK=1 K=5 HOUSE=<house> iso_mods.py <dir>_<house>` made them; one sheet for all four houses, `cards` in js/isodata.js."""
+    from PIL import Image, ImageFilter
+    W_ = 420; at, X, Y, row, put = {}, 0, 0, 0, []
+    for d in dirs:
+        h = d.rstrip('/').split('_')[-1]; at[h] = {}
+        for f in sorted(os.listdir(d)):
+            if not f.endswith('.png'): continue
+            im = Image.open(os.path.join(d, f)).convert('RGBA'); w = W_ if im.width < 1.9 * im.height else round(W_ * 1.6); im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+            if X + im.width > 2560: X, Y, row = 0, Y + row + 2, 0
+            put.append((im, X, Y)); at[h][f[:-4]] = [X, Y, im.width, im.height]; X += im.width + 2; row = max(row, im.height)
+    S = Image.new('RGBA', (2560, Y + row)); [S.paste(im, (x, y)) for im, x, y in put]; ART = os.path.join(HERE, '..', '..', 'art'); S = Image.merge('RGBA', (*S.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=40, threshold=0)).split(), S.getchannel('A'))); S.save(os.path.join(ART, 'iso_cards.webp'), quality=82, method=6); print('cards', S.size, os.path.getsize(os.path.join(ART, 'iso_cards.webp')) // 1024, 'KB')
+    p = os.path.join(HERE, '..', '..', 'js', 'isodata.js'); src = open(p, encoding='utf-8').read(); line = '  cards: ' + json.dumps(at, separators=(',', ':')) + ',\n'; i = src.find('\n  cards: ')
+    src = src[:i + 1] + line + src[src.index('\n', i + 1) + 1:] if i >= 0 else src.replace('\n  sheet: ', '\n' + line + '  sheet: ', 1); open(p, 'w', encoding='utf-8').write(src)
+if __name__ == '__main__': cards(sys.argv[2:]) if len(sys.argv) > 1 and sys.argv[1] == 'cards' else pack(sys.argv[2:]) if PACK else main()

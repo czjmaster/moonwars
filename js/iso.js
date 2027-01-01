@@ -31,7 +31,7 @@ const Iso = (() => {
   }
 
   /* ── the camera: the same numbers as tools/blender/iso_layers.py ── */
-  const RAD = Math.PI / 180, cA = Math.cos(32 * RAD), sA = Math.sin(32 * RAD), cE = Math.cos(24 * RAD), sE = Math.sin(24 * RAD), C12 = Math.cos(12 * RAD);
+  const RAD = Math.PI / 180, AZEL = [20, 26], cA = Math.cos(AZEL[0] * RAD), sA = Math.sin(AZEL[0] * RAD), cE = Math.cos(AZEL[1] * RAD), sE = Math.sin(AZEL[1] * RAD), C12 = Math.cos(12 * RAD);
   const PX = 103.2; let FHD = 1.5, K = PX / FHD;                                  // pixels to a metre: on the layers, on the 1280 screen
   const right = (p) => p[0] * cA - p[1] * sA, up = (p) => (p[0] * sA + p[1] * cA) * sE + p[2] * cE;
   const M3 = (px, py, d) => [px * 0.01, d * 0.01, (314 - py) * 0.01 / C12];   // a pixel of her side picture (js/ship.js, HULL_SHAPED) at depth d
@@ -40,7 +40,7 @@ const Iso = (() => {
   /* A ROOM IS FIVE SQUARES BY THREE (update398, jj 29.12 04:30): the row by the wall is the module's, the middle one is the way
      through her, the front one is for standing, fighting and lying. */
   const WALL = 23, MID = D0, FRONT = -32, SQ = 30;
-  const PUT = { x: -61, y: -56 }, FAR = { x: 575, y: -34 };                   // where our hull is on the screen against the model's own view; theirs against ours
+  const PUT = { x: -61, y: -56 }, FAR = { x: 592, y: -34 };                   // where our hull is on the screen against the model's own view; theirs against ours
   const RUSH = 132;                                                           // px of the world the Moon runs by in a second at the chase's own pace
   const HOME = { x: 100, y: 300 };                                            // where our room box stands in the world
   const at3 = (p) => ({ x: 640 + PUT.x + K * (right(p) - right(EYE)), y: 360 + PUT.y - K * (up(p) - up(EYE)) });
@@ -111,7 +111,7 @@ const Iso = (() => {
       drives: [13, [213, 327], [-5], 34, 180], nose: [894, 110, -5], mid: 450, body: [130, 640],
       out: [[916, 146, -4, 22, 4, -9], [846, 250, -4, 22, 4, -9], [908, 356, -4, 22, 4, -9]], gone: [[894, 124, -4], [812, 230, -4], [886, 336, -4]],
       scars: [[560, 172, 1], [220, 392, .8], [790, 90, .9], [340, 280, .7], [690, 50, .8], [410, 392, .8], [600, 280, .9], [450, 52, .7], [180, 262, .8], [640, 386, .7]] },
-    enemy_sopdet: { art: 'sopdet_', house: 'phoenix', decks: [[128, 278, 323, 473, 623, 773, 923], [128, 278, 323, 623, 923]], lift: 278, socks: [398, 548, 698, 848], gun: 848, rise: [0, -10], left: 34,
+    enemy_sopdet: { art: 'sopdet_', house: 'phoenix', decks: [[128, 278, 323, 473, 623, 773, 923], [128, 278, 323, 623, 923]], lift: 278, socks: [398, 548, 698, 848], gun: 848, rise: [0, -10], left: 22, zoom: 0.92,
       drives: [14, [108, 220], [-5], 34, 190], nose: [987, 107, -5], mid: 540, body: [130, 800],
       out: [[1007, 150, -4, 22, 4, -9], [1007, 258, -4, 22, 4, -9]], gone: [[987, 124, -4], [987, 234, -4]],
       scars: [[668, 292, 1], [300, 294, .8], [900, 74, .9], [440, 50, .7], [230, 34, .8], [180, 296, .8], [860, 172, .9], [560, 52, .7], [112, 150, .8], [740, 296, .7]] },
@@ -187,12 +187,14 @@ const Iso = (() => {
 
   /* ── the pictures ── */
   const IMG = {}; let META = null;
-  const pic = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { IMG[n] = i; ok(true); }; i.onerror = () => ok(false); i.src = META.sheet[n] ?? `art/iso_${n}.webp`; });
+  /** Which version's pictures: on every file's address, so that no browser lays an old picture among new ones (update409: they are all from another angle now). */
+  const VER = () => (typeof GAME_VERSION !== 'undefined' ? `?v=${GAME_VERSION}` : '');
+  const pic = (n) => new Promise((ok) => { const i = new Image(); i.onload = () => { IMG[n] = i; ok(true); }; i.onerror = () => ok(false); i.src = META.sheet[n] ?? `art/iso_${n}.webp${VER()}`; });
   /** What the robots carry and the bay's drones: pictures of their own beside the sheets the game paints. */
   const TRADES = ['repair', 'operator', 'combat'], botsOf = () => Object.keys(META.sheet ?? {}).filter(k => /^b_[a-z]+$/.test(k)).map(k => k.slice(2)), extras = () => [...(META.props ? ['props'] : []), ...Object.keys(META.guns ?? {}).map(h => 'guns_' + h), ...Object.keys(META.house).filter(h => META.house[h].at.hangar).map(h => 'fighter_' + h), ...(botsOf().length ? ['drone', ...botsOf().flatMap(m => TRADES.map(k => `bot_${m}_${k}`))] : [])];
   const load = () => (_ready ? Promise.resolve(true) : _coming ??= _fetch().catch(() => { _on = false; return false; }).finally(() => { _coming = null; }));      // asked for twice, fetched once (update403)
   async function _fetch() {
-    if (!window.IsoData) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isodata.js'; e.onload = e.onerror = ok; document.head.appendChild(e); });
+    if (!window.IsoData) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isodata.js' + VER(); e.onload = e.onerror = ok; document.head.appendChild(e); });
     META = window.IsoData ?? null; if (!META) { _on = false; return false; }
     const r = await Promise.all(['ground', 'vermin', 'cat', 'cat_mask', ...extras(), ...Object.values(META.house).map(q => q.sheet), ...Object.keys(META.at), ...Object.keys(META.sheet ?? {})].map(pic));
     _ready = r.every(Boolean); if (!_ready) _on = false; return _ready;
@@ -289,7 +291,7 @@ const Iso = (() => {
      that nothing seems to stand on our roof among the guns; between the two; where she flies alone, this side of her; under a bunker's
      walls (`siege`) behind only. What is TALL keeps
      behind: nearer than a hull it would stand before her side. */
-  const LANES = { two: [110, 165, 215, 262, 880], one: [165, 250, 335, 1015, 1075], siege: [110, 165, 215, 262, 300] }, STEP = 1150, TALL = 190,
+  const LANES = { two: [110, 165, 215, 262, 872], one: [165, 250, 335, 1015, 1075], siege: [110, 165, 215, 262, 300] }, STEP = 1150, TALL = 190,
     WILD = ['bazalt', 'glazy', 'wrak', 'glazy', 'bazalt'],            // stone and, now and then, a wreck (update408, jj 31.12: „dużo tych rzeczy na księżycu, jakieś budynki, anteny — po walce słabo to wygląda”)
     LOT = Date.now() % 997;
   const hash = (n) => { let h = Math.imul(n ^ 0x9e37, 0x45d9f3b); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); return (h ^ h >>> 13) >>> 0; };
@@ -623,7 +625,7 @@ const Iso = (() => {
   }
 
   /* ── her rooms ── */
-  const lit = (ship, r) => { if (!ship.lightsOn()) return false; const s = r.system; return !s || (s.type === 'reactor' ? s.workingLevels > 0 && !s._offline : !s.isDisabled()); };
+  const lit = (ship, r) => { if (ship._lampsOf && !ship._lampsOf(r)) return false; if (!ship.lightsOn()) return false; const s = r.system; return !s || (s.type === 'reactor' ? s.workingLevels > 0 && !s._offline : !s.isDisabled()); };
   /* A CELL IS WHAT IS SEEN BETWEEN TWO POSTS (update400, jj 08:39, with a picture: the red and the dark ended short of the wall on the right): a
      bay or the lift, everything through its open side — the back wall, the module, the deck, the near face of the wall on its right with its
      lamps — but not what is seen through that wall's door: that is the next one's. Posts, ceilings and ducts keep their own light. */
@@ -1056,7 +1058,7 @@ const Iso = (() => {
         plane(ctx, D0, () => { if (ship.zeroG) ship._drawZeroGMotes?.(ctx, t); if (!IMG.drone) ship.drones.forEach(d => d.draw(ctx, ship)); if (typeof Particles !== 'undefined') Particles.draw(ctx, 0); }, DROP);
         if (IMG.drone) ship.drones.forEach(d => drone(ctx, ship, d, t));
         layer(ctx, ship, 'front'); lift(ctx, ship, t); decks(ship).forEach((E, k) => air(ctx, ship, bowOf(ship, k), 60 + k * 105)); leaps(ctx, ship, t); burial(ctx, ship, t);
-        plates(ctx, ship, t); ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
+        if (!ship._noPlates) plates(ctx, ship, t); ship.crew.forEach(m => { if (m && m._isoP) tags(ctx, ship, m, t); });
       }
       if (shut > 0) { ctx.save(); ctx.globalAlpha *= shut; layer(ctx, ship, 'shut'); ctx.restore(); }
       wheel(ctx, ship, t); scars(ctx, ship); flames(ctx, ship, t, !W && ship.enginesRunning() && !ship.isMoored()); if (!W) guns(ctx, ship, t); if (ship._isoDock) { /* no shield up in a hangar */ } else if (SHELL.on) shell(ctx, ship, t); else plane(ctx, D0, () => ship._drawShield(ctx)); ctx.restore();
@@ -1065,9 +1067,9 @@ const Iso = (() => {
 
   /** She at a point of any screen: `at` [px, py, depth] of her side picture lies at X, Y, she is `k` times her size in a fight. A hull's name instead of a
    *  ship: her shut hull with a gun on her roof, nothing aboard (the hangar of the base, seen from afar). */
-  function moored(c, ship, X, Y, k, at) {
+  function moored(c, ship, X, Y, k, at, free = false) {      // `free`: in flight, her shield about her (update409, the title)
     const her = typeof ship === 'string' ? { layoutKey: ship, roomBounds: () => ({ x: HOME.x, y: HOME.y, w: 0, h: 0 }) } : ship; if (!_ready || !has(her) || !IMG[H(her).art + 'shut']) return false; const o = P(her, ...at); c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.translate(X, Y); c.scale(k, k); c.translate(-o.x, -o.y);
-    try { if (her === ship) { her._isoDock = true; ashore(() => draw(c, her)); } else { layer(c, her, 'shut'); layer(c, her, 'gun'); } } finally { if (her === ship) her._isoDock = false; c.restore(); } return true;
+    try { if (her === ship) { her._isoDock = !free; ashore(() => draw(c, her)); } else { layer(c, her, 'shut'); layer(c, her, 'gun'); } } finally { if (her === ship) her._isoDock = false; c.restore(); } return true;
   }
   /** Where a point of hers lies when she is `moored` so. */
   const mooring = (ship, X, Y, k, at) => { const o = P(ship, ...at); return (px, py, d = D0) => { const p = P(ship, px, py, d); return { x: X + (p.x - o.x) * k, y: Y + (p.y - o.y) * k }; }; };
@@ -1102,6 +1104,6 @@ const Iso = (() => {
     const s = toS(x, y), X = s.x - w / 2, Y = s.y - up; flat(ctx, () => { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 3; ctx.strokeStyle = 'rgba(255,232,170,0.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(X - 0.5, Y - 0.5, w + 1, 5, 2.5); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(X + 0.5, Y + 0.5, Math.max(2, (w - 1) * Math.max(0, Math.min(1, f))), 3, 1.5); ctx.fill(); ctx.restore(); });
   }
 
-  return { ashore, moored, mooring, figure, fits, craftAir, machines, RUN, stay, CLOSE, HULLS, SHELL, skinned, within, skin, flames, aiming: false, moduleAt, plateRect, plates: (c, ship) => plates(c, ship, _T), bayRect, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, get ready() { return _ready; }, aside, block, on, has, load, zoom, get zoomed() { return _zoom; }, station, draw, drawFall, foeShadow, ground, strewn, pools, ended, burst, scrap, LUX, shadow, mounts, gunOf, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
+  return { VER, ashore, moored, mooring, figure, fits, craftAir, machines, RUN, stay, CLOSE, HULLS, SHELL, skinned, within, skin, flames, aiming: false, gunCard: (house, k) => { const g = META?.guns?.[house]?.[k]?.f, img = IMG['guns_' + house]; return _ready && g && img ? { img, x: g.sx, y: g.sy, w: g.w, h: g.h } : null; }, moduleAt, plateRect, plates: (c, ship) => plates(c, ship, _T), bayRect, dress, cells, scurry, LIFT: LIFT_, get mods() { return META?.house.terra.at; }, trial, get door() { return DOOR; }, get ready() { return _ready; }, aside, block, on, has, load, zoom, get zoomed() { return _zoom; }, station, draw, drawFall, foeShadow, ground, strewn, pools, ended, burst, scrap, LUX, shadow, mounts, gunOf, plane, worldOpen, worldShut, signs, hits, far, outline, frameRoom, face, look, crate, outside, stand, tick, now: () => _T, weightless, under, ledge, doorstep, depart, glide, arrive, vitals, bar, fireAt, SQ, MID, FRONT, WALL, get fly() { return _run.v; }, MATRIX: MX, toS, toW, P, HOME, FOE, frame, get img() { return IMG; }, set on3d(v) { _on = !!v; }, get on3d() { return _on; }, _force: (img, meta) => { Object.assign(IMG, img); META = meta; _ready = true; } };
 })();
 if (typeof window !== 'undefined') window.Iso = Iso;

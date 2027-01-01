@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.408';
+const GAME_VERSION = '0.409';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -55,7 +55,7 @@ const MENU_LAYOUT = { row: true, bottom: 112, gap: 28, w: 200, h: 40, flyT: 48, 
    screen under the buttons. */
 /* where each state of the painted button sits on its 1024×512 sheet (update324, guide_przyciski.png) */
 const MENU_BTN_SLOTS = [[56, 60], [568, 60], [56, 300], [568, 300]];
-const MENU_CHASE = { foeScale: 0.72, gap: 150 };   // 0.6 → 0.72 with the chase in the middle (update320)
+const MENU_CHASE = { foeScale: 0.72, gap: 195 };   // 0.6 → 0.72 with the chase in the middle (update320)
 /* A REAL FIGHT IN THE CHASE (update131, jj: "menu: prawdziwa walka w
    pościgu — nowe bronie i osłony; po najechaniu widać wnętrze"). Every
    gun on both hulls charges and fires its own shot — the same bodies,
@@ -269,6 +269,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     { name: 'Tanks',        src: 'js/tanks.js' },       // update191 — air and He2 tanks
     { name: 'Iso',          src: 'js/iso.js' },         // update397 — the fight in 3D, a trial
     { name: 'IsoBase',      src: 'js/isobase.js' },     // update407 — the home base and its hangar in 3D
+    { name: 'Blueprint',    src: 'js/blueprint.js' },   // update409 — the yard's drawing board
     { name: 'ShipConsole',  src: 'js/console.js' },     // update196 — the console by yard
     { name: 'FlightKit',    src: 'js/flightkit.js' },   // update395 — the flight panels in the windows' finish
     /* update174 — a weapon in every hand. */
@@ -899,12 +900,20 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     if (!ship) return;
     const foe = _menuFoeShip();
     const f = _menuFlyby(t, ship, foe);
+    /* THE CHASE FROM THE FIGHT'S CORNER (update409, jj 31.12: „wszędzie z 2D zamienić na 3D"): both models, and the convoy's frame leaning as their course does — it climbs to the right, half of it
+       on the screen, for the eye goes along. The rules of the picture (who fires, what hits) stay in the flat frame. */
+    const three = typeof IsoBase !== 'undefined' && IsoBase.hallHas(ship) && (!foe || IsoBase.hallHas(foe)), M = three ? Iso.MATRIX : null, lean = three ? M.b / M.a : 0, tall = three ? M.d / M.a : 1, y0 = f.y + lean * 0.5 * (f.x + f.b.w * f.s / 2 - Renderer.getWidth() / 2);
+    if (three) {
+      Iso.tick(); const at = (g, x, y) => { const cx = (x - f.x) / f.s, cy = (y - f.y) / f.s; return { X: f.x + f.s * cx, Y: y0 + f.s * (cx * lean + cy * tall), k: g.s / M.a }; };
+      for (const [sh, g] of [[foe, f.foe], [ship, f]]) if (sh && g) { const q = at(g, g.x, g.y - g.b.h * g.s / 2); try { Iso.moored(ctx, sh, q.X, q.Y, q.k, [128, 60], true); } catch (e) { /* a picture never stops the menu */ } }
+    } else {
     if (foe && f.foe) _drawHullAt(ctx, foe, f.foe);
     _drawHullAt(ctx, ship, f);
+    }
     // the fight, over both hulls, in the convoy's frame (update131)
     ctx.save();
-    ctx.translate(f.x, f.y);
-    ctx.scale(f.s, f.s);
+    ctx.translate(f.x, y0);
+    if (three) ctx.transform(f.s, f.s * lean, 0, f.s * tall, 0, 0); else ctx.scale(f.s, f.s);
     if (typeof WeaponArt !== 'undefined') WeaponArt.draw(ctx, 'under');
     _menuFightState.shots.forEach(p => { try { p.draw(ctx); } catch (e) {} });
     if (typeof WeaponArt !== 'undefined') WeaponArt.draw(ctx, 'over');
@@ -10131,6 +10140,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       coach: () => (typeof Drill !== 'undefined' ? Drill.lootCoach('guns', _playerShip) : null),     // update367
       rightPanel: (ctx, R) => PortView.drawLedger(ctx, R),
       extraButtons: [{ label: 'MOUNTS ▶', fn: () => {
+        if (typeof Blueprint !== 'undefined' && Blueprint.LOOK.on) { PortView.openGuns('guns'); return; }      // on the yard's drawing (update409)
         _portDom = true;
         UI.openStation(_station, _playerShip, { ...STALL_PANELS.guns, back: true });
       } }],
@@ -10181,9 +10191,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       label = `${o.label} fitted`;
       if (r?.ok) PortView.planDone(a.roomId);
     }
+    /* the guns' sheet (update409): off a mount into the hold, out of the hold onto one, sold, bought — what the old panel did, by the station's same methods */
+    else if (a.op === 'gunOff') r = st.uninstallWeapon(sh, a.slot);
+    else if (a.op === 'gunFit') r = st.installFromCargo(sh, a.it, a.slot);
+    else if (a.op === 'gunSell') r = st.sellCargoWeapon(sh, run, a.it);
+    else if (a.op === 'gunBuy') r = st.buyWeapon(a.idx, sh, run);
     if (!r) return;
     UI.notify(r.message, r.ok ? 'good' : 'warn');
-    if (r.ok) { st._note?.(label, 1, -(r.cost ?? 0)); _saveShip(); }
+    if (r.ok) { if (label) st._note?.(label, 1, -(r.cost ?? 0)); _saveShip(); }
   }
 
   /** SIGN ON at the bar (update146): the station's own hire, the save

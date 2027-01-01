@@ -8,7 +8,8 @@ is nearer than she lies over her (front.png)."""
 import sys, os, math, random, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True; ARGS = sys.argv[:]
 W, H = 1920, 1080; WIDE = 28.4; TALL = WIDE * H / W; SHIP = .74; ZOOM, RISE = 30.4, .57      # the places are laid out on a picture 28.4 m wide; the eye then steps back and looks a little higher, for the sky
-CA, SA, CE, SE = math.cos(math.radians(32)), math.sin(math.radians(32)), math.cos(math.radians(24)), math.sin(math.radians(24)); C12 = math.cos(math.radians(12))
+AZEL = tuple(int(v) for v in __import__('re').search(r'AZEL = \((\d+), (\d+)\)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit.py'), encoding='utf-8').read()).groups())
+CA, SA, CE, SE = [f(math.radians(v)) for v in AZEL for f in (math.cos, math.sin)]; C12 = math.cos(math.radians(12))
 KEYS = ('hangar', 'armoury', 'barracks', 'mess', 'supply', 'works', 'wanted', 'gate', 'hill')
 def seen(x, d, h):
     """Where a point (px along x, into the picture, up) is on the picture."""
@@ -342,7 +343,7 @@ def main():
     def show(*n):
         """These collections and the lamps; nothing: everything that stands still."""
         for c in LC: c.exclude = (c.name not in n and c.name != 'LAMPY') if n else (c.name in moving and not look)
-    def shoot(name, k, n, pen): kit.picture(W, H, os.path.join(out, name + '.png'), k, n, pen); sc.render.use_freestyle = bool(pen); bpy.ops.render.render(write_still=True); print('ok', name, len(bpy.data.objects), flush=True)
+    def shoot(name, k, n, pen): kit.picture(W, H, os.path.join(out, name + '.png'), k, n, pen); sc.render.use_freestyle = bool(pen); bpy.context.view_layer.freestyle_settings.use_culling = True; bpy.ops.render.render(write_still=True); print('ok', name, len(bpy.data.objects), flush=True)
     show(); J = dict(m=dict(zip('oxdh', [[round(v, 4) for v in q] for q in (seen(0, 0, 0), *[[a - b for a, b in zip(seen(*[100 if i == j else 0 for j in range(3)]), seen(0, 0, 0))] for i in range(3)])])),
         ship=dict(at=[A.x + BERTH[0], A.d + BERTH[1], 44], k=round(SHIP * W / ZOOM / 103.2, 5)), open=[[A.x, A.d - 8, 6], [A.x + HX, A.d - 8, 6], [A.x + HX, A.d - 8, HH - 8], [A.x, A.d - 8, HH - 8]], crane=dict(x=B_.x, d=B_.d + CRANE['d'], **{q: CRANE[q] for q in ('spots', 'high', 'top', 'up')}), cab=CAB, dish=DISH, carts=CARTS, drone=DRONE, ring=dict(at=[Rg.x, Rg.d - 40, L2 + HH_], r=RR - 34, gap=[27, 32], n=44), light=[Lh.x, Lh.d, L3 + 275], nox=[M_.x - 34, M_.d - 128, L1 + 5], man=round(W / ZOOM / 103.2, 5), blink=BLINK, steam=STEAM, walk=WALK, graves=[[round(v) for v in q] for q in sorted(GRAVES, key=lambda q: math.hypot(q[0] - LX, q[1] - LY))])
     json.dump(J, open(os.path.join(out, 'town.json'), 'w'), default=float)

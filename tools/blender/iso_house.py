@@ -425,7 +425,7 @@ def tr_panel(x, y, w=150, kind=0):
     for q in ((m - 12,) if w < 60 else (a + 14, b - 42)): box(q - 2, y + 84, q + 28 if w > 60 else q + 26, y + 97, f - 7.4, f - 4, N.CIEMNA, .8, **D); [box(q, y + 86 + i * 3.6, q + 26 if w > 60 else q + 24, y + 87.8 + i * 3.6, f - 8.6, f - 6, N.STAL, .3, **D) for i in range(3)]
 
 # ── a picture of her alone ──
-VIEW = {'B': (32, 24)}
+VIEW = {'B': kit.AZEL}
 def eye(az, el, scale, target):
     a, e = math.radians(az), math.radians(el); d = Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
     c = bpy.data.cameras.new('Kamera'); c.type = 'ORTHO'; c.ortho_scale = scale; c.clip_end = 200; o = bpy.data.objects.new('Kamera', c); bpy.context.scene.collection.objects.link(o); o.location = Vector(target) + d * 40; o.rotation_euler = (Vector(target) - o.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o; return o

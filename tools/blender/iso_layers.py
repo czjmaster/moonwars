@@ -26,10 +26,12 @@ def shoot(name, w=PW, h=PH, target=TARGET, n=None, ink=1.4, k=2, crop=None):
     """`crop`: only this part of the frame (x0, y0, x1, y1 in its pixels), the rest stays empty."""
     for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
     eye(*VIEW['B'], w / PX, target); picture(w, h, os.path.join(OUT, name + '.png'), k, n or N, ink); r = bpy.context.scene.render
+    if not ink and n == 8: bpy.context.scene.cycles.use_denoising = False      # a mask is black and white: nothing to clean
     r.use_border = bool(crop); r.use_crop_to_border = False
     if crop: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = crop[0] / w, crop[2] / w, 1 - crop[3] / h, 1 - crop[1] / h
     r.use_freestyle = bool(ink) and not PEN; (INK[0] or (lambda: None))(); bpy.ops.render.render(write_still=True); kit.pen(r.filepath, k, ink) if ink and PEN else None; r.use_border = False; print('ok', name, flush=True)
 os.makedirs(OUT, exist_ok=True)
+import time; T0_ = time.time(); bpy.context.scene.render.use_persistent_data = True; print('ok built', flush=True)      # all the layers in one go: she is built once (update409)
 class Dim:
     """The lamps of the rooms out, the module's own lights nearly so: a room without power."""
     GLOW = ('AMBER', 'CYAN', 'CORE', 'GREEN', 'RED', 'ZIEL', 'NIEBO', 'ZNAK', 'BIALA', 'TARCZA', 'FIOLET', 'LOD', 'WIAZKA')
