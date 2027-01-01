@@ -2503,14 +2503,15 @@ const BaseScreen = (() => {
     /* IN 3D (update407, js/isobase.js): a hull that has its model stands in the hall seen from the fight's own corner, drawn from the pictures she is
        fought in — open, with her people at their posts, while the pointer is on her; the others in the old dock */
     const hall = typeof IsoBase !== 'undefined' && (sh ? IsoBase.hallHas(sh) : IsoBase.on() && Iso.ready) ? { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND } : null;
-    if (hall) { if (!sh) IsoBase.hall(ctx, hall, null); }
+    const rideId = _departing ? undefined : _yardPick ? 'yard:' + _yardPick : key ? `own:${_shipIdx}:${key}` : null;      // another one chosen: the lift takes this one down and brings that one up (update410)
+    if (hall) { if (!sh) IsoBase.hall(ctx, hall, null, { id: rideId }); }
     else if (typeof DockArt !== 'undefined' && !bareCradle) { DockArt.bridgeHouse?.(Base.corp?.() ?? null); DockArt.draw(ctx, R.dock, sh, seq); }      // the bridge's brackets in the house's colour (update391)
     _hangarStage = { x: S.x, y: S.y + HANGAR.BAND, w: S.w, h: S.h - HANGAR.BAND };
     if (sh) {
       const onStage = Utils.pointInRect(Input.mouse.x, Input.mouse.y, _hangarStage.x, _hangarStage.y, _hangarStage.w, _hangarStage.h);
       sh.roofAlpha = _roofEase(_yardPick ? 'hangar:yard' : 'hangar', (onStage || _interior) ? 0 : 1);
       if (seq) sh.moored = !seq.engines;
-      if (hall) { try { IsoBase.hall(ctx, hall, sh, { lift: seq?.lift ?? 0 }); } catch (e) { /* the same */ } }
+      if (hall) { try { IsoBase.hall(ctx, hall, sh, { lift: seq?.lift ?? 0, gear: seq?.gear ?? 1, id: rideId }); } catch (e) { /* the same */ } }
       else {
       ctx.save(); if (seq?.lift) ctx.translate(0, -seq.lift);
       try { sh.draw(ctx); } catch (e) { /* a preview must never kill the screen */ }
@@ -6552,7 +6553,7 @@ const BaseScreen = (() => {
   function _loStage3(ctx, S) {
     const sh = typeof IsoBase !== 'undefined' && IsoBase.on() ? _previewShip(S.x + S.w / 2, S.y + S.h / 2) : null; if (!sh || !IsoBase.hallHas(sh)) return false;
     const ph = typeof DockArt !== 'undefined' && DockArt.phase ? DockArt.phase() : null, box = { x: S.x + 2, y: S.y + 2, w: S.w - 4, h: S.h - 4 }; sh.roofAlpha = 0; if (ph) sh.moored = !ph.engines;
-    let V = null; try { V = IsoBase.hall(ctx, box, sh, { lift: ph?.lift ?? 0 }); } catch (e) { return false; } _loView = { cx: S.x + S.w / 2, cy: S.y + S.h / 2, k: V.k, iso: V };
+    let V = null; try { V = IsoBase.hall(ctx, box, sh, { lift: ph?.lift ?? 0, gear: ph?.gear ?? 1 }); } catch (e) { return false; } _loView = { cx: S.x + S.w / 2, cy: S.y + S.h / 2, k: V.k, iso: V };
     ctx.save(); ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip(); const mx = Input.mouse.x, my = Input.mouse.y;
     if (_hand?.kind === 'gun') { const band = _loRoofBand(sh), roof = _loRoofAt(mx, my); if (band) { IsoBase.hallBox(ctx, sh, V, band, 0); ctx.fillStyle = roof ? 'rgba(255,138,149,0.20)' : 'rgba(255,138,149,0.09)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,138,149,0.7)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); } if (roof?.rect) { const q = roof.rect; IsoBase.hallBox(ctx, sh, V, { x: q.x - 2, y: q.y - 2, w: q.w + 4, h: q.h + 4 }, 0); ctx.strokeStyle = '#ff8a95'; ctx.lineWidth = 2; ctx.stroke(); } }
     if (_hand?.kind === 'crew') { const room = _loRoomAt(mx, my); if (room) { IsoBase.hallBox(ctx, sh, V, { x: room.x + 2, y: room.y, w: room.w - 4, h: 56 }); ctx.fillStyle = 'rgba(26,255,140,0.10)'; ctx.fill(); ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]); } }

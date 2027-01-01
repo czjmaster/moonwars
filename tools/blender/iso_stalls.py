@@ -1,14 +1,18 @@
 """THE SIX STALLS OF A PORT, BUILT (update409, jj 31.12: „tylko to lądowisko i miejsce albo grafika na sklepiki, klinika, gunshop itd."): a booth of the station's own armour each, a hood in its trade's
-colour, two shelves of what is sold there, a dark opening in the middle for the keeper's face (js/portview.js STALL_ART.gap). Seen from the ships' corner, a little flatter, so that the row stands level.
+colour, two shelves of what is sold there, a dark opening in the middle for the keeper's face (js/portview.js STALL_ART.gap). Since update410 (jj 1.01: „porty na wzór okna hangaru w bazie, sklepiki powinny być gdzieś
+tam porozstawiane") they stand in the port's hall, seen from the very corner the hall is, grey steel with a little of the trade's colour; two pictures each: the whole booth, and what of it is nearer than its keeper.
     python3 tools/blender/iso_stalls.py <dir> [which,…] [k 2] [samples 32]      <trade>.png
     python3 tools/blender/iso_stalls.py pack <dir>                              art/stall3_<trade>.webp"""
 import sys, os, math, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True; ARGS = sys.argv[:]
-KINDS = ('drydock', 'guns', 'qm', 'bar', 'clinic', 'broker'); FW, FH = 330, 300
+KINDS = ('drydock', 'guns', 'qm', 'bar', 'clinic', 'broker'); FW, FH = 320, 340
 if ARGS[1] == 'pack':
     from PIL import Image, ImageFilter
-    for n in KINDS:
-        im = Image.open(os.path.join(ARGS[2], n + '.png')).convert('RGBA').resize((FW * 2, FH * 2), Image.LANCZOS); b = (40, 20, 628, 572); im = im.crop(b); a = im.getchannel('A'); im = Image.merge('RGBA', (*im.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=40, threshold=0)).split(), a)); p = os.path.join(HERE, '..', '..', 'art', f'stall3_{n}.webp'); im.save(p, quality=88, method=6); print(n, im.size, os.path.getsize(p) // 1024, 'KB')
+    S = Image.new('RGBA', (FW * 6, FH * 2))                          # one sheet: the booths above, their near parts below
+    for i, n in enumerate(KINDS):
+        full, near = (Image.open(os.path.join(ARGS[2], n + e + '.png')).convert('RGBA').resize((FW, FH), Image.LANCZOS) for e in ('', '_front')); rgb = full.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=40, threshold=0)).split()
+        for k, q in enumerate((full, near)): S.paste(Image.merge('RGBA', (*rgb, q.getchannel('A'))), (i * FW, k * FH))      # (the near parts in the light of the whole booth)
+    p = os.path.join(HERE, '..', '..', 'art', 'iso_stalls.webp'); S.save(p, quality=88, method=6); print(S.size, os.path.getsize(p) // 1024, 'KB')
     sys.exit()
 from iso_house import *
 begin('terra', 4); W_ = 'STRAGAN'; G = 0
@@ -22,6 +26,8 @@ def t(a, c, r, m, r2=None, n=22, bev=.5): return tube((a[0], -a[1], a[2]), (c[0]
 def s(L, d0, d1, m, bev=1.2): return prism([(x, -h) for x, h in L], d0, d1, m, bev, where=W_)
 def lean(x0, x1, L, m, bev=1.2): return beam(x0, x1, [(d, -h) for d, h in L], m, bev, where=W_)      # seen from its side: (d, h)
 def lamp(x, h, d, e, c, r=.10): L = bpy.data.lights.new('Lampa budki', 'POINT'); L.energy = e; L.color = c; L.shadow_soft_size = r; o = bpy.data.objects.new('Lampa budki', L); o.location = kit.SH.P(x, -h, d); coll(W_).objects.link(o)
+for D_ in (COL, LIT):
+    for q in D_: g_ = sum(D_[q]) / 3; D_[q] = tuple(g_ + (v - g_) * (.62 if D_ is COL else .8) for v in D_[q])      # its trade's colour, sun-bleached
 def booth(k):
     C = m_('Barwa ' + k, COL[k], tuple(min(1, v * .6 + .30) for v in COL[k]), rough=.42, metallic=.1); L = glow('Swiatlo ' + k, LIT[k], 1.25, 16); rnd = random.Random(KINDS.index(k) + 3)
     b(-6, 226, -8, 0, -58, 62, CIE, 2); [b(-2 + i * 28, 24 + i * 28, -7, 1.5, -56, 60, KAD2, 1) for i in range(8)]
@@ -84,5 +90,10 @@ def main():
         booth(q)
         for c in bpy.context.view_layer.layer_collection.children: c.exclude = c.name not in (W_, 'NITY')
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']: bpy.data.objects.remove(o)
-        p = kit.SH.P(110, -96, 0); eye(16, 17, FW / 103.2 * .98, tuple(p)); picture(FW, FH, os.path.join(out, q + '.png'), k_, n_, 1.2); bpy.context.scene.render.use_freestyle = False; bpy.ops.render.render(write_still=True); kit.pen(os.path.join(out, q + '.png'), k_, 1.2); print('ok stall', q, flush=True)
+        p = kit.SH.P(110, -96, 0); eye(*kit.AZEL, FH / 103.2, tuple(p))      # (110, 96 up, 0) lies in the middle of the picture
+        near_ = {o.name for o in coll(W_).objects if o.type == 'MESH' and min((o.matrix_world @ Vector(c)).y for c in o.bound_box) < -.12}
+        for e in ('', '_front'):
+            if e: [setattr(o, 'hide_render', o.type == 'MESH' and o.name not in near_) for o in coll(W_).objects]
+            f = os.path.join(out, q + e + '.png'); picture(FW, FH, f, k_, n_, 1.2); bpy.context.scene.render.use_freestyle = False; bpy.ops.render.render(write_still=True); kit.pen(f, k_, 1.2)
+        print('ok stall', q, flush=True)
 main()

@@ -385,36 +385,39 @@ const FlightKit = (() => {
       q += 9;
     });
     /* its power, from the left */
-    const n = Math.max(1, sys.maxPower), g = 2, pw = Math.min(o.pw, (R - px - g * (n - 1)) / n), alloc = Math.min(sys.power, sys.workingLevels), core = sys.reactorDraw(alloc), his = sys.ionDamage <= 0 && sys.effectivePower() > core;
+    const n = Math.max(1, sys.maxPower), g = SLIM.g, pw = Math.min(o.pw, (R - px - g * (n - 1)) / n), alloc = Math.min(sys.power, sys.workingLevels), core = sys.reactorDraw(alloc), his = sys.ionDamage <= 0 && sys.effectivePower() > core;
     for (let p = 0; p < n; p++) {
       const X = px + p * (pw + g), bad = p >= n - sys.damagedLevels, lit = !bad && p < core, cyb = !bad && his && p === core, ion = sys.ionDamage > 0 && !bad && p < alloc && p >= alloc - sys.ionDamage;
-      c.fillStyle = bad ? '#8a1624' : ion ? '#4db8ff' : cyb ? '#4dffd8' : lit ? (ship.isPlayer ? '#ffb52e' : '#ff9a4a') : 'rgba(18,25,40,0.95)'; c.fillRect(X, foot, pw, ph);
-      if (lit || cyb || ion) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(X, foot, pw, 1.4); }
-      else { c.strokeStyle = bad ? '#ff5566' : 'rgba(150,172,205,0.35)'; c.lineWidth = 1; c.strokeRect(X + 0.5, foot + 0.5, pw - 1, ph - 1); }
+      pip(c, X, foot, pw, ph, bad ? '#8a1624' : ion ? '#4db8ff' : cyb ? '#4dffd8' : lit ? (ship.isPlayer ? '#ffb52e' : '#ff9a4a') : 'rgba(18,25,40,0.95)', lit || cyb || ion, bad ? '#ff5566' : 'rgba(150,172,205,0.38)');
       if (bad && p === n - sys.damagedLevels) Renderer.repairFill?.(c, X, foot, pw, ph, sys.repairProgress);
       if (!bad && p === n - sys.damagedLevels - 1) Renderer.sabotageFill?.(c, X, foot, pw, ph, Renderer.sabotageOf?.(ship, sys));
       if (o.click && !bad) B.zones.push({ x: X - 1, y: foot - 1, w: pw + g, h: ph + 3, sysIndex: i, pip: p });
     }
   }
+  /** How big a module's line is on her console: the sign, a bar of power and the gap after it (update410: „ikonki na panelu sterowania, paski i moduły mniejsze, bardziej sexy"). */
+  const SLIM = { ic: 18, pw: 9.5, ph: 4.6, g: 1.8 };
+  /** One bar of power: slim, a little leaning, alight when it is on. */
+  function pip(c, x, y, w, h, fill, on, edge) {
+    const k = Math.min(1.8, h * 0.4), path = (q = 0) => { c.beginPath(); c.moveTo(x + k + q, y + q); c.lineTo(x + w - q, y + q); c.lineTo(x + w - k - q, y + h - q); c.lineTo(x + q, y + h - q); c.closePath(); };
+    if (on) { c.save(); c.globalAlpha *= 0.28; c.fillStyle = fill; c.beginPath(); c.roundRect(x - 1, y - 1.2, w + 2, h + 2.4, 2); c.fill(); c.restore(); } path(); c.fillStyle = fill; c.fill();
+    if (on) { c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + k, y, w - k, 1); } else { path(0.4); c.strokeStyle = edge; c.lineWidth = 0.8; c.stroke(); }
+  }
   /** How the lines stand: so many across, so many down. */
   const table = (n, rows) => { const across = Math.max(1, Math.ceil(n / rows)); return { across, down: Math.ceil(n / across) }; };
   function _core(c, ship, x, y, w, col) {
-    const r = ship.reactor, off = !!r.offline, P = Renderer.reactorPips(ship), n = P.length, rated = r.ratedPower ?? r.totalPower;
-    const s = { x, y: y - 1, w: 21, h: 20 };
-    if (_pt(s)) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(s.x - 2, s.y - 2, s.w + 4, s.h + 4, 4); c.fill(); }
-    if (typeof drawModuleSign === 'function') drawModuleSign(c, 'reactor', s.x, s.y, 21, 20, !off);
+    /* one more line of the table, its sign and its bars the size of every module's (update410, jj 1.01: „reaktor, ikona i paski taka sama wielkość co reszta modułów") */
+    const r = ship.reactor, off = !!r.offline, P = Renderer.reactorPips(ship), n = P.length, rated = r.ratedPower ?? r.totalPower, ic = SLIM.ic, s = { x, y, w: ic, h: ic };
+    if (_pt(s)) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.roundRect(s.x - 1, s.y - 1, ic + 2, ic + 2, 4); c.fill(); }
+    if (typeof drawModuleSign === 'function') drawModuleSign(c, 'reactor', s.x, s.y, ic, ic, !off);
     B.zones.push({ ...s, reactorToggle: true });
-    const num = off ? 'SCRAM' : `${ship.availablePower()}/${rated}`, pen = r.penalty ?? 0, nw = wid(c, num, 13, false, true) + (pen > 0 ? 22 : 0);
-    const bx = x + 27, bw = Math.max(40, w - 27 - nw - 8), rows = n > 14 ? 2 : 1, per = Math.ceil(n / rows), g = 2, pw = Math.min(16, (bw - (per - 1) * g) / per), ph = rows > 1 ? 7 : 10;
+    const num = off ? 'SCRAM' : `${ship.availablePower()}/${rated}`, pen = r.penalty ?? 0, bx = x + ic + 4, bw = w - ic - 4, g = SLIM.g, rows = Math.ceil(n / Math.max(8, Math.floor((bw + g) / (SLIM.pw + g)))), per = Math.ceil(n / rows), pw = Math.min(SLIM.pw, (bw - (per - 1) * g) / per), ph = rows > 1 ? 3.6 : SLIM.ph, top = y + (ic - SLIM.ph - 11) / 2, foot = top + 11 - (rows > 1 ? 1 : 0);
+    t(c, 'REACTOR', bx, top + 7.2, { s: 9, c: off ? '#ff8a95' : '#c3d0e2' }); t(c, num, bx + wid(c, 'REACTOR', 9) + 7, top + 7.6, { s: 11, b: true, c: off ? '#ff5566' : '#ffc65c' });
+    if (pen > 0) t(c, `−${pen}`, bx + wid(c, 'REACTOR', 9) + 12 + wid(c, num, 11, false, true), top + 7.6, { s: 10, b: true, c: '#d58aff' });        // the nebula's hold on it
     P.forEach((p, i) => {
-      const X = bx + (i % per) * (pw + g), Y = y + (rows > 1 ? 1 : 4) + Math.floor(i / per) * (ph + g);
-      c.fillStyle = p.fill; c.fillRect(X, Y, pw, ph);
-      if (['free', 'cyborg', 'lift'].includes(p.kind)) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(X, Y, pw, 1.4); } else { c.strokeStyle = p.kind === 'spent' ? 'rgba(150,172,205,0.35)' : p.edge; c.lineWidth = 1; c.strokeRect(X + 0.5, Y + 0.5, pw - 1, ph - 1); }
+      const X = bx + (i % per) * (pw + g), Y = foot + Math.floor(i / per) * (ph + 1.4), on = ['free', 'cyborg', 'lift'].includes(p.kind); pip(c, X, Y, pw, ph, p.fill, on, p.kind === 'spent' ? 'rgba(150,172,205,0.35)' : p.edge);
       if (p.repairing) Renderer.repairFill?.(c, X, Y, pw, ph, r.sys?.repairProgress);
     });
-    t(c, num, x + w, y + 14, { s: 13, b: true, a: 'right', c: off ? '#ff5566' : '#ffc65c' });
-    if (pen > 0) t(c, `−${pen}`, x + w - wid(c, num, 13, false, true) - 5, y + 14, { s: 11, b: true, a: 'right', c: '#d58aff' });        // the nebula's hold on it
-    return { x: bx, y: y + 4, w: per * (pw + g) - g, h: ph * rows + g * (rows - 1), n };
+    return { x: bx, y: foot, w: per * (pw + g) - g, h: ph * rows + 1.4 * (rows - 1), n };
   }
   /** A number with its name over it and the module behind it as a small icon (red when hurt, grey when off). */
   function _stat(c, ship, x, y, w, h, type, lab, v, vc, col) {
@@ -446,8 +449,8 @@ const FlightKit = (() => {
     const LW = Math.max(158, G.across * cw + 22), W = LW + CON.right, h = CON.h, x = CON.x, y = conTop(), tt = now();
     panel(c, x, y, W, h, col, { title: Hs.name });
     const guns = systems.filter(s => s.type === 'weapons'), x0 = x + 11 + Math.round((LW - 22 - G.across * cw) / 2), lh = Math.min(30, 106 / G.down), y0 = y + 12 + (106 - lh * G.down) / 2;
-    systems.forEach((s, i) => line(c, ship, s, x0 + (i % G.across) * cw, y0 + Math.floor(i / G.across) * lh, cw, lh, { ic: 23, pw: 13, ph: 9, click: true, guns }));
-    const bar = _core(c, ship, x + 12, y + h - 28, LW - 20, col);
+    systems.forEach((s, i) => line(c, ship, s, x0 + (i % G.across) * cw, y0 + Math.floor(i / G.across) * lh, cw, lh, { ...SLIM, click: true, guns }));
+    const bar = _core(c, ship, x0, y + h - 30, x + LW - 8 - x0, col);
     c.fillStyle = rgba(col, 0.45); c.fillRect(x + LW + 2, y + 14, 1, h - 28);
     /* the hull */
     const X = x + LW + 14, R = x + W - 14, hf = ship.hull / Math.max(1, ship.hullMax), low = hf <= 0.3, nt = `${ship.hull}/${ship.hullMax}`, nw = wid(c, nt, 15, false, true);
@@ -587,7 +590,7 @@ const FlightKit = (() => {
     const run = typeof CombatManager !== 'undefined' ? CombatManager.chase : null, v = run?.on ? run.vEnemy : Q.v;
     _stat(c, e, X + 3 * w4, cy, w4 - 4, ch, 'engines', e.gravityActive === false ? '0-G' : 'SPEED', Math.round(v), e.gravityActive === false ? '#ff9a4d' : '#ffd27a', col);
     const guns = systems.filter(s => s.type === 'weapons'), x0 = x + (w - G.across * cw) / 2;
-    systems.forEach((s, i) => line(c, e, s, x0 + (i % G.across) * cw, y + 63 + Math.floor(i / G.across) * lh, cw, lh, { ic: 19, pw: 11, ph: 7, click: false, guns }));
+    systems.forEach((s, i) => line(c, e, s, x0 + (i % G.across) * cw, y + 63 + Math.floor(i / G.across) * lh, cw, lh, { ...SLIM, ic: 17, pw: 8.5, click: false, guns }));
     if (extra) {
       const fy = y + FOE.h + G.down * lh - 5; c.fillStyle = rgba(col, 0.4); c.fillRect(X, fy, R - X, 1);
       if (cap) {                                                  // his house's sign and his level, no box round them

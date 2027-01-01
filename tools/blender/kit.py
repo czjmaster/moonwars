@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix
 U = 0.01
 PHI = math.radians(12)                      # how much of the tops is seen
-AZEL = (20, 26)                                                      # THE EYE of the whole 3D view, in degrees: how far round her side, how high (update409, jj 31.12: „A, bardziej z boku, trochę wyżej”; 32 and 24 before). js/iso.js holds the same two numbers
+AZEL = (32, 24)                                                      # THE EYE of the whole 3D view, in degrees: how far round her side, how high. js/iso.js holds the same two numbers. (20, 26) was tried in update409 and taken back in update410: longer hulls, less room in the bays, doors and plates hard to see
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     return bpy.context.scene

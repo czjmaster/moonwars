@@ -57,12 +57,15 @@ const PortView = (() => {
 
   /** A stall's rectangle on SCREEN — what is clicked and what lights up. */
   function stallRect(i) {
+    if (inHall()) return IsoBase.booth(PAD, i);              // where its booth stands on the hall's floor (update410)
     return { x: (SX0 + i * SW) * 2, y: STALL_SRC.y + STALL_DY, w: (SW - 6) * 2, h: STALL_H };
   }
   /* OUR SHIP, INSIDE (update192, jj: "przycisk podglądu wnętrza naszego
      statku, jak w bazie"): the roof comes off her in the window. */
   const INTERIOR = { x: 14, y: 60, w: 168, h: 26 };
-  const PAD = { x: 0, y: 50, w: W, h: 406 };             // the window the pad is seen in: from the band to the signs of the stalls (update409)
+  /* THE PORT IS A HALL (update410, jj 1.01: „porty na wzór okna hangaru w bazie, do tego sklepiki powinny gdzieś być tam porozstawiane"): from the band to the talk all of the screen is the hall our ship
+     came down into, and the booths stand on its floor (js/isobase.js `port`). Without her model or the pictures: the window and the row under it, as before. */
+  const PAD = { x: 0, y: 46, w: W, h: 610 }, inHall = () => typeof IsoBase !== 'undefined' && !!IsoBase.portHas && IsoBase.portHas(_ship);
   let _interior = false;
   /* THE TANKS FROM THE HOLD, FREE — right on the promenade (update195, jj: "jeżeli
      mamy w inventory wodór lub powietrze, to powinien być przycisk uzupełniający to,
@@ -1140,7 +1143,7 @@ const PortView = (() => {
      One drawing with two sheets: MODULES — what the plans have shown since update151 — and GUNS, which was a window of the old station panel. The rules are the station's own, as before:
      this says what was pressed. `_plan.sheet`: 'modules' | 'guns'; `_plan.slot`: the gun bay picked. */
   const _blue = () => typeof Blueprint !== 'undefined' && Blueprint.LOOK.on && typeof document !== 'undefined';
-  const BLUE = { all: { x: 0, y: 50, w: 1280, h: 670 }, ship: { x: 40, y: 104, w: 798, h: 350 }, tabs: [{ key: 'modules', name: 'SHEET 1 · MODULES', x: 24, y: 70, w: 158, h: 24 }, { key: 'guns', name: 'SHEET 2 · GUNS', x: 188, y: 70, w: 138, h: 24 }], per: 6 };
+  const BLUE = { all: { x: 0, y: 50, w: 1280, h: 670 }, ship: { x: 40, y: 104, w: 798, h: 350 }, tabs: [{ key: 'modules', name: 'MODULES', x: 24, y: 70, w: 158, h: 24 }, { key: 'guns', name: 'GUNS', x: 188, y: 70, w: 138, h: 24 }], per: 6 };
   const HOUSE = () => (typeof Iso !== 'undefined' && Iso.HULLS[_ship?.layoutKey]?.house) || 'terra';
   /** The gunsmith's way in: straight to the sheet with her guns (`back`: to his counter, not to the promenade). */
   function openGuns(back = null) { openPlans(); if (!_ship) return; _plan.sheet = 'guns'; _plan.slot = Math.max(0, _ship.weaponRooms.findIndex((r, i) => !_ship.weapons[i])); _plan.sel = _ship.weaponRooms[_plan.slot]?.id ?? _plan.sel; _plan.back = back; }
@@ -1166,9 +1169,9 @@ const PortView = (() => {
 
     // ── HER ──
     const S = PLAN.stage, R = BLUE.ship, selRoom = sh.getRoomById(_plan.sel), inks = offer ? [] : selRoom ? [selRoom] : [], empties = sh.rooms.filter(r => r.type === 'empty').length;
-    B.field(ctx, S, null); BLUE.tabs.forEach(q => { const on = (q.key === 'guns') === guns; ctx.fillStyle = on ? 'rgba(223,241,255,0.92)' : hot(q) ? 'rgba(170,214,255,0.24)' : 'rgba(170,214,255,0.10)'; ctx.fillRect(q.x, q.y, q.w, q.h); T(q.name, q.x + q.w / 2, q.y + 16, { size: 12, b: 1, align: 'center', col: on ? '#0b2f5c' : K.dim }); if (!on) _zones.push({ act: 'plSheet', arg: q.key, x: q.x, y: q.y, w: q.w, h: q.h }); });
+    B.field(ctx, S, null); B.projector(ctx, { x: S.x + 6, y: S.y + 8, w: S.w - 12, h: S.h - 44 }, _t); BLUE.tabs.forEach(q => { const on = (q.key === 'guns') === guns; UIKit.button(ctx, q.x, q.y, q.w, q.h, q.name, { accent: on ? '#f0c869' : '#4db8ff', state: on ? 'pressed' : hot(q) ? 'hover' : 'normal', size: 11, on }); if (!on) _zones.push({ act: 'plSheet', arg: q.key, x: q.x, y: q.y, w: q.w, h: q.h }); });
     T(offer ? `click a green bay: the ${offer.label} goes in there` : guns ? 'YOUR SHIP — PICK A GUN BAY' : 'YOUR SHIP — PICK A MODULE', S.x + S.w - 14, S.y + 24, { size: 12, b: 1, col: offer ? K.green : K.ink, align: 'right' });
-    B.ship(ctx, sh, R, inks);
+    B.ship(ctx, sh, R, inks, _t);
     const name = (room) => `${PLAN_NAME[room.type] ?? room.type.toUpperCase()}${room.type === 'weapons' ? ` ${sh.weaponRooms.indexOf(room) + 1}` : ''}`;
     sh.rooms.forEach(room => {
       const P = B.poly(sh, room, R), r = B.boxOf(sh, room, R), on = room.id === _plan.sel && !offer, bay = sh.weaponRooms.indexOf(room), dull = guns && bay < 0, lean = (P[1].y - P[0].y) / Math.max(1, P[1].x - P[0].x), empty = room.type === 'empty';
@@ -1178,8 +1181,8 @@ const PortView = (() => {
       if (dull) return;
       /* what it is, written along the deck under it, leaning as she does */
       const L = planLevel(room), col = empty ? (offer ? K.green : K.dim) : on ? K.gold : K.ink; ctx.save(); ctx.transform(1, lean, 0, 1, P[3].x, P[3].y);
-      const gun = guns && bay >= 0 ? sh.weapons[bay] : null, tag = empty ? (offer ? 'INSTALL HERE' : 'EMPTY BAY') : guns ? `BAY ${bay + 1}` : name(room), w = r.w - 6; ctx.fillStyle = 'rgba(6,30,66,0.86)'; ctx.fillRect(3, -21, w, 19); ctx.fillStyle = col; ctx.fillRect(3, -21, 2, 19); T(tag, 9, -12.5, { size: 9, b: 1, col });
-      if (guns && !empty) T(gun ? gun.label : 'empty', 9, -4, { size: 9, col: gun ? K.green : K.dim }); else if (L) { B.levels(ctx, 9, -9, w - 12, 5, L.l, L.m, on ? K.gold : '#a9dcff', _t, false); if (L.l >= L.m) T('MAX', w, -12.5, { size: 8, b: 1, col: K.gold, align: 'right' }); } ctx.restore();
+      const gun = guns && bay >= 0 ? sh.weapons[bay] : null, tag = empty ? (offer ? 'INSTALL HERE' : 'EMPTY BAY') : guns ? `BAY ${bay + 1}` : name(room), w = r.w - 6; ctx.fillStyle = 'rgba(6,10,18,0.84)'; ctx.fillRect(3, -21, w, 19); ctx.fillStyle = col; ctx.fillRect(3, -21, 2, 19); T(tag, 9, -12.5, { size: 9, b: 1, col });
+      if (guns && !empty) T(gun ? gun.label : 'empty', 9, -4, { size: 9, col: gun ? K.green : K.dim }); else if (L) { B.levels(ctx, 9, -9, w - 12, 5, L.l, L.m, on ? K.gold : K.light, _t, false); if (L.l >= L.m) T('MAX', w, -12.5, { size: 8, b: 1, col: K.gold, align: 'right' }); } ctx.restore();
     });
     { const xs = sh.rooms.flatMap(r => B.poly(sh, r, R)).map(p => p.x); B.measure(ctx, Math.min(...xs), Math.max(...xs), S.y + S.h - 28, `${String((typeof SHIP_CATALOG !== 'undefined' ? SHIP_CATALOG[sh.layoutKey]?.label : null) ?? sh.name ?? 'SHIP').toUpperCase()} · ${sh.rooms.length} BAYS`); }
     T(`REACTOR ${sh.reactor.level} power · ${empties} empty bay${empties === 1 ? '' : 's'} · hull ${sh.hull}/${sh.hullMax}`, S.x + 14, S.y + S.h - 9, { size: 10, col: K.dim });
@@ -1189,15 +1192,15 @@ const PortView = (() => {
     const from = offer ? null : selRoom ? B.poly(sh, selRoom, R) : null; if (from) B.leader(ctx, [[from[1].x, (from[1].y + from[2].y) / 2], [S.x + S.w - 26, C.y + 40], [C.x, C.y + 40]], 'rgba(255,215,106,0.75)');      // from the bay to what is written of it
     if (guns) _blueGun(ctx, { B, K, T, C, A, key, wrap, hot });
     else if (offer) {
-      const can = cc >= offer.cost; B.field(ctx, C, `NEW: ${offer.label.toUpperCase()}`, { head: K.green, note: 'LEVEL 1', noteCol: K.ink }); B.module(ctx, HOUSE(), offer.type, A, 0, 1, _t, flat(offer.type));
+      const can = cc >= offer.cost; B.field(ctx, C, `NEW: ${offer.label.toUpperCase()}`, { head: K.green, note: 'LEVEL 1', noteCol: K.ink }); B.projector(ctx, { x: A.x + 16, y: A.y + 4, w: A.w - 32, h: A.h + 12 }, _t, 0.5); B.module(ctx, HOUSE(), offer.type, A, 0, 1, _t, flat(offer.type));
       wrap(offer.line, C.x + 18, C.y + 224, C.w - 36, K.ink); T('NEEDS', C.x + 18, C.y + 292, { size: 10, b: 1, col: K.dim }); T(empties ? 'an empty bay — click a green one on your ship' : 'an empty bay — and this hull has none', C.x + 78, C.y + 292, { col: empties ? K.green : K.red });
       T('LEVELS', C.x + 18, C.y + 314, { size: 10, b: 1, col: K.dim }); T(`starts at 1 · up to ${offer.maxLevel}, upgraded here`, C.x + 78, C.y + 314); key(PLAN_UP, !empties ? 'NO EMPTY BAY' : can ? `PICK A GREEN BAY  ·  ${offer.cost} CC` : `NEED ${offer.cost - cc} MORE CC`, '#1aff8c', can && !!empties, null, { size: 15, on: true, icon: can && empties ? 'arrow' : 'padlock', sub: 'ESC puts the plans back' });
     } else if (selRoom && selRoom.type !== 'empty') {
       const L = planLevel(selRoom), label = selRoom.type === 'reactor' ? 'Reactor' : (selRoom.system?.label ?? selRoom.type), up = planUpgrade(selRoom), can = up && !up.block; B.field(ctx, C, label.toUpperCase(), { head: K.gold, note: `LEVEL ${L.l} / ${L.m}`, noteCol: K.ink });
-      B.module(ctx, HOUSE(), selRoom.type, A, L.l, L.m, _t, flat(selRoom.type)); T('LEVEL', C.x + 18, C.y + 222, { size: 10, b: 1, col: K.dim }); B.levels(ctx, C.x + 78, C.y + 213, C.w - 96, 9, L.l, L.m, K.gold, _t);
+      B.projector(ctx, { x: A.x + 16, y: A.y + 4, w: A.w - 32, h: A.h + 12 }, _t, 0.5); B.module(ctx, HOUSE(), selRoom.type, A, L.l, L.m, _t, flat(selRoom.type)); T('LEVEL', C.x + 18, C.y + 222, { size: 10, b: 1, col: K.dim }); B.levels(ctx, C.x + 78, C.y + 213, C.w - 96, 9, L.l, L.m, K.gold, _t);
       const rows = planRows(selRoom); T('NOW', C.x + 210, C.y + 246, { size: 9, b: 1, col: K.dim, align: 'center' }); T('NEXT', C.x + 320, C.y + 246, { size: 9, b: 1, col: K.dim, align: 'center' });
       rows.forEach((row, i) => { const y = C.y + 266 + i * 24; ctx.fillStyle = K.faint; ctx.fillRect(C.x + 18, y + 6, C.w - 36, 0.7); T(row.k, C.x + 22, y, { b: 1 }); T(row.now, C.x + 210, y, { size: 13, b: 1, align: 'center' }); T('→', C.x + 265, y, { size: 13, b: 1, align: 'center', col: row.next ? K.gold : K.dim }); T(row.next ?? '—', C.x + 320, y, { size: 13, b: 1, align: 'center', col: row.next ? K.gold : K.dim }); });
-      let y = C.y + 272 + rows.length * 24; if (selRoom.type === 'weapons' || selRoom.type === 'artillery') { const g = sh.weapons[sh.weaponRooms.indexOf(selRoom)]; T(g ? `mounted: ${g.label} · ${g.powerCost} power` : 'empty mount — see SHEET 2, GUNS', C.x + 18, y, { col: g ? K.green : K.dim, size: 10 }); y += 16; }
+      let y = C.y + 272 + rows.length * 24; if (selRoom.type === 'weapons' || selRoom.type === 'artillery') { const g = sh.weapons[sh.weaponRooms.indexOf(selRoom)]; T(g ? `mounted: ${g.label} · ${g.powerCost} power` : 'empty mount — see GUNS above', C.x + 18, y, { col: g ? K.green : K.dim, size: 10 }); y += 16; }
       wrap(selRoom.type === 'reactor' ? 'Powers every module: 1 power per level. Hits knock out power.' : (selRoom.system?.def?.description ?? ''), C.x + 18, y, C.w - 36, K.dim, 10, 2);
       const hangar = selRoom.type === 'hangar' && typeof Fighters !== 'undefined', U = hangar ? { ...PLAN_UP, w: PLAN_UP.w / 2 - 4 } : PLAN_UP;
       key(U, up?.top ? 'MAX LEVEL' : can ? `${hangar ? 'BAY' : 'UPGRADE'}  ▶  ${up.cost} CC` : up?.block ?? '—', '#ffd700', !!can, can ? { act: 'plUp', arg: { op: up.op } } : null, { main: !!can, size: hangar ? 13 : 16, icon: up?.top ? 'check' : can ? 'upgrade' : 'padlock', sub: up?.top ? 'nothing more a yard can do' : can ? `${cc} CC → ${cc - up.cost} CC after` : `${up?.cost ?? 0} CC` });
@@ -1207,7 +1210,7 @@ const PortView = (() => {
     // ── WHAT CAN GO IN ──
     if (guns) _blueRack(ctx, { B, K, T, key, wrap, hot, cc }); else {
       const Q = PLAN.sale, n = Math.min(offers.length, 6); B.field(ctx, Q, offers.length ? `NEW MODULES — ${offers.length} FOR SALE` : 'NEW MODULES', { head: K.green, note: offers.length ? 'pick one, then a green bay on your ship' : '' }); if (!offers.length) T('Nothing new in stock here.', Q.x + Q.w / 2, Q.y + 120, { size: 12, col: K.dim, align: 'center' });
-      offers.slice(0, n).forEach((o, i) => { const r = planSaleRect(i, n), sel = o.key === _plan.offer, can = cc >= o.cost, a = { x: r.x + 8, y: r.y + 7, w: r.w - 16, h: 50 }; ctx.fillStyle = sel ? 'rgba(93,255,176,0.14)' : can && hot(r) ? 'rgba(170,214,255,0.14)' : 'rgba(4,20,48,0.40)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = sel ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      offers.slice(0, n).forEach((o, i) => { const r = planSaleRect(i, n), sel = o.key === _plan.offer, can = cc >= o.cost, a = { x: r.x + 8, y: r.y + 7, w: r.w - 16, h: 50 }; ctx.fillStyle = sel ? 'rgba(93,255,176,0.14)' : can && hot(r) ? 'rgba(111,227,255,0.12)' : 'rgba(8,12,22,0.72)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = sel ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
         B.module(ctx, HOUSE(), o.type, a, sel || (can && hot(r)) ? 1 : 0, 1, 0, flat(o.type)); T(o.label.toUpperCase(), r.x + 10, r.y + 71, { size: 12, b: 1 }); wrap(o.line, r.x + 10, r.y + 85, r.w - 18, K.dim, 9, 4); key({ x: r.x + 10, y: r.y + 133, w: r.w - 20, h: 24 }, sel ? 'PICKED' : can ? `BUY — ${o.cost} CC` : `${o.cost} CC — need more`, '#1aff8c', can, null, { size: 12, on: sel, icon: sel ? 'check' : can ? 'cart' : 'padlock' }); if (can) _zones.push({ act: 'plOffer', arg: o.key, ...r }); }); }
 
     // ── the hull and its weld, the reactor, BACK ──
@@ -1220,7 +1223,7 @@ const PortView = (() => {
   }
   /** The gun in the bay that is picked, or what an empty one waits for. */
   function _blueGun(ctx, { B, K, T, C, A, key, wrap }) {
-    const sh = _ship, i = _plan.slot ?? 0, room = sh.weaponRooms[i], g = sh.weapons[i], lvl = room?.system?.level ?? 1; if (!room) { B.field(ctx, C, 'NO GUN BAY'); wrap('This hull has no gun bay. SHEET 1 sells a WEAPON MOUNT for an empty bay.', C.x + 18, C.y + 226, C.w - 36, K.ink); return; }
+    const sh = _ship, i = _plan.slot ?? 0, room = sh.weaponRooms[i], g = sh.weapons[i], lvl = room?.system?.level ?? 1; if (!room) { B.field(ctx, C, 'NO GUN BAY'); wrap('This hull has no gun bay. MODULES sells a WEAPON MOUNT for an empty bay.', C.x + 18, C.y + 226, C.w - 36, K.ink); return; }
     B.field(ctx, C, `BAY ${i + 1} — ${(g?.label ?? 'EMPTY').toUpperCase()}`, { head: K.gold, note: `BAY LEVEL ${lvl}`, noteCol: K.ink }); if (!g) { ctx.save(); ctx.strokeStyle = K.dim; ctx.setLineDash([6, 5]); ctx.strokeRect(A.x + 30.5, A.y + 20.5, A.w - 61, A.h - 41); ctx.restore(); T('no gun in it', A.x + A.w / 2, A.y + A.h / 2 + 4, { size: 13, col: K.dim, align: 'center' }); wrap(gunCards().some(c => c.from === 'hold') ? 'Click FIT on a gun from your hold below.' : 'Buy a gun below: it goes straight into a free bay.', C.x + 18, C.y + 226, C.w - 36, K.ink); return; }
     _gunPic(ctx, g.defKey, A); const def = WEAPON_DEFS[g.defKey] ?? {}, short = (def.powerCost ?? 1) > lvl; _gunLines(ctx, def, C.x + 22, C.y + 222, C.w - 44, T, K); wrap(def.description ?? '', C.x + 18, C.y + 290, C.w - 36, K.dim, 10, 2);
     T(short ? `⚠ needs bay level ${def.powerCost}: it will never fire here` : `bay level ${lvl} feeds it: it needs ${def.powerCost ?? 1}`, C.x + 18, C.y + 338, { col: short ? K.red : K.green, b: short }); key(PLAN_UP, 'UNINSTALL → HOLD', '#ffb020', true, { act: 'plUp', arg: { op: 'gunOff', slot: i } }, { size: 15, icon: 'arrow', sub: 'boxed into your hold' });
@@ -1233,7 +1236,7 @@ const PortView = (() => {
   function _blueRack(ctx, { B, K, T, key, hot, cc }) {
     const sh = _ship, Q = PLAN.sale, all = gunCards(), L = gunPage(), n = L.length, held = all.filter(c => c.from === 'hold').length, pages = _gunPages(); B.field(ctx, Q, `GUNS — ${held} IN THE HOLD · ${all.length - held} FOR SALE`, { head: K.green, note: sh.cargo && pages < 2 ? `hold ${sh.cargo.usedCells()}/${sh.cargo.capacity} cells` : '' }); if (!n) T('No spare guns aboard, and none in stock here.', Q.x + Q.w / 2, Q.y + 120, { size: 12, col: K.dim, align: 'center' });
     if (pages > 1) { T(`${_plan.page + 1} / ${pages}`, Q.x + Q.w - 60, Q.y + 20, { size: 11, align: 'center' }); [['◀', -1, 112], ['▶', 1, 34]].forEach(([c, d, dx]) => key({ x: Q.x + Q.w - dx, y: Q.y + 6, w: 26, h: 20 }, c, '#4db8ff', true, { act: 'plPage', arg: d }, { size: 11 })); }
-    L.forEach((c, i) => { const r = planSaleRect(i, Math.max(4, n)), def = WEAPON_DEFS[c.key] ?? {}, bay = gunBay(c.key), can = c.from === 'hold' || cc >= c.price, bw = (r.w - 24) / 2; ctx.fillStyle = hot(r) ? 'rgba(170,214,255,0.14)' : 'rgba(4,20,48,0.40)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = c.from === 'hold' ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    L.forEach((c, i) => { const r = planSaleRect(i, Math.max(4, n)), def = WEAPON_DEFS[c.key] ?? {}, bay = gunBay(c.key), can = c.from === 'hold' || cc >= c.price, bw = (r.w - 24) / 2; ctx.fillStyle = hot(r) ? 'rgba(111,227,255,0.12)' : 'rgba(8,12,22,0.72)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = c.from === 'hold' ? K.green : K.faint; ctx.lineWidth = 1; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
       _gunPic(ctx, c.key, { x: r.x + 8, y: r.y + 14, w: r.w - 16, h: 46 }); T(c.from === 'hold' ? `YOURS · ${c.it.w}x${c.it.h}` : 'FOR SALE', r.x + 8, r.y + 12, { size: 9, b: 1, col: c.from === 'hold' ? K.green : K.dim }); T(def.label ?? c.key, r.x + 10, r.y + 74, { size: 12, b: 1 }); _gunLines(ctx, def, r.x + 10, r.y + 91, r.w - 14, T, K, 9, 15); T(bay >= 0 ? `fits BAY ${bay + 1}` : 'no free bay for it', r.x + 10, r.y + 122, { size: 9, col: bay >= 0 ? K.green : K.gold });
       if (c.from === 'hold') { key({ x: r.x + 10, y: r.y + 133, w: bw, h: 24 }, bay >= 0 ? `FIT ${bay + 1}` : 'FULL', '#1aff8c', bay >= 0, { act: 'plUp', arg: { op: 'gunFit', it: c.it, slot: bay } }, { size: 11 }); key({ x: r.x + 14 + bw, y: r.y + 133, w: bw, h: 24 }, `SELL ${c.price}`, '#ff7c20', true, { act: 'plUp', arg: { op: 'gunSell', it: c.it } }, { size: 11 }); } else key({ x: r.x + 10, y: r.y + 133, w: r.w - 20, h: 24 }, can ? `BUY — ${c.price} CC` : `${c.price} CC — need more`, '#1aff8c', can, { act: 'plUp', arg: { op: 'gunBuy', idx: c.idx } }, { size: 12, icon: can ? 'cart' : 'padlock' }); });
   }
@@ -1673,6 +1676,15 @@ const PortView = (() => {
     ctx.font = `12px ${K.FONT.data}`; const sw = ctx.measureText(s.sub)?.width ?? s.sub.length * 6.5, fx = Math.round(cx - (sw + 22) / 2);
     K.keyBox(ctx, fx, foot - 13, 16, i + 1, shut ? '#6a7488' : '#e9c46a'); K.text(ctx, s.sub, fx + 23, foot, { size: 12, col: shut ? '#6a7488' : hot ? '#ffffff' : '#c3d0e2' });
   }
+  /** The sign over a booth in the hall: its key, its icon, its name on one plate; its trade is said at the foot of the screen. */
+  const boothSign = (r, w = 150) => ({ x: Math.round(Utils.clamp(r.x + r.w / 2 - w / 2, 4, W - w - 4)), y: Math.round(r.y - 21), w, h: 22 });
+  const boothSignW = (ctx, name) => { ctx.font = `11.5px ${UIKit.FONT.title}`; return Math.round((ctx.measureText(name)?.width ?? name.length * 8.6) + 62); };
+  function _boothSign(ctx, s, i, r, shut, hot) {
+    const K = UIKit, ink = shut ? '#8a94a8' : UITrim.ink(s.col); ctx.font = `11.5px ${K.FONT.title}`; const S = boothSign(r, boothSignW(ctx, s.name));
+    ctx.save(); if (hot) { ctx.shadowColor = s.col; ctx.shadowBlur = 12; } if (_trimOn()) UITrim.plate(ctx, S.x, S.y, S.w, S.h, { accent: shut ? '#6a7488' : s.col }); else { ctx.fillStyle = 'rgba(8,11,18,0.9)'; ctx.fillRect(S.x, S.y, S.w, S.h); } ctx.restore();
+    K.keyBox(ctx, S.x + 8, S.y + 3.5, 15, i + 1, shut ? '#6a7488' : '#e9c46a'); K.icon(ctx, SIGN.icon[s.key], S.x + 34, S.y + S.h / 2, 15, ink); K.text(ctx, s.name, S.x + 46, S.y + S.h / 2 + 4.2, { size: 11.5, col: hot ? '#ffffff' : ink, title: true });
+    if (shut) K.namePlate(ctx, r.x + r.w / 2, Math.round(r.y + r.h * 0.45), 84, 'CLOSED', { size: 12, col: '#b9c4d4', h: 22 });
+  }
   /** The foot: what the stall under the pointer has, why the port is shut, or what the bar is saying. */
   function _drawTalk(ctx, hotLine, refused, label) {
     const K = UIKit, B = { x: 20, y: 662, w: 1060, h: 46 };
@@ -1706,7 +1718,7 @@ const PortView = (() => {
     /* THE PORT IS A HULL (update168): the window shows the station — its rooms
        are the stalls — with our ship at its gate (StationScene). The old
        painted window with the ship's picture is the fallback. */
-    const pad = typeof IsoBase !== 'undefined' && !!IsoBase.port && IsoBase.port(ctx, _st, _ship, typeof DockArt !== 'undefined' && DockArt.phase && DockArt.PORT_SEQ?.on !== false ? DockArt.phase() : null, PAD, _interior);      // on the landing pad, in 3D (update409)
+    const openNow = openStalls(), pad = inHall() && IsoBase.port(ctx, _st, _ship, typeof DockArt !== 'undefined' && DockArt.phase && DockArt.PORT_SEQ?.on !== false ? DockArt.phase() : null, PAD, _interior, STALLS.map((q, i) => ({ who: vendor(i), shut: !openNow.includes(q.key), hot: i === _hot })));
     const hull = pad || typeof StationScene !== 'undefined'
       && StationScene.draw(ctx, _st, _ship, _hot >= 0 ? STALLS[_hot].key : null, _t, { interior: _interior });
     if (!hull) {
@@ -1714,11 +1726,11 @@ const PortView = (() => {
       ctx.imageSmoothingEnabled = false;
       if (_scene.frame) ctx.drawImage(_scene.frame, 0, 0, W, 320);
     }
-    STALLS.forEach((s, i) => {                                 // update371: the painted fronts over the code-drawn row
+    if (!pad) STALLS.forEach((s, i) => {                                 // update371: the painted fronts over the code-drawn row
       const A = stallArtRect(i);
       if (A) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.fillStyle = '#0b0e15'; ctx.fillRect(A.x - 2, A.y, A.w + 4, STALL_H); ctx.drawImage(_stallArt(i), A.x, A.y, A.w, A.h); ctx.restore(); }
     });
-    STALLS.forEach((s, i) => _drawVendor(ctx, i));
+    if (!pad) STALLS.forEach((s, i) => _drawVendor(ctx, i));
     ctx.restore();
     if (hull) {
       const ih = Utils.pointInRect(Input.mouse.x, Input.mouse.y, INTERIOR.x, INTERIOR.y, INTERIOR.w, INTERIOR.h);
@@ -1784,6 +1796,7 @@ const PortView = (() => {
     const open = openStalls();
     STALLS.forEach((s, i) => {
       const r = stallRect(i), shut = !open.includes(s.key), hot = i === _hot;
+      if (pad) { _boothSign(ctx, s, i, r, shut, hot); if (!shut) _zones.push({ act: 'stall', arg: s.key, ...r }); return; }
       if (gilt && stallArtRect(i)) { _drawSign(ctx, s, i, stallArtRect(i), shut, hot); if (!shut) _zones.push({ act: 'stall', arg: s.key, ...r }); return; }      // update394
       if (stallArtRect(i)) {                                   // update371: a dark plate under the name, over the painted awning
         ctx.font = `bold ${s.name.length > 11 ? 12 : 14}px monospace`;
@@ -1854,7 +1867,7 @@ const PortView = (() => {
   }
 
   return {
-    KIT, SIGN, signRect, shipGauges, drawHead, trimmed: () => KIT.head && _trimOn(), STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, vendor, rumour,
+    KIT, SIGN, signRect, shipGauges, drawHead, trimmed: () => KIT.head && _trimOn(), STALL_ART, stallArtRect, STALLS, open, close, isOpen, update, draw, openStalls, stallLine, stallRect, inHall, boothSign, boothSignW, vendor, rumour,
     INTERIOR, interior: () => _interior, POUR, canPour,
     todayPrices, drawKeeper, drawLedger, mountRows, openGuns, gunCards, gunPage, gunBay,
     openBar, closeBar, view, rumours, boothRect, hireRect, hireBlock,

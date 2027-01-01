@@ -516,6 +516,19 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
+## 5-0000. update410 (jj 1.01.2027 06:52, po zagraniu w 409): stary kąt, hologram, hangar jak w TOWN, winda pod statkiem, własne nogi, port jako hala, szara baza, winda w statku, panel
+- **Kąt wrócił na 32/24** (`AZEL` w kit.py i iso.js; grunt `DX, DY = 2014, 512`). Obrazki kadłubów, modułów, ludzi i dział są z update408. 20/26 odrzucone: statki dłuższe, mniej miejsca, źle widać drzwi i powietrze. `iso_cards.webp` (duże obrazki modułów na kartach) zostały z 409.
+- **Hala** (`js/isobase.js`): `hallFor` liczy rozmiar z okna i kadłuba `HALL.REF`, nigdy z oglądanego statku. `V.p` = punkt hali na ekranie, `V.at` = jej własny punkt. Model: `tools/blender/iso_hangar.py` (`empty`, `plate`, `leg`, `PORT=1 … empty`, potem `pack`; PEN=1 = szybkie pióro). Patrzy się z wnętrza NA ZEWNĄTRZ: lądowisko dronów i kontenery SUPPLY to te same rzeczy, które w `iso_town.py` stoją przed hangarem. Zmiana jednego = zmiana drugiego.
+- **Winda pod statkiem**: `hall(..., { id })`; nowe `id` = stary w dół, nowy w górę (`riding`, `RIDE`). Bez `id` (LOADOUT, start, port) nic nie jeździ. To, co pod podłogą, widać tylko przez dziurę (`hole`).
+- **Nogi** (`legs`, `LEG`, `legsOf`): rysowane przed kadłubem, `gear` z `DockArt.phase` 1…0. Kadłub z innym brzuchem: wpis w `LEG.own`.
+- **Port**: ta sama hala (`PLACES.port`) i sześć budek na podłodze (`BOOTHS`, `booth(win, i)` = prostokąt do kliknięcia, `iso_stalls.webp`: góra cała budka, dół to, co bliżej niż sprzedawca). `PortView.inHall()`; bez modelu statku port jest jak dawniej. `iso_port.py` daje już tylko dom portu za bramą.
+- **Bez barw domów** na budynkach: `dyed` i maski wypadły. `tools/blender/iso_grey.py` odbarwia spakowane miasto; puścić RAZ po każdym `iso_town.py pack`.
+- **Stocznia** = zwykłe okno (`UIKit.card`), statek jako hologram: `Blueprint.projector`, `scan`, `haze`.
+- **Winda w statku** (`lift`, `CAR`): ściana pełna, kabina w otworze szybu, właz w podłodze otwarty tylko, gdy kabina go mija. `byLift` = gdzie czeka. `ElevatorShaft.DWELL` 0.4 s na wejście.
+- **Tabliczka modułu** znów na ścianie, nad pulpitem (`PLATE`, głębokość 30), rysowana przed ludźmi. **Panel**: `SLIM` w flightkit.js, reaktor to jeszcze jeden wiersz.
+- Na Księżycu w TOWN załoga skacze (`hop`). Sopdet `zoom: 0.94`.
+- Testy: koniec sekcji 570, cofnięcia „#410”.
+
 ## 5-000. update409 (jj 31.12 18:46 „A, bardziej z boku, trochę wyżej” i 19:32 „1 tak, 2 tak”): nowy kąt całego 3D, stocznia jako blueprint, port, start, przeskok i tytuł w 3D
 - **Kąt 20/26** (obrót/wysokość; było 32/24). Dwa miejsca, które muszą się zgadzać: `AZEL` w `tools/blender/kit.py` i `AZEL` w `js/iso.js`. Grunt (`iso_ground.py`): `DX, DY` = nachylenie kursu (tan 20 · sin 26), te same liczby w `iso_to_game.py` → `ground`. Pilnuje test 570. Zmiana kąta = wszystkie rendery od nowa.
 - **Rendery**: `iso_layers.py` robi teraz wszystkie warstwy kadłuba w jednym przebiegu: `PEN=1 HULL=<n> iso_layers.py <dir> open,shut,gun,gunback,car,leaf,hatch,dark,shadow,front[,wheel] 12` (ok. 10 minut).

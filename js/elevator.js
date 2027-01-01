@@ -211,8 +211,11 @@ class ElevatorShaft {
     this.passenger = crew;
     crew._ridingShaft = this;
     this.moveCabinTo(dstFloor);
+    this._dwell = ElevatorShaft.DWELL;                    // he steps in, and then it goes (update410, jj 1.01: „wsiadanie i wysiadanie z niej jakoś dziwnie działa”)
     return true;
   }
+  /** How long the cabin stands while he who rides it steps in, in seconds. */
+  static get DWELL() { return 0.4; }
 
   // Shaft width matches the 28px gap between room columns exactly —
   // shaft walls are flush with room walls, no overlap.
@@ -258,7 +261,8 @@ class ElevatorShaft {
     if (this._moving && (this.powered === false || this.damaged)) return;
     /* …AND NO MOTION WHEN SHOT UP EITHER (update90b): "musi być energia
        i sprawna, inaczej staje". Repaired (or powered again), it goes on. */
-    if (this._moving) {
+    if (this._dwell > 0) this._dwell -= dt ?? 0;
+    else if (this._moving) {
       const dy   = this._targetY - this._cabinY;
       const speed = ElevatorShaft.CABIN_SPEED;   // px/sec
       if (Math.abs(dy) < 2) {

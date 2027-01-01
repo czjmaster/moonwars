@@ -1,43 +1,58 @@
 /* ═════════════════════════════════════════════════════════════════
- * BLUEPRINT — THE YARD'S DRAWING BOARD (update409)
+ * THE YARD'S HOLOGRAM (update409 as a blueprint, a hologram since update410)
  *
- * jj 31.12: „jak robię upgrade modułów, okno przerobimy na blueprinty …" The ship and her modules as white lines on blue paper, drawn by the
+ * jj 1.01: „okno blueprint niby fajnie, ale całe okno niebieskie wygląda, jakby było inne UI, do poprawki, może coś à la hologram". The window is the
+ * game's own — dark glass, gold edges — and over a projector in the middle of it stands the ship, in lines of light. The lines are made by the
  * program out of her own pictures, so every hull has hers without a picture more: `ink()` lays a picture over itself a pixel off and keeps the
  * difference — what is left is its edges. No pixel is read, so it works on a page opened from a folder too.
- * WHAT IS BUILT IS IN COLOUR, WHAT IS ONLY DRAWN IS IN LINES: the bay you picked stands out of the paper as she really is, a module's card is coloured
+ * WHAT IS BUILT IS IN COLOUR, WHAT IS ONLY THERE IS IN LINES: the bay you picked stands out of the light as she really is, a module's card is coloured
  * as far as its level goes, and the next level is the part that glows.
  * It draws; what may be bought, and what for, is js/portview.js's and the station's.
  * ═════════════════════════════════════════════════════════════════ */
 'use strict';
 
 const Blueprint = (() => {
-  const LOOK = { on: true, ink: '#dff1ff', dim: '#8dbbe2', faint: 'rgba(170,214,255,0.34)', gold: '#ffd76a', green: '#5dffb0', red: '#ff9aa6', face: 'Share Tech Mono, monospace' };
+const LOOK = { on: true, ink: '#e4edf8', dim: '#93a6bf', faint: 'rgba(150,172,205,0.30)', light: '#6fe3ff', gold: '#ffd76a', green: '#5dffb0', red: '#ff9aa6', face: 'Share Tech Mono, monospace' };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
   const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-  /* ── the paper ── */
+  /* ── the room behind it all: the same dark steel as behind every counter ── */
   let _paper = null;
-  /** The sheet lies over all of R: a grid, the frame with its marks along the edges, folds. */
   function paper(ctx, R) {
     const id = [R.x, R.y, R.w, R.h].join();
     if (_paper?.id !== id) {
-      const q = 2, c = canvas(R.w * q, R.h * q), g = c.getContext('2d'); g.scale(q, q);
-      const b = g.createRadialGradient(R.w * 0.42, R.h * 0.36, 40, R.w * 0.5, R.h * 0.5, R.w * 0.72); b.addColorStop(0, '#17508c'); b.addColorStop(0.55, '#0f3c70'); b.addColorStop(1, '#092850'); g.fillStyle = b; g.fillRect(0, 0, R.w, R.h);
-      for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '0,10,40'},${0.012 + 0.03 * hash(i)})`; g.fillRect(hash(i + 9) * R.w, hash(i + 77) * R.h, 2 + 40 * hash(i + 5), 1); }
-      const lines = (step, a) => { g.strokeStyle = `rgba(190,226,255,${a})`; g.lineWidth = 0.5; g.beginPath(); for (let x = step; x < R.w; x += step) { g.moveTo(x, 0); g.lineTo(x, R.h); } for (let y = step; y < R.h; y += step) { g.moveTo(0, y); g.lineTo(R.w, y); } g.stroke(); };
-      lines(10, 0.07); lines(50, 0.13);
-      for (const f of [1 / 3, 2 / 3]) { const x = R.w * f, k = g.createLinearGradient(x - 14, 0, x + 14, 0); k.addColorStop(0, 'rgba(0,8,30,0)'); k.addColorStop(0.48, 'rgba(0,8,30,0.16)'); k.addColorStop(0.52, 'rgba(255,255,255,0.07)'); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(x - 14, 0, 28, R.h); }
-      _paper = { id, c };
+      const c = canvas(R.w, R.h), g = c.getContext('2d'), b = g.createLinearGradient(0, 0, 0, R.h); b.addColorStop(0, '#10131f'); b.addColorStop(0.5, '#0a0c15'); b.addColorStop(1, '#07080f'); g.fillStyle = b; g.fillRect(0, 0, R.w, R.h);
+      g.strokeStyle = 'rgba(200,214,240,0.022)'; g.lineWidth = 6; g.beginPath(); for (let x = -R.h; x < R.w; x += 26) { g.moveTo(x, R.h); g.lineTo(x + R.h, 0); } g.stroke(); _paper = { id, c };
     }
     ctx.drawImage(_paper.c, R.x, R.y, R.w, R.h);
+  }
+  /* ── the projector ── */
+  const lit = (ctx, fn) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; try { fn(); } finally { ctx.restore(); } };
+  /** Under what stands in the air: a plate with its ring of lamps at the foot of R, the light that comes up from it. `k`: 1 the ship's, less for a module's. */
+  function projector(ctx, R, t, k = 1) {
+    const cx = R.x + R.w / 2, y = R.y + R.h - 16 * k, rx = R.w * 0.34, ry = Math.max(4, 15 * k), el = (q, dy = 0) => { ctx.beginPath(); ctx.ellipse(cx, y + dy, rx * q, ry * q, 0, 0, 7); };
+    ctx.save(); ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+    ctx.fillStyle = '#05070c'; el(1.05, 4 * k); ctx.fill(); const g = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0); g.addColorStop(0, '#1b2130'); g.addColorStop(0.4, '#4a5468'); g.addColorStop(1, '#141925'); ctx.fillStyle = g; el(1); ctx.fill(); ctx.fillStyle = '#0a1018'; el(0.9, -0.6); ctx.fill();
+    lit(ctx, () => {
+      const flick = 0.92 + 0.05 * Math.sin(t * 13) + 0.03 * Math.sin(t * 31), c = ctx.createLinearGradient(0, y, 0, R.y); c.addColorStop(0, `rgba(70,200,255,${0.20 * flick})`); c.addColorStop(0.55, `rgba(60,170,255,${0.055 * flick})`); c.addColorStop(1, 'rgba(60,170,255,0)'); ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(cx - rx * 0.86, y); ctx.lineTo(R.x - R.w * 0.04, R.y); ctx.lineTo(R.x + R.w * 1.04, R.y); ctx.lineTo(cx + rx * 0.86, y); ctx.closePath(); ctx.fill();
+      for (const [q, a] of [[0.86, 0.75], [0.6, 0.35], [0.34, 0.25]]) { ctx.strokeStyle = `rgba(120,225,255,${a * flick})`; ctx.lineWidth = q > 0.8 ? 1.6 : 0.8; el(q, -0.6); ctx.stroke(); }
+      for (let i = 0; i < 14; i++) { const a = i * 0.449 + t * 0.25; ctx.fillStyle = `rgba(190,245,255,${0.35 + 0.35 * Math.sin(t * 3 + i * 2)})`; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rx * 0.95, y + Math.sin(a) * ry * 0.95, 1.1, 0, 7); ctx.fill(); }
+      for (let i = 0; i < 18 * k; i++) { const u = (t * (0.05 + 0.05 * hash(i)) + hash(i * 7)) % 1, x = cx + (hash(i * 3) - 0.5) * rx * (1.5 + u); ctx.fillStyle = `rgba(150,235,255,${0.5 * Math.sin(u * Math.PI)})`; ctx.fillRect(x, y - u * (R.h - 30), 1.2, 1.2); }
+    }); ctx.restore();
+  }
+  /** What the light does to all that stands in it: fine lines across, and a brighter one that wanders up. */
+  let _comb = null;
+  function scan(ctx, R, t) {
+    if (!_comb) { _comb = canvas(4, 3); const g = _comb.getContext('2d'); g.fillStyle = 'rgba(2,8,16,0.34)'; g.fillRect(0, 0, 4, 1); } ctx.save(); ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip(); const P = ctx.createPattern?.(_comb, 'repeat'); if (P) { ctx.fillStyle = P; ctx.fillRect(R.x, R.y, R.w, R.h); }
+    lit(ctx, () => { const y = R.y + R.h - ((t * 0.16) % 1.25) * R.h, g = ctx.createLinearGradient(0, y - 16, 0, y + 3); g.addColorStop(0, 'rgba(120,225,255,0)'); g.addColorStop(0.85, 'rgba(120,225,255,0.10)'); g.addColorStop(1, 'rgba(120,225,255,0)'); ctx.fillStyle = g; ctx.fillRect(R.x, y - 16, R.w, 19); }); ctx.restore();
   }
 
   /* ── hand lettering and lines ── */
   function text(ctx, s, x, y, o = {}) { ctx.save(); ctx.font = `${o.b ? 'bold ' : ''}${o.size ?? 11}px ${LOOK.face}`; ctx.textAlign = o.align ?? 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = o.col ?? LOOK.ink; ctx.fillText(s, x, y); ctx.restore(); }
-  /** A field of the sheet: a thin line round it that crosses itself at the corners, its name let into the upper one. */
+  /** A part of the window: the game's own card, its name in the upper left. */
   function field(ctx, R, title, o = {}) {
-    ctx.save(); ctx.fillStyle = o.fill ?? 'rgba(4,20,48,0.34)'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = o.col ?? LOOK.faint; ctx.lineWidth = 1; const e = 5; ctx.beginPath();
-    [[R.x - e, R.y, R.x + R.w + e, R.y], [R.x - e, R.y + R.h, R.x + R.w + e, R.y + R.h], [R.x, R.y - e, R.x, R.y + R.h + e], [R.x + R.w, R.y - e, R.x + R.w, R.y + R.h + e]].forEach(([a, b, c, d]) => { ctx.moveTo(a + 0.5, b + 0.5); ctx.lineTo(c + 0.5, d + 0.5); }); ctx.stroke(); ctx.restore();
+    if (typeof UIKit !== 'undefined' && UIKit.card) UIKit.card(ctx, R.x, R.y, R.w, R.h, { accent: o.accent ?? '#4db8ff' }); else { ctx.fillStyle = 'rgba(13,15,27,0.94)'; ctx.fillRect(R.x, R.y, R.w, R.h); }
     if (title) text(ctx, title, R.x + 14, R.y + 20, { b: 1, size: 12, col: o.head ?? LOOK.ink });
     if (o.note) text(ctx, o.note, R.x + R.w - 14, R.y + 20, { size: 10, col: o.noteCol ?? LOOK.dim, align: 'right' });
   }
@@ -59,7 +74,7 @@ const Blueprint = (() => {
     const w = src.width, h = src.height, base = canvas(w, h), b = base.getContext('2d'); b.fillStyle = '#000'; b.fillRect(0, 0, w, h); if ('filter' in b) b.filter = 'grayscale(1) blur(0.7px)'; b.drawImage(src, 0, 0);
     const out = canvas(w, h), o = out.getContext('2d'); o.fillStyle = '#000'; o.fillRect(0, 0, w, h);
     for (const [x, y] of [[fine, 0], [0, fine]]) { const c = canvas(w, h), g = c.getContext('2d'); g.drawImage(base, 0, 0); g.globalCompositeOperation = 'difference'; g.drawImage(base, x, y); o.globalCompositeOperation = 'lighter'; o.drawImage(c, 0, 0); }
-    const again = canvas(w, h), a = again.getContext('2d'); a.drawImage(out, 0, 0); a.globalCompositeOperation = 'lighter'; a.drawImage(out, 0, 0); a.drawImage(out, 0, 0); a.globalCompositeOperation = 'multiply'; a.fillStyle = '#cfe9ff'; a.fillRect(0, 0, w, h); return again;
+    const again = canvas(w, h), a = again.getContext('2d'); a.drawImage(out, 0, 0); a.globalCompositeOperation = 'lighter'; a.drawImage(out, 0, 0); a.drawImage(out, 0, 0); a.globalCompositeOperation = 'multiply'; a.fillStyle = '#8fe6ff'; a.fillRect(0, 0, w, h); return again;
   }
 
   /* ── the ship ── */
@@ -73,16 +88,16 @@ const Blueprint = (() => {
       if (three) { const pad = 14 * q, V = IsoBase.hallFor(ship, { x: 0, y: 0, w: w * q - 2 * pad, h: h * q - 2 * pad, bare: true }); V.X += pad; V.Y += pad; Iso.moored(g, ship, V.X, V.Y, V.k, V.at); at = (x, y, d = -46) => { const p = IsoBase.hallAt(ship, V, x, y, d); return { x: p.x / q, y: p.y / q }; }; }
       else { const b = ship.hullArtGeometry?.()?.box ?? ship.roomBounds(), k = Math.min(w / b.w, h / b.h), ox = (w - b.w * k) / 2 - b.x * k, oy = (h - b.h * k) / 2 - b.y * k; g.scale(q, q); g.translate(ox, oy); g.scale(k, k); g.imageSmoothingEnabled = false; ship.draw(g); at = (x, y) => ({ x: ox + x * k, y: oy + y * k }); }
     } catch (e) { at ??= (x, y) => ({ x, y }); } finally { ship.roofAlpha = was; ship.crew = men; guns?.forEach((g, i) => { if (g) [g._isoCh, g._isoShot] = heat[i]; }); ship._isoLux = lux; ship.moored = moored; ship._noPlates = false; ship.rooms.forEach((r, i) => { if (r.system) r.system.power = power[i]; }); }
-    S = { colour, lines: ink(colour, three ? 1.6 : 2.2), at, three }; if (_ships.size > 6) _ships.clear(); _ships.set(key, S); return S;
+    const lines = ink(colour, three ? 1.6 : 2.2), haze = canvas(w, h), z = haze.getContext('2d'); if ('filter' in z) z.filter = 'blur(3px)'; z.drawImage(lines, 0, 0, w, h); S = { colour, lines, haze, at, three }; if (_ships.size > 6) _ships.clear(); _ships.set(key, S); return S;
   }
   /** The corners of a room as she lies on the sheet drawn in R. */
   function poly(ship, room, R) { const S = sheetOf(ship, R.w, R.h); return [[room.x, room.y], [room.x + room.w, room.y], [room.x + room.w, room.y + room.h], [room.x, room.y + room.h]].map(([x, y]) => { const p = S.at(x, y); return { x: R.x + p.x, y: R.y + p.y }; }); }
   /** The same as an upright box for the pointer: as wide as the bay, and as high as one deck, so that no two lie on each other. */
   function boxOf(ship, room, R) { const P = poly(ship, room, R), y = (P[0].y + P[1].y) / 2, y2 = (P[2].y + P[3].y) / 2; return { x: P[0].x, y, w: P[1].x - P[0].x, h: y2 - y }; }
   const path = (ctx, P) => { ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); };
-  /** Her on the sheet: all of her in lines, `solid` (rooms) as she is. */
-  function ship(ctx, her, R, solid = []) {
-    const S = sheetOf(her, R.w, R.h); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = 0.16; ctx.drawImage(S.colour, R.x, R.y, R.w, R.h); ctx.globalAlpha = 0.95; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(S.lines, R.x, R.y, R.w, R.h); ctx.restore();
+  /** Her in the air over the projector: all of her in lines of light, `solid` (rooms) as she is. */
+  function ship(ctx, her, R, solid = [], t = 0) {
+    const S = sheetOf(her, R.w, R.h); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; const on = 0.95 + 0.03 * Math.sin(t * 17) + 0.02 * Math.sin(t * 41); ctx.globalAlpha = 0.20; ctx.drawImage(S.colour, R.x, R.y, R.w, R.h); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * on; ctx.drawImage(S.haze, R.x, R.y, R.w, R.h); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.92 * on; ctx.drawImage(S.lines, R.x, R.y, R.w, R.h); ctx.restore(); scan(ctx, { x: R.x, y: R.y, w: R.w, h: R.h }, t);
     solid.forEach(room => { ctx.save(); path(ctx, poly(her, room, R)); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(S.colour, R.x, R.y, R.w, R.h); ctx.restore(); }); return S;
   }
 
@@ -103,6 +118,6 @@ const Blueprint = (() => {
   }
   const iso3 = () => typeof IsoBase !== 'undefined' && IsoBase.on();
 
-  return { LOOK, paper, text, field, leader, measure, levels, ink, sheetOf, poly, boxOf, path, ship, module, iso, _clear: () => { _ships.clear(); _cards.clear(); _paper = null; } };
+  return { LOOK, paper, projector, scan, text, field, leader, measure, levels, ink, sheetOf, poly, boxOf, path, ship, module, iso, _clear: () => { _ships.clear(); _cards.clear(); _paper = null; } };
 })();
 if (typeof window !== 'undefined') window.Blueprint = Blueprint;
