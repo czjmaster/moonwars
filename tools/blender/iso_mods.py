@@ -27,13 +27,14 @@ TAU = 2 * math.pi
 def more():
     """Lamps and glass only the machines have."""
     if 'LASER' in M: return
-    M['LASER'] = glow('Laser', (1.0, 0.035, 0.09), 1.35, 26.0); M['LASER0'] = glow('Laser zgaszony', (0.55, 0.02, 0.05), .30, .4); M['ALGI'] = glow('Algi', (0.10, 0.85, 0.30), .85, 7.0, (0.02, 0.36, 0.16)); M['BANKA'] = glow('Banka', (0.70, 1.0, 0.80), 1.1, 3.0)
+    M['LASER'] = glow('Laser', (1.0, 0.035, 0.09), 1.35, 26.0); M['LASER0'] = glow('Laser zgaszony', (0.55, 0.02, 0.05), .30, .4); M['ALGI'] = glow('Woda', (0.07, 0.50, 1.0), .95, 7.0, (0.02, 0.20, 0.46)); M['BANKA'] = glow('Banka', (0.78, 0.94, 1.0), 1.1, 3.0)
+    M['WODOR'] = glow('Wodor', (1.0, 0.20, 0.10), 1.15, 11.0); M['WODOR2'] = glow('Wodor ekran', (1.0, 0.30, 0.16), 1.1, 5.0)      # (update411, jj 1.01: the air's tank is the sky's blue, her engines burn hydrogen: no green)
     M['PLAZMA'] = glow('Plazma', (1.0, 0.80, 0.42), 1.5, 26.0); M['TURKUS'] = glow('Obrecz', (0.35, 0.90, 1.0), 1.2, 12.0); M['KULA'] = glow('Kula', (0.10, 0.62, 0.95), 1.05, 6.0); M['NIC'] = metal('Zgaszona', (0.03, 0.035, 0.045), worn=(.1, .1, .12), rough=.35, metallic=.2, wear=.2, dirt=.3)
     M['BLADY'] = glow('Blady', (0.40, 0.58, 1.0), 1.15, 14.0); M['TABLICA'] = glow('Tablica', (0.02, 0.09, 0.24), .9, 1.2, (0.03, 0.14, 0.34)); M['GORACY'] = glow('Goracy', (1.0, 0.95, 0.85), 1.4, 20.0)
     m = bpy.data.materials.new('Szklo'); m.use_nodes = True; n = m.node_tree.nodes; l = m.node_tree.links; n.clear(); o = n.new('ShaderNodeOutputMaterial'); mx = n.new('ShaderNodeMixShader'); t = n.new('ShaderNodeBsdfTransparent'); g = n.new('ShaderNodeBsdfGlossy'); f = n.new('ShaderNodeFresnel'); t.inputs[0].default_value = (.86, .95, .97, 1); g.inputs['Roughness'].default_value = .08; f.inputs[0].default_value = 1.6
     l.new(f.outputs[0], mx.inputs[0]); l.new(t.outputs[0], mx.inputs[1]); l.new(g.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0]); M['SZKLO'] = m
 WIDE = {'hangar': 300}
-GLOW = ('BLADY', 'TABLICA', 'LASER', 'LASER0', 'ALGI', 'BANKA', 'PLAZMA', 'TURKUS', 'KULA', 'GORACY')
+GLOW = ('WODOR', 'WODOR2', 'BLADY', 'TABLICA', 'LASER', 'LASER0', 'ALGI', 'BANKA', 'PLAZMA', 'TURKUS', 'KULA', 'GORACY')
 
 # ── moving ──
 class Part:
@@ -105,7 +106,7 @@ def piloting(x, y):
     yoke = flat_(cyl((x + 115, y - 18, ROW1 + 7), (x + 115, y - 29, ROW1 + 2), 1.8, N.GUMA, n=14), bx(x + 105, x + 125, y - 31.6, y - 27.6, ROW1 - .6, ROW1 + 3, N.STAL, 1.4), [bx(x + q - 2.1, x + q + 2.1, y - 38, y - 27, ROW1 - .8, ROW1 + 3.2, N.POMAR, 1.3) for q in (105.6, 124.4)], bx(x + 112, x + 118, y - 30.8, y - 28.4, ROW1 - 1.6, ROW1, N.AMBER, .3)); lean = turner(yoke, J, 'Y')
     return [Part(hoop, lambda t: spin(t * math.pi / 4), 10, 9), Part(yoke, lambda t: lean(math.radians(-11 + 22 * smooth(t))), 11, 9, 'swing')]
 def oxygen(x, y):
-    """A fan as tall as a man behind its grille, and a glass of green water that makes the air: bubbles go up in it."""
+    """A fan as tall as a man behind its grille, and a glass of water, blue as a sky, that makes the air (green till update411; the game shows in it how full her air tank is): bubbles go up in it."""
     desk(x, y, N.CYAN); strip(x, y, N.TURKUS); r = R[0]; X, Y, D = x + 107, y - 24.4, B1 - 10
     bx(x + 86, x + 130, y - 50, y - 3, B1 - 6, B1 - 1, N.CIEMNA, 2)
     cyl((X, Y, B1 - 13), (X, Y, B1 - 2), 21, N.STAL, n=56, bev=2); cyl((X, Y, B1 - 13.4), (X, Y, B1 - 8), 18, N.CZERN, n=56, bev=.4); rim((X, Y, B1 - 13.6), 19.2, 1.7, N.NIEB, axis='Y'); [bx(X - .9 + math.cos(k * TAU / 8) * 21, X + .9 + math.cos(k * TAU / 8) * 21, Y - .9 + math.sin(k * TAU / 8) * 21, Y + .9 + math.sin(k * TAU / 8) * 21, B1 - 14.4, B1 - 10, N.JASNA, .3) for k in range(8)]
@@ -153,10 +154,10 @@ def hold(x, y):
     for k in range(5): a0 = k * TAU / 5; f.append(prism([(X + math.cos(a0 + u) * r_, Y + math.sin(a0 + u) * r_) for r_, u in ((1.6, -.5), (6.8, -.34), (7.1, .05), (6.8, .36), (1.6, .5))], B1 - 9.2, B1 - 8.2, N.JASNA, .3, where=r))
     spin = turner(f, (X, Y, B1 - 9), 'Y'); return [Part(f, lambda t: spin(-t * TAU / 5), 6, 13)]
 def engines(x, y):
-    """Two turbines through her stern wall: a window in each, the wheel seen running in it, a green fire behind it."""
-    desk(x, y, N.GREEN); strip(x, y, N.ZIEL); D = ROW1 + 13; W = []; n = 12; Q_ = (y - 13.6, y - 35.4); k = 10.8
+    """Two turbines through her stern wall: a window in each, the wheel seen running in it, hydrogen burning red behind it (green till update411)."""
+    desk(x, y, N.WODOR2); strip(x, y, N.WODOR); D = ROW1 + 13; W = []; n = 12; Q_ = (y - 13.6, y - 35.4); k = 10.8
     for i, q in enumerate(Q_):
-        cyl((x + 86, q, D), (x + 104, q, D), k - 2, N.LUFA, n=44, bev=1.6); cyl((x + 130, q, D), (x + 149, q, D), k - 2, N.LUFA, n=44, bev=1.6); cyl((x + 103, q, D), (x + 131, q, D), k - 4.4, N.ZIEL, n=40, bev=.4)
+        cyl((x + 86, q, D), (x + 104, q, D), k - 2, N.LUFA, n=44, bev=1.6); cyl((x + 130, q, D), (x + 149, q, D), k - 2, N.LUFA, n=44, bev=1.6); cyl((x + 103, q, D), (x + 131, q, D), k - 4.4, N.WODOR, n=40, bev=.4)
         for a in (88, 104, 130, 146): cyl((x + a - 2.4, q, D), (x + a + 2.4, q, D), k, N.STAL, n=44, bev=1)
         for a in (94, 99, 136, 141): cyl((x + a - 1, q, D), (x + a + 1, q, D), k - 1.2, N.POMAR if a in (99, 136) else N.CIEMNA, n=44, bev=.4)
         for v in range(n):                                          # the wheel: slats along her, all round the fire

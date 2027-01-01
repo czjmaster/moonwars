@@ -44,7 +44,7 @@
     "\"version\": goes on every file's address (art/x.png?v=<version>), so a browser that kept",
     "an older picture fetches the new one. Bump it with every update that changes art (update241)."
   ],
-  "version": "update410",
+  "version": "update411",
   "sprites": [
     "icon_reactor",
     "icon_shields",
@@ -761,7 +761,7 @@
     "chronp_stage_a",
     "chronp_stage_b",
     "ui_icons_hold",
-    "crate_hd_terra_sealed",
+    "orrery", "orrery_sky", "crate_hd_terra_sealed",
     "crate_hd_terra_cut",
     "crate_hd_terra_open",
     "crate_hd_pegasus_sealed",
@@ -944,7 +944,7 @@
     "chronp_b6_box",
     "chronp_stage_a",
     "chronp_stage_b",
-    "crate_hd_terra_sealed",
+    "orrery", "orrery_sky", "crate_hd_terra_sealed",
     "crate_hd_terra_cut",
     "crate_hd_terra_open",
     "crate_hd_pegasus_sealed",

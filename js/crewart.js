@@ -475,13 +475,20 @@ const CrewArt = (() => {
     P(38, 30, 3, 10, HOSE); P(36, 30, 4, 2, HOSE);
   }
 
-  const _portraits = new Map();
+  const _portraits = new Map(), LIVE = { on: true };
   /** His portrait, painted once at 48 and kept. */
   function portraitCanvas(rec, opts = {}) {
     if (rec?.isRobot && typeof Robots !== 'undefined') { const rc = Robots.portraitCanvas(rec); if (rc) return rc; }   // update257
     const colour = (typeof crewColor === 'function') ? crewColor(rec) : '#4db8ff';
     const seed = seedOf(rec);
     const bare = !!opts.bare, asleep = !!opts.asleep;
+    /* THE SAME HEAD EVERYWHERE (update411, jj 1.01: „samouczek ma jeszcze stare grafiki postaci"): whoever asks for a face — the lessons, the chapters, the bunks, the hunted — gets the head of the
+       man as he walks her deck; the painted one only till the sheets are in. */
+    if (LIVE.on && typeof Iso !== 'undefined' && Iso.ready && Iso.face && isPerson(rec)) {
+      const k3 = `3d|${seed}|${rec?.race ?? ''}|${rec?.name ?? ''}|${rec?.hp <= 0 || rec?.dead ? 1 : 0}`; if (_portraits.has(k3)) return _portraits.get(k3);
+      const c3 = _canvas(144, 144), g3 = c3?.getContext?.('2d'); let done = false; try { done = !!g3 && !!Iso.ashore(() => Iso.face(g3, rec, 0, 0, 144, false)); } catch (e) { /* the painted one */ }
+      if (done) { if (_portraits.size > 200) _portraits.clear(); _portraits.set(k3, c3); return c3; }
+    }
     const key = `${seed}|${rec?.race ?? ''}|${colour}${bare ? '|bare' : ''}${asleep ? '|asleep' : ''}${(typeof CrewLayers !== 'undefined' && CrewLayers.ready?.()) ? '|L' : ''}`;
     if (_portraits.has(key)) return _portraits.get(key);
     /* a layered face is painted at 96 px — it is a picture, not pixels (update250) */
@@ -508,7 +515,7 @@ const CrewArt = (() => {
     /* update246: the layered man's shield stands 3 units taller than the pixel man's helmet — the stack over his
        head (health, name, marks) rides that much higher when he is drawn from layers. */
     get LIFT() { return (typeof CrewLayers !== 'undefined' && CrewLayers.ready()) ? LIFT + 3 : LIFT; }, GLASSES, HAIRDO, NOSE, MOUTH, BEARD, SKIN, HAIR,
-    faceOf, seedOf, newSeed, femaleSeed, wantsFemale, FEMALE_HAIRDO, strHash, paint, frames, anim, portrait, portraitCanvas, isPerson,
+    faceOf, seedOf, newSeed, femaleSeed, wantsFemale, FEMALE_HAIRDO, strHash, paint, frames, anim, portrait, portraitCanvas, LIVE, isPerson,
     _cacheSizes: () => ({ frames: _frames.size, portraits: _portraits.size }),
   };
 })();

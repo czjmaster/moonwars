@@ -2976,7 +2976,7 @@ const Renderer = (() => {
    *  anything to put on it. Anything laid out AROUND the line wants
    *  this one, so that the layout does not move when a contract
    *  happens to carry no objectives. */
-  function runGoalsBox() { return _FK() ? { y: 54, h: 17, w: 610 } : { ...RUN_GOALS_BOX }; }      // the plate is taller now, and the day is in it (update395)
+  function runGoalsBox() { return _FK() ? { y: 48, h: 17, w: 610 } : { ...RUN_GOALS_BOX }; }      // the plate is taller now, and the day is in it (update395)
   /** The line as drawn RIGHT NOW, or null when there is nothing on it. */
   /* ── THE WANTED POSTER AND THE HUNT (update160) ──────────────────────
    *
@@ -3049,7 +3049,7 @@ const Renderer = (() => {
       ctx.globalAlpha = here ? 1 : 0.5;
       ctx.fillStyle = '#1a120a'; ctx.fillRect(c.x, c.y, c.size, c.size);
       const face = CrewArt?.portraitCanvas?.({ name: c.w.name, race: c.w.race }, { bare: true });
-      if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, c.x + 1, c.y + 1, c.size - 2, c.size - 2); }
+      if (face) { ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, c.x + 1, c.y + 1, c.size - 2, c.size - 2); }
       ctx.strokeStyle = here ? '#ff7c20' : '#6a4a2a'; ctx.lineWidth = 1.5; ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.size - 1, c.size - 1);
       MapNode.drawCrosshair?.(ctx, c.x + c.size / 2, c.y + c.size / 2, c.size / 2 - 3, here ? 'rgba(255,124,32,0.85)' : 'rgba(150,110,70,0.6)');
       ctx.restore();
@@ -3136,7 +3136,7 @@ const Renderer = (() => {
      over them, of the chart under them and of the day beside them (three long ones say less, the tip says the rest). */
   function _drawRunGoals(ctx, resX, y = RUN_GOALS_BOX.y) {
     const across = runGoalsBox().w;
-    if (_FK()) { resX = FlightKit.plateX() + 4; y = runGoalsBox().y; }      // under the plate, as long as it is (update395)
+    if (_FK()) { resX = 640 - 305; y = runGoalsBox().y; }      // under the plate, as long as it is (update395)
     _jobChips = [];
     const jobs = _runJobs();
     if (!jobs.length) return;
@@ -4843,7 +4843,7 @@ const Renderer = (() => {
       // its name, and under it what it draws from the core and its seconds — or what stops it
       const a = weaponAmmo(w.def), have = !a ? 0 : ship?.cargo ? ship.cargo.countOf(a.kind) : (a.kind === 'missiles' ? (Save.getRun?.()?.missiles ?? 0) : 0);
       const dry = !!a && have < a.use, state = w.unmanned ? 'NO CREW!' : dry ? 'NO AMMO!' : null;
-      const tx = bx + 13 + G.art + 6, ax = bx + bw - G.auto - 5, y1 = y + Math.round(top * 0.44), y2 = y + top - 3;
+      const tx = bx + 13 + G.art + 6, ax = bx + bw - G.auto - 5, y1 = y + Math.round(top * 0.44), y2 = y + top - 4;
       ctx.textAlign = 'left'; font(11, true);
       ctx.fillStyle = armed ? '#c8ffe0' : w.powered ? '#f0f5fc' : '#8a93a8';
       ctx.fillText(_fitText(ctx, w.label, ax - 4 - tx), tx, y1);
@@ -4854,15 +4854,8 @@ const Renderer = (() => {
         ctx.fillStyle = armed ? '#1aff8c' : w.chargeBoosted ? '#1aff8c' : w.powered ? '#a9bdd6' : '#6f7c92';
         ctx.fillText(armed ? 'READY' : `${secs}s`, tx + mw(`⚡${w.powerCost}`) + 6, y2);
       }
-      // the charge: the bar's own lower edge, a box a second, a spark where it stands
-      const cx = bx + 4, cw = bw - 7, cy = y + bh - 5, gap = secs > 16 ? 1 : 2, sw = (cw - (secs - 1) * gap) / secs;
-      const done = (w.powered ? Math.max(0, Math.min(1, w.charge)) : 0) * secs;
-      for (let q = 0; q < secs; q++) {
-        const sx = cx + q * (sw + gap), f = Utils.clamp(done - q, 0, 1);
-        ctx.fillStyle = w.powered ? Utils.rgba(col, 0.20) : 'rgba(120,140,170,0.20)'; ctx.fillRect(sx, cy, sw, 3);
-        if (f > 0) { ctx.fillStyle = armed ? `rgba(120,255,190,${beat})` : col; ctx.fillRect(sx, cy, Math.max(1, sw * f), 3); }
-        if (f > 0 && f < 1) { ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + Math.max(0, sw * f - 1.5), cy - 1, 2, 5); }
-      }
+      /* the charge: five small squares, the same five that stand on the gun's own turret (update411, jj 1.01: „zamiast paska małe kwadraciki, pipy … to samo na przyciskach”; a box a second along the lower edge till then) */
+      FlightKit.gunPips(ctx, tx, y + bh - 7.5, w.powered ? w.charge : 0, armed, t, w.powered ? col : '#5a6f8c');
       // AUTO: a switch with a knob, the word under it
       const on = !!w.autoFire, kw = 22, kh = 9, kx = ax + (G.auto - kw) / 2, ky = y + Math.round(top * 0.44) - 9;
       ctx.fillStyle = on ? 'rgba(26,255,140,0.30)' : 'rgba(4,7,13,0.75)'; ctx.beginPath(); ctx.roundRect(kx, ky, kw, kh, kh / 2); ctx.fill();

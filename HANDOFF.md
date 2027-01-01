@@ -516,6 +516,21 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
+## 5-00000. update411 (jj 1.01.2027 10:52, po zagraniu w 410): tytuł, wybory z ikonkami, tabliczki pod TAB, działa, wybuch, port na orbicie, dach hangaru, winda pod ścianą
+- **Tytuł** (`_menuGround`, `_menu3D`, gałąź 3D w `_menuFlyby`): grunt z walki pod oboma kadłubami. **Wybór korporacji** (`_houses3`, `_drawHouseShip`, `CORP_PICK.tall`): na karcie leci pierwszy statek domu.
+- **Okno wyboru** (`EventView.effects`): kolumny CREW i SHIP, ikona i liczba, `k`: + zysk, - strata, ! ryzyko. Nowy rodzaj skutku wydarzenia = wpis w `effects`.
+- **Tabliczki modułów** (`PLATE`, `SHOW`, `plates`, `moduleAt`): leżą na wentylacji. TAB = wszystkie (ustawienie `modulePlates`), bez TAB tylko ta pod wskaźnikiem. Okno modułu otwiera tylko najazd na tabliczkę. Po załodze chodzi teraz Q (`_crewKeys`). Na ścianie został mały znak (`SIGN`, `wallSigns`).
+- **Działa** (`iso_guns.py`): wieża (`f`/`b`) osobno, lufa (`fx`/`bx`) osobno; odrzut ma sama lufa. Pięć kwadratów ładowania: na dziale `gauge`, na przyciskach `FlightKit.gunPips`.
+- **Wybuch** (`blast`, `_burst`, `piece3`, `scrap`): klatki `iso_blast.webp`, części `iso_scrap_<dom>.webp` (`iso_blast.py`, `iso_scrap.py`). `Iso.ownBlast(ship)`: przy takim kadłubie gra nie dokłada płaskich cząstek.
+- **Winda** (`CAR`, `lift(ctx, ship, t, k)`, `iso_lift.py` → `iso_lift.webp`, `cars`): przy prawej ścianie, rysowana razem ze swoim pokładem. `iso_car.webp` to stara kabina z warstw kadłuba, gra jej nie używa.
+- **Zbiornik powietrza** (`water`): poziom = bak powietrza statku. Silniki i ich światło czerwonawe.
+- **Port na orbicie** (`iso_orbit.py`, zastąpił `iso_hangar.py PORT=1`): pokład stacji nad Księżycem. Budki `BOOTHS.s` 0.66.
+- **Miasto**: dach hangaru cały, w warstwie `B_hangar_front` (leży na statku, który gra rysuje pod nim). Latarnia 0.8 i ogrodzony kawałek cmentarza (`Small`); nagrobków w mieście nie ma (`graves: []`), są w oknie cmentarza.
+- **Twarze**: `CrewArt.portraitCanvas` daje głowę 3D wszędzie (`LIVE`). **Mapa sektora**: `MapArt.ship3`. **Układ Słoneczny**: `tools/orrery.py` → `orrery.webp`, `orrery_sky.webp`.
+- **Samouczek**: palec `ModuleTips._outline`; w pierwszym porcie po zakupach `PortView.weldKey`, gdy kadłub jest uszkodzony.
+- **PUŁAPKA**: `iso_to_game.py` bez `HULL=<kadłub>` nadpisuje Bastet (`iso_open.webp` itd.). Do 411 gubił też `cars` i `scrap` i wpisywał grunt z kąta 20/26; poprawione.
+- Testy: sekcja 571, cofnięcia „#411”.
+
 ## 5-0000. update410 (jj 1.01.2027 06:52, po zagraniu w 409): stary kąt, hologram, hangar jak w TOWN, winda pod statkiem, własne nogi, port jako hala, szara baza, winda w statku, panel
 - **Kąt wrócił na 32/24** (`AZEL` w kit.py i iso.js; grunt `DX, DY = 2014, 512`). Obrazki kadłubów, modułów, ludzi i dział są z update408. 20/26 odrzucone: statki dłuższe, mniej miejsca, źle widać drzwi i powietrze. `iso_cards.webp` (duże obrazki modułów na kartach) zostały z 409.
 - **Hala** (`js/isobase.js`): `hallFor` liczy rozmiar z okna i kadłuba `HALL.REF`, nigdy z oglądanego statku. `V.p` = punkt hali na ekranie, `V.at` = jej własny punkt. Model: `tools/blender/iso_hangar.py` (`empty`, `plate`, `leg`, `PORT=1 … empty`, potem `pack`; PEN=1 = szybkie pióro). Patrzy się z wnętrza NA ZEWNĄTRZ: lądowisko dronów i kontenery SUPPLY to te same rzeczy, które w `iso_town.py` stoją przed hangarem. Zmiana jednego = zmiana drugiego.

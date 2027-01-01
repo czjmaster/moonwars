@@ -137,7 +137,8 @@ def horns(path, half, thick, lean):
     """The same blade on both her sides; `lean`: how far it leans in, over her, at every point."""
     for d, s in ((F - 5, 1), (B + 5, -1)): horn(path, half, thick, d=[d + s * q for q in lean])
 def px_claw(x, y, up=True):
-    """The red claw at a post: over it (y the roof's edge) or under it (y the keel's)."""
+    """The red claw at a post: over it (y the roof's edge) or under it (y the keel's). Along the roof there are none since update411 (jj 1.01: „czerwone wypustki na górnym pokładzie, które zasłaniają info modułów, zlikwiduj”)."""
+    if up: return
     s = 1 if up else -1; pr([(x - 15, y - 13 * s), (x - 8, y - 17.5 * s), (x + 8, y - 17.5 * s), (x + 15, y - 13 * s), (x + 10, y), (x + 4.5, y + 11 * s), (x - 4.5, y + 11 * s), (x - 10, y)], 1, 7, N.POMAR, 1.4); nit([(x, y - 9 * s)], F - 7.6, 2.0)
 def px_edge(a, b, y, up=True):
     """A plate along her edge: `y` the roof's line or the keel's."""
@@ -185,6 +186,8 @@ def px_stern(cys, y0, y1):
 #  armour: red shields bolted over the dark plates, embers that glow between them, a bow shut like a visor)
 def px_shield(a, b, y, up=True, lamp=True):
     """A red shield over her edge, wider than it is tall, an ember in it: `y` the roof's line or the keel's."""
+    if up:                                                          # …along the roof a red strip flat on the plates, all of it over the edge: nothing hangs before the bays (update411)
+        pr([(a, y - 9), (a + 5, y - 17), (b - 5, y - 17), (b, y - 9)], 3, 5.4, N.POMAR, 1.0); return slit((a + b) / 2, y - 13, min(26, b - a - 52), 2.4, F - 5.8) if lamp else None
     s = 1 if up else -1; m = (a + b) / 2; pr([(a, y - 2 * s), (a + 9, y - 18 * s), (b - 9, y - 18 * s), (b, y - 2 * s), (b - 6, y + 1.4 * s), (a + 6, y + 1.4 * s)], 4, 9, N.POMAR, 1.6); pr([(a + 13, y - 3 * s), (a + 19, y - 13.5 * s), (b - 19, y - 13.5 * s), (b - 13, y - 3 * s)], 8, 10.6, N.STAL, .9); nit([(a + 10, y - 4 * s), (b - 10, y - 4 * s)], F - 9.6, 1.5)
     if lamp: slit(m, y - 8.2 * s, min(26, b - a - 52), 3, F - 10)
 def px_ridge(a, b):

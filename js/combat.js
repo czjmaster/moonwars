@@ -638,7 +638,7 @@ class Combat {
      she is DRAWN (a chase or an escape draws her ahead of where she stands). A FATALITY (scale > 2.5) throws three
      more blasts after it. Without the sheet, the particle burst it always was. */
   _shipBoom(ship, scale = 2.0) {
-    if (!ship) return;
+    if (!ship || (typeof Iso !== 'undefined' && Iso.ownBlast?.(ship))) return;          // the 3D hull brings its own fire (update411)
     const b = ship.roomBounds?.() ?? { x: ship.worldX, y: ship.worldY, w: ship.spriteW, h: ship.spriteH };
     const ox = ((typeof Chase !== 'undefined' && Chase.drawOffset) ? Chase.drawOffset(this.chase) : 0)
              + (this._boomOffset ?? this.escapeOffset?.() ?? 0);         // shot down as she jumped: where she was (update287)

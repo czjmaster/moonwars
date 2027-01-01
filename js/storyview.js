@@ -659,7 +659,7 @@ const StoryView = (() => {
     const fx = px + P + 2, fy = py + 32;
     K.portraitFrame(ctx, fx, fy, FS, FS, { accent: '#e9bd62', lit: false });
     ctx.fillStyle = '#121a2e'; ctx.fillRect(fx, fy, FS, FS);
-    if (info.face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, fx, fy, FS, FS); ctx.imageSmoothingEnabled = true; }
+    if (info.face) { ctx.imageSmoothingEnabled = info.face.width > 48; ctx.drawImage(info.face, fx, fy, FS, FS); ctx.imageSmoothingEnabled = true; }
     radioIn(ctx, fx, fy, FS, FS, t - 0.25, 0.7);
     ctx.globalAlpha = a;
     if (info.who) K.namePlate(ctx, fx + FS / 2, fy + FS + 13, FS + 20, info.who, { size: 13, h: 22, col: '#f6d88f' });
@@ -730,7 +730,7 @@ const StoryView = (() => {
     /* the one who gave it */
     const fx = px + P, fy = py + 80, fs = 96;
     ctx.fillStyle = '#1a2436'; ctx.fillRect(fx, fy, fs, fs);
-    if (info.face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, fx, fy, fs, fs); }
+    if (info.face) { ctx.imageSmoothingEnabled = info.face.width > 48; ctx.drawImage(info.face, fx, fy, fs, fs); }
     radioIn(ctx, fx, fy, fs, fs, t - 0.25, 0.7);
     ctx.globalAlpha = a;
     const tx = fx + fs + 18, tw = pw - (tx - px) - P;
@@ -957,7 +957,7 @@ const StoryView = (() => {
     const qt = 1.9 + (info?.rows?.length ?? 0) * 0.25 + 0.5;
     if (info?.quote && t > qt) {
       ctx.globalAlpha = ease((t - qt) / 0.4);
-      if (info.face) { if (_kitDone()) UIKit.card(ctx, lx - 3, y - 15, 54, 54, { accent: '#e9bd62' }); ctx.fillStyle = '#1a2436'; ctx.fillRect(lx, y - 12, 48, 48); ctx.imageSmoothingEnabled = false; ctx.drawImage(info.face, lx, y - 12, 48, 48); }
+      if (info.face) { if (_kitDone()) UIKit.card(ctx, lx - 3, y - 15, 54, 54, { accent: '#e9bd62' }); ctx.fillStyle = '#1a2436'; ctx.fillRect(lx, y - 12, 48, 48); ctx.imageSmoothingEnabled = info.face.width > 48; ctx.drawImage(info.face, lx, y - 12, 48, 48); }
       ctx.fillStyle = '#e8f0ff'; ctx.font = `11px ${MONO}`;
       ctx.fillText(info.who ?? '', lx + 60, y);
       ctx.font = `12px ${MONO}`; ctx.fillStyle = TEXT;

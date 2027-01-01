@@ -36,7 +36,7 @@ const Game = (() => {
 const MENU_ITEMS = ['ENTER BASE','OPTIONS','NEW GAME'];   // the first door keeps its name: CONTINUE is the contract's, in the base (update57)
 /* THE BUILD ON THE TITLE SCREEN (update254, jj 23.11): 0.<update> until the release (then 1.0.0). Raised with
    every package. */
-const GAME_VERSION = '0.410';
+const GAME_VERSION = '0.411';
 const MENU_VERSION_COL = '#9fc4ea';   // the build's line in the menu's corner: light, readable on the dark (update291)
 /* THE TITLE SCREEN (update123, jj: "co do menu zrób to, co napisałeś"):
    your own hull drifting past the Moon with its roof on, a line under
@@ -705,6 +705,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    *  SHIP_CATALOG) — or, when that is the one you fly, the next best. */
   function _menuChaserKey() {
     const mine = _menuHullKey();
+    if (typeof Iso !== 'undefined' && Iso.ready && Iso.HULLS) { const red = ['osiris', 'isis'].find(k => k !== mine && SHIP_LAYOUTS[k] && SHIP_CATALOG[k]); if (red) return red; }      // in 3D a house of another colour gives chase: one is told from the other (update411)
     const hulls = (typeof SHIP_CATALOG !== 'undefined' ? Object.values(SHIP_CATALOG) : [])
       .filter(d => d && SHIP_LAYOUTS[d.key] && d.key !== mine && !SHIP_LAYOUTS[d.key].carrier)   // a carrier has one gun: not the raider of the title screen (update250)
       .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
@@ -725,6 +726,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     return _menuFoe;
   }
 
+  const _menu3D = (ship, foe) => typeof IsoBase !== 'undefined' && IsoBase.hallHas(ship) && (!foe || IsoBase.hallHas(foe)) && !!Iso.ground && Iso.ready;
   /** Where the flyby is at time t (seconds): x of the hull's left edge,
    *  y of its middle — yours ahead, the chaser `gap` behind. In from the
    *  left, out at the right, again. `foeShip` is optional. */
@@ -732,6 +734,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const W = Renderer.getWidth(), H = Renderer.getHeight(), L = MENU_LAYOUT, C = MENU_CHASE;
     const b = ship.roomBounds(), w = b.w * L.flyScale;
     const fb = foeShip ? foeShip.roomBounds() : null, fw = fb ? fb.w * C.foeScale : 0;
+    /* OVER THE FIGHT'S OWN MOON (update411, jj 1.01: „główne okno teraz słabo wygląda, trzeba dopasować background, aby pasował do statków”): seen from the same corner the two hulls are, the ground running by under
+       them; so they do not cross the screen any more, they fly on over it, both of them whole, drifting a little. */
+    if (fb && _menu3D(ship, foeShip)) {
+      const s = 0.60, gap = 128, w3 = b.w * s, f3 = fb.w * s, x = W / 2 + (gap + f3 - w3) / 2 + 24 + Math.sin(t * 0.13) * 22, y = H * 0.545 + Math.sin(t * 0.6) * 4;
+      return { x, y, b, s, over: true, foe: { x: x - gap - f3 + Math.sin(t * 0.21 + 2) * 12, y: y + 2 + Math.sin(t * 0.5 + 1) * 4, b: fb, s } };
+    }
     const behind = fb ? C.gap + fw : 0;
     const span = W + w + behind + 240;
     const k = ((t % L.flyT) + L.flyT) % L.flyT / L.flyT;
@@ -904,7 +912,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        on the screen, for the eye goes along. The rules of the picture (who fires, what hits) stay in the flat frame. */
     const three = typeof IsoBase !== 'undefined' && IsoBase.hallHas(ship) && (!foe || IsoBase.hallHas(foe)), M = three ? Iso.MATRIX : null, lean = three ? M.b / M.a : 0, tall = three ? M.d / M.a : 1, y0 = f.y + lean * 0.5 * (f.x + f.b.w * f.s / 2 - Renderer.getWidth() / 2);
     if (three) {
-      Iso.tick(); const at = (g, x, y) => { const cx = (x - f.x) / f.s, cy = (y - f.y) / f.s; return { X: f.x + f.s * cx, Y: y0 + f.s * (cx * lean + cy * tall), k: g.s / M.a }; };
+      if (!f.over) Iso.tick(); const at = (g, x, y) => { const cx = (x - f.x) / f.s, cy = (y - f.y) / f.s; return { X: f.x + f.s * cx, Y: y0 + f.s * (cx * lean + cy * tall), k: g.s / M.a }; };
       for (const [sh, g] of [[foe, f.foe], [ship, f]]) if (sh && g) { const q = at(g, g.x, g.y - g.b.h * g.s / 2); try { Iso.moored(ctx, sh, q.X, q.Y, q.k, [128, 60], true); } catch (e) { /* a picture never stops the menu */ } }
     } else {
     if (foe && f.foe) _drawHullAt(ctx, foe, f.foe);
@@ -936,8 +944,18 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     } catch (e) { return { text: '', col: '#5f7893' }; }
   }
 
+  /** The Moon under the title's chase: the fight's ground, running; darker to the top, where the name stands, and to the edges; the Sun low from the right. */
+  function _menuGround(ctx, t) {
+    const you = _menuShipFor(), foe = _menuFoeShip(); if (!you || !foe || !_menu3D(you, foe)) return false; const W = Renderer.getWidth(), H = Renderer.getHeight();
+    Iso.tick(); ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H); try { Iso.ashore(() => Iso.ground(ctx, (t % 1e5) * 0.8, 'one')); } catch (e) { return false; }
+    let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(5,7,16,0.93)'); g.addColorStop(0.2, 'rgba(6,9,20,0.70)'); g.addColorStop(0.46, 'rgba(8,10,20,0.12)'); g.addColorStop(0.74, 'rgba(8,10,20,0.10)'); g.addColorStop(1, 'rgba(4,6,14,0.82)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g = ctx.createRadialGradient(W * 1.02, H * 0.02, 20, W * 1.02, H * 0.02, W * 0.75); g.addColorStop(0, 'rgba(255,196,120,0.42)'); g.addColorStop(0.35, 'rgba(255,160,80,0.14)'); g.addColorStop(1, 'rgba(255,140,60,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+    return true;
+  }
+
   function _drawMenu(ctx) {
     /* the sky of the title (update320): the stars, a slow nebula, and the Sun where the Moon was */
+    if (_menuGround(ctx, Date.now() / 1000)) { /* the Moon under the chase */ } else
     if (Renderer.drawMenuSky) Renderer.drawMenuSky(Date.now() / 1000);
     else Renderer.drawBackground(Date.now() * 0.008);
     const W = Renderer.getWidth(), H = Renderer.getHeight();
@@ -978,6 +996,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const edge = wipe ? (hover ? '#ff7c20' : '#4a2a20') : (hover ? '#4db8ff' : '#1e2d4a');
       /* THE PAINTED BUTTON, WHEN IT COMES (update324, prompts v37): `menu_buttons`, four 400×80 slots — normal, hover,
          pressed, danger (NEW GAME) — drawn into the button's box; the word is still ours */
+      /* the finish of every other window (update411): the title was the last place with the old plates */
+      if (typeof UITrim !== 'undefined' && UITrim.on?.() && typeof UIKit !== 'undefined') {
+        UIKit.button(ctx, bx, by, bw, bh, lbl, { accent: wipe ? '#ff8a4a' : '#4db8ff', main: i === 0 && !shut, size: 15, icon: false, state: shut ? 'disabled' : hover ? (Input.mouse.leftDown ? 'pressed' : 'hover') : 'normal' });
+        if (i === 0) { const st = _menuStatus(); ctx.font = '12px Share Tech Mono, monospace'; ctx.textAlign = 'center'; const tw = ctx.measureText(st.text).width + 28; ctx.fillStyle = 'rgba(6,9,16,0.78)'; ctx.beginPath(); ctx.roundRect(cx - tw / 2, by + bh + 12, tw, 20, 4); ctx.fill(); ctx.fillStyle = st.col === '#5f7893' ? '#a8bcd4' : st.col; ctx.fillText(st.text, cx, by + bh + 26); }
+        return;
+      }
       const _bt = (!Assets.has || Assets.has('menu_buttons')) ? Assets.get?.('menu_buttons') : null;
       if (_bt && _bt.width > 0) {
         const slot = MENU_BTN_SLOTS[wipe ? 3 : (hover && Input.mouse.leftDown ? 2 : hover ? 1 : 0)];
@@ -1021,12 +1045,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
      korporacji … statki z kapitanem tej samej korporacji: nie będzie walk, jak będzie takie spotkanie, będzie można
      pohandlować") ══ Before the base first opens — a new game, or a save from before the houses — four cards; a click
      is the answer (Base.setCorp), ESC goes back to the title. */
-  const CORP_PICK = { W: 268, H: 416, GAP: 16, Y: 180 };
+  const CORP_PICK = { W: 268, H: 416, GAP: 16, Y: 180, tall: { W: 284, H: 490, GAP: 14, Y: 152 } };
   let _corpPick = null;                      // { t, hover }
   function _corpPickDue() { return typeof Base !== 'undefined' && Base.corp && !Base.corp() && typeof CORP_KEYS !== 'undefined'; }
   function _openCorpPick() { _corpPick = { t: 0, hover: null }; STATE = 'corp'; _beginFade(); }
   function _corpCardRect(i) {
-    const W = Renderer.getWidth(), n = CORP_KEYS.length, C = CORP_PICK;
+    const W = Renderer.getWidth(), n = CORP_KEYS.length, C = _houses3() && UIKit?.V57?.houses ? { ...CORP_PICK, ...CORP_PICK.tall } : CORP_PICK;
     const total = n * C.W + (n - 1) * C.GAP;
     return { x: W / 2 - total / 2 + i * (C.W + C.GAP), y: C.Y, w: C.W, h: C.H };
   }
@@ -1061,7 +1085,24 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     const D = CORP_DEFS[k], T = typeof SUIT_AIR !== 'undefined' ? SUIT_AIR.TANK : {};
     return { hp: D.maxHp ?? 100, air: T[k] ?? T._default ?? 0, fast: Object.keys(D.xpBonus ?? {}) };
   }
+  /* WHAT YOU WILL FLY, NOT ONLY WHAT IT SAYS (update411, jj 1.01: „wybór korporacji wizualnie jeszcze lepszy”): over each card the house's first ship in flight over the Moon, her sign behind her; under the pointer
+     she comes nearer and her side opens. The rows below are as they were. */
+  const HOUSE3 = { on: true, top: 118, ships: {} };
+  const _houses3 = () => HOUSE3.on && typeof Iso !== 'undefined' && Iso.ready && !!Iso.moored && typeof HOUSE_YARDS !== 'undefined';
+  function _houseShip(k) {
+    const key = HOUSE_YARDS[k]?.start ?? 'scout'; if (HOUSE3.ships[k] !== undefined) return HOUSE3.ships[k];
+    try { const s = new Ship(key, true, 0, 0); s.roofAlpha = 1; s._allocateDefaultPower?.(); _menuMan(s, makeStartingCrew().map(c => ({ ...c.serialise(), race: k }))); s._h3 = { v: 0 }; return HOUSE3.ships[k] = s; } catch (e) { return HOUSE3.ships[k] = null; }
+  }
+  function _drawHouseShip(ctx, k, i, r, hot) {
+    const T = HOUSE3.top, col = CORP_DEFS[k].color, sh = _houseShip(k), x = r.x + 12, y = r.y + 12, w = r.w - 24, h = T + 22, t = (_corpPick?.t ?? 0) + i * 1.7; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    Iso.ashore(() => { ctx.save(); ctx.translate(x - 60 - i * 150, y - 210); ctx.scale(0.72, 0.72); Iso.ground(ctx, t * 0.55, 'siege'); ctx.restore(); });
+    let g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `${col}30`); g.addColorStop(0.55, 'rgba(6,9,18,0.30)'); g.addColorStop(1, 'rgba(6,9,18,0.96)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.30; UIKit.logo(ctx, k, x + w - 42, y + 38, 64); ctx.globalAlpha = 1;
+    if (sh) { const q = sh._h3; q.v += ((hot ? 1 : 0) - q.v) * 0.12; sh.roofAlpha = 1 - q.v; const b = Iso.HULLS[sh.layoutKey]?.body ?? [60, 700], N = Math.max(2, Math.round(sh.roomBounds().h / 70)), K = (w - 18) / (b[1] * 0.96) * (N > 2 ? 0.74 : 0.86) * (1 + 0.08 * q.v); try { Iso.moored(ctx, sh, x + w / 2 + 5 + 4 * Math.sin(t * 0.7), y + h * 0.50 + 3 * Math.sin(t * 0.9), K, [b[0] + b[1] / 2 - 22, 62 + N * 52], true); } catch (e) { /* a picture */ } }
+    ctx.restore(); ctx.fillStyle = `${col}88`; ctx.fillRect(x + 8, y + h, w - 16, 1);
+  }
   function _drawHouses(ctx, cx) {
+    const three = _houses3(), dy = three ? 74 : 0;
     const K = UIKit, caps = (Base.commanders?.() ?? []), F = CORP_KEYS.map(_houseFacts), top = { hp: Math.max(...F.map(f => f.hp)), air: Math.max(...F.map(f => f.air)) };
     const txt = (s, x, y, col, px, al = 'left', title = false) => { ctx.font = `${px}px ${title ? 'Orbitron' : 'Share Tech Mono'}, monospace`; ctx.fillStyle = col; ctx.textAlign = al; ctx.fillText(s, x, y); };
     CORP_KEYS.forEach((k, i) => {
@@ -1069,10 +1110,12 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       K.panel(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, { accent: col, house: col, glass: 0.95 });
       ctx.fillStyle = `${col}${hot ? '30' : '12'}`; ctx.fillRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
       if (hot) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 20; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1); ctx.restore(); }
+      if (three) { _drawHouseShip(ctx, k, i, r, hot); K.logo(ctx, k, r.x + 42, r.y + 172, 40); txt(D.label.toUpperCase(), r.x + 72, r.y + 180, col, 21, 'left', true); } else {
       K.logo(ctx, k, m, r.y + 52, 84);
-      txt(D.label.toUpperCase(), m, r.y + 112, col, 20, 'center', true);
+      txt(D.label.toUpperCase(), m, r.y + 112, col, 20, 'center', true); }
+      ctx.save(); ctx.translate(0, dy);
       ctx.font = '10px Share Tech Mono, monospace';
-      _wrapLines(ctx, D.trade ?? '', w).slice(0, 2).forEach((l, j) => txt(l, m, r.y + 129 + j * 12, '#a8b8cc', 10, 'center'));
+      _wrapLines(ctx, D.trade ?? '', w).slice(0, 2).forEach((l, j) => txt(l, m, r.y + 127 + j * 12, '#a8b8cc', 10, 'center'));
       const rule = (y) => { ctx.fillStyle = `${col}66`; ctx.fillRect(L, y, w, 1); };
       rule(r.y + 150);
       K.icon(ctx, C.gift[1], L + 11, r.y + 172, 22, col);
@@ -1095,26 +1138,29 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       K.icon(ctx, C.yard[0], L + 9, r.y + 348, 18, col); txt(C.yard[1], L + 26, r.y + 346, '#ffffff', 12); txt(C.yard[2], L + 26, r.y + 359, '#a8b8cc', 10);
       ctx.fillStyle = `${col}22`; ctx.fillRect(r.x + 10, r.y + 370, r.w - 20, 24);
       txt(C.play, m, r.y + 386, col, 11, 'center');
+      ctx.restore();
       if (caps.length) {
         const mine = caps.filter(c => c.race === k).length;
         txt(mine ? `${mine} of your captains ${mine > 1 ? 'are' : 'is'} ${D.label}` : 'none of your captains', m, r.y + r.h - 12, mine ? '#8fe0a0' : '#9a8f8f', 10, 'center');
       }
     });
-    const hint = 'click a house · ESC — back', y = CORP_PICK.Y + CORP_PICK.H;
+    const hint = 'click a house · ESC — back', y = _corpCardRect(0).y + _corpCardRect(0).h;
     txt(hint, cx, y + 26, '#c8d8f0', 11, 'center');
     ctx.restore();
   }
   function _drawCorpPick(ctx) {
+    const three = _houses3() && UIKit?.V57?.houses; if (three && _menuGround(ctx, Date.now() / 1000)) { /* the title's Moon (update411) */ } else
     if (typeof Renderer.drawMenuSky === 'function') Renderer.drawMenuSky(Date.now() / 1000); else Renderer.drawBackground(0);   // the title's sky
     const W = Renderer.getWidth(), H = Renderer.getHeight(), cx = W / 2;
     ctx.save();
     ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd27a'; ctx.font = '26px Orbitron, monospace';
-    ctx.fillText('CHOOSE YOUR HOUSE', cx, 110);
+    if (three) ctx.translate(0, -36); ctx.fillText('CHOOSE YOUR HOUSE', cx, 110);
     ctx.fillStyle = '#c8d8f0'; ctx.font = '12px Share Tech Mono, monospace';
     ctx.fillText('Four corporations run the Moon. Your captains come only from your house,', cx, 140);
     ctx.fillText('and a ship of your house will not fire on you — you trade with it instead.', cx, 158);
+    if (three) ctx.translate(0, 36);
     if (typeof UIKit !== 'undefined' && UIKit.V57?.houses) return _drawHouses(ctx, cx);
     const caps = (Base.commanders?.() ?? []);
     CORP_KEYS.forEach((k, i) => {
@@ -1696,6 +1742,11 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
    * because two copies of a selection rule drift the first time one of
    * them learns about a new kind of crewman.
    */
+  /* TAB IS THE MODULES' NOW (update411, jj 1.01: „TAB włącza i wyłącza info modułów, nasze i przeciwnika”): every module's plate on, or only the one under the pointer. Q walks down the crew list, as TAB did. */
+  function _crewKeys() {
+    if (Input.isPressed('KeyQ')) _cycleCrew();
+    if (Input.isPressed('Tab')) { if (typeof Iso !== 'undefined' && Iso.showPlates && Iso.on()) { Iso.showPlates(); Audio.sfx.uiClick?.(); } else _cycleCrew(); }
+  }
   function _cycleCrew() {
     const roster = Renderer.crewRoster({ playerShip: _playerShip, enemyShip: _enemyShip })
       .filter(c => c && c.isPlayer && c.alive && !c.isPet);
@@ -1852,7 +1903,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     // TAB is the CREW key on every screen (update74) — M and the button
     // are the view. They used to share TAB, so the same press did two
     // different things depending on what was up.
-    if (Input.isPressed('Tab')) _cycleCrew();
+    _crewKeys();
 
     if (btnClick || Input.isPressed('KeyM')) {
       _mapView = _mapView === 'map' ? 'ship' : 'map';
@@ -2236,7 +2287,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     ctx.fillStyle = '#fff2d0'; ctx.font = '20px Orbitron, monospace';
     ctx.fillText(ch.title, px + P, py + 54);
     const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
-    if (pc) { ctx.fillStyle = '#1a2436'; ctx.fillRect(px + P, py + 72, 108, 108); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, px + P, py + 72, 108, 108); }
+    if (pc) { ctx.fillStyle = '#1a2436'; ctx.fillRect(px + P, py + 72, 108, 108); ctx.imageSmoothingEnabled = pc.width > 48; ctx.drawImage(pc, px + P, py + 72, 108, 108); }
     if (SV) { SV.radioIn(ctx, px + P, py + 72, 108, 108, (sc.t ?? 0) - SV.OPEN.HOLD - 0.15); ctx.globalAlpha = rise.k; }   // he comes in over the radio
     ctx.fillStyle = '#e8f0ff'; ctx.font = '12px Share Tech Mono, monospace';
     const gname = Story.giverName?.(ch.giver) || giver.name || '';      // the marshal's is his keeper's (update301)
@@ -2302,7 +2353,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
     K.portraitFrame(ctx, fx, fy, FACE, FACE, { accent: '#ffd27a', lit: true });
     ctx.fillStyle = '#1a2436'; ctx.fillRect(fx, fy, FACE, FACE);
     const pc = (kp && typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
-    if (pc) { ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, fx, fy, FACE, FACE); }
+    if (pc) { ctx.imageSmoothingEnabled = pc.width > 48; ctx.drawImage(pc, fx, fy, FACE, FACE); }
     if (SV) { SV.radioIn(ctx, fx, fy, FACE, FACE, (sc.t ?? 0) - SV.OPEN.HOLD - 0.15); ctx.globalAlpha = rise.k; }
     // who, the act, the title, the brief
     const gname = Story.giverName?.(ch.giver) || giver.name || '';
@@ -4887,13 +4938,14 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const y = k.y + Math.sin(t * 1.3 + k.phase) * 2;
       if (k.state === 'towed') { _drawTow(ctx, k, t); return; }
       const hot = under === k, _i3 = typeof Iso !== 'undefined' && Iso.on();
+      if (hot && _i3 && !(done && !(body && sel.length))) { const go = sel.filter(c => c && !c.isPet && !c.dead).length > 0, H_ = go ? _salvageHatch() : null; Iso.sight(ctx, k.x, y, body ? 30 : 84, body ? 40 : 46, t, !go ? null : body ? (done ? 'BAG HIM' : 'SEARCH') : k.state === 'open' ? 'OPEN' : 'CUT IT OPEN', H_ ? { x: H_.x, y: H_.y } : null); }      // (update411)
       ctx.save();
       if (done) ctx.globalAlpha = body && hot && sel.length ? 1 : 0.7;
       if (_i3 && !body) Iso.crate(ctx, k, k.x, y, t, hot);
       const _i3body = _i3 && body && !!k.who && Iso.outside(ctx, k.who, k.x, y, 'drift', t, t * 0.25 + k.phase);
       ctx.translate(k.x, y);
       ctx.rotate(body ? t * 0.25 + k.phase : Math.sin(t * 0.7 + k.phase) * 0.12);
-      if (_i3body) { if (hot) { ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke(); } }
+      if (_i3body) { /* the sight is on him already (update411) */ }
       else if (body && k.who?.draw) {
         // a dead man of theirs, turning slowly in the dark (update187)
         const w = k.who, ox = w.x, oy = w.y, od = w.dead, nb = w._noHpBar;
@@ -4933,9 +4985,9 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
       const ours = body && k.who?.isPlayer, act = hot && sel.length > 0 && !k.by && !_bodyMenu;
       const ty = y + (body ? 32 : CH / 2 + 12);
       if (act) {                                             // what the buttons do, on a tag of its own (update395)
-        const L = body ? (done ? ['CLICK · BAG HIM'] : ['CLICK · SEARCH', 'RIGHT CLICK · SEARCH / BAG']) : [k.state === 'open' ? 'CLICK · OPEN' : 'CLICK · CUT IT OPEN'];
+        const L = body ? (done ? ['CLICK · BAG HIM'] : ['CLICK · SEARCH', 'RIGHT CLICK · SEARCH / BAG']) : [k.state === 'open' ? 'CLICK · OPEN' : 'CLICK · CUT IT OPEN']; if (_i3) L.shift();      // (its plate over it says the first: Iso.sight, update411)
         ctx.font = 'bold 9px Share Tech Mono, monospace';
-        const w = Math.max(...L.map(q => ctx.measureText?.(q)?.width ?? q.length * 5)) + 14, h = 7 + L.length * 11;
+        const w = Math.max(0, ...L.map(q => ctx.measureText?.(q)?.width ?? q.length * 5)) + 14, h = 7 + L.length * 11;
         if (_i3) { ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 4; }      // words alone, no black plate (update406, jj 30.12: „czarne tło … wyrzuć to")
         else { ctx.fillStyle = 'rgba(8,10,20,0.90)'; ctx.beginPath(); ctx.roundRect(k.x - w / 2, ty - 9, w, h, 3); ctx.fill(); ctx.strokeStyle = 'rgba(255,215,128,0.75)'; ctx.lineWidth = 1; ctx.stroke(); }
         L.forEach((q, i) => { ctx.fillStyle = i ? '#b9c6da' : '#ffd780'; ctx.fillText(q, k.x, ty + 2 + i * 11); }); ctx.shadowBlur = 0;
@@ -6300,7 +6352,7 @@ const MENU_FIGHT = { chargeScale: 0.45, minCharge: 1.8, evade: 0.15,
        Selection is REPLACED, never added to, so TAB is always "who am I
        commanding now" and never a way to build a group by accident —
        shift-click is what builds groups. */
-    if (Input.isPressed('Tab')) _cycleCrew();
+    _crewKeys();
     if (Input.isPressed('KeyL')) UI.toggleLog();      // the log window (update88)
 
     // Weapon hotkeys — select weapon (then click enemy room), double-tap = fire random

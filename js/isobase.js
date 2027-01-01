@@ -283,15 +283,16 @@ const IsoBase = (() => {
   }
   /* ── A PORT ── (update410, jj 1.01: „porty bardziej bym zrobił coś na wzór, jak wygląda hangar w bazie okno, do tego sklepiki powinny gdzieś być tam porozstawiane") a hall like the one at home, our ship in
      it, and the six booths on its floor: two by her stern, four along her side. `L`: for each, { who, shut, hot }, in the stalls' order. False: no picture of it. */
-  const BOOTHS = { at: [[-424, 140], [-112, 310], [-190, -300], [125, -330], [440, -340], [765, -345]], w: 320, h: 340, mid: [110, 96] }, PORT_Y = 330;
+  /* (update411, jj 1.01: „stoiska za duże w skali hangaru i statku”): a counter as high as a man's waist — `s` of what they were built at */
+  const BOOTHS = { at: [[-490, -110], [-180, 320], [-290, -270], [-20, -330], [290, -345], [600, -350]], w: 320, h: 340, mid: [110, 96], s: 0.66 }, PORT_Y = 330;
   const portWin = (win) => ({ ...win, k: Math.max(1, win.w / 1280), Y: win.y + 280 });
   const portHas = (ship) => on() && !!IMG.port && !!IMG.stalls && hallHas(ship);
-  function boothAt(V, i) { const B = BOOTHS, [x, d] = B.at[i], c = V.p(x + B.mid[0], HALL.floor - B.mid[1], d), q = V.k * K; return { x: c.x - B.w * q / 2, y: c.y - B.h * q / 2, w: B.w * q, h: B.h * q }; }
+  function boothAt(V, i) { const B = BOOTHS, [x, d] = B.at[i], c = V.p(x + B.mid[0] * B.s, HALL.floor - B.mid[1] * B.s, d), q = V.k * K * B.s; return { x: c.x - B.w * q / 2, y: c.y - B.h * q / 2, w: B.w * q, h: B.h * q }; }
   /** What of the window is booth `i`: its body, without the air about it. */
   function booth(win, i) { const r = boothAt(hallFor(null, portWin(win)), i); return { x: Math.round(r.x + r.w * 0.10), y: Math.round(r.y + r.h * 0.10), w: Math.round(r.w * 0.80), h: Math.round(r.h * 0.83) }; }
   function drawBooth(ctx, V, i, q = {}) {
     const B = BOOTHS, r = boothAt(V, i), put = (row) => ctx.drawImage(IMG.stalls, i * B.w, row * B.h, B.w, B.h, r.x, r.y, r.w, r.h), [x, d] = B.at[i]; ctx.save(); if (q.shut) ctx.filter = 'brightness(0.42) saturate(0.4)'; put(0);
-    if (!q.shut && q.who) { const f = V.p(x + 110, HALL.floor, d - 1); Iso.figure(ctx, { id: i * 7 + 3, suitColor: () => SUIT[q.who.race] ?? '#c9ced6', ...q.who, _facing: i % 2 ? -1 : 1, x: 0 }, f.x, f.y - 19 * V.k, V.k * 1.2, 'idle'); } put(1); ctx.restore();
+    if (!q.shut && q.who) { const f = V.p(x + 110 * B.s, HALL.floor, d + 8); Iso.figure(ctx, { id: i * 7 + 3, suitColor: () => SUIT[q.who.race] ?? '#c9ced6', ...q.who, _facing: i % 2 ? -1 : 1, x: 0 }, f.x, f.y - 5 * V.k, V.k * 1.02, 'idle'); } put(1); ctx.restore();
     if (q.hot) lit(ctx, () => { ctx.globalAlpha = 0.20 + 0.06 * Math.sin(Iso.now() * 4); put(0); });
   }
   function port(ctx, station, ship, ph, win, inside, L = []) { if (!portHas(ship)) return false; const S = portWin(win), some = (ids) => (V) => ids.forEach(i => drawBooth(ctx, V, i, L[i])); return !!launch(ctx, ship, ph, S, inside ? 0 : 1, { place: 'port', behind: some([0, 1]), front: some([5, 4, 3, 2]) }); }

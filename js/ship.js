@@ -7965,7 +7965,7 @@ class Ship {
         const rx = db.x + Utils.randFloat(0, db.w);
         const ry = db.y + Utils.randFloat(0, db.h);
         /* her rooms blowing one after another: the pixel blast when its sheet is there (update286) */
-        if (!(typeof PixFX !== 'undefined' && PixFX.spawn('hit_blast', rx, ry, { tag: 'dying' }))) {
+        if (typeof Iso !== 'undefined' && Iso.ownBlast?.(this)) { /* the 3D hull brings its own fire (update411) */ } else if (!(typeof PixFX !== 'undefined' && PixFX.spawn('hit_blast', rx, ry, { tag: 'dying' }))) {
           Particles.explosion(rx, ry, Utils.randFloat(0.5, 1.5));
         }
       }

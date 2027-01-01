@@ -217,7 +217,7 @@ const EventView = (() => {
     const textH = Math.max(1, lines.length) * LINE_H + 28;
     const bodyH = Math.max(us || them ? 172 : 0, textH);
     const n = ev?.choices?.length ?? 0;
-    const choicesH = n ? n * (CHOICE_H + CHOICE_GAP) - CHOICE_GAP : 0;
+    const rowH = _rowH(ev), choicesH = n ? n * (rowH + CHOICE_GAP) - CHOICE_GAP : 0;
     const PH = 66 + bodyH + 16 + choicesH + 34;
     const y = Math.max(8, Math.round(H / 2 - PH / 2));
     const by = y + 66;
@@ -229,7 +229,7 @@ const EventView = (() => {
       us: us ? { x: x + 24, y: by } : null,
       them: them ? { x: x + PANEL_W - 24 - COL_W, y: by } : null,
       choices: (ev?.choices ?? []).map((c, i) => ({
-        i, x: x + 24, y: cy + i * (CHOICE_H + CHOICE_GAP), w: PANEL_W - 48, h: CHOICE_H,
+        i, x: x + 24, y: cy + i * (rowH + CHOICE_GAP), w: PANEL_W - 48, h: rowH,
       })),
       hintY: y + PH - 14,
     };
@@ -278,6 +278,42 @@ const EventView = (() => {
     if (r.fuel < 0 && !/He2/.test(label)) out.push('[-]{he2:He2}[/]');
     if (pos(r.missiles)) out.push('[+]{missile:missiles}[/]');
     return out.join('  ');
+  }
+
+  /* THE SAME, IN PICTURES, THE CREW'S APART FROM THE SHIP'S (update411, jj 1.01: „okno z wyborem — info powinno być z ikonkami (powietrze to ikona itd.) i oddzielone, co dotyczy załogi, a co statku”): under the answer two
+     columns, CREW and SHIP, each thing its icon and its number — green what comes, red what goes, amber what may go wrong. [{ g: 'crew' | 'ship', icon, t, k: '+' | '-' | '!' | '.' }] */
+  function effects(c) {
+    const r = c?.result ?? {}, out = [], amt = (x) => (Array.isArray(x) ? (x[0] === x[1] ? `${Math.abs(x[0])}` : `${Math.min(Math.abs(x[0]), Math.abs(x[1]))}–${Math.max(Math.abs(x[0]), Math.abs(x[1]))}`) : `${Math.abs(x)}`);
+    const way = (x) => (Array.isArray(x) ? (x[1] > 0 ? '+' : x[0] < 0 ? '-' : null) : x > 0 ? '+' : x < 0 ? '-' : null), put = (g, icon, t, k) => out.push({ g, icon, t, k });
+    if (r.cost > 0) put('ship', 'credits', `−${r.cost} CC`, '-');
+    for (const [key, icon, unit] of [['scrap', 'credits', ' CC'], ['fuel', 'fuel', ''], ['air', 'air', ' L'], ['missiles', 'ammo', '']]) { const w = way(r[key]); if (w && !(key === 'scrap' && (r.dockWreck || r.cost > 0 && w === '-'))) put('ship', icon, `${w === '+' ? '+' : '−'}${amt(r[key])}${unit}`, w); }
+    if (r.housePay?.tankFuel) put('ship', 'fuel', `+${r.housePay.tankFuel}`, '+'); if (r.housePay?.tankAir) put('ship', 'air', `+${r.housePay.tankAir} L`, '+');
+    if (r.weaponReward) put('ship', 'dmg', (typeof WEAPON_DEFS !== 'undefined' && WEAPON_DEFS[r.weaponReward]?.label) || 'a gun', '+');
+    if (r.system_upgrade) put('ship', 'mod_' + r.system_upgrade, `${(typeof SYSTEM_DEFS !== 'undefined' && SYSTEM_DEFS[r.system_upgrade]?.label) || r.system_upgrade} +1`, '+');
+    if (r.system_damage) put('ship', 'repair', 'a module may break', '!'); if (r.combat) put('ship', 'fight', 'a fight', '!');
+    if (r.dockWreck) { put('ship', 'cargo', `dock ${r.seconds ?? ''} s`, '.'); if (r.hazard) put('ship', 'fire', 'she is venting', '!'); }
+    if (r.destroyDerelict) put('ship', 'credits', r.takeBody ? '+ CC for his body' : '+ CC for the wreck', '+'); if (r.searchDerelict) put('crew', 'crew', 'go aboard', '.');
+    if (r.crew) put('crew', 'crew', '+1 hand', '+'); if (r.pet) put('crew', 'pet', '+ a pet', '+'); if (r.risk === 'crew_damage') put('crew', 'medical', 'may get hurt', '!');
+    if (r.dockWreck) { const no = typeof Commander !== 'undefined' && Commander.orderRefusal ? Commander.orderRefusal('board') : null; if (!no) put('crew', 'crew', 'a party boards', '.'); else if (Commander.active?.()) put('crew', 'knowledge', `boarding: ${Commander.orderCost?.('board') ?? 5}, have ${Math.floor(Commander.knowledge?.(Commander.active()) ?? 0)}`, '-'); else put('crew', 'knowledge', 'no commander to board', '-'); }
+    return out;
+  }
+  const KCOL = { '+': '#3df0a0', '-': '#ff6f80', '!': '#ffc04a', '.': '#bcd0ea' }, TALL_H = 60;
+  /** Rows are taller where there is something to show under the answers. */
+  const _rowH = (ev) => (KIT_ON() && (ev?.choices ?? []).some(c => effects(c).length || (c.result?.karma && typeof Commander !== 'undefined' && Commander.active?.())) ? TALL_H : CHOICE_H);
+  function _effIcon(ctx, name, x, y, z, col) {
+    if (name === 'crew' || name === 'pet') { if (typeof UIKit !== 'undefined' && UIKit.icon && UIKit.icon(ctx, name === 'crew' ? 'crew' : 'paw', x + z / 2, y + z / 2, z, col) !== false) return; }
+    const T = typeof RichText !== 'undefined' && RichText.TERMS[name]; if (T && RichText.drawIcon(ctx, { icon: T.icon, sprite: T.sprite, col }, x, y, z)) return; if (typeof Renderer !== 'undefined' && Renderer.drawStatIcon) Renderer.drawStatIcon(ctx, name, x, y, z, col);
+  }
+  /** The two columns under an answer. */
+  function _drawEffects(ctx, c, r, x0, km) {
+    const E = effects(c); if (km) E.push({ g: 'crew', icon: 'maat', t: `${km > 0 ? '+' : ''}${km} Ma'at`, k: km > 0 ? '+' : '-' });
+    const mid = r.x + Math.round(r.w * 0.44), y = r.y + 31, h = 21;
+    [['crew', 'CREW', x0, mid - 10, '#6cc4ff'], ['ship', 'SHIP', mid, r.x + r.w - 12, '#e9bd62']].forEach(([g, word, a, b, col]) => {
+      const L = E.filter(e => e.g === g); ctx.save(); ctx.globalAlpha *= L.length ? 1 : 0.38; ctx.fillStyle = 'rgba(4,8,16,0.55)'; ctx.beginPath(); ctx.roundRect(a, y, b - a, h, 3); ctx.fill(); ctx.fillStyle = col; ctx.fillRect(a, y + 2, 2, h - 4);
+      ctx.font = 'bold 9px Share Tech Mono, monospace'; ctx.textAlign = 'left'; ctx.fillText(word, a + 8, y + 14); let x = a + 40;
+      if (!L.length) { ctx.fillStyle = '#7a8aa0'; ctx.font = '11px Share Tech Mono, monospace'; ctx.fillText('—', x, y + 14.5); }
+      ctx.font = 'bold 12px Share Tech Mono, monospace'; L.forEach(e => { const w = ctx.measureText(e.t).width; if (x + 17 + w > b) return; _effIcon(ctx, e.icon, x, y + 3, 15, KCOL[e.k]); ctx.fillStyle = KCOL[e.k]; ctx.fillText(e.t, x + 19, y + 15); x += 19 + w + 13; }); ctx.restore();
+    });
   }
 
   /* ── DRAWING ──────────────────────────────────────────── */
@@ -404,7 +440,8 @@ const EventView = (() => {
       face.blink = blinking(seed, v.t);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      const paint = () => CrewArt.portrait(ctx, fx, fy, colour, face, PORTRAIT);
+      const rec3 = { name: sp.name ?? sp.rec?.name, race: sp.rec?.race ?? sp.race ?? null, faceSeed: seed, suitColor: () => colour, _talk: v.mouth[who].shape };      // the head he has on the deck, its mouth going (update411)
+      const paint = () => (typeof Iso !== 'undefined' && Iso.ready && Iso.ashore(() => Iso.face(ctx, rec3, fx, fy, PORTRAIT))) || CrewArt.portrait(ctx, fx, fy, colour, face, PORTRAIT);
       if (typeof Palette === 'undefined') paint(); else Palette.raw(paint);
       ctx.restore();
     }
@@ -613,6 +650,7 @@ const EventView = (() => {
         ctx.textAlign = 'left';
         ctx.fillStyle = km ? tone.line : (on ? '#ffe2a8' : COL.speech);
         ctx.font = '14px Share Tech Mono, monospace';
+        if (r.h === TALL_H) { ctx.fillText(_fit(ctx, c.label, r.x + r.w - 14 - labelX), labelX, r.y + 21); _drawEffects(ctx, c, r, labelX, km); ctx.globalAlpha = 1; return; }      // (update411)
         ctx.fillText(c.label, labelX, r.y + 24);
       } else {
       ctx.fillStyle = on ? tone.fill : 'rgba(16,24,42,0.95)';
@@ -667,7 +705,7 @@ const EventView = (() => {
 
   return {
     CPS, PORTRAIT, PANEL_W,
-    owners, mouthFor, delayAfter, wrap, blinking, choiceHint,
+    owners, mouthFor, delayAfter, wrap, blinking, choiceHint, effects,
     open, reset, view, done, skip, speaking, update, layout, draw,
   };
 })();

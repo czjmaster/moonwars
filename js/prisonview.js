@@ -394,7 +394,7 @@ const PrisonView = (() => {
     const f = CrewArt.portraitCanvas(KEEPERS[i]);
     const p = _in();
     F(x + p, y + 40, 72, 72, '#05070d');
-    if (f) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(f, x + p + 2, y + 42, 68, 68); ctx.restore(); }
+    if (f) { ctx.save(); ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, x + p + 2, y + 42, 68, 68); ctx.restore(); }
     for (let bx = x + p + 4; bx < x + p + 70; bx += 10) F(bx, y + 40, 2, 72, 'rgba(90,96,110,0.8)');
     T(KEEPERS[i].name, x + p + 84, y + 56, '#e8f4ff', 12, 'left', true);
     wrap(SAYS[i], x + p + 84, y + 74, w - 2 * p - 84, 13, '#a8b8cc', 10);
@@ -402,7 +402,7 @@ const PrisonView = (() => {
   function _face(name, race, x, y, s) {
     const f = CrewArt.portraitCanvas({ name, race }, { bare: true, asleep: true });
     if (!f) return;
-    ctx.save(); ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = false; ctx.drawImage(f, x, y, s, s); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, x, y, s, s); ctx.restore();
     F(x, y, s, s, 'rgba(120,200,255,0.25)');
   }
 

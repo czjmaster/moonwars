@@ -1636,7 +1636,7 @@ const BaseScreen = (() => {
     T('WANTED', x + W / 2, y + 38, '#a8241c', 22, 'center', true, 'Orbitron');
     const fs = Math.min(W - 50, H - 110), fx = x + W / 2 - fs / 2, fy = y + 46;
     const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
-    if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
+    if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
     if (typeof Commander !== 'undefined' && Commander.SYNDICATE?.on) {      // whose man he is: the skull, stamped in red ink over the paper (update383)
       ctx.save(); ctx.translate(x + W - 34, fy + fs - 20); ctx.rotate(0.16); ctx.globalAlpha = 0.9;
       Commander.skull(ctx, 0, 0, 44, { col: '#b3201a' }); ctx.restore();
@@ -1676,7 +1676,7 @@ const BaseScreen = (() => {
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: p.name, race: p.race }, { bare: true }) : null;
         F(fx - 2, fy + 40, 40, 58, '#c8742a'); F(fx - 2, fy + 40, 40, 4, '#e09040');
         F(fx + 4, fy + 98, 11, 16, '#5a3a1a'); F(fx + 21, fy + 98, 11, 16, '#5a3a1a');
-        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx - 4, fy - 4, 44, 44); ctx.restore(); }
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, fx - 4, fy - 4, 44, 44); ctx.restore(); }
         ctx.fillStyle = 'rgba(4,6,10,0.8)'; ctx.fillRect(c.x, c.y + c.h + 2 + k * 12, c.w, 12);
         T(_clip(ctx, p.name, c.w - 8), c.x + c.w / 2, c.y + c.h + 12 + k * 12, '#e8c090', 9, 'center');
       });
@@ -1717,7 +1717,7 @@ const BaseScreen = (() => {
     const C = R.card, Fc = R.face, L = C.x + 148, U = typeof UIKit !== 'undefined' ? UIKit : null;
     F(Fc.x - 2, Fc.y - 2, Fc.w + 4, Fc.h + 4, '#6a5030'); F(Fc.x, Fc.y, Fc.w, Fc.h, '#d2b888');
     const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
-    if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, Fc.x + 2, Fc.y + 2, Fc.w - 4, Fc.h - 4); ctx.restore(); }
+    if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, Fc.x + 2, Fc.y + 2, Fc.w - 4, Fc.h - 4); ctx.restore(); }
     if (hunted && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, Fc.x + Fc.w / 2, Fc.y + Fc.h / 2, Fc.w / 2 - 8, 'rgba(255,124,32,0.9)');
     ctx.font = 'bold 19px Share Tech Mono, monospace';
     T(_clip(ctx, w.name, C.x + C.w - 14 - L), L, C.y + 58, '#f4ead0', 19, 'left', true);
@@ -1826,7 +1826,7 @@ const BaseScreen = (() => {
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: p.name, race: p.race }, { bare: true }) : null;
         F(fx - 2, fy + 40, 40, 58, '#c8742a'); F(fx - 2, fy + 40, 40, 4, '#e09040');          // the orange jumpsuit
         F(fx + 4, fy + 98, 11, 16, '#5a3a1a'); F(fx + 21, fy + 98, 11, 16, '#5a3a1a');
-        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx - 4, fy - 4, 44, 44); ctx.restore(); }
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, fx - 4, fy - 4, 44, 44); ctx.restore(); }
         T(_clip(ctx, p.name, c.w - 12), c.x + c.w / 2, c.y + c.h + 14 + k * 12, '#c8a070', 9, 'center');
       });
       for (let bx = c.x + 8; bx < c.x + c.w - 4; bx += 14) { F(bx, c.y + 6, 4, c.h - 6, '#4a4038'); F(bx, c.y + 6, 1, c.h - 6, '#7a6a58'); }
@@ -1885,7 +1885,7 @@ const BaseScreen = (() => {
     const Fc = R.face;
     F(Fc.x, Fc.y, Fc.w, Fc.h, '#9a8a70');
     const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: w.name, race: w.race }, { bare: true }) : null;
-    if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, Fc.x + 2, Fc.y + 2, Fc.w - 4, Fc.h - 4); ctx.restore(); }
+    if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, Fc.x + 2, Fc.y + 2, Fc.w - 4, Fc.h - 4); ctx.restore(); }
     if (hunted && typeof MapNode !== 'undefined') MapNode.drawCrosshair(ctx, Fc.x + Fc.w / 2, Fc.y + Fc.h / 2, Fc.w / 2 - 8, 'rgba(255,124,32,0.9)');
     T(_clip(ctx, w.name, 200), C.x + 146, C.y + 54, '#f0e2c0', 16, 'left', true);
     T(`${(typeof CORP_DEFS !== 'undefined' && CORP_DEFS[w.race]?.label) || w.race}`, C.x + 146, C.y + 72, '#9a8a70', 11);
@@ -3367,7 +3367,7 @@ const BaseScreen = (() => {
         P(x + 10, y + 80, w - 20, 3, '#2a3242'); P(x + 10, y + h - 40, w - 20, 3, '#2a3242');
         // his face — bare, asleep
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: true }) : null;
-        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + w / 2 - 30, y + 8, 60, 60); ctx.restore(); }
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, x + w / 2 - 30, y + 8, 60, 60); ctx.restore(); }
         if (rec.virus) T('☣', x + 8, y + 24, '#7dff4a', 14, 'left', true);
         const zp = (t * 0.6 + String(rec.name).length * 0.37) % 1;
         T('z', x + w - 18 + zp * 8, y + 22 - zp * 14, `rgba(200,220,255,${(0.9 - zp * 0.9).toFixed(2)})`, Math.round(10 + zp * 5), 'left', true);
@@ -3466,7 +3466,7 @@ const BaseScreen = (() => {
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: !aboard }) : null;
         const fs = 64, fx = x + w / 2 - fs / 2, fy = y + 46;      // in the middle of the bunk (update365, jj: „obniż twarze”)
         P(fx - 2, fy - 2, fs + 4, fs + 4, 'rgba(6,10,18,0.75)');
-        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, fx, fy, fs, fs); ctx.restore(); }
         ctx.strokeStyle = aboard ? '#1aff8c88' : '#3a4a64'; ctx.lineWidth = 1; ctx.strokeRect(fx - 1.5, fy - 1.5, fs + 3, fs + 3);
         T(aboard ? 'ON BOARD' : 'STAYS HOME', x + w / 2, fy + fs + 16, aboard ? '#1aff8c' : '#7ad0ff', 11, 'center', true);
         if (!aboard) {
@@ -3534,7 +3534,7 @@ const BaseScreen = (() => {
         P(x + w / 2 - 34, y + 16, 68, 68, '#0a0f18');
         ctx.strokeStyle = aboard ? '#1aff8c66' : '#3a4a64'; ctx.lineWidth = 1; ctx.strokeRect(x + w / 2 - 33.5, y + 16.5, 67, 67);
         const face = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas(rec, { bare: true, asleep: !aboard }) : null;
-        if (face) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + w / 2 - 32, y + 18, 64, 64); ctx.restore(); }
+        if (face) { ctx.save(); ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, x + w / 2 - 32, y + 18, 64, 64); ctx.restore(); }
         if (aboard) {
           T('ON BOARD', x + w / 2, y + 108, '#1aff8c', 12, 'center', true);
           T(`${typeof crewPron === 'function' ? crewPron(rec).his : 'his'} bunk waits`, x + w / 2, y + 124, '#6a8a7a', 10, 'center');   // her bunk, for a her
@@ -5120,7 +5120,7 @@ const BaseScreen = (() => {
   function _vipFace(ctx, j, x, y, size) {
     const f = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: j.client, race: j.race ?? 'terra' }, { bare: true }) : null;
     if (!f) return;
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(f, x, y, size, size); ctx.restore();
+    ctx.save(); ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, x, y, size, size); ctx.restore();
   }
 
   /** A transport's men, bare faces on the orange of the jumpsuit, side by side (update163). */
@@ -5130,7 +5130,7 @@ const BaseScreen = (() => {
       const fx = x + (n > 1 ? k * (size - s) : 0), fy = y + (n > 1 ? k * (size - s) : 0);
       ctx.fillStyle = '#7a3a10'; ctx.fillRect(fx, fy, s, s);
       const f = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: m.name, race: m.race ?? 'terra' }, { bare: true }) : null;
-      if (f) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(f, fx, fy, s, s); ctx.restore(); }
+      if (f) { ctx.save(); ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, fx, fy, s, s); ctx.restore(); }
       ctx.fillStyle = 'rgba(224,112,32,0.85)'; ctx.fillRect(fx, fy + s - Math.round(s * 0.18), s, Math.round(s * 0.18));
       ctx.strokeStyle = '#c9a6ff'; ctx.lineWidth = 1; ctx.strokeRect(fx + 0.5, fy + 0.5, s - 1, s - 1);
     });
@@ -5158,7 +5158,7 @@ const BaseScreen = (() => {
           const sx = x0 + i * (sw + 8);
           F(sx, by - 74, sw, 76, '#5a6478'); F(sx + 4, by - 70, sw - 8, 68, 'rgba(127,212,255,0.25)');
           const f = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: m.name, race: m.race ?? 'terra' }, { bare: true, asleep: true }) : null;
-          if (f) { ctx.save(); ctx.globalAlpha = 0.7; ctx.imageSmoothingEnabled = false; ctx.drawImage(f, sx + 5, by - 66, 40, 40); ctx.restore(); }
+          if (f) { ctx.save(); ctx.globalAlpha = 0.7; ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, sx + 5, by - 66, 40, 40); ctx.restore(); }
         });
       } else {
         const cw = 2 * P - 4, ch = P - 4, per = Math.max(1, Math.floor((pl.w - 20) / (cw + 4)));
@@ -5326,7 +5326,7 @@ const BaseScreen = (() => {
           const sx = bx + k * 58;
           F(sx, L.y + 40, 50, 66, '#5a6478'); F(sx + 4, L.y + 44, 42, 58, 'rgba(127,212,255,0.25)');
           const f = (typeof CrewArt !== 'undefined') ? CrewArt.portraitCanvas({ name: m.name, race: m.race ?? 'terra' }, { bare: true, asleep: true }) : null;
-          if (f) { ctx.save(); ctx.globalAlpha = 0.7; ctx.imageSmoothingEnabled = false; ctx.drawImage(f, sx + 5, L.y + 48, 40, 40); ctx.restore(); }
+          if (f) { ctx.save(); ctx.globalAlpha = 0.7; ctx.imageSmoothingEnabled = f.width > 48; ctx.drawImage(f, sx + 5, L.y + 48, 40, 40); ctx.restore(); }
           F(sx + 5, L.y + 88, 40, 10, 'rgba(224,112,32,0.6)'); F(sx + 23, L.y + 100, 4, 2, '#9fe8ff');
         });
       }
@@ -7119,11 +7119,41 @@ const BaseScreen = (() => {
     ctx.fillRect(x - 5, y - 3, 10, 7); ctx.restore();
   }
 
+  /* THE SYSTEM, PAINTED (update411, jj 1.01: „mapa Układu Słonecznego — jeśli się da, ładniejsza/lepsza”): every body its own ball (tools/orrery.py, art/orrery.webp), its day on the side of the Sun and its night on the
+     other; the Sun burning with a corona that breathes; on every orbit the light its planet has left behind it; the belt between Mars and Jupiter; the Milky Way across the sky. */
+  const ORR = { cell: 220, r: 0.84, at: ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'luna', 'phobos', 'deimos', 'io', 'europa', 'ganymede', 'enceladus', 'titan', 'triton', 'ring'] }, SUN_R = 23;
+  const ORR_AIR = { venus: '255,232,170', earth: '150,190,230', uranus: '180,240,245', neptune: '110,160,255', titan: '255,190,100', jupiter: '255,220,180', saturn: '255,236,190', mars: '255,170,120' };
+  function _orrCell(ctx, key, x, y, r) { const i = ORR.at.indexOf(key), im = _art('orrery'); if (i < 0 || !im) return false; const d = r * 2 / ORR.r, c = ORR.cell; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, i % 5 * c, Math.floor(i / 5) * c, c, c, x - d / 2, y - d / 2, d, d); return true; }
+  function _orrBody(ctx, key, x, y, r, V, lit = 1) {
+    const a = Math.atan2(y - V.cy, x - V.cx), air = ORR_AIR[key]; ctx.save();
+    const ring = (front) => { const R = r * 2.35; ctx.save(); ctx.translate(x, y); ctx.rotate(-0.38); ctx.beginPath(); ctx.rect(-R * 1.1, front ? 0 : -R, R * 2.2, R); ctx.clip(); ctx.scale(1, 0.36); ctx.globalAlpha *= 0.92; const c = ORR.cell, i = ORR.at.indexOf('ring'); ctx.drawImage(_art('orrery'), i % 5 * c, Math.floor(i / 5) * c, c, c, -R, -R, R * 2, R * 2); ctx.restore(); };
+    if (key === 'saturn') ring(false);
+    if (air) { const g = ctx.createRadialGradient(x - Math.cos(a) * r * 0.25, y - Math.sin(a) * r * 0.25, r * 0.85, x, y, r * 1.38); g.addColorStop(0, `rgba(${air},0.42)`); g.addColorStop(1, `rgba(${air},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.4, 0, 7); ctx.fill(); }
+    ctx.globalAlpha *= lit; ctx.fillStyle = '#05070c'; ctx.beginPath(); ctx.arc(x, y, r * 0.985, 0, 7); ctx.fill(); _orrCell(ctx, key, x, y, r); ctx.globalAlpha /= lit;
+    const g = ctx.createLinearGradient(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r, y + Math.sin(a) * r); g.addColorStop(0, 'rgba(255,246,224,0.16)'); g.addColorStop(0.34, 'rgba(0,0,0,0)'); g.addColorStop(0.62, 'rgba(2,4,12,0.62)'); g.addColorStop(1, 'rgba(1,2,8,0.92)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r + 0.3, 0, 7); ctx.fill();
+    if (key === 'saturn') ring(true); ctx.restore();
+  }
+  /** What lies behind the bodies: the orbits with their trails, the belt, the Sun. */
+  function _orrBack(ctx, O, V) {
+    const t = _blink, deg = Math.PI / 180;
+    Object.values(O.planets).forEach(p => {
+      const home = p.key === 'earth', th = -p.lon * deg; ctx.lineWidth = 1; ctx.strokeStyle = home ? 'rgba(120,200,255,0.26)' : 'rgba(150,180,225,0.13)'; ctx.beginPath(); ctx.ellipse(V.cx, V.cy, p.R, p.R * V.tilt, 0, 0, 7); ctx.stroke();
+      const c = home ? '120,215,255' : '206,220,246', n = 26, arc = 1.9; for (let i = 0; i < n; i++) { const a0 = th + arc * i / n, k = 1 - i / n; ctx.strokeStyle = `rgba(${c},${(home ? 0.75 : 0.42) * k * k})`; ctx.lineCap = 'butt'; ctx.lineWidth = 0.7 + 1.3 * k; ctx.beginPath(); ctx.ellipse(V.cx, V.cy, p.R, p.R * V.tilt, 0, a0, a0 + arc / n); ctx.stroke(); }
+    });
+    const A = O.planets.mars.R, B = O.planets.jupiter.R; for (let i = 0; i < 340; i++) { const h = (n) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }, R = A + (B - A) * (0.38 + 0.36 * (h(1) + h(2)) / 2), a = h(3) * 6.283 - t * 0.006 * (1 + h(4)), z = 0.5 + 0.9 * h(5) * h(5); ctx.fillStyle = `rgba(${200 + 40 * h(6) | 0},${184 + 30 * h(6) | 0},160,${0.22 + 0.5 * h(7)})`; ctx.fillRect(V.cx + Math.cos(a) * R - z / 2, V.cy + Math.sin(a) * R * V.tilt + (h(8) - 0.5) * 5 - z / 2, z, z); }
+    const X = V.cx, Y = V.cy, r = SUN_R * 0.82; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const [R, a] of [[r * 7.5, 0.16], [r * 3.6, 0.38 + 0.04 * Math.sin(t * 1.3)], [r * 1.9, 0.75]]) { const g = ctx.createRadialGradient(X, Y, r * 0.5, X, Y, R); g.addColorStop(0, `rgba(255,214,130,${a})`); g.addColorStop(0.35, `rgba(255,150,50,${a * 0.45})`); g.addColorStop(1, 'rgba(255,110,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, R, 0, 7); ctx.fill(); }
+    ctx.translate(X, Y); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + t * 0.02, l = r * (1.9 + 0.9 * Math.abs(Math.sin(i * 2.7 + t * 0.35))), w = 0.07; const g = ctx.createRadialGradient(0, 0, r, 0, 0, l); g.addColorStop(0, 'rgba(255,200,110,0.20)'); g.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(Math.cos(a - w) * r, Math.sin(a - w) * r); ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l); ctx.lineTo(Math.cos(a + w) * r, Math.sin(a + w) * r); ctx.fill(); } ctx.restore();
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(t * 0.015); _orrCell(ctx, 'sun', 0, 0, r); ctx.restore();
+  }
+
   function _drawDest(ctx, W, H, b) {
     const R = _destRects(W, H);
     ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
-    Renderer.drawBackground(0);
-    ctx.fillStyle = 'rgba(2,4,9,0.78)'; ctx.fillRect(0, 0, W, H);
+    const fine = !!_art('orrery'), sky = _art('orrery_sky');            // the painted system (update411)
+    if (sky) { const z = 1 + 0.05 * (_orrZoom - 1); ctx.drawImage(sky, W / 2 - W * z / 2 + _orrPan.x * 0.05, H / 2 - H * z / 2 + _orrPan.y * 0.05, W * z, H * z); ctx.fillStyle = 'rgba(2,4,10,0.46)'; ctx.fillRect(0, 0, W, H); }
+    else { Renderer.drawBackground(0);
+    ctx.fillStyle = 'rgba(2,4,9,0.78)'; ctx.fillRect(0, 0, W, H); }
     // ── THE SOLAR SYSTEM, AS IT STANDS TODAY (update114) ──
     const now = _orreryNow();
     const O = orreryLayout(now);
@@ -7133,6 +7163,7 @@ const BaseScreen = (() => {
     ctx.beginPath(); ctx.rect(M.x, M.y - 92, M.w, M.h + 92); ctx.clip();   // the zoomed map stays left of the panel
     // the Sun at the centre
     ctx.save();
+    if (fine) _orrBack(ctx, O, V); else {
     const sg = ctx.createRadialGradient ? ctx.createRadialGradient(V.cx, V.cy, 2, V.cx, V.cy, 44) : null;
     if (sg) { sg.addColorStop(0, 'rgba(255,240,190,1)'); sg.addColorStop(0.22, 'rgba(255,190,80,0.8)'); sg.addColorStop(1, 'rgba(255,120,30,0)');
       ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(V.cx, V.cy, 44, 0, Math.PI * 2); ctx.fill(); }
@@ -7142,7 +7173,7 @@ const BaseScreen = (() => {
     Object.values(O.planets).forEach(p => {
       ctx.strokeStyle = p.key === 'earth' ? 'rgba(77,184,255,0.30)' : 'rgba(77,184,255,0.11)';
       ctx.beginPath(); ctx.ellipse(V.cx, V.cy, p.R, p.R * V.tilt, 0, 0, Math.PI * 2); ctx.stroke();
-    });
+    }); }
     ctx.restore();
     ctx.restore();
 
@@ -7192,23 +7223,25 @@ const BaseScreen = (() => {
           ctx.lineTo(x0 + (dx > 0 ? -iw - 2 : w + 2), y + dy - 4); ctx.stroke();
         }
         if (icon) icon(x0 - iw + 3, y + dy - 3);
-        ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align;
-        ctx.fillText(text, x + dx, y + dy);
+        ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align; if (fine) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; }
+        ctx.fillText(text, x + dx, y + dy); ctx.shadowBlur = 0;
         ctx.textAlign = 'left';
         return;
       }
     };
 
     // Every disc (and the Sun) is ground no label may stand on.
-    placed.push({ x: V.cx - 12, y: V.cy - 12, w: 24, h: 24 });
+    const big = fine ? 1.5 * Math.pow(V.zoom, 0.35) : 1, sr = fine ? SUN_R : 12;
+    placed.push({ x: V.cx - sr, y: V.cy - sr, w: sr * 2, h: sr * 2 });
     Object.values(O.planets).forEach(p => {
-      const rr = p.ring ? p.size * 1.9 : p.size;
-      placed.push({ x: p.sx - rr - 1, y: p.sy - p.size - 1, w: rr * 2 + 2, h: p.size * 2 + 2 });
+      const rr = (p.ring ? p.size * 1.9 : p.size) * big, ph = p.size * big;
+      placed.push({ x: p.sx - rr - 1, y: p.sy - ph - 1, w: rr * 2 + 2, h: ph * 2 + 2 });
     });
     const onMap = (x, y, r = 0) => x + r >= M.x && x - r <= M.x + M.w && y + r >= 0 && y - r <= 720;   // zoomed, some are off it
-    const sz = Math.pow(V.zoom, 0.35);                      // the discs grow a little as the map comes closer (update333)
+    const sz = Math.pow(V.zoom, 0.35) * (fine ? 1.5 : 1);                      // the discs grow a little as the map comes closer (update333)
     Object.values(O.planets).forEach(p => {
       if (!onMap(p.sx, p.sy, p.size * sz * 2)) return;
+      if (fine) _orrBody(ctx, p.key, p.sx, p.sy, p.size * sz, V); else
       _destPlanet(ctx, p.sx, p.sy, p.size * sz, p.c1, p.c2, { bands: p.bands, ring: p.ring });
       label(p.label, p.sx, p.sy + p.size * sz + 14, '9px Orbitron, monospace', p.key === 'earth' ? '#c8d8f0' : '#93a7c2');
     });
@@ -7238,6 +7271,7 @@ const BaseScreen = (() => {
         ctx.save(); ctx.strokeStyle = '#1aff8c'; ctx.lineWidth = 2; ctx.globalAlpha = 0.95; ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 3, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 0.45 * (1 - pu); ctx.beginPath(); ctx.arc(m.sx, m.sy, m.size + 5 + pu * 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
+      if (fine) _orrBody(ctx, m.key, m.sx, m.sy, m.size * 1.35 * Math.pow(V.zoom, 0.25), V, open ? 1 : 0.72); else
       _destPlanet(ctx, m.sx, m.sy, m.size, open ? '#f0f2f6' : '#8a93a6', open ? '#7a8496' : '#2c3344');
       const clear = open && _tidy() ? 8 : 0;                  // past her own rings (update392): the last letter lay on them
       const lx = m.sx + m.size + 5 + clear, ly = m.sy + 4;
@@ -7809,7 +7843,7 @@ const BaseScreen = (() => {
       if (!_trimOn()) { ctx.fillStyle = col; ctx.fillRect(K.x, K.y, 3, K.h); }      // not across the gold edge and its stones (update392)
       if (kp) {
         const pc = (typeof CrewArt !== 'undefined' && CrewArt.portraitCanvas) ? CrewArt.portraitCanvas(kp) : null;
-        if (pc) { ctx.save(); ctx.fillStyle = '#1a2436'; ctx.fillRect(K.x + 12, K.y + 8, 88, 88); ctx.imageSmoothingEnabled = false; ctx.drawImage(pc, K.x + 12, K.y + 8, 88, 88); ctx.restore(); }
+        if (pc) { ctx.save(); ctx.fillStyle = '#1a2436'; ctx.fillRect(K.x + 12, K.y + 8, 88, 88); ctx.imageSmoothingEnabled = pc.width > 48; ctx.drawImage(pc, K.x + 12, K.y + 8, 88, 88); ctx.restore(); }
         ctx.textAlign = 'left';
         ctx.fillStyle = '#e8f4ff'; ctx.font = '13px Share Tech Mono, monospace';
         ctx.fillText(`"${kp.name}"`, K.x + 114, K.y + 26);

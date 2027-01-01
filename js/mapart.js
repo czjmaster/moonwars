@@ -121,6 +121,7 @@ const MapArt = (() => {
 
   /** How far down a picture's top edge is at `u` (0…1 across): where a lamp on its roof stands. */
   function roofAt(p, u) {
+    if (!p.s) return p.ph * (0.30 - 0.22 * u);      // the model leans: higher to the right (update411)
     if (!p.roof) {
       const d = pixels(p.s), W = p.s.width, H = p.s.height; p.roof = new Array(W).fill(0);
       if (d) for (let x = 0; x < W; x++) { let y = 0; while (y < H - 1 && d[(y * W + x) * 4 + 3] <= 128) y++; p.roof[x] = y / H; }
@@ -444,8 +445,23 @@ const MapArt = (() => {
     });
     ctx.restore();
   }
+  /* THE SHIPS OF THE CHART AS THEY FLY (update411, jj 1.01: „na mapie sektora ikonki statków w 3D i tak samo info o wrogu”): the model of the fight, small, from the same corner — once a hull and a size, in two
+     moments of her drives, and the chart goes from one to the other. Null: no such model, the old side view stands. */
+  const _three = new Map(), _hulls = new Map();
+  function model(key, w, k) {
+    if (!key || typeof Iso === 'undefined' || !Iso.ready || !Iso.moored || !Iso.HULLS?.[key] || typeof Ship === 'undefined') return null; const id = `${key}|${Math.round(w)}|${k}`; if (_three.has(id)) return _three.get(id);
+    let sh = _hulls.get(key); if (sh === undefined) { try { sh = new Ship(key, false, 0, 0); sh.roofAlpha = 1; sh.crew = []; sh._allocateDefaultPower?.(); sh.systems.forEach(q => { q.power = Math.max(q.power ?? 0, 1); }); } catch (e) { sh = null; } _hulls.set(key, sh); } if (!sh) return null;
+    const b = Iso.HULLS[key].body ?? [60, 700], N = Math.max(2, Math.round(sh.roomBounds().h / 70)), W = w * 1.5, H = w * (0.62 + 0.16 * (N - 1)), R = Math.max(2, k) * 2, pics = [0, 1].map(i => { const c = cv(W * R, H * R), g = c?.getContext('2d'); if (!g) return null; g.scale(R, R); try { Iso.tick?.(); Iso.moored(g, sh, W / 2, H / 2, w / (b[1] * 0.60), [b[0] + b[1] / 2, 58 + N * 52], false); } catch (e) { return null; } const o = cv(W * k, H * k); const q = fine(o.getContext('2d')); q.drawImage(c, 0, 0, o.width, o.height); return o; });
+    const out = pics[0] ? { pics, w: W, h: H, pw: w, ph: H * 0.72 } : null; if (_three.size > 80) _three.clear(); _three.set(id, out); return out;
+  }
+  function ship3(ctx, key, x, y, w, k, o = {}) {
+    const m = model(key, w, k); if (!m) return null; ctx.save(); ctx.globalAlpha *= (o.a ?? 1) * (1 - (o.dim ?? 0) * 0.5);
+    ctx.fillStyle = 'rgba(2,3,7,0.42)'; ctx.beginPath(); ctx.ellipse(x + w * 0.10, y + w * 0.30, w * 0.42, w * 0.08, -0.25, 0, TAU); ctx.fill();
+    if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 7 * k; } const p = m.pics[Math.floor((o.t ?? 0) * 9) % 2] ?? m.pics[0]; ctx.drawImage(p, x - m.w / 2, y - m.h / 2, m.w, m.h); ctx.restore(); return { p: m, top: y - m.ph / 2, right: x + w / 2, left: x - w / 2, cy: y };
+  }
   /** A picture on the chart, its shade under it; `o.jets`: her drives' colour (the stern to the right, or to the left with `o.right`). */
   function token(ctx, name, x, y, w, k, o = {}) {
+    if (o.key) { const f = ship3(ctx, o.key, x, y, o.w3 ?? w, k, o); if (f) return f; }
     const p = pic(name, w, k, { glow: o.glow, dim: o.dim, box: o.box, rot: o.rot, raw: o.raw, flip: o.flip }); if (!p) return null;
     const a = o.a ?? 1; shade(ctx, p, x + 4.5, y + 7, k, 0.62 * a);
     if (o.jets && a === 1) burn(ctx, p, x, y, o.jets, !!o.right, o.t ?? 0, 1);
@@ -540,7 +556,7 @@ const MapArt = (() => {
     } else sight(ctx, q, n.storyGoal ? '#ffd27a' : col, t, hot, hunted(n));
     const glow = on ? col : undefined, dim = state === 'been' ? 0.42 : 0;
     if (kind === 'combat' || kind === 'elite' || kind === 'wanted' || kind === 'ally') {
-      const key = kind === 'ally' ? allyHull(n) : foeOf(n), name = hullArt(key), f = token(ctx, name, x, y - 0.5, fitted(name, SHIP), k, { glow, t, a, jets: flames(key) });
+      const key = kind === 'ally' ? allyHull(n) : foeOf(n), name = hullArt(key), f = token(ctx, name, x, y - 0.5, fitted(name, SHIP), k, { glow, t, a, jets: flames(key), key, w3: 42 });
       if (f && kind !== 'ally' && a === 1 && Math.floor(t * 1.6 + (seed & 7) / 8) % 2 === 0) lamp(ctx, f.left + f.p.pw * 0.24, f.top + roofAt(f.p, 0.24) + 1, '#ff3344', 1.1);
     } else if (kind === 'store') {
       const name = hullArt(`station_${n.portType ?? 'general'}`, true), f = token(ctx, name, x, y - 0.5, fitted(name, HOUSE_AREA), k, { glow, dim, a });
@@ -553,7 +569,7 @@ const MapArt = (() => {
       const f = token(ctx, 'town55_lighthouse', x, y - 0.5, 17, k, { glow, dim, a });
       if (f) beam(ctx, x, f.top + 5, t + (seed & 15), n.storyGoal ? '#ffd27a' : '#1aff8c', 1, on || hot ? 1 : 0.75 * a);
     } else if (kind === 'boss') {
-      const key = bossKey(), name = hullArt(key); token(ctx, name, x, y - 1, fitted(name, BOSS), k, { glow: '#ff2d44', t, jets: flames(key) });
+      const key = bossKey(), name = hullArt(key); token(ctx, name, x, y - 1, fitted(name, BOSS), k, { glow: '#ff2d44', t, jets: flames(key), key, w3: 58 });
     } else if (kind === 'nebula') cloud(ctx, x, y + 1, t, k, seed, 0.86, dim ? 0.5 : a, !dim);
     else if (kind === 'asteroids') rocks(ctx, x, y - 1, t, k, seed, dim ? 0.6 : a);
     else if (kind === 'cache') { token(ctx, 'crate_terra_sealed', x - 7, y - 4, 22, k, { dim, a }); token(ctx, 'crate_pegasus_sealed', x + 6, y + 3, 24, k, { glow, dim, a }); }
@@ -577,8 +593,8 @@ const MapArt = (() => {
   function here(ctx, x, y, n, t, k, kind) {
     const key = mine(), name = hullArt(key, true), jets = flames(key) ?? ENGINE.pegasus;
     const big = kind === 'store' ? hullArt(`station_${n.portType ?? 'general'}`, true) : kind === 'prison' ? hullArt('prison_block', true) : kind === 'haven' ? hullArt('station_outpost', true) : null;
-    if (big) { token(ctx, big, x + 9, y - 3, sizeOf(big, 1250, 44, 27), k); token(ctx, name, x - 13, y + 7, sizeOf(name, 640, 36, 19), k, { t, glow: '#ffffff', jets, right: true }); return; }
-    token(ctx, name, x, y - 0.5, fitted(name, SHIP), k, { t, glow: '#ffffff', jets, right: true });
+    if (big) { token(ctx, big, x + 9, y - 3, sizeOf(big, 1250, 44, 27), k); token(ctx, name, x - 13, y + 7, sizeOf(name, 640, 36, 19), k, { t, glow: '#ffffff', jets, right: true, key, w3: 30 }); return; }
+    token(ctx, name, x, y - 0.5, fitted(name, SHIP), k, { t, glow: '#ffffff', jets, right: true, key, w3: 42 });
   }
   /** Its name, and what else has to be read without the pointer: dark plates in a row under the sight. */
   function plates(ctx, q) {
@@ -643,7 +659,9 @@ const MapArt = (() => {
       else { ctx.save(); ctx.translate(cx + 30, gy - 18); ctx.scale(1.8, 1.8); post(ctx, 0, 0, t, seed); ctx.restore(); }
     } else if (FIGHTS.includes(kind)) {
       const key = kind === 'ally' ? allyHull(n) : foeOf(n), name = hullArt(key), x = P.x + P.w * (kind === 'wanted' ? 0.64 : 0.60), jets = flames(key);
-      if (!jets) stood(name, x, 128, 62);
+      const m3 = ship3(ctx, key, x - 2, P.y + P.h * 0.47 + Math.sin(t * 1.3) * 2, Math.min(118, P.w * 0.5), k, { t });      // the enemy on her card, as she will be met (update411)
+      if (m3) { if (kind !== 'ally' && Math.floor(t * 2) % 2 === 0) lamp(ctx, x - 20, m3.top + 8, '#ff3344', 1.6); }
+      else if (!jets) stood(name, x, 128, 62);
       else {
         const f = flown(name, x, 132, 60, jets);
         if (f && kind !== 'ally') {
@@ -656,7 +674,7 @@ const MapArt = (() => {
       const f = stood(hullArt(`station_${n.portType ?? 'general'}`, true), cx + 8, 168, 66);
       if (f) for (let i = 0; i < 4; i++) if (Math.floor(t * 1.4 + i * 0.6) % 3 !== 0) lamp(ctx, cx + 8 + (i - 1.5) * f.p.pw * 0.26, f.top + roofAt(f.p, 0.5 + (i - 1.5) * 0.26) + 2, i % 2 ? '#ffffff' : '#ffd36a', 1.2);
       const q = (t % 7) / 7, key = mine(), p = pic(hullArt(key, true), 30, k);      // …and you, coming in
-      if (p && q < 0.92) { const x = P.x - 14 + q * 62, y = P.y + 26 + q * 22; burn(ctx, p, x, y, flames(key) ?? ENGINE.pegasus, true, t, 0.8); put(ctx, p, x, y, k); }
+      if (q < 0.92 && ship3(ctx, key, P.x - 14 + q * 62, P.y + 44 - q * 16, 34, k, { t })) { /* in 3D */ } else if (p && q < 0.92) { const x = P.x - 14 + q * 62, y = P.y + 26 + q * 22; burn(ctx, p, x, y, flames(key) ?? ENGINE.pegasus, true, t, 0.8); put(ctx, p, x, y, k); }
     } else if (kind === 'prison') {
       const f = stood(hullArt('prison_block', true), cx, 160, 64);
       if (f) { const lx = cx + f.p.pw * 0.36, ly = f.top + 2; searchlight(ctx, lx, ly, 150, Math.PI * 1.12 + Math.sin(t * 0.7) * 0.45, 0.1); lamp(ctx, lx, ly, '#fff2c8', 1.8); if (Math.floor(t * 2) % 2) lamp(ctx, cx - f.p.pw * 0.40, ly + 1, '#ff2d44', 1.5); }
@@ -675,7 +693,7 @@ const MapArt = (() => {
     } else if (kind === 'boss') {
       const key = bossKey(), pulse = 0.5 + 0.5 * Math.sin(t * 2.2), g = ctx.createRadialGradient(cx, P.y + P.h * 0.55, 6, cx, P.y + P.h * 0.55, 90);
       g.addColorStop(0, `rgba(255,50,70,${0.35 + 0.2 * pulse})`); g.addColorStop(1, 'rgba(255,40,60,0)'); ctx.fillStyle = g; ctx.fillRect(P.x, P.y, P.w, P.h);
-      if (flames(key)) flown(hullArt(key), cx, 170, 66, flames(key)); else stood(hullArt(key), cx, 130, 76);
+      if (ship3(ctx, key, cx, P.y + P.h * 0.48, Math.min(150, P.w * 0.64), k, { t })) { /* in 3D */ } else if (flames(key)) flown(hullArt(key), cx, 170, 66, flames(key)); else stood(hullArt(key), cx, 130, 76);
     } else if (kind === 'cache') { stood('crate_terra_sealed', cx - 34, 70, 44); stood('crate_aquarius_sealed', cx + 40, 70, 44); stood('crate_pegasus_sealed', cx + 4, 78, 48); }
     else if (kind === 'wreck') { stood('wreck_aquarius_4', cx + 62, 78, 58); stood('wreck_aquarius_5', cx - 80, 70, 48, { flip: true }); stood('wreck_aquarius_9', cx - 10, 96, 62); }
     else if (kind === 'haven') stood(hullArt('station_outpost', true), cx, 110, 66, { dim: 0.3 });

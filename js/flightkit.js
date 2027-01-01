@@ -308,10 +308,12 @@ const FlightKit = (() => {
   const cardX = () => (_right || 10 + ROW.big.w + ROW.big.side + ROW.big.sign) + 8;
 
   /* ══ WHAT SHE CARRIES, WHERE SHE IS ══ */
-  const TOP = { y: 9, h: 40, right: 950, tail: 108, all: 497, hunt: 32 };
+  /* ICONS AND NUMBERS, NO WORDS (update411, jj 1.01: „górny pasek — same ikony, bez tekstu, węższy”): every well is as wide as its number, the plate as wide as its wells, in the middle of the screen.
+     `all`, `right`: as they came out last (the faces of the hunted and the work under the plate stand by them). The name of a thing comes up under the pointer. */
+  const TOP = { y: 9, h: 32, right: 860, tail: 96, all: 330, hunt: 30 };
   let _top = null, _ours = '#8aa0c0';                        // …and the colour of her house, for the plates drawn later (the log, a file)
   /** Where the faces of the hunted stand: wells of the plate, before the sector (they stood beside it, where the captain is now). */
-  function huntRects(n) { return Array.from({ length: n }, (_, i) => ({ x: TOP.right - 8 - TOP.tail - (n - i) * TOP.hunt + 1, y: TOP.y + 6, size: 28 })); }
+  function huntRects(n) { return Array.from({ length: n }, (_, i) => ({ x: TOP.right - 8 - TOP.tail - (n - i) * TOP.hunt + 1, y: TOP.y + 3, size: 26 })); }
   const plateX = () => TOP.right - TOP.all - TOP.tail - 16;
   function top(c, ship, run, H) {
     _ours = H.col;
@@ -328,28 +330,29 @@ const FlightKit = (() => {
       const left = slip ? Math.max(0, Math.ceil(Ship.ESCAPE_SECONDS - Math.max(...ship.prisoners.map(p => p.escapeT ?? 0)))) : 0;
       G.push(['carbonite', slip ? 'ESCAPE' : 'CARBON', slip ? 'ESCAPE' : 'CARB', slip ? `${left}s!` : `${held}/${cells}`, slip ? '#ff2d44' : held > 0 ? '#ffd700' : '#8fa8c4', 0, slip, held === 0]);
     }
-    const hs = B.hunts(), n = G.length, all = TOP.all - hs * TOP.hunt, tight = n > 7 || hs > 0, wide = tight ? 66 : 71, thin = tight ? (all - 3 * wide) / (n - 3) : 71, W = TOP.all + TOP.tail + 16, x = plateX(), y = TOP.y, h = TOP.h;
-    panel(c, x, y, W, h, col);
+    const hs = B.hunts(), cws = G.map(([, , , v]) => Math.round(Math.max(38, 27 + wid(c, v, 15, false, true) + 9))), y = TOP.y, h = TOP.h;
+    TOP.all = cws.reduce((a, b) => a + b, 0) + hs * TOP.hunt; const W = TOP.all + TOP.tail + 16; TOP.right = Math.round(640 + W / 2); const x = plateX();
+    panel(c, x, y, W, h, col, { tight: true });
     _top = { x, y, w: W, h, wells: [] };
-    let X = x + 8;
-    G.forEach(([ic, long, short, v, k, big, alarm, dimmed], i) => {
-      const cw = big ? wide : thin, dim = dimmed || v === 0 || v === '0', room = cw - 32;
-      if (i) { c.fillStyle = rgba(col, 0.35); c.fillRect(X, y + 9, 1, h - 18); }
-      c.save(); c.globalAlpha = dim && !alarm ? 0.45 : alarm ? beat : 1;
-      UIKit.icon(c, ic, X + 15, y + h / 2, cw < 58 ? 18 : 21, k);
-      t(c, thin < 65 ? short : long, X + 28, y + 15, { s: 9, c: '#a4b3c8', w: room });
-      t(c, v, X + 28, y + 30, { s: 15, b: true, c: alarm ? k : dim ? '#8794a8' : '#ffffff', w: room });
+    let X = x + 8, named = null;
+    G.forEach(([ic, long, , v, k, , alarm, dimmed], i) => {
+      const cw = cws[i], dim = dimmed || v === 0 || v === '0', r = { x: X, y: y + 2, w: cw, h: h - 4, key: long };
+      if (i) { c.fillStyle = rgba(col, 0.35); c.fillRect(X, y + 8, 1, h - 16); }
+      c.save(); c.globalAlpha = dim && !alarm ? 0.42 : alarm ? beat : 1;
+      UIKit.icon(c, ic, X + 14, y + h / 2, 19, k);
+      t(c, v, X + 27, y + h / 2 + 5.4, { s: 15, b: true, c: alarm ? k : dim ? '#8794a8' : '#ffffff' });
       c.restore();
-      _top.wells.push({ x: X, y: y + 4, w: cw, h: h - 8, key: long });
+      _top.wells.push(r); if (_pt(r)) named = [long, X + cw / 2, k];
       X += cw;
     });
     X += hs * TOP.hunt;
     c.fillStyle = rgba(col, 0.8); c.fillRect(X + 2, y + 6, 1.5, h - 12);
-    t(c, `SECTOR ${run.sector}`, X + 14, y + 17, { s: 12.5, ttl: true, c: mix(col, '#ffffff', 0.45), w: 88 });
+    if (named) { const w = wid(c, named[0], 10, false, true) + 14; c.fillStyle = 'rgba(6,9,16,0.92)'; c.beginPath(); c.roundRect(named[1] - w / 2, y + h + 3, w, 16, 3); c.fill(); t(c, named[0], named[1], y + h + 14.5, { s: 10, b: true, a: 'center', c: mix(named[2], '#ffffff', 0.3), sh: 0 }); }
+    t(c, `SECTOR ${run.sector}`, X + 12, y + 14.5, { s: 11, ttl: true, c: mix(col, '#ffffff', 0.45), w: 88 });
     const d = Renderer.lunarClockText?.(typeof Base !== 'undefined' ? Base.clock?.() : null), night = !!(typeof Base !== 'undefined' && Base.clock?.()?.night);
-    c.fillStyle = night ? '#a8c0e8' : '#ffd27a'; c.beginPath(); c.arc(X + 19, y + 27, 4, 0, 7); c.fill();
-    if (night) { c.fillStyle = '#0c1226'; c.beginPath(); c.arc(X + 21, y + 25.6, 3.4, 0, 7); c.fill(); }
-    t(c, d?.label ?? 'DAY 1', X + 28, y + 31, { s: 12, b: true, c: night ? '#a8c0e8' : '#ffd27a', w: 74 });
+    c.fillStyle = night ? '#a8c0e8' : '#ffd27a'; c.beginPath(); c.arc(X + 16.5, y + 22.5, 3.6, 0, 7); c.fill();
+    if (night) { c.fillStyle = '#0c1226'; c.beginPath(); c.arc(X + 18.3, y + 21.2, 3, 0, 7); c.fill(); }
+    t(c, d?.label ?? 'DAY 1', X + 24, y + 26.5, { s: 11.5, b: true, c: night ? '#a8c0e8' : '#ffd27a', w: 74 });
     return _top;
   }
 
@@ -401,6 +404,11 @@ const FlightKit = (() => {
     const k = Math.min(1.8, h * 0.4), path = (q = 0) => { c.beginPath(); c.moveTo(x + k + q, y + q); c.lineTo(x + w - q, y + q); c.lineTo(x + w - k - q, y + h - q); c.lineTo(x + q, y + h - q); c.closePath(); };
     if (on) { c.save(); c.globalAlpha *= 0.28; c.fillStyle = fill; c.beginPath(); c.roundRect(x - 1, y - 1.2, w + 2, h + 2.4, 2); c.fill(); c.restore(); } path(); c.fillStyle = fill; c.fill();
     if (on) { c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + k, y, w - k, 1); } else { path(0.4); c.strokeStyle = edge; c.lineWidth = 0.8; c.stroke(); }
+  }
+  /** How far a gun is charged: five small squares, filling one after another, all green when it may fire (update411; on the turret itself: Iso's gauge). */
+  function gunPips(c, x, y, f, armed, tt, col = '#ffb52e', s = 7, h = 5, g = 2.2) {
+    for (let i = 0; i < 5; i++) { const k = armed ? 1 : c01((f ?? 0) * 5 - i), X = x + i * (s + g); c.fillStyle = 'rgba(4,7,13,0.9)'; c.fillRect(X - 0.6, y - 0.6, s + 1.2, h + 1.2); c.fillStyle = 'rgba(120,140,170,0.26)'; c.fillRect(X, y, s, h); if (k <= 0) continue; c.save(); c.globalAlpha *= armed ? 0.82 + 0.18 * Math.sin(tt * 6) : k >= 1 ? 1 : 0.7; c.fillStyle = armed ? '#2dffa0' : col; c.fillRect(X, y, s * k, h); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(X, y, s * k, 1); c.restore(); }
+    return 5 * (s + g) - g;
   }
   /** How the lines stand: so many across, so many down. */
   const table = (n, rows) => { const across = Math.max(1, Math.ceil(n / rows)); return { across, down: Math.ceil(n / across) }; };
@@ -629,7 +637,7 @@ const FlightKit = (() => {
     return true;
   }
 
-  return { LOOK, HC, on, bind, houseOf, capRects, captain, capCard, podKey, ROW, HULL, hullTop, crewTop, crewLayout, crewRow, signsOf, cardX, top, TOP, plateX, huntRects, topRect: () => _top, ink: () => mix(_ours, '#ffffff', 0.5), console: console_, consoleRect: () => _con, conTop, CON, orderRects, foe, FOE, foeRect: () => _foe,
+  return { LOOK, gunPips, HC, on, bind, houseOf, capRects, captain, capCard, podKey, ROW, HULL, hullTop, crewTop, crewLayout, crewRow, signsOf, cardX, top, TOP, plateX, huntRects, topRect: () => _top, ink: () => mix(_ours, '#ffffff', 0.5), console: console_, consoleRect: () => _con, conTop, CON, orderRects, foe, FOE, foeRect: () => _foe,
            objectives, frame, panel, ALARMS, TAB, get chart() { return _chart; }, set chart(v) { _chart = !!v; } };
 })();
 

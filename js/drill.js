@@ -95,7 +95,7 @@ const Drill = (() => {
       ok: (s, paused) => paused },
     { key: 'pick', head: 'YOUR CREW', who: 0,
       lines: [[['The ', TXT], ['CREW LIST', ACC.crew], [' is top left. Click the first name on it — or the man himself on her deck.', TXT]],
-              [['Selected, his row lights up. TAB walks down the list.', DIM]]],
+              [['Selected, his row lights up. Q walks down the list.', DIM]]],
       ok: (s) => UI.getSelectedCrew?.() === man(s, 0) },
     { key: 'cockpit', head: 'THE COCKPIT', who: 0, room: 'piloting',
       lines: [[['Now click the ', TXT], ['COCKPIT', ACC.mod], ['. A pilot at the yokes: she ', TXT], ['dodges', ACC.mod], [' (EVD) and she can ', TXT], ['jump', ACC.mod], ['.', TXT]],
@@ -130,7 +130,7 @@ const Drill = (() => {
               [['Leave ', DIM], ['ONE unit of the reactor free', GOLD], [' — the LIFT runs on it. Without it nobody rides between decks.', DIM]]],
       ok: (s) => { const e = sys(s, 'engines'); return !e || e.power >= Math.min(2, e.maxPower); } },
     { key: 'done', head: 'THAT IS HER', next: true, last: true, badge: 'piloting',
-      lines: [[['Every module has its ', TXT], ['icon', ACC.mod], [' — click one, hers or theirs, for what it does. Upgrades work the same for every module.', TXT]],
+      lines: [[['Point at a module: its ', TXT], ['plate', ACC.mod], [' comes up under it — sign and levels. Point at the plate: what it does. ', TXT], ['TAB', GOLD], [' shows them all, hers and theirs.', TXT]],
               [['Open the MAP (M) and jump. When she meets somebody: SPACE first, then your orders.', DIM]]] },
   ];
 
@@ -207,7 +207,7 @@ const Drill = (() => {
     if (st.pips && (!dest || sent)) { const r = _pipRect(ship, st.pips); if (r) out.push({ ...r, col: ACC.crew, tag: 'CLICK' }); }
     if (st.key === 'oxygen' && sent) out.push({ ...bayAt(dest), col: ACC.crew, tag: 'REPAIRING…' });
     /* update369 (jj: „info niech pokaże, gdzie kliknąć, jak jest info o modułach”): the module's icon in its corner, framed */
-    if (st.badge) { const b = T?.badge ? T.badge(ship, sys(ship, st.badge)) : sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, poly: b.poly, col: ACC.crew, tag: 'CLICK = INFO' }); }
+    if (st.badge) { const b = T?.badge ? T.badge(ship, sys(ship, st.badge)) : sys(ship, st.badge)?.badgeRect?.(); if (b) out.push({ x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4, poly: b.poly, col: ACC.crew, tag: 'INFO' }); }
     return out;
   }
 
@@ -259,7 +259,7 @@ const Drill = (() => {
     else { ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = GOLD; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
     const face = typeof faceFn === 'function' ? faceFn('marcus') : null;
     ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 10, y + 12, 52, 52);
-    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 10, y + 12, 52, 52); ctx.imageSmoothingEnabled = true; }
+    if (face) { ctx.imageSmoothingEnabled = (face.width || 48) > 48; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(face, x + 10, y + 12, 52, 52); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'left'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillStyle = '#c8a860';
     ctx.fillText(`MARCUS · THE DRILL · ${_d.i + 1} / ${STEPS.length}`, x + 72, y + 18);
     ctx.font = 'bold 13px Orbitron, monospace'; ctx.fillStyle = GOLD; ctx.fillText(st.head, x + 72, y + 36);
@@ -304,7 +304,7 @@ const Drill = (() => {
     else { ctx.fillStyle = 'rgba(10,14,24,0.95)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = GOLD; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
     const face = typeof faceFn === 'function' ? faceFn('marcus') : null;
     ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 10, y + 8, 48, 48);
-    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 10, y + 8, 48, 48); ctx.imageSmoothingEnabled = true; }
+    if (face) { ctx.imageSmoothingEnabled = (face.width || 48) > 48; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(face, x + 10, y + 8, 48, 48); ctx.imageSmoothingEnabled = true; }
     ctx.textAlign = 'left'; ctx.fillStyle = '#c8a860'; ctx.font = '9px Share Tech Mono, monospace'; ctx.fillText(at.who ?? 'MARCUS', x + 70, y + 16);
     ctx.fillStyle = GOLD; ctx.font = 'bold 12px Orbitron, monospace'; ctx.fillText(head, x + 70, y + 31);
     ctx.fillStyle = TXT; ctx.font = '11px Share Tech Mono, monospace';
@@ -370,6 +370,9 @@ const Drill = (() => {
                                                        : 'Click the REACTOR on her plan. Every module levels up the same way — pick it, then the button.', boxes };
     }
     if (!L[1].ok) return { head: 'A MODULE OR A GUN', text: 'No shields here today — the GUNSMITH sells guns; a WEAPON MOUNT from this yard gives one a place.', boxes };
+    /* HER HULL, WHILE WE ARE HERE (update411, jj 1.01: „pierwszy raz w porcie, po zakupach i ulepszeniu modułów: jeżeli kadłub stracił HP, samouczek powinien pokazać przycisk do naprawy”) */
+    const weld = (ship.hull ?? 0) < (ship.hullMax ?? 0) ? PortView.weldKey?.() : null;
+    if (weld) { boxes.push({ ...weld, col: ACC.crew, tag: 'REPAIR' }); return { head: 'NOW THE HULL', text: `She is ${ship.hullMax - ship.hull} HP short of whole. This key has the yard weld it — do it at every port, before you fly on.`, boxes }; }
     const back = PortView.planRects?.().back; if (back) boxes.push({ ...back, col: ACC.crew, tag: '' });
     return { head: 'DONE HERE', text: 'BACK to the promenade. The DRYDOCK also welds the hull — every port, when she is hit.', boxes };
   }

@@ -759,41 +759,34 @@ const ModuleTips = (() => {
      lesson — the drill, a fight, a port, the wreckage — is this green, with an arrow and a word. */
   /** A pulsing frame round a rectangle, an arrow onto it with its word: from above, from below (`below`, or when there is no
    *  room over it), or from the right for what stands in the top left corner (the crew list). */
+  /* THE FINGER, DRAWN ANEW (update411, jj 1.01: „zielone info, zielona strzałka i napis »pick« słabo graficznie”): corners of light that breathe round the thing, a veil of green on it, a cut stone of an arrow
+     with a light running down it, and the word on a plate of the windows' own finish. Still one colour for „click here”: MARK. */
   function _outline(ctx, r, _col, word, now, below = false) {
-    const col = MARK;
     const side = r.x < 200 && (r.y < 60 || (r.x < 20 && r.y < 420 && r.w < 200));          // any row of the crew list, not only the first (update375)
     if (!side && r.y < 60) below = true;
-    const p = 0.5 + 0.5 * Math.sin(now * 6);
-    ctx.save();
-    ctx.strokeStyle = col; ctx.lineWidth = 2 + p * 1.5; ctx.globalAlpha = 0.65 + 0.35 * p;
-    ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 20;
-    /* in 3D a room is no rectangle: the frame is the bay itself, all of it, and it glows (update406, jj 30.12: „powinien być zaznaczony cały moduł") */
-    if (r.poly) { ctx.beginPath(); r.poly.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 0.10 + 0.08 * p; ctx.fillStyle = col; ctx.fill(); }
-    else ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); ctx.setLineDash([]);
-    if (side) {
-      const ax = r.x + r.w + 10 + p * 5, ay = r.y + r.h / 2;
-      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath();
-      ctx.moveTo(ax, ay); ctx.lineTo(ax + 11, ay - 8); ctx.lineTo(ax + 11, ay - 3); ctx.lineTo(ax + 20, ay - 3);
-      ctx.lineTo(ax + 20, ay + 3); ctx.lineTo(ax + 11, ay + 3); ctx.lineTo(ax + 11, ay + 8); ctx.closePath(); ctx.fill();
-      if (word) {
-        ctx.font = '11px Orbitron, monospace'; ctx.textAlign = 'left';
-        const w = ctx.measureText(word).width + 12;
-        ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(ax + 24, ay - 9, w, 17);
-        ctx.fillStyle = col; ctx.fillText(word, ax + 30, ay + 4);
-      }
-      ctx.restore();
-      return;
-    }
-    const ax = r.x + r.w / 2, ay = below ? r.y + r.h + 10 + p * 5 : r.y - 10 - p * 5, d = below ? -1 : 1;
-    ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath();
-    ctx.moveTo(ax, ay); ctx.lineTo(ax - 8, ay - d * 11); ctx.lineTo(ax - 3, ay - d * 11); ctx.lineTo(ax - 3, ay - d * 20);
-    ctx.lineTo(ax + 3, ay - d * 20); ctx.lineTo(ax + 3, ay - d * 11); ctx.lineTo(ax + 8, ay - d * 11); ctx.closePath(); ctx.fill();
-    if (word) {
-      ctx.font = '11px Orbitron, monospace'; ctx.textAlign = 'center';
-      const ty = below ? ay + 32 : ay - 26, w = ctx.measureText(word).width + 12;
-      ctx.fillStyle = 'rgba(6,9,16,0.88)'; ctx.fillRect(ax - w / 2, ty - 12, w, 17);
-      ctx.fillStyle = col; ctx.fillText(word, ax, ty);
-    }
+    const p = 0.5 + 0.5 * Math.sin(now * 5), G = (a) => `rgba(38,255,150,${a})`;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const L = r.poly ? r.poly.map(q => ({ x: q.x, y: q.y })) : [[-4 - p * 2, -4 - p * 2], [1, -1], [1, 1], [-1, 1]].map((_, i) => ({ x: i === 1 || i === 2 ? r.x + r.w + 4 + p * 1.5 : r.x - 4 - p * 1.5, y: i > 1 ? r.y + r.h + 4 + p * 1.5 : r.y - 4 - p * 1.5 }));
+    const path = () => { ctx.beginPath(); L.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); };
+    path(); ctx.fillStyle = G(0.05 + 0.05 * p); ctx.fill(); ctx.strokeStyle = G(0.16); ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = G(0.45); ctx.lineWidth = 1; ctx.stroke();
+    L.forEach((q, i) => {                                            // the corners, bright
+      const a = L[(i + L.length - 1) % L.length], b = L[(i + 1) % L.length], arm = (z) => { const d = Math.hypot(z.x - q.x, z.y - q.y) || 1, k = Math.min(16, d * 0.34) / d; return { x: q.x + (z.x - q.x) * k, y: q.y + (z.y - q.y) * k }; }, A = arm(a), C = arm(b);
+      const go = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(q.x, q.y); ctx.lineTo(C.x, C.y); ctx.stroke(); }; go(6, 'rgba(0,12,6,0.55)'); go(3.2, G(0.75 + 0.25 * p)); go(1.1, 'rgba(232,255,244,0.95)');
+    });
+    /* the arrow: two facets, its point at the thing */
+    const jewel = (x, y, rot) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); const f = (pts, col) => { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+      const g = ctx.createRadialGradient(0, -12, 1, 0, -12, 24); g.addColorStop(0, G(0.5)); g.addColorStop(1, G(0)); ctx.fillStyle = g; ctx.fillRect(-24, -36, 48, 48);
+      f([[0, 2], [-12.5, -14], [-12.5, -19], [0, -11], [12.5, -19], [12.5, -14]], '#03180e'); f([[0, 0], [-11, -14], [-11, -17], [0, -9]], '#7dffc2'); f([[0, 0], [11, -14], [11, -17], [0, -9]], '#16c97c');
+      const u = (now * 1.6) % 1; ctx.globalAlpha = 0.55 * (1 - u) + 0.15; f([[0, -8 - 8 * (1 - u)], [-8.5, -18 - 8 * (1 - u)], [-8.5, -20.4 - 8 * (1 - u)], [0, -13 - 8 * (1 - u)], [8.5, -20.4 - 8 * (1 - u)], [8.5, -18 - 8 * (1 - u)]], '#26ff96'); ctx.globalAlpha = 1; f([[0, -1.4], [-10, -14], [-10, -15], [0, -3]], 'rgba(255,255,255,0.75)'); ctx.restore();
+    };
+    const tag = (x, y, al) => {                                      // `al` -1: to its right, 0: over the middle
+      if (!word) return; ctx.font = 'bold 11.5px Orbitron, monospace'; const w = (ctx.measureText(word).width ?? word.length * 8) + 22, X = al < 0 ? x : x - w / 2; ctx.textAlign = 'center';
+      if (typeof UITrim !== 'undefined' && UITrim.on?.()) UITrim.plate(ctx, X, y - 11, w, 22, { accent: '#22d58a' }); else { ctx.fillStyle = 'rgba(6,9,16,0.92)'; ctx.fillRect(X, y - 10, w, 20); }
+      ctx.fillStyle = '#c9ffe6'; ctx.fillText(word, X + w / 2, y + 4);
+    };
+    if (side) { const ax = r.x + r.w + 9 + p * 5, ay = r.y + r.h / 2; jewel(ax, ay, -Math.PI / 2 + Math.PI); tag(ax + 32, ay, -1); ctx.restore(); return; }
+    const cx = Math.max(60, Math.min(1220, r.x + r.w / 2)), ay = below ? r.y + r.h + 9 + p * 5 : r.y - 9 - p * 5; jewel(r.x + r.w / 2, ay, below ? Math.PI : 0); tag(cx, below ? ay + 42 : ay - 42, 0);
     ctx.restore();
   }
   /** The lesson's marks on the ships and the HUD (the gun card, our gun bay, their room). */
@@ -836,13 +829,13 @@ const ModuleTips = (() => {
       UIKit.bubble(ctx, x, y, w, h, { tail: 'none', accent: '#ffd27a' });
       UIKit.portraitFrame(ctx, x + 10, y + 10, 48, 48, { accent: '#ffb020', lit: true });
       ctx.fillStyle = '#0a0e16'; ctx.fillRect(x + 10, y + 10, 48, 48);
-      if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 10, y + 10, 48, 48); ctx.imageSmoothingEnabled = true; }
+      if (face) { ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, x + 10, y + 10, 48, 48); ctx.imageSmoothingEnabled = true; }
       return true;
     }
     ctx.fillStyle = `rgba(10,14,24,${glass})`; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#c8a860'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     ctx.fillStyle = '#1a2436'; ctx.fillRect(x + 8, y + 8, 52, 52);
-    if (face) { ctx.imageSmoothingEnabled = false; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
+    if (face) { ctx.imageSmoothingEnabled = face.width > 48; ctx.drawImage(face, x + 8, y + 8, 52, 52); }
     return false;
   }
   function _drawLesson(ctx, face, ship) {

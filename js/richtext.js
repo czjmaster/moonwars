@@ -362,16 +362,25 @@ const RichText = (() => {
   function drawTipAt(ctx, spec, x, y, B = tipBox(ctx, spec)) {
     const col = spec.col ?? COL.title;
     ctx.save();
-    ctx.fillStyle = 'rgba(8,12,22,0.97)'; ctx.beginPath(); ctx.roundRect(x, y, B.w, B.h, 5); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, B.w - 1, B.h - 1, 5); ctx.stroke();
-    /* the title bar: a thin band of its colour, the icon, the name */
-    ctx.fillStyle = (typeof Utils !== 'undefined' && Utils.rgba) ? Utils.rgba(col, 0.12) : 'rgba(77,184,255,0.12)';
-    ctx.beginPath(); ctx.roundRect(x + 1, y + 1, B.w - 2, 24, [5, 5, 0, 0]); ctx.fill();
-    let tx = x + TIP.PAD;
-    if (spec.drawIcon) { spec.drawIcon(ctx, tx + 7, y + 12, 15, col); tx += 18; }           // a picture of its own (a module's, update274)
-    else if (spec.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
-    ctx.fillStyle = col; ctx.font = '13px Orbitron, monospace'; ctx.textAlign = 'left';
-    ctx.fillText(String(spec.title ?? ''), tx, y + 18);
+    /* IN THE WINDOWS' FINISH (update411, jj 1.01, of a module's info: „w nowym UI, teraz jest stare okno”): the gold moulding, the glass, the title in the titles' letters over a line of light */
+    const TR = typeof UITrim !== 'undefined' && UITrim.on?.() && typeof UIKit !== 'undefined';
+    if (TR) {
+      UITrim.panel(ctx, x - 5, y - 5, B.w + 10, B.h + 10, { accent: col, house: col, glass: 0.96, tight: true, sun: false });
+      let tx = x + TIP.PAD; const g = ctx.createLinearGradient(x, 0, x + B.w, 0); g.addColorStop(0, Utils.rgba(col, 0.30)); g.addColorStop(1, Utils.rgba(col, 0)); ctx.fillStyle = g; ctx.fillRect(x + 1, y + 1, B.w - 2, 24); ctx.fillStyle = Utils.rgba(col, 0.55); ctx.fillRect(x + 4, y + 25, B.w - 8, 1);
+      if (spec.drawIcon) { spec.drawIcon(ctx, tx + 7, y + 13, 17, col); tx += 20; } else if (spec.icon && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
+      ctx.fillStyle = UITrim.ink(col); ctx.font = `bold 13px ${UIKit.FONT?.title ?? 'Cinzel, Orbitron, serif'}`; ctx.textAlign = 'left'; ctx.fillText(String(spec.title ?? ''), tx, y + 18);
+    } else {
+      ctx.fillStyle = 'rgba(8,12,22,0.97)'; ctx.beginPath(); ctx.roundRect(x, y, B.w, B.h, 5); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, B.w - 1, B.h - 1, 5); ctx.stroke();
+      /* the title bar: a thin band of its colour, the icon, the name */
+      ctx.fillStyle = (typeof Utils !== 'undefined' && Utils.rgba) ? Utils.rgba(col, 0.12) : 'rgba(77,184,255,0.12)';
+      ctx.beginPath(); ctx.roundRect(x + 1, y + 1, B.w - 2, 24, [5, 5, 0, 0]); ctx.fill();
+      let tx = x + TIP.PAD;
+      if (spec.drawIcon) { spec.drawIcon(ctx, tx + 7, y + 12, 15, col); tx += 18; }           // a picture of its own (a module's, update274)
+      else if (spec.icon && typeof Renderer !== 'undefined' && Renderer.drawStatIcon) { Renderer.drawStatIcon(ctx, spec.icon, tx, y + 7, 12, col); tx += 18; }
+      ctx.fillStyle = col; ctx.font = '13px Orbitron, monospace'; ctx.textAlign = 'left';
+      ctx.fillText(String(spec.title ?? ''), tx, y + 18);
+    }
     let yy = y + TIP.PAD + 16;
     for (const p of B.parts) {
       yy += p.gap;

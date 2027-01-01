@@ -1071,6 +1071,8 @@ const PortView = (() => {
     const B = PLAN.sale, gap = 10, w = Math.min(196, Math.floor((B.w - 28 - gap * (n - 1)) / Math.max(1, n)));
     return { x: B.x + 14 + i * (w + gap), y: B.y + 34, w, h: 166 };
   }
+  /** The key that welds the most the purse pays for, on the plans' ledger (the school's finger, update411); null when nothing can be welded. */
+  function weldKey() { const n = weldOptions().length, L = PLAN.ledger; return n ? { x: L.x + 14 + (n - 1) * 122, y: L.y + 70, w: 114, h: 34 } : null; }
   function planRects() { return { ...PLAN, up: PLAN_UP, back: BAR_BACK }; }
 
   const _planBack = () => { _plan.offer = null; const to = _plan.back; _plan.back = null; return to ? { act: 'stall', key: to } : { act: 'back' }; };      // back to whoever sent him here (update409)
@@ -1875,7 +1877,7 @@ const PortView = (() => {
     openRoom, patientRows, clinicServices, weldOptions,
     /** The drydock's module yard (update151). */
     tankStripRects,
-    openPlans, planDone, planState, planOffers, planLevel, planRows, planUpgrade, planRoomRect, planRects, planSaleRect,
+    openPlans, planDone, planState, planOffers, planLevel, planRows, planUpgrade, planRoomRect, weldKey, planRects, planSaleRect,
     /** For tests: what can be clicked, and where. */
     _zonesFor: (act) => _zones.filter(z => z.act === act),
     _state: () => ({ station: _st, ship: _ship, hot: _hot }),
