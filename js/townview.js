@@ -1184,7 +1184,9 @@ const TownView = (() => {
     return { y: R.y * K, x0: R.x0 * K + 14, x1: R.x1 * K - 14, stair: [R.stair[0] * K - 10, R.stair[1] * K + 10] };
   }
   const GRAVE_DEPTH = 12;              // the depth of a terrace's floor the stones stand on, in screen pixels
+  const _hill3 = () => (typeof IsoBase !== 'undefined' && IsoBase.hillHas?.() ? IsoBase : null), ROOM3 = [24, 70];      // in 3D (update412): the places are the model's
   function _plotSlots(tier) {
+    const B3 = _hill3(); if (B3) return B3.hillSlots(ROOM3[tier] ?? B3.hillRoom());
     const P = PLOTS[tier], out = [];
     if (paintedHill()) {
       /* AS A CHURCHYARD GROWS (update387, jj 26.12: „nagrobki za duże i źle porozmieszczane obok siebie, powinny być
@@ -1337,6 +1339,7 @@ const TownView = (() => {
 
   /** The hill for `n` of our dead, full screen. */
   function drawHill(ctx, n, night = 0) {
+    if (_hill3()?.hill(ctx, { bg: _artImg('bg_town'), night })) return;      // in 3D (update412)
     const art = paintedHill();
     if (art) {                                            // the v44 hill (update336)
       ctx.save(); ctx.imageSmoothingEnabled = true;

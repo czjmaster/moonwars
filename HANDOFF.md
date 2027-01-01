@@ -516,6 +516,14 @@
   `walkOffset()`. Wcześniej miała trzy (`HULL_GRID.WALK_FRAC`, `buildHull`, i gołe
   `0.65` w `floorWalkY`) i zgadzały się tylko dlatego, że sufit był chodliwy.
 
+## 5-000000. update412 (jj 1.01.2027 13:26): port w środku stacji, cmentarz w 3D, duże obrazki modułów, lotniskowce od początku
+- **Port** = hala wewnątrz stacji (`tools/blender/iso_station.py`; zastąpił `iso_orbit.py`, który leży już nieużywany). Okno na całą wysokość, za nim spalona Ziemia, Księżyc, skrzydło stacji (niebo malowane przy `pack`). Hala jest większa niż w bazie: `HOWFAR` w modelu = `PLACES.port.k` w `js/isobase.js` (0.86), muszą być równe. `portWin` ustawia środek obrazka w środku okna.
+- **Sklepiki** (`iso_stalls.py`): sześć przęseł jednego budynku na promenadzie, każde 222 szerokie, rysowane od najdalszego (`[5,4,3,2,1,0]`). `BOOTHS`: krok 204 = 222 · 0.92. Lada na wysokość pasa, sprzedawca za nią w całości; towar robi `goods()` raz, w dwa razy większej skali.
+- **THE HILL w 3D** (`tools/blender/iso_hill.py` → `iso_hill.webp`, `iso_graves.webp`, `js/isohill.js`): `IsoBase.hill`, `hillSlots`, `grave`. Miejsca grobów w kolejności kopania liczy model; panele okna (NOT RECOVERED, TOWN, liczba pochowanych) są w nim omijane, więc przesunięcie panelu = nowy render. Bez 3D zostaje malowane wzgórze (`HILL55`).
+- **Lotniskowce**: `Moon.shipLock` nie blokuje kadłubów z `carrier`; `carriersOpen` usunięte. Mają je Terra (Geb) i Pegasus (Tefnut); Aquarius i Phoenix nie mają własnego w stoczni.
+- **Duże obrazki modułów** (`iso_cards.webp`) w kącie 32/24 i w kolorach z 411.
+- Testy: sekcja 572, cofnięcia „#412”.
+
 ## 5-00000. update411 (jj 1.01.2027 10:52, po zagraniu w 410): tytuł, wybory z ikonkami, tabliczki pod TAB, działa, wybuch, port na orbicie, dach hangaru, winda pod ścianą
 - **Tytuł** (`_menuGround`, `_menu3D`, gałąź 3D w `_menuFlyby`): grunt z walki pod oboma kadłubami. **Wybór korporacji** (`_houses3`, `_drawHouseShip`, `CORP_PICK.tall`): na karcie leci pierwszy statek domu.
 - **Okno wyboru** (`EventView.effects`): kolumny CREW i SHIP, ikona i liczba, `k`: + zysk, - strata, ! ryzyko. Nowy rodzaj skutku wydarzenia = wpis w `effects`.

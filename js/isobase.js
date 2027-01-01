@@ -20,7 +20,7 @@ const IsoBase = (() => {
     if (!window.IsoTown) await new Promise((ok) => { const e = document.createElement('script'); e.src = 'js/isotown.js' + Iso.VER(); e.onload = e.onerror = ok; document.head.appendChild(e); });
     D = window.IsoTown ?? null; if (!D) return false;
     const r = await Promise.all(PICS.map(pic)); if (!r.every(Boolean)) return false;
-    _who = unfold(D.ids); Promise.all(['port', 'stalls'].map(pic)).then(() => {}); return _ready = true;      // a port's hall and its booths come after: without them the port is as it was
+    _who = unfold(D.ids); Promise.all(['port', 'stalls', 'hill', 'graves'].map(pic)).then(() => {}); if (!window.IsoHill) { const e = document.createElement('script'); e.src = 'js/isohill.js' + Iso.VER(); document.head.appendChild(e); } return _ready = true;      // a port's hall and its booths come after: without them the port is as it was
   }
   /** Whose each pixel is, half the picture's size: a letter for the place, how many of it in a row; a row that is the one above it is a dot. */
   function unfold(q) {
@@ -206,7 +206,7 @@ const IsoBase = (() => {
     const key = Iso.HULLS[ship?.layoutKey] ? ship.layoutKey : 'scout', H = Iso.HULLS[key], N = H.decks.length, sh = Iso.HULLS[ship?.layoutKey] ? ship : bare(key), span = (o, h, n, at, feet) => { const q = Iso.mooring(o, 0, 0, 1, at), st = Math.min(...[h.drives[0]].flat()), Q = [q(st - 26, 322 + 105 * (n - 2), -60), q(st - 26, 60, 40), q(h.nose[0], h.nose[1], 0), q(h.socks[h.socks.length - 1], -34, 0), ...(feet ? [q(300, HALL.floor + 105 * (n - 2), -60)] : [])]; return [Math.min(...Q.map(v => v.x)), Math.max(...Q.map(v => v.x)), Math.min(...Q.map(v => v.y)), Math.max(...Q.map(v => v.y))]; };
     if (S.bare) { const at = [HALL.eye[0] + Math.max(0, H.nose[0] - 900) * 0.5, HALL.eye[1] + 105 * (N - 2), 0], [x0, x1, y0, y1] = span(sh, H, N, at), k = Math.min(S.w / (x1 - x0), S.h / (y1 - y0)); return { k, X: S.w / 2 - k * (x0 + x1) / 2, Y: S.h / 2 - k * (y0 + y1) / 2, at, N }; }
     const R = Iso.HULLS[HALL.REF], M = R.decks.length, [x0, x1, y0, y1] = span(bare(HALL.REF), R, M, [HALL.eye[0] + middle(R) - HALL.MID, HALL.eye[1] + 105 * (M - 2), 0], true), inside = (v, a, len, half) => Math.max(a + len - half, Math.min(a + half, v));
-    const k = S.k ?? Math.max(S.w / 1280, S.h / 720, Math.min(HALL.most, (S.w - 24) / (x1 - x0), (S.h - 10) / (y1 - y0))), X = inside(S.x + S.w / 2 - k * (x0 + x1) / 2, S.x, S.w, 640 * k), Y = S.Y ?? inside(S.y + S.h / 2 - k * (y0 + y1) / 2, S.y, S.h, 360 * k);
+    const k = S.k ?? Math.max(S.w / 1280, S.h / 720, Math.min(HALL.most, (S.w - 24) / (x1 - x0), (S.h - 10) / (y1 - y0))), X = S.X ?? inside(S.x + S.w / 2 - k * (x0 + x1) / 2, S.x, S.w, 640 * k), Y = S.Y ?? inside(S.y + S.h / 2 - k * (y0 + y1) / 2, S.y, S.h, 360 * k);
     return { k, X, Y, at: [HALL.eye[0] + middle(H) - HALL.MID, HALL.eye[1] + 105 * (N - 2), 0], N, p: Iso.mooring(bare('scout'), X, Y, k, HALL.eye) };
   }
   /** A point of her side view (the rules' own x, y) on the screen, she standing at `V`; and back. `d`: how deep. */
@@ -224,7 +224,8 @@ const IsoBase = (() => {
     for (const d of LEG.rows) for (const x of L) { const s = p(x, y - LEG.up * (1 - out), d); ctx.drawImage(IMG.leg, s.x - LEG.at[0] * q, s.y - LEG.at[1] * q, w, h); } return L.length * LEG.rows.length;
   }
   /* who is about in it, and what blinks: the points in the hall's own pixels (along, away), on its floor; a port has rounds of its own, among the booths */
-  const PLACES = { hall: { pic: 'hangar' }, port: { pic: 'port', port: true, rounds: [{ at: [[-560, 60], [-270, -120], [-60, -150]], who: 'phoenix' }, { at: [[1060, -120], [1240, -240]], who: 'terra' }, { at: [[1020, 70], [1150, 180]], who: 'pegasus', far: 1 }, { at: [[170, 300], [620, 300]], who: 'aquarius', far: 1 }] } };
+  const PLACES = { hall: { pic: 'hangar' }, port: { pic: 'port', port: true, k: 0.86, man: 1,      // (as tall as aboard)
+    rounds: [{ at: [[-420, -600], [300, -590], [940, -610]], who: 'phoenix' }, { at: [[1150, -520], [700, -740], [60, -720]], who: 'terra' }, { at: [[1500, -560], [1010, -560], [860, -600]], who: 'aquarius' }, { at: [[1040, 60], [1120, 300]], who: 'pegasus', far: 1 }, { at: [[-150, 480], [560, 480]], who: 'aquarius', far: 1 }, { at: [[-300, 120], [-180, 260], [300, 290]], who: 'terra', far: 1 }] } };
   const ROUNDS = [{ at: [[-190, -300], [880, -290]], who: 'terra' }, { at: [[1040, -250], [1060, 150]], who: 'phoenix' }, { at: [[-250, 205], [-160, 225], [540, 225]], who: 'aquarius', far: 1 }, { at: [[840, 340], [420, 330]], who: 'terra', far: 1 }]; let _crew = null, _hallT = null, _crewOf = null;
   function hands(p, V, dt, T, rounds = ROUNDS) {
     if (!_crew || _crewOf !== rounds) { _crewOf = rounds; _crew = null; }
@@ -248,13 +249,13 @@ const IsoBase = (() => {
   const rideOver = () => { _ride = null; };
   function hall(ctx, S, ship, o = {}) {
     Iso.tick(); const T = Iso.now(), dt = _hallT == null ? 0 : Math.max(0, Math.min(0.1, T - _hallT)); _hallT = T; const R = o.id !== undefined && !o.lift ? riding(o.id, ship, dt, T) : null; if (R) ship = R.ship; const V = hallFor(ship, S), her = ship ?? bare('scout'), p0 = Iso.mooring(her, V.X, V.Y, V.k, V.at), p = V.p, place = PLACES[o.place] ?? PLACES.hall, sink = R ? ease(R.u) * PLATE.sink * V.k : 0; hands(p, V, dt, T, place.rounds);
-    ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(IMG[place.pic], V.X - 640 * V.k, V.Y - 360 * V.k, 1280 * V.k, 720 * V.k);
+    ctx.save(); ctx.beginPath(); ctx.rect(S.x, S.y, S.w, S.h); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; { const n = V.k / (place.k ?? 1); ctx.drawImage(IMG[place.pic], V.X - 640 * n, V.Y - 360 * n, 1280 * n, 720 * n); }
     lit(ctx, () => {
       if (!place.port) for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = p(360 + Math.cos(a) * 138, HALL.floor - 8, 990 + Math.sin(a) * 138); glow(ctx, q, 15 * V.k, '220,235,255', 0.15 + 0.55 * Math.pow(Math.max(0, Math.cos(a - T * 1.6)), 10)); }      // a light runs round the drones' ring, out there before the gate
-      (place.port ? [[1240, -60]] : [[1126, -267], [-264, -307]]).forEach(([x, d], i) => { if ((T + i * 0.6) % 1.2 < 0.16) glow(ctx, p(x, HALL.floor - 66, d), 16 * V.k, '255,170,50', 0.9); });      // the tugs' lamps
+      (place.port ? [[1180, -40]] : [[1126, -267], [-264, -307]]).forEach(([x, d], i) => { if ((T + i * 0.6) % 1.2 < 0.16) glow(ctx, p(x, HALL.floor - 66, d), 16 * V.k, '255,170,50', 0.9); });      // the tugs' lamps
       if (R?.way) [[PIT[0], PIT[2]], [PIT[1], PIT[2]], [PIT[1], PIT[3]], [PIT[0], PIT[3]]].forEach(([x, d], i) => glow(ctx, p(x, HALL.floor - 4, d), (16 + 10 * Math.sin(T * 9 + i * 1.57)) * V.k, '255,170,40', 0.85));      // stand clear of the edge
     });
-    const crew = (far) => _crew.filter(m => !!m.w.far === far).sort((a, b) => a.s.y - b.s.y).forEach(m => Iso.figure(ctx, m.who, m.s.x, m.s.y, V.k * MAN, m.key)); crew(true); o.behind?.(V, p); ctx.save();
+    const crew = (far) => _crew.filter(m => !!m.w.far === far).sort((a, b) => a.s.y - b.s.y).forEach(m => Iso.figure(ctx, m.who, m.s.x, m.s.y, V.k * (place.man ?? MAN), m.key)); crew(true); o.behind?.(V, p); ctx.save();
     if (!place.port) {                                                          // what is under the floor is seen through the hole and nowhere else
       const q = (x, d) => p(x, HALL.floor, d), L = [q(PIT[0], PIT[3]), q(PIT[0], PIT[2]), q(PIT[1], PIT[2])], hole = () => { ctx.beginPath(); ctx.moveTo(L[0].x, S.y - 9); L.forEach(v => ctx.lineTo(v.x, v.y)); ctx.lineTo(L[2].x, S.y - 9); ctx.closePath(); ctx.clip(); }; if (sink > 0.3) hole();
       if (sink < (PLATE.sink - 1) * V.k) { const f = V.k * K, im = IMG.hangar_plate; ctx.save(); hole(); ctx.drawImage(im, V.X - 640 * V.k + PLATE.x * f, V.Y - 360 * V.k + PLATE.y * f + sink, im.width * f, im.height * f); ctx.restore(); }
@@ -276,26 +277,27 @@ const IsoBase = (() => {
         for (let i = 0; i < 34; i++) { const u = (T * (0.5 + 0.3 * hash(i)) + hash(i * 7)) % 1, a = hash(i * 3) * 6.283, r = 60 + 420 * u, q = p(mid + Math.cos(a) * r * 1.5, HALL.floor, Math.sin(a) * r * 0.8), R = (14 + 60 * u) * V.k, g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); g.addColorStop(0, `rgba(176,186,205,${0.13 * (1 - u) * near_ * Math.min(1, u * 6)})`); g.addColorStop(1, 'rgba(176,186,205,0)'); ctx.fillStyle = g; ctx.fillRect(q.x - R, q.y - R, 2 * R, 2 * R); } } });
       if (hatch > 0.01) lit(ctx, () => {
         const c = p0(mid, 60, 0).x; ctx.save(); ctx.translate(c, win.y - 30); ctx.scale(1.25, 1.1); glow(ctx, { x: 0, y: 0 }, 640, '165,198,255', 0.46 * hatch); glow(ctx, { x: 0, y: 0 }, 250, '220,235,255', 0.40 * hatch); ctx.restore();
-        [-590, -280, 1130, 1430].forEach((x, i) => { const q = V0.p(x, HALL.floor - 330, 440), a = T * 5.2 + i; glow(ctx, q, 20 * V0.k, '255,170,40', 0.8); const k = Math.max(0, Math.cos(a)); glow(ctx, q, (60 + 90 * k) * V0.k, '255,150,30', 0.10 + 0.30 * k); });      // the lamps that say: stand clear
+        (o.place === 'port' ? [-748, -308, 132, 572, 1012] : [-590, -280, 1130, 1430]).forEach((x, i) => { const q = V0.p(x, HALL.floor - 330, o.place === 'port' ? 565 : 440), a = T * 5.2 + i; glow(ctx, q, 20 * V0.k, '255,170,40', 0.8); const k = Math.max(0, Math.cos(a)); glow(ctx, q, (60 + 90 * k) * V0.k, '255,150,30', 0.10 + 0.30 * k); });      // the lamps that say: stand clear
       });
     } finally { ship.moored = was[0]; ship.roofAlpha = was[1]; ctx.restore(); }
     return { ...V, lift, at: (x, y, d) => { const q = hallAt(ship, V, x, y, d); return { x: q.x, y: q.y - lift }; } };
   }
   /* ── A PORT ── (update410, jj 1.01: „porty bardziej bym zrobił coś na wzór, jak wygląda hangar w bazie okno, do tego sklepiki powinny gdzieś być tam porozstawiane") a hall like the one at home, our ship in
      it, and the six booths on its floor: two by her stern, four along her side. `L`: for each, { who, shut, hot }, in the stalls' order. False: no picture of it. */
-  /* (update411, jj 1.01: „stoiska za duże w skali hangaru i statku”): a counter as high as a man's waist — `s` of what they were built at */
-  const BOOTHS = { at: [[-490, -110], [-180, 320], [-290, -270], [-20, -330], [290, -345], [600, -350]], w: 320, h: 340, mid: [110, 96], s: 0.66 }, PORT_Y = 330;
-  const portWin = (win) => ({ ...win, k: Math.max(1, win.w / 1280), Y: win.y + 280 });
+  /* (update412, jj 1.01.2027 13:26: „stacja w kosmosie … podobnie jak hangar w bazie, z oknem, widokiem na Ziemię zniszczoną, ale w środku hangar; sklepiki ładnie, logicznie"): inside the station (tools/blender/
+     iso_station.py), a hall bigger than the one at home, so one stands farther from it (`PLACES.port.k`); the six shops are bays of one building on the promenade, door by door. `s`: of what they were built at */
+  const BOOTHS = { at: [0, 1, 2, 3, 4, 5].map(i => [-430 + i * 204, -450]), w: 320, h: 340, mid: [110, 96], s: 0.92 };
+  const portWin = (win) => ({ ...win, k: Math.max(1, win.w / 1280) * PLACES.port.k, X: win.x + win.w / 2, Y: win.y + 262 });
   const portHas = (ship) => on() && !!IMG.port && !!IMG.stalls && hallHas(ship);
   function boothAt(V, i) { const B = BOOTHS, [x, d] = B.at[i], c = V.p(x + B.mid[0] * B.s, HALL.floor - B.mid[1] * B.s, d), q = V.k * K * B.s; return { x: c.x - B.w * q / 2, y: c.y - B.h * q / 2, w: B.w * q, h: B.h * q }; }
   /** What of the window is booth `i`: its body, without the air about it. */
   function booth(win, i) { const r = boothAt(hallFor(null, portWin(win)), i); return { x: Math.round(r.x + r.w * 0.10), y: Math.round(r.y + r.h * 0.10), w: Math.round(r.w * 0.80), h: Math.round(r.h * 0.83) }; }
   function drawBooth(ctx, V, i, q = {}) {
     const B = BOOTHS, r = boothAt(V, i), put = (row) => ctx.drawImage(IMG.stalls, i * B.w, row * B.h, B.w, B.h, r.x, r.y, r.w, r.h), [x, d] = B.at[i]; ctx.save(); if (q.shut) ctx.filter = 'brightness(0.42) saturate(0.4)'; put(0);
-    if (!q.shut && q.who) { const f = V.p(x + 110 * B.s, HALL.floor, d + 8); Iso.figure(ctx, { id: i * 7 + 3, suitColor: () => SUIT[q.who.race] ?? '#c9ced6', ...q.who, _facing: i % 2 ? -1 : 1, x: 0 }, f.x, f.y - 5 * V.k, V.k * 1.02, 'idle'); } put(1); ctx.restore();
+    if (!q.shut && q.who) { const f = V.p(x + 104 * B.s, HALL.floor - 3, d); Iso.figure(ctx, { id: i * 7 + 3, suitColor: () => SUIT[q.who.race] ?? '#c9ced6', ...q.who, _facing: i % 2 ? -1 : 1, x: 0 }, f.x, f.y, V.k, 'idle'); } put(1); ctx.restore();
     if (q.hot) lit(ctx, () => { ctx.globalAlpha = 0.20 + 0.06 * Math.sin(Iso.now() * 4); put(0); });
   }
-  function port(ctx, station, ship, ph, win, inside, L = []) { if (!portHas(ship)) return false; const S = portWin(win), some = (ids) => (V) => ids.forEach(i => drawBooth(ctx, V, i, L[i])); return !!launch(ctx, ship, ph, S, inside ? 0 : 1, { place: 'port', behind: some([0, 1]), front: some([5, 4, 3, 2]) }); }
+  function port(ctx, station, ship, ph, win, inside, L = []) { if (!portHas(ship)) return false; const S = portWin(win), some = (ids) => (V) => ids.forEach(i => drawBooth(ctx, V, i, L[i])); return !!launch(ctx, ship, ph, S, inside ? 0 : 1, { place: 'port', front: some([5, 4, 3, 2, 1, 0]) }); }
   /** Somebody is at the plates she came home without. */
   function welder(ctx, ship, p, V, T) {
     const L = Iso.HULLS[ship.layoutKey].scars, i = Math.floor(T / 5) % L.length, on_ = T % 5 < 3.6 && Math.sin(T * 37) * Math.sin(T * 23) > -0.35; if (!on_) return; const q = p(L[i][0], L[i][1], -62), k = V.k;
@@ -312,6 +314,31 @@ const IsoBase = (() => {
     const a = ctx.globalAlpha; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (roof < 1) ctx.drawImage(one(true), x, y, w, h); if (roof > 0) { ctx.globalAlpha = a * roof; ctx.drawImage(one(false), x, y, w, h); } ctx.restore(); return true;
   }
 
-  return { on, load, wanted, thumb, town, hop, hitAt, idAt, zones, rect, labelAt, hall, launch, port, portHas, booth, BOOTHS, legs, legsOf, LEG, HALL, PIT, PLATE, RIDE, rideOver, get ride() { return _ride; }, hallHas, hallFor, at, crane, noxAt, hallAt, hallBack, hallBox, KEYS, get ready() { return _ready; }, get data() { return D; }, get img() { return IMG; }, _force: (img, data) => { Object.assign(IMG, img); D = data; _who = unfold(data.ids); _ready = true; _dead = false; _men = null; _crane = null; _zones = null; } };
+  /* ══ THE HILL ══ (update412, jj 1.01.2027: „1. tak" — the graveyard's own window in 3D, tools/blender/iso_hill.py): basalt ledges under the light, and on them a stone for each who was brought home, where
+     its place is (js/isohill.js `slots`, in the order they are dug). The stones are the same ten kinds as before, cut in granite. */
+  const hillOf = () => (typeof window !== 'undefined' ? window.IsoHill : null) ?? null, hillHas = () => on() && !!IMG.hill && !!IMG.graves && !!hillOf()?.slots;
+  /** Where the first `n` lie, on the screen. */
+  const hillSlots = (n) => hillOf().slots.slice(0, Math.max(0, n)).map(([x, y, row], i) => ({ x: Math.round(x * K), y: Math.round(y * K), row, s: 1, tilt: 0, i }));
+  const hillRoom = () => hillOf()?.slots.length ?? 0;
+  function hill(ctx, o = {}) {
+    if (!hillHas()) return false; const H = hillOf(), T = (Iso.tick(), Iso.now()), n = Math.max(0, Math.min(1, o.night ?? 0)), px = ([x, y]) => ({ x: x * K, y: y * K });
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; sky(ctx, o.bg, T, o.sun ?? null); { const g = ctx.createLinearGradient(0, 158, 0, 192); g.addColorStop(0, 'rgba(5,6,12,0)'); g.addColorStop(1, '#05060c'); ctx.fillStyle = g; ctx.fillRect(0, 158, 1280, 200); ctx.fillStyle = 'rgba(214,226,255,0.55)'; for (let i = 0; i < 40; i++) ctx.fillRect(hash(i + 300) * 420, 180 + hash(i + 500) * 150, 0.8, 0.8); }      // (from up here the sky goes on lower than the town's: no ridge of hers in it)
+    ctx.drawImage(IMG.hill, 0, 0, 1280, 720); if (typeof TownView !== 'undefined') TownView.nightWash?.(ctx, n * 0.42, 0.12, 0.24);
+    lit(ctx, () => {
+      H.lamps.forEach((q, i) => { const p = px(q), f = 0.88 + 0.12 * Math.sin(T * 6 + i * 2.3) * Math.sin(T * 3.1 + i); glow(ctx, p, 15 * f, '255,190,100', 0.75); glow(ctx, { x: p.x, y: p.y + 14 }, 62, '255,150,70', (0.13 + 0.10 * n) * f); });
+      if (H.flame) { const p = px(H.flame); for (let i = 0; i < 7; i++) { const u = (T * 1.3 + i / 7) % 1; glow(ctx, { x: p.x + Math.sin(T * 5 + i * 2) * 1.6 * u, y: p.y - 15 * u }, 7 * (1 - u) + 1.5, u < 0.45 ? '255,205,110' : '255,110,40', 0.75 * (1 - u)); } glow(ctx, p, 70, '255,150,70', 0.20 + 0.04 * Math.sin(T * 7)); }      // the flame of those who were not carried home
+      const m = H.m, at3 = (x, d, h) => ({ x: (m.o[0] + (x * m.x[0] + d * m.d[0] + h * m.h[0]) / 100) * K, y: (m.o[1] + (x * m.x[1] + d * m.d[1] + h * m.h[1]) / 100) * K }), B = H.beam, O = at3(...B);
+      for (const s of [0, Math.PI]) { const a = T * 0.42 + s, ray = (q, r = 1700) => at3(B[0] + Math.cos(a + q) * r, B[1] + Math.sin(a + q) * r, B[2] - r * 0.08), A = ray(-0.085), C = ray(0.085), M = ray(0), g = ctx.createLinearGradient(O.x, O.y, M.x, M.y), k = 0.10 + 0.14 * n; g.addColorStop(0, `rgba(255,214,140,${k * 2})`); g.addColorStop(0.4, `rgba(255,205,125,${k * 0.7})`); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(O.x, O.y); ctx.lineTo(A.x, A.y); ctx.lineTo(C.x, C.y); ctx.closePath(); ctx.fill(); }
+      glow(ctx, O, 34, '255,205,120', 0.6 + 0.1 * Math.sin(T * 5));
+    });
+    ctx.restore(); return true;
+  }
+  /** One stone with its foot at (x, y) of the screen; `hot`: under the pointer. False: no such stone. */
+  function grave(ctx, kind, x, y, hot, k = 1) {
+    if (!hillHas()) return false; const G = hillOf().g, i = G.kinds.indexOf(kind); if (i < 0) return false; const w = G.w * K * k, h = G.h * K * k, X = x - G.foot[0] * K * k, Y = y - G.foot[1] * K * k, put = () => ctx.drawImage(IMG.graves, i * G.w, 0, G.w, G.h, X, Y, w, h);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; put(); lit(ctx, () => { const p = { x: X + G.lamp[0] * K * k, y: Y + G.lamp[1] * K * k }, f = 0.85 + 0.15 * Math.sin(Iso.now() * 6 + x * 0.37); glow(ctx, p, (hot ? 15 : 9) * f, '255,185,90', hot ? 0.95 : 0.6); glow(ctx, p, 24, '255,140,60', hot ? 0.30 : 0.13); if (hot) { ctx.globalAlpha = 0.45; put(); } }); ctx.restore(); return true;
+  }
+
+  return { hill, hillHas, hillSlots, hillRoom, grave, on, load, wanted, thumb, town, hop, hitAt, idAt, zones, rect, labelAt, hall, launch, port, portHas, booth, BOOTHS, legs, legsOf, LEG, HALL, PIT, PLATE, RIDE, rideOver, get ride() { return _ride; }, hallHas, hallFor, at, crane, noxAt, hallAt, hallBack, hallBox, KEYS, get ready() { return _ready; }, get data() { return D; }, get img() { return IMG; }, _force: (img, data) => { Object.assign(IMG, img); D = data; _who = unfold(data.ids); _ready = true; _dead = false; _men = null; _crane = null; _zones = null; } };
 })();
 if (typeof window !== 'undefined') window.IsoBase = IsoBase;

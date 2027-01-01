@@ -4557,10 +4557,12 @@ const BaseScreen = (() => {
       : graves.map((g, i) => ({ x: 120 + (i % 24) * 42, y: 690 - Math.floor(i / 24) * 48 }));
     const placed = slots.map((p, i) => ({ p, g: graves[i] }))
       .sort((a, b2) => a.p.y - b2.p.y);
+    const hill3 = typeof IsoBase !== 'undefined' && IsoBase.hillHas?.();      // (update412)
     placed.forEach(({ p, g }) => {
       const S = GRAVE_SCALE * (p.s ?? 1);                       // its place's own size (update387)
       const z = { x: Math.round(p.x - 10 * S), y: Math.round(p.y - 27 * S), w: Math.round(20 * S), h: Math.round(31 * S), g };
       const hot = Utils.pointInRect(Input.mouse.x, Input.mouse.y, z.x, z.y, z.w, z.h);
+      if (hill3) { const kind = GRAVE_ART[_graveArtKey(g)] ?? 'cross'; if (IsoBase.grave(ctx, kind, p.x, p.y, hot)) { if (!g?.enemy && typeof crewColor === 'function') { ctx.fillStyle = hot ? '#ffd700' : crewColor(g); ctx.fillRect(p.x - 3.5, p.y - 3, 7, 1.8); } _graveZones.push(z); return; } }
       if (typeof TownView !== 'undefined') TownView.lantern(ctx, p.x, p.y, _blink, hot, p.s ?? 1);
       ctx.save();
       ctx.translate(p.x, p.y);

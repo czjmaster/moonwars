@@ -348,6 +348,7 @@ const Moon = (() => {
       return { house: true, act: null, roman: '', short: 'NOT YOUR HOUSE',
                message: `Not of your house — the ${mine} yard builds only ${mine} hulls${hers ? ` (she is ${houseLabel(hers)}'s)` : ''}.` };
     }
+    if (typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier) return null;      // her carrier is for sale from the first day (update412, jj 1.01.2027: „daj mi dostęp od razu do lotniskowców, aby nie były zablokowane”)
     const n = y.line[key];
     if (_actDone(n)) return null;
     const s = sectorOfAct(n);

@@ -441,14 +441,15 @@ def pack(dirs):
     open(JS, 'w', encoding='utf-8').write(src[:at] + json.dumps(house, separators=(',', ':')) + src[end:])
 ORDER = ('piloting', 'oxygen', 'reactor', 'hold', 'engines', 'weapons', 'artillery', 'shields', 'medbay', 'autorepair', 'cloaking', 'carbonite', 'tractor', 'hangar')
 def cards(dirs):
-    """The big pictures of the modules for the yard's blueprint (update409): `QUICK=1 K=5 HOUSE=<house> iso_mods.py <dir>_<house>` made them; one sheet for all four houses, `cards` in js/isodata.js."""
+    """The big pictures of the modules for the yard's blueprint (update409): `QUICK=1 K=3 HOUSE=<house> iso_mods.py <dir>_<house>` made them; one sheet for all four houses, `cards` in js/isodata.js. The back of the near
+    left wall is cut away: it would stand before the room."""
     from PIL import Image, ImageFilter
     W_ = 420; at, X, Y, row, put = {}, 0, 0, 0, []
     for d in dirs:
         h = d.rstrip('/').split('_')[-1]; at[h] = {}
         for f in sorted(os.listdir(d)):
             if not f.endswith('.png'): continue
-            im = Image.open(os.path.join(d, f)).convert('RGBA'); w = W_ if im.width < 1.9 * im.height else round(W_ * 1.6); im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+            im = Image.open(os.path.join(d, f)).convert('RGBA'); im = im.crop((round(im.width * (.108 if f == 'hangar.png' else .206)), 0, im.width, im.height)); w = W_ if im.width < 1.6 * im.height else round(W_ * 1.6); im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
             if X + im.width > 2560: X, Y, row = 0, Y + row + 2, 0
             put.append((im, X, Y)); at[h][f[:-4]] = [X, Y, im.width, im.height]; X += im.width + 2; row = max(row, im.height)
     S = Image.new('RGBA', (2560, Y + row)); [S.paste(im, (x, y)) for im, x, y in put]; ART = os.path.join(HERE, '..', '..', 'art'); S = Image.merge('RGBA', (*S.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=40, threshold=0)).split(), S.getchannel('A'))); S.save(os.path.join(ART, 'iso_cards.webp'), quality=82, method=6); print('cards', S.size, os.path.getsize(os.path.join(ART, 'iso_cards.webp')) // 1024, 'KB')

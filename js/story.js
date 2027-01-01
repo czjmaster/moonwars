@@ -173,7 +173,7 @@ const Story = (() => {
       done: 'Rakh\'s carrier is scrap and the lane is the yard\'s. The long contracts are open to you now.' },
     /* FIGHTERS: Terra sends a carrier — a Geb into a free berth, free, when there is none of hers in the hangar
        (basescreen `_storyCarrier`), and the chapter flies a carrier or not at all (`needsCarrier`, Base.launch).
-       Till then a new game's yard sells no carrier ('carrier', Base.buyShip). The hints: fighters.js. */
+       (Since update412 every yard sells her carrier from the first day; Terra's gift stands for whoever has none.) The hints: fighters.js. */
     { id: 'ch8', n: 7, title: 'FIGHTERS', giver: 'marcus', mission: 'courier',
       teaches: ['carrier'], off: [], needsCarrier: true, carrierGift: 'enemy_geb',
       line: 'Terra sends you a carrier. Fly her and bring her fighter home.',

@@ -1752,7 +1752,7 @@ section('26. index.html loads every module, in dependency order');
   // Every shipped module must be referenced. Forgetting one leaves the
   // game half-loaded — clicking a menu item plays a sound and dies
   // silently, which is exactly how the base screen shipped broken.
-  const LAZY = { 'js/isodata.js': 'js/iso.js', 'js/isotown.js': 'js/isobase.js' };      // fetched by a module of the game when it is needed: the 3D fight's pictures (update397), the base's (update407)
+  const LAZY = { 'js/isodata.js': 'js/iso.js', 'js/isotown.js': 'js/isobase.js', 'js/isohill.js': 'js/isobase.js' };      // fetched by a module of the game when it is needed: the 3D fight's pictures (update397), the base's (update407)
   files.forEach(f => ok(LAZY[f] ? !tags.includes(f) && fs.readFileSync(path.join(ROOT, LAZY[f]), 'utf8').includes(`'${f}'`) : tags.includes(f), `index.html must load ${f}`));
   tags.forEach(t => ok(files.includes(t), `index.html references ${t}, which does not exist`));
 
@@ -51356,7 +51356,7 @@ section('490. update301 (jj 5.12 20:37 — „zrób większy update, wszystko co
   /* 8 — TERRA'S CARRIER */
   quiet(() => {
     fresh(upTo(6));
-    ok(/after ACT I · CHAPTER 7/.test(Base.buyShip('enemy_geb').message) && !Base.get().ships.some(e => e.key === 'enemy_geb'), 'a new game: the yard sells no carrier before FIGHTERS (chapter 7 since update310)');
+    ok(!/CHAPTER|Locked/.test(Base.buyShip('enemy_geb').message), 'a new game: no chapter and no act stands before her carrier (update412; till then FIGHTERS, chapter 7)'); Base.get().ships = Base.get().ships.filter(e => e.key !== 'enemy_geb');
     fresh(upTo(7));
     const cc0 = Base.cc(), n0 = Base.get().ships.length, crew0 = Base.crew().length;
     BaseScreen.open(); BaseScreen._act('story', 'ch8');
@@ -52206,7 +52206,7 @@ section('499. update310 (jj 7.12 04:27 — „kapitan powinien być dopiero w ak
   /* ── PAPYRI AND SEALS WAIT WITH HIM ── */
   ok(Story.CHAPTERS.length === 10 && !Story.CHAPTERS.some(c => c.id === 'ch7') && Story.ACT3_CHAPTERS?.some(c => c.id === 'ch7' && c.teaches.includes('records')), 'Act I is eight chapters; PAPYRI AND SEALS out of it (the captain\'s act\'s since update314)');
   ok(Story.chapterById('ch8').n === 7 && Story.chapterById('ch9').n === 10 && Story.lastChapter().id === 'ch9', 'numbered on: FIGHTERS 7, PERFECT READINGS 10 (update345: BOARDING out to Act III) (update315: SHIELDS, TWO KINDS OF GUN, THE CLOAK in among them)');
-  ok(/CHAPTER \$\{Story\.teacher\?\.\('carrier'\)\?\.n \?\? 7\}/.test(read('js/base.js')) && /ACT I · CHAPTER \$\{\(typeof Story !== 'undefined' && Story\.lastChapter\?\.\(\)\?\.n\) \|\| 8\}/.test(read('js/storyview.js')), 'the chapter numbers in the words come from the chapters');
+  ok(/ACT I · CHAPTER \$\{\(typeof Story !== 'undefined' && Story\.lastChapter\?\.\(\)\?\.n\) \|\| 8\}/.test(read('js/storyview.js')), 'the chapter numbers in the words come from the chapters');
   ok(/const CAPTAIN_MECHS = \['records', 'tablets'\];/.test(S) && /if \(CAPTAIN_MECHS\.includes\(mech\) && captainHeld\(\)\) return false;/.test(S), 'rule 4: what lives on his board waits for him');
   ok(!/the commander pays for it in knowledge/.test(Story.chapterById('ch5').hints.join(' ')), 'BOARDING no longer says the commander pays');
 
@@ -60113,6 +60113,38 @@ section('571. update411 (jj 1.01.2027 10:52 — his list): the blast, the lift b
 
   /* ── the sky of the Solar System, the chart's models ── */
   { const man = JSON.parse(rd('art/manifest.json')); ok(['orrery', 'orrery_sky'].every(n => man.webp.includes(n) && man.sprites.includes(n)), 'the painted planets'); ok(/function ship3\(/.test(rd('js/mapart.js')) && /ship3\(ctx, key, x - 2/.test(rd('js/mapart.js')), 'the enemy on her card is the one you will meet'); }
+})();
+
+// ============================================================
+section('572. update412 (jj 1.01.2027 13:26): the port inside the station, six shops in one building; THE HILL in 3D; a carrier from the first day');
+// ============================================================
+(function testUpdate412() {
+  const vm = require('vm'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const quiet = (fn) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; try { return fn(); } finally { console.log = l; console.warn = w; } };
+  const sb = loadEngine(), { Iso, IsoBase, TownView, BaseScreen, Base, Moon, Ship, Station, Save, Input, SHIP_LAYOUTS, SHIP_CATALOG } = sb, T = sb.Game.__test, ctx = initRenderer(sb), was = sb.document.createElement; quiet(() => { Save.reset?.(); Save.load?.(); Save.startRun?.(); });
+  const read = (f) => { const box = { window: {} }; vm.runInNewContext(rd(f), box); return box.window; }, D = read('js/isodata.js').IsoData, W = read('js/isotown.js').IsoTown, H = read('js/isohill.js').IsoHill, stub = (n) => ({ width: 100, height: 100, n });
+  const pen = (seen = []) => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'getContext' ? () => pen(seen) : (...a) => { seen.push([k, ...a]); return /^create.*Gradient$/.test(String(k)) ? { addColorStop() {} } : k === 'measureText' ? { width: String(a[0]).length * 6 } : k === 'getImageData' || k === 'createImageData' ? { data: new Uint8ClampedArray(4) } : undefined; }), set: (o, k, v) => { o[k] = v; return true; } });
+  Iso._force(Object.fromEntries([...Object.keys(D.at), 'ground', 'vermin', 'cat', 'cat_mask', ...Object.values(D.house).map(q => q.sheet), ...Object.keys(D.sheet), ...Object.keys(D.guns ?? {}).map(h => 'guns_' + h)].map(n => [n, stub(n)])), D); Save.setSetting('fight3D', true); sb.document.createElement = () => pen();
+  const base = (...more) => quiet(() => IsoBase._force(Object.fromEntries(['town', 'town_front', 'town_lamps', 'town_bits', 'hangar', 'hangar_plate', 'leg', ...more].map(n => [n, stub(n)])), W));
+  try {
+    /* ── the port ── */
+    base('port', 'stalls'); const win = { x: 0, y: 46, w: 1280, h: 610 }, B = [0, 1, 2, 3, 4, 5].map(i => IsoBase.booth(win, i)), step = B.slice(1).map((b, i) => [b.x - B[i].x, b.y - B[i].y]);
+    ok(step.every(([x, y]) => Math.abs(x - step[0][0]) <= 1 && Math.abs(y - step[0][1]) <= 1 && x > 80 && y < -15), `the six shops stand in one line, door by door (${step.map(q => q.join()).join(' ')})`);
+    { const at = IsoBase.BOOTHS.at, s = IsoBase.BOOTHS.s; ok(at.slice(1).every(([x, d], i) => d === at[i][1] && Math.abs(x - at[i][0] - 222 * s) < 1.5), 'wall to wall: bays of one building'); ok(at.every(([, d]) => d < -380), 'on the promenade, clear of her berth'); }
+    { const seen = [], s = new Ship('scout', true, 0, 0); s.crew.length = 0; IsoBase.port(pen(seen), new Station(1, 7, { type: 'general' }), s, null, win, false, []); const im = seen.filter(q => q[0] === 'drawImage'), hall = im.find(q => q[1]?.n === 'port'), shops = im.filter(q => q[1]?.n === 'stalls' && q[3] === 0).map(q => q[2] / 320), her = im.findIndex(q => String(q[1]?.n).startsWith('shut') || q[1]?.n === 'shut'), first = im.findIndex(q => q[1]?.n === 'stalls');
+      ok(hall && hall[2] <= 0.5 && hall[2] + hall[4] >= 1279.5 && hall[3] <= 46 && hall[3] + hall[5] >= 656, `the hall fills the window (${hall?.slice(2).map(Math.round)})`); ok(shops.join() === '5,4,3,2,1,0', `the far one first, so each wall hides the next (${shops})`); ok(first > her && first > 0, 'the shops stand before her'); }
+    { const src = rd('tools/blender/iso_station.py'); ok(/HOWFAR = \.86/.test(src) && /port: true, k: 0\.86/.test(rd('js/isobase.js')), 'the picture and the game stand as far from it as each other'); }
+
+    /* ── THE HILL ── */
+    ok(!IsoBase.hillHas(), 'its pictures not here: the painted one'); sb.window.IsoHill = H; base('port', 'stalls', 'hill', 'graves'); ok(IsoBase.hillHas(), 'here: in 3D');
+    const S = TownView.hillSlots(999); ok(S.length === H.slots.length && S.length >= 120, `room for ${S.length}`); ok(S.every(p => p.x > 20 && p.x < 1260 && p.y > 90 && p.y < 715), 'every place on the screen'); ok(S.every((a, i) => S.every((b, k) => k <= i || Math.hypot(a.x - b.x, (a.y - b.y) * 1.6) > 18)), 'no stone in another');
+    ok(S.every(p => !(p.x > 996 && p.y > 575)), 'none under NOT RECOVERED'); ok(JSON.stringify(TownView.hillSlots(5)) === JSON.stringify(S.slice(0, 5)), 'a stone never moves'); ok(TownView.hillTier(0) === 0 && TownView.hillTier(TownView.hillCapacity(0) + 1) === 1, 'the plot grows');
+    const ART = ['cross', 'slab', 'obelisk', 'monument', 'cat_paw', 'cat_fish', 'cat_shape', 'cat_statue', 'enemy', 'robot']; ok(ART.every(k => H.g.kinds.includes(k)) && ART.every(k => IsoBase.grave(pen(), k, 100, 100, false)) && !IsoBase.grave(pen(), 'nobody', 1, 1, false), 'ten kinds of stone');
+    { const seen = []; quiet(() => TownView.drawHill(pen(seen), 3, 0.5)); ok(seen.some(q => q[0] === 'drawImage' && q[1]?.n === 'hill'), 'the window draws it'); }
+
+    /* ── the carriers ── */
+    ok(['enemy_geb', 'enemy_tefnut'].every(k => SHIP_LAYOUTS[k].carrier && SHIP_CATALOG[k]), 'two yards build carriers'); const open_ = sb.MOONWARS_SHIPS_OPEN; sb.MOONWARS_SHIPS_OPEN = false; for (const [h, k] of [['terra', 'enemy_geb'], ['pegasus', 'enemy_tefnut']]) { quiet(() => Base.setCorp(h)); ok(Moon.shipLock(k) === null, `${h}: ${k} for sale from the first day`); } quiet(() => Base.setCorp('terra')); ok(Moon.shipLock('enemy_tefnut')?.house === true && !!Moon.shipLock('hauler')?.act, 'another house\'s is still not ours, and the other hulls wait for their acts'); sb.MOONWARS_SHIPS_OPEN = open_;
+  } finally { sb.document.createElement = was; delete sb.window.IsoHill; }
 })();
 
 // ============================================================

@@ -1368,16 +1368,13 @@ const Base = (() => {
   // ── Hangar ──────────────────────────────────────────────
   function ships() { return [...get().ships]; }
 
-  /** Terra sells a new game no carrier before Marcus has flown one with you (update301, 'carrier'). */
-  function carriersOpen() { return typeof Story === 'undefined' || Story.on('carrier'); }
   function buyShip(key) {
     const b   = get();
     const def = SHIP_CATALOG[key];
     if (!def) return { ok: false, message: 'Unknown hull.' };
     /* THE YARD OPENS ACT BY ACT (update328, jj 13.12: „nowe statki zablokowane na starcie … za dokończenie aktu”) */
     { const lock = typeof Moon !== 'undefined' ? Moon.shipLock(key) : null; if (lock) return { ok: false, locked: true, message: lock.message }; }
-    if (typeof SHIP_LAYOUTS !== 'undefined' && SHIP_LAYOUTS[key]?.carrier && !carriersOpen())
-      return { ok: false, message: `Terra sells her carriers after ACT I · CHAPTER ${Story.teacher?.('carrier')?.n ?? 7} — Marcus has one for you then.` };   // by its number (update310)
+    /* …but every yard sells her carrier from the first day (update412, jj: „dostęp od razu do lotniskowców”: js/moon.js shipLock) */
     if (b.ships.length >= shipSlots()) {
       return { ok: false, message: 'No free berth — buy another slot.' };
     }
@@ -2622,7 +2619,7 @@ const Base = (() => {
     meiSaid, setMei, meiSeen,                               // update294
     chronicle, chronicleIds, notePage, readPage, unreadPages,       // update296
     jobsOpen,                                                       // update299
-    carriersOpen, giftCarrier,                                      // update301
+    giftCarrier,                                      // update301
     MEI_PRICE, meiAsked, meiAskBlock, askMei,
     haroldSaid, setHarold,                                  // update295
   };
